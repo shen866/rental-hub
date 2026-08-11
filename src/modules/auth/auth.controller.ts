@@ -1,4 +1,11 @@
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { User } from '../users/entities/user.entity';
@@ -8,28 +15,39 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 
 /** 认证接口：注册、登录、个人信息、修改密码 */
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
   @Post('register')
+  @ApiOperation({ summary: '注册账号' })
+  @ApiConflictResponse({ description: '该手机号已注册' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Public()
   @Post('login')
+  @ApiOperation({ summary: '登录并获取 JWT' })
+  @ApiUnauthorizedResponse({ description: '手机号或密码错误' })
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
   }
 
   @Get('profile')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '获取当前用户信息' })
+  @ApiUnauthorizedResponse({ description: '未登录或登录已失效' })
   getProfile(@CurrentUser() user: User) {
     return this.authService.getProfile(user.id);
   }
 
   @Patch('password')
+  @ApiBearerAuth()
+  @ApiOperation({ summary: '修改密码' })
+  @ApiUnauthorizedResponse({ description: '原密码错误' })
   async changePassword(
     @CurrentUser() user: User,
     @Body() dto: ChangePasswordDto,
