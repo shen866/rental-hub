@@ -9,6 +9,13 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
@@ -24,6 +31,8 @@ import { BillCategory } from './entities/bill-item.entity';
 import { PaymentsService } from './payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
+@ApiTags('Bills')
+@ApiOrganizationId()
 @Controller('bills')
 export class BillsController {
   constructor(
@@ -34,12 +43,14 @@ export class BillsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '账单列表（可按状态筛选）' })
   list(@OrgId() orgId: string, @Query() query: ListBillsQueryDto) {
     return this.billsService.list(orgId, query.status);
   }
 
   @Post('generate')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '按租约生成到期账单' })
   generate(@OrgId() orgId: string, @Body() dto: GenerateBillsDto) {
     return this.billingEngine.generateBills(orgId, {
       leaseId: dto.leaseId,
@@ -49,18 +60,26 @@ export class BillsController {
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '账单详情' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
   getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.billsService.getById(orgId, id);
   }
 
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '作废账单' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
   void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.billsService.void(orgId, id);
   }
 
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '删除账单' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     await this.billsService.remove(orgId, id);
     return { success: true };
@@ -68,6 +87,9 @@ export class BillsController {
 
   @Post(':id/utility-reading')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '录入水电读数并计入账单' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({ description: '账单缺少水电项目或读数不合法' })
   applyUtilityReading(
     @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
@@ -78,6 +100,11 @@ export class BillsController {
 
   @Post(':id/retry-billing')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '水电账单重新出账' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({
+    description: '仅包含水电项目的账单需要重新出账',
+  })
   async retryBilling(
     @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
@@ -99,6 +126,11 @@ export class BillsController {
 
   @Post(':id/payments')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '账单收款' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({
+    description: '账单已结清/作废、水电数据待补齐或金额不合法',
+  })
   recordPayment(
     @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,

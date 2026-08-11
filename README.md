@@ -40,6 +40,7 @@ pnpm start:dev              # http://localhost:3006/api
 - 全局前缀 `/api`；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
 - 认证：`Authorization: Bearer <jwt>`；业务接口还需 `x-organization-id: <组织ID>` 头
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
+- API 文档（Swagger UI）：`http://localhost:3006/api-docs`（OpenAPI JSON 在 `/api-docs-json`）
 
 ## 常用命令
 
