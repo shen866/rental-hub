@@ -1,0 +1,616 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import {
+  Deposit,
+  DepositStatus,
+  DepositType,
+} from '../leases/entities/deposit.entity';
+import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
+import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
+import { BillingEngineService } from './billing-engine.service';
+import { Bill, BillStatus } from './entities/bill.entity';
+import { BillCategory, BillItem } from './entities/bill-item.entity';
+import { MeterReading, MeterType } from './entities/meter-reading.entity';
+import { PaymentsService } from './payments.service';
+
+type RepoMock = {
+  find: jest.Mock;
+  findOne: jest.Mock;
+  create: jest.Mock;
+  save: jest.Mock;
+  update: jest.Mock;
+  delete: jest.Mock;
+};
+
+const createRepoMock = (): RepoMock => ({
+  find: jest.fn(),
+  findOne: jest.fn(),
+  create: jest.fn((data) => data),
+  save: jest.fn((data) => Promise.resolve(data)),
+  update: jest.fn(),
+  delete: jest.fn(),
+});
+
+const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+describe('BillingEngineService', () => {
+  let service: BillingEngineService;
+  let billsRepo: RepoMock;
+  let billItemsRepo: RepoMock;
+  let meterReadingsRepo: RepoMock;
+  let leasesRepo: RepoMock;
+  let depositsRepo: RepoMock;
+  let paymentsService: { refreshBillTotals: jest.Mock };
+  let billSeq: number;
+
+  const buildLease = (overrides: Partial<Lease> = {}): Lease =>
+    ({
+      id: 'l1',
+      organizationId: 'org1',
+      roomId: 'r1',
+      tenantId: 't1',
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-12-31'),
+      rentAmount: 1000,
+      rentCycle: RentCycle.MONTHLY,
+      waterUnitPrice: 5,
+      powerUnitPrice: 1,
+      status: LeaseStatus.ACTIVE,
+      fees: [
+        {
+          id: 'f1',
+          leaseId: 'l1',
+          type: FeeType.MANAGEMENT,
+          name: '管理费',
+          amount: 50,
+        } as LeaseFee,
+      ],
+      ...overrides,
+    }) as Lease;
+
+  beforeEach(async () => {
+    billsRepo = createRepoMock();
+    billItemsRepo = createRepoMock();
+    meterReadingsRepo = createRepoMock();
+    leasesRepo = createRepoMock();
+    depositsRepo = createRepoMock();
+    paymentsService = { refreshBillTotals: jest.fn() };
+    billSeq = 0;
+    billsRepo.save.mockImplementation((data) =>
+      Promise.resolve({ id: `b${++billSeq}`, ...data }),
+    );
+
+    const repoMap = new Map<unknown, RepoMock>([
+      [Bill, billsRepo],
+      [BillItem, billItemsRepo],
+      [MeterReading, meterReadingsRepo],
+      [Lease, leasesRepo],
+      [Deposit, depositsRepo],
+    ]);
+    const dataSource = {
+      getRepository: jest.fn((entity) => repoMap.get(entity)),
+      transaction: jest.fn((cb: (manager: unknown) => unknown) =>
+        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+      ),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BillingEngineService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: PaymentsService, useValue: paymentsService },
+      ],
+    }).compile();
+    service = module.get(BillingEngineService);
+  });
+
+  describe('calculateBillingPeriods', () => {
+    it('月付：预付当期整月，后付上一周期', () => {
+      const periods = service.calculateBillingPeriods(
+        buildLease(),
+        utc('2025-03-01'),
+      );
+      expect(periods.prepaid).toEqual({
+        start: utc('2025-03-01'),
+        end: utc('2025-03-31'),
+      });
+      expect(periods.postpaid).toEqual({
+        start: utc('2025-02-01'),
+        end: utc('2025-02-28'),
+      });
+    });
+
+    it('预付周期结束日不超过租约结束日', () => {
+      const periods = service.calculateBillingPeriods(
+        buildLease({ endDate: utc('2025-06-15') }),
+        utc('2025-06-01'),
+      );
+      expect(periods.prepaid.end).toEqual(utc('2025-06-15'));
+    });
+
+    it('后付周期开始日不早于租约开始日', () => {
+      const periods = service.calculateBillingPeriods(
+        buildLease(),
+        utc('2025-02-01'),
+      );
+      expect(periods.postpaid).toEqual({
+        start: utc('2025-01-01'),
+        end: utc('2025-01-31'),
+      });
+    });
+
+    it('季付：周期长度为 3 个月', () => {
+      const periods = service.calculateBillingPeriods(
+        buildLease({ rentCycle: RentCycle.QUARTERLY }),
+        utc('2025-04-01'),
+      );
+      expect(periods.prepaid).toEqual({
+        start: utc('2025-04-01'),
+        end: utc('2025-06-30'),
+      });
+      expect(periods.postpaid).toEqual({
+        start: utc('2025-01-01'),
+        end: utc('2025-03-31'),
+      });
+    });
+  });
+
+  describe('getBillingDatesThrough', () => {
+    it('返回租约开始日至 min(today, 结束日) 的全部出账日', () => {
+      const dates = service.getBillingDatesThrough(
+        buildLease({ startDate: utc('2025-10-01') }),
+        utc('2025-12-15'),
+      );
+      expect(dates).toEqual([
+        utc('2025-10-01'),
+        utc('2025-11-01'),
+        utc('2025-12-01'),
+      ]);
+    });
+
+    it('today 晚于租约结束日时以结束日为界', () => {
+      const dates = service.getBillingDatesThrough(
+        buildLease({
+          startDate: utc('2025-11-01'),
+          endDate: utc('2025-11-20'),
+        }),
+        utc('2025-12-15'),
+      );
+      expect(dates).toEqual([utc('2025-11-01')]);
+    });
+  });
+
+  describe('generateBillForBillingDate', () => {
+    it('同租约同出账日已存在未作废非押金账单时跳过（幂等）', async () => {
+      const existing = {
+        id: 'b0',
+        items: [{ category: BillCategory.RENT }],
+      };
+      billsRepo.find.mockResolvedValue([existing]);
+      const bill = await service.generateBillForBillingDate(
+        buildLease(),
+        utc('2025-02-01'),
+      );
+      expect(bill.id).toBe('b0');
+      expect(billsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('已存在的账单仅含押金条目时不视为已生成', async () => {
+      billsRepo.find.mockResolvedValue([
+        { id: 'b0', items: [{ category: BillCategory.DEPOSIT }] },
+      ]);
+      const bill = await service.generateBillForBillingDate(
+        buildLease(),
+        utc('2025-01-01'),
+      );
+      expect(billsRepo.save).toHaveBeenCalled();
+      expect(bill.id).not.toBe('b0');
+    });
+
+    it('首期账单只含房租与费用条目（无水电）', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      await service.generateBillForBillingDate(buildLease(), utc('2025-01-01'));
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: BillStatus.UNPAID }),
+      );
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(2);
+      expect(items[0]).toEqual(
+        expect.objectContaining({
+          category: BillCategory.RENT,
+          name: '房租',
+          amount: 1000,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        }),
+      );
+      expect(items[1]).toEqual(
+        expect.objectContaining({
+          category: BillCategory.FEE,
+          name: '管理费',
+          amount: 50,
+        }),
+      );
+    });
+
+    it('非首期且读数齐全时直接计算水电金额', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 130 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+      await service.generateBillForBillingDate(buildLease(), utc('2025-02-01'));
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: BillStatus.UNPAID }),
+      );
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(4);
+      expect(items[2]).toEqual(
+        expect.objectContaining({
+          category: BillCategory.UTILITY,
+          name: '水费',
+          amount: 150,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        }),
+      );
+      expect(items[3]).toEqual(
+        expect.objectContaining({
+          category: BillCategory.UTILITY,
+          name: '电费',
+          amount: 60,
+        }),
+      );
+      expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+        'b1',
+        undefined,
+      );
+    });
+
+    it('读数缺失时账单置为 PENDING，水电条目金额为 0', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      await service.generateBillForBillingDate(buildLease(), utc('2025-02-01'));
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: BillStatus.PENDING }),
+      );
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items[2]).toEqual(
+        expect.objectContaining({ name: '水费', amount: 0 }),
+      );
+      expect(items[3]).toEqual(
+        expect.objectContaining({ name: '电费', amount: 0 }),
+      );
+    });
+
+    it('起止读数为同一条记录时视为读数不足（PENDING）', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+      await service.generateBillForBillingDate(buildLease(), utc('2025-02-01'));
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: BillStatus.PENDING }),
+      );
+    });
+  });
+
+  describe('generateLeaseBills', () => {
+    it('DRAFT / EXPIRED 租约不生成账单', async () => {
+      expect(
+        await service.generateLeaseBills(
+          buildLease({ status: LeaseStatus.DRAFT }),
+          { today: utc('2025-03-01') },
+        ),
+      ).toEqual([]);
+      expect(
+        await service.generateLeaseBills(
+          buildLease({ status: LeaseStatus.EXPIRED }),
+          { today: utc('2025-03-01') },
+        ),
+      ).toEqual([]);
+      expect(billsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('为每个出账日各生成一张账单', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const bills = await service.generateLeaseBills(
+        buildLease({ startDate: utc('2025-10-01') }),
+        { today: utc('2025-12-15') },
+      );
+      expect(bills).toHaveLength(3);
+      expect(bills.map((b) => b.id)).toEqual(['b1', 'b2', 'b3']);
+    });
+
+    it('onlyCurrentPeriod 只生成最后一个出账日的账单', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const bills = await service.generateLeaseBills(
+        buildLease({ startDate: utc('2025-10-01') }),
+        { today: utc('2025-12-15'), onlyCurrentPeriod: true },
+      );
+      expect(bills).toHaveLength(1);
+      expect(bills[0].billingDate).toEqual(utc('2025-12-01'));
+    });
+  });
+
+  describe('generateBills / generateCurrentBills', () => {
+    it('指定租约不属于该组织时抛出 404', async () => {
+      leasesRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.generateBills('org1', { leaseId: 'l9' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('指定租约时只为该租约生成', async () => {
+      leasesRepo.findOne.mockResolvedValue(buildLease());
+      billsRepo.find.mockResolvedValue([]);
+      const result = await service.generateBills('org1', {
+        leaseId: 'l1',
+        today: utc('2025-01-10'),
+      });
+      expect(result.leaseCount).toBe(1);
+      expect(result.billIds).toEqual(['b1']);
+    });
+
+    it('未指定租约时为组织内所有 ACTIVE 租约生成', async () => {
+      leasesRepo.find.mockResolvedValue([
+        buildLease(),
+        buildLease({ id: 'l2', roomId: 'r2' }),
+      ]);
+      billsRepo.find.mockResolvedValue([]);
+      const result = await service.generateCurrentBills(
+        'org1',
+        utc('2025-01-10'),
+      );
+      expect(leasesRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { organizationId: 'org1', status: LeaseStatus.ACTIVE },
+        }),
+      );
+      expect(result.leaseCount).toBe(2);
+      expect(result.billIds).toEqual(['b1', 'b2']);
+    });
+  });
+
+  describe('createDepositBill', () => {
+    it('金额小于等于 0 时不创建', async () => {
+      await expect(
+        service.createDepositBill(buildLease(), DepositType.ROOM, 0),
+      ).resolves.toBeNull();
+      expect(billsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('创建押金账单、押金条目与押金记录', async () => {
+      const deposit = await service.createDepositBill(
+        buildLease(),
+        DepositType.KEY,
+        200,
+      );
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          leaseId: 'l1',
+          status: BillStatus.UNPAID,
+          totalAmount: 200,
+          paidAmount: 0,
+          billingDate: utc('2025-01-01'),
+        }),
+      );
+      expect(billItemsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billId: 'b1',
+          category: BillCategory.DEPOSIT,
+          name: '钥匙押金',
+          amount: 200,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-12-31'),
+        }),
+      );
+      expect(depositsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          leaseId: 'l1',
+          billId: 'b1',
+          type: DepositType.KEY,
+          amount: 200,
+          status: DepositStatus.UNPAID,
+        }),
+      );
+      expect(deposit).toEqual(expect.objectContaining({ billId: 'b1' }));
+    });
+  });
+
+  describe('applyUtilityReadingToBill', () => {
+    const billWithUtilityItems = () => ({
+      id: 'b1',
+      organizationId: 'org1',
+      leaseId: 'l1',
+      status: BillStatus.PENDING,
+      lease: buildLease(),
+      items: [
+        {
+          id: 'i1',
+          category: BillCategory.UTILITY,
+          name: '水费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+        {
+          id: 'i2',
+          category: BillCategory.UTILITY,
+          name: '电费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+      ],
+    });
+    const readings = {
+      previousWater: 100,
+      currentWater: 130,
+      previousPower: 200,
+      currentPower: 260,
+    };
+
+    it('账单不存在时抛出 404', async () => {
+      billsRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.applyUtilityReadingToBill('org1', 'b9', readings),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('账单缺少水电条目时抛出 400', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        ...billWithUtilityItems(),
+        items: [],
+      });
+      await expect(
+        service.applyUtilityReadingToBill('org1', 'b1', readings),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('本期读数小于上期读数时抛出 400（负用量拒绝）', async () => {
+      billsRepo.findOne.mockResolvedValue(billWithUtilityItems());
+      await expect(
+        service.applyUtilityReadingToBill('org1', 'b1', {
+          ...readings,
+          currentWater: 90,
+        }),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        service.applyUtilityReadingToBill('org1', 'b1', {
+          ...readings,
+          currentPower: 100,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('按租约单价更新水电金额、账单置为 UNPAID 并 upsert 读数', async () => {
+      billsRepo.findOne.mockResolvedValue(billWithUtilityItems());
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'm1' })
+        .mockResolvedValue(null);
+      await service.applyUtilityReadingToBill('org1', 'b1', readings);
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        status: BillStatus.UNPAID,
+      });
+      // 已存在的读数更新值，不存在的创建
+      expect(meterReadingsRepo.update).toHaveBeenCalledWith('m1', {
+        value: 100,
+      });
+      expect(meterReadingsRepo.save).toHaveBeenCalledTimes(3);
+      expect(meterReadingsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          organizationId: 'org1',
+          roomId: 'r1',
+          leaseId: 'l1',
+          meterType: MeterType.WATER,
+          readingDate: utc('2025-01-31'),
+          value: 130,
+        }),
+      );
+      expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+        'b1',
+        undefined,
+      );
+    });
+  });
+
+  describe('retryBillBilling', () => {
+    const pendingBill = () => ({
+      id: 'b1',
+      organizationId: 'org1',
+      leaseId: 'l1',
+      status: BillStatus.PENDING,
+      lease: buildLease(),
+      items: [
+        {
+          id: 'i1',
+          category: BillCategory.UTILITY,
+          name: '水费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+        {
+          id: 'i2',
+          category: BillCategory.UTILITY,
+          name: '电费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+      ],
+    });
+
+    it('账单不存在时抛出 404', async () => {
+      billsRepo.findOne.mockResolvedValue(null);
+      await expect(service.retryBillBilling('org1', 'b9')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('无水电条目时直接返回原账单', async () => {
+      const bill = { ...pendingBill(), items: [] };
+      billsRepo.findOne.mockResolvedValue(bill);
+      const result = await service.retryBillBilling('org1', 'b1');
+      expect(result).toBe(bill);
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('读数仍不齐全时保持原状', async () => {
+      billsRepo.findOne.mockResolvedValue(pendingBill());
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const result = await service.retryBillBilling('org1', 'b1');
+      expect(result.status).toBe(BillStatus.PENDING);
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('读数倒退时保持原状', async () => {
+      billsRepo.findOne.mockResolvedValue(pendingBill());
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 90 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+      const result = await service.retryBillBilling('org1', 'b1');
+      expect(result.status).toBe(BillStatus.PENDING);
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('按已有读数重算水电条目并置为 UNPAID', async () => {
+      const bill = pendingBill();
+      billsRepo.findOne
+        .mockResolvedValueOnce(bill)
+        .mockResolvedValue({ ...bill, status: BillStatus.UNPAID });
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 130 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+      await service.retryBillBilling('org1', 'b1');
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        status: BillStatus.UNPAID,
+      });
+      expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+        'b1',
+        undefined,
+      );
+    });
+  });
+});

@@ -1,0 +1,44 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayNotEmpty,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
+
+/** 单个房间的批量创建项 */
+export class BatchRoomItemDto {
+  @IsString()
+  @IsNotEmpty()
+  roomNo: string;
+
+  @IsString()
+  @IsNotEmpty()
+  layout: string;
+
+  @IsOptional()
+  @IsNumber()
+  area?: number;
+
+  @IsOptional()
+  @IsInt()
+  floor?: number;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  furnishings?: string[];
+}
+
+/** 批量创建房间请求 */
+export class BatchCreateRoomsDto {
+  @IsArray()
+  @ArrayNotEmpty()
+  @ValidateNested({ each: true })
+  @Type(() => BatchRoomItemDto)
+  rooms: BatchRoomItemDto[];
+}

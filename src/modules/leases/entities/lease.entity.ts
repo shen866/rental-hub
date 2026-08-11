@@ -1,0 +1,132 @@
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { Room } from '../../apartments/entities/room.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
+import { Deposit } from './deposit.entity';
+import { LeaseFee } from './lease-fee.entity';
+
+/** 付款周期 */
+export enum RentCycle {
+  MONTHLY = 'MONTHLY',
+  QUARTERLY = 'QUARTERLY',
+  YEARLY = 'YEARLY',
+}
+
+/** 租约状态 */
+export enum LeaseStatus {
+  DRAFT = 'DRAFT',
+  ACTIVE = 'ACTIVE',
+  TERMINATED = 'TERMINATED',
+  EXPIRED = 'EXPIRED',
+}
+
+/** 租约：房间与租客之间的一段租赁关系 */
+@Entity('leases')
+@Index(['organizationId', 'status'])
+@Index(['roomId', 'status'])
+export class Lease {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  organizationId: string;
+
+  @Column()
+  roomId: string;
+
+  @Column()
+  tenantId: string;
+
+  /** 起止日期（UTC 零点的日期） */
+  @Column({ type: 'date' })
+  startDate: Date;
+
+  @Column({ type: 'date' })
+  endDate: Date;
+
+  /** 每期租金 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    transformer: decimalTransformer,
+  })
+  rentAmount: number;
+
+  @Column({ type: 'enum', enum: RentCycle, default: RentCycle.MONTHLY })
+  rentCycle: RentCycle;
+
+  /** 房租押金 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  depositAmount: number;
+
+  /** 钥匙押金 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  keyDepositAmount: number;
+
+  /** 水费单价（元/吨） */
+  @Column('decimal', {
+    precision: 10,
+    scale: 2,
+    transformer: decimalTransformer,
+  })
+  waterUnitPrice: number;
+
+  /** 电费单价（元/度） */
+  @Column('decimal', {
+    precision: 10,
+    scale: 2,
+    transformer: decimalTransformer,
+  })
+  powerUnitPrice: number;
+
+  @Column({ type: 'enum', enum: LeaseStatus, default: LeaseStatus.DRAFT })
+  status: LeaseStatus;
+
+  /** 退租时间 */
+  @Column({ type: 'timestamptz', nullable: true })
+  terminatedAt?: Date | null;
+
+  @ManyToOne(() => Room)
+  @JoinColumn({ name: 'roomId' })
+  room: Room;
+
+  @ManyToOne(() => Tenant)
+  @JoinColumn({ name: 'tenantId' })
+  tenant: Tenant;
+
+  @OneToMany(() => LeaseFee, (fee) => fee.lease)
+  fees: LeaseFee[];
+
+  @OneToMany(() => Deposit, (deposit) => deposit.lease)
+  deposits: Deposit[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  @DeleteDateColumn()
+  deletedAt?: Date | null;
+}
