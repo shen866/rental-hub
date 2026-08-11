@@ -1,98 +1,53 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# t-harness
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+公寓租赁管理后端（NestJS 11 + TypeORM + PostgreSQL 16）。业务功能迁移自 tenant-hub 的公寓管理部分（不含 AI/agent 功能），数据模型与接口按 NestJS 实践重新设计。
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## 功能范围
 
-## Description
+- **认证**：注册 / 登录 / 修改密码（JWT Bearer，改密后旧令牌失效）
+- **组织与 RBAC**：多租户组织隔离（`x-organization-id` 头）、预置角色（owner/manager/readonly）+ 自定义角色、成员管理
+- **公寓与房间**：公寓 CRUD、批量建房（房间号去重）、房间状态机（空置/已租/维护/自用）
+- **租客**：独立租客档案，可按姓名/手机号检索
+- **租约**：草稿/生效/退租状态机，租约附加费用，押金（房租/钥匙）账单联动
+- **账单**：预付（租金+费用）/后付（水电）账期，水电抄表计费，PENDING 待抄表账单，收款分摊与抹零，作废与删除保护
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## 目录结构
 
-## Project setup
-
-```bash
-$ pnpm install
+```
+src/
+├── main.ts / app.module.ts / app.setup.ts   # 全局配置（前缀/管道/过滤器/拦截器）
+├── config/          # app.config.ts、database.config.ts
+├── common/          # decorators/ filters/ guards/ interceptors/ utils/
+├── modules/         # users / auth / organizations / apartments / tenants / leases / bills
+└── shared/database/ # DatabaseModule、decimalTransformer
+test/                # e2e 测试（真实 PostgreSQL）
 ```
 
-## Compile and run the project
+## 快速开始
+
+需要一个可用的 PostgreSQL（项目不含数据库编排，只负责连接）。
 
 ```bash
-# development
-$ pnpm run start
-
-# watch mode
-$ pnpm run start:dev
-
-# production mode
-$ pnpm run start:prod
+pnpm install
+cp .env.example .env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL
+pnpm start:dev              # http://localhost:3006/api
 ```
 
-## Run tests
+非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
 
-```bash
-# unit tests
-$ pnpm run test
+## 接口约定
 
-# e2e tests
-$ pnpm run test:e2e
+- 全局前缀 `/api`；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
+- 认证：`Authorization: Bearer <jwt>`；业务接口还需 `x-organization-id: <组织ID>` 头
+- 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
 
-# test coverage
-$ pnpm run test:cov
-```
+## 常用命令
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ pnpm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+| 命令             | 说明                             |
+| ---------------- | -------------------------------- |
+| `pnpm test`      | 单元测试（mock Repository）      |
+| `pnpm test:e2e`  | e2e 测试（独立库 t_harness_test）|
+| `pnpm lint`      | ESLint                           |
+| `pnpm format`    | Prettier                         |
+| `pnpm build`     | 构建到 dist/                     |
+| `pnpm start:dev` | 开发模式启动                     |

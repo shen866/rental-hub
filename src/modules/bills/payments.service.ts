@@ -1,0 +1,262 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
+import { Deposit, DepositStatus } from '../leases/entities/deposit.entity';
+import { Lease } from '../leases/entities/lease.entity';
+import { Bill, BillStatus } from './entities/bill.entity';
+import { Payment, PaymentMethod } from './entities/payment.entity';
+
+/** 收款入参 */
+export type RecordPaymentInput = {
+  amount: number;
+  waiverAmount?: number;
+  method: PaymentMethod;
+  note?: string;
+  paidAt?: Date | string;
+};
+
+/**
+ * 校验账单是否允许收款：
+ * 已结清/作废/待抄表不可收；金额必须大于 0；抹零 0~1 元且仅允许用于结清尾差
+ */
+export const assertBillPaymentAllowed = (
+  bill: { status: BillStatus; totalAmount: number; paidAmount: number },
+  amount: number,
+  waiverAmount = 0,
+): void => {
+  if (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID)
+    throw new BadRequestException('该账单已结清或作废，不能继续收款');
+  if (bill.status === BillStatus.PENDING)
+    throw new BadRequestException('该账单水电数据待补齐，暂时不能收款');
+  if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
+  if (waiverAmount < 0 || waiverAmount > 1)
+    throw new BadRequestException('抹零金额必须在 0~1 元之间');
+  const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+  const total = addMoney(amount, waiverAmount);
+  if (total > remaining)
+    throw new BadRequestException(
+      `收款金额加抹零金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
+    );
+  if (waiverAmount > 0 && total !== remaining)
+    throw new BadRequestException(
+      '使用抹零时，实收金额加抹零金额必须等于剩余应收',
+    );
+};
+
+/** 收款服务：单账单收款、租约级分摊收款、账单总额回写 */
+@Injectable()
+export class PaymentsService {
+  constructor(private readonly dataSource: DataSource) {}
+
+  private bills(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Bill);
+  }
+
+  private payments(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Payment);
+  }
+
+  private leases(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Lease);
+  }
+
+  private deposits(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(Deposit);
+  }
+
+  /** 回写账单总额/已收/状态，并联动关联押金的已付金额与状态 */
+  async refreshBillTotals(
+    billId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const bill = await this.bills(manager).findOne({
+      where: { id: billId },
+      relations: { items: true, payments: true },
+    });
+    if (!bill) return;
+
+    const totalAmount = addMoney(...bill.items.map((item) => item.amount));
+    const netPaidAmount = addMoney(
+      ...bill.payments.map((payment) =>
+        addMoney(payment.amount, payment.waiverAmount),
+      ),
+    );
+    const status =
+      bill.status === BillStatus.VOID || bill.status === BillStatus.PENDING
+        ? bill.status
+        : netPaidAmount >= totalAmount
+          ? BillStatus.PAID
+          : BillStatus.UNPAID;
+
+    await this.bills(manager).update(bill.id, {
+      totalAmount,
+      paidAmount: netPaidAmount,
+      status,
+    });
+
+    // 押金已退/已抵扣后不再随账单联动
+    const deposit = await this.deposits(manager).findOne({
+      where: { billId: bill.id },
+    });
+    if (
+      deposit &&
+      (deposit.status === DepositStatus.UNPAID ||
+        deposit.status === DepositStatus.PAID)
+    ) {
+      await this.deposits(manager).update(deposit.id, {
+        paidAmount: netPaidAmount,
+        status:
+          netPaidAmount >= deposit.amount
+            ? DepositStatus.PAID
+            : DepositStatus.UNPAID,
+      });
+    }
+  }
+
+  /** 单账单收款 */
+  async recordBillPayment(
+    orgId: string,
+    billId: string,
+    userId: string,
+    input: RecordPaymentInput,
+    manager?: EntityManager,
+  ): Promise<Payment> {
+    const bill = await this.bills(manager).findOne({
+      where: { id: billId, organizationId: orgId },
+    });
+    if (!bill) throw new NotFoundException('账单不存在');
+    assertBillPaymentAllowed(bill, input.amount, input.waiverAmount ?? 0);
+
+    const payment = await this.payments(manager).save(
+      this.payments(manager).create({
+        billId: bill.id,
+        recordedById: userId,
+        amount: input.amount,
+        waiverAmount: input.waiverAmount ?? 0,
+        method: input.method,
+        note: input.note ?? null,
+        paidAt: input.paidAt ? new Date(input.paidAt) : new Date(),
+      }),
+    );
+    await this.refreshBillTotals(bill.id, manager);
+    return payment;
+  }
+
+  /** 租约级收款：按账期从旧到新分摊到该租约各未结清账单 */
+  async recordLeasePayment(
+    orgId: string,
+    leaseId: string,
+    userId: string,
+    input: RecordPaymentInput,
+  ): Promise<Payment[]> {
+    const lease = await this.leases().findOne({
+      where: { id: leaseId, organizationId: orgId },
+    });
+    if (!lease) throw new NotFoundException('租约不存在');
+
+    const bills = await this.bills().find({
+      where: {
+        leaseId,
+        organizationId: orgId,
+        status: Not(In([BillStatus.VOID, BillStatus.PENDING])),
+      },
+      order: { billingDate: 'ASC' },
+    });
+
+    const paymentAmount = roundMoney(input.amount);
+    const waiver = roundMoney(input.waiverAmount ?? 0);
+    if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
+    if (waiver < 0 || waiver > 1)
+      throw new BadRequestException('抹零金额必须在 0~1 元之间');
+
+    const totalRemaining = bills.reduce(
+      (sum, bill) => addMoney(sum, subMoney(bill.totalAmount, bill.paidAmount)),
+      0,
+    );
+    const totalSettlement = addMoney(paymentAmount, waiver);
+    if (totalSettlement > totalRemaining)
+      throw new BadRequestException(
+        `收款金额加抹零金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
+      );
+    if (waiver > 0 && totalSettlement !== totalRemaining)
+      throw new BadRequestException(
+        '使用抹零时，实收金额加抹零金额必须等于剩余应收',
+      );
+
+    // 分摊：实收优先填满旧账单，抹零只补最后一笔尾差
+    const allocations: Array<{
+      billId: string;
+      amount: number;
+      waiver: number;
+    }> = [];
+    const fullyPaidBillIds: string[] = [];
+    let remainingPayment = paymentAmount;
+    let remainingWaiver = waiver;
+    for (const bill of bills) {
+      const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
+      if (billRemaining <= 0) {
+        if (bill.status !== BillStatus.PAID) fullyPaidBillIds.push(bill.id);
+        continue;
+      }
+      if (remainingPayment <= 0 && remainingWaiver <= 0) continue;
+
+      let applyAmount = 0;
+      let applyWaiver = 0;
+      if (remainingPayment > 0) {
+        applyAmount = roundMoney(Math.min(remainingPayment, billRemaining));
+        remainingPayment = subMoney(remainingPayment, applyAmount);
+        const afterPayment = subMoney(billRemaining, applyAmount);
+        if (remainingWaiver > 0 && afterPayment > 0) {
+          applyWaiver = roundMoney(Math.min(remainingWaiver, afterPayment));
+          remainingWaiver = subMoney(remainingWaiver, applyWaiver);
+        }
+      } else {
+        applyWaiver = roundMoney(Math.min(remainingWaiver, billRemaining));
+        remainingWaiver = subMoney(remainingWaiver, applyWaiver);
+      }
+      if (applyAmount > 0 || applyWaiver > 0) {
+        allocations.push({
+          billId: bill.id,
+          amount: applyAmount,
+          waiver: applyWaiver,
+        });
+      }
+    }
+
+    return this.dataSource.transaction(async (manager) => {
+      const created: Payment[] = [];
+      for (const allocation of allocations) {
+        const payment = await this.payments(manager).save(
+          this.payments(manager).create({
+            billId: allocation.billId,
+            recordedById: userId,
+            amount: allocation.amount,
+            waiverAmount: allocation.waiver,
+            method: input.method,
+            note: input.note ?? null,
+            paidAt: input.paidAt ? new Date(input.paidAt) : new Date(),
+          }),
+        );
+        created.push(payment);
+        await this.refreshBillTotals(allocation.billId, manager);
+      }
+      // 修正剩余应收为 0 但状态未结清的账单
+      for (const billId of fullyPaidBillIds) {
+        const bill = await this.bills(manager).findOne({
+          where: { id: billId },
+        });
+        if (bill && bill.status !== BillStatus.PAID) {
+          await this.bills(manager).update(billId, {
+            paidAmount: bill.totalAmount,
+            status: BillStatus.PAID,
+          });
+        }
+      }
+      return created;
+    });
+  }
+}

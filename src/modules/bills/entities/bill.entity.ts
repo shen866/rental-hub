@@ -1,0 +1,88 @@
+import {
+  Column,
+  CreateDateColumn,
+  DeleteDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { Lease } from '../../leases/entities/lease.entity';
+import { BillItem } from './bill-item.entity';
+import { Payment } from './payment.entity';
+
+/** 账单状态：待收 / 待抄表 / 已结清 / 已作废 */
+export enum BillStatus {
+  UNPAID = 'UNPAID',
+  PENDING = 'PENDING',
+  PAID = 'PAID',
+  VOID = 'VOID',
+}
+
+/** 账单：某个账期应向租约收取的一笔款项 */
+@Entity('bills')
+@Index(['organizationId', 'status'])
+@Index(['leaseId', 'billingDate'])
+export class Bill {
+  @PrimaryGeneratedColumn('uuid')
+  id: string;
+
+  @Column()
+  organizationId: string;
+
+  @Column()
+  leaseId: string;
+
+  /** 出账日期（预付账期开始日） */
+  @Column({ type: 'date' })
+  billingDate: Date;
+
+  /** 应收截止日期 */
+  @Column({ type: 'date' })
+  dueDate: Date;
+
+  @Column({ type: 'enum', enum: BillStatus, default: BillStatus.UNPAID })
+  status: BillStatus;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  totalAmount: number;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  paidAmount: number;
+
+  @Column({ type: 'varchar', nullable: true })
+  note?: string | null;
+
+  @ManyToOne(() => Lease)
+  @JoinColumn({ name: 'leaseId' })
+  lease: Lease;
+
+  @OneToMany(() => BillItem, (item) => item.bill)
+  items: BillItem[];
+
+  @OneToMany(() => Payment, (payment) => payment.bill)
+  payments: Payment[];
+
+  @CreateDateColumn()
+  createdAt: Date;
+
+  @UpdateDateColumn()
+  updatedAt: Date;
+
+  @DeleteDateColumn()
+  deletedAt?: Date | null;
+}
