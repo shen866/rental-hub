@@ -1,4 +1,4 @@
-# t-harness
+# rental-hub-api
 
 公寓租赁管理后端（NestJS 11 + TypeORM + PostgreSQL 16）。业务功能迁移自 tenant-hub 的公寓管理部分（不含 AI/agent 功能），数据模型与接口按 NestJS 实践重新设计。
 
