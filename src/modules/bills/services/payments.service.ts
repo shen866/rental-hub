@@ -4,11 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
-import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
-import { Deposit, DepositStatus } from '../leases/entities/deposit.entity';
-import { Lease } from '../leases/entities/lease.entity';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { Payment, PaymentMethod } from './entities/payment.entity';
+import {
+  addMoney,
+  roundMoney,
+  subMoney,
+} from '../../../common/utils/money.util';
+import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { Payment, PaymentMethod } from '../entities/payment.entity';
 
 /** 收款入参 */
 export type RecordPaymentInput = {
@@ -50,7 +55,11 @@ export const assertBillPaymentAllowed = (
 /** 收款服务：单账单收款、租约级分摊收款、账单总额回写 */
 @Injectable()
 export class PaymentsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly leaseQueries: LeaseQueryService,
+    private readonly depositService: DepositService,
+  ) {}
 
   private bills(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Bill);
@@ -58,14 +67,6 @@ export class PaymentsService {
 
   private payments(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Payment);
-  }
-
-  private leases(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Lease);
-  }
-
-  private deposits(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Deposit);
   }
 
   /** 回写账单总额/已收/状态，并联动关联押金的已付金额与状态 */
@@ -99,21 +100,20 @@ export class PaymentsService {
     });
 
     // 押金已退/已抵扣后不再随账单联动
-    const deposit = await this.deposits(manager).findOne({
-      where: { billId: bill.id },
-    });
+    const deposit = await this.depositService.findByBillId(bill.id, manager);
     if (
       deposit &&
       (deposit.status === DepositStatus.UNPAID ||
         deposit.status === DepositStatus.PAID)
     ) {
-      await this.deposits(manager).update(deposit.id, {
-        paidAmount: netPaidAmount,
-        status:
-          netPaidAmount >= deposit.amount
-            ? DepositStatus.PAID
-            : DepositStatus.UNPAID,
-      });
+      await this.depositService.updatePaidAmount(
+        deposit.id,
+        netPaidAmount,
+        netPaidAmount >= deposit.amount
+          ? DepositStatus.PAID
+          : DepositStatus.UNPAID,
+        manager,
+      );
     }
   }
 
@@ -153,9 +153,7 @@ export class PaymentsService {
     userId: string,
     input: RecordPaymentInput,
   ): Promise<Payment[]> {
-    const lease = await this.leases().findOne({
-      where: { id: leaseId, organizationId: orgId },
-    });
+    const lease = await this.leaseQueries.findById(orgId, leaseId);
     if (!lease) throw new NotFoundException('租约不存在');
 
     const bills = await this.bills().find({

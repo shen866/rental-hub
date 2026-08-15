@@ -6,17 +6,19 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
-import { mulMoney, subMoney } from '../../common/utils/money.util';
+import { mulMoney, subMoney } from '../../../common/utils/money.util';
+import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
+import { FeeType } from '../../leases/entities/lease-fee.entity';
 import {
-  Deposit,
-  DepositStatus,
-  DepositType,
-} from '../leases/entities/deposit.entity';
-import { FeeType } from '../leases/entities/lease-fee.entity';
-import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillCategory, BillItem } from './entities/bill-item.entity';
-import { MeterReading, MeterType } from './entities/meter-reading.entity';
+  Lease,
+  LeaseStatus,
+  RentCycle,
+} from '../../leases/entities/lease.entity';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillCategory, BillItem } from '../entities/bill-item.entity';
+import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
 
 dayjs.extend(utc);
@@ -86,6 +88,8 @@ export class BillingEngineService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,
+    private readonly leaseQueries: LeaseQueryService,
+    private readonly depositService: DepositService,
   ) {}
 
   private bills(manager?: EntityManager) {
@@ -98,14 +102,6 @@ export class BillingEngineService {
 
   private meterReadings(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(MeterReading);
-  }
-
-  private leases(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Lease);
-  }
-
-  private deposits(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(Deposit);
   }
 
   /** 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电） */
@@ -371,9 +367,8 @@ export class BillingEngineService {
     if (!options?.leaseId) {
       return this.generateCurrentBills(orgId, options?.today);
     }
-    const lease = await this.leases().findOne({
-      where: { id: options.leaseId, organizationId: orgId },
-      relations: { fees: true },
+    const lease = await this.leaseQueries.findById(orgId, options.leaseId, {
+      fees: true,
     });
     if (!lease) throw new NotFoundException('租约不存在');
     const bills = await this.generateLeaseBills(lease, {
@@ -387,10 +382,7 @@ export class BillingEngineService {
     orgId: string,
     today: Date = new Date(),
   ): Promise<{ leaseCount: number; billIds: string[] }> {
-    const leases = await this.leases().find({
-      where: { organizationId: orgId, status: LeaseStatus.ACTIVE },
-      relations: { fees: true },
-    });
+    const leases = await this.leaseQueries.findActive(orgId, { fees: true });
     const billIds: string[] = [];
     for (const lease of leases) {
       const bills = await this.generateLeaseBills(lease, { today });
@@ -430,16 +422,59 @@ export class BillingEngineService {
         periodEnd,
       }),
     );
-    return this.deposits(manager).save(
-      this.deposits(manager).create({
+    return this.depositService.create(
+      {
         organizationId: lease.organizationId,
         leaseId: lease.id,
         billId: bill.id,
         type,
         amount,
-        status: DepositStatus.UNPAID,
-      }),
+      },
+      manager,
     );
+  }
+
+  /** 写入租约的初始水电读数（readingDate 为起租日 UTC 零点）；未提供的读数跳过 */
+  async saveInitialReadings(
+    lease: Lease,
+    waterValue?: number,
+    powerValue?: number,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const readings = this.meterReadings(manager);
+    const readingDate = startOfDay(lease.startDate).toDate();
+    const base = {
+      organizationId: lease.organizationId,
+      roomId: lease.roomId,
+      leaseId: lease.id,
+      readingDate,
+    };
+    if (waterValue !== undefined) {
+      await readings.save(
+        readings.create({
+          ...base,
+          meterType: MeterType.WATER,
+          value: waterValue,
+        }),
+      );
+    }
+    if (powerValue !== undefined) {
+      await readings.save(
+        readings.create({
+          ...base,
+          meterType: MeterType.POWER,
+          value: powerValue,
+        }),
+      );
+    }
+  }
+
+  /** 统计某租约的抄表读数条数 */
+  async countLeaseReadings(
+    leaseId: string,
+    manager?: EntityManager,
+  ): Promise<number> {
+    return this.meterReadings(manager).count({ where: { leaseId } });
   }
 
   /** 同房间同表同日期已存在读数则更新，否则创建 */

@@ -5,14 +5,14 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { OrgId } from '../../common/decorators/org-id.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../organizations/permissions.constants';
-import { User } from '../users/entities/user.entity';
-import { RecordPaymentDto } from './dto/record-payment.dto';
-import { PaymentsService } from './payments.service';
+import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { OrgId } from '../../../common/decorators/org-id.decorator';
+import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { User } from '../../users/entities/user.entity';
+import { RecordPaymentDto } from '../dto/record-payment.dto';
+import { PaymentsService } from '../services/payments.service';
 
 /** 租约级收款接口（按账期从旧到新自动分摊销账） */
 @ApiTags('LeasePayments')

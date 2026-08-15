@@ -1,11 +1,12 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { Room } from '../apartments/entities/room.entity';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { Room } from '../../apartments/entities/room.entity';
+import { LeaseStatus } from '../../leases/entities/lease.entity';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { BillingEngineService } from './billing-engine.service';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { MeterReading, MeterType } from './entities/meter-reading.entity';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
 
 type RepoMock = {
@@ -30,9 +31,9 @@ describe('MeterReadingsService', () => {
   let service: MeterReadingsService;
   let meterReadingsRepo: RepoMock;
   let roomsRepo: RepoMock;
-  let leasesRepo: RepoMock;
   let billsRepo: RepoMock;
   let billingEngine: { retryBillBilling: jest.Mock };
+  let leaseQueryService: { findByRoomOnDate: jest.Mock; findActive: jest.Mock };
 
   const room = {
     id: 'r1',
@@ -51,14 +52,13 @@ describe('MeterReadingsService', () => {
   beforeEach(async () => {
     meterReadingsRepo = createRepoMock();
     roomsRepo = createRepoMock();
-    leasesRepo = createRepoMock();
     billsRepo = createRepoMock();
     billingEngine = { retryBillBilling: jest.fn() };
+    leaseQueryService = { findByRoomOnDate: jest.fn(), findActive: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
       [MeterReading, meterReadingsRepo],
       [Room, roomsRepo],
-      [Lease, leasesRepo],
       [Bill, billsRepo],
     ]);
     const dataSource = {
@@ -73,6 +73,7 @@ describe('MeterReadingsService', () => {
         MeterReadingsService,
         { provide: DataSource, useValue: dataSource },
         { provide: BillingEngineService, useValue: billingEngine },
+        { provide: LeaseQueryService, useValue: leaseQueryService },
       ],
     }).compile();
     service = module.get(MeterReadingsService);
@@ -95,7 +96,10 @@ describe('MeterReadingsService', () => {
 
     it('同房间同日期录入水电两条读数，并关联当日生效租约', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
-      leasesRepo.findOne.mockResolvedValue({ id: 'l1', roomId: 'r1' });
+      leaseQueryService.findByRoomOnDate.mockResolvedValue({
+        id: 'l1',
+        roomId: 'r1',
+      });
       billsRepo.find.mockResolvedValue([]);
       await service.record('org1', input);
       expect(meterReadingsRepo.save).toHaveBeenCalledTimes(2);
@@ -119,7 +123,7 @@ describe('MeterReadingsService', () => {
 
     it('无生效租约时读数 leaseId 为空', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
-      leasesRepo.findOne.mockResolvedValue(null);
+      leaseQueryService.findByRoomOnDate.mockResolvedValue(null);
       billsRepo.find.mockResolvedValue([]);
       const result = await service.record('org1', input);
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
@@ -130,7 +134,7 @@ describe('MeterReadingsService', () => {
 
     it('录入后自动重试该房间的待抄表账单', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
-      leasesRepo.findOne.mockResolvedValue({ id: 'l1' });
+      leaseQueryService.findByRoomOnDate.mockResolvedValue({ id: 'l1' });
       billsRepo.find.mockResolvedValue([{ id: 'b1' }, { id: 'b2' }]);
       billingEngine.retryBillBilling
         .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
@@ -176,7 +180,7 @@ describe('MeterReadingsService', () => {
 
   describe('listRooms', () => {
     it('返回有待抄表房间及各房间最新水电读数', async () => {
-      leasesRepo.find.mockResolvedValue([
+      leaseQueryService.findActive.mockResolvedValue([
         {
           id: 'l1',
           roomId: 'r1',
@@ -223,11 +227,9 @@ describe('MeterReadingsService', () => {
         },
       ]);
       const result = await service.listRooms('org1');
-      expect(leasesRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { organizationId: 'org1', status: LeaseStatus.ACTIVE },
-        }),
-      );
+      expect(leaseQueryService.findActive).toHaveBeenCalledWith('org1', {
+        room: { apartment: true },
+      });
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual(
         expect.objectContaining({
@@ -252,7 +254,7 @@ describe('MeterReadingsService', () => {
     });
 
     it('无活跃租约时返回空列表', async () => {
-      leasesRepo.find.mockResolvedValue([]);
+      leaseQueryService.findActive.mockResolvedValue([]);
       await expect(service.listRooms('org1')).resolves.toEqual([]);
       expect(meterReadingsRepo.find).not.toHaveBeenCalled();
     });

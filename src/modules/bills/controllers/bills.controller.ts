@@ -15,20 +15,20 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
-import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { OrgId } from '../../common/decorators/org-id.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../organizations/permissions.constants';
-import { User } from '../users/entities/user.entity';
-import { BillingEngineService } from './billing-engine.service';
-import { BillsService } from './bills.service';
-import { GenerateBillsDto } from './dto/generate-bills.dto';
-import { ListBillsQueryDto } from './dto/list-bills-query.dto';
-import { RecordPaymentDto } from './dto/record-payment.dto';
-import { UtilityReadingDto } from './dto/utility-reading.dto';
-import { BillCategory } from './entities/bill-item.entity';
-import { PaymentsService } from './payments.service';
+import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { OrgId } from '../../../common/decorators/org-id.decorator';
+import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { User } from '../../users/entities/user.entity';
+import { BillingEngineService } from '../services/billing-engine.service';
+import { BillsService } from '../services/bills.service';
+import { GenerateBillsDto } from '../dto/generate-bills.dto';
+import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
+import { RecordPaymentDto } from '../dto/record-payment.dto';
+import { UtilityReadingDto } from '../dto/utility-reading.dto';
+import { BillCategory } from '../entities/bill-item.entity';
+import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
 @ApiTags('Bills')

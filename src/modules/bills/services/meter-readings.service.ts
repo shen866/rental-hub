@@ -1,19 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import {
-  Between,
-  DataSource,
-  In,
-  LessThanOrEqual,
-  MoreThanOrEqual,
-} from 'typeorm';
-import { Room } from '../apartments/entities/room.entity';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { Between, DataSource, In } from 'typeorm';
+import { Room } from '../../apartments/entities/room.entity';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { BillingEngineService } from './billing-engine.service';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillCategory } from './entities/bill-item.entity';
-import { MeterReading, MeterType } from './entities/meter-reading.entity';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillCategory } from '../entities/bill-item.entity';
+import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 
 dayjs.extend(utc);
 
@@ -41,6 +35,7 @@ export class MeterReadingsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly billingEngine: BillingEngineService,
+    private readonly leaseQueries: LeaseQueryService,
   ) {}
 
   private meterReadings() {
@@ -49,10 +44,6 @@ export class MeterReadingsService {
 
   private rooms() {
     return this.dataSource.getRepository(Room);
-  }
-
-  private leases() {
-    return this.dataSource.getRepository(Lease);
   }
 
   private bills() {
@@ -94,15 +85,11 @@ export class MeterReadingsService {
 
     const readingDate = dayjs.utc(input.readingDate).startOf('day').toDate();
     // 读数归属抄表日期内生效的租约（可能为空，如入住前初始读数）
-    const lease = await this.leases().findOne({
-      where: {
-        roomId: room.id,
-        organizationId: orgId,
-        startDate: LessThanOrEqual(readingDate),
-        endDate: MoreThanOrEqual(readingDate),
-      },
-      order: { startDate: 'DESC' },
-    });
+    const lease = await this.leaseQueries.findByRoomOnDate(
+      orgId,
+      room.id,
+      readingDate,
+    );
 
     const baseReading = {
       organizationId: orgId,
@@ -154,10 +141,8 @@ export class MeterReadingsService {
 
   /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数） */
   async listRooms(orgId: string) {
-    const leases = await this.leases().find({
-      where: { organizationId: orgId, status: LeaseStatus.ACTIVE },
-      relations: { room: { apartment: true } },
-      order: { startDate: 'DESC' },
+    const leases = await this.leaseQueries.findActive(orgId, {
+      room: { apartment: true },
     });
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
     if (roomIds.length === 0) return [];
