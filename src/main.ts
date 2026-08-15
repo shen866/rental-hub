@@ -14,7 +14,7 @@ async function bootstrap() {
   app.enableCors({ origin: corsOrigins.length > 0 ? corsOrigins : true });
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('t-harness 公寓租赁管理 API')
+    .setTitle('rental-hub-api 公寓租赁管理 API')
     .setDescription(
       '公寓租赁管理系统 REST 接口文档（组织、公寓、房间、租客、租约、账单、抄表、收款）。' +
         '业务接口需携带 Bearer JWT 与 x-organization-id 请求头；' +
