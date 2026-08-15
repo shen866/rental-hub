@@ -13,6 +13,10 @@ export const PERMISSIONS = {
   ORG_MANAGE: 'org:manage',
   ORG_ROLE_MANAGE: 'org_role:manage',
   MEMBER_MANAGE: 'member:manage',
+  PROVIDER_VIEW: 'provider:view',
+  PROVIDER_MANAGE: 'provider:manage',
+  AGENT_VIEW: 'agent:view',
+  AGENT_MANAGE: 'agent:manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

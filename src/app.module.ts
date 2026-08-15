@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
+import { AgentModule } from './modules/agent/agent.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { BillsModule } from './modules/bills/bills.module';
@@ -26,6 +27,7 @@ import { DatabaseModule } from './shared/database/database.module';
     TenantsModule,
     BillsModule,
     LeasesModule,
+    AgentModule,
   ],
 })
 export class AppModule {}
