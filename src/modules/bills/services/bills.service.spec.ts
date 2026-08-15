@@ -1,11 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { Deposit, DepositStatus } from '../leases/entities/deposit.entity';
+import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
 import { BillsService } from './bills.service';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillItem } from './entities/bill-item.entity';
-import { Payment } from './entities/payment.entity';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillItem } from '../entities/bill-item.entity';
+import { Payment } from '../entities/payment.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -30,19 +31,18 @@ describe('BillsService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
-  let depositsRepo: RepoMock;
+  let depositService: { findByBillId: jest.Mock; remove: jest.Mock };
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
-    depositsRepo = createRepoMock();
+    depositService = { findByBillId: jest.fn(), remove: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
-      [Deposit, depositsRepo],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -52,7 +52,11 @@ describe('BillsService', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [BillsService, { provide: DataSource, useValue: dataSource }],
+      providers: [
+        BillsService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: DepositService, useValue: depositService },
+      ],
     }).compile();
     service = module.get(BillsService);
   });
@@ -95,7 +99,7 @@ describe('BillsService', () => {
       billsRepo.findOne
         .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
         .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
-      depositsRepo.findOne.mockResolvedValue({
+      depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
         status: DepositStatus.UNPAID,
@@ -109,20 +113,23 @@ describe('BillsService', () => {
         status: BillStatus.VOID,
         totalAmount: 0,
       });
-      expect(depositsRepo.delete).toHaveBeenCalledWith('d1');
+      expect(depositService.remove).toHaveBeenCalledWith(
+        'd1',
+        expect.anything(),
+      );
     });
 
     it('押金已支付时不删除押金记录', async () => {
       billsRepo.findOne
         .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
         .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
-      depositsRepo.findOne.mockResolvedValue({
+      depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
         status: DepositStatus.PAID,
       });
       await service.void('org1', 'b1');
-      expect(depositsRepo.delete).not.toHaveBeenCalled();
+      expect(depositService.remove).not.toHaveBeenCalled();
     });
 
     it('已作废或有实收的已结清账单不允许作废', async () => {
@@ -155,7 +162,7 @@ describe('BillsService', () => {
           paidAmount: 0,
         })
         .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       await service.void('org1', 'b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,

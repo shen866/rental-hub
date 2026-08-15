@@ -5,26 +5,24 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
-import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { BillingEngineService } from '../bills/billing-engine.service';
-import {
-  MeterReading,
-  MeterType,
-} from '../bills/entities/meter-reading.entity';
-import { Tenant } from '../tenants/entities/tenant.entity';
-import { CreateLeaseDto } from './dto/create-lease.dto';
-import { ListLeasesQueryDto } from './dto/list-leases-query.dto';
-import { UpdateLeaseDto } from './dto/update-lease.dto';
-import { DepositType } from './entities/deposit.entity';
-import { LeaseFee } from './entities/lease-fee.entity';
-import { Lease, LeaseStatus } from './entities/lease.entity';
+import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
+import { CreateLeaseDto } from '../dto/create-lease.dto';
+import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
+import { UpdateLeaseDto } from '../dto/update-lease.dto';
+import { LeaseFee } from '../entities/lease-fee.entity';
+import { Lease, LeaseStatus } from '../entities/lease.entity';
 import {
   LeaseLifecycleService,
   LeaseWithExpiredFlag,
   startOfLeaseDay,
 } from './lease-lifecycle.service';
 
-/** 租约管理：签约、变更、激活、退租，与押金账单/房间状态/账单引擎联动 */
+/**
+ * 租约域服务：只负责租约自身的规则——校验、状态机、房间占用、CRUD。
+ * 跨域的账单编排（签约/激活时建押金账单、初始抄表、生成首期账单）已上移到 use-cases 层，
+ * 因此本服务不再依赖 bills 模块。
+ */
 @Injectable()
 export class LeasesService {
   constructor(
@@ -35,7 +33,6 @@ export class LeasesService {
     @InjectRepository(Tenant)
     private readonly tenantsRepository: Repository<Tenant>,
     private readonly dataSource: DataSource,
-    private readonly billingEngine: BillingEngineService,
     private readonly lifecycle: LeaseLifecycleService,
   ) {}
 
@@ -74,14 +71,11 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
-  /**
-   * 创建租约：校验房间（本组织 + 空置）与租客（本组织）后，事务内写入租约与费用。
-   * 初始状态 ACTIVE 时联动：押金账单、初始水电读数（DTO 提供时）、房间置已租、生成当期账单。
-   */
-  async create(
+  /** 签约前置校验：房间（本组织 + 空置）与租客（本组织） */
+  async assertSignable(
     organizationId: string,
     dto: CreateLeaseDto,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
+  ): Promise<{ room: Room }> {
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId, apartment: { organizationId } },
       relations: { apartment: true },
@@ -94,62 +88,45 @@ export class LeasesService {
       where: { id: dto.tenantId, organizationId },
     });
     if (!tenant) throw new NotFoundException('租客不存在');
+    return { room };
+  }
 
+  /** 在给定事务内写入租约与费用，返回租约（含 id/status）与费用 */
+  async createLeaseRecord(
+    manager: EntityManager,
+    organizationId: string,
+    dto: CreateLeaseDto,
+  ): Promise<{ lease: Lease; fees: LeaseFee[] }> {
     const status = dto.status ?? LeaseStatus.DRAFT;
-    const leaseId = await this.dataSource.transaction(async (manager) => {
-      const lease = await manager.getRepository(Lease).save(
-        manager.getRepository(Lease).create({
-          organizationId,
-          roomId: dto.roomId,
-          tenantId: dto.tenantId,
-          startDate: startOfLeaseDay(dto.startDate).toDate(),
-          endDate: startOfLeaseDay(dto.endDate).toDate(),
-          rentCycle: dto.rentCycle,
-          rentAmount: dto.rentAmount,
-          depositAmount: dto.roomDepositAmount ?? 0,
-          keyDepositAmount: dto.keyDepositAmount ?? 0,
-          waterUnitPrice: dto.waterUnitPrice,
-          powerUnitPrice: dto.powerUnitPrice,
-          status,
-        }),
-      );
-      const fees = dto.fees?.length
-        ? await manager
-            .getRepository(LeaseFee)
-            .save(dto.fees.map((fee) => ({ ...fee, leaseId: lease.id })))
-        : [];
+    const lease = await manager.getRepository(Lease).save(
+      manager.getRepository(Lease).create({
+        organizationId,
+        roomId: dto.roomId,
+        tenantId: dto.tenantId,
+        startDate: startOfLeaseDay(dto.startDate).toDate(),
+        endDate: startOfLeaseDay(dto.endDate).toDate(),
+        rentCycle: dto.rentCycle,
+        rentAmount: dto.rentAmount,
+        depositAmount: dto.roomDepositAmount ?? 0,
+        keyDepositAmount: dto.keyDepositAmount ?? 0,
+        waterUnitPrice: dto.waterUnitPrice,
+        powerUnitPrice: dto.powerUnitPrice,
+        status,
+      }),
+    );
+    const fees = dto.fees?.length
+      ? await manager
+          .getRepository(LeaseFee)
+          .save(dto.fees.map((fee) => ({ ...fee, leaseId: lease.id })))
+      : [];
+    return { lease, fees };
+  }
 
-      if (status === LeaseStatus.ACTIVE) {
-        await this.billingEngine.createDepositBill(
-          lease,
-          DepositType.ROOM,
-          lease.depositAmount,
-          manager,
-        );
-        await this.billingEngine.createDepositBill(
-          lease,
-          DepositType.KEY,
-          lease.keyDepositAmount,
-          manager,
-        );
-        await this.saveInitialReadings(
-          manager,
-          lease,
-          dto.initialWaterReading,
-          dto.initialPowerReading,
-        );
-        await manager
-          .getRepository(Room)
-          .update(room.id, { status: RoomStatus.OCCUPIED });
-        await this.billingEngine.generateLeaseBills(
-          { ...lease, fees },
-          { onlyCurrentPeriod: true },
-          manager,
-        );
-      }
-      return lease.id;
+  /** 房间置为已租（占用） */
+  async occupyRoom(manager: EntityManager, roomId: string): Promise<void> {
+    await manager.getRepository(Room).update(roomId, {
+      status: RoomStatus.OCCUPIED,
     });
-    return this.getById(organizationId, leaseId);
   }
 
   /** 变更 ACTIVE 租约的租金/水电单价；提供 fees 时整体替换（软删旧的 + 建新的） */
@@ -184,14 +161,11 @@ export class LeasesService {
     return this.getById(organizationId, id);
   }
 
-  /**
-   * 激活草稿租约（DRAFT → ACTIVE）：房间必须空置。
-   * 事务内：置 ACTIVE、创建押金账单、无读数则按 0 补齐初始读数、房间置已租、生成当期账单。
-   */
-  async activate(
+  /** 激活前置校验：租约须为 DRAFT，房间须空置 */
+  async assertActivatable(
     organizationId: string,
     id: string,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
+  ): Promise<{ lease: Lease }> {
     const lease = await this.leasesRepository.findOne({
       where: { id, organizationId },
       relations: { fees: true },
@@ -207,40 +181,18 @@ export class LeasesService {
     if (room.status !== RoomStatus.VACANT) {
       throw new BadRequestException('房间非空置，无法激活租约');
     }
+    return { lease };
+  }
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager
-        .getRepository(Lease)
-        .update(id, { status: LeaseStatus.ACTIVE });
-      const activeLease = { ...lease, status: LeaseStatus.ACTIVE };
-      await this.billingEngine.createDepositBill(
-        activeLease,
-        DepositType.ROOM,
-        lease.depositAmount,
-        manager,
-      );
-      await this.billingEngine.createDepositBill(
-        activeLease,
-        DepositType.KEY,
-        lease.keyDepositAmount,
-        manager,
-      );
-      const readingCount = await manager.getRepository(MeterReading).count({
-        where: { leaseId: id },
-      });
-      if (readingCount === 0) {
-        await this.saveInitialReadings(manager, activeLease, 0, 0);
-      }
-      await manager
-        .getRepository(Room)
-        .update(lease.roomId, { status: RoomStatus.OCCUPIED });
-      await this.billingEngine.generateLeaseBills(
-        activeLease,
-        { onlyCurrentPeriod: true },
-        manager,
-      );
+  /** 在给定事务内把租约置为 ACTIVE，返回携带 ACTIVE 状态的租约（含 fees） */
+  async activateLeaseRecord(
+    manager: EntityManager,
+    lease: Lease,
+  ): Promise<Lease> {
+    await manager.getRepository(Lease).update(lease.id, {
+      status: LeaseStatus.ACTIVE,
     });
-    return this.getById(organizationId, id);
+    return { ...lease, status: LeaseStatus.ACTIVE };
   }
 
   /** 退租（ACTIVE → TERMINATED）：记录退租时间，房间置空置 */
@@ -265,40 +217,5 @@ export class LeasesService {
         .update(lease.roomId, { status: RoomStatus.VACANT });
     });
     return this.getById(organizationId, id);
-  }
-
-  /** 写入初始水电读数（readingDate 为起租日 UTC 零点）；未提供的读数跳过 */
-  private async saveInitialReadings(
-    manager: EntityManager,
-    lease: Lease,
-    waterValue?: number,
-    powerValue?: number,
-  ) {
-    const readings = manager.getRepository(MeterReading);
-    const readingDate = startOfLeaseDay(lease.startDate).toDate();
-    const base = {
-      organizationId: lease.organizationId,
-      roomId: lease.roomId,
-      leaseId: lease.id,
-      readingDate,
-    };
-    if (waterValue !== undefined) {
-      await readings.save(
-        readings.create({
-          ...base,
-          meterType: MeterType.WATER,
-          value: waterValue,
-        }),
-      );
-    }
-    if (powerValue !== undefined) {
-      await readings.save(
-        readings.create({
-          ...base,
-          meterType: MeterType.POWER,
-          value: powerValue,
-        }),
-      );
-    }
   }
 }

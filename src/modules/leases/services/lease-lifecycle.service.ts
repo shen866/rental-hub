@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { LessThan, Repository } from 'typeorm';
-import { Lease, LeaseStatus, RentCycle } from './entities/lease.entity';
+import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 
 dayjs.extend(utc);
 

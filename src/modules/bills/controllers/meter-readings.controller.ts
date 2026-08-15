@@ -5,13 +5,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
-import { OrgId } from '../../common/decorators/org-id.decorator';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../organizations/permissions.constants';
-import { ListMeterReadingsQueryDto } from './dto/list-meter-readings-query.dto';
-import { RecordMeterReadingDto } from './dto/record-meter-reading.dto';
-import { MeterReadingsService } from './meter-readings.service';
+import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
+import { OrgId } from '../../../common/decorators/org-id.decorator';
+import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
+import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
+import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（查看需 bill:view，录入需 bill:manage） */
 @ApiTags('MeterReadings')

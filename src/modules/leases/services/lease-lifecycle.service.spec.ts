@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Lease, LeaseStatus, RentCycle } from './entities/lease.entity';
+import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import {
   cycleMonths,
   LeaseLifecycleService,

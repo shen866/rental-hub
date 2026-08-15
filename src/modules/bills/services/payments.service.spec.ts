@@ -1,11 +1,12 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { Deposit, DepositStatus } from '../leases/entities/deposit.entity';
-import { Lease } from '../leases/entities/lease.entity';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillItem } from './entities/bill-item.entity';
-import { Payment, PaymentMethod } from './entities/payment.entity';
+import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillItem } from '../entities/bill-item.entity';
+import { Payment, PaymentMethod } from '../entities/payment.entity';
 import { assertBillPaymentAllowed, PaymentsService } from './payments.service';
 
 type RepoMock = {
@@ -85,22 +86,20 @@ describe('PaymentsService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
-  let leasesRepo: RepoMock;
-  let depositsRepo: RepoMock;
+  let leaseQueryService: { findById: jest.Mock };
+  let depositService: { findByBillId: jest.Mock; updatePaidAmount: jest.Mock };
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
-    leasesRepo = createRepoMock();
-    depositsRepo = createRepoMock();
+    leaseQueryService = { findById: jest.fn() };
+    depositService = { findByBillId: jest.fn(), updatePaidAmount: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
-      [Lease, leasesRepo],
-      [Deposit, depositsRepo],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -113,6 +112,8 @@ describe('PaymentsService', () => {
       providers: [
         PaymentsService,
         { provide: DataSource, useValue: dataSource },
+        { provide: LeaseQueryService, useValue: leaseQueryService },
+        { provide: DepositService, useValue: depositService },
       ],
     }).compile();
     service = module.get(PaymentsService);
@@ -126,7 +127,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }, { amount: 50 }],
         payments: [{ amount: 400, waiverAmount: 0 }],
       });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1050,
@@ -142,7 +143,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [{ amount: 999.5, waiverAmount: 0.5 }],
       });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1000,
@@ -158,7 +159,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 100 }],
         payments: [{ amount: 100, waiverAmount: 0 }],
       });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b1',
@@ -173,7 +174,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [{ amount: 1000, waiverAmount: 0 }],
       });
-      depositsRepo.findOne.mockResolvedValue({
+      depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
         amount: 1000,
@@ -181,10 +182,12 @@ describe('PaymentsService', () => {
         status: DepositStatus.UNPAID,
       });
       await service.refreshBillTotals('b1');
-      expect(depositsRepo.update).toHaveBeenCalledWith('d1', {
-        paidAmount: 1000,
-        status: DepositStatus.PAID,
-      });
+      expect(depositService.updatePaidAmount).toHaveBeenCalledWith(
+        'd1',
+        1000,
+        DepositStatus.PAID,
+        undefined,
+      );
     });
 
     it('已退租/已抵扣的押金不被联动修改', async () => {
@@ -194,14 +197,14 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [],
       });
-      depositsRepo.findOne.mockResolvedValue({
+      depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
         amount: 1000,
         status: DepositStatus.REFUNDED,
       });
       await service.refreshBillTotals('b1');
-      expect(depositsRepo.update).not.toHaveBeenCalled();
+      expect(depositService.updatePaidAmount).not.toHaveBeenCalled();
     });
   });
 
@@ -245,7 +248,7 @@ describe('PaymentsService', () => {
           items: [{ amount: 1000 }],
           payments: [{ amount: 500, waiverAmount: 0 }],
         });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       const payment = await service.recordBillPayment('org1', 'b1', 'u1', {
         ...input,
         paidAt: '2025-02-01T10:00:00Z',
@@ -281,7 +284,7 @@ describe('PaymentsService', () => {
           items: [{ amount: 1000 }],
           payments: [{ amount: 999.5, waiverAmount: 0.5 }],
         });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
       await service.recordBillPayment('org1', 'b1', 'u1', {
         amount: 999.5,
         waiverAmount: 0.5,
@@ -333,11 +336,11 @@ describe('PaymentsService', () => {
           ],
         });
       });
-      depositsRepo.findOne.mockResolvedValue(null);
+      depositService.findByBillId.mockResolvedValue(null);
     };
 
     it('租约不存在时抛出 404', async () => {
-      leasesRepo.findOne.mockResolvedValue(null);
+      leaseQueryService.findById.mockResolvedValue(null);
       await expect(
         service.recordLeasePayment('org1', 'l9', 'u1', {
           amount: 100,
@@ -347,7 +350,7 @@ describe('PaymentsService', () => {
     });
 
     it('收款加抹零超过租约剩余应收时拒绝', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
+      leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -366,7 +369,7 @@ describe('PaymentsService', () => {
     });
 
     it('按账期从旧到新分摊到各未结清账单', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
+      leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b2',
@@ -423,7 +426,7 @@ describe('PaymentsService', () => {
     });
 
     it('抹零分摊到最后一笔尾差', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
+      leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -449,7 +452,7 @@ describe('PaymentsService', () => {
     });
 
     it('剩余应收为 0 但状态未结清的账单会被修正为 PAID', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
+      leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -477,7 +480,7 @@ describe('PaymentsService', () => {
     });
 
     it('分摊到押金账单时联动押金状态', async () => {
-      leasesRepo.findOne.mockResolvedValue(lease);
+      leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
           id: 'b1',
@@ -487,9 +490,9 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-01-01T00:00:00Z'),
         },
       ]);
-      depositsRepo.findOne.mockImplementation(({ where }) =>
+      depositService.findByBillId.mockImplementation((billId) =>
         Promise.resolve(
-          where.billId === 'b1'
+          billId === 'b1'
             ? {
                 id: 'd1',
                 billId: 'b1',
@@ -504,10 +507,12 @@ describe('PaymentsService', () => {
         amount: 1000,
         method: PaymentMethod.CASH,
       });
-      expect(depositsRepo.update).toHaveBeenCalledWith('d1', {
-        paidAmount: 1000,
-        status: DepositStatus.PAID,
-      });
+      expect(depositService.updatePaidAmount).toHaveBeenCalledWith(
+        'd1',
+        1000,
+        DepositStatus.PAID,
+        expect.anything(),
+      );
     });
   });
 });

@@ -1,17 +1,19 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { DepositType } from '../../leases/entities/deposit.entity';
+import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import {
-  Deposit,
-  DepositStatus,
-  DepositType,
-} from '../leases/entities/deposit.entity';
-import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
-import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
+  Lease,
+  LeaseStatus,
+  RentCycle,
+} from '../../leases/entities/lease.entity';
+import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { DepositService } from '../../leases/services/deposit.service';
 import { BillingEngineService } from './billing-engine.service';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillCategory, BillItem } from './entities/bill-item.entity';
-import { MeterReading, MeterType } from './entities/meter-reading.entity';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillCategory, BillItem } from '../entities/bill-item.entity';
+import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
 
 type RepoMock = {
@@ -39,9 +41,9 @@ describe('BillingEngineService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let meterReadingsRepo: RepoMock;
-  let leasesRepo: RepoMock;
-  let depositsRepo: RepoMock;
   let paymentsService: { refreshBillTotals: jest.Mock };
+  let leaseQueryService: { findById: jest.Mock; findActive: jest.Mock };
+  let depositService: { create: jest.Mock };
   let billSeq: number;
 
   const buildLease = (overrides: Partial<Lease> = {}): Lease =>
@@ -73,9 +75,9 @@ describe('BillingEngineService', () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     meterReadingsRepo = createRepoMock();
-    leasesRepo = createRepoMock();
-    depositsRepo = createRepoMock();
     paymentsService = { refreshBillTotals: jest.fn() };
+    leaseQueryService = { findById: jest.fn(), findActive: jest.fn() };
+    depositService = { create: jest.fn() };
     billSeq = 0;
     billsRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `b${++billSeq}`, ...data }),
@@ -85,8 +87,6 @@ describe('BillingEngineService', () => {
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [MeterReading, meterReadingsRepo],
-      [Lease, leasesRepo],
-      [Deposit, depositsRepo],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -100,6 +100,8 @@ describe('BillingEngineService', () => {
         BillingEngineService,
         { provide: DataSource, useValue: dataSource },
         { provide: PaymentsService, useValue: paymentsService },
+        { provide: LeaseQueryService, useValue: leaseQueryService },
+        { provide: DepositService, useValue: depositService },
       ],
     }).compile();
     service = module.get(BillingEngineService);
@@ -347,14 +349,14 @@ describe('BillingEngineService', () => {
 
   describe('generateBills / generateCurrentBills', () => {
     it('指定租约不属于该组织时抛出 404', async () => {
-      leasesRepo.findOne.mockResolvedValue(null);
+      leaseQueryService.findById.mockResolvedValue(null);
       await expect(
         service.generateBills('org1', { leaseId: 'l9' }),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('指定租约时只为该租约生成', async () => {
-      leasesRepo.findOne.mockResolvedValue(buildLease());
+      leaseQueryService.findById.mockResolvedValue(buildLease());
       billsRepo.find.mockResolvedValue([]);
       const result = await service.generateBills('org1', {
         leaseId: 'l1',
@@ -365,7 +367,7 @@ describe('BillingEngineService', () => {
     });
 
     it('未指定租约时为组织内所有 ACTIVE 租约生成', async () => {
-      leasesRepo.find.mockResolvedValue([
+      leaseQueryService.findActive.mockResolvedValue([
         buildLease(),
         buildLease({ id: 'l2', roomId: 'r2' }),
       ]);
@@ -374,11 +376,9 @@ describe('BillingEngineService', () => {
         'org1',
         utc('2025-01-10'),
       );
-      expect(leasesRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { organizationId: 'org1', status: LeaseStatus.ACTIVE },
-        }),
-      );
+      expect(leaseQueryService.findActive).toHaveBeenCalledWith('org1', {
+        fees: true,
+      });
       expect(result.leaseCount).toBe(2);
       expect(result.billIds).toEqual(['b1', 'b2']);
     });
@@ -393,6 +393,7 @@ describe('BillingEngineService', () => {
     });
 
     it('创建押金账单、押金条目与押金记录', async () => {
+      depositService.create.mockResolvedValue({ billId: 'b1' });
       const deposit = await service.createDepositBill(
         buildLease(),
         DepositType.KEY,
@@ -417,14 +418,14 @@ describe('BillingEngineService', () => {
           periodEnd: utc('2025-12-31'),
         }),
       );
-      expect(depositsRepo.save).toHaveBeenCalledWith(
+      expect(depositService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           leaseId: 'l1',
           billId: 'b1',
           type: DepositType.KEY,
           amount: 200,
-          status: DepositStatus.UNPAID,
         }),
+        undefined,
       );
       expect(deposit).toEqual(expect.objectContaining({ billId: 'b1' }));
     });

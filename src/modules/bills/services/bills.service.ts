@@ -4,15 +4,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Deposit, DepositStatus } from '../leases/entities/deposit.entity';
-import { Bill, BillStatus } from './entities/bill.entity';
-import { BillItem } from './entities/bill-item.entity';
-import { Payment } from './entities/payment.entity';
+import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
+import { Bill, BillStatus } from '../entities/bill.entity';
+import { BillItem } from '../entities/bill-item.entity';
+import { Payment } from '../entities/payment.entity';
 
 /** 账单查询与管理：列表、详情、作废、删除 */
 @Injectable()
 export class BillsService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly depositService: DepositService,
+  ) {}
 
   private bills() {
     return this.dataSource.getRepository(Bill);
@@ -65,11 +69,9 @@ export class BillsService {
         status: BillStatus.VOID,
         totalAmount: 0,
       });
-      const deposit = await manager.getRepository(Deposit).findOne({
-        where: { billId: id },
-      });
+      const deposit = await this.depositService.findByBillId(id, manager);
       if (deposit && deposit.status === DepositStatus.UNPAID) {
-        await manager.getRepository(Deposit).delete(deposit.id);
+        await this.depositService.remove(deposit.id, manager);
       }
     });
 
