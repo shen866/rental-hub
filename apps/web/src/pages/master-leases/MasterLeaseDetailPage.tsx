@@ -132,6 +132,14 @@ interface MeterReadingFormValues {
   note?: string;
 }
 
+/** 总表抄表记录行（同一天的水/电读数合并） */
+interface MeterReadingRow {
+  readingDate: string;
+  waterValue?: number;
+  powerValue?: number;
+  note?: string;
+}
+
 function toTerminateDto(values: TerminateFormValues): TerminateMasterLeaseDto {
   return {
     inspectionNote: values.inspectionNote,
@@ -458,7 +466,6 @@ export default function MasterLeaseDetailPage() {
               children: (
                 <MeterReadingTab
                   masterLeaseId={id}
-                  apartmentId={lease.apartmentId}
                   onRecorded={() => {
                     void queryClient.invalidateQueries({
                       queryKey: getExpensesControllerListQueryKey({
@@ -753,9 +760,11 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
         </Descriptions.Item>
       </Descriptions>
       <Space>
-        <Button type="primary" onClick={() => setPayOpen(true)}>
-          支付押金
-        </Button>
+        {(deposit?.amount ?? 0) - (deposit?.paidAmount ?? 0) > 0 && (
+          <Button type="primary" onClick={() => setPayOpen(true)}>
+            支付押金
+          </Button>
+        )}
         <Button onClick={() => setSettleOpen(true)}>押金清算</Button>
       </Space>
       <Table
@@ -825,27 +834,51 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
   );
 }
 
-/** 总表抄表 Tab：录入读数并回写应付水电 */
+/** 总表抄表 Tab：抄表记录 + 录入读数（回写应付水电） */
 function MeterReadingTab({
   masterLeaseId,
-  apartmentId,
   onRecorded,
 }: {
   masterLeaseId: string;
-  apartmentId: string;
   onRecorded: () => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const [recordOpen, setRecordOpen] = useState(false);
   const [form] = Form.useForm<MeterReadingFormValues>();
 
-  const readingsQuery = useMeterReadingsControllerList({ apartmentId });
-  const lastReadings = (() => {
-    const masterReadings = (readingsQuery.data?.data ?? []).filter(
-      (reading) =>
-        reading.masterLeaseId === masterLeaseId &&
-        reading.meter?.scope === 'APARTMENT',
+  // 列表接口的 apartmentId 过滤只匹配分表（meter.room.apartmentId），
+  // 总表读数挂在公寓级表计上，只能全量拉取后按 masterLeaseId 过滤
+  const readingsQuery = useMeterReadingsControllerList();
+  const masterReadings = (readingsQuery.data?.data ?? []).filter(
+    (reading) =>
+      reading.masterLeaseId === masterLeaseId &&
+      reading.meter?.scope === 'APARTMENT',
+  );
+
+  /** 按抄表日期分组的记录行（同一天的水/电读数合并为一行） */
+  const readingRows = (() => {
+    const byDate = new Map<string, MeterReadingRow>();
+    for (const reading of masterReadings) {
+      const row = byDate.get(reading.readingDate) ?? {
+        readingDate: reading.readingDate,
+      };
+      if (reading.meter.type === 'WATER') {
+        row.waterValue = reading.value;
+      } else if (reading.meter.type === 'POWER') {
+        row.powerValue = reading.value;
+      }
+      if (reading.note) {
+        row.note = row.note ? `${row.note}；${reading.note}` : reading.note;
+      }
+      byDate.set(reading.readingDate, row);
+    }
+    return [...byDate.values()].sort((a, b) =>
+      b.readingDate.localeCompare(a.readingDate),
     );
+  })();
+
+  const lastReadings = (() => {
     const latest = new Map<string, { date: string; value: number }>();
     for (const reading of masterReadings) {
       const existing = latest.get(reading.meter.type);
@@ -866,13 +899,21 @@ function MeterReadingTab({
     mutation: {
       onSuccess: () => {
         message.success('抄表已录入，应付水电已回写');
-        form.resetFields();
+        setRecordOpen(false);
         void readingsQuery.refetch();
         onRecorded();
       },
       onError: showError,
     },
   });
+
+  const openRecordModal = () => {
+    form.setFieldsValue({
+      waterValue: lastReadings.water,
+      powerValue: lastReadings.power,
+    });
+    setRecordOpen(true);
+  };
 
   const onSubmit = async () => {
     const values = await form.validateFields();
@@ -887,60 +928,100 @@ function MeterReadingTab({
     });
   };
 
+  const columns: ColumnsType<MeterReadingRow> = [
+    {
+      title: '抄表日期',
+      dataIndex: 'readingDate',
+      key: 'readingDate',
+      render: (v: string) => formatDate(v),
+    },
+    {
+      title: '水表读数',
+      dataIndex: 'waterValue',
+      key: 'waterValue',
+      align: 'right',
+      render: (v: number | undefined) => v ?? '-',
+    },
+    {
+      title: '电表读数',
+      dataIndex: 'powerValue',
+      key: 'powerValue',
+      align: 'right',
+      render: (v: number | undefined) => v ?? '-',
+    },
+    {
+      title: '备注',
+      dataIndex: 'note',
+      key: 'note',
+      render: (v: string | undefined) => v ?? '-',
+    },
+  ];
+
   return (
-    <div style={{ maxWidth: 480 }}>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginBottom: 16 }}
-        message="录入总表读数后，系统会按总表用量与水电单价自动回写该拿房合同的应付水电（PENDING→UNPAID）。"
-      />
-      {(lastReadings.water !== undefined ||
-        lastReadings.power !== undefined) && (
-        <Alert
-          type="info"
-          style={{ marginBottom: 16 }}
-          message={`上次总表读数：水表 ${lastReadings.water ?? '-'} / 电表 ${
-            lastReadings.power ?? '-'
-          }`}
-        />
-      )}
-      <Form form={form} layout="vertical">
-        <Form.Item
-          name="readingDate"
-          label="抄表日期"
-          rules={[{ required: true, message: '请选择抄表日期' }]}
-        >
-          <DatePicker style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item
-          name="waterValue"
-          label="水表读数"
-          initialValue={lastReadings.water}
-          rules={[{ required: true, message: '请输入水表读数' }]}
-        >
-          <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item
-          name="powerValue"
-          label="电表读数"
-          initialValue={lastReadings.power}
-          rules={[{ required: true, message: '请输入电表读数' }]}
-        >
-          <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item name="note" label="备注">
-          <Input.TextArea rows={2} />
-        </Form.Item>
-        <Button
-          type="primary"
-          loading={recordMutation.isPending}
-          onClick={() => void onSubmit()}
-        >
+    <Space direction="vertical" size={16} style={{ width: '100%' }}>
+      <Space>
+        <Button type="primary" onClick={openRecordModal}>
           录入抄表
         </Button>
-      </Form>
-    </div>
+        <Typography.Text type="secondary">
+          录入总表读数后，系统会按总表用量与水电单价自动回写该拿房合同的应付水电。
+        </Typography.Text>
+      </Space>
+      <Table
+        rowKey="readingDate"
+        size="small"
+        loading={readingsQuery.isLoading}
+        columns={columns}
+        dataSource={readingRows}
+        pagination={{ pageSize: 20 }}
+      />
+
+      <Modal
+        title="录入抄表"
+        open={recordOpen}
+        onOk={() => void onSubmit()}
+        confirmLoading={recordMutation.isPending}
+        onCancel={() => setRecordOpen(false)}
+        destroyOnHidden
+      >
+        {(lastReadings.water !== undefined ||
+          lastReadings.power !== undefined) && (
+          <Alert
+            type="info"
+            style={{ marginBottom: 16 }}
+            message={`上次总表读数：水表 ${lastReadings.water ?? '-'} / 电表 ${
+              lastReadings.power ?? '-'
+            }`}
+          />
+        )}
+        <Form form={form} layout="vertical" preserve={false}>
+          <Form.Item
+            name="readingDate"
+            label="抄表日期"
+            rules={[{ required: true, message: '请选择抄表日期' }]}
+          >
+            <DatePicker style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="waterValue"
+            label="水表读数"
+            rules={[{ required: true, message: '请输入水表读数' }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="powerValue"
+            label="电表读数"
+            rules={[{ required: true, message: '请输入电表读数' }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <Input.TextArea rows={2} />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Space>
   );
 }
 
