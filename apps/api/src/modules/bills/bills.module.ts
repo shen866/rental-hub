@@ -14,6 +14,7 @@ import { BillingEngineService } from './services/billing-engine.service';
 import { BillsController } from './controllers/bills.controller';
 import { LeasePaymentsController } from './controllers/lease-payments.controller';
 import { MeterReadingsController } from './controllers/meter-readings.controller';
+import { PaymentsController } from './controllers/payments.controller';
 
 /**
  * 账单模块：账单生成引擎、收款、抄表。
@@ -30,6 +31,7 @@ import { MeterReadingsController } from './controllers/meter-readings.controller
     BillsController,
     MeterReadingsController,
     LeasePaymentsController,
+    PaymentsController,
   ],
   providers: [
     BillingEngineService,

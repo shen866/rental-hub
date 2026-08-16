@@ -19,6 +19,16 @@ export function formatDate(value: string | Date | null | undefined): string {
   return dayjs(value).format('YYYY-MM-DD');
 }
 
+/** 日期时间格式化：YYYY-MM-DD HH:mm */
+export function formatDateTime(
+  value: string | Date | null | undefined,
+): string {
+  if (!value) {
+    return '-';
+  }
+  return dayjs(value).format('YYYY-MM-DD HH:mm');
+}
+
 /** 百分比格式化：85.3%（入参为 0-1 或 0-100 时需调用方注意，这里按 0-1 处理） */
 export function formatPercent(ratio: number | null | undefined): string {
   if (ratio === null || ratio === undefined || Number.isNaN(ratio)) {

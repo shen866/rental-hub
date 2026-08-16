@@ -4,7 +4,9 @@ import {
   Button,
   Card,
   DatePicker,
+  Flex,
   Form,
+  Input,
   InputNumber,
   Modal,
   Radio,
@@ -16,6 +18,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 import {
   useApartmentsControllerList,
+  useLandlordsControllerCreate,
   useLandlordsControllerList,
   useMasterLeasesControllerList,
   useMasterLeasesControllerSign,
@@ -52,6 +55,15 @@ interface SignFormValues {
   status: SignMasterLeaseDtoStatus;
 }
 
+interface NewLandlordForm {
+  name: string;
+  phone: string;
+  idNumber?: string;
+  bankName?: string;
+  bankAccount?: string;
+  note?: string;
+}
+
 export default function MasterLeaseListPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -61,7 +73,9 @@ export default function MasterLeaseListPage() {
   const [apartmentId, setApartmentId] = useState<string>();
   const [landlordId, setLandlordId] = useState<string>();
   const [signOpen, setSignOpen] = useState(false);
+  const [newLandlordOpen, setNewLandlordOpen] = useState(false);
   const [form] = Form.useForm<SignFormValues>();
+  const [landlordForm] = Form.useForm<NewLandlordForm>();
 
   const params = {
     ...(status ? { status: status as MasterLeasesControllerListStatus } : {}),
@@ -77,12 +91,30 @@ export default function MasterLeaseListPage() {
       onSuccess: (res) => {
         message.success('签约成功');
         setSignOpen(false);
+        setNewLandlordOpen(false);
+        landlordForm.resetFields();
         const id = (res.data as MasterLease | undefined)?.id;
         if (id) {
           void navigate(`/master-leases/${id}`);
         } else {
           void refetch();
         }
+      },
+      onError: showError,
+    },
+  });
+
+  const createLandlordMutation = useLandlordsControllerCreate({
+    mutation: {
+      onSuccess: (resp) => {
+        message.success('房东创建成功');
+        setNewLandlordOpen(false);
+        landlordForm.resetFields();
+        void landlordsQuery.refetch().then(() => {
+          if (resp.status === 201) {
+            form.setFieldValue('landlordId', resp.data.id);
+          }
+        });
       },
       onError: showError,
     },
@@ -131,6 +163,11 @@ export default function MasterLeaseListPage() {
     },
   ];
 
+  const onCreateLandlord = async () => {
+    const values = await landlordForm.validateFields();
+    createLandlordMutation.mutate({ data: values });
+  };
+
   const onSign = async () => {
     const values = await form.validateFields();
     signMutation.mutate({
@@ -156,7 +193,14 @@ export default function MasterLeaseListPage() {
     <Card
       title="拿房合同"
       extra={
-        <Button type="primary" onClick={() => setSignOpen(true)}>
+        <Button
+          type="primary"
+          onClick={() => {
+            setSignOpen(true);
+            setNewLandlordOpen(false);
+            landlordForm.resetFields();
+          }}
+        >
           签约
         </Button>
       }
@@ -205,7 +249,11 @@ export default function MasterLeaseListPage() {
         open={signOpen}
         onOk={() => void onSign()}
         confirmLoading={signMutation.isPending}
-        onCancel={() => setSignOpen(false)}
+        onCancel={() => {
+          setSignOpen(false);
+          setNewLandlordOpen(false);
+          landlordForm.resetFields();
+        }}
         destroyOnHidden
         width={640}
       >
@@ -221,16 +269,24 @@ export default function MasterLeaseListPage() {
               options={apartmentOptions}
             />
           </Form.Item>
-          <Form.Item
-            name="landlordId"
-            label="房东"
-            rules={[{ required: true, message: '请选择房东' }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={landlordOptions}
-            />
+          <Form.Item label="房东" required>
+            <Flex gap={8}>
+              <Form.Item
+                name="landlordId"
+                rules={[{ required: true, message: '请选择房东' }]}
+                noStyle
+              >
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  options={landlordOptions}
+                  placeholder="请选择房东"
+                />
+              </Form.Item>
+              <Button type="dashed" onClick={() => setNewLandlordOpen(true)}>
+                ＋ 添加新房东
+              </Button>
+            </Flex>
           </Form.Item>
           <Space.Compact block>
             <Form.Item
@@ -316,6 +372,55 @@ export default function MasterLeaseListPage() {
                 { label: '直接生效', value: 'ACTIVE' },
               ]}
             />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="添加新房东"
+        open={newLandlordOpen}
+        onOk={() => void onCreateLandlord()}
+        confirmLoading={createLandlordMutation.isPending}
+        onCancel={() => {
+          setNewLandlordOpen(false);
+          landlordForm.resetFields();
+        }}
+        destroyOnHidden
+        width={480}
+      >
+        <Form<NewLandlordForm>
+          form={landlordForm}
+          layout="vertical"
+          preserve={false}
+        >
+          <Form.Item
+            name="name"
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
+          >
+            <Input placeholder="房东姓名/公司名" />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="电话"
+            rules={[
+              { required: true, message: '请输入电话' },
+              { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
+            ]}
+          >
+            <Input placeholder="11 位手机号" maxLength={11} />
+          </Form.Item>
+          <Form.Item name="idNumber" label="身份证号">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="bankName" label="开户行">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="bankAccount" label="银行账号">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <Input.TextArea rows={2} placeholder="选填" />
           </Form.Item>
         </Form>
       </Modal>

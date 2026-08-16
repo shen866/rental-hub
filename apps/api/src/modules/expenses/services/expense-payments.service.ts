@@ -11,6 +11,7 @@ import {
 } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment.entity';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { User } from '../../users/entities/user.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 
@@ -63,6 +64,27 @@ export class ExpensePaymentsService {
 
   private disbursements(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Disbursement);
+  }
+
+  /** 付款记录列表（按付款时间倒序，含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
+  async list(orgId: string, method?: PaymentMethod): Promise<Disbursement[]> {
+    const disbursements = await this.disbursements().find({
+      where: {
+        expense: { organizationId: orgId },
+        ...(method ? { method } : {}),
+      },
+      relations: {
+        expense: { masterLease: { apartment: true, landlord: true } },
+        paidBy: true,
+      },
+      order: { paidAt: 'DESC' },
+    });
+    for (const disbursement of disbursements) {
+      if (disbursement.paidBy) {
+        delete (disbursement.paidBy as Partial<User>).passwordHash;
+      }
+    }
+    return disbursements;
   }
 
   /** 回写应付总额/已付/状态 */

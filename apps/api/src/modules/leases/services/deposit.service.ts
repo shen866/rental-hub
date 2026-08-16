@@ -65,6 +65,15 @@ export class DepositService {
     return (manager ?? this.dataSource).getRepository(DepositTransaction);
   }
 
+  /** 组织押金台账：含租约/房间/租客与流水（按创建时间倒序，流水按时间正序） */
+  listByOrg(orgId: string, status?: DepositStatus): Promise<Deposit[]> {
+    return this.deposits().find({
+      where: { organizationId: orgId, ...(status ? { status } : {}) },
+      relations: { lease: { room: true, tenant: true }, transactions: true },
+      order: { createdAt: 'DESC', transactions: { createdAt: 'ASC' } },
+    });
+  }
+
   /** 新建押金记录（初始 UNPAID） */
   create(input: CreateDepositInput, manager?: EntityManager): Promise<Deposit> {
     return this.deposits(manager).save(

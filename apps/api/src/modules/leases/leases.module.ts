@@ -21,6 +21,7 @@ import { Lease } from './entities/lease.entity';
 import { LeaseLifecycleService } from './services/lease-lifecycle.service';
 import { LeaseDataModule } from './lease-data.module';
 import { LeasesController } from './controllers/leases.controller';
+import { DepositsController } from './controllers/deposits.controller';
 
 /**
  * 租约模块：签约/变更/激活/续租/退租与生命周期。
@@ -45,7 +46,7 @@ import { LeasesController } from './controllers/leases.controller';
       MeterReading,
     ]),
   ],
-  controllers: [LeasesController],
+  controllers: [LeasesController, DepositsController],
   providers: [
     LeasesService,
     LeaseLifecycleService,

@@ -61,7 +61,8 @@ export default function DashboardPage() {
     { period },
     { query: { enabled: selected !== null } },
   );
-  const detail: ApartmentPeriodResultDto | null = detailQuery.data?.data ?? null;
+  const detail: ApartmentPeriodResultDto | null =
+    detailQuery.data?.data ?? null;
 
   const stats = [
     { title: '公寓数', value: overview?.apartmentCount },

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
+import { DisbursementsController } from './controllers/disbursements.controller';
 import { ExpensesController } from './controllers/expenses.controller';
 import { MasterMeterReadingsController } from './controllers/master-meter-readings.controller';
 import { Disbursement } from './entities/disbursement.entity';
@@ -23,7 +24,11 @@ import { MasterMeterService } from './services/master-meter.service';
     MasterLeaseDataModule,
     TypeOrmModule.forFeature([Expense, ExpenseItem, Disbursement]),
   ],
-  controllers: [ExpensesController, MasterMeterReadingsController],
+  controllers: [
+    ExpensesController,
+    MasterMeterReadingsController,
+    DisbursementsController,
+  ],
   providers: [
     ExpenseEngineService,
     ExpensePaymentsService,

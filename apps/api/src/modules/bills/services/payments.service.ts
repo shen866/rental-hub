@@ -12,6 +12,7 @@ import {
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { User } from '../../users/entities/user.entity';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { Payment, PaymentMethod } from '../entities/payment.entity';
 
@@ -67,6 +68,27 @@ export class PaymentsService {
 
   private payments(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Payment);
+  }
+
+  /** 收款记录列表（按收款时间倒序，含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
+  async list(orgId: string, method?: PaymentMethod): Promise<Payment[]> {
+    const payments = await this.payments().find({
+      where: {
+        bill: { organizationId: orgId },
+        ...(method ? { method } : {}),
+      },
+      relations: {
+        bill: { lease: { room: true, tenant: true } },
+        recordedBy: true,
+      },
+      order: { paidAt: 'DESC' },
+    });
+    for (const payment of payments) {
+      if (payment.recordedBy) {
+        delete (payment.recordedBy as Partial<User>).passwordHash;
+      }
+    }
+    return payments;
   }
 
   /** 回写账单总额/已收/状态，并联动关联押金的已付金额与状态 */

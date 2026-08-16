@@ -9,6 +9,7 @@ import { LeaseDataModule } from '../leases/lease-data.module';
 import { LeasesModule } from '../leases/leases.module';
 import { MasterLeaseDataModule } from './master-lease-data.module';
 import { MasterLeasesController } from './master-leases.controller';
+import { LandlordDepositsController } from './controllers/landlord-deposits.controller';
 import { MasterLease } from './entities/master-lease.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
@@ -33,7 +34,7 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     ExpensesModule,
     TypeOrmModule.forFeature([MasterLease, Checkout, Settlement]),
   ],
-  controllers: [MasterLeasesController],
+  controllers: [MasterLeasesController, LandlordDepositsController],
   providers: [
     MasterLeasesService,
     SignMasterLeaseService,

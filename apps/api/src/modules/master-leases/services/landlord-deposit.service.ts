@@ -53,6 +53,21 @@ export class LandlordDepositService {
     );
   }
 
+  /** 组织付房东押金台账：含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
+  listByOrg(
+    orgId: string,
+    status?: LandlordDepositStatus,
+  ): Promise<LandlordDeposit[]> {
+    return this.deposits().find({
+      where: { organizationId: orgId, ...(status ? { status } : {}) },
+      relations: {
+        masterLease: { apartment: true, landlord: true },
+        transactions: true,
+      },
+      order: { createdAt: 'DESC', transactions: { paidAt: 'ASC' } },
+    });
+  }
+
   /** 新建押金记录（初始 UNPAID） */
   create(
     input: CreateLandlordDepositInput,

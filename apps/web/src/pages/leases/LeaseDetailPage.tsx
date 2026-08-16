@@ -121,6 +121,10 @@ export default function LeaseDetailPage() {
   const billsQuery = useBillsControllerList();
   const bills = (billsQuery.data?.data ?? []).filter((b) => b.leaseId === id);
 
+  const unpaidBillsTotal = bills
+    .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
+    .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0);
+
   const onSuccess = (text: string) => () => {
     message.success(text);
     setActiveModal(null);
@@ -166,6 +170,11 @@ export default function LeaseDetailPage() {
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
   const canPayOrSettle =
     status === 'ACTIVE' || status === 'EXPIRED' || status === 'TERMINATED';
+
+  const depositAvailable = lease.deposits.reduce(
+    (sum, d) => sum + (d.paidAmount - d.refundedAmount - d.deductedAmount),
+    0,
+  );
 
   const openUpdate = () => {
     updateForm.setFieldsValue({
@@ -656,6 +665,11 @@ export default function LeaseDetailPage() {
       >
         <Typography.Paragraph type="secondary">
           退租将完成验收、录入终表读数、生成尾账、执行押金抵扣并释放房间，操作后租约状态变为已终止。
+        </Typography.Paragraph>
+        <Typography.Paragraph type="secondary">
+          未结账单合计：{formatAmount(unpaidBillsTotal)} 元；押金可用额：
+          {formatAmount(depositAvailable)}{' '}
+          元。押金将按未结账单余额自动抵扣，余款按所选方式退回。
         </Typography.Paragraph>
         <Form<TerminateForm>
           form={terminateForm}

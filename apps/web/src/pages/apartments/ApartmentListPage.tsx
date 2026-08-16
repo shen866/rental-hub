@@ -1,4 +1,9 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  DeleteOutlined,
+  EditOutlined,
+  FileTextOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
 import {
   App,
   Button,
@@ -13,14 +18,16 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerCreate,
   useApartmentsControllerList,
   useApartmentsControllerRemove,
   useApartmentsControllerUpdate,
+  useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
-import type { Apartment } from '@rental-hub/api-client';
+import type { Apartment, MasterLease } from '@rental-hub/api-client';
+import { enumTag, LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -32,9 +39,30 @@ interface ApartmentForm {
 
 export default function ApartmentListPage() {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const showError = useErrorMessage();
   const { data, isLoading, refetch } = useApartmentsControllerList();
   const apartments = data?.data ?? [];
+
+  const { data: masterLeaseData } = useMasterLeasesControllerList();
+  const currentMasterLeaseMap = (() => {
+    const map = new Map<string, MasterLease>();
+    for (const lease of masterLeaseData?.data ?? []) {
+      const existing = map.get(lease.apartmentId);
+      if (!existing) {
+        map.set(lease.apartmentId, lease);
+        continue;
+      }
+      // 优先保留生效中的合同；否则保留创建时间更近的
+      if (
+        lease.status === 'ACTIVE' ||
+        (existing.status !== 'ACTIVE' && lease.createdAt > existing.createdAt)
+      ) {
+        map.set(lease.apartmentId, lease);
+      }
+    }
+    return map;
+  })();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Apartment | null>(null);
@@ -131,6 +159,23 @@ export default function ApartmentListPage() {
         record.rooms?.filter((room) => room.status === 'VACANT').length ?? 0,
     },
     {
+      title: '拿房合同',
+      key: 'masterLease',
+      width: 160,
+      render: (_, record) => {
+        const lease = currentMasterLeaseMap.get(record.id);
+        if (!lease) {
+          return '未签约';
+        }
+        return (
+          <Space size={4}>
+            <span>{lease.landlord?.name ?? '-'}</span>
+            {enumTag(LEASE_STATUS, lease.status)}
+          </Space>
+        );
+      },
+    },
+    {
       title: '创建时间',
       dataIndex: 'createdAt',
       width: 120,
@@ -139,30 +184,47 @@ export default function ApartmentListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 140,
-      render: (_, record) => (
-        <Space>
-          <Button
-            type="link"
-            size="small"
-            icon={<EditOutlined />}
-            onClick={() => openEdit(record)}
-          >
-            编辑
-          </Button>
-          <Popconfirm
-            title="确认删除该公寓？"
-            description="删除后不可恢复"
-            okText="删除"
-            cancelText="取消"
-            onConfirm={() => removeMutation.mutate({ id: record.id })}
-          >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-              删除
+      width: 200,
+      render: (_, record) => {
+        const lease = currentMasterLeaseMap.get(record.id);
+        return (
+          <Space>
+            <Button
+              type="link"
+              size="small"
+              icon={<FileTextOutlined />}
+              onClick={() => {
+                if (lease) {
+                  void navigate(`/master-leases/${lease.id}`);
+                } else {
+                  void navigate('/master-leases');
+                }
+              }}
+            >
+              拿房合同
             </Button>
-          </Popconfirm>
-        </Space>
-      ),
+            <Button
+              type="link"
+              size="small"
+              icon={<EditOutlined />}
+              onClick={() => openEdit(record)}
+            >
+              编辑
+            </Button>
+            <Popconfirm
+              title="确认删除该公寓？"
+              description="删除后不可恢复"
+              okText="删除"
+              cancelText="取消"
+              onConfirm={() => removeMutation.mutate({ id: record.id })}
+            >
+              <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        );
+      },
     },
   ];
 

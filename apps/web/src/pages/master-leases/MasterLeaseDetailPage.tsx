@@ -17,6 +17,7 @@ import {
   Spin,
   Table,
   Tabs,
+  Typography,
 } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Link, useParams } from 'react-router-dom';
@@ -36,6 +37,7 @@ import {
   useMasterLeasesControllerSettleDeposit,
   useMasterLeasesControllerTerminate,
   useMasterMeterReadingsControllerRecord,
+  useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
 import type {
   Expense,
@@ -150,6 +152,21 @@ export default function MasterLeaseDetailPage() {
 
   const detailQuery = useMasterLeasesControllerGetById(id);
   const lease = detailQuery.data?.data;
+
+  const expensesQuery = useExpensesControllerList({ masterLeaseId: id });
+  const expenses = expensesQuery.data?.data ?? [];
+
+  const depositQuery = useMasterLeasesControllerGetDeposit(id);
+  const deposit = (depositQuery.data?.data ??
+    null) as LandlordDepositDetailDto | null;
+
+  const unpaidExpensesTotal = expenses
+    .filter((e) => e.status === 'UNPAID' || e.status === 'PENDING')
+    .reduce((sum, e) => sum + (e.totalAmount - e.paidAmount), 0);
+
+  const depositAvailable = deposit
+    ? deposit.paidAmount - deposit.deductedAmount - deposit.refundedAmount
+    : 0;
 
   const [renewOpen, setRenewOpen] = useState(false);
   const [terminateOpen, setTerminateOpen] = useState(false);
@@ -441,6 +458,7 @@ export default function MasterLeaseDetailPage() {
               children: (
                 <MeterReadingTab
                   masterLeaseId={id}
+                  apartmentId={lease.apartmentId}
                   onRecorded={() => {
                     void queryClient.invalidateQueries({
                       queryKey: getExpensesControllerListQueryKey({
@@ -558,6 +576,11 @@ export default function MasterLeaseDetailPage() {
         destroyOnHidden
         width={640}
       >
+        <Typography.Paragraph type="secondary">
+          未结应付合计：{formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：
+          {formatAmount(depositAvailable)}{' '}
+          元。退房将结清未结应付，押金按房东验收结果扣减/回收。
+        </Typography.Paragraph>
         <Form form={terminateForm} layout="vertical" preserve={false}>
           {terminateFormItems('terminate')}
         </Form>
@@ -578,6 +601,11 @@ export default function MasterLeaseDetailPage() {
           style={{ marginBottom: 16 }}
           message="强制清退将无视在住租约直接终止合同，清退损失会记入该公寓应付。"
         />
+        <Typography.Paragraph type="secondary">
+          未结应付合计：{formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：
+          {formatAmount(depositAvailable)}{' '}
+          元。将结清未结应付，押金按房东验收结果扣减/回收。
+        </Typography.Paragraph>
         <Form form={forceTerminateForm} layout="vertical" preserve={false}>
           {terminateFormItems('force')}
         </Form>
@@ -800,20 +828,46 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
 /** 总表抄表 Tab：录入读数并回写应付水电 */
 function MeterReadingTab({
   masterLeaseId,
+  apartmentId,
   onRecorded,
 }: {
   masterLeaseId: string;
+  apartmentId: string;
   onRecorded: () => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [form] = Form.useForm<MeterReadingFormValues>();
 
+  const readingsQuery = useMeterReadingsControllerList({ apartmentId });
+  const lastReadings = (() => {
+    const masterReadings = (readingsQuery.data?.data ?? []).filter(
+      (reading) =>
+        reading.masterLeaseId === masterLeaseId &&
+        reading.meter?.scope === 'APARTMENT',
+    );
+    const latest = new Map<string, { date: string; value: number }>();
+    for (const reading of masterReadings) {
+      const existing = latest.get(reading.meter.type);
+      if (!existing || reading.readingDate > existing.date) {
+        latest.set(reading.meter.type, {
+          date: reading.readingDate,
+          value: reading.value,
+        });
+      }
+    }
+    return {
+      water: latest.get('WATER')?.value,
+      power: latest.get('POWER')?.value,
+    };
+  })();
+
   const recordMutation = useMasterMeterReadingsControllerRecord({
     mutation: {
       onSuccess: () => {
         message.success('抄表已录入，应付水电已回写');
         form.resetFields();
+        void readingsQuery.refetch();
         onRecorded();
       },
       onError: showError,
@@ -841,6 +895,16 @@ function MeterReadingTab({
         style={{ marginBottom: 16 }}
         message="录入总表读数后，系统会按总表用量与水电单价自动回写该拿房合同的应付水电（PENDING→UNPAID）。"
       />
+      {(lastReadings.water !== undefined ||
+        lastReadings.power !== undefined) && (
+        <Alert
+          type="info"
+          style={{ marginBottom: 16 }}
+          message={`上次总表读数：水表 ${lastReadings.water ?? '-'} / 电表 ${
+            lastReadings.power ?? '-'
+          }`}
+        />
+      )}
       <Form form={form} layout="vertical">
         <Form.Item
           name="readingDate"
@@ -852,6 +916,7 @@ function MeterReadingTab({
         <Form.Item
           name="waterValue"
           label="水表读数"
+          initialValue={lastReadings.water}
           rules={[{ required: true, message: '请输入水表读数' }]}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
@@ -859,6 +924,7 @@ function MeterReadingTab({
         <Form.Item
           name="powerValue"
           label="电表读数"
+          initialValue={lastReadings.power}
           rules={[{ required: true, message: '请输入电表读数' }]}
         >
           <InputNumber min={0} precision={2} style={{ width: '100%' }} />
