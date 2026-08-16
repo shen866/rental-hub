@@ -1,0 +1,136 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { ApartmentsService } from '../../apartments/apartments.service';
+import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
+import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
+import { MasterLeaseStatus } from '../entities/master-lease.entity';
+import { RentCycle } from '../../leases/entities/lease.entity';
+import { LandlordDepositService } from './landlord-deposit.service';
+import { MasterLeasesService } from './master-leases.service';
+import { SignMasterLeaseService } from './sign-master-lease.service';
+
+describe('SignMasterLeaseService', () => {
+  let service: SignMasterLeaseService;
+  let manager: object;
+  let dataSource: { transaction: jest.Mock };
+  let masterLeasesService: {
+    assertSignable: jest.Mock;
+    createMasterLeaseRecord: jest.Mock;
+    getById: jest.Mock;
+  };
+  let apartmentsService: { setCurrentMasterLease: jest.Mock };
+  let landlordDepositService: { create: jest.Mock };
+  let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
+
+  const dto: SignMasterLeaseDto = {
+    apartmentId: 'a1',
+    landlordId: 'll1',
+    startDate: '2025-01-01',
+    endDate: '2025-12-31',
+    rentCycle: RentCycle.MONTHLY,
+    rentAmount: 3000,
+    depositAmount: 3000,
+    waterUnitPrice: 4,
+    powerUnitPrice: 0.8,
+  };
+
+  beforeEach(async () => {
+    manager = {};
+    dataSource = {
+      transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
+    };
+    masterLeasesService = {
+      assertSignable: jest.fn(),
+      createMasterLeaseRecord: jest.fn(),
+      getById: jest.fn(),
+    };
+    apartmentsService = { setCurrentMasterLease: jest.fn() };
+    landlordDepositService = { create: jest.fn() };
+    expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        SignMasterLeaseService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: MasterLeasesService, useValue: masterLeasesService },
+        { provide: ApartmentsService, useValue: apartmentsService },
+        { provide: LandlordDepositService, useValue: landlordDepositService },
+        { provide: ExpenseEngineService, useValue: expenseEngine },
+      ],
+    }).compile();
+    service = module.get(SignMasterLeaseService);
+  });
+
+  it('DRAFT 签约：只落合同，不产生押金/应付联动', async () => {
+    masterLeasesService.createMasterLeaseRecord.mockResolvedValue({
+      id: 'ml1',
+      organizationId: 'org1',
+      apartmentId: 'a1',
+      status: MasterLeaseStatus.DRAFT,
+    });
+    masterLeasesService.getById.mockResolvedValue({
+      id: 'ml1',
+      status: MasterLeaseStatus.DRAFT,
+    });
+
+    const result = await service.execute('org1', dto);
+
+    expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(
+      'org1',
+      dto,
+    );
+    expect(apartmentsService.setCurrentMasterLease).not.toHaveBeenCalled();
+    expect(landlordDepositService.create).not.toHaveBeenCalled();
+    expect(expenseEngine.generateMasterLeaseExpenses).not.toHaveBeenCalled();
+    expect(result.status).toBe(MasterLeaseStatus.DRAFT);
+  });
+
+  it('ACTIVE 签约：写入当前合同指针 → 建付房东押金 → 出首期应付', async () => {
+    const activeLease = {
+      id: 'ml1',
+      organizationId: 'org1',
+      apartmentId: 'a1',
+      depositAmount: 3000,
+      status: MasterLeaseStatus.ACTIVE,
+    };
+    masterLeasesService.createMasterLeaseRecord.mockResolvedValue(activeLease);
+    masterLeasesService.getById.mockResolvedValue(activeLease);
+
+    await service.execute('org1', { ...dto, status: MasterLeaseStatus.ACTIVE });
+
+    expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
+      'a1',
+      'ml1',
+      manager,
+    );
+    expect(landlordDepositService.create).toHaveBeenCalledWith(
+      {
+        organizationId: 'org1',
+        masterLeaseId: 'ml1',
+        amount: 3000,
+      },
+      manager,
+    );
+    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalledWith(
+      activeLease,
+      { onlyCurrentPeriod: true },
+      manager,
+    );
+  });
+
+  it('押金为 0 时不建押金记录', async () => {
+    masterLeasesService.createMasterLeaseRecord.mockResolvedValue({
+      id: 'ml1',
+      organizationId: 'org1',
+      apartmentId: 'a1',
+      depositAmount: 0,
+      status: MasterLeaseStatus.ACTIVE,
+    });
+    masterLeasesService.getById.mockResolvedValue({ id: 'ml1' });
+
+    await service.execute('org1', { ...dto, status: MasterLeaseStatus.ACTIVE });
+
+    expect(landlordDepositService.create).not.toHaveBeenCalled();
+    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalled();
+  });
+});

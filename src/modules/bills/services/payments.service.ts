@@ -87,7 +87,9 @@ export class PaymentsService {
       ),
     );
     const status =
-      bill.status === BillStatus.VOID || bill.status === BillStatus.PENDING
+      bill.status === BillStatus.VOID ||
+      bill.status === BillStatus.PENDING ||
+      bill.status === BillStatus.WRITTEN_OFF
         ? bill.status
         : netPaidAmount >= totalAmount
           ? BillStatus.PAID
@@ -99,20 +101,20 @@ export class PaymentsService {
       status,
     });
 
-    // 押金已退/已抵扣后不再随账单联动
+    // 押金实收同步为 CHARGE 流水（流水是唯一事实源）；已退/已抵扣后不再随账单联动
     const deposit = await this.depositService.findByBillId(bill.id, manager);
     if (
       deposit &&
       (deposit.status === DepositStatus.UNPAID ||
+        deposit.status === DepositStatus.PARTIAL ||
         deposit.status === DepositStatus.PAID)
     ) {
-      await this.depositService.updatePaidAmount(
+      const lastPayment = bill.payments[bill.payments.length - 1];
+      await this.depositService.syncChargeFromBill(
         deposit.id,
         netPaidAmount,
-        netPaidAmount >= deposit.amount
-          ? DepositStatus.PAID
-          : DepositStatus.UNPAID,
         manager,
+        lastPayment?.recordedById ?? null,
       );
     }
   }

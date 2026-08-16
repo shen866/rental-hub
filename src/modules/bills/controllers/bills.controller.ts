@@ -27,6 +27,7 @@ import { GenerateBillsDto } from '../dto/generate-bills.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
+import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { BillCategory } from '../entities/bill-item.entity';
 import { PaymentsService } from '../services/payments.service';
 
@@ -73,6 +74,19 @@ export class BillsController {
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
   void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.billsService.void(orgId, id);
+  }
+
+  @Post(':id/write-off')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '核销账单（确认收不回的尾账转 WRITTEN_OFF）' })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  @ApiBadRequestResponse({ description: '当前账单状态不允许核销' })
+  writeOff(
+    @OrgId() orgId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: WriteOffBillDto,
+  ) {
+    return this.billsService.writeOff(orgId, id, dto.note);
   }
 
   @Delete(':id')

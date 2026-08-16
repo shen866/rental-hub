@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApartmentsModule } from '../apartments/apartments.module';
 import { Room } from '../apartments/entities/room.entity';
 import { LeaseDataModule } from '../leases/lease-data.module';
 import { BillsService } from './services/bills.service';
@@ -21,6 +22,7 @@ import { MeterReadingsController } from './controllers/meter-readings.controller
  */
 @Module({
   imports: [
+    ApartmentsModule,
     LeaseDataModule,
     TypeOrmModule.forFeature([Bill, BillItem, Payment, MeterReading, Room]),
   ],

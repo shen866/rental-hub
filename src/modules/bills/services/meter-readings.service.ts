@@ -2,12 +2,14 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Between, DataSource, In } from 'typeorm';
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory } from '../entities/bill-item.entity';
-import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import { MeterReading } from '../entities/meter-reading.entity';
 
 dayjs.extend(utc);
 
@@ -29,13 +31,14 @@ export type RecordMeterReadingInput = {
   note?: string;
 };
 
-/** 抄表服务：录入读数、查询、待抄表房间列表 */
+/** 抄表服务：录入读数、查询、待抄表房间列表（读数统一挂在分表 Meter 上） */
 @Injectable()
 export class MeterReadingsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly billingEngine: BillingEngineService,
     private readonly leaseQueries: LeaseQueryService,
+    private readonly metersService: MetersService,
   ) {}
 
   private meterReadings() {
@@ -55,11 +58,17 @@ export class MeterReadingsService {
     return this.meterReadings().find({
       where: {
         organizationId: orgId,
-        ...(filters.roomId ? { roomId: filters.roomId } : {}),
-        ...(filters.apartmentId
-          ? { room: { apartmentId: filters.apartmentId } }
+        ...(filters.roomId || filters.apartmentId || filters.meterType
+          ? {
+              meter: {
+                ...(filters.roomId ? { roomId: filters.roomId } : {}),
+                ...(filters.apartmentId
+                  ? { room: { apartmentId: filters.apartmentId } }
+                  : {}),
+                ...(filters.meterType ? { type: filters.meterType } : {}),
+              },
+            }
           : {}),
-        ...(filters.meterType ? { meterType: filters.meterType } : {}),
         ...(filters.startDate || filters.endDate
           ? {
               readingDate: Between(
@@ -69,7 +78,7 @@ export class MeterReadingsService {
             }
           : {}),
       },
-      relations: { room: true, lease: true },
+      relations: { meter: { room: true }, lease: true },
       order: { readingDate: 'DESC' },
     });
   }
@@ -91,9 +100,19 @@ export class MeterReadingsService {
       readingDate,
     );
 
+    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+      orgId,
+      room.id,
+      MeterType.WATER,
+    );
+    const powerMeter = await this.metersService.findOrCreateRoomMeter(
+      orgId,
+      room.id,
+      MeterType.POWER,
+    );
+
     const baseReading = {
       organizationId: orgId,
-      roomId: room.id,
       leaseId: lease?.id ?? null,
       readingDate,
       note: input.note ?? null,
@@ -101,14 +120,14 @@ export class MeterReadingsService {
     const waterReading = await this.meterReadings().save(
       this.meterReadings().create({
         ...baseReading,
-        meterType: MeterType.WATER,
+        meterId: waterMeter.id,
         value: input.waterValue,
       }),
     );
     const powerReading = await this.meterReadings().save(
       this.meterReadings().create({
         ...baseReading,
-        meterType: MeterType.POWER,
+        meterId: powerMeter.id,
         value: input.powerValue,
       }),
     );
@@ -149,16 +168,19 @@ export class MeterReadingsService {
 
     // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
     const readings = await this.meterReadings().find({
-      where: { organizationId: orgId, roomId: In(roomIds) },
+      where: { organizationId: orgId, meter: { roomId: In(roomIds) } },
+      relations: { meter: true },
       order: { readingDate: 'DESC' },
     });
     const latestByRoom = new Map<string, Map<MeterType, MeterReading>>();
     for (const reading of readings) {
+      const roomId = reading.meter?.roomId;
+      if (!roomId) continue;
       const byType =
-        latestByRoom.get(reading.roomId) ?? new Map<MeterType, MeterReading>();
-      if (!byType.has(reading.meterType))
-        byType.set(reading.meterType, reading);
-      latestByRoom.set(reading.roomId, byType);
+        latestByRoom.get(roomId) ?? new Map<MeterType, MeterReading>();
+      if (!byType.has(reading.meter.type))
+        byType.set(reading.meter.type, reading);
+      latestByRoom.set(roomId, byType);
     }
 
     return leases.map((lease) => {

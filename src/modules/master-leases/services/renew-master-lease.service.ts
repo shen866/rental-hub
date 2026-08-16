@@ -1,0 +1,128 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
+import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
+import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
+import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
+  MasterLease,
+  MasterLeaseStatus,
+} from '../entities/master-lease.entity';
+import { LandlordDepositService } from './landlord-deposit.service';
+import {
+  MasterLeasesService,
+  startOfMasterLeaseDay,
+} from './master-leases.service';
+import { landlordDepositAvailable } from './settle-landlord-deposit.service';
+
+/**
+ * 续租编排（masterLease.renew），同一事务内：
+ * 新建衔接合同 DRAFT（startDate = 旧 endDate + 1 天）→ 旧合同置 RENEWED（退出排他）→
+ * 新合同 activate（接过排他与 currentMasterLeaseId）→ 房东押金结转（旧记 DEDUCT、新记 PAY，
+ * 无现金流、互标对方 id）→ 新合同首期应付。不触发退房清算，分租租约无空窗。
+ */
+@Injectable()
+export class RenewMasterLeaseService {
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly masterLeasesService: MasterLeasesService,
+    private readonly landlordDepositService: LandlordDepositService,
+    private readonly expenseEngine: ExpenseEngineService,
+  ) {}
+
+  async execute(
+    organizationId: string,
+    id: string,
+    dto: RenewMasterLeaseDto,
+  ): Promise<MasterLease> {
+    const oldLease = await this.masterLeasesService.getById(organizationId, id);
+    if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
+      throw new BadRequestException('仅生效中的拿房合同可以续租');
+    }
+
+    const newLeaseId = await this.dataSource.transaction(async (manager) => {
+      // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为 0/1）
+      const newLease = await manager.getRepository(MasterLease).save(
+        manager.getRepository(MasterLease).create({
+          organizationId,
+          apartmentId: oldLease.apartmentId,
+          landlordId: oldLease.landlordId,
+          startDate: startOfMasterLeaseDay(oldLease.endDate)
+            .add(1, 'day')
+            .toDate(),
+          endDate: startOfMasterLeaseDay(dto.endDate).toDate(),
+          rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+          rentAmount: dto.rentAmount,
+          depositAmount: dto.depositAmount ?? oldLease.depositAmount,
+          waterUnitPrice: dto.waterUnitPrice,
+          powerUnitPrice: dto.powerUnitPrice,
+          freeRentDays: dto.freeRentDays ?? 0,
+          escalationRate: dto.escalationRate ?? 0,
+          escalationStartCycle: dto.escalationStartCycle ?? 1,
+          status: MasterLeaseStatus.DRAFT,
+        }),
+      );
+
+      // 2. 旧合同置 RENEWED（不生效、退出排他索引）
+      await manager.getRepository(MasterLease).update(oldLease.id, {
+        status: MasterLeaseStatus.RENEWED,
+      });
+
+      // 3. 新合同激活：接过排他与 Apartment.currentMasterLeaseId
+      const activeLease =
+        await this.masterLeasesService.activateMasterLeaseRecord(
+          manager,
+          newLease,
+        );
+
+      // 4. 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id）
+      const oldDeposit = await this.landlordDepositService.findByMasterLease(
+        oldLease.id,
+        manager,
+      );
+      const available = oldDeposit ? landlordDepositAvailable(oldDeposit) : 0;
+      if (oldDeposit && available > 0) {
+        await this.landlordDepositService.recordTransaction(
+          {
+            landlordDepositId: oldDeposit.id,
+            type: LandlordDepositTransactionType.DEDUCT,
+            amount: available,
+            note: `结转至新合同 ${newLease.id}`,
+          },
+          manager,
+        );
+      }
+      if (newLease.depositAmount > 0) {
+        const newDeposit = await this.landlordDepositService.create(
+          {
+            organizationId,
+            masterLeaseId: newLease.id,
+            amount: newLease.depositAmount,
+          },
+          manager,
+        );
+        if (available > 0) {
+          await this.landlordDepositService.recordTransaction(
+            {
+              landlordDepositId: newDeposit.id,
+              type: LandlordDepositTransactionType.PAY,
+              amount: available,
+              note: `自旧合同 ${oldLease.id} 结转`,
+            },
+            manager,
+          );
+        }
+      }
+
+      // 5. 新合同首期应付
+      await this.expenseEngine.generateMasterLeaseExpenses(
+        activeLease,
+        { onlyCurrentPeriod: true },
+        manager,
+      );
+      return newLease.id;
+    });
+
+    return this.masterLeasesService.getById(organizationId, newLeaseId);
+  }
+}

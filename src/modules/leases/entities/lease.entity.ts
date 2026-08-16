@@ -23,18 +23,30 @@ export enum RentCycle {
   YEARLY = 'YEARLY',
 }
 
-/** 租约状态 */
+/** 租约状态（RENEWED = 续租接替终态：不生效、不占用资源、退出排他） */
 export enum LeaseStatus {
   DRAFT = 'DRAFT',
   ACTIVE = 'ACTIVE',
   TERMINATED = 'TERMINATED',
   EXPIRED = 'EXPIRED',
+  RENEWED = 'RENEWED',
 }
+
+/** 「生效」= ACTIVE/EXPIRED：占用房间、参与排他（§4.1） */
+export const EFFECTIVE_LEASE_STATUSES = [
+  LeaseStatus.ACTIVE,
+  LeaseStatus.EXPIRED,
+];
 
 /** 租约：房间与租客之间的一段租赁关系 */
 @Entity('leases')
 @Index(['organizationId', 'status'])
 @Index(['roomId', 'status'])
+// 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
+@Index(['roomId'], {
+  unique: true,
+  where: "status IN ('ACTIVE','EXPIRED')",
+})
 export class Lease {
   @PrimaryGeneratedColumn('uuid')
   id: string;

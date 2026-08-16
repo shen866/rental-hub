@@ -1,0 +1,48 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApartmentsModule } from '../apartments/apartments.module';
+import { Checkout } from '../checkouts/entities/checkout.entity';
+import { Settlement } from '../checkouts/entities/settlement.entity';
+import { ExpensesModule } from '../expenses/expenses.module';
+import { LandlordsModule } from '../landlords/landlords.module';
+import { LeaseDataModule } from '../leases/lease-data.module';
+import { LeasesModule } from '../leases/leases.module';
+import { MasterLeaseDataModule } from './master-lease-data.module';
+import { MasterLeasesController } from './master-leases.controller';
+import { MasterLease } from './entities/master-lease.entity';
+import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
+import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
+import { MasterLeasesService } from './services/master-leases.service';
+import { RenewMasterLeaseService } from './services/renew-master-lease.service';
+import { SettleLandlordDepositService } from './services/settle-landlord-deposit.service';
+import { SignMasterLeaseService } from './services/sign-master-lease.service';
+import { TerminateMasterLeaseService } from './services/terminate-master-lease.service';
+
+/**
+ * 拿房模块：拿房合同、付房东押金、签约/激活/续租/退房编排。
+ * 单向依赖约定：master-leases → expenses / apartments / landlords / leases(数据访问)，
+ * 编排服务负责步骤顺序与事务边界，领域服务只提供各自域内操作。
+ */
+@Module({
+  imports: [
+    ApartmentsModule,
+    LandlordsModule,
+    LeaseDataModule,
+    LeasesModule,
+    MasterLeaseDataModule,
+    ExpensesModule,
+    TypeOrmModule.forFeature([MasterLease, Checkout, Settlement]),
+  ],
+  controllers: [MasterLeasesController],
+  providers: [
+    MasterLeasesService,
+    SignMasterLeaseService,
+    ActivateMasterLeaseService,
+    RenewMasterLeaseService,
+    TerminateMasterLeaseService,
+    ForceTerminateMasterLeaseService,
+    SettleLandlordDepositService,
+  ],
+  exports: [MasterLeasesService],
+})
+export class MasterLeasesModule {}

@@ -52,6 +52,18 @@ describe('HttpExceptionFilter', () => {
     });
   });
 
+  it('对象形式的异常体透传附加字段（剔除 error/statusCode 噪声）', () => {
+    const exception = new HttpException(
+      { message: '公寓内存在生效中的租约', blockedLeases: [{ leaseId: 'l1' }] },
+      409,
+    );
+    expect(filter.normalize(exception)).toEqual({
+      status: 409,
+      message: '公寓内存在生效中的租约',
+      extra: { blockedLeases: [{ leaseId: 'l1' }] },
+    });
+  });
+
   it('未知异常映射为 500', () => {
     expect(filter.normalize(new Error('boom'))).toEqual({
       status: 500,

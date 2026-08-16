@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { ILike, Not } from 'typeorm';
+import { DataSource, ILike, Not } from 'typeorm';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import { Apartment } from './entities/apartment.entity';
@@ -42,6 +42,7 @@ describe('ApartmentsService', () => {
           useValue: apartmentsRepository,
         },
         { provide: getRepositoryToken(Lease), useValue: leasesRepository },
+        { provide: DataSource, useValue: { getRepository: jest.fn() } },
       ],
     }).compile();
     service = module.get(ApartmentsService);
