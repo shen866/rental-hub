@@ -1,26 +1,25 @@
-# rental-hub-api
+# rental-hub
 
-公寓租赁管理后端（NestJS 11 + TypeORM + PostgreSQL 16）。业务功能迁移自 tenant-hub 的公寓管理部分（不含 AI/agent 功能），数据模型与接口按 NestJS 实践重新设计。
+公寓租赁管理全栈 monorepo（pnpm workspace）。
 
-## 功能范围
-
-- **认证**：注册 / 登录 / 修改密码（JWT Bearer，改密后旧令牌失效）
-- **组织与 RBAC**：多租户组织隔离（`x-organization-id` 头）、预置角色（owner/manager/readonly）+ 自定义角色、成员管理
-- **公寓与房间**：公寓 CRUD、批量建房（房间号去重）、房间状态机（空置/已租/维护/自用）
-- **租客**：独立租客档案，可按姓名/手机号检索
-- **租约**：草稿/生效/退租状态机，租约附加费用，押金（房租/钥匙）账单联动
-- **账单**：预付（租金+费用）/后付（水电）账期，水电抄表计费，PENDING 待抄表账单，收款分摊与抹零，作废与删除保护
+- `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端
+- `apps/web`：React 19 + Vite 8 前端（SPA）
+- `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query）
 
 ## 目录结构
 
 ```
-src/
-├── main.ts / app.module.ts / app.setup.ts   # 全局配置（前缀/管道/过滤器/拦截器）
-├── config/          # app.config.ts、database.config.ts
-├── common/          # decorators/ filters/ guards/ interceptors/ utils/
-├── modules/         # users / auth / organizations / apartments / tenants / leases / bills
-└── shared/database/ # DatabaseModule、decimalTransformer
-test/                # e2e 测试（真实 PostgreSQL）
+rental-hub/
+├── apps/
+│   ├── api/                # 后端（NestJS）
+│   │   ├── src/            # modules / common / config / shared
+│   │   ├── test/           # e2e 测试（真实 PostgreSQL）
+│   │   ├── scripts/        # generate-openapi.ts
+│   │   └── openapi.json    # 由脚本导出，供前端 codegen 使用
+│   └── web/                # 前端（React + Vite）
+│       └── src/
+└── packages/
+    └── api-client/         # OpenAPI 生成的客户端 + 类型（src/generated 为产物）
 ```
 
 ## 快速开始
@@ -29,26 +28,47 @@ test/                # e2e 测试（真实 PostgreSQL）
 
 ```bash
 pnpm install
-cp .env.example .env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL
-pnpm start:dev              # http://localhost:3006/api
+cp apps/api/.env.example apps/api/.env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL
+pnpm codegen   # 导出 OpenAPI 并生成前端客户端（需要可连接的 PostgreSQL）
+pnpm dev       # 并行启动 api(3000) 与 web(5173)
 ```
 
+- 后端：`http://localhost:3000/api`，Swagger UI 在 `http://localhost:3000/api/api-docs`
+- 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3000
+
 非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
+
+## 常用命令（根目录）
+
+| 命令             | 说明                                             |
+| ---------------- | ------------------------------------------------ |
+| `pnpm dev`       | 并行启动 api 与 web                              |
+| `pnpm build`     | 构建所有包                                       |
+| `pnpm test`      | 运行所有测试（当前仅 api）                       |
+| `pnpm lint`      | lint 所有包                                      |
+| `pnpm format`    | prettier 格式化                                  |
+| `pnpm codegen`   | 导出 OpenAPI → 生成 `@rental-hub/api-client`     |
+
+针对单个包可用 `pnpm --filter <包名> <script>`，例如：
+
+```bash
+pnpm --filter @rental-hub/api test:e2e
+pnpm --filter @rental-hub/web dev
+pnpm --filter @rental-hub/api-client codegen
+```
 
 ## 接口约定
 
 - 全局前缀 `/api`；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
 - 认证：`Authorization: Bearer <jwt>`；业务接口还需 `x-organization-id: <组织ID>` 头
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
-- API 文档（Swagger UI）：`http://localhost:3006/api-docs`（OpenAPI JSON 在 `/api-docs-json`）
+- API 文档：Swagger UI `/api/api-docs`，OpenAPI JSON `/api/api-docs-json`
 
-## 常用命令
+## OpenAPI 契约与代码生成
 
-| 命令             | 说明                             |
-| ---------------- | -------------------------------- |
-| `pnpm test`      | 单元测试（mock Repository）      |
-| `pnpm test:e2e`  | e2e 测试（独立库 t_harness_test）|
-| `pnpm lint`      | ESLint                           |
-| `pnpm format`    | Prettier                         |
-| `pnpm build`     | 构建到 dist/                     |
-| `pnpm start:dev` | 开发模式启动                     |
+前端类型与请求函数不手写，统一由后端 Swagger 生成：
+
+1. `pnpm --filter @rental-hub/api generate:openapi` 输出 `apps/api/openapi.json`
+2. `pnpm --filter @rental-hub/api-client codegen` 生成 `packages/api-client/src/generated`（该目录已 gitignore）
+
+生成产物通过 `packages/api-client/src/custom-instance.ts` 注入 `Authorization` / `x-organization-id` 头，并解包 `{ data: ... }` 响应信封。新增/修改后端接口后，重新执行 `pnpm codegen` 即可同步前端契约。

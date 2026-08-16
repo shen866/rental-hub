@@ -1,0 +1,29 @@
+{
+  "name": "@rental-hub/web",
+  "version": "0.0.1",
+  "description": "公寓租赁管理前端（React + Vite）",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "lint": "eslint \"src/**/*.{ts,tsx}\" --fix"
+  },
+  "dependencies": {
+    "@rental-hub/api-client": "workspace:*",
+    "@tanstack/react-query": "^5.101.4",
+    "antd": "^6.6.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "react-router-dom": "^7.18.2"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "@vitejs/plugin-react": "^6.0.5",
+    "typescript": "^5.7.3",
+    "vite": "^8.2.1"
+  }
+}

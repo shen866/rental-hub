@@ -1,0 +1,3922 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/auth/register": {
+      "post": {
+        "operationId": "AuthController_register",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "该手机号已注册"
+          }
+        },
+        "summary": "注册账号",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "手机号或密码错误"
+          }
+        },
+        "summary": "登录并获取 JWT",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/profile": {
+      "get": {
+        "operationId": "AuthController_getProfile",
+        "parameters": [],
+        "responses": {
+          "401": {
+            "description": "未登录或登录已失效"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "获取当前用户信息",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/auth/password": {
+      "patch": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "401": {
+            "description": "原密码错误"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "修改密码",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/organizations": {
+      "get": {
+        "operationId": "OrganizationsController_listMyOrganizations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "我加入的组织列表",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "post": {
+        "operationId": "OrganizationsController_createOrganization",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建组织",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/organizations/{id}": {
+      "get": {
+        "operationId": "OrganizationsController_getOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "组织不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织详情",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "patch": {
+        "operationId": "OrganizationsController_updateOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "组织不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新组织",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "delete": {
+        "operationId": "OrganizationsController_deleteOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "组织不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除组织",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/organizations/{id}/members": {
+      "get": {
+        "operationId": "OrganizationsController_listMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织成员列表",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "post": {
+        "operationId": "OrganizationsController_addMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "该手机号未注册或角色不存在"
+          },
+          "409": {
+            "description": "该用户已是组织成员"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "添加组织成员",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/organizations/{id}/members/{memberId}": {
+      "patch": {
+        "operationId": "OrganizationsController_updateMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "成员不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新成员角色",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "delete": {
+        "operationId": "OrganizationsController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "不能移除自己"
+          },
+          "404": {
+            "description": "成员不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "移除组织成员",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/organizations/{id}/roles": {
+      "get": {
+        "operationId": "OrganizationsController_listRoles",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织可用角色列表（系统预置 + 自定义）",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "post": {
+        "operationId": "OrganizationsController_createRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建自定义角色",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/organizations/{id}/roles/{roleId}": {
+      "patch": {
+        "operationId": "OrganizationsController_updateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "系统预置角色不可修改"
+          },
+          "404": {
+            "description": "角色不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新角色",
+        "tags": [
+          "Organizations"
+        ]
+      },
+      "delete": {
+        "operationId": "OrganizationsController_deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "系统预置角色不可删除或该角色下仍有活跃成员"
+          },
+          "404": {
+            "description": "角色不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除角色",
+        "tags": [
+          "Organizations"
+        ]
+      }
+    },
+    "/api/apartments": {
+      "get": {
+        "operationId": "ApartmentsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "公寓列表",
+        "tags": [
+          "Apartments"
+        ]
+      },
+      "post": {
+        "operationId": "ApartmentsController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApartmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "公寓名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建公寓",
+        "tags": [
+          "Apartments"
+        ]
+      }
+    },
+    "/api/apartments/{id}": {
+      "get": {
+        "operationId": "ApartmentsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "公寓不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "公寓详情",
+        "tags": [
+          "Apartments"
+        ]
+      },
+      "patch": {
+        "operationId": "ApartmentsController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApartmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "公寓不存在"
+          },
+          "409": {
+            "description": "公寓名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新公寓",
+        "tags": [
+          "Apartments"
+        ]
+      },
+      "delete": {
+        "operationId": "ApartmentsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "公寓内存在生效中的租约，无法删除"
+          },
+          "404": {
+            "description": "公寓不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除公寓",
+        "tags": [
+          "Apartments"
+        ]
+      }
+    },
+    "/api/apartments/{id}/rooms/batch": {
+      "post": {
+        "operationId": "ApartmentsController_batchCreateRooms",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchCreateRoomsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "公寓不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "批量创建房间（重复房间号自动跳过）",
+        "tags": [
+          "Apartments"
+        ]
+      }
+    },
+    "/api/rooms": {
+      "get": {
+        "operationId": "RoomsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "房间列表",
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/api/rooms/{id}": {
+      "get": {
+        "operationId": "RoomsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "房间不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "房间详情",
+        "tags": [
+          "Rooms"
+        ]
+      },
+      "patch": {
+        "operationId": "RoomsController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoomDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "已租房间不能直接改为空置，请先办理退租"
+          },
+          "404": {
+            "description": "房间不存在"
+          },
+          "409": {
+            "description": "房间号已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新房间",
+        "tags": [
+          "Rooms"
+        ]
+      },
+      "delete": {
+        "operationId": "RoomsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "该房间存在生效中的租约，无法删除"
+          },
+          "404": {
+            "description": "房间不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除房间",
+        "tags": [
+          "Rooms"
+        ]
+      }
+    },
+    "/api/apartments/{apartmentId}/meters": {
+      "get": {
+        "operationId": "MetersController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "公寓表计列表（总表 + 各房间分表）",
+        "tags": [
+          "Meters"
+        ]
+      },
+      "post": {
+        "operationId": "MetersController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMeterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "分表必须指定房间"
+          },
+          "404": {
+            "description": "公寓或房间不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建表计",
+        "tags": [
+          "Meters"
+        ]
+      }
+    },
+    "/api/apartments/{apartmentId}/meters/{meterId}": {
+      "delete": {
+        "operationId": "MetersController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "meterId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "表计不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除表计",
+        "tags": [
+          "Meters"
+        ]
+      }
+    },
+    "/api/tenants": {
+      "get": {
+        "operationId": "TenantsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "租客列表（keyword 按姓名/手机号模糊搜索）",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "operationId": "TenantsController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTenantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "该手机号的租客已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建租客",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/tenants/{id}": {
+      "get": {
+        "operationId": "TenantsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "租客不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "租客详情",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "patch": {
+        "operationId": "TenantsController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTenantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "租客不存在"
+          },
+          "409": {
+            "description": "该手机号的租客已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新租客",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "delete": {
+        "operationId": "TenantsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "租客不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除租客",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/bills": {
+      "get": {
+        "operationId": "BillsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "账单列表（可按状态筛选）",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/generate": {
+      "post": {
+        "operationId": "BillsController_generate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateBillsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "按租约生成到期账单",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}": {
+      "get": {
+        "operationId": "BillsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "账单详情",
+        "tags": [
+          "Bills"
+        ]
+      },
+      "delete": {
+        "operationId": "BillsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "当前账单状态不允许此操作"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除账单",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}/void": {
+      "post": {
+        "operationId": "BillsController_void",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "当前账单状态不允许此操作"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "作废账单",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}/write-off": {
+      "post": {
+        "operationId": "BillsController_writeOff",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteOffBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "当前账单状态不允许核销"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "核销账单（确认收不回的尾账转 WRITTEN_OFF）",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}/utility-reading": {
+      "post": {
+        "operationId": "BillsController_applyUtilityReading",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UtilityReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "账单缺少水电项目或读数不合法"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "录入水电读数并计入账单",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}/retry-billing": {
+      "post": {
+        "operationId": "BillsController_retryBilling",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "仅包含水电项目的账单需要重新出账"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "水电账单重新出账",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/{id}/payments": {
+      "post": {
+        "operationId": "BillsController_recordPayment",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "账单已结清/作废、水电数据待补齐或金额不合法"
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "账单收款",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/meter-readings": {
+      "get": {
+        "operationId": "MeterReadingsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "抄表记录列表",
+        "tags": [
+          "MeterReadings"
+        ]
+      },
+      "post": {
+        "operationId": "MeterReadingsController_record",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMeterReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "本期读数不能小于上期读数"
+          },
+          "404": {
+            "description": "房间不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "录入抄表读数",
+        "tags": [
+          "MeterReadings"
+        ]
+      }
+    },
+    "/api/meter-readings/rooms": {
+      "get": {
+        "operationId": "MeterReadingsController_listRooms",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "可抄表房间列表",
+        "tags": [
+          "MeterReadings"
+        ]
+      }
+    },
+    "/api/leases/{id}/payments": {
+      "post": {
+        "operationId": "LeasePaymentsController_recordLeasePayment",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "收款金额必须大于 0"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "租约收款（按账期从旧到新自动分摊销账）",
+        "tags": [
+          "LeasePayments"
+        ]
+      }
+    },
+    "/api/leases": {
+      "get": {
+        "operationId": "LeasesController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "租约列表（可按状态/关键字筛选）",
+        "tags": [
+          "Leases"
+        ]
+      },
+      "post": {
+        "operationId": "LeasesController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅空置房间可以签约"
+          },
+          "404": {
+            "description": "房间或租客不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建租约（仅空置房间可以签约）",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/leases/{id}": {
+      "get": {
+        "operationId": "LeasesController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "租约详情",
+        "tags": [
+          "Leases"
+        ]
+      },
+      "patch": {
+        "operationId": "LeasesController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效租约可以变更"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "变更租约",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/leases/{id}/activate": {
+      "post": {
+        "operationId": "LeasesController_activate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "仅草稿状态的租约可以激活，或房间非空置"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "激活租约（草稿 → 生效，占用房间）",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/leases/{id}/renew": {
+      "post": {
+        "operationId": "LeasesController_renew",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效租约可以续租"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "续租（lease.renew，RENEWED 接替 + 押金结转）",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/leases/{id}/terminate": {
+      "post": {
+        "operationId": "LeasesController_terminate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminateLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效租约可以退租"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/leases/{id}/deposit/settle": {
+      "post": {
+        "operationId": "LeasesController_settleDeposit",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "押金或账单状态不合法"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "押金清算（deposit.settle：抵扣未结 → 退款/尾账）",
+        "tags": [
+          "Leases"
+        ]
+      }
+    },
+    "/api/landlords": {
+      "get": {
+        "operationId": "LandlordsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "房东列表（keyword 按姓名/手机号模糊搜索）",
+        "tags": [
+          "Landlords"
+        ]
+      },
+      "post": {
+        "operationId": "LandlordsController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLandlordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "该手机号的房东已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建房东",
+        "tags": [
+          "Landlords"
+        ]
+      }
+    },
+    "/api/landlords/{id}": {
+      "get": {
+        "operationId": "LandlordsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "房东不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "房东详情",
+        "tags": [
+          "Landlords"
+        ]
+      },
+      "patch": {
+        "operationId": "LandlordsController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLandlordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "房东不存在"
+          },
+          "409": {
+            "description": "该手机号的房东已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新房东",
+        "tags": [
+          "Landlords"
+        ]
+      },
+      "delete": {
+        "operationId": "LandlordsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "房东不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除房东",
+        "tags": [
+          "Landlords"
+        ]
+      }
+    },
+    "/api/master-leases": {
+      "get": {
+        "operationId": "MasterLeasesController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "拿房合同列表",
+        "tags": [
+          "MasterLeases"
+        ]
+      },
+      "post": {
+        "operationId": "MasterLeasesController_sign",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignMasterLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "该公寓已存在生效中的拿房合同"
+          },
+          "404": {
+            "description": "公寓或房东不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "签约拿房合同（masterLease.sign）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}": {
+      "get": {
+        "operationId": "MasterLeasesController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "拿房合同详情",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/activate": {
+      "post": {
+        "operationId": "MasterLeasesController_activate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "仅草稿状态的拿房合同可以激活"
+          },
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "激活拿房合同（masterLease.activate）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/renew": {
+      "post": {
+        "operationId": "MasterLeasesController_renew",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenewMasterLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效中的拿房合同可以续租"
+          },
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "续租（masterLease.renew，RENEWED 接替 + 押金结转）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/terminate": {
+      "post": {
+        "operationId": "MasterLeasesController_terminate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminateMasterLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效中的拿房合同可以退房"
+          },
+          "404": {
+            "description": "拿房合同不存在"
+          },
+          "409": {
+            "description": "公寓内存在生效中的租约（返回待清租约列表）"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "退房（masterLease.terminate，§5.4 全流程）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/force-terminate": {
+      "post": {
+        "operationId": "MasterLeasesController_forceTerminate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminateMasterLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "仅生效中的拿房合同可以强制清退"
+          },
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "强制清退（masterLease.forceTerminate）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/deposit": {
+      "get": {
+        "operationId": "MasterLeasesController_getDeposit",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "拿房合同不存在或没有押金记录"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "付房东押金详情（含流水）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/deposit/pay": {
+      "post": {
+        "operationId": "MasterLeasesController_payDeposit",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayLandlordDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "支付金额不合法"
+          },
+          "404": {
+            "description": "拿房合同不存在或没有押金记录"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "支付付房东押金（只落 PAY 流水，不经应付）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/deposit/settle": {
+      "post": {
+        "operationId": "MasterLeasesController_settleDeposit",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleLandlordDepositDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "扣减加回收金额超过押金可用额"
+          },
+          "404": {
+            "description": "拿房合同不存在或没有押金记录"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "房东押金清算（landlordDeposit.settle：被扣 + 回收）",
+        "tags": [
+          "MasterLeases"
+        ]
+      }
+    },
+    "/api/expenses": {
+      "get": {
+        "operationId": "ExpensesController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "应付列表（可按状态/拿房合同筛选）",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/expenses/generate": {
+      "post": {
+        "operationId": "ExpensesController_generate",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateExpensesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "生成到期应付（幂等；作用域为生效拿房合同）",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/expenses/{id}": {
+      "get": {
+        "operationId": "ExpensesController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "应付账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "应付详情",
+        "tags": [
+          "Expenses"
+        ]
+      },
+      "delete": {
+        "operationId": "ExpensesController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "当前应付状态不允许此操作"
+          },
+          "404": {
+            "description": "应付账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除应付",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/expenses/{id}/pay": {
+      "post": {
+        "operationId": "ExpensesController_pay",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDisbursementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "应付已结清/作废、总表水电数据待补齐或金额不合法"
+          },
+          "404": {
+            "description": "应付账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "应付付款",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/expenses/{id}/void": {
+      "post": {
+        "operationId": "ExpensesController_void",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "description": "当前应付状态不允许此操作"
+          },
+          "404": {
+            "description": "应付账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "作废应付",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
+    "/api/master-leases/{id}/meter-readings": {
+      "post": {
+        "operationId": "MasterMeterReadingsController_record",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMasterMeterReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "拿房合同不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
+        "tags": [
+          "MasterMeterReadings"
+        ]
+      }
+    },
+    "/api/ledger/overview": {
+      "get": {
+        "operationId": "LedgerController_overview",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织级经营概览（账期 YYYY-MM）",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/ledger/apartments/{id}": {
+      "get": {
+        "operationId": "LedgerController_apartmentPeriod",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "单公寓账期对账（毛利/水电差价/空置成本）",
+        "tags": [
+          "Ledger"
+        ]
+      }
+    },
+    "/api/providers": {
+      "get": {
+        "operationId": "ProvidersController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "提供商列表",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "post": {
+        "operationId": "ProvidersController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "409": {
+            "description": "提供商名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建提供商",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/providers/{id}": {
+      "get": {
+        "operationId": "ProvidersController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "提供商不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "提供商详情",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "patch": {
+        "operationId": "ProvidersController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "提供商不存在"
+          },
+          "409": {
+            "description": "提供商名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新提供商",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "delete": {
+        "operationId": "ProvidersController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "提供商不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除提供商",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/agents": {
+      "get": {
+        "operationId": "AgentsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agent 列表",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "post": {
+        "operationId": "AgentsController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "提供商不存在"
+          },
+          "409": {
+            "description": "Agent 名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建 Agent",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/agents/{id}": {
+      "get": {
+        "operationId": "AgentsController_getById",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Agent 不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agent 详情",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "patch": {
+        "operationId": "AgentsController_update",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateAgentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "Agent 或提供商不存在"
+          },
+          "409": {
+            "description": "Agent 名称已存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新 Agent",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "delete": {
+        "operationId": "AgentsController_remove",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "Agent 不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除 Agent",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/conversations": {
+      "get": {
+        "operationId": "ConversationsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "agentId",
+            "required": false,
+            "in": "query",
+            "description": "按 Agent 过滤",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "会话列表",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "post": {
+        "operationId": "ConversationsController_create",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateConversationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "Agent 不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建会话",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/conversations/{id}/messages": {
+      "get": {
+        "operationId": "ConversationsController_listMessages",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "404": {
+            "description": "会话不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "会话消息列表",
+        "tags": [
+          "Agent"
+        ]
+      },
+      "post": {
+        "operationId": "ConversationsController_sendMessage",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "404": {
+            "description": "会话不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "发送消息并获取 Agent 回复",
+        "tags": [
+          "Agent"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "rental-hub-api 公寓租赁管理 API",
+    "description": "公寓租赁管理系统 REST 接口文档（组织、公寓、房间、租客、租约、账单、抄表、收款）。业务接口需携带 Bearer JWT 与 x-organization-id 请求头；成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。",
+    "version": "1.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "RegisterDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "LoginDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateOrganizationDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateOrganizationDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "AddMemberDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateMemberDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateRoleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateRoleDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateApartmentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateApartmentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "BatchCreateRoomsDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateRoomDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateMeterDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateTenantDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateTenantDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "GenerateBillsDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "WriteOffBillDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UtilityReadingDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RecordPaymentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RecordMeterReadingDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RenewLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "TerminateLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SettleDepositDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateLandlordDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateLandlordDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SignMasterLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RenewMasterLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "TerminateMasterLeaseDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "PayLandlordDepositDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SettleLandlordDepositDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "GenerateExpensesDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RecordDisbursementDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "RecordMasterMeterReadingDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateProviderDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateProviderDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateAgentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "UpdateAgentDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateConversationDto": {
+        "type": "object",
+        "properties": {}
+      },
+      "SendMessageDto": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  }
+}
