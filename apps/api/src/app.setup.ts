@@ -1,0 +1,37 @@
+import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { HttpExceptionFilter } from './common/filters/http-exception.filter';
+import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+
+/**
+ * 应用全局配置：全局前缀、校验管道、异常过滤器、响应包装拦截器。
+ * main.ts 与 e2e 测试共用，保证测试环境与生产行为一致。
+ */
+export function applyAppConfig(app: INestApplication): void {
+  app.setGlobalPrefix('api');
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+}
+
+/**
+ * 构建 Swagger 文档并挂载 Swagger UI（/api/api-docs）与原始 JSON（/api/api-docs-json）。
+ * main.ts 与 generate-openapi 脚本共用，保证接口文档来源单一。
+ */
+export function buildSwaggerDocument(app: INestApplication) {
+  const config = new DocumentBuilder()
+    .setTitle('rental-hub-api 公寓租赁管理 API')
+    .setDescription(
+      '公寓租赁管理系统 REST 接口文档（组织、公寓、房间、租客、租约、账单、抄表、收款）。' +
+        '业务接口需携带 Bearer JWT 与 x-organization-id 请求头；' +
+        '成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。',
+    )
+    .setVersion('1.0')
+    .addBearerAuth()
+    .build();
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('api-docs', app, document, {
+    jsonDocumentUrl: 'api-docs-json',
+  });
+  return document;
+}
