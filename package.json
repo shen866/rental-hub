@@ -11,7 +11,8 @@
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
-    "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen"
+    "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
+    "codegen:check": "pnpm codegen && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/index.ts"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
