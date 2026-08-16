@@ -2355,6 +2355,62 @@
         ]
       }
     },
+    "/api/payments": {
+      "get": {
+        "operationId": "PaymentsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "WECHAT",
+                "ALIPAY",
+                "BANK_TRANSFER",
+                "OTHER",
+                "DEPOSIT_DEDUCT"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Payment"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "收款记录列表（可按收款方式筛选）",
+        "tags": [
+          "Payments"
+        ]
+      }
+    },
     "/api/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -2808,6 +2864,61 @@
         "summary": "押金清算（deposit.settle：抵扣未结 → 退款/尾账）",
         "tags": [
           "Leases"
+        ]
+      }
+    },
+    "/api/deposits": {
+      "get": {
+        "operationId": "DepositsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNPAID",
+                "PARTIAL",
+                "PAID",
+                "REFUNDED",
+                "DEDUCTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Deposit"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "收租客押金台账（含流水，可按状态筛选）",
+        "tags": [
+          "Deposits"
         ]
       }
     },
@@ -3639,6 +3750,61 @@
         ]
       }
     },
+    "/api/landlord-deposits": {
+      "get": {
+        "operationId": "LandlordDepositsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNPAID",
+                "PARTIAL",
+                "PAID",
+                "REFUNDED",
+                "DEDUCTED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LandlordDeposit"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "付房东押金台账（含流水，可按状态筛选）",
+        "tags": [
+          "LandlordDeposits"
+        ]
+      }
+    },
     "/api/expenses": {
       "get": {
         "operationId": "ExpensesController_list",
@@ -4013,6 +4179,62 @@
         "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
         "tags": [
           "MasterMeterReadings"
+        ]
+      }
+    },
+    "/api/disbursements": {
+      "get": {
+        "operationId": "DisbursementsController_list",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "method",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CASH",
+                "WECHAT",
+                "ALIPAY",
+                "BANK_TRANSFER",
+                "OTHER",
+                "DEPOSIT_DEDUCT"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Disbursement"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "付款记录列表（可按付款方式筛选）",
+        "tags": [
+          "Disbursements"
         ]
       }
     },
@@ -5935,11 +6157,11 @@
             "description": "关联的押金账单"
           },
           "type": {
-            "type": "string",
             "enum": [
               "ROOM",
               "KEY"
-            ]
+            ],
+            "type": "string"
           },
           "amount": {
             "type": "number"
@@ -5954,14 +6176,14 @@
             "type": "number"
           },
           "status": {
-            "type": "string",
             "enum": [
               "UNPAID",
               "PARTIAL",
               "PAID",
               "REFUNDED",
               "DEDUCTED"
-            ]
+            ],
+            "type": "string"
           },
           "note": {
             "type": "string",
@@ -8218,14 +8440,14 @@
             "description": "退房时从房东处回收"
           },
           "status": {
-            "type": "string",
             "enum": [
               "UNPAID",
               "PARTIAL",
               "PAID",
               "REFUNDED",
               "DEDUCTED"
-            ]
+            ],
+            "type": "string"
           },
           "note": {
             "type": "string",
@@ -8233,6 +8455,12 @@
           },
           "masterLease": {
             "$ref": "#/components/schemas/MasterLease"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandlordDepositTransaction"
+            }
           },
           "createdAt": {
             "format": "date-time",
@@ -8253,6 +8481,7 @@
           "refundedAmount",
           "status",
           "masterLease",
+          "transactions",
           "createdAt",
           "updatedAt"
         ]

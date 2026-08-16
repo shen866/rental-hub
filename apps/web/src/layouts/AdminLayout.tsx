@@ -1,13 +1,18 @@
 import {
+  AccountBookOutlined,
   ApartmentOutlined,
   ContactsOutlined,
   DashboardOutlined,
   FileTextOutlined,
   HomeOutlined,
+  MoneyCollectOutlined,
   PayCircleOutlined,
   ProfileOutlined,
   ReadOutlined,
+  SettingOutlined,
   TeamOutlined,
+  ThunderboltOutlined,
+  TransactionOutlined,
   UserOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
@@ -68,14 +73,39 @@ const MENU_ITEMS = [
     label: <Link to="/bills">账单</Link>,
   },
   {
+    key: '/payments',
+    icon: <MoneyCollectOutlined />,
+    label: <Link to="/payments">收款记录</Link>,
+  },
+  {
     key: '/meter-readings',
     icon: <ApartmentOutlined />,
     label: <Link to="/meter-readings">抄表</Link>,
   },
   {
+    key: '/master-meter-readings',
+    icon: <ThunderboltOutlined />,
+    label: <Link to="/master-meter-readings">总表抄表</Link>,
+  },
+  {
     key: '/expenses',
     icon: <WalletOutlined />,
     label: <Link to="/expenses">应付</Link>,
+  },
+  {
+    key: '/disbursements',
+    icon: <TransactionOutlined />,
+    label: <Link to="/disbursements">付款记录</Link>,
+  },
+  {
+    key: '/deposits',
+    icon: <AccountBookOutlined />,
+    label: <Link to="/deposits">押金台账</Link>,
+  },
+  {
+    key: '/organization',
+    icon: <SettingOutlined />,
+    label: <Link to="/organization">组织管理</Link>,
   },
 ];
 

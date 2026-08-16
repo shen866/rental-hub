@@ -76,6 +76,54 @@ export const DEPOSIT_TYPE: Record<string, EnumMeta> = {
   KEY: meta('钥匙押金'),
 };
 
+/** 收租客押金流水类型 */
+export const DEPOSIT_TRANSACTION_TYPE: Record<string, EnumMeta> = {
+  CHARGE: meta('收取', 'green'),
+  REFUND: meta('退还', 'cyan'),
+  DEDUCT: meta('抵扣', 'orange'),
+};
+
+/** 付房东押金流水类型 */
+export const LANDLORD_DEPOSIT_TRANSACTION_TYPE: Record<string, EnumMeta> = {
+  PAY: meta('支付', 'green'),
+  RECOVER: meta('回收', 'cyan'),
+  DEDUCT: meta('被扣', 'orange'),
+};
+
+/** 组织成员状态 */
+export const ORG_MEMBER_STATUS: Record<string, EnumMeta> = {
+  ACTIVE: meta('正常', 'green'),
+  DISABLED: meta('已停用', 'default'),
+};
+
+/** 组织角色权限串（与后端 permissions.constants.ts 对齐） */
+export const PERMISSION: Record<string, EnumMeta> = {
+  'apartment:view': meta('公寓查看'),
+  'apartment:manage': meta('公寓管理'),
+  'room:view': meta('房间查看'),
+  'room:manage': meta('房间管理'),
+  'lease:view': meta('租约查看'),
+  'lease:manage': meta('租约管理'),
+  'bill:view': meta('账单查看'),
+  'bill:manage': meta('账单管理'),
+  'deposit:view': meta('押金查看'),
+  'deposit:manage': meta('押金管理'),
+  'landlord:view': meta('房东查看'),
+  'landlord:manage': meta('房东管理'),
+  'master_lease:view': meta('拿房合同查看'),
+  'master_lease:manage': meta('拿房合同管理'),
+  'expense:view': meta('应付查看'),
+  'expense:manage': meta('应付管理'),
+  'ledger:view': meta('经营概览查看'),
+  'org:manage': meta('组织管理'),
+  'org_role:manage': meta('角色管理'),
+  'member:manage': meta('成员管理'),
+  'provider:view': meta('AI Provider 查看'),
+  'provider:manage': meta('AI Provider 管理'),
+  'agent:view': meta('AI Agent 查看'),
+  'agent:manage': meta('AI Agent 管理'),
+};
+
 export const RENT_CYCLE: Record<string, EnumMeta> = {
   MONTHLY: meta('月付'),
   QUARTERLY: meta('季付'),

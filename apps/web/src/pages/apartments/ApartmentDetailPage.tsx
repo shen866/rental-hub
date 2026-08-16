@@ -23,10 +23,11 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useApartmentsControllerBatchCreateRooms,
   useApartmentsControllerGetById,
+  useMasterLeasesControllerList,
   useMetersControllerCreate,
   useMetersControllerList,
   useMetersControllerRemove,
@@ -42,6 +43,7 @@ import type {
 import {
   enumOptions,
   enumTag,
+  LEASE_STATUS,
   METER_TYPE,
   ROOM_STATUS,
 } from '../../constants/enums';
@@ -97,6 +99,18 @@ export default function ApartmentDetailPage() {
     refetch: refetchMeters,
   } = useMetersControllerList(id);
   const meters = metersResp?.data ?? [];
+
+  const { data: masterLeaseData } = useMasterLeasesControllerList({
+    apartmentId: id,
+  });
+  const currentMasterLease = (() => {
+    const leases = masterLeaseData?.data ?? [];
+    return (
+      leases.find((lease) => lease.status === 'ACTIVE') ??
+      leases.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ??
+      null
+    );
+  })();
 
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchForm] = Form.useForm<BatchRoomsForm>();
@@ -352,6 +366,18 @@ export default function ApartmentDetailPage() {
         <Descriptions.Item label="房间数">{rooms.length}</Descriptions.Item>
         <Descriptions.Item label="空置数">
           {rooms.filter((room) => room.status === 'VACANT').length}
+        </Descriptions.Item>
+        <Descriptions.Item label="当前拿房合同">
+          {currentMasterLease ? (
+            <Space size={4}>
+              <Link to={`/master-leases/${currentMasterLease.id}`}>
+                {currentMasterLease.landlord?.name ?? '-'}
+              </Link>
+              {enumTag(LEASE_STATUS, currentMasterLease.status)}
+            </Space>
+          ) : (
+            <Link to="/master-leases">未签约，去签约</Link>
+          )}
         </Descriptions.Item>
         <Descriptions.Item label="创建时间">
           {formatDate(apartment?.createdAt)}

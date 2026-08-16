@@ -5,10 +5,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { LandlordDepositTransaction } from './landlord-deposit-transaction.entity';
 import { MasterLease } from './master-lease.entity';
 
 /** 付房东押金状态（与租客侧同一套约定） */
@@ -83,6 +85,12 @@ export class LandlordDeposit {
   @ManyToOne(() => MasterLease)
   @JoinColumn({ name: 'masterLeaseId' })
   masterLease: MasterLease;
+
+  @OneToMany(
+    () => LandlordDepositTransaction,
+    (transaction) => transaction.landlordDeposit,
+  )
+  transactions: LandlordDepositTransaction[];
 
   @CreateDateColumn()
   createdAt: Date;

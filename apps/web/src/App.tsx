@@ -20,6 +20,11 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import BillListPage from './pages/bills/BillListPage';
 import MeterReadingPage from './pages/meter-readings/MeterReadingPage';
 import ExpenseListPage from './pages/expenses/ExpenseListPage';
+import PaymentListPage from './pages/payments/PaymentListPage';
+import DisbursementListPage from './pages/disbursements/DisbursementListPage';
+import OrganizationPage from './pages/organization/OrganizationPage';
+import MasterMeterReadingPage from './pages/master-meter-readings/MasterMeterReadingPage';
+import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 
 dayjs.locale('zh-cn');
 
@@ -63,11 +68,25 @@ export default function App() {
                     <Route path="/leases" element={<LeaseListPage />} />
                     <Route path="/leases/:id" element={<LeaseDetailPage />} />
                     <Route path="/bills" element={<BillListPage />} />
+                    <Route path="/payments" element={<PaymentListPage />} />
                     <Route
                       path="/meter-readings"
                       element={<MeterReadingPage />}
                     />
                     <Route path="/expenses" element={<ExpenseListPage />} />
+                    <Route
+                      path="/disbursements"
+                      element={<DisbursementListPage />}
+                    />
+                    <Route
+                      path="/master-meter-readings"
+                      element={<MasterMeterReadingPage />}
+                    />
+                    <Route path="/deposits" element={<DepositLedgerPage />} />
+                    <Route
+                      path="/organization"
+                      element={<OrganizationPage />}
+                    />
                     <Route path="*" element={<Navigate to="/" replace />} />
                   </Route>
                 </Route>
