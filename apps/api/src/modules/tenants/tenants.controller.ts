@@ -12,12 +12,14 @@ import {
 import {
   ApiConflictResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
@@ -56,6 +58,7 @@ export class TenantsController {
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({ summary: '更新租客' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '租客不存在' })
   @ApiConflictResponse({ description: '该手机号的租客已存在' })
   async update(
@@ -70,6 +73,7 @@ export class TenantsController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({ summary: '删除租客' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '租客不存在' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     await this.tenantsService.remove(orgId, id);

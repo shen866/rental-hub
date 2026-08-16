@@ -1,5 +1,18 @@
-import { PartialType } from '@nestjs/mapped-types';
-import { CreateApartmentDto } from './create-apartment.dto';
+import { IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 /** 更新公寓请求（全部字段可选） */
-export class UpdateApartmentDto extends PartialType(CreateApartmentDto) {}
+export class UpdateApartmentDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  address?: string;
+
+  @IsOptional()
+  @IsInt()
+  floors?: number;
+}

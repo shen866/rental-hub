@@ -1,0 +1,215 @@
+import { useState } from 'react';
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  useTenantsControllerList,
+  useTenantsControllerCreate,
+  useTenantsControllerUpdate,
+  useTenantsControllerRemove,
+} from '@rental-hub/api-client';
+import type {
+  Tenant,
+  CreateTenantDto,
+  UpdateTenantDto,
+} from '@rental-hub/api-client';
+import { useErrorMessage } from '../../lib/http';
+
+type TenantFormValues = {
+  name: string;
+  phone: string;
+  idNumber?: string;
+  note?: string;
+};
+
+export default function TenantListPage() {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
+
+  const [keyword, setKeyword] = useState('');
+  const { data, isLoading, refetch } = useTenantsControllerList(
+    keyword ? { keyword } : undefined,
+  );
+  const tenants = data?.data ?? [];
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Tenant | null>(null);
+  const [form] = Form.useForm<TenantFormValues>();
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+  };
+
+  const createMutation = useTenantsControllerCreate({
+    mutation: {
+      onSuccess: () => {
+        message.success('租客创建成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const updateMutation = useTenantsControllerUpdate({
+    mutation: {
+      onSuccess: () => {
+        message.success('租客更新成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const removeMutation = useTenantsControllerRemove({
+    mutation: {
+      onSuccess: () => {
+        message.success('租客已删除');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (record: Tenant) => {
+    setEditing(record);
+    setModalOpen(true);
+    form.setFieldsValue({
+      name: record.name,
+      phone: record.phone,
+      idNumber: record.idNumber ?? undefined,
+      note: record.note ?? undefined,
+    });
+  };
+
+  const handleSubmit = async () => {
+    const values = await form.validateFields();
+    if (editing) {
+      const dto: UpdateTenantDto = { ...values };
+      updateMutation.mutate({ id: editing.id, data: dto });
+    } else {
+      const dto: CreateTenantDto = { ...values };
+      createMutation.mutate({ data: dto });
+    }
+  };
+
+  const columns: ColumnsType<Tenant> = [
+    { title: '姓名', dataIndex: 'name', key: 'name' },
+    { title: '电话', dataIndex: 'phone', key: 'phone' },
+    {
+      title: '身份证号',
+      dataIndex: 'idNumber',
+      key: 'idNumber',
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '备注',
+      dataIndex: 'note',
+      key: 'note',
+      ellipsis: true,
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 140,
+      render: (_, record) => (
+        <Space>
+          <Button type="link" size="small" onClick={() => openEdit(record)}>
+            编辑
+          </Button>
+          <Popconfirm
+            title="确认删除该租客？"
+            okText="删除"
+            cancelText="取消"
+            onConfirm={() => removeMutation.mutate({ id: record.id })}
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="租客管理"
+      extra={
+        <Space>
+          <Input.Search
+            placeholder="按姓名/手机号搜索"
+            allowClear
+            style={{ width: 240 }}
+            onSearch={(value) => setKeyword(value.trim())}
+          />
+          <Button type="primary" onClick={openCreate}>
+            新建租客
+          </Button>
+        </Space>
+      }
+    >
+      <Table<Tenant>
+        rowKey="id"
+        loading={isLoading}
+        columns={columns}
+        dataSource={tenants}
+        pagination={{ pageSize: 20 }}
+      />
+
+      <Modal
+        title={editing ? '编辑租客' : '新建租客'}
+        open={modalOpen}
+        onOk={() => void handleSubmit()}
+        onCancel={closeModal}
+        okText="保存"
+        cancelText="取消"
+        confirmLoading={createMutation.isPending || updateMutation.isPending}
+        destroyOnHidden
+      >
+        <Form form={form} layout="vertical" preserve={false}>
+          <Form.Item
+            name="name"
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
+          >
+            <Input placeholder="租客姓名" />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="电话"
+            rules={[
+              { required: true, message: '请输入电话' },
+              { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
+            ]}
+          >
+            <Input placeholder="11 位手机号" maxLength={11} />
+          </Form.Item>
+          <Form.Item name="idNumber" label="身份证号">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <Input.TextArea rows={2} placeholder="选填" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}

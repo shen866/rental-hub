@@ -11,12 +11,14 @@ import {
 import {
   ApiConflictResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { CreateProviderDto } from './dto/create-provider.dto';
 import { UpdateProviderDto } from './dto/update-provider.dto';
@@ -55,6 +57,7 @@ export class ProvidersController {
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.PROVIDER_MANAGE)
   @ApiOperation({ summary: '更新提供商' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '提供商不存在' })
   @ApiConflictResponse({ description: '提供商名称已存在' })
   async update(
@@ -69,6 +72,7 @@ export class ProvidersController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.PROVIDER_MANAGE)
   @ApiOperation({ summary: '删除提供商' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '提供商不存在' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     await this.providersService.remove(orgId, id);

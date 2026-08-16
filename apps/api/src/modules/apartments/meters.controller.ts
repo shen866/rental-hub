@@ -10,12 +10,14 @@ import {
 import {
   ApiBadRequestResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { CreateMeterDto } from './dto/create-meter.dto';
 import { MetersService } from './meters.service';
@@ -53,6 +55,7 @@ export class MetersController {
   @Delete(':meterId')
   @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
   @ApiOperation({ summary: '删除表计' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '表计不存在' })
   async remove(
     @OrgId() orgId: string,

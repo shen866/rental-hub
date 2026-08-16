@@ -14,6 +14,6 @@ async function bootstrap() {
 
   buildSwaggerDocument(app);
 
-  await app.listen(config.get<number>('app.port') ?? 3000);
+  await app.listen(config.get<number>('app.port') ?? 3006);
 }
 void bootstrap();

@@ -11,12 +11,14 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { UpdateRoomDto } from './dto/update-room.dto';
 import { RoomsService } from './rooms.service';
@@ -46,6 +48,7 @@ export class RoomsController {
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
   @ApiOperation({ summary: '更新房间' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
   @ApiConflictResponse({ description: '房间号已存在' })
   @ApiBadRequestResponse({
@@ -63,6 +66,7 @@ export class RoomsController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.ROOM_MANAGE)
   @ApiOperation({ summary: '删除房间' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
   @ApiBadRequestResponse({ description: '该房间存在生效中的租约，无法删除' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {

@@ -1,0 +1,69 @@
+import { Room } from '../../apartments/entities/room.entity';
+import { Tenant } from '../../tenants/entities/tenant.entity';
+import { Deposit } from '../entities/deposit.entity';
+import { LeaseFee } from '../entities/lease-fee.entity';
+import { LeaseStatus, RentCycle } from '../entities/lease.entity';
+
+/** 租约响应基础（标量字段 + hasExpired 过期标记） */
+export class LeaseResponseDto {
+  id: string;
+
+  organizationId: string;
+
+  roomId: string;
+
+  tenantId: string;
+
+  /** 起租日期（UTC 零点的日期） */
+  startDate: Date;
+
+  /** 结束日期（UTC 零点的日期） */
+  endDate: Date;
+
+  /** 每期租金 */
+  rentAmount: number;
+
+  /** 付款周期 */
+  rentCycle: RentCycle;
+
+  /** 房租押金 */
+  depositAmount: number;
+
+  /** 钥匙押金 */
+  keyDepositAmount: number;
+
+  /** 水费单价（元/吨） */
+  waterUnitPrice: number;
+
+  /** 电费单价（元/度） */
+  powerUnitPrice: number;
+
+  /** 租约状态 */
+  status: LeaseStatus;
+
+  /** 退租时间 */
+  terminatedAt?: Date | null;
+
+  /** ACTIVE 且结束日早于今天（UTC）时为 true */
+  hasExpired: boolean;
+
+  createdAt: Date;
+
+  updatedAt: Date;
+
+  deletedAt?: Date | null;
+}
+
+/** 租约列表项（含房间、租客、费用，不含押金） */
+export class LeaseListItemResponseDto extends LeaseResponseDto {
+  room: Room;
+
+  tenant: Tenant;
+
+  fees: LeaseFee[];
+}
+
+/** 租约详情（含房间、租客、费用、押金） */
+export class LeaseDetailResponseDto extends LeaseListItemResponseDto {
+  deposits: Deposit[];
+}
