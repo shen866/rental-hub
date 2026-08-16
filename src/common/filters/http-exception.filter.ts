@@ -11,15 +11,17 @@ import { EntityNotFoundError, QueryFailedError } from 'typeorm';
 interface NormalizedError {
   status: number;
   message: string;
+  /** 业务异常的附加字段（如退房 blocked 时的待清租约列表） */
+  extra?: Record<string, unknown>;
 }
 
-/** 统一异常响应格式：{ statusCode, message }，并映射数据库错误 */
+/** 统一异常响应格式：{ statusCode, message, ...extra }，并映射数据库错误 */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
-    const { status, message } = this.normalize(exception);
-    response.status(status).json({ statusCode: status, message });
+    const { status, message, extra } = this.normalize(exception);
+    response.status(status).json({ statusCode: status, message, ...extra });
   }
 
   /** 将各类异常归一化为 HTTP 状态码与消息 */
@@ -27,14 +29,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse();
-      const message =
-        typeof body === 'string'
-          ? body
-          : ((body as { message?: string | string[] }).message ??
-            exception.message);
+      if (typeof body === 'string') return { status, message: body };
+      const {
+        message: rawMessage,
+        error: _error,
+        statusCode: _statusCode,
+        ...rest
+      } = body as Record<string, unknown>;
+      const message = rawMessage ?? exception.message;
       return {
         status,
-        message: Array.isArray(message) ? message.join('; ') : message,
+        message: Array.isArray(message)
+          ? message.join('; ')
+          : (message as string),
+        extra: Object.keys(rest).length > 0 ? rest : undefined,
       };
     }
     if (exception instanceof EntityNotFoundError) {

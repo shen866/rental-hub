@@ -56,6 +56,15 @@ export class Room {
   @Column({ type: 'enum', enum: RoomStatus, default: RoomStatus.VACANT })
   status: RoomStatus;
 
+  /** 挂牌目标价（定价参考与租金覆盖度预警基准，v1 无强校验） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  targetRent?: number | null;
+
   @ManyToOne(() => Apartment, (apartment) => apartment.rooms, {
     onDelete: 'CASCADE',
   })

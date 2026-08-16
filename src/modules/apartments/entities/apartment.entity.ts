@@ -26,18 +26,9 @@ export class Apartment {
   @Column()
   address: string;
 
+  /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
   @Column({ type: 'varchar', nullable: true })
-  landlordName?: string | null;
-
-  @Column({ type: 'varchar', nullable: true })
-  landlordPhone?: string | null;
-
-  /** 与房东的合同起止日期 */
-  @Column({ type: 'date', nullable: true })
-  contractStart?: Date | null;
-
-  @Column({ type: 'date', nullable: true })
-  contractEnd?: Date | null;
+  currentMasterLeaseId?: string | null;
 
   @Column({ type: 'int', nullable: true })
   floors?: number | null;

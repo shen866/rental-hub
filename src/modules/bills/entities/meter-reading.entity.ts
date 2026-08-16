@@ -8,19 +8,16 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { Room } from '../../apartments/entities/room.entity';
+import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 
-/** 表计类型 */
-export enum MeterType {
-  WATER = 'WATER',
-  POWER = 'POWER',
-}
+// MeterType 统一定义在 Meter 实体（apartments 模块），此处再导出以兼容既有引用
+export { MeterType };
 
-/** 水电抄表读数 */
+/** 水电抄表读数：统一挂在表计（Meter）上，分表读数归属租约、总表读数归属拿房合同 */
 @Entity('meter_readings')
-@Index(['organizationId', 'roomId', 'meterType', 'readingDate'])
-@Index(['leaseId', 'meterType', 'readingDate'])
+@Index(['organizationId', 'meterId', 'readingDate'])
+@Index(['leaseId', 'readingDate'])
 export class MeterReading {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -28,15 +25,17 @@ export class MeterReading {
   @Column()
   organizationId: string;
 
+  /** 读数所属表计（分表或总表） */
   @Column()
-  roomId: string;
+  meterId: string;
 
-  /** 读数归属的租约（初始读数可能为空） */
+  /** 分表读数归属的租约（初始读数/总表读数可能为空） */
   @Column({ type: 'varchar', nullable: true })
   leaseId?: string | null;
 
-  @Column({ type: 'enum', enum: MeterType })
-  meterType: MeterType;
+  /** 总表读数归属的拿房合同（分表读数为空） */
+  @Column({ type: 'varchar', nullable: true })
+  masterLeaseId?: string | null;
 
   /** 抄表日期（UTC 零点） */
   @Column({ type: 'date' })
@@ -52,9 +51,9 @@ export class MeterReading {
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 
-  @ManyToOne(() => Room)
-  @JoinColumn({ name: 'roomId' })
-  room: Room;
+  @ManyToOne(() => Meter)
+  @JoinColumn({ name: 'meterId' })
+  meter: Meter;
 
   @ManyToOne(() => Lease, { nullable: true })
   @JoinColumn({ name: 'leaseId' })

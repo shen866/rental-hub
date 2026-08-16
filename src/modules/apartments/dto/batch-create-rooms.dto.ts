@@ -32,6 +32,11 @@ export class BatchRoomItemDto {
   @IsArray()
   @IsString({ each: true })
   furnishings?: string[];
+
+  /** 挂牌目标价 */
+  @IsOptional()
+  @IsNumber()
+  targetRent?: number;
 }
 
 /** 批量创建房间请求 */

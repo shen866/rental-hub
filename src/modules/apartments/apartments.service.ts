@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, ILike, Not, Repository } from 'typeorm';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
@@ -19,6 +19,7 @@ export class ApartmentsService {
     private readonly apartmentsRepository: Repository<Apartment>,
     @InjectRepository(Lease)
     private readonly leasesRepository: Repository<Lease>,
+    private readonly dataSource: DataSource,
   ) {}
 
   /** 按组织列出公寓（含房间） */
@@ -64,6 +65,17 @@ export class ApartmentsService {
       await this.assertNameUnique(organizationId, data.name, id);
     }
     await this.apartmentsRepository.update(id, data);
+  }
+
+  /** 由拿房合同编排写入/清空当前生效拿房合同 */
+  async setCurrentMasterLease(
+    apartmentId: string,
+    masterLeaseId: string | null,
+    manager?: EntityManager,
+  ): Promise<void> {
+    await (manager ?? this.dataSource)
+      .getRepository(Apartment)
+      .update(apartmentId, { currentMasterLeaseId: masterLeaseId });
   }
 
   /** 删除公寓（软删）；存在生效租约时拒绝 */

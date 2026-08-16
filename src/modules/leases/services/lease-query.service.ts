@@ -6,7 +6,7 @@ import {
   MoreThanOrEqual,
   Repository,
 } from 'typeorm';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { EFFECTIVE_LEASE_STATUSES, Lease } from '../entities/lease.entity';
 
 /**
  * 租约只读查询：向 bills 等模块提供跨模块读取租约的唯一入口，
@@ -31,14 +31,33 @@ export class LeaseQueryService {
     });
   }
 
-  /** 查组织内所有 ACTIVE 租约（按起租日倒序） */
+  /** 查组织内所有生效（ACTIVE + EXPIRED 占用中）租约（按起租日倒序） */
   findActive(
     organizationId: string,
     relations?: FindOptionsRelations<Lease>,
   ): Promise<Lease[]> {
     return this.leasesRepository.find({
-      where: { organizationId, status: LeaseStatus.ACTIVE },
+      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+        organizationId,
+        status,
+      })),
       relations,
+      order: { startDate: 'DESC' },
+    });
+  }
+
+  /** 查公寓下所有生效（ACTIVE + EXPIRED，仍占用房间）租约，供退房前置校验 */
+  findEffectiveByApartment(
+    organizationId: string,
+    apartmentId: string,
+  ): Promise<Lease[]> {
+    return this.leasesRepository.find({
+      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+        organizationId,
+        status,
+        room: { apartmentId },
+      })),
+      relations: { room: true },
       order: { startDate: 'DESC' },
     });
   }

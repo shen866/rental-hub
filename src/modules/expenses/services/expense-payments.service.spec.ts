@@ -1,0 +1,188 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { Disbursement } from '../entities/disbursement.entity';
+import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  assertExpensePaymentAllowed,
+  ExpensePaymentsService,
+} from './expense-payments.service';
+
+type RepoMock = {
+  find: jest.Mock;
+  findOne: jest.Mock;
+  create: jest.Mock;
+  save: jest.Mock;
+  update: jest.Mock;
+};
+
+const createRepoMock = (): RepoMock => ({
+  find: jest.fn(),
+  findOne: jest.fn(),
+  create: jest.fn((data) => data),
+  save: jest.fn((data) => Promise.resolve(data)),
+  update: jest.fn(),
+});
+
+describe('assertExpensePaymentAllowed', () => {
+  const base = {
+    status: ExpenseStatus.UNPAID,
+    totalAmount: 1000,
+    paidAmount: 400,
+  };
+
+  it('已结清 / 作废 / 待读数的应付不可付款', () => {
+    for (const status of [
+      ExpenseStatus.PAID,
+      ExpenseStatus.VOID,
+      ExpenseStatus.PENDING,
+    ]) {
+      expect(() =>
+        assertExpensePaymentAllowed({ ...base, status }, 100),
+      ).toThrow(BadRequestException);
+    }
+  });
+
+  it('金额必须大于 0 且不超过剩余应付', () => {
+    expect(() => assertExpensePaymentAllowed(base, 0)).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertExpensePaymentAllowed(base, 601)).toThrow(
+      BadRequestException,
+    );
+    expect(() => assertExpensePaymentAllowed(base, 600)).not.toThrow();
+  });
+});
+
+describe('ExpensePaymentsService', () => {
+  let service: ExpensePaymentsService;
+  let expensesRepo: RepoMock;
+  let disbursementsRepo: RepoMock;
+  let masterLeaseQueries: { findById: jest.Mock };
+
+  beforeEach(async () => {
+    expensesRepo = createRepoMock();
+    disbursementsRepo = createRepoMock();
+    masterLeaseQueries = { findById: jest.fn() };
+
+    const repoMap = new Map<unknown, RepoMock>([
+      [Expense, expensesRepo],
+      [Disbursement, disbursementsRepo],
+    ]);
+    const dataSource = {
+      getRepository: jest.fn((entity) => repoMap.get(entity)),
+      transaction: jest.fn((cb: (manager: unknown) => unknown) =>
+        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+      ),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ExpensePaymentsService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
+      ],
+    }).compile();
+    service = module.get(ExpensePaymentsService);
+  });
+
+  describe('recordExpensePayment', () => {
+    it('应付不存在时抛出 404', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.recordExpensePayment('org1', 'e9', 'u1', {
+          amount: 100,
+          method: PaymentMethod.BANK_TRANSFER,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('记录付款并回写应付总额（无抹零）', async () => {
+      expensesRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        organizationId: 'org1',
+        status: ExpenseStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+        items: [{ amount: 1000 }],
+        disbursements: [],
+      });
+      const disbursement = await service.recordExpensePayment(
+        'org1',
+        'e1',
+        'u1',
+        { amount: 600, method: PaymentMethod.BANK_TRANSFER },
+      );
+      expect(disbursementsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expenseId: 'e1',
+          paidById: 'u1',
+          amount: 600,
+          method: PaymentMethod.BANK_TRANSFER,
+        }),
+      );
+      expect(expensesRepo.findOne).toHaveBeenCalledTimes(2); // 校验 + refresh
+      expect(disbursement.amount).toBe(600);
+    });
+  });
+
+  describe('recordMasterLeasePayment（合同级分摊）', () => {
+    it('拿房合同不存在时抛出 404', async () => {
+      masterLeaseQueries.findById.mockResolvedValue(null);
+      await expect(
+        service.recordMasterLeasePayment('org1', 'ml9', 'u1', {
+          amount: 100,
+          method: PaymentMethod.CASH,
+        }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('付款金额超过剩余应付合计时抛出 400', async () => {
+      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      expensesRepo.find.mockResolvedValue([
+        { id: 'e1', totalAmount: 1000, paidAmount: 900 },
+      ]);
+      await expect(
+        service.recordMasterLeasePayment('org1', 'ml1', 'u1', {
+          amount: 200,
+          method: PaymentMethod.CASH,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('按账期从旧到新分摊，优先填满旧应付', async () => {
+      masterLeaseQueries.findById.mockResolvedValue({ id: 'ml1' });
+      expensesRepo.find.mockResolvedValue([
+        {
+          id: 'e1',
+          totalAmount: 1000,
+          paidAmount: 0,
+          status: ExpenseStatus.UNPAID,
+        },
+        {
+          id: 'e2',
+          totalAmount: 800,
+          paidAmount: 0,
+          status: ExpenseStatus.UNPAID,
+        },
+      ]);
+      const disbursements = await service.recordMasterLeasePayment(
+        'org1',
+        'ml1',
+        'u1',
+        { amount: 1200, method: PaymentMethod.BANK_TRANSFER },
+      );
+      expect(disbursements).toHaveLength(2);
+      expect(disbursementsRepo.save).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ expenseId: 'e1', amount: 1000 }),
+      );
+      expect(disbursementsRepo.save).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ expenseId: 'e2', amount: 200 }),
+      );
+    });
+  });
+});

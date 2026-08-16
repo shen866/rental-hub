@@ -1,6 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { MetersService } from '../../apartments/meters.service';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import {
@@ -13,7 +15,7 @@ import { DepositService } from '../../leases/services/deposit.service';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
-import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import { MeterReading } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
 
 type RepoMock = {
@@ -44,6 +46,10 @@ describe('BillingEngineService', () => {
   let paymentsService: { refreshBillTotals: jest.Mock };
   let leaseQueryService: { findById: jest.Mock; findActive: jest.Mock };
   let depositService: { create: jest.Mock };
+  let metersService: {
+    findRoomMeter: jest.Mock;
+    findOrCreateRoomMeter: jest.Mock;
+  };
   let billSeq: number;
 
   const buildLease = (overrides: Partial<Lease> = {}): Lease =>
@@ -78,6 +84,21 @@ describe('BillingEngineService', () => {
     paymentsService = { refreshBillTotals: jest.fn() };
     leaseQueryService = { findById: jest.fn(), findActive: jest.fn() };
     depositService = { create: jest.fn() };
+    // 分表按类型解析：水表 mw1 / 电表 mp1（倍率 1）
+    metersService = {
+      findRoomMeter: jest.fn((_roomId: string, type: MeterType) =>
+        Promise.resolve({
+          id: type === MeterType.WATER ? 'mw1' : 'mp1',
+          multiplier: 1,
+        }),
+      ),
+      findOrCreateRoomMeter: jest.fn((_orgId, _roomId, type: MeterType) =>
+        Promise.resolve({
+          id: type === MeterType.WATER ? 'mw1' : 'mp1',
+          multiplier: 1,
+        }),
+      ),
+    };
     billSeq = 0;
     billsRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `b${++billSeq}`, ...data }),
@@ -102,6 +123,7 @@ describe('BillingEngineService', () => {
         { provide: PaymentsService, useValue: paymentsService },
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
+        { provide: MetersService, useValue: metersService },
       ],
     }).compile();
     service = module.get(BillingEngineService);
@@ -308,20 +330,22 @@ describe('BillingEngineService', () => {
   });
 
   describe('generateLeaseBills', () => {
-    it('DRAFT / EXPIRED 租约不生成账单', async () => {
+    it('DRAFT 不生成账单，EXPIRED 继续出账（占用费）', async () => {
       expect(
         await service.generateLeaseBills(
           buildLease({ status: LeaseStatus.DRAFT }),
           { today: utc('2025-03-01') },
         ),
       ).toEqual([]);
-      expect(
-        await service.generateLeaseBills(
-          buildLease({ status: LeaseStatus.EXPIRED }),
-          { today: utc('2025-03-01') },
-        ),
-      ).toEqual([]);
-      expect(billsRepo.save).not.toHaveBeenCalled();
+
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const bills = await service.generateLeaseBills(
+        buildLease({ status: LeaseStatus.EXPIRED }),
+        { today: utc('2025-03-01') },
+      );
+      expect(bills.length).toBeGreaterThan(0);
+      expect(billsRepo.save).toHaveBeenCalled();
     });
 
     it('为每个出账日各生成一张账单', async () => {
@@ -516,9 +540,8 @@ describe('BillingEngineService', () => {
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: 'org1',
-          roomId: 'r1',
           leaseId: 'l1',
-          meterType: MeterType.WATER,
+          meterId: 'mw1',
           readingDate: utc('2025-01-31'),
           value: 130,
         }),

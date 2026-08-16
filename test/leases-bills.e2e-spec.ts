@@ -260,9 +260,17 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     const res = await http()
       .post(`/api/leases/${leaseId}/terminate`)
       .set(account.headers)
+      .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
       .expect(201);
-    expect(res.body.data.status).toBe('TERMINATED');
-    expect(res.body.data.terminatedAt).toBeTruthy();
+    expect(res.body.data.leaseId).toBe(leaseId);
+    expect(res.body.data.settlementId).toBeTruthy();
+
+    const lease = await http()
+      .get(`/api/leases/${leaseId}`)
+      .set(account.headers)
+      .expect(200);
+    expect(lease.body.data.status).toBe('TERMINATED');
+    expect(lease.body.data.terminatedAt).toBeTruthy();
 
     const room = await http()
       .get(`/api/rooms/${roomId}`)
@@ -274,6 +282,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     await http()
       .post(`/api/leases/${leaseId}/terminate`)
       .set(account.headers)
+      .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
       .expect(400);
   });
 

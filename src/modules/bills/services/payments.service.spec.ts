@@ -87,14 +87,17 @@ describe('PaymentsService', () => {
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let leaseQueryService: { findById: jest.Mock };
-  let depositService: { findByBillId: jest.Mock; updatePaidAmount: jest.Mock };
+  let depositService: {
+    findByBillId: jest.Mock;
+    syncChargeFromBill: jest.Mock;
+  };
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     leaseQueryService = { findById: jest.fn() };
-    depositService = { findByBillId: jest.fn(), updatePaidAmount: jest.fn() };
+    depositService = { findByBillId: jest.fn(), syncChargeFromBill: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
       [Bill, billsRepo],
@@ -182,11 +185,11 @@ describe('PaymentsService', () => {
         status: DepositStatus.UNPAID,
       });
       await service.refreshBillTotals('b1');
-      expect(depositService.updatePaidAmount).toHaveBeenCalledWith(
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd1',
         1000,
-        DepositStatus.PAID,
         undefined,
+        null,
       );
     });
 
@@ -204,7 +207,7 @@ describe('PaymentsService', () => {
         status: DepositStatus.REFUNDED,
       });
       await service.refreshBillTotals('b1');
-      expect(depositService.updatePaidAmount).not.toHaveBeenCalled();
+      expect(depositService.syncChargeFromBill).not.toHaveBeenCalled();
     });
   });
 
@@ -507,11 +510,11 @@ describe('PaymentsService', () => {
         amount: 1000,
         method: PaymentMethod.CASH,
       });
-      expect(depositService.updatePaidAmount).toHaveBeenCalledWith(
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd1',
         1000,
-        DepositStatus.PAID,
         expect.anything(),
+        null,
       );
     });
   });

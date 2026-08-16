@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
 import { mulMoney, subMoney } from '../../../common/utils/money.util';
+import { MetersService } from '../../apartments/meters.service';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { FeeType } from '../../leases/entities/lease-fee.entity';
@@ -16,7 +17,7 @@ import {
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
@@ -90,6 +91,7 @@ export class BillingEngineService {
     private readonly paymentsService: PaymentsService,
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
+    private readonly metersService: MetersService,
   ) {}
 
   private bills(manager?: EntityManager) {
@@ -104,7 +106,7 @@ export class BillingEngineService {
     return (manager ?? this.dataSource).getRepository(MeterReading);
   }
 
-  /** 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电） */
+  /** 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电）；EXPIRED 占用中的租约不再钳到结束日 */
   calculateBillingPeriods(lease: Lease, billingDate: Date) {
     const months = CYCLE_MONTHS[lease.rentCycle];
     const billingDay = startOfDay(billingDate);
@@ -112,11 +114,13 @@ export class BillingEngineService {
     const leaseStart = startOfDay(lease.startDate);
     const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
     const postpaidStart = billingDay.subtract(months, 'month');
+    // 到期未退继续占用：账期按正常周期延续（占用费），不再钳到 endDate
+    const clampToLeaseEnd = lease.status !== LeaseStatus.EXPIRED;
 
     return {
       prepaid: {
         start: billingDay.toDate(),
-        end: (prepaidEnd.isAfter(leaseEnd, 'day')
+        end: (clampToLeaseEnd && prepaidEnd.isAfter(leaseEnd, 'day')
           ? leaseEnd
           : prepaidEnd
         ).toDate(),
@@ -131,12 +135,14 @@ export class BillingEngineService {
     };
   }
 
-  /** 租约开始日至 min(today, 结束日) 之间的全部出账日 */
+  /** 租约开始日至出账上界之间的全部出账日；EXPIRED 占用中的租约上界为 today（不钳 endDate，出账到退租为止） */
   getBillingDatesThrough(lease: Lease, today: Date = new Date()): Date[] {
     const months = CYCLE_MONTHS[lease.rentCycle];
-    const end = startOfDay(today).isBefore(startOfDay(lease.endDate), 'day')
-      ? startOfDay(today)
-      : startOfDay(lease.endDate);
+    const end =
+      lease.status === LeaseStatus.EXPIRED ||
+      startOfDay(today).isBefore(startOfDay(lease.endDate), 'day')
+        ? startOfDay(today)
+        : startOfDay(lease.endDate);
     const dates: Date[] = [];
     let cursor = startOfDay(lease.startDate);
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
@@ -146,26 +152,24 @@ export class BillingEngineService {
     return dates;
   }
 
-  /** 查找指定日期或之前最近的一条读数 */
+  /** 查找表计在指定日期或之前最近的一条读数 */
   private async findReadingAtOrBefore(
     organizationId: string,
-    roomId: string,
-    meterType: MeterType,
+    meterId: string,
     date: Date,
     manager?: EntityManager,
   ) {
     return this.meterReadings(manager).findOne({
       where: {
         organizationId,
-        roomId,
-        meterType,
+        meterId,
         readingDate: LessThanOrEqual(startOfDay(date).toDate()),
       },
       order: { readingDate: 'DESC' },
     });
   }
 
-  /** 查询后付周期起止的水电读数 */
+  /** 查询后付周期起止的水电读数（按房间解析分表，向后对齐取读数） */
   private async findUtilityReadingsForPeriod(
     organizationId: string,
     roomId: string,
@@ -173,35 +177,51 @@ export class BillingEngineService {
     periodEnd: Date,
     manager?: EntityManager,
   ): Promise<UtilityReadingsForPeriod> {
-    const previousWater = await this.findReadingAtOrBefore(
-      organizationId,
+    const result: UtilityReadingsForPeriod = {
+      previousWater: null,
+      currentWater: null,
+      previousPower: null,
+      currentPower: null,
+    };
+    const waterMeter = await this.metersService.findRoomMeter(
       roomId,
       MeterType.WATER,
-      periodStart,
       manager,
     );
-    const currentWater = await this.findReadingAtOrBefore(
-      organizationId,
-      roomId,
-      MeterType.WATER,
-      periodEnd,
-      manager,
-    );
-    const previousPower = await this.findReadingAtOrBefore(
-      organizationId,
+    const powerMeter = await this.metersService.findRoomMeter(
       roomId,
       MeterType.POWER,
-      periodStart,
       manager,
     );
-    const currentPower = await this.findReadingAtOrBefore(
-      organizationId,
-      roomId,
-      MeterType.POWER,
-      periodEnd,
-      manager,
-    );
-    return { previousWater, currentWater, previousPower, currentPower };
+    if (waterMeter) {
+      result.previousWater = await this.findReadingAtOrBefore(
+        organizationId,
+        waterMeter.id,
+        periodStart,
+        manager,
+      );
+      result.currentWater = await this.findReadingAtOrBefore(
+        organizationId,
+        waterMeter.id,
+        periodEnd,
+        manager,
+      );
+    }
+    if (powerMeter) {
+      result.previousPower = await this.findReadingAtOrBefore(
+        organizationId,
+        powerMeter.id,
+        periodStart,
+        manager,
+      );
+      result.currentPower = await this.findReadingAtOrBefore(
+        organizationId,
+        powerMeter.id,
+        periodEnd,
+        manager,
+      );
+    }
+    return result;
   }
 
   /**
@@ -335,9 +355,11 @@ export class BillingEngineService {
     options?: { today?: Date; onlyCurrentPeriod?: boolean },
     manager?: EntityManager,
   ): Promise<Bill[]> {
+    // 生效租约（ACTIVE + EXPIRED 占用中）出账；DRAFT/TERMINATED/RENEWED 不出账
     if (
       lease.status === LeaseStatus.DRAFT ||
-      lease.status === LeaseStatus.EXPIRED
+      lease.status === LeaseStatus.TERMINATED ||
+      lease.status === LeaseStatus.RENEWED
     )
       return [];
     const today = options?.today ?? new Date();
@@ -359,7 +381,7 @@ export class BillingEngineService {
     return generated;
   }
 
-  /** 生成账单入口：指定租约或组织内全部 ACTIVE 租约 */
+  /** 生成账单入口：指定租约或组织内全部生效（ACTIVE + EXPIRED）租约 */
   async generateBills(
     orgId: string,
     options?: { leaseId?: string; today?: Date },
@@ -377,7 +399,7 @@ export class BillingEngineService {
     return { leaseCount: 1, billIds: bills.map((bill) => bill.id) };
   }
 
-  /** 为组织内所有 ACTIVE 租约生成当期账单 */
+  /** 为组织内所有生效（ACTIVE + EXPIRED 占用中）租约生成当期账单 */
   async generateCurrentBills(
     orgId: string,
     today: Date = new Date(),
@@ -408,6 +430,7 @@ export class BillingEngineService {
         billingDate: periodStart,
         dueDate: periodStart,
         status: BillStatus.UNPAID,
+        source: BillSource.DEPOSIT,
         totalAmount: amount,
         paidAmount: 0,
       }),
@@ -445,26 +468,29 @@ export class BillingEngineService {
     const readingDate = startOfDay(lease.startDate).toDate();
     const base = {
       organizationId: lease.organizationId,
-      roomId: lease.roomId,
       leaseId: lease.id,
       readingDate,
     };
     if (waterValue !== undefined) {
+      const meter = await this.metersService.findOrCreateRoomMeter(
+        lease.organizationId,
+        lease.roomId,
+        MeterType.WATER,
+        manager,
+      );
       await readings.save(
-        readings.create({
-          ...base,
-          meterType: MeterType.WATER,
-          value: waterValue,
-        }),
+        readings.create({ ...base, meterId: meter.id, value: waterValue }),
       );
     }
     if (powerValue !== undefined) {
+      const meter = await this.metersService.findOrCreateRoomMeter(
+        lease.organizationId,
+        lease.roomId,
+        MeterType.POWER,
+        manager,
+      );
       await readings.save(
-        readings.create({
-          ...base,
-          meterType: MeterType.POWER,
-          value: powerValue,
-        }),
+        readings.create({ ...base, meterId: meter.id, value: powerValue }),
       );
     }
   }
@@ -477,13 +503,12 @@ export class BillingEngineService {
     return this.meterReadings(manager).count({ where: { leaseId } });
   }
 
-  /** 同房间同表同日期已存在读数则更新，否则创建 */
+  /** 同表计同日期已存在读数则更新，否则创建 */
   private async upsertMeterReading(
     data: {
       organizationId: string;
-      roomId: string;
+      meterId: string;
       leaseId: string;
-      meterType: MeterType;
       readingDate: Date;
       value: number;
     },
@@ -491,8 +516,7 @@ export class BillingEngineService {
   ) {
     const existing = await this.meterReadings(manager).findOne({
       where: {
-        roomId: data.roomId,
-        meterType: data.meterType,
+        meterId: data.meterId,
         readingDate: data.readingDate,
       },
       order: { createdAt: 'DESC' },
@@ -545,13 +569,24 @@ export class BillingEngineService {
 
     const readingBase = {
       organizationId: bill.organizationId,
-      roomId: bill.lease.roomId,
       leaseId: bill.leaseId,
     };
+    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+      bill.organizationId,
+      bill.lease.roomId,
+      MeterType.WATER,
+      manager,
+    );
+    const powerMeter = await this.metersService.findOrCreateRoomMeter(
+      bill.organizationId,
+      bill.lease.roomId,
+      MeterType.POWER,
+      manager,
+    );
     await this.upsertMeterReading(
       {
         ...readingBase,
-        meterType: MeterType.WATER,
+        meterId: waterMeter.id,
         readingDate: waterItem.periodStart,
         value: readings.previousWater,
       },
@@ -560,7 +595,7 @@ export class BillingEngineService {
     await this.upsertMeterReading(
       {
         ...readingBase,
-        meterType: MeterType.WATER,
+        meterId: waterMeter.id,
         readingDate: waterItem.periodEnd,
         value: readings.currentWater,
       },
@@ -569,7 +604,7 @@ export class BillingEngineService {
     await this.upsertMeterReading(
       {
         ...readingBase,
-        meterType: MeterType.POWER,
+        meterId: powerMeter.id,
         readingDate: powerItem.periodStart,
         value: readings.previousPower,
       },
@@ -578,7 +613,7 @@ export class BillingEngineService {
     await this.upsertMeterReading(
       {
         ...readingBase,
-        meterType: MeterType.POWER,
+        meterId: powerMeter.id,
         readingDate: powerItem.periodEnd,
         value: readings.currentPower,
       },
@@ -587,6 +622,62 @@ export class BillingEngineService {
 
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     return bill;
+  }
+
+  /** 写入租约的终表读数（readingDate 为退租日 UTC 零点，同表计同日期 upsert）；未提供的读数跳过 */
+  async saveFinalReadings(
+    lease: Lease,
+    readingDate: Date,
+    waterValue?: number,
+    powerValue?: number,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const base = {
+      organizationId: lease.organizationId,
+      leaseId: lease.id,
+      readingDate: startOfDay(readingDate).toDate(),
+    };
+    if (waterValue !== undefined) {
+      const meter = await this.metersService.findOrCreateRoomMeter(
+        lease.organizationId,
+        lease.roomId,
+        MeterType.WATER,
+        manager,
+      );
+      await this.upsertMeterReading(
+        { ...base, meterId: meter.id, value: waterValue },
+        manager,
+      );
+    }
+    if (powerValue !== undefined) {
+      const meter = await this.metersService.findOrCreateRoomMeter(
+        lease.organizationId,
+        lease.roomId,
+        MeterType.POWER,
+        manager,
+      );
+      await this.upsertMeterReading(
+        { ...base, meterId: meter.id, value: powerValue },
+        manager,
+      );
+    }
+  }
+
+  /** 房间分表在指定日期或之前最近的一条读数（向后对齐，供退租尾期水电实算） */
+  async findRoomReadingAtOrBefore(
+    organizationId: string,
+    roomId: string,
+    meterType: MeterType,
+    date: Date,
+    manager?: EntityManager,
+  ): Promise<MeterReading | null> {
+    const meter = await this.metersService.findRoomMeter(
+      roomId,
+      meterType,
+      manager,
+    );
+    if (!meter) return null;
+    return this.findReadingAtOrBefore(organizationId, meter.id, date, manager);
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */

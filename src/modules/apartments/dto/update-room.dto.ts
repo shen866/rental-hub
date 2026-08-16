@@ -34,6 +34,11 @@ export class UpdateRoomDto {
   @IsString({ each: true })
   furnishings?: string[];
 
+  /** 挂牌目标价 */
+  @IsOptional()
+  @IsNumber()
+  targetRent?: number;
+
   @IsOptional()
   @IsEnum(RoomStatus)
   status?: RoomStatus;

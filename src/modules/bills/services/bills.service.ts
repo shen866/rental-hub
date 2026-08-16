@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { subMoney } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
@@ -76,6 +77,28 @@ export class BillsService {
     });
 
     return this.bills().findOne({ where: { id }, relations: { items: true } });
+  }
+
+  /** 核销账单：确认收不回的尾账转 WRITTEN_OFF（保留应收事实与追缴历史，仅不再计入未收） */
+  async writeOff(orgId: string, id: string, note: string) {
+    const bill = await this.bills().findOne({
+      where: { id, organizationId: orgId },
+    });
+    if (!bill) throw new NotFoundException('账单不存在');
+    if (
+      bill.status !== BillStatus.UNPAID &&
+      bill.status !== BillStatus.PENDING
+    ) {
+      throw new BadRequestException('仅未结清账单可以核销');
+    }
+    if (subMoney(bill.totalAmount, bill.paidAmount) <= 0) {
+      throw new BadRequestException('账单已无未收余额，无需核销');
+    }
+    await this.bills().update(id, {
+      status: BillStatus.WRITTEN_OFF,
+      note: `核销：${note}`,
+    });
+    return this.bills().findOne({ where: { id } });
   }
 
   /** 删除账单及其收款记录：仅允许零额的已结清/已作废账单 */

@@ -1,0 +1,396 @@
+import { NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { MetersService } from '../../apartments/meters.service';
+import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { RentCycle } from '../../leases/entities/lease.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
+import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
+import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import { ExpenseEngineService } from './expense-engine.service';
+import { ExpensePaymentsService } from './expense-payments.service';
+
+type RepoMock = {
+  find: jest.Mock;
+  findOne: jest.Mock;
+  create: jest.Mock;
+  save: jest.Mock;
+  update: jest.Mock;
+};
+
+const createRepoMock = (): RepoMock => ({
+  find: jest.fn(),
+  findOne: jest.fn(),
+  create: jest.fn((data) => data),
+  save: jest.fn((data) => Promise.resolve(data)),
+  update: jest.fn(),
+});
+
+const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+describe('ExpenseEngineService', () => {
+  let service: ExpenseEngineService;
+  let expensesRepo: RepoMock;
+  let expenseItemsRepo: RepoMock;
+  let meterReadingsRepo: RepoMock;
+  let paymentsService: { refreshExpenseTotals: jest.Mock };
+  let masterLeaseQueries: { findById: jest.Mock; findEffective: jest.Mock };
+  let metersService: { findApartmentMeter: jest.Mock };
+  let expenseSeq: number;
+
+  const buildMasterLease = (
+    overrides: Partial<MasterLease> = {},
+  ): MasterLease =>
+    ({
+      id: 'ml1',
+      organizationId: 'org1',
+      apartmentId: 'a1',
+      landlordId: 'll1',
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-12-31'),
+      rentAmount: 3000,
+      rentCycle: RentCycle.MONTHLY,
+      depositAmount: 3000,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      freeRentDays: 0,
+      escalationRate: 0,
+      escalationStartCycle: 1,
+      status: MasterLeaseStatus.ACTIVE,
+      ...overrides,
+    }) as MasterLease;
+
+  beforeEach(async () => {
+    expensesRepo = createRepoMock();
+    expenseItemsRepo = createRepoMock();
+    meterReadingsRepo = createRepoMock();
+    paymentsService = { refreshExpenseTotals: jest.fn() };
+    masterLeaseQueries = { findById: jest.fn(), findEffective: jest.fn() };
+    // 总表按类型解析：水表 amw / 电表 amp（倍率 1）
+    metersService = {
+      findApartmentMeter: jest.fn((_apartmentId: string, type: MeterType) =>
+        Promise.resolve({
+          id: type === MeterType.WATER ? 'amw' : 'amp',
+          multiplier: 1,
+        }),
+      ),
+    };
+    expenseSeq = 0;
+    expensesRepo.save.mockImplementation((data) =>
+      Promise.resolve({ id: `e${++expenseSeq}`, ...data }),
+    );
+
+    const repoMap = new Map<unknown, RepoMock>([
+      [Expense, expensesRepo],
+      [ExpenseItem, expenseItemsRepo],
+      [MeterReading, meterReadingsRepo],
+    ]);
+    const dataSource = {
+      getRepository: jest.fn((entity) => repoMap.get(entity)),
+      transaction: jest.fn((cb: (manager: unknown) => unknown) =>
+        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+      ),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ExpenseEngineService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: ExpensePaymentsService, useValue: paymentsService },
+        { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
+        { provide: MetersService, useValue: metersService },
+      ],
+    }).compile();
+    service = module.get(ExpenseEngineService);
+  });
+
+  describe('nominalRent（递增公式，§5.5）', () => {
+    it('无递增时各期均为基数租金', () => {
+      const masterLease = buildMasterLease();
+      expect(service.nominalRent(masterLease, 1)).toBe(3000);
+      expect(service.nominalRent(masterLease, 5)).toBe(3000);
+    });
+
+    it('前 escalationStartCycle 期按基数收，之后每期复利递增', () => {
+      const masterLease = buildMasterLease({
+        escalationRate: 0.05,
+        escalationStartCycle: 3,
+      });
+      expect(service.nominalRent(masterLease, 1)).toBe(3000);
+      expect(service.nominalRent(masterLease, 3)).toBe(3000);
+      expect(service.nominalRent(masterLease, 4)).toBe(3150);
+      expect(service.nominalRent(masterLease, 5)).toBe(3307.5);
+    });
+  });
+
+  describe('calculateRentAmount（免租期，§5.5）', () => {
+    it('无免租时首期按名义租金', () => {
+      expect(
+        service.calculateRentAmount(buildMasterLease(), utc('2025-01-01')),
+      ).toBe(3000);
+    });
+
+    it('免租只作用首期按天折算（1 月 31 天免 10 天）', () => {
+      const masterLease = buildMasterLease({ freeRentDays: 10 });
+      expect(service.calculateRentAmount(masterLease, utc('2025-01-01'))).toBe(
+        2032.26,
+      ); // 3000 × 21 / 31
+      // 第二期起不再扣减
+      expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
+        3000,
+      );
+    });
+
+    it('免租天数超首期天数时结转下期继续扣减', () => {
+      const masterLease = buildMasterLease({ freeRentDays: 40 });
+      // 首期 31 天全免
+      expect(service.calculateRentAmount(masterLease, utc('2025-01-01'))).toBe(
+        0,
+      );
+      // 结转 9 天到 2 月（28 天）
+      expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
+        2035.71,
+      ); // 3000 × 19 / 28
+    });
+
+    it('免租与递增叠加：先算当期名义租金再按天扣免租', () => {
+      const masterLease = buildMasterLease({
+        freeRentDays: 35,
+        escalationRate: 0.1,
+        escalationStartCycle: 1,
+      });
+      // 第 2 期名义租金 3300，免租 35 天首期用掉 31 天、结转 4 天到 2 月（28 天）
+      expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
+        2828.57,
+      ); // 3300 × 24 / 28
+    });
+  });
+
+  describe('generateExpenseForBillingDate', () => {
+    it('幂等：同合同同出账日已有未作废应付则直接返回', async () => {
+      expensesRepo.findOne.mockResolvedValue({ id: 'e0' });
+      const expense = await service.generateExpenseForBillingDate(
+        buildMasterLease(),
+        utc('2025-02-01'),
+      );
+      expect(expense.id).toBe('e0');
+      expect(expensesRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('首期只含整租租金条目（无水电）', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      await service.generateExpenseForBillingDate(
+        buildMasterLease(),
+        utc('2025-01-01'),
+      );
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ExpenseStatus.UNPAID }),
+      );
+      const items = expenseItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<ExpenseItem>
+      >;
+      expect(items).toHaveLength(1);
+      expect(items[0]).toEqual(
+        expect.objectContaining({
+          category: ExpenseCategory.RENT,
+          name: '整租租金',
+          amount: 3000,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        }),
+      );
+      // 条目里不含押金（付房东押金不经应付）
+      expect(
+        items.some((item) => item.category === ExpenseCategory.OTHER),
+      ).toBe(false);
+    });
+
+    it('非首期读数齐全时直接计算总表水电金额', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 120 })
+        .mockResolvedValueOnce({ id: 'p1', value: 500 })
+        .mockResolvedValueOnce({ id: 'p2', value: 600 });
+      await service.generateExpenseForBillingDate(
+        buildMasterLease(),
+        utc('2025-02-01'),
+      );
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ExpenseStatus.UNPAID }),
+      );
+      const items = expenseItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<ExpenseItem>
+      >;
+      expect(items).toHaveLength(3);
+      expect(items[1]).toEqual(
+        expect.objectContaining({
+          category: ExpenseCategory.UTILITY,
+          name: '水费',
+          amount: 80, // 20 吨 × 4
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        }),
+      );
+      expect(items[2]).toEqual(
+        expect.objectContaining({
+          category: ExpenseCategory.UTILITY,
+          name: '电费',
+          amount: 80, // 100 度 × 0.8
+        }),
+      );
+      expect(paymentsService.refreshExpenseTotals).toHaveBeenCalledWith(
+        'e1',
+        undefined,
+      );
+    });
+
+    it('总表读数不齐时置 PENDING，水电条目金额为 0', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      await service.generateExpenseForBillingDate(
+        buildMasterLease(),
+        utc('2025-02-01'),
+      );
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ExpenseStatus.PENDING }),
+      );
+      const items = expenseItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<ExpenseItem>
+      >;
+      expect(items[1]).toEqual(
+        expect.objectContaining({ name: '水费', amount: 0 }),
+      );
+      expect(items[2]).toEqual(
+        expect.objectContaining({ name: '电费', amount: 0 }),
+      );
+    });
+  });
+
+  describe('generateMasterLeaseExpenses', () => {
+    it('DRAFT / RENEWED / TERMINATED 不出应付', async () => {
+      for (const status of [
+        MasterLeaseStatus.DRAFT,
+        MasterLeaseStatus.RENEWED,
+        MasterLeaseStatus.TERMINATED,
+      ]) {
+        expect(
+          await service.generateMasterLeaseExpenses(
+            buildMasterLease({ status }),
+          ),
+        ).toEqual([]);
+      }
+      expect(expensesRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('EXPIRED（生效）合同继续出账', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const expenses = await service.generateMasterLeaseExpenses(
+        buildMasterLease({
+          status: MasterLeaseStatus.EXPIRED,
+          startDate: utc('2025-10-01'),
+        }),
+        { today: utc('2025-11-15') },
+      );
+      expect(expenses).toHaveLength(2);
+    });
+
+    it('onlyCurrentPeriod 只生成最后一个出账日的应付', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const expenses = await service.generateMasterLeaseExpenses(
+        buildMasterLease({ startDate: utc('2025-10-01') }),
+        { today: utc('2025-12-15'), onlyCurrentPeriod: true },
+      );
+      expect(expenses).toHaveLength(1);
+      expect(expenses[0].billingDate).toEqual(utc('2025-12-01'));
+    });
+  });
+
+  describe('generateExpenses', () => {
+    it('指定拿房合同不存在时抛出 404', async () => {
+      masterLeaseQueries.findById.mockResolvedValue(null);
+      await expect(
+        service.generateExpenses('org1', { masterLeaseId: 'ml9' }),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('未指定合同时作用域为全部生效合同', async () => {
+      masterLeaseQueries.findEffective.mockResolvedValue([
+        buildMasterLease(),
+        buildMasterLease({ id: 'ml2', apartmentId: 'a2' }),
+      ]);
+      expensesRepo.findOne.mockResolvedValue(null);
+      const result = await service.generateExpenses('org1', {
+        today: utc('2025-01-10'),
+      });
+      expect(masterLeaseQueries.findEffective).toHaveBeenCalledWith('org1');
+      expect(result.masterLeaseCount).toBe(2);
+      expect(result.expenseIds).toEqual(['e1', 'e2']);
+    });
+  });
+
+  describe('retryExpenseBilling', () => {
+    const pendingExpense = () => ({
+      id: 'e1',
+      organizationId: 'org1',
+      masterLeaseId: 'ml1',
+      status: ExpenseStatus.PENDING,
+      masterLease: buildMasterLease(),
+      items: [
+        {
+          id: 'i1',
+          category: ExpenseCategory.UTILITY,
+          name: '水费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+        {
+          id: 'i2',
+          category: ExpenseCategory.UTILITY,
+          name: '电费',
+          amount: 0,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+      ],
+    });
+
+    it('读数补齐后重算水电金额并置 UNPAID', async () => {
+      const expense = pendingExpense();
+      expensesRepo.findOne
+        .mockResolvedValueOnce(expense)
+        .mockResolvedValue({ ...expense, status: ExpenseStatus.UNPAID });
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 120 })
+        .mockResolvedValueOnce({ id: 'p1', value: 500 })
+        .mockResolvedValueOnce({ id: 'p2', value: 600 });
+      await service.retryExpenseBilling('org1', 'e1');
+      expect(expenseItemsRepo.update).toHaveBeenCalledWith('i1', {
+        amount: 80,
+      });
+      expect(expenseItemsRepo.update).toHaveBeenCalledWith('i2', {
+        amount: 80,
+      });
+      expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+        status: ExpenseStatus.UNPAID,
+      });
+    });
+
+    it('读数仍不齐时保持原状', async () => {
+      expensesRepo.findOne.mockResolvedValue(pendingExpense());
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const result = await service.retryExpenseBilling('org1', 'e1');
+      expect(result.status).toBe(ExpenseStatus.PENDING);
+      expect(expenseItemsRepo.update).not.toHaveBeenCalled();
+    });
+  });
+});

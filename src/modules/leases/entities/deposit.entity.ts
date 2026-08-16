@@ -6,11 +6,13 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { DepositTransaction } from './deposit-transaction.entity';
 import { Lease } from './lease.entity';
 
 /** 押金类型：房租押金 / 钥匙押金 */
@@ -19,9 +21,10 @@ export enum DepositType {
   KEY = 'KEY',
 }
 
-/** 押金状态 */
+/** 押金状态（§4.3：PARTIAL = 实收未收足；处置终态优先级 DEDUCTED > REFUNDED） */
 export enum DepositStatus {
   UNPAID = 'UNPAID',
+  PARTIAL = 'PARTIAL',
   PAID = 'PAID',
   REFUNDED = 'REFUNDED',
   DEDUCTED = 'DEDUCTED',
@@ -88,6 +91,9 @@ export class Deposit {
   @ManyToOne(() => Lease)
   @JoinColumn({ name: 'leaseId' })
   lease: Lease;
+
+  @OneToMany(() => DepositTransaction, (transaction) => transaction.deposit)
+  transactions: DepositTransaction[];
 
   @CreateDateColumn()
   createdAt: Date;

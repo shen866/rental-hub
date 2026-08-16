@@ -1,12 +1,14 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { MeterType } from '../../apartments/entities/meter.entity';
+import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
 
 type RepoMock = {
@@ -34,6 +36,7 @@ describe('MeterReadingsService', () => {
   let billsRepo: RepoMock;
   let billingEngine: { retryBillBilling: jest.Mock };
   let leaseQueryService: { findByRoomOnDate: jest.Mock; findActive: jest.Mock };
+  let metersService: { findOrCreateRoomMeter: jest.Mock };
 
   const room = {
     id: 'r1',
@@ -55,6 +58,14 @@ describe('MeterReadingsService', () => {
     billsRepo = createRepoMock();
     billingEngine = { retryBillBilling: jest.fn() };
     leaseQueryService = { findByRoomOnDate: jest.fn(), findActive: jest.fn() };
+    metersService = {
+      findOrCreateRoomMeter: jest.fn((_orgId, _roomId, type: MeterType) =>
+        Promise.resolve({
+          id: type === MeterType.WATER ? 'mw1' : 'mp1',
+          multiplier: 1,
+        }),
+      ),
+    };
 
     const repoMap = new Map<unknown, RepoMock>([
       [MeterReading, meterReadingsRepo],
@@ -74,6 +85,7 @@ describe('MeterReadingsService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: BillingEngineService, useValue: billingEngine },
         { provide: LeaseQueryService, useValue: leaseQueryService },
+        { provide: MetersService, useValue: metersService },
       ],
     }).compile();
     service = module.get(MeterReadingsService);
@@ -106,16 +118,15 @@ describe('MeterReadingsService', () => {
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           organizationId: 'org1',
-          roomId: 'r1',
+          meterId: 'mw1',
           leaseId: 'l1',
-          meterType: MeterType.WATER,
           value: 130,
           readingDate: new Date('2025-02-01T00:00:00Z'),
         }),
       );
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          meterType: MeterType.POWER,
+          meterId: 'mp1',
           value: 260,
         }),
       );
@@ -158,8 +169,8 @@ describe('MeterReadingsService', () => {
       });
       const call = meterReadingsRepo.find.mock.calls[0][0];
       expect(call.where.organizationId).toBe('org1');
-      expect(call.where.roomId).toBe('r1');
-      expect(call.where.meterType).toBe(MeterType.WATER);
+      expect(call.where.meter.roomId).toBe('r1');
+      expect(call.where.meter.type).toBe(MeterType.WATER);
       expect(call.where.readingDate).toBeDefined();
       expect(call.order).toEqual({ readingDate: 'DESC' });
       expect(result).toHaveLength(1);
@@ -171,7 +182,7 @@ describe('MeterReadingsService', () => {
       expect(meterReadingsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            room: { apartmentId: 'a1' },
+            meter: { room: { apartmentId: 'a1' } },
           }),
         }),
       );
@@ -208,20 +219,17 @@ describe('MeterReadingsService', () => {
       ]);
       meterReadingsRepo.find.mockResolvedValue([
         {
-          roomId: 'r1',
-          meterType: MeterType.WATER,
+          meter: { roomId: 'r1', type: MeterType.WATER },
           readingDate: new Date('2025-02-01T00:00:00Z'),
           value: 130,
         },
         {
-          roomId: 'r1',
-          meterType: MeterType.WATER,
+          meter: { roomId: 'r1', type: MeterType.WATER },
           readingDate: new Date('2025-01-01T00:00:00Z'),
           value: 100,
         },
         {
-          roomId: 'r1',
-          meterType: MeterType.POWER,
+          meter: { roomId: 'r1', type: MeterType.POWER },
           readingDate: new Date('2025-02-01T00:00:00Z'),
           value: 260,
         },
