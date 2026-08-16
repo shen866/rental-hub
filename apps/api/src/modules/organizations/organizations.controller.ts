@@ -13,14 +13,17 @@ import {
   ApiBearerAuth,
   ApiConflictResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { User } from '../users/entities/user.entity';
 import { AddMemberDto } from './dto/add-member.dto';
 import { CreateOrganizationDto } from './dto/create-organization.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
+import { OrganizationMemberDto } from './dto/organization-member.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
 import { UpdateOrganizationDto } from './dto/update-organization.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -65,6 +68,7 @@ export class OrganizationsController {
 
   @Patch(':id')
   @ApiOperation({ summary: '更新组织' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '组织不存在' })
   async updateOrganization(
     @Param('id', ParseUUIDPipe) id: string,
@@ -77,6 +81,7 @@ export class OrganizationsController {
 
   @Delete(':id')
   @ApiOperation({ summary: '删除组织' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '组织不存在' })
   async deleteOrganization(
     @Param('id', ParseUUIDPipe) id: string,
@@ -89,6 +94,7 @@ export class OrganizationsController {
   /** 组织成员列表 */
   @Get(':id/members')
   @ApiOperation({ summary: '组织成员列表' })
+  @ApiOkResponse({ type: [OrganizationMemberDto] })
   listMembers(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
@@ -110,6 +116,7 @@ export class OrganizationsController {
 
   @Patch(':id/members/:memberId')
   @ApiOperation({ summary: '更新成员角色' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
   async updateMember(
     @Param('id', ParseUUIDPipe) id: string,
@@ -123,6 +130,7 @@ export class OrganizationsController {
 
   @Delete(':id/members/:memberId')
   @ApiOperation({ summary: '移除组织成员' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiBadRequestResponse({ description: '不能移除自己' })
   @ApiNotFoundResponse({ description: '成员不存在' })
   async removeMember(
@@ -162,6 +170,7 @@ export class OrganizationsController {
 
   @Patch(':id/roles/:roleId')
   @ApiOperation({ summary: '更新角色' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiBadRequestResponse({ description: '系统预置角色不可修改' })
   @ApiNotFoundResponse({ description: '角色不存在' })
   async updateRole(
@@ -181,6 +190,7 @@ export class OrganizationsController {
 
   @Delete(':id/roles/:roleId')
   @ApiOperation({ summary: '删除角色' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiBadRequestResponse({
     description: '系统预置角色不可删除或该角色下仍有活跃成员',
   })

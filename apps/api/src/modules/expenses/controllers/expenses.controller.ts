@@ -10,7 +10,9 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -18,9 +20,12 @@ import { ApiOrganizationId } from '../../../common/decorators/api-organization-i
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OrgId } from '../../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../organizations/permissions.constants';
 import { User } from '../../users/entities/user.entity';
+import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
 import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
+import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
 import { ExpenseEngineService } from '../services/expense-engine.service';
@@ -48,6 +53,7 @@ export class ExpensesController {
   @Post('generate')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '生成到期应付（幂等；作用域为生效拿房合同）' })
+  @ApiCreatedResponse({ type: GenerateExpensesResultDto })
   generate(@OrgId() orgId: string, @Body() dto: GenerateExpensesDto) {
     return this.expenseEngine.generateExpenses(orgId, {
       masterLeaseId: dto.masterLeaseId,
@@ -82,6 +88,7 @@ export class ExpensesController {
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '作废应付' })
+  @ApiCreatedResponse({ type: VoidExpenseResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
   void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
@@ -91,6 +98,7 @@ export class ExpensesController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '删除应付' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {

@@ -1,34 +1,80 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { ConfigProvider } from 'antd';
-import { getAuthControllerRegisterUrl } from '@rental-hub/api-client';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { App as AntdApp, ConfigProvider } from 'antd';
+import zhCN from 'antd/locale/zh_CN';
+import dayjs from 'dayjs';
+import 'dayjs/locale/zh-cn';
+import { AuthProvider, RequireAuth } from './auth/AuthContext';
+import AdminLayout from './layouts/AdminLayout';
+import LoginPage from './pages/LoginPage';
+import OrgSelectPage from './pages/OrgSelectPage';
+import DashboardPage from './pages/DashboardPage';
+import ApartmentListPage from './pages/apartments/ApartmentListPage';
+import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
+import LandlordListPage from './pages/landlords/LandlordListPage';
+import MasterLeaseListPage from './pages/master-leases/MasterLeaseListPage';
+import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
+import TenantListPage from './pages/tenants/TenantListPage';
+import LeaseListPage from './pages/leases/LeaseListPage';
+import LeaseDetailPage from './pages/leases/LeaseDetailPage';
+import BillListPage from './pages/bills/BillListPage';
+import MeterReadingPage from './pages/meter-readings/MeterReadingPage';
+import ExpenseListPage from './pages/expenses/ExpenseListPage';
 
-const queryClient = new QueryClient();
+dayjs.locale('zh-cn');
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+    },
+  },
+});
 
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider>
-        <BrowserRouter>
-          <Routes>
-            <Route
-              path="/"
-              element={
-                <main style={{ padding: 24 }}>
-                  <h1>rental-hub 全栈骨架</h1>
-                  <p>
-                    后端 <code>apps/api</code> · 前端 <code>apps/web</code> ·
-                    接口契约 <code>packages/api-client</code>
-                  </p>
-                  <p>
-                    生成客户端已可用，注册接口：
-                    <code>{getAuthControllerRegisterUrl()}</code>
-                  </p>
-                </main>
-              }
-            />
-          </Routes>
-        </BrowserRouter>
+      <ConfigProvider locale={zhCN}>
+        <AntdApp>
+          <BrowserRouter>
+            <AuthProvider>
+              <Routes>
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/select-org" element={<OrgSelectPage />} />
+                <Route element={<RequireAuth />}>
+                  <Route element={<AdminLayout />}>
+                    <Route path="/" element={<DashboardPage />} />
+                    <Route path="/apartments" element={<ApartmentListPage />} />
+                    <Route
+                      path="/apartments/:id"
+                      element={<ApartmentDetailPage />}
+                    />
+                    <Route path="/landlords" element={<LandlordListPage />} />
+                    <Route
+                      path="/master-leases"
+                      element={<MasterLeaseListPage />}
+                    />
+                    <Route
+                      path="/master-leases/:id"
+                      element={<MasterLeaseDetailPage />}
+                    />
+                    <Route path="/tenants" element={<TenantListPage />} />
+                    <Route path="/leases" element={<LeaseListPage />} />
+                    <Route path="/leases/:id" element={<LeaseDetailPage />} />
+                    <Route path="/bills" element={<BillListPage />} />
+                    <Route
+                      path="/meter-readings"
+                      element={<MeterReadingPage />}
+                    />
+                    <Route path="/expenses" element={<ExpenseListPage />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Route>
+                </Route>
+              </Routes>
+            </AuthProvider>
+          </BrowserRouter>
+        </AntdApp>
       </ConfigProvider>
     </QueryClientProvider>
   );

@@ -16,6 +16,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
           "409": {
             "description": "该手机号已注册"
           }
@@ -41,6 +51,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "手机号或密码错误"
           }
@@ -56,6 +76,16 @@
         "operationId": "AuthController_getProfile",
         "parameters": [],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponseDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "未登录或登录已失效"
           }
@@ -86,6 +116,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "401": {
             "description": "原密码错误"
           }
@@ -107,7 +147,17 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrgMember"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -135,7 +185,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -163,6 +220,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          },
           "404": {
             "description": "组织不存在"
           }
@@ -200,6 +267,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "组织不存在"
           }
@@ -227,6 +304,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "组织不存在"
           }
@@ -257,7 +344,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationMemberDto"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -293,6 +390,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgMember"
+                }
+              }
+            }
+          },
           "404": {
             "description": "该手机号未注册或角色不存在"
           },
@@ -343,6 +450,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "成员不存在"
           }
@@ -378,6 +495,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "不能移除自己"
           },
@@ -411,7 +538,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Role"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -448,7 +585,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -494,6 +638,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "系统预置角色不可修改"
           },
@@ -532,6 +686,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "系统预置角色不可删除或该角色下仍有活跃成员"
           },
@@ -566,7 +730,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Apartment"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -603,6 +777,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apartment"
+                }
+              }
+            }
+          },
           "409": {
             "description": "公寓名称已存在"
           }
@@ -641,6 +825,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Apartment"
+                }
+              }
+            }
+          },
           "404": {
             "description": "公寓不存在"
           }
@@ -687,6 +881,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "公寓不存在"
           },
@@ -726,6 +930,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "公寓内存在生效中的租约，无法删除"
           },
@@ -777,6 +991,19 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Room"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "公寓不存在"
           }
@@ -808,7 +1035,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Room"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -845,6 +1082,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Room"
+                }
+              }
+            }
+          },
           "404": {
             "description": "房间不存在"
           }
@@ -891,6 +1138,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "已租房间不能直接改为空置，请先办理退租"
           },
@@ -933,6 +1190,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "该房间存在生效中的租约，无法删除"
           },
@@ -975,7 +1242,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Meter"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1020,6 +1297,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meter"
+                }
+              }
+            }
+          },
           "400": {
             "description": "分表必须指定房间"
           },
@@ -1069,6 +1356,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "表计不存在"
           }
@@ -1099,7 +1396,7 @@
           },
           {
             "name": "keyword",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -1108,7 +1405,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Tenant"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1145,6 +1452,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
           "409": {
             "description": "该手机号的租客已存在"
           }
@@ -1183,6 +1500,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            }
+          },
           "404": {
             "description": "租客不存在"
           }
@@ -1229,6 +1556,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "租客不存在"
           },
@@ -1268,6 +1605,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "租客不存在"
           }
@@ -1295,11 +1642,36 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNPAID",
+                "PENDING",
+                "PAID",
+                "VOID",
+                "WRITTEN_OFF"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bill"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1339,7 +1711,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateBillsResultDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1376,6 +1755,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          },
           "404": {
             "description": "账单不存在"
           }
@@ -1412,6 +1801,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "当前账单状态不允许此操作"
           },
@@ -1453,6 +1852,16 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoidBillResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "当前账单状态不允许此操作"
           },
@@ -1504,6 +1913,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "当前账单状态不允许核销"
           },
@@ -1555,6 +1974,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          },
           "400": {
             "description": "账单缺少水电项目或读数不合法"
           },
@@ -1596,6 +2025,16 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅包含水电项目的账单需要重新出账"
           },
@@ -1647,6 +2086,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
           "400": {
             "description": "账单已结清/作废、水电数据待补齐或金额不合法"
           },
@@ -1677,11 +2126,67 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "meterType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WATER",
+                "POWER"
+              ]
+            }
+          },
+          {
+            "name": "startDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "endDate",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeterReading"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1718,6 +2223,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordMeterReadingResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "本期读数不能小于上期读数"
           },
@@ -1752,7 +2267,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeterReadingRoomDto"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1799,6 +2324,19 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Payment"
+                  }
+                }
+              }
+            }
+          },
           "400": {
             "description": "收款金额必须大于 0"
           },
@@ -1829,11 +2367,45 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "TERMINATED",
+                "EXPIRED",
+                "RENEWED"
+              ]
+            }
+          },
+          {
+            "name": "roomId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaseListItemResponseDto"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -1870,6 +2442,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseDetailResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅空置房间可以签约"
           },
@@ -1911,6 +2493,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseDetailResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "租约不存在"
           }
@@ -1957,6 +2549,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseDetailResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效租约可以变更"
           },
@@ -1998,6 +2600,16 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseDetailResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅草稿状态的租约可以激活，或房间非空置"
           },
@@ -2049,6 +2661,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenewLeaseResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效租约可以续租"
           },
@@ -2100,6 +2722,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminateLeaseResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效租约可以退租"
           },
@@ -2151,6 +2783,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettleDepositResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "押金或账单状态不合法"
           },
@@ -2184,7 +2826,7 @@
           },
           {
             "name": "keyword",
-            "required": true,
+            "required": false,
             "in": "query",
             "schema": {
               "type": "string"
@@ -2193,7 +2835,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Landlord"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2230,6 +2882,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Landlord"
+                }
+              }
+            }
+          },
           "409": {
             "description": "该手机号的房东已存在"
           }
@@ -2268,6 +2930,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Landlord"
+                }
+              }
+            }
+          },
           "404": {
             "description": "房东不存在"
           }
@@ -2314,6 +2986,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "房东不存在"
           },
@@ -2353,6 +3035,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "房东不存在"
           }
@@ -2380,11 +3072,54 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "EXPIRED",
+                "RENEWED",
+                "TERMINATED"
+              ]
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "landlordId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MasterLease"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2421,6 +3156,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLease"
+                }
+              }
+            }
+          },
           "400": {
             "description": "该公寓已存在生效中的拿房合同"
           },
@@ -2462,6 +3207,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLease"
+                }
+              }
+            }
+          },
           "404": {
             "description": "拿房合同不存在"
           }
@@ -2500,6 +3255,16 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLease"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅草稿状态的拿房合同可以激活"
           },
@@ -2551,6 +3316,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLease"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效中的拿房合同可以续租"
           },
@@ -2602,6 +3377,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminateMasterLeaseResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效中的拿房合同可以退房"
           },
@@ -2650,12 +3435,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TerminateMasterLeaseDto"
+                "$ref": "#/components/schemas/ForceTerminateMasterLeaseDto"
               }
             }
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForceTerminateMasterLeaseResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "仅生效中的拿房合同可以强制清退"
           },
@@ -2697,6 +3492,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandlordDepositDetailDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "拿房合同不存在或没有押金记录"
           }
@@ -2745,6 +3550,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LandlordDepositTransaction"
+                }
+              }
+            }
+          },
           "400": {
             "description": "支付金额不合法"
           },
@@ -2796,6 +3611,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettleLandlordDepositResultDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "扣减加回收金额超过押金可用额"
           },
@@ -2826,11 +3651,44 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "UNPAID",
+                "PENDING",
+                "PAID",
+                "VOID"
+              ]
+            }
+          },
+          {
+            "name": "masterLeaseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Expense"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2870,7 +3728,14 @@
         },
         "responses": {
           "201": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateExpensesResultDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2907,6 +3772,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          },
           "404": {
             "description": "应付账单不存在"
           }
@@ -2943,6 +3818,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "当前应付状态不允许此操作"
           },
@@ -2994,6 +3879,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disbursement"
+                }
+              }
+            }
+          },
           "400": {
             "description": "应付已结清/作废、总表水电数据待补齐或金额不合法"
           },
@@ -3035,6 +3930,16 @@
           }
         ],
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoidExpenseResponseDto"
+                }
+              }
+            }
+          },
           "400": {
             "description": "当前应付状态不允许此操作"
           },
@@ -3086,6 +3991,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordMasterMeterReadingResultDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "拿房合同不存在"
           }
@@ -3125,7 +4040,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LedgerOverviewResponseDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3171,7 +4093,14 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApartmentPeriodResultDto"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3201,7 +4130,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Provider"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3238,6 +4177,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provider"
+                }
+              }
+            }
+          },
           "409": {
             "description": "提供商名称已存在"
           }
@@ -3276,6 +4225,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Provider"
+                }
+              }
+            }
+          },
           "404": {
             "description": "提供商不存在"
           }
@@ -3322,6 +4281,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "提供商不存在"
           },
@@ -3361,6 +4330,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "提供商不存在"
           }
@@ -3392,7 +4371,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Agent"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3429,6 +4418,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agent"
+                }
+              }
+            }
+          },
           "404": {
             "description": "提供商不存在"
           },
@@ -3470,6 +4469,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Agent"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Agent 不存在"
           }
@@ -3516,6 +4525,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Agent 或提供商不存在"
           },
@@ -3555,6 +4574,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Agent 不存在"
           }
@@ -3595,7 +4624,17 @@
         ],
         "responses": {
           "200": {
-            "description": ""
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  }
+                }
+              }
+            }
           }
         },
         "security": [
@@ -3632,6 +4671,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Agent 不存在"
           }
@@ -3670,6 +4719,19 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Message"
+                  }
+                }
+              }
+            }
+          },
           "404": {
             "description": "会话不存在"
           }
@@ -3716,6 +4778,16 @@
           }
         },
         "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            }
+          },
           "404": {
             "description": "会话不存在"
           }
@@ -3751,171 +4823,4503 @@
     "schemas": {
       "RegisterDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "phone": {
+            "type": "string",
+            "format": "mobile-phone"
+          },
+          "username": {
+            "type": "string",
+            "minLength": 2
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          }
+        },
+        "required": [
+          "phone",
+          "username",
+          "password"
+        ]
+      },
+      "AuthUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "登录手机号，全局唯一"
+          },
+          "username": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "string",
+            "description": "系统级角色：普通用户 / 系统管理员",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          },
+          "passwordChangedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username",
+          "systemRole",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "AuthResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT 访问令牌"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserDto"
+          }
+        },
+        "required": [
+          "accessToken",
+          "user"
+        ]
       },
       "LoginDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "phone": {
+            "type": "string",
+            "format": "mobile-phone"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6
+          }
+        },
+        "required": [
+          "phone",
+          "password"
+        ]
+      },
+      "ProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "登录手机号"
+          },
+          "username": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "string",
+            "description": "系统级角色：普通用户 / 系统管理员",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username",
+          "systemRole"
+        ]
       },
       "ChangePasswordDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "oldPassword": {
+            "type": "string"
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 6
+          }
+        },
+        "required": [
+          "oldPassword",
+          "newPassword"
+        ]
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "操作是否成功"
+          }
+        },
+        "required": [
+          "success"
+        ]
+      },
+      "Organization": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "登录手机号，全局唯一"
+          },
+          "username": {
+            "type": "string"
+          },
+          "passwordHash": {
+            "type": "string"
+          },
+          "systemRole": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "ADMIN"
+            ]
+          },
+          "passwordChangedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username",
+          "passwordHash",
+          "systemRole",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色编码，全局唯一（预置角色为 owner/manager/readonly）"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "permissions": {
+            "description": "权限串数组，'*' 表示全部权限",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "system": {
+            "type": "boolean"
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true
+          },
+          "organization": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Organization"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "permissions",
+          "system",
+          "createdAt"
+        ]
+      },
+      "OrgMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ],
+            "type": "string"
+          },
+          "organization": {
+            "$ref": "#/components/schemas/Organization"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Role"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "userId",
+          "roleId",
+          "status",
+          "organization",
+          "user",
+          "role",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateOrganizationDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ]
       },
       "UpdateOrganizationDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "OrganizationMemberUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "用户 id"
+          },
+          "phone": {
+            "type": "string",
+            "description": "手机号"
+          },
+          "username": {
+            "type": "string",
+            "description": "用户名"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username"
+        ]
+      },
+      "OrganizationMemberRoleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色编码"
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name"
+        ]
+      },
+      "OrganizationMemberDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "成员 id"
+          },
+          "status": {
+            "type": "string",
+            "description": "成员状态",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "加入时间"
+          },
+          "user": {
+            "description": "用户信息",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationMemberUserDto"
+              }
+            ]
+          },
+          "role": {
+            "nullable": true,
+            "description": "角色信息（未分配角色时为 null）",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrganizationMemberRoleDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt",
+          "user",
+          "role"
+        ]
       },
       "AddMemberDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "phone": {
+            "type": "string",
+            "format": "mobile-phone"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "phone",
+          "roleId"
+        ]
       },
       "UpdateMemberDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          }
+        }
       },
       "CreateRoleDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ]
       },
       "UpdateRoleDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Apartment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "currentMasterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空）"
+          },
+          "floors": {
+            "type": "number",
+            "nullable": true
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "address",
+          "rooms",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Room": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "floor": {
+            "type": "number",
+            "nullable": true
+          },
+          "layout": {
+            "type": "string",
+            "description": "户型描述，如「一室一厅」"
+          },
+          "area": {
+            "type": "number",
+            "nullable": true,
+            "description": "面积（平方米）"
+          },
+          "furnishings": {
+            "description": "配套家具家电",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "enum": [
+              "VACANT",
+              "OCCUPIED",
+              "MAINTENANCE",
+              "SELF_USE"
+            ],
+            "type": "string"
+          },
+          "targetRent": {
+            "type": "number",
+            "nullable": true,
+            "description": "挂牌目标价（定价参考与租金覆盖度预警基准，v1 无强校验）"
+          },
+          "apartment": {
+            "$ref": "#/components/schemas/Apartment"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "apartmentId",
+          "roomNo",
+          "layout",
+          "furnishings",
+          "status",
+          "apartment",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateApartmentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "floors": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "address"
+        ]
       },
       "UpdateApartmentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "floors": {
+            "type": "number"
+          }
+        }
+      },
+      "BatchRoomItemDto": {
+        "type": "object",
+        "properties": {
+          "roomNo": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "area": {
+            "type": "number"
+          },
+          "floor": {
+            "type": "number"
+          },
+          "furnishings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetRent": {
+            "type": "number",
+            "description": "挂牌目标价"
+          }
+        },
+        "required": [
+          "roomNo",
+          "layout"
+        ]
       },
       "BatchCreateRoomsDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "rooms": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchRoomItemDto"
+            }
+          }
+        },
+        "required": [
+          "rooms"
+        ]
       },
       "UpdateRoomDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "roomNo": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "area": {
+            "type": "number"
+          },
+          "floor": {
+            "type": "number"
+          },
+          "furnishings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "targetRent": {
+            "type": "number",
+            "description": "挂牌目标价"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "VACANT",
+              "OCCUPIED",
+              "MAINTENANCE",
+              "SELF_USE"
+            ]
+          }
+        }
+      },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "ROOM",
+              "APARTMENT"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "WATER",
+              "POWER"
+            ],
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=ROOM 时有值"
+          },
+          "apartmentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=APARTMENT 时有值"
+          },
+          "code": {
+            "type": "string",
+            "description": "表号"
+          },
+          "multiplier": {
+            "type": "number",
+            "description": "倍率"
+          },
+          "initialValue": {
+            "type": "number",
+            "description": "初始读数"
+          },
+          "room": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Room"
+              }
+            ]
+          },
+          "apartment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Apartment"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "scope",
+          "type",
+          "code",
+          "multiplier",
+          "initialValue",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateMeterDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "APARTMENT"
+            ]
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "WATER",
+              "POWER"
+            ]
+          },
+          "roomId": {
+            "type": "string",
+            "description": "scope=ROOM 时所属房间",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "表号（缺省自动生成）"
+          },
+          "multiplier": {
+            "type": "number",
+            "description": "倍率，缺省 1",
+            "minimum": 0
+          },
+          "initialValue": {
+            "type": "number",
+            "description": "初始读数，缺省 0",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "scope",
+          "type"
+        ]
+      },
+      "Tenant": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "idNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "身份证号（可选）"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "phone",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateTenantDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
       },
       "UpdateTenantDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "LeaseFee": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "MANAGEMENT",
+              "SANITATION",
+              "ELEVATOR",
+              "PROPERTY",
+              "NETWORK",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「管理费」"
+          },
+          "amount": {
+            "type": "number",
+            "description": "每期金额"
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "type",
+          "name",
+          "amount",
+          "lease",
+          "createdAt"
+        ]
+      },
+      "DepositTransaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "depositId": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CHARGE",
+              "REFUND",
+              "DEDUCT"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "description": "收退方式（DEDUCT 固定 DEPOSIT_DEDUCT；无现金流的结转/账单联动 CHARGE 为空）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "操作人"
+          },
+          "paymentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "抵扣关联的 Payment(DEPOSIT_DEDUCT)"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "deposit": {
+            "$ref": "#/components/schemas/Deposit"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "depositId",
+          "type",
+          "amount",
+          "deposit",
+          "createdAt"
+        ]
+      },
+      "Deposit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string",
+            "nullable": true,
+            "description": "关联的押金账单"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ROOM",
+              "KEY"
+            ]
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "refundedAmount": {
+            "type": "number"
+          },
+          "deductedAmount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUNDED",
+              "DEDUCTED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "transactions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTransaction"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "leaseId",
+          "type",
+          "amount",
+          "paidAmount",
+          "refundedAmount",
+          "deductedAmount",
+          "status",
+          "lease",
+          "transactions",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Lease": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "起止日期（UTC 零点的日期）"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金"
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "房租押金"
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "TERMINATED",
+              "EXPIRED",
+              "RENEWED"
+            ]
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退租时间"
+          },
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "rentAmount",
+          "rentCycle",
+          "depositAmount",
+          "keyDepositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "status",
+          "room",
+          "tenant",
+          "fees",
+          "deposits",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Payment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "recordedById": {
+            "type": "string",
+            "description": "操作人"
+          },
+          "amount": {
+            "type": "number",
+            "description": "实收金额"
+          },
+          "waiverAmount": {
+            "type": "number",
+            "description": "抹零减免金额（0~1 元）"
+          },
+          "method": {
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "$ref": "#/components/schemas/Bill"
+          },
+          "recordedBy": {
+            "$ref": "#/components/schemas/User"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "billId",
+          "recordedById",
+          "amount",
+          "waiverAmount",
+          "method",
+          "paidAt",
+          "bill",
+          "recordedBy",
+          "createdAt"
+        ]
+      },
+      "Bill": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账日期（预付账期开始日）"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "应收截止日期"
+          },
+          "status": {
+            "enum": [
+              "UNPAID",
+              "PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
+            "enum": [
+              "PERIODIC",
+              "SETTLEMENT",
+              "DEPOSIT"
+            ],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillItem"
+            }
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "leaseId",
+          "billingDate",
+          "dueDate",
+          "status",
+          "source",
+          "totalAmount",
+          "paidAmount",
+          "lease",
+          "items",
+          "payments",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "BillItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "UTILITY",
+              "FEE",
+              "DEPOSIT",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「租金」「水费」"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属周期"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "$ref": "#/components/schemas/Bill"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "billId",
+          "category",
+          "name",
+          "amount",
+          "periodStart",
+          "periodEnd",
+          "bill",
+          "createdAt"
+        ]
       },
       "GenerateBillsDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateBillsResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseCount": {
+            "type": "number",
+            "description": "参与生成的租约数"
+          },
+          "billIds": {
+            "description": "新生成的账单 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "leaseCount",
+          "billIds"
+        ]
+      },
+      "VoidBillResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillItem"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账日期（预付账期开始日）"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "应收截止日期"
+          },
+          "status": {
+            "type": "string",
+            "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
+            "enum": [
+              "UNPAID",
+              "PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
+            "enum": [
+              "PERIODIC",
+              "SETTLEMENT",
+              "DEPOSIT"
+            ]
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "id",
+          "organizationId",
+          "leaseId",
+          "billingDate",
+          "dueDate",
+          "status",
+          "source",
+          "totalAmount",
+          "paidAmount",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "WriteOffBillDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "note": {
+            "type": "string",
+            "description": "核销原因（审计 note，必填）"
+          }
+        },
+        "required": [
+          "note"
+        ]
+      },
+      "BillResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账日期（预付账期开始日）"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "应收截止日期"
+          },
+          "status": {
+            "type": "string",
+            "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
+            "enum": [
+              "UNPAID",
+              "PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
+            "enum": [
+              "PERIODIC",
+              "SETTLEMENT",
+              "DEPOSIT"
+            ]
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "leaseId",
+          "billingDate",
+          "dueDate",
+          "status",
+          "source",
+          "totalAmount",
+          "paidAmount",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "UtilityReadingDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "previousWater": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentWater": {
+            "type": "number",
+            "minimum": 0
+          },
+          "previousPower": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentPower": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "previousWater",
+          "currentWater",
+          "previousPower",
+          "currentPower"
+        ]
       },
       "RecordPaymentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "waiverAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "method": {
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ]
+      },
+      "MeterReading": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "meterId": {
+            "type": "string",
+            "description": "读数所属表计（分表或总表）"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "分表读数归属的租约（初始读数/总表读数可能为空）"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "总表读数归属的拿房合同（分表读数为空）"
+          },
+          "readingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "抄表日期（UTC 零点）"
+          },
+          "value": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "meter": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "lease": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lease"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "meterId",
+          "readingDate",
+          "value",
+          "meter",
+          "createdAt"
+        ]
+      },
+      "MeterReadingRoomDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "租约 id"
+          },
+          "tenantId": {
+            "type": "string",
+            "description": "租客 id"
+          },
+          "roomId": {
+            "type": "string",
+            "description": "房间 id"
+          },
+          "roomNo": {
+            "type": "string",
+            "description": "房间号"
+          },
+          "apartmentId": {
+            "type": "string",
+            "description": "公寓 id"
+          },
+          "apartmentName": {
+            "type": "string",
+            "description": "公寓名称"
+          },
+          "lastWaterReadingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次水表读数日期（无读数时为 null）"
+          },
+          "lastWaterValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "最近一次水表读数（无读数时为 null）"
+          },
+          "lastPowerReadingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次电表读数日期（无读数时为 null）"
+          },
+          "lastPowerValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "最近一次电表读数（无读数时为 null）"
+          }
+        },
+        "required": [
+          "leaseId",
+          "tenantId",
+          "roomId",
+          "roomNo",
+          "apartmentId",
+          "apartmentName",
+          "lastWaterReadingDate",
+          "lastWaterValue",
+          "lastPowerReadingDate",
+          "lastPowerValue"
+        ]
       },
       "RecordMeterReadingDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "readingDate": {
+            "type": "string"
+          },
+          "waterValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "powerValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "roomId",
+          "readingDate",
+          "waterValue",
+          "powerValue"
+        ]
+      },
+      "RecordMeterReadingResultDto": {
+        "type": "object",
+        "properties": {
+          "waterReading": {
+            "description": "水表读数记录",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "powerReading": {
+            "description": "电表读数记录",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "lease": {
+            "nullable": true,
+            "description": "读数归属的租约（读数日期内无生效租约时为 null）",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lease"
+              }
+            ]
+          },
+          "room": {
+            "description": "抄表房间（含公寓）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Room"
+              }
+            ]
+          },
+          "pendingBillCount": {
+            "type": "number",
+            "description": "触发重试的待出账账单数（水电金额为 0 的未结清账单）"
+          },
+          "completedBillIds": {
+            "description": "重试后完成出账的账单 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "waterReading",
+          "powerReading",
+          "lease",
+          "room",
+          "pendingBillCount",
+          "completedBillIds"
+        ]
+      },
+      "LeaseListItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "起租日期（UTC 零点的日期）"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "结束日期（UTC 零点的日期）"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金"
+          },
+          "rentCycle": {
+            "type": "string",
+            "description": "付款周期",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "房租押金"
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）"
+          },
+          "status": {
+            "type": "string",
+            "description": "租约状态",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "TERMINATED",
+              "EXPIRED",
+              "RENEWED"
+            ]
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退租时间"
+          },
+          "hasExpired": {
+            "type": "boolean",
+            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "room",
+          "tenant",
+          "fees",
+          "id",
+          "organizationId",
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "rentAmount",
+          "rentCycle",
+          "depositAmount",
+          "keyDepositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "status",
+          "hasExpired",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LeaseFeeItemDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "MANAGEMENT",
+              "SANITATION",
+              "ELEVATOR",
+              "PROPERTY",
+              "NETWORK",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "每期金额",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "type",
+          "name",
+          "amount"
+        ]
       },
       "CreateLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金",
+            "minimum": 1
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）",
+            "minimum": 1
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）",
+            "minimum": 1
+          },
+          "roomDepositAmount": {
+            "type": "number",
+            "description": "房租押金",
+            "minimum": 0
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金",
+            "minimum": 0
+          },
+          "initialWaterReading": {
+            "type": "number",
+            "description": "初始水表读数（ACTIVE 时写入，readingDate 为起租日）",
+            "minimum": 0
+          },
+          "initialPowerReading": {
+            "type": "number",
+            "description": "初始电表读数",
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "description": "初始状态，缺省为 DRAFT",
+            "enum": [
+              "DRAFT",
+              "ACTIVE"
+            ]
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeItemDto"
+            }
+          }
+        },
+        "required": [
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "rentCycle",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice"
+        ]
+      },
+      "LeaseDetailResponseDto": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "起租日期（UTC 零点的日期）"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "结束日期（UTC 零点的日期）"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金"
+          },
+          "rentCycle": {
+            "description": "付款周期",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ],
+            "type": "string"
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "房租押金"
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）"
+          },
+          "status": {
+            "description": "租约状态",
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "TERMINATED",
+              "EXPIRED",
+              "RENEWED"
+            ],
+            "type": "string"
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退租时间"
+          },
+          "hasExpired": {
+            "type": "boolean",
+            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          }
+        },
+        "required": [
+          "room",
+          "tenant",
+          "fees",
+          "id",
+          "organizationId",
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "rentAmount",
+          "rentCycle",
+          "depositAmount",
+          "keyDepositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "status",
+          "hasExpired",
+          "createdAt",
+          "updatedAt",
+          "deposits"
+        ]
       },
       "UpdateLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "rentAmount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeItemDto"
+            }
+          }
+        }
       },
       "RenewLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "endDate": {
+            "type": "string",
+            "description": "新租约结束日"
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "新租约每期租金（缺省预填旧租约租金）",
+            "minimum": 0
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（缺省沿用旧租约）",
+            "minimum": 0
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（缺省沿用旧租约）",
+            "minimum": 0
+          },
+          "roomDepositAmount": {
+            "type": "number",
+            "description": "房租押金（缺省沿用旧租约；低于结转额时以结转额为准）",
+            "minimum": 0
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金（缺省沿用旧租约；低于结转额时以结转额为准）",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "endDate"
+        ]
+      },
+      "RenewLeaseCarriedDepositDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "押金类型",
+            "enum": [
+              "ROOM",
+              "KEY"
+            ]
+          },
+          "amount": {
+            "type": "number",
+            "description": "结转金额（旧押金可用额）"
+          }
+        },
+        "required": [
+          "type",
+          "amount"
+        ]
+      },
+      "RenewLeaseResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "新生效的衔接租约 id"
+          },
+          "carried": {
+            "description": "逐笔押金结转明细",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RenewLeaseCarriedDepositDto"
+            }
+          }
+        },
+        "required": [
+          "leaseId",
+          "carried"
+        ]
       },
       "TerminateLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "验收确认的损坏扣款（以 BillItem(OTHER) 落尾期账单，随账单参与押金抵扣）",
+            "minimum": 0
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "退租日（缺省今天，YYYY-MM-DD）"
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "description": "终表水表读数（尾期水电实算依据）",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "description": "终表电表读数",
+            "minimum": 0
+          },
+          "refundMethod": {
+            "type": "string",
+            "description": "押金余款退回方式（有余款可退时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          }
+        }
+      },
+      "TerminateLeaseResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "已置为 TERMINATED 的租约 id"
+          },
+          "checkoutId": {
+            "type": "string",
+            "description": "验收单 id（SETTLED）"
+          },
+          "settlementId": {
+            "type": "string",
+            "description": "清算单 id（SETTLED 只读快照）"
+          },
+          "tailBillId": {
+            "type": "string",
+            "description": "尾期账单 id"
+          },
+          "deposits": {
+            "description": "清算后的押金记录",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "deductTransactions": {
+            "description": "抵扣流水（DEDUCT）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTransaction"
+            }
+          },
+          "refundTransactions": {
+            "description": "退款流水（REFUND）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTransaction"
+            }
+          },
+          "unpaidBeforeAmount": {
+            "type": "number",
+            "description": "清算前未结账单余额合计（含尾期账单）"
+          },
+          "deductedAmount": {
+            "type": "number",
+            "description": "押金抵扣额 = ΣDEDUCT 流水"
+          },
+          "refundedAmount": {
+            "type": "number",
+            "description": "押金退回额 = ΣREFUND 流水"
+          },
+          "outstandingAmount": {
+            "type": "number",
+            "description": "尾账差额：押金不足时租客倒欠（Σ尾账未收）"
+          },
+          "settlementBillIds": {
+            "description": "改标 SETTLEMENT 的尾账账单 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "leaseId",
+          "checkoutId",
+          "settlementId",
+          "tailBillId",
+          "deposits",
+          "deductTransactions",
+          "refundTransactions",
+          "unpaidBeforeAmount",
+          "deductedAmount",
+          "refundedAmount",
+          "outstandingAmount",
+          "settlementBillIds"
+        ]
       },
       "SettleDepositDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "refundMethod": {
+            "type": "string",
+            "description": "押金余款退回方式（缺省 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "清算备注"
+          }
+        }
+      },
+      "SettleDepositResultDto": {
+        "type": "object",
+        "properties": {
+          "deposits": {
+            "description": "清算后的押金记录",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "deductTransactions": {
+            "description": "抵扣流水（DEDUCT）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTransaction"
+            }
+          },
+          "refundTransactions": {
+            "description": "退款流水（REFUND）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DepositTransaction"
+            }
+          },
+          "unpaidBeforeAmount": {
+            "type": "number",
+            "description": "清算前未结账单余额合计（含尾期账单）"
+          },
+          "deductedAmount": {
+            "type": "number",
+            "description": "押金抵扣额 = ΣDEDUCT 流水"
+          },
+          "refundedAmount": {
+            "type": "number",
+            "description": "押金退回额 = ΣREFUND 流水"
+          },
+          "outstandingAmount": {
+            "type": "number",
+            "description": "尾账差额：押金不足时租客倒欠（Σ尾账未收）"
+          },
+          "settlementBillIds": {
+            "description": "改标 SETTLEMENT 的尾账账单 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "deposits",
+          "deductTransactions",
+          "refundTransactions",
+          "unpaidBeforeAmount",
+          "deductedAmount",
+          "refundedAmount",
+          "outstandingAmount",
+          "settlementBillIds"
+        ]
+      },
+      "Landlord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "房东姓名/公司名"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "idNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "证件号"
+          },
+          "bankAccount": {
+            "type": "string",
+            "nullable": true,
+            "description": "收款账户"
+          },
+          "bankName": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "phone",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateLandlordDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
       },
       "UpdateLandlordDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "MasterLease": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string",
+            "description": "整租的公寓"
+          },
+          "landlordId": {
+            "type": "string",
+            "description": "房东"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "整租租金（递增基数）"
+          },
+          "rentCycle": {
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ],
+            "type": "string"
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "付房东押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "总表水费单价（付房东依据，与收租客单价分开存）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "总表电费单价"
+          },
+          "freeRentDays": {
+            "type": "number",
+            "description": "免租期天数（只作用首期，超额结转下期，见 §5.5）"
+          },
+          "escalationRate": {
+            "type": "number",
+            "description": "每周期递增比例"
+          },
+          "escalationStartCycle": {
+            "type": "number",
+            "description": "递增起始周期（1 起计）"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "EXPIRED",
+              "RENEWED",
+              "TERMINATED"
+            ],
+            "type": "string"
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退房时间"
+          },
+          "apartment": {
+            "$ref": "#/components/schemas/Apartment"
+          },
+          "landlord": {
+            "$ref": "#/components/schemas/Landlord"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "apartmentId",
+          "landlordId",
+          "rentAmount",
+          "rentCycle",
+          "depositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "freeRentDays",
+          "escalationRate",
+          "escalationStartCycle",
+          "startDate",
+          "endDate",
+          "status",
+          "apartment",
+          "landlord",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "SignMasterLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "landlordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "整租租金（递增基数）",
+            "minimum": 1
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "付房东押金",
+            "minimum": 0
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "总表水费单价（付房东依据）",
+            "minimum": 1
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "总表电费单价",
+            "minimum": 1
+          },
+          "freeRentDays": {
+            "type": "number",
+            "description": "免租期天数（只作用首期，超额结转下期）",
+            "minimum": 0
+          },
+          "escalationRate": {
+            "type": "number",
+            "description": "每周期递增比例（如 0.05）",
+            "minimum": 0
+          },
+          "escalationStartCycle": {
+            "type": "number",
+            "description": "递增起始周期（1 起计）",
+            "minimum": 1
+          },
+          "status": {
+            "type": "string",
+            "description": "初始状态，缺省为 DRAFT",
+            "enum": [
+              "DRAFT",
+              "ACTIVE"
+            ]
+          }
+        },
+        "required": [
+          "apartmentId",
+          "landlordId",
+          "startDate",
+          "endDate",
+          "rentCycle",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice"
+        ]
       },
       "RenewMasterLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "endDate": {
+            "type": "string"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "新合同整租租金（建议预填旧合同末期名义租金，由经办人定价）",
+            "minimum": 1
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": [
+              "MONTHLY",
+              "QUARTERLY",
+              "YEARLY"
+            ]
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "新合同付房东押金（缺省沿用旧合同押金金额）",
+            "minimum": 0
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "minimum": 1
+          },
+          "freeRentDays": {
+            "type": "number",
+            "minimum": 0
+          },
+          "escalationRate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "escalationStartCycle": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "endDate",
+          "rentAmount",
+          "waterUnitPrice",
+          "powerUnitPrice"
+        ]
       },
       "TerminateMasterLeaseDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "房东验收确认的损坏扣款（从押金中扣减）",
+            "minimum": 0
+          },
+          "paymentAmount": {
+            "type": "number",
+            "description": "现场结清应付的付款金额（按账期从旧到新分摊）",
+            "minimum": 1
+          },
+          "paymentMethod": {
+            "type": "string",
+            "description": "付款方式（paymentAmount 必填）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "recoverMethod": {
+            "type": "string",
+            "description": "押金回收方式（有押金可回收时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          }
+        }
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "租客侧退租"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "房东侧退房"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "INSPECTED",
+              "SETTLED"
+            ]
+          },
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "损坏扣款（验收录入的输入事实）"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "status",
+          "damageDeduction",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "Settlement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "checkoutId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "unpaidAmount": {
+            "type": "number",
+            "description": "未结账单（租客侧）/ 未结应付（房东侧）"
+          },
+          "utilityAmount": {
+            "type": "number",
+            "description": "尾期水电"
+          },
+          "damageAmount": {
+            "type": "number",
+            "description": "损坏扣款"
+          },
+          "depositAppliedAmount": {
+            "type": "number",
+            "description": "押金抵扣额（租客侧抵扣 / 房东侧被扣）"
+          },
+          "depositReturnedAmount": {
+            "type": "number",
+            "description": "押金退回额（退租客 / 从房东回收）"
+          },
+          "outstandingAmount": {
+            "type": "number",
+            "description": "尾账差额：押金不足时租客倒欠（租客侧）/ 二房东补付（房东侧）"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SETTLED"
+            ]
+          },
+          "checkout": {
+            "$ref": "#/components/schemas/Checkout"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "checkoutId",
+          "unpaidAmount",
+          "utilityAmount",
+          "damageAmount",
+          "depositAppliedAmount",
+          "depositReturnedAmount",
+          "outstandingAmount",
+          "status",
+          "checkout",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "TerminateMasterLeaseResultDto": {
+        "type": "object",
+        "properties": {
+          "masterLease": {
+            "description": "已置为 TERMINATED 的拿房合同（含公寓、房东）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MasterLease"
+              }
+            ]
+          },
+          "checkout": {
+            "description": "验收单（SETTLED）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Checkout"
+              }
+            ]
+          },
+          "settlement": {
+            "description": "清算单（SETTLED 只读快照）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Settlement"
+              }
+            ]
+          }
+        },
+        "required": [
+          "masterLease",
+          "checkout",
+          "settlement"
+        ]
+      },
+      "ForceTerminateMasterLeaseDto": {
+        "type": "object",
+        "properties": {
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "房东验收确认的损坏扣款（从押金中扣减）",
+            "minimum": 0
+          },
+          "paymentAmount": {
+            "type": "number",
+            "description": "现场结清应付的付款金额（按账期从旧到新分摊）",
+            "minimum": 1
+          },
+          "paymentMethod": {
+            "description": "付款方式（paymentAmount 必填）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "recoverMethod": {
+            "description": "押金回收方式（有押金可回收时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "evictionLoss": {
+            "type": "number",
+            "description": "强制清退造成的损失金额（押金纠纷/空置损失等一次性成本）",
+            "minimum": 0
+          },
+          "evictionLossNote": {
+            "type": "string",
+            "description": "清退损失说明"
+          }
+        }
+      },
+      "ForceTerminatedLeaseItemDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "已退租的租约 id"
+          }
+        },
+        "required": [
+          "leaseId"
+        ]
+      },
+      "ForceTerminateMasterLeaseResultDto": {
+        "type": "object",
+        "properties": {
+          "masterLease": {
+            "description": "已置为 TERMINATED 的拿房合同（含公寓、房东）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MasterLease"
+              }
+            ]
+          },
+          "checkout": {
+            "description": "验收单（SETTLED）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Checkout"
+              }
+            ]
+          },
+          "settlement": {
+            "description": "清算单（SETTLED 只读快照）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Settlement"
+              }
+            ]
+          },
+          "terminatedLeases": {
+            "description": "被逐个执行退租的租约列表",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ForceTerminatedLeaseItemDto"
+            }
+          }
+        },
+        "required": [
+          "masterLease",
+          "checkout",
+          "settlement",
+          "terminatedLeases"
+        ]
+      },
+      "LandlordDeposit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number",
+            "description": "已付给房东"
+          },
+          "deductedAmount": {
+            "type": "number",
+            "description": "退房时被房东扣减（欠费/损坏）"
+          },
+          "refundedAmount": {
+            "type": "number",
+            "description": "退房时从房东处回收"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUNDED",
+              "DEDUCTED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "masterLease": {
+            "$ref": "#/components/schemas/MasterLease"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "masterLeaseId",
+          "amount",
+          "paidAmount",
+          "deductedAmount",
+          "refundedAmount",
+          "status",
+          "masterLease",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "LandlordDepositTransaction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "landlordDepositId": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "PAY",
+              "DEDUCT",
+              "RECOVER"
+            ],
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "nullable": true,
+            "description": "付款方式（无现金流的结转/扣减流水为空）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true,
+            "description": "操作人"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "landlordDeposit": {
+            "$ref": "#/components/schemas/LandlordDeposit"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "landlordDepositId",
+          "type",
+          "amount",
+          "paidAt",
+          "landlordDeposit",
+          "createdAt"
+        ]
+      },
+      "LandlordDepositDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number",
+            "description": "已付给房东"
+          },
+          "deductedAmount": {
+            "type": "number",
+            "description": "退房时被房东扣减（欠费/损坏）"
+          },
+          "refundedAmount": {
+            "type": "number",
+            "description": "退房时从房东处回收"
+          },
+          "status": {
+            "type": "string",
+            "description": "押金状态",
+            "enum": [
+              "UNPAID",
+              "PARTIAL",
+              "PAID",
+              "REFUNDED",
+              "DEDUCTED"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "transactions": {
+            "description": "押金流水（按支付时间升序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandlordDepositTransaction"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "masterLeaseId",
+          "amount",
+          "paidAmount",
+          "deductedAmount",
+          "refundedAmount",
+          "status",
+          "transactions",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "PayLandlordDepositDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "paidAt": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ]
       },
       "SettleLandlordDepositDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "deductAmount": {
+            "type": "number",
+            "description": "被房东扣减金额（欠费/损坏）",
+            "minimum": 0
+          },
+          "recoverAmount": {
+            "type": "number",
+            "description": "从房东处回收金额",
+            "minimum": 0
+          },
+          "recoverMethod": {
+            "type": "string",
+            "description": "回收方式（recoveredAmount > 0 时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "SettleLandlordDepositResultDto": {
+        "type": "object",
+        "properties": {
+          "deposit": {
+            "description": "清算后的押金记录",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandlordDeposit"
+              }
+            ]
+          },
+          "deductTransaction": {
+            "nullable": true,
+            "description": "被扣流水（DEDUCT，未扣减时为 null）",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandlordDepositTransaction"
+              }
+            ]
+          },
+          "recoverTransaction": {
+            "nullable": true,
+            "description": "回收流水（RECOVER，未回收时为 null）",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LandlordDepositTransaction"
+              }
+            ]
+          }
+        },
+        "required": [
+          "deposit",
+          "deductTransaction",
+          "recoverTransaction"
+        ]
+      },
+      "Disbursement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expenseId": {
+            "type": "string"
+          },
+          "paidById": {
+            "type": "string",
+            "description": "操作人"
+          },
+          "amount": {
+            "type": "number",
+            "description": "实付金额"
+          },
+          "method": {
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "expense": {
+            "$ref": "#/components/schemas/Expense"
+          },
+          "paidBy": {
+            "$ref": "#/components/schemas/User"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expenseId",
+          "paidById",
+          "amount",
+          "method",
+          "paidAt",
+          "expense",
+          "paidBy",
+          "createdAt"
+        ]
+      },
+      "Expense": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账日期（预付账期开始日）"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "应付截止日期"
+          },
+          "status": {
+            "enum": [
+              "UNPAID",
+              "PENDING",
+              "PAID",
+              "VOID"
+            ],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "masterLease": {
+            "$ref": "#/components/schemas/MasterLease"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseItem"
+            }
+          },
+          "disbursements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Disbursement"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "masterLeaseId",
+          "billingDate",
+          "dueDate",
+          "status",
+          "totalAmount",
+          "paidAmount",
+          "masterLease",
+          "items",
+          "disbursements",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ExpenseItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expenseId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "UTILITY",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「整租租金」「水费」"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属周期"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "expense": {
+            "$ref": "#/components/schemas/Expense"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "expenseId",
+          "category",
+          "name",
+          "amount",
+          "periodStart",
+          "periodEnd",
+          "expense",
+          "createdAt"
+        ]
       },
       "GenerateExpensesDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "masterLeaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateExpensesResultDto": {
+        "type": "object",
+        "properties": {
+          "masterLeaseCount": {
+            "type": "number",
+            "description": "参与生成的拿房合同数"
+          },
+          "expenseIds": {
+            "description": "新生成的应付 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "masterLeaseCount",
+          "expenseIds"
+        ]
       },
       "RecordDisbursementDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "paidAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount",
+          "method"
+        ]
+      },
+      "VoidExpenseResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账日期（预付账期开始日）"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "应付截止日期"
+          },
+          "status": {
+            "type": "string",
+            "description": "应付状态：待付 / 待总表读数 / 已结清 / 已作废",
+            "enum": [
+              "UNPAID",
+              "PENDING",
+              "PAID",
+              "VOID"
+            ]
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExpenseItem"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "masterLeaseId",
+          "billingDate",
+          "dueDate",
+          "status",
+          "totalAmount",
+          "paidAmount",
+          "items",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "RecordMasterMeterReadingDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "readingDate": {
+            "type": "string"
+          },
+          "waterValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "powerValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "readingDate",
+          "waterValue",
+          "powerValue"
+        ]
+      },
+      "RecordMasterMeterReadingResultDto": {
+        "type": "object",
+        "properties": {
+          "waterReading": {
+            "description": "水表读数记录",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "powerReading": {
+            "description": "电表读数记录",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "masterLease": {
+            "description": "读数归属的拿房合同",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MasterLease"
+              }
+            ]
+          },
+          "pendingExpenseCount": {
+            "type": "number",
+            "description": "触发重试的待出账应付数（水电金额为 0 的未结清应付）"
+          },
+          "completedExpenseIds": {
+            "description": "重试后完成出账的应付 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "waterReading",
+          "powerReading",
+          "masterLease",
+          "pendingExpenseCount",
+          "completedExpenseIds"
+        ]
+      },
+      "ApartmentPeriodResultDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "description": "公寓 id"
+          },
+          "period": {
+            "type": "string",
+            "description": "账期（YYYY-MM）"
+          },
+          "receivable": {
+            "type": "number",
+            "description": "应收合计（账期内出账的 PERIODIC/SETTLEMENT 账单，剔除作废/已核销）"
+          },
+          "payable": {
+            "type": "number",
+            "description": "应付合计（账期内出账的应付，剔除作废）"
+          },
+          "grossProfit": {
+            "type": "number",
+            "description": "毛利 = 应收 − 应付"
+          },
+          "utilityDiff": {
+            "type": "number",
+            "description": "水电差价（收益口径：Σ分表费用 − 总表费用）"
+          },
+          "vacancyCost": {
+            "type": "number",
+            "description": "空置成本（分解指标：整租租金 × 空置房间数 / 可租房间数）"
+          },
+          "occupancy": {
+            "type": "number",
+            "description": "入住率 =（可租房间数 − 空置房间数）/ 可租房间数"
+          },
+          "rentCoverage": {
+            "type": "number",
+            "nullable": true,
+            "description": "租金覆盖度 = Σ已生效租约租金 / 整租租金（无生效拿房合同时为 null）"
+          },
+          "tenantDepositNet": {
+            "type": "number",
+            "description": "收租客押金净额（实收 − 已抵扣 − 已退）"
+          },
+          "landlordDepositNet": {
+            "type": "number",
+            "description": "付房东押金净额（实付 − 被扣 − 已回收）"
+          },
+          "depositNetPosition": {
+            "type": "number",
+            "description": "押金净头寸 = 收租客押金净额 − 付房东押金净额"
+          },
+          "effectiveLeaseCount": {
+            "type": "number",
+            "description": "生效中租约数"
+          }
+        },
+        "required": [
+          "apartmentId",
+          "period",
+          "receivable",
+          "payable",
+          "grossProfit",
+          "utilityDiff",
+          "vacancyCost",
+          "occupancy",
+          "rentCoverage",
+          "tenantDepositNet",
+          "landlordDepositNet",
+          "depositNetPosition",
+          "effectiveLeaseCount"
+        ]
+      },
+      "LedgerOverviewResponseDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "账期（YYYY-MM）"
+          },
+          "apartmentCount": {
+            "type": "number",
+            "description": "参与汇总的公寓数"
+          },
+          "receivable": {
+            "type": "number",
+            "description": "应收合计"
+          },
+          "payable": {
+            "type": "number",
+            "description": "应付合计"
+          },
+          "grossProfit": {
+            "type": "number",
+            "description": "毛利合计"
+          },
+          "utilityDiff": {
+            "type": "number",
+            "description": "水电差价合计"
+          },
+          "vacancyCost": {
+            "type": "number",
+            "description": "空置成本合计"
+          },
+          "depositNetPosition": {
+            "type": "number",
+            "description": "押金净头寸合计"
+          },
+          "rows": {
+            "description": "逐公寓对账明细",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApartmentPeriodResultDto"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "apartmentCount",
+          "receivable",
+          "payable",
+          "grossProfit",
+          "utilityDiff",
+          "vacancyCost",
+          "depositNetPosition",
+          "rows"
+        ]
+      },
+      "Provider": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string",
+            "description": "OpenAI 兼容接口地址，如 https://api.openai.com/v1"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "默认模型名，如 gpt-4o-mini"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "baseUrl",
+          "apiKey",
+          "model",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateProviderDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "baseUrl",
+          "apiKey",
+          "model"
+        ]
       },
       "UpdateProviderDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "baseUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "Agent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "systemPrompt": {
+            "type": "string",
+            "description": "系统提示词，定义助手的人设与行为边界"
+          },
+          "providerId": {
+            "type": "string",
+            "description": "关联的 LLM 提供商"
+          },
+          "temperature": {
+            "type": "number",
+            "description": "采样温度，0-2，默认 0.7"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "name",
+          "systemPrompt",
+          "providerId",
+          "temperature",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateAgentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "systemPrompt": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "required": [
+          "name",
+          "systemPrompt",
+          "providerId"
+        ]
       },
       "UpdateAgentDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "systemPrompt": {
+            "type": "string"
+          },
+          "providerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "temperature": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "会话标题，缺省时取首条用户消息的前 20 字"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "organizationId",
+          "agentId",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "CreateConversationDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "agentId"
+        ]
+      },
+      "Message": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "conversationId",
+          "role",
+          "content",
+          "createdAt"
+        ]
       },
       "SendMessageDto": {
         "type": "object",
-        "properties": {}
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ]
       }
     }
   }

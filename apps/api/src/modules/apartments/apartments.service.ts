@@ -49,6 +49,7 @@ export class ApartmentsService {
   async getById(organizationId: string, id: string): Promise<Apartment> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id, organizationId },
+      relations: { rooms: true },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
     return apartment;

@@ -30,11 +30,11 @@ rental-hub/
 pnpm install
 cp apps/api/.env.example apps/api/.env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL
 pnpm codegen   # 导出 OpenAPI 并生成前端客户端（需要可连接的 PostgreSQL）
-pnpm dev       # 并行启动 api(3000) 与 web(5173)
+pnpm dev       # 并行启动 api(3006) 与 web(5173)
 ```
 
-- 后端：`http://localhost:3000/api`，Swagger UI 在 `http://localhost:3000/api/api-docs`
-- 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3000
+- 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api-docs`
+- 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3006
 
 非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
 
@@ -59,10 +59,10 @@ pnpm --filter @rental-hub/api-client codegen
 
 ## 接口约定
 
-- 全局前缀 `/api`；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
+- 全局前缀 `/api`（仅业务接口）；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
 - 认证：`Authorization: Bearer <jwt>`；业务接口还需 `x-organization-id: <组织ID>` 头
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
-- API 文档：Swagger UI `/api/api-docs`，OpenAPI JSON `/api/api-docs-json`
+- API 文档：Swagger UI `/api-docs`，OpenAPI JSON `/api-docs-json`
 
 ## OpenAPI 契约与代码生成
 

@@ -15,3 +15,4 @@ export * from './generated/organizations/organizations';
 export * from './generated/rooms/rooms';
 export * from './generated/tenants/tenants';
 export * from './generated/models';
+export { ApiError } from './custom-instance';

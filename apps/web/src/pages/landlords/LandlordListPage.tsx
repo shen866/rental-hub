@@ -1,0 +1,237 @@
+import { useState } from 'react';
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import {
+  useLandlordsControllerList,
+  useLandlordsControllerCreate,
+  useLandlordsControllerUpdate,
+  useLandlordsControllerRemove,
+} from '@rental-hub/api-client';
+import type {
+  Landlord,
+  CreateLandlordDto,
+  UpdateLandlordDto,
+} from '@rental-hub/api-client';
+import { useErrorMessage } from '../../lib/http';
+
+type LandlordFormValues = {
+  name: string;
+  phone: string;
+  idNumber?: string;
+  bankName?: string;
+  bankAccount?: string;
+  note?: string;
+};
+
+export default function LandlordListPage() {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
+
+  const [keyword, setKeyword] = useState('');
+  const { data, isLoading, refetch } = useLandlordsControllerList(
+    keyword ? { keyword } : undefined,
+  );
+  const landlords = data?.data ?? [];
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Landlord | null>(null);
+  const [form] = Form.useForm<LandlordFormValues>();
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+  };
+
+  const createMutation = useLandlordsControllerCreate({
+    mutation: {
+      onSuccess: () => {
+        message.success('房东创建成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const updateMutation = useLandlordsControllerUpdate({
+    mutation: {
+      onSuccess: () => {
+        message.success('房东更新成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const removeMutation = useLandlordsControllerRemove({
+    mutation: {
+      onSuccess: () => {
+        message.success('房东已删除');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const openCreate = () => {
+    setEditing(null);
+    setModalOpen(true);
+  };
+
+  const openEdit = (record: Landlord) => {
+    setEditing(record);
+    setModalOpen(true);
+    form.setFieldsValue({
+      name: record.name,
+      phone: record.phone,
+      idNumber: record.idNumber ?? undefined,
+      bankName: record.bankName ?? undefined,
+      bankAccount: record.bankAccount ?? undefined,
+      note: record.note ?? undefined,
+    });
+  };
+
+  const handleSubmit = async () => {
+    const values = await form.validateFields();
+    if (editing) {
+      const dto: UpdateLandlordDto = { ...values };
+      updateMutation.mutate({ id: editing.id, data: dto });
+    } else {
+      const dto: CreateLandlordDto = { ...values };
+      createMutation.mutate({ data: dto });
+    }
+  };
+
+  const columns: ColumnsType<Landlord> = [
+    { title: '姓名', dataIndex: 'name', key: 'name' },
+    { title: '电话', dataIndex: 'phone', key: 'phone' },
+    {
+      title: '身份证号',
+      dataIndex: 'idNumber',
+      key: 'idNumber',
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '开户行',
+      dataIndex: 'bankName',
+      key: 'bankName',
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '银行账号',
+      dataIndex: 'bankAccount',
+      key: 'bankAccount',
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '备注',
+      dataIndex: 'note',
+      key: 'note',
+      ellipsis: true,
+      render: (v: string | null | undefined) => v ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 140,
+      render: (_, record) => (
+        <Space>
+          <Button type="link" size="small" onClick={() => openEdit(record)}>
+            编辑
+          </Button>
+          <Popconfirm
+            title="确认删除该房东？"
+            okText="删除"
+            cancelText="取消"
+            onConfirm={() => removeMutation.mutate({ id: record.id })}
+          >
+            <Button type="link" size="small" danger>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="房东管理"
+      extra={
+        <Space>
+          <Input.Search
+            placeholder="按姓名/手机号搜索"
+            allowClear
+            style={{ width: 240 }}
+            onSearch={(value) => setKeyword(value.trim())}
+          />
+          <Button type="primary" onClick={openCreate}>
+            新建房东
+          </Button>
+        </Space>
+      }
+    >
+      <Table<Landlord>
+        rowKey="id"
+        loading={isLoading}
+        columns={columns}
+        dataSource={landlords}
+        pagination={{ pageSize: 20 }}
+      />
+
+      <Modal
+        title={editing ? '编辑房东' : '新建房东'}
+        open={modalOpen}
+        onOk={() => void handleSubmit()}
+        onCancel={closeModal}
+        okText="保存"
+        cancelText="取消"
+        confirmLoading={createMutation.isPending || updateMutation.isPending}
+        destroyOnHidden
+      >
+        <Form form={form} layout="vertical" preserve={false}>
+          <Form.Item
+            name="name"
+            label="姓名"
+            rules={[{ required: true, message: '请输入姓名' }]}
+          >
+            <Input placeholder="房东姓名/公司名" />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="电话"
+            rules={[
+              { required: true, message: '请输入电话' },
+              { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
+            ]}
+          >
+            <Input placeholder="11 位手机号" maxLength={11} />
+          </Form.Item>
+          <Form.Item name="idNumber" label="身份证号">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="bankName" label="开户行">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="bankAccount" label="银行账号">
+            <Input placeholder="选填" />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <Input.TextArea rows={2} placeholder="选填" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}

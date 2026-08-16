@@ -1,0 +1,222 @@
+import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  App,
+  Button,
+  Card,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Popconfirm,
+  Space,
+  Table,
+} from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  useApartmentsControllerCreate,
+  useApartmentsControllerList,
+  useApartmentsControllerRemove,
+  useApartmentsControllerUpdate,
+} from '@rental-hub/api-client';
+import type { Apartment } from '@rental-hub/api-client';
+import { formatDate } from '../../lib/format';
+import { useErrorMessage } from '../../lib/http';
+
+interface ApartmentForm {
+  name: string;
+  address: string;
+  floors?: number;
+}
+
+export default function ApartmentListPage() {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
+  const { data, isLoading, refetch } = useApartmentsControllerList();
+  const apartments = data?.data ?? [];
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Apartment | null>(null);
+  const [form] = Form.useForm<ApartmentForm>();
+
+  const createMutation = useApartmentsControllerCreate({
+    mutation: {
+      onSuccess: () => {
+        message.success('创建成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const updateMutation = useApartmentsControllerUpdate({
+    mutation: {
+      onSuccess: () => {
+        message.success('保存成功');
+        closeModal();
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const removeMutation = useApartmentsControllerRemove({
+    mutation: {
+      onSuccess: () => {
+        message.success('删除成功');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditing(null);
+    form.resetFields();
+  };
+
+  const openCreate = () => {
+    setEditing(null);
+    form.resetFields();
+    setModalOpen(true);
+  };
+
+  const openEdit = (record: Apartment) => {
+    setEditing(record);
+    form.setFieldsValue({
+      name: record.name,
+      address: record.address,
+      floors: record.floors ?? undefined,
+    });
+    setModalOpen(true);
+  };
+
+  const onSubmit = (values: ApartmentForm) => {
+    if (editing) {
+      updateMutation.mutate({ id: editing.id, data: values });
+    } else {
+      createMutation.mutate({ data: values });
+    }
+  };
+
+  const columns: ColumnsType<Apartment> = [
+    {
+      title: '名称',
+      dataIndex: 'name',
+      render: (name: string, record) => (
+        <Link to={`/apartments/${record.id}`}>{name}</Link>
+      ),
+    },
+    { title: '地址', dataIndex: 'address' },
+    {
+      title: '楼层数',
+      dataIndex: 'floors',
+      width: 100,
+      render: (floors: number | null | undefined) => floors ?? '-',
+    },
+    {
+      title: '房间数',
+      key: 'roomCount',
+      width: 100,
+      render: (_, record) => record.rooms?.length ?? 0,
+    },
+    {
+      title: '空置数',
+      key: 'vacantCount',
+      width: 100,
+      render: (_, record) =>
+        record.rooms?.filter((room) => room.status === 'VACANT').length ?? 0,
+    },
+    {
+      title: '创建时间',
+      dataIndex: 'createdAt',
+      width: 120,
+      render: (value: string) => formatDate(value),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 140,
+      render: (_, record) => (
+        <Space>
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEdit(record)}
+          >
+            编辑
+          </Button>
+          <Popconfirm
+            title="确认删除该公寓？"
+            description="删除后不可恢复"
+            okText="删除"
+            cancelText="取消"
+            onConfirm={() => removeMutation.mutate({ id: record.id })}
+          >
+            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+              删除
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Card
+      title="公寓管理"
+      extra={
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+          新建公寓
+        </Button>
+      }
+    >
+      <Table<Apartment>
+        rowKey="id"
+        loading={isLoading}
+        dataSource={apartments}
+        columns={columns}
+        pagination={{ pageSize: 20 }}
+      />
+      <Modal
+        title={editing ? '编辑公寓' : '新建公寓'}
+        open={modalOpen}
+        onCancel={closeModal}
+        onOk={() => form.submit()}
+        confirmLoading={createMutation.isPending || updateMutation.isPending}
+        destroyOnHidden
+        okText="保存"
+        cancelText="取消"
+      >
+        <Form<ApartmentForm> form={form} layout="vertical" onFinish={onSubmit}>
+          <Form.Item
+            name="name"
+            label="名称"
+            rules={[{ required: true, message: '请输入公寓名称' }]}
+          >
+            <Input placeholder="如：阳光公寓" />
+          </Form.Item>
+          <Form.Item
+            name="address"
+            label="地址"
+            rules={[{ required: true, message: '请输入地址' }]}
+          >
+            <Input placeholder="如：XX 市 XX 区 XX 路 1 号" />
+          </Form.Item>
+          <Form.Item name="floors" label="楼层数">
+            <InputNumber
+              min={1}
+              precision={0}
+              style={{ width: '100%' }}
+              placeholder="可选"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </Card>
+  );
+}

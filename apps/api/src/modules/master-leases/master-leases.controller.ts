@@ -9,8 +9,11 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -21,11 +24,16 @@ import { RequirePermissions } from '../../common/decorators/require-permissions.
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { User } from '../users/entities/user.entity';
 import { ListMasterLeasesQueryDto } from './dto/list-master-leases-query.dto';
+import { ForceTerminateMasterLeaseResultDto } from './dto/force-terminate-master-lease-result.dto';
+import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease.dto';
+import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
 import { PayLandlordDepositDto } from './dto/pay-landlord-deposit.dto';
 import { RenewMasterLeaseDto } from './dto/renew-master-lease.dto';
+import { SettleLandlordDepositResultDto } from './dto/settle-landlord-deposit-result.dto';
 import { SettleLandlordDepositDto } from './dto/settle-landlord-deposit.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
+import { TerminateMasterLeaseResultDto } from './dto/terminate-master-lease-result.dto';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
 import { LandlordDepositService } from './services/landlord-deposit.service';
@@ -102,6 +110,7 @@ export class MasterLeasesController {
   @Post(':id/terminate')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
   @ApiOperation({ summary: '退房（masterLease.terminate，§5.4 全流程）' })
+  @ApiCreatedResponse({ type: TerminateMasterLeaseResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   @ApiBadRequestResponse({ description: '仅生效中的拿房合同可以退房' })
   @ApiConflictResponse({
@@ -119,6 +128,8 @@ export class MasterLeasesController {
   @Post(':id/force-terminate')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
   @ApiOperation({ summary: '强制清退（masterLease.forceTerminate）' })
+  @ApiBody({ type: ForceTerminateMasterLeaseDto })
+  @ApiCreatedResponse({ type: ForceTerminateMasterLeaseResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   @ApiBadRequestResponse({ description: '仅生效中的拿房合同可以强制清退' })
   forceTerminate(
@@ -138,6 +149,7 @@ export class MasterLeasesController {
   @Get(':id/deposit')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOperation({ summary: '付房东押金详情（含流水）' })
+  @ApiOkResponse({ type: LandlordDepositDetailDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在或没有押金记录' })
   async getDeposit(
     @OrgId() orgId: string,
@@ -173,6 +185,7 @@ export class MasterLeasesController {
   @ApiOperation({
     summary: '房东押金清算（landlordDeposit.settle：被扣 + 回收）',
   })
+  @ApiCreatedResponse({ type: SettleLandlordDepositResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在或没有押金记录' })
   @ApiBadRequestResponse({ description: '扣减加回收金额超过押金可用额' })
   settleDeposit(

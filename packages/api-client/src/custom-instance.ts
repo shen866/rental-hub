@@ -1,7 +1,8 @@
 /**
  * orval 自定义 fetch mutator：注入鉴权 / 组织请求头，并解包后端统一响应 { data: ... }。
  * orval v8 的 react-query client 默认使用 fetch httpClient，生成代码以
- * customInstance<T>(url, options) 形式调用。
+ * customInstance<T>(url, options) 形式调用，返回值需符合 orval fetch client 的
+ * { data, status, headers } 约定。
  */
 export const customInstance = async <T>(
   url: string,
@@ -19,17 +20,65 @@ export const customInstance = async <T>(
   }
 
   const response = await fetch(url, { ...options, headers });
+  const body = await parseBody(response);
+
   if (!response.ok) {
-    throw new Error(`请求失败：HTTP ${response.status}`);
+    if (response.status === 401 && !url.includes('/api/auth/')) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('orgId');
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+    }
+    throw new ApiError(response.status, extractMessage(body), body);
   }
 
-  const body = (await response.json()) as unknown;
-  return unwrap<T>(body);
+  return {
+    data: unwrap(body),
+    status: response.status,
+    headers: response.headers,
+  } as T;
 };
 
-function unwrap<T>(body: unknown): T {
-  if (body && typeof body === 'object' && 'data' in body) {
-    return (body as { data: T }).data;
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    /** 后端错误响应的完整 body，部分错误（如拿房合同终止被阻塞）会在 extra 字段携带明细 */
+    public readonly body: unknown,
+  ) {
+    super(message);
+    this.name = 'ApiError';
   }
-  return body as T;
+}
+
+async function parseBody(response: Response): Promise<unknown> {
+  if (response.status === 204) {
+    return undefined;
+  }
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
+function extractMessage(body: unknown): string {
+  if (body && typeof body === 'object' && 'message' in body) {
+    const message = body.message;
+    if (typeof message === 'string') {
+      return message;
+    }
+    if (Array.isArray(message)) {
+      return message.join('；');
+    }
+  }
+  return '请求失败，请稍后重试';
+}
+
+function unwrap(body: unknown): unknown {
+  if (body && typeof body === 'object' && 'data' in body) {
+    return body.data;
+  }
+  return body;
 }

@@ -11,12 +11,14 @@ import {
 import {
   ApiConflictResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
 import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../organizations/permissions.constants';
 import { AgentsService } from './agents.service';
 import { CreateAgentDto } from './dto/create-agent.dto';
@@ -56,6 +58,7 @@ export class AgentsController {
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.AGENT_MANAGE)
   @ApiOperation({ summary: '更新 Agent' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: 'Agent 或提供商不存在' })
   @ApiConflictResponse({ description: 'Agent 名称已存在' })
   async update(
@@ -70,6 +73,7 @@ export class AgentsController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.AGENT_MANAGE)
   @ApiOperation({ summary: '删除 Agent' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: 'Agent 不存在' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     await this.agentsService.remove(orgId, id);

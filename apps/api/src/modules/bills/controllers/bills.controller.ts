@@ -11,7 +11,9 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiCreatedResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -19,16 +21,19 @@ import { ApiOrganizationId } from '../../../common/decorators/api-organization-i
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { OrgId } from '../../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../organizations/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { BillingEngineService } from '../services/billing-engine.service';
 import { BillsService } from '../services/bills.service';
+import { GenerateBillsResultDto } from '../dto/generate-bills-result.dto';
 import { GenerateBillsDto } from '../dto/generate-bills.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { BillCategory } from '../entities/bill-item.entity';
+import { BillResponseDto, VoidBillResponseDto } from '../dto/bill-response.dto';
 import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
@@ -52,6 +57,7 @@ export class BillsController {
   @Post('generate')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '按租约生成到期账单' })
+  @ApiCreatedResponse({ type: GenerateBillsResultDto })
   generate(@OrgId() orgId: string, @Body() dto: GenerateBillsDto) {
     return this.billingEngine.generateBills(orgId, {
       leaseId: dto.leaseId,
@@ -70,6 +76,7 @@ export class BillsController {
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '作废账单' })
+  @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
   void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
@@ -79,6 +86,7 @@ export class BillsController {
   @Post(':id/write-off')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '核销账单（确认收不回的尾账转 WRITTEN_OFF）' })
+  @ApiCreatedResponse({ type: BillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许核销' })
   writeOff(
@@ -92,6 +100,7 @@ export class BillsController {
   @Delete(':id')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '删除账单' })
+  @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
   async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
