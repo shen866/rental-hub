@@ -56,6 +56,12 @@ export const EXPENSE_STATUS: Record<string, EnumMeta> = {
   VOID: meta('已作废', 'default'),
 };
 
+/** 拿房合同水电结算方式 */
+export const UTILITY_BILLING_MODE: Record<string, EnumMeta> = {
+  METERED: meta('抄表结算'),
+  LANDLORD_BILL: meta('房东直缴'),
+};
+
 export const EXPENSE_CATEGORY: Record<string, EnumMeta> = {
   RENT: meta('租金', 'blue'),
   UTILITY: meta('水电', 'cyan'),
@@ -122,6 +128,12 @@ export const PERMISSION: Record<string, EnumMeta> = {
   'provider:manage': meta('AI Provider 管理'),
   'agent:view': meta('AI Agent 查看'),
   'agent:manage': meta('AI Agent 管理'),
+};
+
+/** 拿房合同递增档位类型 */
+export const ESCALATION_TYPE: Record<string, EnumMeta> = {
+  RATE: meta('按比例'),
+  AMOUNT: meta('按金额'),
 };
 
 export const RENT_CYCLE: Record<string, EnumMeta> = {

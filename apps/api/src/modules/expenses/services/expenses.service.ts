@@ -4,14 +4,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
+import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
-import { ExpenseItem } from '../entities/expense-item.entity';
+import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import { ExpensePaymentsService } from './expense-payments.service';
 
-/** 应付查询与管理：列表、详情、作废、删除 */
+/** 应付查询与管理：列表、详情、作废、删除、房东水电账单录入 */
 @Injectable()
 export class ExpensesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly expensePayments: ExpensePaymentsService,
+  ) {}
 
   private expenses() {
     return this.dataSource.getRepository(Expense);
@@ -43,6 +49,62 @@ export class ExpensesService {
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     return expense;
+  }
+
+  /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */
+  async recordUtilityBill(
+    orgId: string,
+    id: string,
+    dto: RecordUtilityBillDto,
+  ) {
+    const expense = await this.expenses().findOne({
+      where: { id, organizationId: orgId },
+      relations: { items: true, masterLease: true },
+    });
+    if (!expense) throw new NotFoundException('应付账单不存在');
+    if (expense.status !== ExpenseStatus.PENDING) {
+      throw new BadRequestException('当前应付状态不允许录入水电账单');
+    }
+    if (
+      expense.masterLease.utilityBillingMode !==
+      UtilityBillingMode.LANDLORD_BILL
+    ) {
+      throw new BadRequestException('该合同为抄表结算，请通过抄表补齐水电');
+    }
+
+    const utilityItem = (name: string) =>
+      expense.items.find(
+        (item) =>
+          item.category === ExpenseCategory.UTILITY && item.name === name,
+      );
+    const waterItem = utilityItem('水费');
+    const powerItem = utilityItem('电费');
+
+    await this.dataSource.transaction(async (manager) => {
+      const items = manager.getRepository(ExpenseItem);
+      if (waterItem) {
+        await items.update(waterItem.id, {
+          amount: dto.waterAmount,
+          ...(dto.note ? { note: dto.note } : {}),
+        });
+      }
+      if (powerItem) {
+        await items.update(powerItem.id, {
+          amount: dto.powerAmount,
+          ...(dto.note ? { note: dto.note } : {}),
+        });
+      }
+      await manager.getRepository(Expense).update(expense.id, {
+        status: ExpenseStatus.UNPAID,
+      });
+      // 回写总额与状态
+      await this.expensePayments.refreshExpenseTotals(expense.id, manager);
+    });
+
+    return this.expenses().findOne({
+      where: { id },
+      relations: { items: true },
+    });
   }
 
   /** 作废应付：条目清零、状态置 VOID */

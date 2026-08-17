@@ -15,8 +15,10 @@ import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import {
+  EscalationType,
   MasterLease,
   MasterLeaseStatus,
+  UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
@@ -131,21 +133,28 @@ export class ExpenseEngineService {
     return dates;
   }
 
-  /** 第 n 期（1 起计）名义租金：rentAmount × (1 + escalationRate)^max(0, n − escalationStartCycle) */
+  /**
+   * 第 n 期（1 起计）名义租金：从基数 rentAmount 出发，按 startCycle 升序
+   * 依次应用所有 startCycle ≤ n 的递增档位——RATE 档 ×(1+value)，AMOUNT 档 +value。
+   */
   nominalRent(masterLease: MasterLease, periodIndex: number): number {
-    const exponent = Math.max(
-      0,
-      periodIndex - masterLease.escalationStartCycle,
+    let rent = masterLease.rentAmount;
+    const tiers = [...(masterLease.escalations ?? [])].sort(
+      (a, b) => a.startCycle - b.startCycle,
     );
-    return roundMoney(
-      masterLease.rentAmount *
-        Math.pow(1 + masterLease.escalationRate, exponent),
-    );
+    for (const tier of tiers) {
+      if (tier.startCycle > periodIndex) break;
+      rent =
+        tier.type === EscalationType.AMOUNT
+          ? rent + tier.value
+          : rent * (1 + tier.value);
+    }
+    return roundMoney(rent);
   }
 
   /**
    * 某出账日的租金条目金额（§5.5）：
-   * 免租只作用首期按天折算，超额天数结转下期继续扣减；递增按周期复利。
+   * 免租只作用首期按天折算，超额天数结转下期继续扣减；递增按档位阶梯（见 nominalRent）。
    */
   calculateRentAmount(masterLease: MasterLease, billingDate: Date): number {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
@@ -341,29 +350,34 @@ export class ExpenseEngineService {
         periodStart: periods.postpaid.start,
         periodEnd: periods.postpaid.end,
       };
-      const { waterMeter, powerMeter, readings } =
-        await this.findMasterUtilityReadings(
-          masterLease,
-          periods.postpaid.start,
-          periods.postpaid.end,
-          manager,
-        );
-      if (!hasCompleteUtilityReadings(readings)) {
-        // 读数不足：仍出账但标记待抄表
+      if (masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL) {
+        // 房东直缴：占位待录账，水电条目金额 0，待人工录入房东账单金额后转 UNPAID
         status = ExpenseStatus.PENDING;
       } else {
-        try {
-          const { waterAmount, powerAmount } =
-            this.calculateMasterUtilityAmounts(
-              masterLease,
-              waterMeter,
-              powerMeter,
-              readings,
-            );
-          waterItem.amount = waterAmount;
-          powerItem.amount = powerAmount;
-        } catch {
-          // 读数倒退：水电按 0 出账，待人工修正
+        const { waterMeter, powerMeter, readings } =
+          await this.findMasterUtilityReadings(
+            masterLease,
+            periods.postpaid.start,
+            periods.postpaid.end,
+            manager,
+          );
+        if (!hasCompleteUtilityReadings(readings)) {
+          // 读数不足：仍出账但标记待抄表
+          status = ExpenseStatus.PENDING;
+        } else {
+          try {
+            const { waterAmount, powerAmount } =
+              this.calculateMasterUtilityAmounts(
+                masterLease,
+                waterMeter,
+                powerMeter,
+                readings,
+              );
+            waterItem.amount = waterAmount;
+            powerItem.amount = powerAmount;
+          } catch {
+            // 读数倒退：水电按 0 出账，待人工修正
+          }
         }
       }
       items.push(waterItem, powerItem);
@@ -460,6 +474,12 @@ export class ExpenseEngineService {
       relations: { items: true, masterLease: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
+    // 房东直缴：读数永不适用，直接返回（同时挡住总表抄表后的自动重试）
+    if (
+      expense.masterLease.utilityBillingMode ===
+      UtilityBillingMode.LANDLORD_BILL
+    )
+      return expense;
     const waterItem = expense.items.find(
       (item) =>
         item.category === ExpenseCategory.UTILITY && item.name === '水费',

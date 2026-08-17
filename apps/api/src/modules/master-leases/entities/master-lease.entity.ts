@@ -29,6 +29,30 @@ export const EFFECTIVE_MASTER_LEASE_STATUSES = [
   MasterLeaseStatus.EXPIRED,
 ];
 
+/** 房东侧水电结算方式：METERED=抄表结算，LANDLORD_BILL=房东直缴（实报实销，无需抄表） */
+export enum UtilityBillingMode {
+  METERED = 'METERED',
+  LANDLORD_BILL = 'LANDLORD_BILL',
+}
+
+/** 递增档位类型：RATE=按比例，AMOUNT=按金额（元/周期） */
+export enum EscalationType {
+  RATE = 'RATE',
+  AMOUNT = 'AMOUNT',
+}
+
+/** 递增档位：到达起始周期当期生效，多档按 startCycle 升序依次应用（见 §5.5） */
+export class MasterLeaseEscalation {
+  /** 起始周期（1 起计） */
+  startCycle: number;
+
+  /** RATE=按比例，AMOUNT=按金额（元/周期） */
+  type: EscalationType;
+
+  /** RATE=比例（如 0.05），AMOUNT=金额（元） */
+  value: number;
+}
+
 /** 拿房合同：二房东从房东处整租公寓的一段契约 */
 @Entity('master_leases')
 @Index(['organizationId', 'status'])
@@ -88,22 +112,21 @@ export class MasterLease {
   })
   powerUnitPrice: number;
 
+  /** 房东侧水电结算方式（房东直缴时单价仅作参考，应付按账单实报实销） */
+  @Column({
+    type: 'enum',
+    enum: UtilityBillingMode,
+    default: UtilityBillingMode.METERED,
+  })
+  utilityBillingMode: UtilityBillingMode;
+
   /** 免租期天数（只作用首期，超额结转下期，见 §5.5） */
   @Column({ type: 'int', default: 0 })
   freeRentDays: number;
 
-  /** 每周期递增比例 */
-  @Column('decimal', {
-    precision: 10,
-    scale: 4,
-    default: 0,
-    transformer: decimalTransformer,
-  })
-  escalationRate: number;
-
-  /** 递增起始周期（1 起计） */
-  @Column({ type: 'int', default: 1 })
-  escalationStartCycle: number;
+  /** 递增档位（多档按 startCycle 升序依次应用，见 §5.5） */
+  @Column('jsonb', { default: '[]' })
+  escalations: MasterLeaseEscalation[];
 
   @Column({ type: 'date' })
   startDate: Date;

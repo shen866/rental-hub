@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsDateString,
   IsEnum,
   IsIn,
@@ -8,9 +9,21 @@ import {
   IsPositive,
   IsUUID,
   Min,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { MasterLeaseStatus } from '../entities/master-lease.entity';
+import {
+  MasterLeaseStatus,
+  UtilityBillingMode,
+} from '../entities/master-lease.entity';
+import { EscalationStepDto } from './escalation-step.dto';
+
+/** 抄表结算（缺省）时水电单价必填 */
+const isMeteredBilling = (dto: SignMasterLeaseDto) =>
+  (dto.utilityBillingMode ?? UtilityBillingMode.METERED) ===
+  UtilityBillingMode.METERED;
 
 /** 签约拿房合同请求（初始状态仅支持 DRAFT/ACTIVE） */
 export class SignMasterLeaseDto {
@@ -40,15 +53,28 @@ export class SignMasterLeaseDto {
   @Min(0)
   depositAmount?: number;
 
-  /** 总表水费单价（付房东依据） */
-  @IsNumber()
-  @IsPositive()
-  waterUnitPrice: number;
+  /** 水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴 */
+  @IsOptional()
+  @IsEnum(UtilityBillingMode)
+  utilityBillingMode?: UtilityBillingMode;
 
-  /** 总表电费单价 */
+  /** 总表水费单价（付房东依据；METERED 必填，LANDLORD_BILL 选填但须为正数） */
+  @ValidateIf(
+    (o: SignMasterLeaseDto) =>
+      isMeteredBilling(o) || o.waterUnitPrice !== undefined,
+  )
   @IsNumber()
   @IsPositive()
-  powerUnitPrice: number;
+  waterUnitPrice?: number;
+
+  /** 总表电费单价（METERED 必填，LANDLORD_BILL 选填但须为正数） */
+  @ValidateIf(
+    (o: SignMasterLeaseDto) =>
+      isMeteredBilling(o) || o.powerUnitPrice !== undefined,
+  )
+  @IsNumber()
+  @IsPositive()
+  powerUnitPrice?: number;
 
   /** 免租期天数（只作用首期，超额结转下期） */
   @IsOptional()
@@ -56,17 +82,12 @@ export class SignMasterLeaseDto {
   @Min(0)
   freeRentDays?: number;
 
-  /** 每周期递增比例（如 0.05） */
+  /** 递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用） */
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  escalationRate?: number;
-
-  /** 递增起始周期（1 起计） */
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  escalationStartCycle?: number;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => EscalationStepDto)
+  escalations?: EscalationStepDto[];
 
   /** 初始状态，缺省为 DRAFT */
   @IsOptional()

@@ -28,6 +28,7 @@ import {
   ApiError,
   getExpensesControllerListQueryKey,
   useExpensesControllerList,
+  useExpensesControllerRecordUtilityBill,
   useMasterLeasesControllerActivate,
   useMasterLeasesControllerForceTerminate,
   useMasterLeasesControllerGetById,
@@ -40,10 +41,13 @@ import {
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
 import type {
+  EscalationStepDto,
   Expense,
   ForceTerminateMasterLeaseDto,
   LandlordDepositDetailDto,
   LandlordDepositTransaction,
+  MasterLeaseEscalation,
+  MasterLeaseUtilityBillingMode,
   RenewMasterLeaseDtoRentCycle,
   TerminateMasterLeaseDto,
 } from '@rental-hub/api-client';
@@ -57,9 +61,11 @@ import {
   LEASE_STATUS,
   PAYMENT_METHOD,
   RENT_CYCLE,
+  UTILITY_BILLING_MODE,
 } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { EscalationFields } from './EscalationFields';
 
 /** 押金流水类型（房东押金只有 PAY/DEDUCT/RECOVER 三种） */
 const DEPOSIT_TXN_TYPE: Record<string, string> = {
@@ -67,6 +73,21 @@ const DEPOSIT_TXN_TYPE: Record<string, string> = {
   DEDUCT: '扣减',
   RECOVER: '回收',
 };
+
+/** 递增档位展示：第 3 期起 +5%；第 6 期起 +100.00 元 */
+function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
+  if (!tiers?.length) {
+    return '-';
+  }
+  return [...tiers]
+    .sort((a, b) => a.startCycle - b.startCycle)
+    .map((tier) =>
+      tier.type === 'AMOUNT'
+        ? `第 ${tier.startCycle} 期起 +${formatAmount(tier.value)} 元`
+        : `第 ${tier.startCycle} 期起 +${formatPercent(tier.value)}`,
+    )
+    .join('；');
+}
 
 /** 终止被阻塞时后端 409 body 里的待清租约 */
 interface BlockedLease {
@@ -94,11 +115,12 @@ interface RenewFormValues {
   rentAmount: number;
   rentCycle?: RenewMasterLeaseDtoRentCycle;
   depositAmount?: number;
-  waterUnitPrice: number;
-  powerUnitPrice: number;
+  utilityBillingMode: MasterLeaseUtilityBillingMode;
+  /** METERED 时必填，LANDLORD_BILL 不提交 */
+  waterUnitPrice?: number;
+  powerUnitPrice?: number;
   freeRentDays?: number;
-  escalationRate?: number;
-  escalationStartCycle?: number;
+  escalations?: EscalationStepDto[];
 }
 
 interface TerminateFormValues {
@@ -129,6 +151,13 @@ interface MeterReadingFormValues {
   readingDate: Dayjs;
   waterValue: number;
   powerValue: number;
+  note?: string;
+}
+
+/** 房东直缴水电账单录入表单 */
+interface UtilityBillFormValues {
+  waterAmount: number;
+  powerAmount: number;
   note?: string;
 }
 
@@ -273,9 +302,13 @@ export default function MasterLeaseDetailPage() {
 
   const isDraft = lease.status === 'DRAFT';
   const isActive = lease.status === 'ACTIVE';
+  // 旧数据可能无该字段，缺省视为抄表结算
+  const isMetered = lease.utilityBillingMode !== 'LANDLORD_BILL';
 
   const onRenew = async () => {
     const values = await renewForm.validateFields();
+    // 房东直缴无需单价，提交时不带单价字段
+    const isMetered = values.utilityBillingMode === 'METERED';
     renewMutation.mutate({
       id,
       data: {
@@ -283,11 +316,15 @@ export default function MasterLeaseDetailPage() {
         rentAmount: values.rentAmount,
         rentCycle: values.rentCycle,
         depositAmount: values.depositAmount,
-        waterUnitPrice: values.waterUnitPrice,
-        powerUnitPrice: values.powerUnitPrice,
+        utilityBillingMode: values.utilityBillingMode,
+        ...(isMetered
+          ? {
+              waterUnitPrice: values.waterUnitPrice,
+              powerUnitPrice: values.powerUnitPrice,
+            }
+          : {}),
         freeRentDays: values.freeRentDays,
-        escalationRate: values.escalationRate,
-        escalationStartCycle: values.escalationStartCycle,
+        escalations: values.escalations,
       },
     });
   };
@@ -423,22 +460,24 @@ export default function MasterLeaseDetailPage() {
           <Descriptions.Item label="付房东押金">
             {formatAmount(lease.depositAmount)}
           </Descriptions.Item>
-          <Descriptions.Item label="水费单价">
-            {formatAmount(lease.waterUnitPrice)}
+          <Descriptions.Item label="水电结算方式">
+            {enumLabel(UTILITY_BILLING_MODE, lease.utilityBillingMode)}
           </Descriptions.Item>
-          <Descriptions.Item label="电费单价">
-            {formatAmount(lease.powerUnitPrice)}
-          </Descriptions.Item>
+          {isMetered && (
+            <>
+              <Descriptions.Item label="水费单价">
+                {formatAmount(lease.waterUnitPrice)}
+              </Descriptions.Item>
+              <Descriptions.Item label="电费单价">
+                {formatAmount(lease.powerUnitPrice)}
+              </Descriptions.Item>
+            </>
+          )}
           <Descriptions.Item label="免租天数">
             {lease.freeRentDays ?? 0} 天
           </Descriptions.Item>
-          <Descriptions.Item label="递增比例">
-            {formatPercent(lease.escalationRate)}
-          </Descriptions.Item>
-          <Descriptions.Item label="递增起始周期">
-            {lease.escalationStartCycle
-              ? `第 ${lease.escalationStartCycle} 期`
-              : '-'}
+          <Descriptions.Item label="递增档位">
+            {formatEscalations(lease.escalations)}
           </Descriptions.Item>
           <Descriptions.Item label="退房时间">
             {formatDate(lease.terminatedAt)}
@@ -463,7 +502,7 @@ export default function MasterLeaseDetailPage() {
             {
               key: 'meter',
               label: '总表抄表',
-              children: (
+              children: isMetered ? (
                 <MeterReadingTab
                   masterLeaseId={id}
                   onRecorded={() => {
@@ -474,12 +513,19 @@ export default function MasterLeaseDetailPage() {
                     });
                   }}
                 />
+              ) : (
+                <Empty description="该合同为房东直缴，无需抄表；水电在「应付记录」中按房东账单录入" />
               ),
             },
             {
               key: 'expenses',
               label: '应付记录',
-              children: <ExpensesTab masterLeaseId={id} />,
+              children: (
+                <ExpensesTab
+                  masterLeaseId={id}
+                  utilityBillingMode={lease.utilityBillingMode}
+                />
+              ),
             },
           ]}
         />
@@ -502,11 +548,11 @@ export default function MasterLeaseDetailPage() {
             rentAmount: lease.rentAmount,
             rentCycle: lease.rentCycle,
             depositAmount: lease.depositAmount,
+            utilityBillingMode: lease.utilityBillingMode ?? 'METERED',
             waterUnitPrice: lease.waterUnitPrice,
             powerUnitPrice: lease.powerUnitPrice,
             freeRentDays: lease.freeRentDays,
-            escalationRate: lease.escalationRate,
-            escalationStartCycle: lease.escalationStartCycle,
+            escalations: lease.escalations,
           }}
         >
           <Form.Item
@@ -529,48 +575,50 @@ export default function MasterLeaseDetailPage() {
           <Form.Item name="depositAmount" label="付房东押金">
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Space.Compact block>
-            <Form.Item
-              name="waterUnitPrice"
-              label="水费单价"
-              style={{ width: '50%' }}
-              rules={[{ required: true, message: '请输入水费单价' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item
-              name="powerUnitPrice"
-              label="电费单价"
-              style={{ width: '50%' }}
-              rules={[{ required: true, message: '请输入电费单价' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space.Compact>
+          <Form.Item
+            name="utilityBillingMode"
+            label="水电结算方式"
+            rules={[{ required: true, message: '请选择水电结算方式' }]}
+          >
+            <Select options={enumOptions(UTILITY_BILLING_MODE)} />
+          </Form.Item>
+          {/* 单价仅抄表结算时需要 */}
+          <Form.Item noStyle shouldUpdate>
+            {({ getFieldValue }) =>
+              getFieldValue('utilityBillingMode') === 'METERED' && (
+                <Space.Compact block>
+                  <Form.Item
+                    name="waterUnitPrice"
+                    label="水费单价"
+                    style={{ width: '50%' }}
+                    rules={[{ required: true, message: '请输入水费单价' }]}
+                  >
+                    <InputNumber
+                      min={0}
+                      precision={2}
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="powerUnitPrice"
+                    label="电费单价"
+                    style={{ width: '50%' }}
+                    rules={[{ required: true, message: '请输入电费单价' }]}
+                  >
+                    <InputNumber
+                      min={0}
+                      precision={2}
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Item>
+                </Space.Compact>
+              )
+            }
+          </Form.Item>
           <Form.Item name="freeRentDays" label="免租天数">
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Space.Compact block>
-            <Form.Item
-              name="escalationRate"
-              label="每周期递增比例（如 0.05）"
-              style={{ width: '50%' }}
-            >
-              <InputNumber
-                min={0}
-                max={1}
-                step={0.01}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="escalationStartCycle"
-              label="递增起始周期（1 起计）"
-              style={{ width: '50%' }}
-            >
-              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space.Compact>
+          <EscalationFields />
         </Form>
       </Modal>
 
@@ -1025,9 +1073,48 @@ function MeterReadingTab({
   );
 }
 
-/** 应付记录 Tab：该拿房合同下的应付列表 */
-function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
+/** 应付记录 Tab：该拿房合同下的应付列表（房东直缴时可录入水电账单） */
+function ExpensesTab({
+  masterLeaseId,
+  utilityBillingMode,
+}: {
+  masterLeaseId: string;
+  utilityBillingMode?: MasterLeaseUtilityBillingMode;
+}) {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
   const expensesQuery = useExpensesControllerList({ masterLeaseId });
+
+  const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
+    null,
+  );
+  const [utilityBillForm] = Form.useForm<UtilityBillFormValues>();
+
+  const recordUtilityBillMutation = useExpensesControllerRecordUtilityBill({
+    mutation: {
+      onSuccess: () => {
+        message.success('水电账单已录入');
+        setUtilityBillTarget(null);
+        void expensesQuery.refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const onRecordUtilityBill = async () => {
+    if (!utilityBillTarget) {
+      return;
+    }
+    const values = await utilityBillForm.validateFields();
+    recordUtilityBillMutation.mutate({
+      id: utilityBillTarget.id,
+      data: {
+        waterAmount: values.waterAmount,
+        powerAmount: values.powerAmount,
+        note: values.note,
+      },
+    });
+  };
 
   const columns: ColumnsType<Expense> = [
     {
@@ -1067,15 +1154,67 @@ function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
       key: 'dueDate',
       render: (v: string) => formatDate(v),
     },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_, r) =>
+        // 房东直缴的待录账应付，按房东账单录入水电金额
+        r.status === 'PENDING' && utilityBillingMode === 'LANDLORD_BILL' ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => setUtilityBillTarget(r)}
+          >
+            录入水电账单
+          </Button>
+        ) : (
+          '-'
+        ),
+    },
   ];
 
   return (
-    <Table
-      rowKey="id"
-      loading={expensesQuery.isLoading}
-      columns={columns}
-      dataSource={expensesQuery.data?.data ?? []}
-      pagination={{ pageSize: 20 }}
-    />
+    <>
+      <Table
+        rowKey="id"
+        loading={expensesQuery.isLoading}
+        columns={columns}
+        dataSource={expensesQuery.data?.data ?? []}
+        pagination={{ pageSize: 20 }}
+      />
+
+      <Modal
+        title="录入水电账单"
+        open={utilityBillTarget !== null}
+        onOk={() => void onRecordUtilityBill()}
+        confirmLoading={recordUtilityBillMutation.isPending}
+        onCancel={() => setUtilityBillTarget(null)}
+        destroyOnHidden
+        width={480}
+      >
+        <Typography.Paragraph type="secondary">
+          按房东提供的水电账单实报实销，录入后该应付转为待支付。
+        </Typography.Paragraph>
+        <Form form={utilityBillForm} layout="vertical" preserve={false}>
+          <Form.Item
+            name="waterAmount"
+            label="水费金额"
+            rules={[{ required: true, message: '请输入水费金额' }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item
+            name="powerAmount"
+            label="电费金额"
+            rules={[{ required: true, message: '请输入电费金额' }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <Input.TextArea rows={2} placeholder="选填" />
+          </Form.Item>
+        </Form>
+      </Modal>
+    </>
   );
 }

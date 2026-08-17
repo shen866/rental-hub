@@ -28,6 +28,7 @@ import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
 import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
+import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { ExpenseEngineService } from '../services/expense-engine.service';
 import { ExpensePaymentsService } from '../services/expense-payments.service';
 import { ExpensesService } from '../services/expenses.service';
@@ -67,6 +68,21 @@ export class ExpensesController {
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.expensesService.getById(orgId, id);
+  }
+
+  @Post(':id/utility-bill')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiOperation({ summary: '录入房东水电账单（房东直缴合同，PENDING→UNPAID）' })
+  @ApiNotFoundResponse({ description: '应付账单不存在' })
+  @ApiBadRequestResponse({
+    description: '当前应付状态不允许录入水电账单，或合同为抄表结算',
+  })
+  recordUtilityBill(
+    @OrgId() orgId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RecordUtilityBillDto,
+  ) {
+    return this.expensesService.recordUtilityBill(orgId, id, dto);
   }
 
   @Post(':id/pay')

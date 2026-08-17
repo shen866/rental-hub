@@ -4012,6 +4012,67 @@
         ]
       }
     },
+    "/api/expenses/{id}/utility-bill": {
+      "post": {
+        "operationId": "ExpensesController_recordUtilityBill",
+        "parameters": [
+          {
+            "name": "x-organization-id",
+            "in": "header",
+            "description": "当前组织 ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordUtilityBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "当前应付状态不允许录入水电账单，或合同为抄表结算"
+          },
+          "404": {
+            "description": "应付账单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "录入房东水电账单（房东直缴合同，PENDING→UNPAID）",
+        "tags": [
+          "Expenses"
+        ]
+      }
+    },
     "/api/expenses/{id}/pay": {
       "post": {
         "operationId": "ExpensesController_pay",
@@ -7845,6 +7906,32 @@
           }
         }
       },
+      "MasterLeaseEscalation": {
+        "type": "object",
+        "properties": {
+          "startCycle": {
+            "type": "number",
+            "description": "起始周期（1 起计）"
+          },
+          "type": {
+            "type": "string",
+            "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
+            "enum": [
+              "RATE",
+              "AMOUNT"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "RATE=比例（如 0.05），AMOUNT=金额（元）"
+          }
+        },
+        "required": [
+          "startCycle",
+          "type",
+          "value"
+        ]
+      },
       "MasterLease": {
         "type": "object",
         "properties": {
@@ -7886,17 +7973,24 @@
             "type": "number",
             "description": "总表电费单价"
           },
+          "utilityBillingMode": {
+            "description": "房东侧水电结算方式（房东直缴时单价仅作参考，应付按账单实报实销）",
+            "enum": [
+              "METERED",
+              "LANDLORD_BILL"
+            ],
+            "type": "string"
+          },
           "freeRentDays": {
             "type": "number",
             "description": "免租期天数（只作用首期，超额结转下期，见 §5.5）"
           },
-          "escalationRate": {
-            "type": "number",
-            "description": "每周期递增比例"
-          },
-          "escalationStartCycle": {
-            "type": "number",
-            "description": "递增起始周期（1 起计）"
+          "escalations": {
+            "description": "递增档位（多档按 startCycle 升序依次应用，见 §5.5）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasterLeaseEscalation"
+            }
           },
           "startDate": {
             "format": "date-time",
@@ -7952,9 +8046,9 @@
           "depositAmount",
           "waterUnitPrice",
           "powerUnitPrice",
+          "utilityBillingMode",
           "freeRentDays",
-          "escalationRate",
-          "escalationStartCycle",
+          "escalations",
           "startDate",
           "endDate",
           "status",
@@ -7962,6 +8056,34 @@
           "landlord",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "EscalationStepDto": {
+        "type": "object",
+        "properties": {
+          "startCycle": {
+            "type": "number",
+            "description": "起始周期（1 起计）",
+            "minimum": 1
+          },
+          "type": {
+            "type": "string",
+            "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
+            "enum": [
+              "RATE",
+              "AMOUNT"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "RATE=比例（如 0.05），AMOUNT=金额（元）",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "startCycle",
+          "type",
+          "value"
         ]
       },
       "SignMasterLeaseDto": {
@@ -7999,14 +8121,22 @@
             "description": "付房东押金",
             "minimum": 0
           },
+          "utilityBillingMode": {
+            "type": "string",
+            "description": "水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
+            "enum": [
+              "METERED",
+              "LANDLORD_BILL"
+            ]
+          },
           "waterUnitPrice": {
             "type": "number",
-            "description": "总表水费单价（付房东依据）",
+            "description": "总表水费单价（付房东依据；METERED 必填，LANDLORD_BILL 选填但须为正数）",
             "minimum": 1
           },
           "powerUnitPrice": {
             "type": "number",
-            "description": "总表电费单价",
+            "description": "总表电费单价（METERED 必填，LANDLORD_BILL 选填但须为正数）",
             "minimum": 1
           },
           "freeRentDays": {
@@ -8014,15 +8144,12 @@
             "description": "免租期天数（只作用首期，超额结转下期）",
             "minimum": 0
           },
-          "escalationRate": {
-            "type": "number",
-            "description": "每周期递增比例（如 0.05）",
-            "minimum": 0
-          },
-          "escalationStartCycle": {
-            "type": "number",
-            "description": "递增起始周期（1 起计）",
-            "minimum": 1
+          "escalations": {
+            "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EscalationStepDto"
+            }
           },
           "status": {
             "type": "string",
@@ -8039,9 +8166,7 @@
           "startDate",
           "endDate",
           "rentCycle",
-          "rentAmount",
-          "waterUnitPrice",
-          "powerUnitPrice"
+          "rentAmount"
         ]
       },
       "RenewMasterLeaseDto": {
@@ -8068,32 +8193,39 @@
             "description": "新合同付房东押金（缺省沿用旧合同押金金额）",
             "minimum": 0
           },
+          "utilityBillingMode": {
+            "type": "string",
+            "description": "新合同水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
+            "enum": [
+              "METERED",
+              "LANDLORD_BILL"
+            ]
+          },
           "waterUnitPrice": {
             "type": "number",
+            "description": "METERED 必填，LANDLORD_BILL 选填但须为正数",
             "minimum": 1
           },
           "powerUnitPrice": {
             "type": "number",
+            "description": "METERED 必填，LANDLORD_BILL 选填但须为正数",
             "minimum": 1
           },
           "freeRentDays": {
             "type": "number",
             "minimum": 0
           },
-          "escalationRate": {
-            "type": "number",
-            "minimum": 0
-          },
-          "escalationStartCycle": {
-            "type": "number",
-            "minimum": 1
+          "escalations": {
+            "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EscalationStepDto"
+            }
           }
         },
         "required": [
           "endDate",
-          "rentAmount",
-          "waterUnitPrice",
-          "powerUnitPrice"
+          "rentAmount"
         ]
       },
       "TerminateMasterLeaseDto": {
@@ -8957,6 +9089,29 @@
         "required": [
           "masterLeaseCount",
           "expenseIds"
+        ]
+      },
+      "RecordUtilityBillDto": {
+        "type": "object",
+        "properties": {
+          "waterAmount": {
+            "type": "number",
+            "description": "房东水费账单金额",
+            "minimum": 0
+          },
+          "powerAmount": {
+            "type": "number",
+            "description": "房东电费账单金额",
+            "minimum": 0
+          },
+          "note": {
+            "type": "string",
+            "description": "备注（写入水电条目）"
+          }
+        },
+        "required": [
+          "waterAmount",
+          "powerAmount"
         ]
       },
       "RecordDisbursementDto": {
