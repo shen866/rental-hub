@@ -6,3 +6,31 @@ body {
 #root {
   min-height: 100vh;
 }
+
+/* 深色侧栏菜单的滚动条：细长半透明，平时隐藏，悬停显现 */
+.sider-menu-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.sider-menu-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sider-menu-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sider-menu-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.sider-menu-scroll:hover::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* 深色侧栏里的菜单分割线：默认色在暗背景上看不见 */
+.ant-menu-dark .ant-menu-item-divider {
+  border-color: rgba(255, 255, 255, 0.15);
+}

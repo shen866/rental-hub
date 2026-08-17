@@ -43,65 +43,87 @@ const { Header, Sider, Content } = Layout;
 const MENU_ITEMS = [
   { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
   {
-    key: '/apartments',
-    icon: <HomeOutlined />,
-    label: <Link to="/apartments">公寓房间</Link>,
+    type: 'group' as const,
+    key: 'group-property',
+    label: '房源与契约',
+    children: [
+      {
+        key: '/apartments',
+        icon: <HomeOutlined />,
+        label: <Link to="/apartments">公寓房间</Link>,
+      },
+      {
+        key: '/master-leases',
+        icon: <FileTextOutlined />,
+        label: <Link to="/master-leases">拿房合同</Link>,
+      },
+      {
+        key: '/leases',
+        icon: <ProfileOutlined />,
+        label: <Link to="/leases">租约</Link>,
+      },
+      {
+        key: '/landlords',
+        icon: <ContactsOutlined />,
+        label: <Link to="/landlords">房东</Link>,
+      },
+      {
+        key: '/tenants',
+        icon: <TeamOutlined />,
+        label: <Link to="/tenants">租客</Link>,
+      },
+    ],
   },
   {
-    key: '/master-leases',
-    icon: <FileTextOutlined />,
-    label: <Link to="/master-leases">拿房合同</Link>,
+    type: 'group' as const,
+    key: 'group-finance',
+    label: '资金账务',
+    children: [
+      {
+        key: '/bills',
+        icon: <ReadOutlined />,
+        label: <Link to="/bills">账单</Link>,
+      },
+      {
+        key: '/payments',
+        icon: <MoneyCollectOutlined />,
+        label: <Link to="/payments">收款记录</Link>,
+      },
+      {
+        key: '/expenses',
+        icon: <WalletOutlined />,
+        label: <Link to="/expenses">应付</Link>,
+      },
+      {
+        key: '/disbursements',
+        icon: <TransactionOutlined />,
+        label: <Link to="/disbursements">付款记录</Link>,
+      },
+      {
+        key: '/deposits',
+        icon: <AccountBookOutlined />,
+        label: <Link to="/deposits">押金台账</Link>,
+      },
+    ],
   },
   {
-    key: '/landlords',
-    icon: <ContactsOutlined />,
-    label: <Link to="/landlords">房东</Link>,
+    type: 'group' as const,
+    key: 'group-meter',
+    label: '水电抄表',
+    children: [
+      {
+        key: '/meter-readings',
+        icon: <ApartmentOutlined />,
+        label: <Link to="/meter-readings">分表抄表</Link>,
+      },
+      {
+        key: '/master-meter-readings',
+        icon: <ThunderboltOutlined />,
+        label: <Link to="/master-meter-readings">总表抄表</Link>,
+      },
+    ],
   },
-  {
-    key: '/leases',
-    icon: <ProfileOutlined />,
-    label: <Link to="/leases">租约</Link>,
-  },
-  {
-    key: '/tenants',
-    icon: <TeamOutlined />,
-    label: <Link to="/tenants">租客</Link>,
-  },
-  {
-    key: '/bills',
-    icon: <ReadOutlined />,
-    label: <Link to="/bills">账单</Link>,
-  },
-  {
-    key: '/payments',
-    icon: <MoneyCollectOutlined />,
-    label: <Link to="/payments">收款记录</Link>,
-  },
-  {
-    key: '/meter-readings',
-    icon: <ApartmentOutlined />,
-    label: <Link to="/meter-readings">抄表</Link>,
-  },
-  {
-    key: '/master-meter-readings',
-    icon: <ThunderboltOutlined />,
-    label: <Link to="/master-meter-readings">总表抄表</Link>,
-  },
-  {
-    key: '/expenses',
-    icon: <WalletOutlined />,
-    label: <Link to="/expenses">应付</Link>,
-  },
-  {
-    key: '/disbursements',
-    icon: <TransactionOutlined />,
-    label: <Link to="/disbursements">付款记录</Link>,
-  },
-  {
-    key: '/deposits',
-    icon: <AccountBookOutlined />,
-    label: <Link to="/deposits">押金台账</Link>,
-  },
+  { type: 'divider' as const },
   {
     key: '/organization',
     icon: <SettingOutlined />,
@@ -109,11 +131,20 @@ const MENU_ITEMS = [
   },
 ];
 
+/** 所有可跳转的菜单 key（含分组内的子项） */
+const MENU_KEYS = MENU_ITEMS.flatMap((item) =>
+  'children' in item && item.children
+    ? item.children.map((child) => child.key)
+    : 'key' in item && item.key
+      ? [item.key]
+      : [],
+);
+
 /** 匹配当前路径对应的菜单 key（前缀匹配，详情页高亮列表菜单） */
 function selectedMenuKey(pathname: string): string {
-  const match = MENU_ITEMS.map((item) => item.key)
-    .filter((key) => key !== '/')
-    .find((key) => pathname.startsWith(key));
+  const match = MENU_KEYS.filter((key) => key !== '/').find((key) =>
+    pathname.startsWith(key),
+  );
   return match ?? '/';
 }
 
@@ -154,27 +185,49 @@ export default function AdminLayout() {
 
   return (
     <Layout style={{ minHeight: '100vh' }}>
-      <Sider theme="dark" width={208}>
+      <Sider
+        theme="dark"
+        width={208}
+        style={{
+          position: 'sticky',
+          top: 0,
+          height: '100vh',
+        }}
+      >
         <div
           style={{
-            height: 48,
-            margin: 12,
-            color: '#fff',
-            fontSize: 18,
-            fontWeight: 600,
+            height: '100%',
             display: 'flex',
-            alignItems: 'center',
+            flexDirection: 'column',
           }}
         >
-          <PayCircleOutlined style={{ marginRight: 8 }} />
-          rental-hub
+          <div
+            style={{
+              height: 48,
+              margin: 12,
+              color: '#fff',
+              fontSize: 18,
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <PayCircleOutlined style={{ marginRight: 8 }} />
+            rental-hub
+          </div>
+          <div
+            className="sider-menu-scroll"
+            style={{ flex: 1, overflowY: 'auto' }}
+          >
+            <Menu
+              theme="dark"
+              mode="inline"
+              selectedKeys={[selectedMenuKey(location.pathname)]}
+              items={MENU_ITEMS}
+            />
+          </div>
         </div>
-        <Menu
-          theme="dark"
-          mode="inline"
-          selectedKeys={[selectedMenuKey(location.pathname)]}
-          items={MENU_ITEMS}
-        />
       </Sider>
       <Layout>
         <Header
