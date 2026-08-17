@@ -14,6 +14,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
+  UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
 dayjs.extend(utc);
@@ -117,11 +118,13 @@ export class MasterLeasesService {
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? 0,
-        waterUnitPrice: dto.waterUnitPrice,
-        powerUnitPrice: dto.powerUnitPrice,
+        utilityBillingMode:
+          dto.utilityBillingMode ?? UtilityBillingMode.METERED,
+        // 房东直缴时单价可缺省（不参与应付计算），落库置 0
+        waterUnitPrice: dto.waterUnitPrice ?? 0,
+        powerUnitPrice: dto.powerUnitPrice ?? 0,
         freeRentDays: dto.freeRentDays ?? 0,
-        escalationRate: dto.escalationRate ?? 0,
-        escalationStartCycle: dto.escalationStartCycle ?? 1,
+        escalations: dto.escalations ?? [],
         status,
       }),
     );

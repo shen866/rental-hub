@@ -17,6 +17,7 @@ import {
 import { Link, useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 import {
+  useApartmentsControllerCreate,
   useApartmentsControllerList,
   useLandlordsControllerCreate,
   useLandlordsControllerList,
@@ -24,10 +25,12 @@ import {
   useMasterLeasesControllerSign,
 } from '@rental-hub/api-client';
 import type {
+  EscalationStepDto,
   MasterLease,
   MasterLeasesControllerListStatus,
   SignMasterLeaseDtoRentCycle,
   SignMasterLeaseDtoStatus,
+  SignMasterLeaseDtoUtilityBillingMode,
 } from '@rental-hub/api-client';
 import {
   enumLabel,
@@ -35,9 +38,11 @@ import {
   enumTag,
   LEASE_STATUS,
   RENT_CYCLE,
+  UTILITY_BILLING_MODE,
 } from '../../constants/enums';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { EscalationFields } from './EscalationFields';
 
 interface SignFormValues {
   apartmentId: string;
@@ -47,11 +52,12 @@ interface SignFormValues {
   rentCycle: SignMasterLeaseDtoRentCycle;
   rentAmount: number;
   depositAmount?: number;
-  waterUnitPrice: number;
-  powerUnitPrice: number;
+  utilityBillingMode: SignMasterLeaseDtoUtilityBillingMode;
+  /** METERED 时必填，LANDLORD_BILL 不提交 */
+  waterUnitPrice?: number;
+  powerUnitPrice?: number;
   freeRentDays?: number;
-  escalationRate?: number;
-  escalationStartCycle?: number;
+  escalations?: EscalationStepDto[];
   status: SignMasterLeaseDtoStatus;
 }
 
@@ -64,6 +70,12 @@ interface NewLandlordForm {
   note?: string;
 }
 
+interface NewApartmentForm {
+  name: string;
+  address: string;
+  floors?: number;
+}
+
 export default function MasterLeaseListPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
@@ -74,8 +86,10 @@ export default function MasterLeaseListPage() {
   const [landlordId, setLandlordId] = useState<string>();
   const [signOpen, setSignOpen] = useState(false);
   const [newLandlordOpen, setNewLandlordOpen] = useState(false);
+  const [newApartmentOpen, setNewApartmentOpen] = useState(false);
   const [form] = Form.useForm<SignFormValues>();
   const [landlordForm] = Form.useForm<NewLandlordForm>();
+  const [apartmentForm] = Form.useForm<NewApartmentForm>();
 
   const params = {
     ...(status ? { status: status as MasterLeasesControllerListStatus } : {}),
@@ -93,6 +107,8 @@ export default function MasterLeaseListPage() {
         setSignOpen(false);
         setNewLandlordOpen(false);
         landlordForm.resetFields();
+        setNewApartmentOpen(false);
+        apartmentForm.resetFields();
         const id = (res.data as MasterLease | undefined)?.id;
         if (id) {
           void navigate(`/master-leases/${id}`);
@@ -113,6 +129,22 @@ export default function MasterLeaseListPage() {
         void landlordsQuery.refetch().then(() => {
           if (resp.status === 201) {
             form.setFieldValue('landlordId', resp.data.id);
+          }
+        });
+      },
+      onError: showError,
+    },
+  });
+
+  const createApartmentMutation = useApartmentsControllerCreate({
+    mutation: {
+      onSuccess: (resp) => {
+        message.success('公寓创建成功');
+        setNewApartmentOpen(false);
+        apartmentForm.resetFields();
+        void apartmentsQuery.refetch().then(() => {
+          if (resp.status === 201) {
+            form.setFieldValue('apartmentId', resp.data.id);
           }
         });
       },
@@ -168,8 +200,15 @@ export default function MasterLeaseListPage() {
     createLandlordMutation.mutate({ data: values });
   };
 
+  const onCreateApartment = async () => {
+    const values = await apartmentForm.validateFields();
+    createApartmentMutation.mutate({ data: values });
+  };
+
   const onSign = async () => {
     const values = await form.validateFields();
+    // 房东直缴无需单价，提交时不带单价字段
+    const isMetered = values.utilityBillingMode === 'METERED';
     signMutation.mutate({
       data: {
         apartmentId: values.apartmentId,
@@ -179,11 +218,15 @@ export default function MasterLeaseListPage() {
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
         depositAmount: values.depositAmount,
-        waterUnitPrice: values.waterUnitPrice,
-        powerUnitPrice: values.powerUnitPrice,
+        utilityBillingMode: values.utilityBillingMode,
+        ...(isMetered
+          ? {
+              waterUnitPrice: values.waterUnitPrice,
+              powerUnitPrice: values.powerUnitPrice,
+            }
+          : {}),
         freeRentDays: values.freeRentDays,
-        escalationRate: values.escalationRate,
-        escalationStartCycle: values.escalationStartCycle,
+        escalations: values.escalations,
         status: values.status,
       },
     });
@@ -199,6 +242,8 @@ export default function MasterLeaseListPage() {
             setSignOpen(true);
             setNewLandlordOpen(false);
             landlordForm.resetFields();
+            setNewApartmentOpen(false);
+            apartmentForm.resetFields();
           }}
         >
           签约
@@ -253,21 +298,38 @@ export default function MasterLeaseListPage() {
           setSignOpen(false);
           setNewLandlordOpen(false);
           landlordForm.resetFields();
+          setNewApartmentOpen(false);
+          apartmentForm.resetFields();
         }}
         destroyOnHidden
         width={640}
       >
-        <Form form={form} layout="vertical" initialValues={{ status: 'DRAFT' }}>
-          <Form.Item
-            name="apartmentId"
-            label="公寓"
-            rules={[{ required: true, message: '请选择公寓' }]}
-          >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={apartmentOptions}
-            />
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{
+            status: 'DRAFT',
+            utilityBillingMode: 'LANDLORD_BILL',
+          }}
+        >
+          <Form.Item label="公寓" required>
+            <Flex gap={8}>
+              <Form.Item
+                name="apartmentId"
+                rules={[{ required: true, message: '请选择公寓' }]}
+                noStyle
+              >
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  options={apartmentOptions}
+                  placeholder="请选择公寓"
+                />
+              </Form.Item>
+              <Button type="dashed" onClick={() => setNewApartmentOpen(true)}>
+                ＋ 创建公寓
+              </Button>
+            </Flex>
           </Form.Item>
           <Form.Item label="房东" required>
             <Flex gap={8}>
@@ -323,48 +385,50 @@ export default function MasterLeaseListPage() {
           <Form.Item name="depositAmount" label="付房东押金（可选）">
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Space.Compact block>
-            <Form.Item
-              name="waterUnitPrice"
-              label="水费单价"
-              style={{ width: '50%' }}
-              rules={[{ required: true, message: '请输入水费单价' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item
-              name="powerUnitPrice"
-              label="电费单价"
-              style={{ width: '50%' }}
-              rules={[{ required: true, message: '请输入电费单价' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space.Compact>
+          <Form.Item
+            name="utilityBillingMode"
+            label="水电结算方式"
+            rules={[{ required: true, message: '请选择水电结算方式' }]}
+          >
+            <Select options={enumOptions(UTILITY_BILLING_MODE)} />
+          </Form.Item>
+          {/* 单价仅抄表结算时需要 */}
+          <Form.Item noStyle shouldUpdate>
+            {({ getFieldValue }) =>
+              getFieldValue('utilityBillingMode') === 'METERED' && (
+                <Space.Compact block>
+                  <Form.Item
+                    name="waterUnitPrice"
+                    label="水费单价"
+                    style={{ width: '50%' }}
+                    rules={[{ required: true, message: '请输入水费单价' }]}
+                  >
+                    <InputNumber
+                      min={0}
+                      precision={2}
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Item>
+                  <Form.Item
+                    name="powerUnitPrice"
+                    label="电费单价"
+                    style={{ width: '50%' }}
+                    rules={[{ required: true, message: '请输入电费单价' }]}
+                  >
+                    <InputNumber
+                      min={0}
+                      precision={2}
+                      style={{ width: '100%' }}
+                    />
+                  </Form.Item>
+                </Space.Compact>
+              )
+            }
+          </Form.Item>
           <Form.Item name="freeRentDays" label="免租天数（可选）">
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
-          <Space.Compact block>
-            <Form.Item
-              name="escalationRate"
-              label="每周期递增比例（可选，如 0.05）"
-              style={{ width: '50%' }}
-            >
-              <InputNumber
-                min={0}
-                max={1}
-                step={0.01}
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="escalationStartCycle"
-              label="递增起始周期（可选，1 起计）"
-              style={{ width: '50%' }}
-            >
-              <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-            </Form.Item>
-          </Space.Compact>
+          <EscalationFields />
           <Form.Item name="status" label="初始状态">
             <Radio.Group
               options={[
@@ -421,6 +485,48 @@ export default function MasterLeaseListPage() {
           </Form.Item>
           <Form.Item name="note" label="备注">
             <Input.TextArea rows={2} placeholder="选填" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="创建公寓"
+        open={newApartmentOpen}
+        onOk={() => void onCreateApartment()}
+        confirmLoading={createApartmentMutation.isPending}
+        onCancel={() => {
+          setNewApartmentOpen(false);
+          apartmentForm.resetFields();
+        }}
+        destroyOnHidden
+        width={480}
+      >
+        <Form<NewApartmentForm>
+          form={apartmentForm}
+          layout="vertical"
+          preserve={false}
+        >
+          <Form.Item
+            name="name"
+            label="公寓名称"
+            rules={[{ required: true, message: '请输入公寓名称' }]}
+          >
+            <Input placeholder="公寓名称" />
+          </Form.Item>
+          <Form.Item
+            name="address"
+            label="地址"
+            rules={[{ required: true, message: '请输入地址' }]}
+          >
+            <Input placeholder="公寓地址" />
+          </Form.Item>
+          <Form.Item name="floors" label="楼层数">
+            <InputNumber
+              min={1}
+              precision={0}
+              style={{ width: '100%' }}
+              placeholder="选填"
+            />
           </Form.Item>
         </Form>
       </Modal>

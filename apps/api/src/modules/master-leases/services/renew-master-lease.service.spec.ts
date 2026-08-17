@@ -7,6 +7,7 @@ import { LandlordDepositTransactionType } from '../entities/landlord-deposit-tra
 import {
   MasterLease,
   MasterLeaseStatus,
+  UtilityBillingMode,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
@@ -130,8 +131,7 @@ describe('RenewMasterLeaseService', () => {
         rentAmount: 3200,
         // 递增/免租不自动续接，缺省重置
         freeRentDays: 0,
-        escalationRate: 0,
-        escalationStartCycle: 1,
+        escalations: [],
         status: MasterLeaseStatus.DRAFT,
       }),
     );
@@ -201,5 +201,20 @@ describe('RenewMasterLeaseService', () => {
       .mockResolvedValueOnce({ id: 'ml2', status: MasterLeaseStatus.ACTIVE });
     const result = await service.execute('org1', 'ml1', dto);
     expect(result).toEqual({ id: 'ml2', status: MasterLeaseStatus.ACTIVE });
+  });
+
+  it('房东直缴（LANDLORD_BILL）：水电单价可缺省，落库 mode 与单价 0', async () => {
+    await service.execute('org1', 'ml1', {
+      endDate: '2026-12-31',
+      rentAmount: 3200,
+      utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
+    });
+    expect(masterLeaseRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
+        waterUnitPrice: 0,
+        powerUnitPrice: 0,
+      }),
+    );
   });
 });

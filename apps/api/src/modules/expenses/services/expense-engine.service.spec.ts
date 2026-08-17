@@ -6,8 +6,10 @@ import { MetersService } from '../../apartments/meters.service';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import {
+  EscalationType,
   MasterLease,
   MasterLeaseStatus,
+  UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
@@ -59,8 +61,7 @@ describe('ExpenseEngineService', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       freeRentDays: 0,
-      escalationRate: 0,
-      escalationStartCycle: 1,
+      escalations: [],
       status: MasterLeaseStatus.ACTIVE,
       ...overrides,
     }) as MasterLease;
@@ -110,21 +111,55 @@ describe('ExpenseEngineService', () => {
   });
 
   describe('nominalRent（递增公式，§5.5）', () => {
-    it('无递增时各期均为基数租金', () => {
+    it('无递增档位时各期均为基数租金', () => {
       const masterLease = buildMasterLease();
       expect(service.nominalRent(masterLease, 1)).toBe(3000);
       expect(service.nominalRent(masterLease, 5)).toBe(3000);
     });
 
-    it('前 escalationStartCycle 期按基数收，之后每期复利递增', () => {
+    it('比例档：到达起始周期当期一次性上调，之后保持', () => {
       const masterLease = buildMasterLease({
-        escalationRate: 0.05,
-        escalationStartCycle: 3,
+        escalations: [
+          { startCycle: 3, type: EscalationType.RATE, value: 0.05 },
+        ],
       });
-      expect(service.nominalRent(masterLease, 1)).toBe(3000);
+      expect(service.nominalRent(masterLease, 2)).toBe(3000);
+      expect(service.nominalRent(masterLease, 3)).toBe(3150);
+      expect(service.nominalRent(masterLease, 5)).toBe(3150);
+    });
+
+    it('多个比例档叠加：多档依次乘法生效', () => {
+      const masterLease = buildMasterLease({
+        escalations: [
+          { startCycle: 3, type: EscalationType.RATE, value: 0.05 },
+          { startCycle: 6, type: EscalationType.RATE, value: 0.05 },
+        ],
+      });
+      expect(service.nominalRent(masterLease, 3)).toBe(3150);
+      expect(service.nominalRent(masterLease, 5)).toBe(3150);
+      expect(service.nominalRent(masterLease, 6)).toBe(3307.5);
+    });
+
+    it('金额档：到达起始周期当期加固定金额', () => {
+      const masterLease = buildMasterLease({
+        escalations: [
+          { startCycle: 4, type: EscalationType.AMOUNT, value: 100 },
+        ],
+      });
       expect(service.nominalRent(masterLease, 3)).toBe(3000);
-      expect(service.nominalRent(masterLease, 4)).toBe(3150);
-      expect(service.nominalRent(masterLease, 5)).toBe(3307.5);
+      expect(service.nominalRent(masterLease, 4)).toBe(3100);
+    });
+
+    it('比例/金额混合：乱序录入也按 startCycle 升序依次应用', () => {
+      const masterLease = buildMasterLease({
+        escalations: [
+          { startCycle: 6, type: EscalationType.AMOUNT, value: 100 },
+          { startCycle: 3, type: EscalationType.RATE, value: 0.05 },
+        ],
+      });
+      // 第 3 期 ×1.05 → 3150；第 6 期 +100 → 3250
+      expect(service.nominalRent(masterLease, 5)).toBe(3150);
+      expect(service.nominalRent(masterLease, 6)).toBe(3250);
     });
   });
 
@@ -161,8 +196,7 @@ describe('ExpenseEngineService', () => {
     it('免租与递增叠加：先算当期名义租金再按天扣免租', () => {
       const masterLease = buildMasterLease({
         freeRentDays: 35,
-        escalationRate: 0.1,
-        escalationStartCycle: 1,
+        escalations: [{ startCycle: 2, type: EscalationType.RATE, value: 0.1 }],
       });
       // 第 2 期名义租金 3300，免租 35 天首期用掉 31 天、结转 4 天到 2 月（28 天）
       expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
@@ -263,6 +297,31 @@ describe('ExpenseEngineService', () => {
       const items = expenseItemsRepo.save.mock.calls[0][0] as Array<
         Partial<ExpenseItem>
       >;
+      expect(items[1]).toEqual(
+        expect.objectContaining({ name: '水费', amount: 0 }),
+      );
+      expect(items[2]).toEqual(
+        expect.objectContaining({ name: '电费', amount: 0 }),
+      );
+    });
+
+    it('房东直缴（LANDLORD_BILL）：不读表，水电条目金额 0 且置 PENDING 占位', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      await service.generateExpenseForBillingDate(
+        buildMasterLease({
+          utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
+        }),
+        utc('2025-02-01'),
+      );
+      expect(metersService.findApartmentMeter).not.toHaveBeenCalled();
+      expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ status: ExpenseStatus.PENDING }),
+      );
+      const items = expenseItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<ExpenseItem>
+      >;
+      expect(items).toHaveLength(3);
       expect(items[1]).toEqual(
         expect.objectContaining({ name: '水费', amount: 0 }),
       );
@@ -391,6 +450,20 @@ describe('ExpenseEngineService', () => {
       const result = await service.retryExpenseBilling('org1', 'e1');
       expect(result.status).toBe(ExpenseStatus.PENDING);
       expect(expenseItemsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('房东直缴（LANDLORD_BILL）合同重试不生效：不查读数、不改条目', async () => {
+      expensesRepo.findOne.mockResolvedValue({
+        ...pendingExpense(),
+        masterLease: buildMasterLease({
+          utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
+        }),
+      });
+      const result = await service.retryExpenseBilling('org1', 'e1');
+      expect(result.status).toBe(ExpenseStatus.PENDING);
+      expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
+      expect(expenseItemsRepo.update).not.toHaveBeenCalled();
+      expect(expensesRepo.update).not.toHaveBeenCalled();
     });
   });
 });

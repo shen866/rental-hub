@@ -7,6 +7,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
+  UtilityBillingMode,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import {
@@ -41,7 +42,7 @@ export class RenewMasterLeaseService {
     }
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
-      // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为 0/1）
+      // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为空）
       const newLease = await manager.getRepository(MasterLease).save(
         manager.getRepository(MasterLease).create({
           organizationId,
@@ -54,11 +55,13 @@ export class RenewMasterLeaseService {
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
           rentAmount: dto.rentAmount,
           depositAmount: dto.depositAmount ?? oldLease.depositAmount,
-          waterUnitPrice: dto.waterUnitPrice,
-          powerUnitPrice: dto.powerUnitPrice,
+          utilityBillingMode:
+            dto.utilityBillingMode ?? UtilityBillingMode.METERED,
+          // 房东直缴时单价可缺省（不参与应付计算），落库置 0
+          waterUnitPrice: dto.waterUnitPrice ?? 0,
+          powerUnitPrice: dto.powerUnitPrice ?? 0,
           freeRentDays: dto.freeRentDays ?? 0,
-          escalationRate: dto.escalationRate ?? 0,
-          escalationStartCycle: dto.escalationStartCycle ?? 1,
+          escalations: dto.escalations ?? [],
           status: MasterLeaseStatus.DRAFT,
         }),
       );

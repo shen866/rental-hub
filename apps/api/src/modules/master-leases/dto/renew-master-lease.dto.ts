@@ -1,4 +1,5 @@
 import {
+  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
@@ -6,11 +7,21 @@ import {
   IsOptional,
   IsPositive,
   Min,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { RentCycle } from '../../leases/entities/lease.entity';
+import { UtilityBillingMode } from '../entities/master-lease.entity';
+import { EscalationStepDto } from './escalation-step.dto';
+
+/** 抄表结算（缺省）时水电单价必填 */
+const isMeteredBilling = (dto: RenewMasterLeaseDto) =>
+  (dto.utilityBillingMode ?? UtilityBillingMode.METERED) ===
+  UtilityBillingMode.METERED;
 
 /**
- * 续租请求：新合同参数独立录入（递增/免租不自动续接，缺省重置为 0/1）；
+ * 续租请求：新合同参数独立录入（递增/免租不自动续接，缺省重置为空）；
  * startDate 固定为旧合同 endDate + 1 天，无空窗。
  */
 export class RenewMasterLeaseDto {
@@ -32,26 +43,38 @@ export class RenewMasterLeaseDto {
   @Min(0)
   depositAmount?: number;
 
-  @IsNumber()
-  @IsPositive()
-  waterUnitPrice: number;
+  /** 新合同水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴 */
+  @IsOptional()
+  @IsEnum(UtilityBillingMode)
+  utilityBillingMode?: UtilityBillingMode;
 
+  /** METERED 必填，LANDLORD_BILL 选填但须为正数 */
+  @ValidateIf(
+    (o: RenewMasterLeaseDto) =>
+      isMeteredBilling(o) || o.waterUnitPrice !== undefined,
+  )
   @IsNumber()
   @IsPositive()
-  powerUnitPrice: number;
+  waterUnitPrice?: number;
+
+  /** METERED 必填，LANDLORD_BILL 选填但须为正数 */
+  @ValidateIf(
+    (o: RenewMasterLeaseDto) =>
+      isMeteredBilling(o) || o.powerUnitPrice !== undefined,
+  )
+  @IsNumber()
+  @IsPositive()
+  powerUnitPrice?: number;
 
   @IsOptional()
   @IsInt()
   @Min(0)
   freeRentDays?: number;
 
+  /** 递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用） */
   @IsOptional()
-  @IsNumber()
-  @Min(0)
-  escalationRate?: number;
-
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  escalationStartCycle?: number;
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => EscalationStepDto)
+  escalations?: EscalationStepDto[];
 }

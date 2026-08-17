@@ -72,8 +72,11 @@ export default function MasterMeterReadingPage() {
   );
   const activeMasterLeases = useMemo(
     () =>
+      // 房东直缴无需抄表，不出现在待抄表列表
       masterLeases.filter(
-        (ml) => ml.status === 'ACTIVE' || ml.status === 'EXPIRED',
+        (ml) =>
+          (ml.status === 'ACTIVE' || ml.status === 'EXPIRED') &&
+          ml.utilityBillingMode !== 'LANDLORD_BILL',
       ),
     [masterLeases],
   );
