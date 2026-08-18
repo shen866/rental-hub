@@ -43,22 +43,29 @@ describe('RolesService', () => {
   });
 
   describe('ensureSystemRoles', () => {
-    it('预置 owner/manager/readonly 三个系统角色', async () => {
+    it('缺失的预置角色会被插入', async () => {
+      rolesRepository.findOneBy.mockResolvedValue(null);
       await service.ensureSystemRoles();
-      expect(rolesRepository.upsert).toHaveBeenCalledTimes(3);
-      const codes = rolesRepository.upsert.mock.calls.map(
+      expect(rolesRepository.save).toHaveBeenCalledTimes(3);
+      const codes = rolesRepository.save.mock.calls.map(
         ([role]) => (role as Role).code,
       );
       expect(codes).toEqual(['owner', 'manager', 'readonly']);
-      const owner = rolesRepository.upsert.mock.calls[0][0] as Role;
+      const owner = rolesRepository.save.mock.calls[0][0] as Role;
       expect(owner.permissions).toEqual(['*']);
       expect(owner.system).toBe(true);
-      const manager = rolesRepository.upsert.mock.calls[1][0] as Role;
+      const manager = rolesRepository.save.mock.calls[1][0] as Role;
       expect(manager.permissions).toContain(PERMISSIONS.APARTMENT_MANAGE);
       expect(manager.permissions).not.toContain(PERMISSIONS.ORG_MANAGE);
-      const readonly = rolesRepository.upsert.mock.calls[2][0] as Role;
+      const readonly = rolesRepository.save.mock.calls[2][0] as Role;
       expect(readonly.permissions).toContain(PERMISSIONS.APARTMENT_VIEW);
       expect(readonly.permissions).not.toContain(PERMISSIONS.APARTMENT_MANAGE);
+    });
+
+    it('已存在的预置角色不会被覆盖（保留平台修改）', async () => {
+      rolesRepository.findOneBy.mockResolvedValue({ id: 'r1', code: 'owner' });
+      await service.ensureSystemRoles();
+      expect(rolesRepository.save).not.toHaveBeenCalled();
     });
   });
 

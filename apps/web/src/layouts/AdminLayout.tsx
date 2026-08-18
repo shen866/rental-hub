@@ -20,6 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   App,
   Avatar,
+  Button,
   Dropdown,
   Form,
   Input,
@@ -36,6 +37,7 @@ import {
   useOrganizationsControllerListMyOrganizations,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
+import { isSystemUser } from '../auth/systemPermissions';
 import { useErrorMessage } from '../lib/http';
 
 const { Header, Sider, Content } = Layout;
@@ -241,6 +243,9 @@ export default function AdminLayout() {
           }}
         >
           <Space size="large">
+            {isSystemUser(user?.systemRole) && (
+              <Button onClick={() => void navigate('/admin')}>运营后台</Button>
+            )}
             <Select
               style={{ minWidth: 200 }}
               placeholder="选择组织"

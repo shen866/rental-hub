@@ -7,6 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import type { CurrentUser } from '../auth/AuthContext';
+import { isSystemUser } from '../auth/systemPermissions';
 import { getErrorMessage } from '../lib/http';
 
 interface LoginForm {
@@ -30,7 +31,12 @@ export default function LoginPage() {
 
   const onAuthed = (payload: AuthPayload) => {
     signIn(payload.accessToken, payload.user);
-    void navigate('/select-org', { replace: true });
+    void navigate(
+      isSystemUser(payload.user.systemRole) ? '/admin' : '/select-org',
+      {
+        replace: true,
+      },
+    );
   };
 
   const login = useAuthControllerLogin({

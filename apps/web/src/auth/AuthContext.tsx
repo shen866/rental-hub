@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { isSystemUser } from './systemPermissions';
 
 const TOKEN_KEY = 'token';
 const ORG_ID_KEY = 'orgId';
@@ -107,15 +108,28 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-/** 路由守卫：未登录跳 /login，已登录未选组织跳 /select-org */
+/** 路由守卫：未登录跳 /login，已登录未选组织跳 /select-org（系统用户除外，可直接进 /admin） */
 export function RequireAuth() {
-  const { token, org } = useAuth();
+  const { token, user, org } = useAuth();
   const location = useLocation();
   if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (!org) {
+  if (!org && !isSystemUser(user?.systemRole)) {
     return <Navigate to="/select-org" replace />;
+  }
+  return <Outlet />;
+}
+
+/** 路由守卫：平台运营后台，仅 ADMIN / OPERATOR 可进 */
+export function RequireSystemRole() {
+  const { token, user } = useAuth();
+  const location = useLocation();
+  if (!token) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  if (!isSystemUser(user?.systemRole)) {
+    return <Navigate to="/" replace />;
   }
   return <Outlet />;
 }
