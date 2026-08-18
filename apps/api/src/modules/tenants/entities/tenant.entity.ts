@@ -3,20 +3,15 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 /** 租客：组织维度管理的租户档案 */
 @Entity('tenants')
-@Index(['organizationId', 'phone'])
 export class Tenant {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   name: string;

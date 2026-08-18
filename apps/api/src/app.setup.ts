@@ -20,13 +20,13 @@ export function applyAppConfig(app: INestApplication): void {
  */
 export function buildSwaggerDocument(app: INestApplication) {
   const config = new DocumentBuilder()
-    .setTitle('rental-hub-api 公寓租赁管理 API')
+    .setTitle('rental-hub-api 公寓租赁管理 API（独立部署）')
     .setDescription(
-      '公寓租赁管理系统 REST 接口文档（组织、公寓、房间、租客、租约、账单、抄表、收款）。' +
-        '业务接口需携带 Bearer JWT 与 x-organization-id 请求头；' +
+      '公寓租赁管理系统 REST 接口文档（公寓、房间、租客、租约、账单、抄表、收款、AI 助手）。' +
+        '业务接口需携带 Bearer JWT 请求头；权限由当前用户的系统角色控制。' +
         '成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。',
     )
-    .setVersion('1.0')
+    .setVersion('2.0（独立部署）')
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);

@@ -20,9 +20,8 @@ export class ActivateMasterLeaseService {
     private readonly signMasterLeaseService: SignMasterLeaseService,
   ) {}
 
-  async execute(organizationId: string, id: string): Promise<MasterLease> {
+  async execute(id: string): Promise<MasterLease> {
     const { masterLease } = await this.masterLeasesService.assertActivatable(
-      organizationId,
       id,
     );
 
@@ -38,6 +37,6 @@ export class ActivateMasterLeaseService {
       );
     });
 
-    return this.masterLeasesService.getById(organizationId, id);
+    return this.masterLeasesService.getById(id);
   }
 }

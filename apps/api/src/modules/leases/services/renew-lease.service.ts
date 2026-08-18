@@ -17,12 +17,6 @@ import { depositAvailable, DepositService } from './deposit.service';
 
 dayjs.extend(utc);
 
-/**
- * 续租编排（lease.renew，§5.2 续租公约）：
- * 同一事务内：新建衔接租约（startDate = 旧 endDate + 1 天）→ 旧租约置 RENEWED（退出排他）
- * → 新租约直接生效（接过房间，房间不回 VACANT）→ 押金结转（旧 DEDUCT 转出 + 新 CHARGE 转入，无现金流）。
- * 递增/免租不自动续接：新合同参数由经办人录入，缺省预填旧租约对应值。
- */
 @Injectable()
 export class RenewLeaseService {
   constructor(
@@ -31,13 +25,12 @@ export class RenewLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     leaseId: string,
     dto: RenewLeaseDto,
     operatorId: string,
   ) {
     const oldLease = await this.dataSource.getRepository(Lease).findOne({
-      where: { id: leaseId, organizationId },
+      where: { id: leaseId },
     });
     if (!oldLease) throw new NotFoundException('租约不存在');
     if (
@@ -60,12 +53,10 @@ export class RenewLeaseService {
     return this.dataSource.transaction(async (manager) => {
       const leaseRepo = manager.getRepository(Lease);
 
-      // 先把旧租约置 RENEWED（退出排他），再插入新 ACTIVE 租约——否则同一房间两行生效违反部分唯一索引
       await leaseRepo.update(leaseId, { status: LeaseStatus.RENEWED });
 
       const newLease = await leaseRepo.save(
         leaseRepo.create({
-          organizationId,
           roomId: oldLease.roomId,
           tenantId: oldLease.tenantId,
           startDate,
@@ -80,7 +71,6 @@ export class RenewLeaseService {
         }),
       );
 
-      // 押金结转：旧 DEDUCT 转出 + 新 CHARGE 转入（无现金流，互标对方 id）
       const oldDeposits = await this.depositService.findByLeaseId(
         leaseId,
         manager,
@@ -110,7 +100,6 @@ export class RenewLeaseService {
         const target = Math.max(item.amount, requested ?? item.amount);
         const newDeposit = await this.depositService.create(
           {
-            organizationId,
             leaseId: newLease.id,
             billId: null,
             type: item.type,
@@ -128,12 +117,10 @@ export class RenewLeaseService {
           },
           manager,
         );
-        // 目标金额高于结转额：差额生成押金账单供继续收取（PARTIAL 押金可通过该账单补足）
         const delta = subMoney(target, item.amount);
         if (delta > 0) {
           const bill = await manager.getRepository(Bill).save(
             manager.getRepository(Bill).create({
-              organizationId,
               leaseId: newLease.id,
               billingDate: startDate,
               dueDate: startDate,
@@ -162,7 +149,6 @@ export class RenewLeaseService {
         }
       }
 
-      // 旧租约已在事务开头置 RENEWED（退出排他，不触发清算）
       return { leaseId: newLease.id, carried };
     });
   }

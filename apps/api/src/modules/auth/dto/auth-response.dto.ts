@@ -1,5 +1,3 @@
-import { SystemRole } from '../../users/entities/user.entity';
-
 /** 脱敏后的登录用户信息（不含密码散列） */
 export class AuthUserDto {
   id: string;
@@ -9,8 +7,18 @@ export class AuthUserDto {
 
   username: string;
 
-  /** 系统级角色：普通用户 / 系统管理员 */
-  systemRole: SystemRole;
+  /** 关联角色 ID（独立部署模式下角色为系统全局配置） */
+  roleId?: string | null;
+
+  /** 关联角色（包含 name 与 permissions） */
+  role?: {
+    id: string;
+    code: string;
+    name: string;
+    description?: string | null;
+    permissions: string[];
+    system: boolean;
+  } | null;
 
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   passwordChangedAt?: Date | null;
@@ -37,6 +45,14 @@ export class ProfileResponseDto {
 
   username: string;
 
-  /** 系统级角色：普通用户 / 系统管理员 */
-  systemRole: SystemRole;
+  /** 关联角色 ID */
+  roleId?: string | null;
+
+  /** 关联角色信息 */
+  role?: {
+    id: string;
+    code: string;
+    name: string;
+    permissions: string[];
+  } | null;
 }

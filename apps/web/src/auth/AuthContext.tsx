@@ -7,35 +7,27 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { isSystemUser } from './systemPermissions';
+import { Spin } from 'antd';
 
 const TOKEN_KEY = 'token';
-const ORG_ID_KEY = 'orgId';
-const ORG_NAME_KEY = 'orgName';
 const USER_KEY = 'user';
 
 export interface CurrentUser {
   id: string;
   phone: string;
   username: string;
-  systemRole?: string;
-}
-
-export interface CurrentOrg {
-  id: string;
-  name: string;
+  roleId?: string | null;
+  role?: { id: string; name: string; permissions: string[] } | null;
 }
 
 interface AuthContextValue {
   token: string | null;
   user: CurrentUser | null;
-  org: CurrentOrg | null;
-  /** 登录/注册成功后调用：写入 token 与用户信息 */
+  grantedPermissions: string[];
   signIn: (token: string, user: CurrentUser) => void;
   signOut: () => void;
-  /** 选择/切换组织：写入 localStorage，api-client mutator 会自动携带 */
-  selectOrg: (org: CurrentOrg) => void;
   setUser: (user: CurrentUser) => void;
+  hasPermission: (p: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -49,20 +41,22 @@ function readUser(): CurrentUser | null {
   }
 }
 
-function readOrg(): CurrentOrg | null {
-  const id = localStorage.getItem(ORG_ID_KEY);
-  if (!id) {
-    return null;
-  }
-  return { id, name: localStorage.getItem(ORG_NAME_KEY) ?? '' };
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY),
   );
   const [user, setUserState] = useState<CurrentUser | null>(readUser);
-  const [org, setOrg] = useState<CurrentOrg | null>(readOrg);
+
+  const grantedPermissions = useMemo(
+    () => user?.role?.permissions ?? [],
+    [user],
+  );
+
+  const hasPermission = useCallback(
+    (p: string) =>
+      grantedPermissions.includes('*') || grantedPermissions.includes(p),
+    [grantedPermissions],
+  );
 
   const signIn = useCallback((nextToken: string, nextUser: CurrentUser) => {
     localStorage.setItem(TOKEN_KEY, nextToken);
@@ -73,18 +67,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(ORG_ID_KEY);
-    localStorage.removeItem(ORG_NAME_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUserState(null);
-    setOrg(null);
-  }, []);
-
-  const selectOrg = useCallback((nextOrg: CurrentOrg) => {
-    localStorage.setItem(ORG_ID_KEY, nextOrg.id);
-    localStorage.setItem(ORG_NAME_KEY, nextOrg.name);
-    setOrg(nextOrg);
   }, []);
 
   const setUser = useCallback((nextUser: CurrentUser) => {
@@ -93,8 +78,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ token, user, org, signIn, signOut, selectOrg, setUser }),
-    [token, user, org, signIn, signOut, selectOrg, setUser],
+    () => ({
+      token,
+      user,
+      grantedPermissions,
+      hasPermission,
+      signIn,
+      signOut,
+      setUser,
+    }),
+    [
+      token,
+      user,
+      grantedPermissions,
+      hasPermission,
+      signIn,
+      signOut,
+      setUser,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -108,28 +109,18 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-/** 路由守卫：未登录跳 /login，已登录未选组织跳 /select-org（系统用户除外，可直接进 /admin） */
 export function RequireAuth() {
-  const { token, user, org } = useAuth();
-  const location = useLocation();
-  if (!token) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-  if (!org && !isSystemUser(user?.systemRole)) {
-    return <Navigate to="/select-org" replace />;
-  }
-  return <Outlet />;
-}
-
-/** 路由守卫：平台运营后台，仅 ADMIN / OPERATOR 可进 */
-export function RequireSystemRole() {
   const { token, user } = useAuth();
   const location = useLocation();
   if (!token) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (!isSystemUser(user?.systemRole)) {
-    return <Navigate to="/" replace />;
+  if (!user) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: 80 }}>
+        <Spin size="large" />
+      </div>
+    );
   }
   return <Outlet />;
 }

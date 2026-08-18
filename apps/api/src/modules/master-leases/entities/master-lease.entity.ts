@@ -55,7 +55,6 @@ export class MasterLeaseEscalation {
 
 /** 拿房合同：二房东从房东处整租公寓的一段契约 */
 @Entity('master_leases')
-@Index(['organizationId', 'status'])
 // 公寓排他：同一公寓同一时间最多一份生效拿房合同
 @Index(['apartmentId'], {
   unique: true,
@@ -64,9 +63,6 @@ export class MasterLeaseEscalation {
 export class MasterLease {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   /** 整租的公寓 */
   @Column()

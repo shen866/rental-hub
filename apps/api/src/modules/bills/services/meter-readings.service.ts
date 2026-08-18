@@ -54,10 +54,9 @@ export class MeterReadingsService {
   }
 
   /** 按条件查询抄表记录 */
-  list(orgId: string, filters: MeterReadingFilters) {
+  list(filters: MeterReadingFilters) {
     return this.meterReadings().find({
       where: {
-        organizationId: orgId,
         ...(filters.roomId || filters.apartmentId || filters.meterType
           ? {
               meter: {
@@ -84,35 +83,30 @@ export class MeterReadingsService {
   }
 
   /** 录入读数（水电两条），并自动重试完成该房间的待抄表账单 */
-  async record(orgId: string, input: RecordMeterReadingInput) {
+  async record(input: RecordMeterReadingInput) {
     const room = await this.rooms().findOne({
       where: { id: input.roomId },
       relations: { apartment: true },
     });
-    if (!room || room.apartment.organizationId !== orgId)
-      throw new NotFoundException('房间不存在');
+    if (!room) throw new NotFoundException('房间不存在');
 
     const readingDate = dayjs.utc(input.readingDate).startOf('day').toDate();
     // 读数归属抄表日期内生效的租约（可能为空，如入住前初始读数）
     const lease = await this.leaseQueries.findByRoomOnDate(
-      orgId,
       room.id,
       readingDate,
     );
 
     const waterMeter = await this.metersService.findOrCreateRoomMeter(
-      orgId,
       room.id,
       MeterType.WATER,
     );
     const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      orgId,
       room.id,
       MeterType.POWER,
     );
 
     const baseReading = {
-      organizationId: orgId,
       leaseId: lease?.id ?? null,
       readingDate,
       note: input.note ?? null,
@@ -142,7 +136,7 @@ export class MeterReadingsService {
     });
     const retried = await Promise.all(
       pendingBills.map((bill) =>
-        this.billingEngine.retryBillBilling(orgId, bill.id).catch(() => null),
+        this.billingEngine.retryBillBilling(bill.id).catch(() => null),
       ),
     );
 
@@ -159,8 +153,8 @@ export class MeterReadingsService {
   }
 
   /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数） */
-  async listRooms(orgId: string) {
-    const leases = await this.leaseQueries.findActive(orgId, {
+  async listRooms() {
+    const leases = await this.leaseQueries.findActive({
       room: { apartment: true },
     });
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
@@ -168,7 +162,7 @@ export class MeterReadingsService {
 
     // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
     const readings = await this.meterReadings().find({
-      where: { organizationId: orgId, meter: { roomId: In(roomIds) } },
+      where: { meter: { roomId: In(roomIds) } },
       relations: { meter: true },
       order: { readingDate: 'DESC' },
     });

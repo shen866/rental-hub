@@ -61,22 +61,17 @@ export class TerminateMasterLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     id: string,
     dto: TerminateMasterLeaseDto,
     operatorId: string,
   ): Promise<TerminateMasterLeaseResult> {
-    const masterLease = await this.masterLeasesService.getById(
-      organizationId,
-      id,
-    );
+    const masterLease = await this.masterLeasesService.getById(id);
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以退房');
     }
 
     // 前置：公寓下不得存在生效租约，否则 blocked（人工选择等待或转 forceTerminate）
     const blockingLeases = await this.leaseQueries.findEffectiveByApartment(
-      organizationId,
       masterLease.apartmentId,
     );
     if (blockingLeases.length > 0) {
@@ -101,7 +96,6 @@ export class TerminateMasterLeaseService {
         // 1. 创建验收单 PENDING → 录入验收与损坏扣款 → INSPECTED
         const checkout = await manager.getRepository(Checkout).save(
           manager.getRepository(Checkout).create({
-            organizationId,
             masterLeaseId: id,
             status: CheckoutStatus.PENDING,
           }),
@@ -120,7 +114,6 @@ export class TerminateMasterLeaseService {
         );
         if (dto.paymentAmount) {
           await this.expensePayments.recordMasterLeasePayment(
-            organizationId,
             id,
             operatorId,
             { amount: dto.paymentAmount, method: dto.paymentMethod! },
@@ -128,12 +121,10 @@ export class TerminateMasterLeaseService {
           );
         }
         const outstanding = await this.sumOutstanding(
-          organizationId,
           id,
           manager,
         );
         const utilityOutstanding = await this.sumUtilityOutstanding(
-          organizationId,
           id,
           manager,
         );
@@ -150,7 +141,6 @@ export class TerminateMasterLeaseService {
           depositApplied = Math.min(dto.damageDeduction ?? 0, available);
           depositReturned = subMoney(available, depositApplied);
           await this.settleDeposit.execute(
-            organizationId,
             id,
             {
               deductAmount: depositApplied,
@@ -166,7 +156,6 @@ export class TerminateMasterLeaseService {
         // 4. 清算单（只读快照）→ SETTLED
         const settlement = await manager.getRepository(Settlement).save(
           manager.getRepository(Settlement).create({
-            organizationId,
             checkoutId: checkout.id,
             masterLeaseId: id,
             unpaidAmount: outstanding,
@@ -207,7 +196,7 @@ export class TerminateMasterLeaseService {
     );
 
     const [result, checkout, settlement] = await Promise.all([
-      this.masterLeasesService.getById(organizationId, id),
+      this.masterLeasesService.getById(id),
       this.dataSource.getRepository(Checkout).findOne({
         where: { id: checkoutId },
       }),
@@ -224,13 +213,11 @@ export class TerminateMasterLeaseService {
 
   /** 未结应付差额合计（结不清的部分由二房东补付） */
   private async sumOutstanding(
-    organizationId: string,
     masterLeaseId: string,
     manager: EntityManager,
   ): Promise<number> {
     const expenses = await manager.getRepository(Expense).find({
       where: {
-        organizationId,
         masterLeaseId,
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
       },
@@ -247,13 +234,11 @@ export class TerminateMasterLeaseService {
 
   /** 未结应付中总表水电部分（清算快照口径） */
   private async sumUtilityOutstanding(
-    organizationId: string,
     masterLeaseId: string,
     manager: EntityManager,
   ): Promise<number> {
     const expenses = await manager.getRepository(Expense).find({
       where: {
-        organizationId,
         masterLeaseId,
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
       },

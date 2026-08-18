@@ -1,13 +1,12 @@
 import { LockOutlined, MobileOutlined, UserOutlined } from '@ant-design/icons';
 import { App, Button, Card, Form, Input, Tabs } from 'antd';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   useAuthControllerLogin,
   useAuthControllerRegister,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import type { CurrentUser } from '../auth/AuthContext';
-import { isSystemUser } from '../auth/systemPermissions';
 import { getErrorMessage } from '../lib/http';
 
 interface LoginForm {
@@ -27,16 +26,13 @@ interface AuthPayload {
 export default function LoginPage() {
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { message } = App.useApp();
+  const from = (location.state as { from?: string } | null)?.from ?? '/';
 
   const onAuthed = (payload: AuthPayload) => {
     signIn(payload.accessToken, payload.user);
-    void navigate(
-      isSystemUser(payload.user.systemRole) ? '/admin' : '/select-org',
-      {
-        replace: true,
-      },
-    );
+    void navigate(from, { replace: true });
   };
 
   const login = useAuthControllerLogin({

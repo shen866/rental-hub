@@ -3,20 +3,15 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 /** Agent：组织下配置的一个 AI 助手定义 */
 @Entity('agents')
-@Index(['organizationId'])
 export class Agent {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   name: string;

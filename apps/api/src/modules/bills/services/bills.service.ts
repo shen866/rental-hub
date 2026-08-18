@@ -24,18 +24,18 @@ export class BillsService {
   }
 
   /** 账单列表（可按状态过滤，含租约房间、条目、收款） */
-  list(orgId: string, status?: BillStatus) {
+  list(status?: BillStatus) {
     return this.bills().find({
-      where: { organizationId: orgId, ...(status ? { status } : {}) },
+      where: { ...(status ? { status } : {}) },
       relations: { lease: { room: true }, items: true, payments: true },
       order: { dueDate: 'ASC' },
     });
   }
 
   /** 账单详情 */
-  async getById(orgId: string, id: string) {
+  async getById(id: string) {
     const bill = await this.bills().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
       relations: { lease: { room: true }, items: true, payments: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
@@ -43,9 +43,9 @@ export class BillsService {
   }
 
   /** 作废账单：条目清零、状态置 VOID，联动删除未支付的押金记录 */
-  async void(orgId: string, id: string) {
+  async void(id: string) {
     const bill = await this.bills().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
     });
     if (!bill) throw new NotFoundException('账单不存在');
 
@@ -80,9 +80,9 @@ export class BillsService {
   }
 
   /** 核销账单：确认收不回的尾账转 WRITTEN_OFF（保留应收事实与追缴历史，仅不再计入未收） */
-  async writeOff(orgId: string, id: string, note: string) {
+  async writeOff(id: string, note: string) {
     const bill = await this.bills().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
     });
     if (!bill) throw new NotFoundException('账单不存在');
     if (
@@ -102,9 +102,9 @@ export class BillsService {
   }
 
   /** 删除账单及其收款记录：仅允许零额的已结清/已作废账单 */
-  async remove(orgId: string, id: string) {
+  async remove(id: string) {
     const bill = await this.bills().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
     });
     if (!bill) throw new NotFoundException('账单不存在');
 

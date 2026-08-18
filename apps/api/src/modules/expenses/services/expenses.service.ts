@@ -25,12 +25,10 @@ export class ExpensesService {
 
   /** 应付列表（可按状态/合同过滤，含条目、付款） */
   list(
-    orgId: string,
     filters?: { status?: ExpenseStatus; masterLeaseId?: string },
   ) {
     return this.expenses().find({
       where: {
-        organizationId: orgId,
         ...(filters?.status ? { status: filters.status } : {}),
         ...(filters?.masterLeaseId
           ? { masterLeaseId: filters.masterLeaseId }
@@ -42,9 +40,9 @@ export class ExpensesService {
   }
 
   /** 应付详情 */
-  async getById(orgId: string, id: string) {
+  async getById(id: string) {
     const expense = await this.expenses().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
       relations: { masterLease: true, items: true, disbursements: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
@@ -53,12 +51,11 @@ export class ExpensesService {
 
   /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */
   async recordUtilityBill(
-    orgId: string,
     id: string,
     dto: RecordUtilityBillDto,
   ) {
     const expense = await this.expenses().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
       relations: { items: true, masterLease: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
@@ -108,9 +105,9 @@ export class ExpensesService {
   }
 
   /** 作废应付：条目清零、状态置 VOID */
-  async void(orgId: string, id: string) {
+  async void(id: string) {
     const expense = await this.expenses().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
 
@@ -144,9 +141,9 @@ export class ExpensesService {
   }
 
   /** 删除应付及其付款记录：仅允许零额的已结清/已作废应付 */
-  async remove(orgId: string, id: string) {
+  async remove(id: string) {
     const expense = await this.expenses().findOne({
-      where: { id, organizationId: orgId },
+      where: { id },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
 

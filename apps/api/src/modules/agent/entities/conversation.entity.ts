@@ -9,14 +9,10 @@ import {
 
 /** 会话：一次与某个 Agent 的连续对话 */
 @Entity('conversations')
-@Index(['organizationId'])
 @Index(['agentId'])
 export class Conversation {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   agentId: string;

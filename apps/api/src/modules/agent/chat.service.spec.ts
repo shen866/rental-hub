@@ -6,6 +6,7 @@ import { ChatService } from './chat.service';
 import { Conversation } from './entities/conversation.entity';
 import { Message, MessageRole } from './entities/message.entity';
 import { ProvidersService } from './providers.service';
+import { RentalToolsService } from './tools/rental-tools.service';
 
 const invokeMock = jest.fn();
 jest.mock('@langchain/langgraph/prebuilt', () => ({
@@ -70,6 +71,10 @@ describe('ChatService', () => {
         { provide: getRepositoryToken(Message), useValue: messagesRepository },
         { provide: AgentsService, useValue: agentsService },
         { provide: ProvidersService, useValue: providersService },
+        {
+          provide: RentalToolsService,
+          useValue: { buildTools: jest.fn().mockReturnValue([]) },
+        },
       ],
     }).compile();
     service = module.get(ChatService);

@@ -47,7 +47,6 @@ export class SettleLandlordDepositService {
   ) {}
 
   async execute(
-    organizationId: string,
     masterLeaseId: string,
     input: SettleLandlordDepositInput,
     manager?: EntityManager,
@@ -56,7 +55,7 @@ export class SettleLandlordDepositService {
     deductTransaction: LandlordDepositTransaction | null;
     recoverTransaction: LandlordDepositTransaction | null;
   }> {
-    await this.masterLeasesService.getById(organizationId, masterLeaseId);
+    await this.masterLeasesService.getById(masterLeaseId);
     const deposit = await this.landlordDepositService.findByMasterLease(
       masterLeaseId,
       manager,

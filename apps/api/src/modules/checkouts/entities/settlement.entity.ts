@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -22,13 +21,9 @@ export enum SettlementStatus {
  * 不回写、不参与后续汇总，资金事实以流水为准。
  */
 @Entity('settlements')
-@Index(['organizationId'])
 export class Settlement {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   checkoutId: string;

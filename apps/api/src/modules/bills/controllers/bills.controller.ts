@@ -17,12 +17,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
-import { OrgId } from '../../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { BillingEngineService } from '../services/billing-engine.service';
 import { BillsService } from '../services/bills.service';
@@ -38,7 +36,6 @@ import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
 @ApiTags('Bills')
-@ApiOrganizationId()
 @Controller('bills')
 export class BillsController {
   constructor(
@@ -50,16 +47,16 @@ export class BillsController {
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '账单列表（可按状态筛选）' })
-  list(@OrgId() orgId: string, @Query() query: ListBillsQueryDto) {
-    return this.billsService.list(orgId, query.status);
+  list(@Query() query: ListBillsQueryDto) {
+    return this.billsService.list(query.status);
   }
 
   @Post('generate')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '按租约生成到期账单' })
   @ApiCreatedResponse({ type: GenerateBillsResultDto })
-  generate(@OrgId() orgId: string, @Body() dto: GenerateBillsDto) {
-    return this.billingEngine.generateBills(orgId, {
+  generate(@Body() dto: GenerateBillsDto) {
+    return this.billingEngine.generateBills({
       leaseId: dto.leaseId,
       today: dto.today ? new Date(dto.today) : undefined,
     });
@@ -69,8 +66,8 @@ export class BillsController {
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '账单详情' })
   @ApiNotFoundResponse({ description: '账单不存在' })
-  getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.billsService.getById(orgId, id);
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billsService.getById(id);
   }
 
   @Post(':id/void')
@@ -79,8 +76,8 @@ export class BillsController {
   @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.billsService.void(orgId, id);
+  void(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billsService.void(id);
   }
 
   @Post(':id/write-off')
@@ -90,11 +87,10 @@ export class BillsController {
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许核销' })
   writeOff(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: WriteOffBillDto,
   ) {
-    return this.billsService.writeOff(orgId, id, dto.note);
+    return this.billsService.writeOff(id, dto.note);
   }
 
   @Delete(':id')
@@ -103,8 +99,8 @@ export class BillsController {
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    await this.billsService.remove(orgId, id);
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.billsService.remove(id);
     return { success: true };
   }
 
@@ -114,11 +110,10 @@ export class BillsController {
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '账单缺少水电项目或读数不合法' })
   applyUtilityReading(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UtilityReadingDto,
   ) {
-    return this.billingEngine.applyUtilityReadingToBill(orgId, id, dto);
+    return this.billingEngine.applyUtilityReadingToBill(id, dto);
   }
 
   @Post(':id/retry-billing')
@@ -129,10 +124,9 @@ export class BillsController {
     description: '仅包含水电项目的账单需要重新出账',
   })
   async retryBilling(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    const bill = await this.billsService.getById(orgId, id);
+    const bill = await this.billsService.getById(id);
     const hasUtilityItems =
       bill.items.some(
         (item) =>
@@ -144,7 +138,7 @@ export class BillsController {
       );
     if (!hasUtilityItems)
       throw new BadRequestException('仅包含水电项目的账单需要重新出账');
-    return this.billingEngine.retryBillBilling(orgId, id);
+    return this.billingEngine.retryBillBilling(id);
   }
 
   @Post(':id/payments')
@@ -155,11 +149,10 @@ export class BillsController {
     description: '账单已结清/作废、水电数据待补齐或金额不合法',
   })
   recordPayment(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: RecordPaymentDto,
   ) {
-    return this.paymentsService.recordBillPayment(orgId, id, user.id, dto);
+    return this.paymentsService.recordBillPayment(id, user.id, dto);
   }
 }

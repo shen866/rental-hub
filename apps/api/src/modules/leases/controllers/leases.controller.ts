@@ -16,11 +16,9 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
-import { OrgId } from '../../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import {
@@ -42,9 +40,7 @@ import { SettleDepositService } from '../services/settle-deposit.service';
 import { SignLeaseService } from '../services/sign-lease.service';
 import { TerminateLeaseService } from '../services/terminate-lease.service';
 
-/** 租约管理接口 */
 @ApiTags('Leases')
-@ApiOrganizationId()
 @Controller('leases')
 export class LeasesController {
   constructor(
@@ -60,8 +56,8 @@ export class LeasesController {
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOperation({ summary: '租约列表（可按状态/关键字筛选）' })
   @ApiOkResponse({ type: [LeaseListItemResponseDto] })
-  list(@OrgId() orgId: string, @Query() query: ListLeasesQueryDto) {
-    return this.leasesService.list(orgId, query);
+  list(@Query() query: ListLeasesQueryDto) {
+    return this.leasesService.list(query);
   }
 
   @Post()
@@ -70,8 +66,8 @@ export class LeasesController {
   @ApiCreatedResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '房间或租客不存在' })
   @ApiBadRequestResponse({ description: '仅空置房间可以签约' })
-  create(@OrgId() orgId: string, @Body() dto: CreateLeaseDto) {
-    return this.signLeaseService.execute(orgId, dto);
+  create(@Body() dto: CreateLeaseDto) {
+    return this.signLeaseService.execute(dto);
   }
 
   @Get(':id')
@@ -79,8 +75,8 @@ export class LeasesController {
   @ApiOperation({ summary: '租约详情' })
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.leasesService.getById(orgId, id);
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.leasesService.getById(id);
   }
 
   @Patch(':id')
@@ -90,11 +86,10 @@ export class LeasesController {
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '仅生效租约可以变更' })
   update(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLeaseDto,
   ) {
-    return this.leasesService.update(orgId, id, dto);
+    return this.leasesService.update(id, dto);
   }
 
   @Post(':id/activate')
@@ -105,8 +100,8 @@ export class LeasesController {
   @ApiBadRequestResponse({
     description: '仅草稿状态的租约可以激活，或房间非空置',
   })
-  activate(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.activateLeaseService.execute(orgId, id);
+  activate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.activateLeaseService.execute(id);
   }
 
   @Post(':id/renew')
@@ -116,12 +111,11 @@ export class LeasesController {
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '仅生效租约可以续租' })
   renew(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: RenewLeaseDto,
   ) {
-    return this.renewLeaseService.execute(orgId, id, dto, user.id);
+    return this.renewLeaseService.execute(id, dto, user.id);
   }
 
   @Post(':id/terminate')
@@ -133,12 +127,11 @@ export class LeasesController {
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '仅生效租约可以退租' })
   terminate(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: TerminateLeaseDto,
   ) {
-    return this.terminateLeaseService.execute(orgId, id, dto, user.id);
+    return this.terminateLeaseService.execute(id, dto, user.id);
   }
 
   @Post(':id/deposit/settle')
@@ -148,12 +141,11 @@ export class LeasesController {
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '押金或账单状态不合法' })
   settleDeposit(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: SettleDepositDto,
   ) {
-    return this.settleDepositService.execute(orgId, id, {
+    return this.settleDepositService.execute(id, {
       operatorId: user.id,
       refundMethod: dto.refundMethod,
       note: dto.note,

@@ -22,33 +22,28 @@ export class ApartmentsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  /** 按组织列出公寓（含房间） */
-  async list(organizationId: string): Promise<Apartment[]> {
+  /** 列出公寓（含房间） */
+  async list(): Promise<Apartment[]> {
     return this.apartmentsRepository.find({
-      where: { organizationId },
       relations: { rooms: true },
       order: { createdAt: 'DESC' },
     });
   }
 
-  /** 创建公寓，名称在组织内唯一（忽略大小写） */
-  async create(
-    organizationId: string,
-    data: CreateApartmentDto,
-  ): Promise<Apartment> {
-    await this.assertNameUnique(organizationId, data.name);
+  /** 创建公寓，名称全局唯一（忽略大小写） */
+  async create(data: CreateApartmentDto): Promise<Apartment> {
+    await this.assertNameUnique(data.name);
     return this.apartmentsRepository.save(
       this.apartmentsRepository.create({
         ...data,
-        organizationId,
       } as Partial<Apartment>),
     );
   }
 
-  /** 按 ID 获取组织内的公寓 */
-  async getById(organizationId: string, id: string): Promise<Apartment> {
+  /** 按 ID 获取公寓 */
+  async getById(id: string): Promise<Apartment> {
     const apartment = await this.apartmentsRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
       relations: { rooms: true },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
@@ -56,14 +51,10 @@ export class ApartmentsService {
   }
 
   /** 更新公寓信息 */
-  async update(
-    organizationId: string,
-    id: string,
-    data: UpdateApartmentDto,
-  ): Promise<void> {
-    const apartment = await this.getById(organizationId, id);
+  async update(id: string, data: UpdateApartmentDto): Promise<void> {
+    const apartment = await this.getById(id);
     if (data.name && data.name !== apartment.name) {
-      await this.assertNameUnique(organizationId, data.name, id);
+      await this.assertNameUnique(data.name, id);
     }
     await this.apartmentsRepository.update(id, data);
   }
@@ -80,8 +71,8 @@ export class ApartmentsService {
   }
 
   /** 删除公寓（软删）；存在生效租约时拒绝 */
-  async remove(organizationId: string, id: string): Promise<void> {
-    await this.getById(organizationId, id);
+  async remove(id: string): Promise<void> {
+    await this.getById(id);
     const activeLeases = await this.leasesRepository.count({
       where: { room: { apartmentId: id }, status: LeaseStatus.ACTIVE },
     });
@@ -91,15 +82,13 @@ export class ApartmentsService {
     await this.apartmentsRepository.softDelete(id);
   }
 
-  /** 校验公寓名称在组织内唯一 */
+  /** 校验公寓名称全局唯一 */
   private async assertNameUnique(
-    organizationId: string,
     name: string,
     excludeId?: string,
   ): Promise<void> {
     const duplicates = await this.apartmentsRepository.count({
       where: {
-        organizationId,
         name: ILike(name),
         ...(excludeId ? { id: Not(excludeId) } : {}),
       },

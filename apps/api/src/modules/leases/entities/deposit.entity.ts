@@ -3,7 +3,6 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -33,13 +32,9 @@ export enum DepositStatus {
 /** 租约押金：一份租约每种类型最多一笔 */
 @Entity('deposits')
 @Unique(['leaseId', 'type'])
-@Index(['organizationId', 'status'])
 export class Deposit {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   leaseId: string;

@@ -16,18 +16,14 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../common/decorators/api-organization-id.decorator';
-import { OrgId } from '../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../organizations/permissions.constants';
+import { PERMISSIONS } from '../roles/permissions.constants';
 import { CreateLandlordDto } from './dto/create-landlord.dto';
 import { UpdateLandlordDto } from './dto/update-landlord.dto';
 import { LandlordsService } from './landlords.service';
 
-/** 房东管理接口（查看需 landlord:view，增删改需 landlord:manage） */
 @ApiTags('Landlords')
-@ApiOrganizationId()
 @Controller('landlords')
 export class LandlordsController {
   constructor(private readonly landlordsService: LandlordsService) {}
@@ -35,24 +31,24 @@ export class LandlordsController {
   @Get()
   @RequirePermissions(PERMISSIONS.LANDLORD_VIEW)
   @ApiOperation({ summary: '房东列表（keyword 按姓名/手机号模糊搜索）' })
-  list(@OrgId() orgId: string, @Query('keyword') keyword?: string) {
-    return this.landlordsService.list(orgId, keyword);
+  list(@Query('keyword') keyword?: string) {
+    return this.landlordsService.list(keyword);
   }
 
   @Post()
   @RequirePermissions(PERMISSIONS.LANDLORD_MANAGE)
   @ApiOperation({ summary: '创建房东' })
   @ApiConflictResponse({ description: '该手机号的房东已存在' })
-  create(@OrgId() orgId: string, @Body() dto: CreateLandlordDto) {
-    return this.landlordsService.create(orgId, dto);
+  create(@Body() dto: CreateLandlordDto) {
+    return this.landlordsService.create(dto);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.LANDLORD_VIEW)
   @ApiOperation({ summary: '房东详情' })
   @ApiNotFoundResponse({ description: '房东不存在' })
-  getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.landlordsService.getById(orgId, id);
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.landlordsService.getById(id);
   }
 
   @Patch(':id')
@@ -62,11 +58,10 @@ export class LandlordsController {
   @ApiNotFoundResponse({ description: '房东不存在' })
   @ApiConflictResponse({ description: '该手机号的房东已存在' })
   async update(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateLandlordDto,
   ) {
-    await this.landlordsService.update(orgId, id, dto);
+    await this.landlordsService.update(id, dto);
     return { success: true };
   }
 
@@ -75,8 +70,8 @@ export class LandlordsController {
   @ApiOperation({ summary: '删除房东' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房东不存在' })
-  async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    await this.landlordsService.remove(orgId, id);
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.landlordsService.remove(id);
     return { success: true };
   }
 }

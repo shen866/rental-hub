@@ -16,12 +16,10 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { ApiOrganizationId } from '../../../common/decorators/api-organization-id.decorator';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
-import { OrgId } from '../../../common/decorators/org-id.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../../organizations/permissions.constants';
+import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
 import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
@@ -35,7 +33,6 @@ import { ExpensesService } from '../services/expenses.service';
 
 /** 应付接口（查看需 expense:view，操作需 expense:manage） */
 @ApiTags('Expenses')
-@ApiOrganizationId()
 @Controller('expenses')
 export class ExpensesController {
   constructor(
@@ -47,16 +44,16 @@ export class ExpensesController {
   @Get()
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({ summary: '应付列表（可按状态/拿房合同筛选）' })
-  list(@OrgId() orgId: string, @Query() query: ListExpensesQueryDto) {
-    return this.expensesService.list(orgId, query);
+  list(@Query() query: ListExpensesQueryDto) {
+    return this.expensesService.list(query);
   }
 
   @Post('generate')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '生成到期应付（幂等；作用域为生效拿房合同）' })
   @ApiCreatedResponse({ type: GenerateExpensesResultDto })
-  generate(@OrgId() orgId: string, @Body() dto: GenerateExpensesDto) {
-    return this.expenseEngine.generateExpenses(orgId, {
+  generate(@Body() dto: GenerateExpensesDto) {
+    return this.expenseEngine.generateExpenses({
       masterLeaseId: dto.masterLeaseId,
       today: dto.today ? new Date(dto.today) : undefined,
     });
@@ -66,8 +63,8 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({ summary: '应付详情' })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
-  getById(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.expensesService.getById(orgId, id);
+  getById(@Param('id', ParseUUIDPipe) id: string) {
+    return this.expensesService.getById(id);
   }
 
   @Post(':id/utility-bill')
@@ -78,11 +75,10 @@ export class ExpensesController {
     description: '当前应付状态不允许录入水电账单，或合同为抄表结算',
   })
   recordUtilityBill(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RecordUtilityBillDto,
   ) {
-    return this.expensesService.recordUtilityBill(orgId, id, dto);
+    return this.expensesService.recordUtilityBill(id, dto);
   }
 
   @Post(':id/pay')
@@ -93,12 +89,11 @@ export class ExpensesController {
     description: '应付已结清/作废、总表水电数据待补齐或金额不合法',
   })
   pay(
-    @OrgId() orgId: string,
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: RecordDisbursementDto,
   ) {
-    return this.expensePayments.recordExpensePayment(orgId, id, user.id, dto);
+    return this.expensePayments.recordExpensePayment(id, user.id, dto);
   }
 
   @Post(':id/void')
@@ -107,8 +102,8 @@ export class ExpensesController {
   @ApiCreatedResponse({ type: VoidExpenseResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
-  void(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    return this.expensesService.void(orgId, id);
+  void(@Param('id', ParseUUIDPipe) id: string) {
+    return this.expensesService.void(id);
   }
 
   @Delete(':id')
@@ -117,8 +112,8 @@ export class ExpensesController {
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
-  async remove(@OrgId() orgId: string, @Param('id', ParseUUIDPipe) id: string) {
-    await this.expensesService.remove(orgId, id);
+  async remove(@Param('id', ParseUUIDPipe) id: string) {
+    await this.expensesService.remove(id);
     return { success: true };
   }
 }

@@ -16,14 +16,10 @@ export { MeterType };
 
 /** 水电抄表读数：统一挂在表计（Meter）上，分表读数归属租约、总表读数归属拿房合同 */
 @Entity('meter_readings')
-@Index(['organizationId', 'meterId', 'readingDate'])
 @Index(['leaseId', 'readingDate'])
 export class MeterReading {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   /** 读数所属表计（分表或总表） */
   @Column()

@@ -25,14 +25,10 @@ export enum ExpenseStatus {
 
 /** 应付账单：某个账期应付给房东的一笔款项（与应收账单同构） */
 @Entity('expenses')
-@Index(['organizationId', 'status'])
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   masterLeaseId: string;

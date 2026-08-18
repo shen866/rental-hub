@@ -71,10 +71,9 @@ export class PaymentsService {
   }
 
   /** 收款记录列表（按收款时间倒序，含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
-  async list(orgId: string, method?: PaymentMethod): Promise<Payment[]> {
+  async list(method?: PaymentMethod): Promise<Payment[]> {
     const payments = await this.payments().find({
       where: {
-        bill: { organizationId: orgId },
         ...(method ? { method } : {}),
       },
       relations: {
@@ -143,14 +142,13 @@ export class PaymentsService {
 
   /** 单账单收款 */
   async recordBillPayment(
-    orgId: string,
     billId: string,
     userId: string,
     input: RecordPaymentInput,
     manager?: EntityManager,
   ): Promise<Payment> {
     const bill = await this.bills(manager).findOne({
-      where: { id: billId, organizationId: orgId },
+      where: { id: billId },
     });
     if (!bill) throw new NotFoundException('账单不存在');
     assertBillPaymentAllowed(bill, input.amount, input.waiverAmount ?? 0);
@@ -172,18 +170,16 @@ export class PaymentsService {
 
   /** 租约级收款：按账期从旧到新分摊到该租约各未结清账单 */
   async recordLeasePayment(
-    orgId: string,
     leaseId: string,
     userId: string,
     input: RecordPaymentInput,
   ): Promise<Payment[]> {
-    const lease = await this.leaseQueries.findById(orgId, leaseId);
+    const lease = await this.leaseQueries.findById(leaseId);
     if (!lease) throw new NotFoundException('租约不存在');
 
     const bills = await this.bills().find({
       where: {
         leaseId,
-        organizationId: orgId,
         status: Not(In([BillStatus.VOID, BillStatus.PENDING])),
       },
       order: { billingDate: 'ASC' },

@@ -31,15 +31,15 @@ export class MetersService {
   }
 
   /** 列出公寓下全部表计（总表 + 各房间分表） */
-  async listByApartment(organizationId: string, apartmentId: string) {
+  async listByApartment(apartmentId: string) {
     const apartment = await this.apartmentsRepository.findOne({
-      where: { id: apartmentId, organizationId },
+      where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
     return this.metersRepository.find({
       where: [
-        { organizationId, scope: MeterScope.APARTMENT, apartmentId },
-        { organizationId, scope: MeterScope.ROOM, room: { apartmentId } },
+        { scope: MeterScope.APARTMENT, apartmentId },
+        { scope: MeterScope.ROOM, room: { apartmentId } },
       ],
       relations: { room: true },
       order: { createdAt: 'ASC' },
@@ -48,12 +48,11 @@ export class MetersService {
 
   /** 创建表计：scope=APARTMENT 挂到路径公寓，scope=ROOM 挂到该公寓内的房间 */
   async create(
-    organizationId: string,
     apartmentId: string,
     dto: CreateMeterDto,
   ): Promise<Meter> {
     const apartment = await this.apartmentsRepository.findOne({
-      where: { id: apartmentId, organizationId },
+      where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
 
@@ -69,7 +68,6 @@ export class MetersService {
 
     return this.metersRepository.save(
       this.metersRepository.create({
-        organizationId,
         scope: dto.scope,
         type: dto.type,
         roomId,
@@ -82,15 +80,11 @@ export class MetersService {
   }
 
   /** 删除表计（软删） */
-  async remove(
-    organizationId: string,
-    apartmentId: string,
-    meterId: string,
-  ): Promise<void> {
+  async remove(apartmentId: string, meterId: string): Promise<void> {
     const meter = await this.metersRepository.findOne({
       where: [
-        { id: meterId, organizationId, apartmentId },
-        { id: meterId, organizationId, room: { apartmentId } },
+        { id: meterId, apartmentId },
+        { id: meterId, room: { apartmentId } },
       ],
     });
     if (!meter) throw new NotFoundException('表计不存在');
@@ -121,7 +115,6 @@ export class MetersService {
 
   /** 解析房间分表，不存在则按需创建（保证抄表/出账链路不中断） */
   async findOrCreateRoomMeter(
-    organizationId: string,
     roomId: string,
     type: MeterType,
     manager?: EntityManager,
@@ -131,7 +124,6 @@ export class MetersService {
     const meters = this.meters(manager);
     return meters.save(
       meters.create({
-        organizationId,
         scope: MeterScope.ROOM,
         type,
         roomId,
@@ -145,7 +137,6 @@ export class MetersService {
 
   /** 解析公寓总表，不存在则按需创建 */
   async findOrCreateApartmentMeter(
-    organizationId: string,
     apartmentId: string,
     type: MeterType,
     manager?: EntityManager,
@@ -155,7 +146,6 @@ export class MetersService {
     const meters = this.meters(manager);
     return meters.save(
       meters.create({
-        organizationId,
         scope: MeterScope.APARTMENT,
         type,
         roomId: null,

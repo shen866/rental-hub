@@ -2,18 +2,14 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Role } from '../../roles/entities/role.entity';
 
-/** 系统级角色：普通用户 / 运营人员 / 系统管理员 */
-export enum SystemRole {
-  USER = 'USER',
-  OPERATOR = 'OPERATOR',
-  ADMIN = 'ADMIN',
-}
-
-/** 平台用户账号 */
+/** 用户账号 */
 @Entity('users')
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -29,8 +25,13 @@ export class User {
   @Column()
   passwordHash: string;
 
-  @Column({ type: 'enum', enum: SystemRole, default: SystemRole.USER })
-  systemRole: SystemRole;
+  /** 关联角色（独立部署模式下，角色为系统全局配置） */
+  @Column({ nullable: true })
+  roleId?: string | null;
+
+  @ManyToOne(() => Role, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'roleId' })
+  role?: Role | null;
 
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   @Column({ type: 'timestamptz', nullable: true })

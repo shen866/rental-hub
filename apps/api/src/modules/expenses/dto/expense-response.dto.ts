@@ -5,8 +5,6 @@ import { ExpenseStatus } from '../entities/expense.entity';
 export class VoidExpenseResponseDto {
   id: string;
 
-  organizationId: string;
-
   masterLeaseId: string;
 
   /** 出账日期（预付账期开始日） */
