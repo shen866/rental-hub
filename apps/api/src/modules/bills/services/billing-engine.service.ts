@@ -154,14 +154,12 @@ export class BillingEngineService {
 
   /** 查找表计在指定日期或之前最近的一条读数 */
   private async findReadingAtOrBefore(
-    organizationId: string,
     meterId: string,
     date: Date,
     manager?: EntityManager,
   ) {
     return this.meterReadings(manager).findOne({
       where: {
-        organizationId,
         meterId,
         readingDate: LessThanOrEqual(startOfDay(date).toDate()),
       },
@@ -171,7 +169,6 @@ export class BillingEngineService {
 
   /** 查询后付周期起止的水电读数（按房间解析分表，向后对齐取读数） */
   private async findUtilityReadingsForPeriod(
-    organizationId: string,
     roomId: string,
     periodStart: Date,
     periodEnd: Date,
@@ -195,13 +192,11 @@ export class BillingEngineService {
     );
     if (waterMeter) {
       result.previousWater = await this.findReadingAtOrBefore(
-        organizationId,
         waterMeter.id,
         periodStart,
         manager,
       );
       result.currentWater = await this.findReadingAtOrBefore(
-        organizationId,
         waterMeter.id,
         periodEnd,
         manager,
@@ -209,13 +204,11 @@ export class BillingEngineService {
     }
     if (powerMeter) {
       result.previousPower = await this.findReadingAtOrBefore(
-        organizationId,
         powerMeter.id,
         periodStart,
         manager,
       );
       result.currentPower = await this.findReadingAtOrBefore(
-        organizationId,
         powerMeter.id,
         periodEnd,
         manager,
@@ -302,7 +295,6 @@ export class BillingEngineService {
         periodEnd: periods.postpaid.end,
       };
       const readings = await this.findUtilityReadingsForPeriod(
-        lease.organizationId,
         lease.roomId,
         periods.postpaid.start,
         periods.postpaid.end,
@@ -332,7 +324,6 @@ export class BillingEngineService {
 
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
-        organizationId: lease.organizationId,
         leaseId: lease.id,
         billingDate: billingDay,
         dueDate: billingDay,
@@ -381,15 +372,14 @@ export class BillingEngineService {
     return generated;
   }
 
-  /** 生成账单入口：指定租约或组织内全部生效（ACTIVE + EXPIRED）租约 */
+  /** 生成账单入口：指定租约或全部生效（ACTIVE + EXPIRED）租约 */
   async generateBills(
-    orgId: string,
     options?: { leaseId?: string; today?: Date },
   ): Promise<{ leaseCount: number; billIds: string[] }> {
     if (!options?.leaseId) {
-      return this.generateCurrentBills(orgId, options?.today);
+      return this.generateCurrentBills(options?.today);
     }
-    const lease = await this.leaseQueries.findById(orgId, options.leaseId, {
+    const lease = await this.leaseQueries.findById(options.leaseId, {
       fees: true,
     });
     if (!lease) throw new NotFoundException('租约不存在');
@@ -399,12 +389,11 @@ export class BillingEngineService {
     return { leaseCount: 1, billIds: bills.map((bill) => bill.id) };
   }
 
-  /** 为组织内所有生效（ACTIVE + EXPIRED 占用中）租约生成当期账单 */
+  /** 为所有生效（ACTIVE + EXPIRED 占用中）租约生成当期账单 */
   async generateCurrentBills(
-    orgId: string,
     today: Date = new Date(),
   ): Promise<{ leaseCount: number; billIds: string[] }> {
-    const leases = await this.leaseQueries.findActive(orgId, { fees: true });
+    const leases = await this.leaseQueries.findActive({ fees: true });
     const billIds: string[] = [];
     for (const lease of leases) {
       const bills = await this.generateLeaseBills(lease, { today });
@@ -425,7 +414,6 @@ export class BillingEngineService {
     const periodEnd = startOfDay(lease.endDate).toDate();
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
-        organizationId: lease.organizationId,
         leaseId: lease.id,
         billingDate: periodStart,
         dueDate: periodStart,
@@ -447,7 +435,6 @@ export class BillingEngineService {
     );
     return this.depositService.create(
       {
-        organizationId: lease.organizationId,
         leaseId: lease.id,
         billId: bill.id,
         type,
@@ -467,13 +454,11 @@ export class BillingEngineService {
     const readings = this.meterReadings(manager);
     const readingDate = startOfDay(lease.startDate).toDate();
     const base = {
-      organizationId: lease.organizationId,
       leaseId: lease.id,
       readingDate,
     };
     if (waterValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.organizationId,
         lease.roomId,
         MeterType.WATER,
         manager,
@@ -484,7 +469,6 @@ export class BillingEngineService {
     }
     if (powerValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.organizationId,
         lease.roomId,
         MeterType.POWER,
         manager,
@@ -506,7 +490,6 @@ export class BillingEngineService {
   /** 同表计同日期已存在读数则更新，否则创建 */
   private async upsertMeterReading(
     data: {
-      organizationId: string;
       meterId: string;
       leaseId: string;
       readingDate: Date;
@@ -534,13 +517,12 @@ export class BillingEngineService {
 
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
   async applyUtilityReadingToBill(
-    orgId: string,
     billId: string,
     readings: UtilityReadingInput,
     manager?: EntityManager,
   ): Promise<Bill> {
     const bill = await this.bills(manager).findOne({
-      where: { id: billId, organizationId: orgId },
+      where: { id: billId },
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
@@ -568,17 +550,14 @@ export class BillingEngineService {
     await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
 
     const readingBase = {
-      organizationId: bill.organizationId,
       leaseId: bill.leaseId,
     };
     const waterMeter = await this.metersService.findOrCreateRoomMeter(
-      bill.organizationId,
       bill.lease.roomId,
       MeterType.WATER,
       manager,
     );
     const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      bill.organizationId,
       bill.lease.roomId,
       MeterType.POWER,
       manager,
@@ -633,13 +612,11 @@ export class BillingEngineService {
     manager?: EntityManager,
   ): Promise<void> {
     const base = {
-      organizationId: lease.organizationId,
       leaseId: lease.id,
       readingDate: startOfDay(readingDate).toDate(),
     };
     if (waterValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.organizationId,
         lease.roomId,
         MeterType.WATER,
         manager,
@@ -651,7 +628,6 @@ export class BillingEngineService {
     }
     if (powerValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.organizationId,
         lease.roomId,
         MeterType.POWER,
         manager,
@@ -665,7 +641,6 @@ export class BillingEngineService {
 
   /** 房间分表在指定日期或之前最近的一条读数（向后对齐，供退租尾期水电实算） */
   async findRoomReadingAtOrBefore(
-    organizationId: string,
     roomId: string,
     meterType: MeterType,
     date: Date,
@@ -677,17 +652,16 @@ export class BillingEngineService {
       manager,
     );
     if (!meter) return null;
-    return this.findReadingAtOrBefore(organizationId, meter.id, date, manager);
+    return this.findReadingAtOrBefore(meter.id, date, manager);
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */
   async retryBillBilling(
-    orgId: string,
     billId: string,
     manager?: EntityManager,
   ): Promise<Bill> {
     const bill = await this.bills(manager).findOne({
-      where: { id: billId, organizationId: orgId },
+      where: { id: billId },
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
@@ -700,7 +674,6 @@ export class BillingEngineService {
     if (!waterItem || !powerItem) return bill;
 
     const readings = await this.findUtilityReadingsForPeriod(
-      bill.organizationId,
       bill.lease.roomId,
       waterItem.periodStart,
       waterItem.periodEnd,

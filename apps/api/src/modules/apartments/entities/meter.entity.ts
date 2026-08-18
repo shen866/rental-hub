@@ -3,7 +3,6 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -27,13 +26,9 @@ export enum MeterScope {
 
 /** 表计：分表与总表统一建模，靠 scope 区分 */
 @Entity('meters')
-@Index(['organizationId', 'scope'])
 export class Meter {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column({ type: 'enum', enum: MeterScope })
   scope: MeterScope;

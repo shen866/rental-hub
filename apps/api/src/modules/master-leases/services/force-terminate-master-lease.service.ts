@@ -26,27 +26,24 @@ export class ForceTerminateMasterLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     masterLeaseId: string,
     dto: TerminateMasterLeaseDto,
     operatorId: string,
   ) {
     const masterLease = await this.dataSource
       .getRepository(MasterLease)
-      .findOne({ where: { id: masterLeaseId, organizationId } });
+      .findOne({ where: { id: masterLeaseId } });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
     if (!['ACTIVE', 'EXPIRED'].includes(masterLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以强制清退');
     }
 
     const leases = await this.leaseQueries.findEffectiveByApartment(
-      organizationId,
       masterLease.apartmentId,
     );
     const terminatedLeases: Array<{ leaseId: string }> = [];
     for (const lease of leases) {
       await this.terminateLeaseService.execute(
-        organizationId,
         lease.id,
         {
           inspectionNote: dto.inspectionNote ?? '强制清退',
@@ -58,7 +55,6 @@ export class ForceTerminateMasterLeaseService {
     }
 
     const result = await this.terminateMasterLeaseService.execute(
-      organizationId,
       masterLeaseId,
       dto,
       operatorId,

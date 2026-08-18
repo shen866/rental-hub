@@ -18,11 +18,6 @@ import {
   startOfLeaseDay,
 } from './lease-lifecycle.service';
 
-/**
- * 租约域服务：只负责租约自身的规则——校验、状态机、房间占用、CRUD。
- * 跨域的账单编排（签约/激活时建押金账单、初始抄表、生成首期账单）已上移到 use-cases 层，
- * 因此本服务不再依赖 bills 模块。
- */
 @Injectable()
 export class LeasesService {
   constructor(
@@ -36,14 +31,11 @@ export class LeasesService {
     private readonly lifecycle: LeaseLifecycleService,
   ) {}
 
-  /** 按组织列出租约（含房间、租客、费用），每条附带 hasExpired */
   async list(
-    organizationId: string,
     filters?: ListLeasesQueryDto,
   ): Promise<LeaseWithExpiredFlag<Lease>[]> {
     const leases = await this.leasesRepository.find({
       where: {
-        organizationId,
         ...(filters?.status ? { status: filters.status } : {}),
         ...(filters?.roomId ? { roomId: filters.roomId } : {}),
       },
@@ -53,13 +45,11 @@ export class LeasesService {
     return this.lifecycle.withLeaseExpiredFlag(leases);
   }
 
-  /** 租约详情（含房间、租客、费用、押金）；不存在或不属于该组织时 404 */
   async getById(
-    organizationId: string,
     id: string,
   ): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
       relations: {
         room: { apartment: true },
         tenant: true,
@@ -71,13 +61,11 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
-  /** 签约前置校验：房间（本组织 + 空置）与租客（本组织） */
   async assertSignable(
-    organizationId: string,
     dto: CreateLeaseDto,
   ): Promise<{ room: Room }> {
     const room = await this.roomsRepository.findOne({
-      where: { id: dto.roomId, apartment: { organizationId } },
+      where: { id: dto.roomId },
       relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');
@@ -85,22 +73,19 @@ export class LeasesService {
       throw new BadRequestException('仅空置房间可以签约');
     }
     const tenant = await this.tenantsRepository.findOne({
-      where: { id: dto.tenantId, organizationId },
+      where: { id: dto.tenantId },
     });
     if (!tenant) throw new NotFoundException('租客不存在');
     return { room };
   }
 
-  /** 在给定事务内写入租约与费用，返回租约（含 id/status）与费用 */
   async createLeaseRecord(
     manager: EntityManager,
-    organizationId: string,
     dto: CreateLeaseDto,
   ): Promise<{ lease: Lease; fees: LeaseFee[] }> {
     const status = dto.status ?? LeaseStatus.DRAFT;
     const lease = await manager.getRepository(Lease).save(
       manager.getRepository(Lease).create({
-        organizationId,
         roomId: dto.roomId,
         tenantId: dto.tenantId,
         startDate: startOfLeaseDay(dto.startDate).toDate(),
@@ -122,20 +107,17 @@ export class LeasesService {
     return { lease, fees };
   }
 
-  /** 房间置为已租（占用） */
   async occupyRoom(manager: EntityManager, roomId: string): Promise<void> {
     await manager.getRepository(Room).update(roomId, {
       status: RoomStatus.OCCUPIED,
     });
   }
 
-  /** 变更 ACTIVE 租约的租金/水电单价；提供 fees 时整体替换（软删旧的 + 建新的） */
   async update(
-    organizationId: string,
     id: string,
     dto: UpdateLeaseDto,
   ): Promise<LeaseWithExpiredFlag<Lease>> {
-    const lease = await this.getById(organizationId, id);
+    const lease = await this.getById(id);
     if (lease.status !== LeaseStatus.ACTIVE) {
       throw new BadRequestException('仅生效租约可以变更');
     }
@@ -158,16 +140,14 @@ export class LeasesService {
         }
       }
     });
-    return this.getById(organizationId, id);
+    return this.getById(id);
   }
 
-  /** 激活前置校验：租约须为 DRAFT，房间须空置 */
   async assertActivatable(
-    organizationId: string,
     id: string,
   ): Promise<{ lease: Lease }> {
     const lease = await this.leasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
       relations: { fees: true },
     });
     if (!lease) throw new NotFoundException('租约不存在');
@@ -175,7 +155,7 @@ export class LeasesService {
       throw new BadRequestException('仅草稿状态的租约可以激活');
     }
     const room = await this.roomsRepository.findOne({
-      where: { id: lease.roomId, apartment: { organizationId } },
+      where: { id: lease.roomId },
     });
     if (!room) throw new NotFoundException('房间不存在');
     if (room.status !== RoomStatus.VACANT) {
@@ -184,7 +164,6 @@ export class LeasesService {
     return { lease };
   }
 
-  /** 在给定事务内把租约置为 ACTIVE，返回携带 ACTIVE 状态的租约（含 fees） */
   async activateLeaseRecord(
     manager: EntityManager,
     lease: Lease,
@@ -195,13 +174,11 @@ export class LeasesService {
     return { ...lease, status: LeaseStatus.ACTIVE };
   }
 
-  /** 退租（ACTIVE → TERMINATED）：记录退租时间，房间置空置 */
   async terminate(
-    organizationId: string,
     id: string,
   ): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
     });
     if (!lease) throw new NotFoundException('租约不存在');
     if (lease.status !== LeaseStatus.ACTIVE) {
@@ -216,6 +193,6 @@ export class LeasesService {
         .getRepository(Room)
         .update(lease.roomId, { status: RoomStatus.VACANT });
     });
-    return this.getById(organizationId, id);
+    return this.getById(id);
   }
 }

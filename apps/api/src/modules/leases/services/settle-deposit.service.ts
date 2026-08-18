@@ -11,45 +11,29 @@ import {
 import { Deposit, DepositStatus } from '../entities/deposit.entity';
 import { depositAvailable, DepositService } from './deposit.service';
 
-/** 押金清算入参 */
 export type SettleDepositInput = {
   operatorId: string;
   refundMethod?: PaymentMethod;
   note?: string;
 };
 
-/** 押金清算结果 */
 export type SettleDepositResult = {
   deposits: Deposit[];
   deductTransactions: DepositTransaction[];
   refundTransactions: DepositTransaction[];
-  /** 清算前未结账单余额合计（含尾期账单） */
   unpaidBeforeAmount: number;
-  /** 押金抵扣额 = ΣDEDUCT 流水 */
   deductedAmount: number;
-  /** 押金退回额 = ΣREFUND 流水 */
   refundedAmount: number;
-  /** 尾账差额：押金不足时租客倒欠（Σ尾账未收） */
   outstandingAmount: number;
-  /** 改标 SETTLEMENT 的尾账账单 id */
   settlementBillIds: string[];
 };
 
-/** 未处置（仍可随账单联动）的押金状态 */
 const UNDISTRIBUTED_DEPOSIT_STATUSES = [
   DepositStatus.UNPAID,
   DepositStatus.PARTIAL,
   DepositStatus.PAID,
 ];
 
-/**
- * 收租客押金清算（deposit.settle，§5.3 第 5 步）：
- * 可抵总额 = 未结账单余额合计（按账期从旧到新）；
- * 押金可用额 = paidAmount − 已抵 − 已退（相对实收）；
- * 抵扣逐项落 Payment(DEPOSIT_DEDUCT) 走 refreshBillTotals 结清账单 + DepositTransaction.DEDUCT；
- * 余款记 REFUND 退租客；押金不足时未结账单改标 source=SETTLEMENT 作尾账继续追缴（不新建重复账单）。
- * 供退租编排与独立端点共用，须在事务内调用。
- */
 @Injectable()
 export class SettleDepositService {
   constructor(
@@ -66,25 +50,20 @@ export class SettleDepositService {
     return manager.getRepository(Payment);
   }
 
-  /** 独立入口（deposit.settle 端点）：自带事务 */
   async execute(
-    organizationId: string,
     leaseId: string,
     input: SettleDepositInput,
   ): Promise<SettleDepositResult> {
     return this.dataSource.transaction((manager) =>
-      this.settle(organizationId, leaseId, input, manager),
+      this.settle(leaseId, input, manager),
     );
   }
 
-  /** 清算核心：在给定事务内完成抵扣 → 退款 → 尾账改标 */
   async settle(
-    organizationId: string,
     leaseId: string,
     input: SettleDepositInput,
     manager: EntityManager,
   ): Promise<SettleDepositResult> {
-    // 存量兼容：未处置押金按既有 paidAmount 快照补记 CHARGE 流水（流水是唯一事实源）
     const initialDeposits = await this.depositService.findByLeaseId(
       leaseId,
       manager,
@@ -101,10 +80,8 @@ export class SettleDepositService {
     }
     const deposits = await this.depositService.findByLeaseId(leaseId, manager);
 
-    // 未结账单（剔除作废/已结清/已核销），抵扣顺序 = 按账期从旧到新
     const openBills = await this.bills(manager).find({
       where: {
-        organizationId,
         leaseId,
         status: Not(
           In([BillStatus.VOID, BillStatus.PAID, BillStatus.WRITTEN_OFF]),
@@ -112,7 +89,6 @@ export class SettleDepositService {
       },
       order: { billingDate: 'ASC' },
     });
-    // 押金账单不由押金抵扣（未收足部分并入尾账追缴）；PENDING 账单读数不齐不参与抵扣
     const deductibleBills = openBills.filter(
       (bill) =>
         bill.source !== BillSource.DEPOSIT && bill.status === BillStatus.UNPAID,
@@ -125,7 +101,6 @@ export class SettleDepositService {
         ),
     );
 
-    // 逐账单抵扣：Payment(DEPOSIT_DEDUCT) + DepositTransaction.DEDUCT
     const availableByDeposit = new Map<string, number>(
       deposits.map((deposit) => [deposit.id, depositAvailable(deposit)]),
     );
@@ -175,7 +150,6 @@ export class SettleDepositService {
       }
     }
 
-    // 余款退租客（REFUND 流水，按押金逐笔）
     let refundedAmount = 0;
     const refundTransactions: DepositTransaction[] = [];
     const refreshedDeposits = await this.depositService.findByLeaseId(
@@ -200,10 +174,8 @@ export class SettleDepositService {
       refundedAmount = addMoney(refundedAmount, available);
     }
 
-    // 押金不足：仍未结清的账单改标 source=SETTLEMENT 作尾账继续追缴（含未收足押金账单，不新建重复账单）
     const remainingBills = await this.bills(manager).find({
       where: {
-        organizationId,
         leaseId,
         status: Not(
           In([BillStatus.VOID, BillStatus.PAID, BillStatus.WRITTEN_OFF]),
@@ -241,6 +213,5 @@ export class SettleDepositService {
   }
 }
 
-/** 两位小数取舍（抵扣分摊用） */
 const round2 = (value: number): number =>
   Math.round((value + Number.EPSILON) * 100) / 100;

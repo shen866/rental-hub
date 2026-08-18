@@ -40,7 +40,6 @@ export const EFFECTIVE_LEASE_STATUSES = [
 
 /** 租约：房间与租客之间的一段租赁关系 */
 @Entity('leases')
-@Index(['organizationId', 'status'])
 @Index(['roomId', 'status'])
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index(['roomId'], {
@@ -50,9 +49,6 @@ export const EFFECTIVE_LEASE_STATUSES = [
 export class Lease {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   roomId: string;

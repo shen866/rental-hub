@@ -19,30 +19,28 @@ export class AgentsService {
     private readonly providersService: ProvidersService,
   ) {}
 
-  /** 按组织列出 Agent */
-  async list(organizationId: string): Promise<Agent[]> {
+  /** 列出 Agent */
+  async list(): Promise<Agent[]> {
     return this.agentsRepository.find({
-      where: { organizationId },
       order: { createdAt: 'DESC' },
     });
   }
 
-  /** 创建 Agent，名称在组织内唯一（忽略大小写），provider 必须属于本组织 */
-  async create(organizationId: string, data: CreateAgentDto): Promise<Agent> {
-    await this.assertNameUnique(organizationId, data.name);
-    await this.providersService.getById(organizationId, data.providerId);
+  /** 创建 Agent，名称唯一（忽略大小写） */
+  async create(data: CreateAgentDto): Promise<Agent> {
+    await this.assertNameUnique(data.name);
+    await this.providersService.getById(data.providerId);
     return this.agentsRepository.save(
       this.agentsRepository.create({
         ...data,
-        organizationId,
       } as Partial<Agent>),
     );
   }
 
-  /** 按 ID 获取组织内的 Agent */
-  async getById(organizationId: string, id: string): Promise<Agent> {
+  /** 按 ID 获取 Agent */
+  async getById(id: string): Promise<Agent> {
     const agent = await this.agentsRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
     });
     if (!agent) throw new NotFoundException('Agent 不存在');
     return agent;
@@ -50,35 +48,32 @@ export class AgentsService {
 
   /** 更新 Agent 信息 */
   async update(
-    organizationId: string,
     id: string,
     data: UpdateAgentDto,
   ): Promise<void> {
-    const agent = await this.getById(organizationId, id);
+    const agent = await this.getById(id);
     if (data.name && data.name !== agent.name) {
-      await this.assertNameUnique(organizationId, data.name, id);
+      await this.assertNameUnique(data.name, id);
     }
     if (data.providerId && data.providerId !== agent.providerId) {
-      await this.providersService.getById(organizationId, data.providerId);
+      await this.providersService.getById(data.providerId);
     }
     await this.agentsRepository.update(id, data);
   }
 
   /** 删除 Agent（软删） */
-  async remove(organizationId: string, id: string): Promise<void> {
-    await this.getById(organizationId, id);
+  async remove(id: string): Promise<void> {
+    await this.getById(id);
     await this.agentsRepository.softDelete(id);
   }
 
-  /** 校验 Agent 名称在组织内唯一 */
+  /** 校验 Agent 名称唯一 */
   private async assertNameUnique(
-    organizationId: string,
     name: string,
     excludeId?: string,
   ): Promise<void> {
     const duplicates = await this.agentsRepository.count({
       where: {
-        organizationId,
         name: ILike(name),
         ...(excludeId ? { id: Not(excludeId) } : {}),
       },

@@ -3,20 +3,15 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 
 /** LLM 提供商：组织下配置的一组模型服务接入信息（OpenAI 兼容协议） */
 @Entity('providers')
-@Index(['organizationId'])
 export class Provider {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   name: string;

@@ -5,8 +5,6 @@ import { LandlordDepositStatus } from '../entities/landlord-deposit.entity';
 export class LandlordDepositDetailDto {
   id: string;
 
-  organizationId: string;
-
   masterLeaseId: string;
 
   amount: number;

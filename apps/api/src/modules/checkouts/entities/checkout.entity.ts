@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -17,13 +16,9 @@ export enum CheckoutStatus {
 
 /** 退租/退房验收单（双侧共用）：leaseId 与 masterLeaseId 二选一 */
 @Entity('checkouts')
-@Index(['organizationId', 'status'])
 export class Checkout {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   /** 租客侧退租 */
   @Column({ type: 'varchar', nullable: true })

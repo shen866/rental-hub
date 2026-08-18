@@ -17,26 +17,23 @@ export class MasterLeaseQueryService {
     private readonly masterLeasesRepository: Repository<MasterLease>,
   ) {}
 
-  /** 按组织 + id 查单个拿房合同 */
+  /** 按 id 查单个拿房合同 */
   findById(
-    organizationId: string,
     id: string,
     relations?: FindOptionsRelations<MasterLease>,
   ): Promise<MasterLease | null> {
     return this.masterLeasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
       relations,
     });
   }
 
-  /** 查组织内所有生效（ACTIVE + EXPIRED）拿房合同 */
+  /** 查所有生效（ACTIVE + EXPIRED）拿房合同 */
   findEffective(
-    organizationId: string,
     relations?: FindOptionsRelations<MasterLease>,
   ): Promise<MasterLease[]> {
     return this.masterLeasesRepository.find({
       where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
-        organizationId,
         status,
       })),
       relations,
@@ -46,12 +43,10 @@ export class MasterLeaseQueryService {
 
   /** 查公寓当前生效的拿房合同（排他约束下最多一份） */
   findEffectiveByApartment(
-    organizationId: string,
     apartmentId: string,
   ): Promise<MasterLease | null> {
     return this.masterLeasesRepository.findOne({
       where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
-        organizationId,
         apartmentId,
         status,
       })),

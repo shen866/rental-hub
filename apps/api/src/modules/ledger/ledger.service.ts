@@ -38,12 +38,11 @@ export class LedgerService {
 
   /** 单公寓账期对账 */
   async apartmentPeriod(
-    organizationId: string,
     apartmentId: string,
     period: string,
   ) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({
-      where: { id: apartmentId, organizationId },
+      where: { id: apartmentId },
       relations: { rooms: true },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
@@ -64,7 +63,6 @@ export class LedgerService {
 
     const effectiveLeases = await this.dataSource.getRepository(Lease).find({
       where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
-        organizationId,
         status,
         room: { apartmentId },
       })),
@@ -73,7 +71,6 @@ export class LedgerService {
       .getRepository(MasterLease)
       .findOne({
         where: {
-          organizationId,
           apartmentId,
           status: In(['ACTIVE', 'EXPIRED']),
         },
@@ -83,7 +80,6 @@ export class LedgerService {
     // 应收 = Σ账单（source ∈ {PERIODIC, SETTLEMENT}，剔除 VOID/WRITTEN_OFF，账期 = billingDate 落在 [start, end)）
     const bills = await this.dataSource.getRepository(Bill).find({
       where: {
-        organizationId,
         source: In([BillSource.PERIODIC, BillSource.SETTLEMENT]),
         status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
         lease: { room: { apartmentId } },
@@ -99,7 +95,6 @@ export class LedgerService {
     // 应付 = Σ应付（剔除 VOID，账期 = billingDate 落在 [start, end)）
     const expenses = await this.dataSource.getRepository(Expense).find({
       where: {
-        organizationId,
         status: Not(ExpenseStatus.VOID),
         masterLease: { apartmentId },
       },
@@ -112,7 +107,6 @@ export class LedgerService {
 
     // 水电差价（收益口径：Σ分表费用 − 总表费用）
     const utilityDiff = await this.utilityDiff(
-      organizationId,
       apartmentId,
       start,
       end,
@@ -135,7 +129,7 @@ export class LedgerService {
 
     // 押金净头寸：收租客押金（负债）− 付房东押金（资产）
     const tenantDeposits = await this.dataSource.getRepository(Deposit).find({
-      where: { organizationId, lease: { room: { apartmentId } } },
+      where: { lease: { room: { apartmentId } } },
     });
     const tenantDepositNet = subMoney(
       addMoney(...tenantDeposits.map((deposit) => deposit.paidAmount)),
@@ -147,7 +141,7 @@ export class LedgerService {
     );
     const landlordDeposits = await this.dataSource
       .getRepository(LandlordDeposit)
-      .find({ where: { organizationId, masterLease: { apartmentId } } });
+      .find({ where: { masterLease: { apartmentId } } });
     const landlordDepositNet = subMoney(
       addMoney(...landlordDeposits.map((deposit) => deposit.paidAmount)),
       addMoney(
@@ -177,16 +171,14 @@ export class LedgerService {
     };
   }
 
-  /** 组织级概览：遍历组织下所有公寓并汇总（v1 直接聚合，不做跨公寓指标拆分） */
-  async overview(organizationId: string, period: string) {
-    const apartments = await this.dataSource.getRepository(Apartment).find({
-      where: { organizationId },
-    });
+  /** 概览：遍历所有公寓并汇总（v1 直接聚合，不做跨公寓指标拆分） */
+  async overview(period: string) {
+    const apartments = await this.dataSource.getRepository(Apartment).find();
     const rows: Array<Awaited<ReturnType<LedgerService['apartmentPeriod']>>> =
       [];
     for (const apartment of apartments) {
       rows.push(
-        await this.apartmentPeriod(organizationId, apartment.id, period),
+        await this.apartmentPeriod(apartment.id, period),
       );
     }
     return {
@@ -221,15 +213,14 @@ export class LedgerService {
 
   /** 水电差价：分表费用（Σ各房间读数差×分表单价）− 总表费用（读数差×总表单价） */
   private async utilityDiff(
-    organizationId: string,
     apartmentId: string,
     start: Date,
     end: Date,
   ): Promise<number> {
     const meters = await this.dataSource.getRepository(Meter).find({
       where: [
-        { organizationId, scope: MeterScope.APARTMENT, apartmentId },
-        { organizationId, scope: MeterScope.ROOM, room: { apartmentId } },
+        { scope: MeterScope.APARTMENT, apartmentId },
+        { scope: MeterScope.ROOM, room: { apartmentId } },
       ],
       relations: { room: true },
     });
@@ -246,7 +237,6 @@ export class LedgerService {
       if (meter.scope === MeterScope.ROOM && meter.roomId) {
         const lease = await this.dataSource.getRepository(Lease).findOne({
           where: {
-            organizationId,
             status: In(EFFECTIVE_LEASE_STATUSES),
             roomId: meter.roomId,
           },
@@ -262,7 +252,6 @@ export class LedgerService {
           .getRepository(MasterLease)
           .findOne({
             where: {
-              organizationId,
               apartmentId,
               status: In(['ACTIVE', 'EXPIRED']),
             },

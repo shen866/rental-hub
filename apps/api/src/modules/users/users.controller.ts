@@ -1,0 +1,76 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { SuccessResponseDto } from '../../common/dto/success-response.dto';
+import { PERMISSIONS } from '../roles/permissions.constants';
+import { AddMemberDto } from './dto/add-member.dto';
+import { UpdateMemberDto } from './dto/update-member.dto';
+import { User } from './entities/user.entity';
+import { UsersService } from './users.service';
+
+/** 用户与成员管理接口（独立部署，系统全局用户） */
+@ApiTags('Users')
+@ApiBearerAuth()
+@Controller('users')
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  @Get()
+  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @ApiOperation({ summary: '用户列表（含角色）' })
+  listUsers() {
+    return this.usersService.listUsers();
+  }
+
+  @Post('members')
+  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @ApiOperation({ summary: '添加成员（创建账号并设置角色）' })
+  @ApiNotFoundResponse({ description: '角色不存在' })
+  @ApiConflictResponse({ description: '该手机号已注册' })
+  addMember(@Body() dto: AddMemberDto) {
+    return this.usersService.addMember(dto);
+  }
+
+  @Patch('members/:id')
+  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @ApiOperation({ summary: '更新成员（用户名/角色）' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '成员不存在' })
+  async updateMember(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateMemberDto,
+  ) {
+    await this.usersService.updateMember(id, dto);
+    return { success: true };
+  }
+
+  @Delete('members/:id')
+  @RequirePermissions(PERMISSIONS.USER_MANAGE)
+  @ApiOperation({ summary: '移除成员（删除账号）' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiNotFoundResponse({ description: '成员不存在' })
+  async removeMember(
+    @CurrentUser() user: User,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    await this.usersService.removeMember(user.id, id);
+    return { success: true };
+  }
+}

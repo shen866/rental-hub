@@ -3,7 +3,6 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
-  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -12,13 +11,9 @@ import { Room } from './room.entity';
 
 /** 公寓：组织下管理的一栋/一处物业 */
 @Entity('apartments')
-@Index(['organizationId'])
 export class Apartment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   name: string;

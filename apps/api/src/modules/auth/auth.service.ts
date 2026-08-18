@@ -1,12 +1,13 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { SystemRole, User } from '../users/entities/user.entity';
+import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { LoginDto } from './dto/login.dto';
@@ -17,27 +18,39 @@ export interface AuthResult {
   user: Omit<User, 'passwordHash'>;
 }
 
-/** 注册、登录与密码管理 */
+/** 注册、登录与密码管理（独立部署模式） */
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
   ) {}
 
-  /** 注册账号并直接签发令牌 */
+  /**
+   * 注册账号并直接签发令牌。
+   * 注册流程会调用 UsersService.promoteIfFirstUser：
+   * 若系统中尚无管理员（owner），则将当前注册用户自动提升为管理员。
+   */
   async register(dto: RegisterDto): Promise<AuthResult> {
     const existing = await this.usersService.findByPhone(dto.phone);
     if (existing) throw new ConflictException('该手机号已注册');
 
+    this.logger.log(`新用户注册请求：phone=${dto.phone}, username=${dto.username}`);
     const passwordHash = await this.hashPassword(dto.password);
     const user = await this.usersService.createUser({
       phone: dto.phone,
       username: dto.username,
       passwordHash,
     });
-    return this.buildAuthResult(user);
+    await this.usersService.promoteIfFirstUser(user.id);
+    const reloaded = await this.usersService.findById(user.id);
+    if (reloaded?.role?.code === 'owner') {
+      this.logger.log(`首位注册用户 ${user.id} 已被授予管理员权限`);
+    }
+    return this.buildAuthResult(reloaded ?? user);
   }
 
   /** 校验手机号与密码并签发令牌 */
@@ -56,14 +69,15 @@ export class AuthService {
   /** 查询当前登录用户信息 */
   async getProfile(
     userId: string,
-  ): Promise<Pick<User, 'id' | 'phone' | 'username' | 'systemRole'>> {
+  ): Promise<Pick<User, 'id' | 'phone' | 'username' | 'roleId' | 'role'>> {
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException('账号不存在');
     return {
       id: user.id,
       phone: user.phone,
       username: user.username,
-      systemRole: user.systemRole ?? SystemRole.USER,
+      roleId: user.roleId,
+      role: user.role,
     };
   }
 

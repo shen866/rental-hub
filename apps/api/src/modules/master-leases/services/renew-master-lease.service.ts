@@ -32,11 +32,10 @@ export class RenewMasterLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     id: string,
     dto: RenewMasterLeaseDto,
   ): Promise<MasterLease> {
-    const oldLease = await this.masterLeasesService.getById(organizationId, id);
+    const oldLease = await this.masterLeasesService.getById(id);
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以续租');
     }
@@ -45,7 +44,6 @@ export class RenewMasterLeaseService {
       // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为空）
       const newLease = await manager.getRepository(MasterLease).save(
         manager.getRepository(MasterLease).create({
-          organizationId,
           apartmentId: oldLease.apartmentId,
           landlordId: oldLease.landlordId,
           startDate: startOfMasterLeaseDay(oldLease.endDate)
@@ -98,7 +96,6 @@ export class RenewMasterLeaseService {
       if (newLease.depositAmount > 0) {
         const newDeposit = await this.landlordDepositService.create(
           {
-            organizationId,
             masterLeaseId: newLease.id,
             amount: newLease.depositAmount,
           },
@@ -126,6 +123,6 @@ export class RenewMasterLeaseService {
       return newLease.id;
     });
 
-    return this.masterLeasesService.getById(organizationId, newLeaseId);
+    return this.masterLeasesService.getById(newLeaseId);
   }
 }

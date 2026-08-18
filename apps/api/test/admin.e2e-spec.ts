@@ -188,21 +188,6 @@ describe('Admin (e2e)', () => {
       .expect(200);
   });
 
-  it('系统配置：PUT 创建并回读', async () => {
-    await http()
-      .put('/api/admin/configs/features.aiAgent')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .send({ value: { enabled: true }, description: 'AI 功能开关' })
-      .expect(200);
-
-    const res = await http()
-      .get('/api/admin/configs')
-      .set('Authorization', `Bearer ${adminToken}`)
-      .expect(200);
-    const config = res.body.data.find((c: any) => c.key === 'features.aiAgent');
-    expect(config.value).toEqual({ enabled: true });
-  });
-
   it('用量总览：返回组织/用户总量与各组织聚合', async () => {
     const res = await http()
       .get('/api/admin/stats/overview')

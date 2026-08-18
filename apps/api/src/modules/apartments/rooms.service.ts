@@ -21,19 +21,18 @@ export class RoomsService {
     private readonly apartmentsService: ApartmentsService,
   ) {}
 
-  /** 按组织列出房间（含所属公寓） */
-  async list(organizationId: string): Promise<Room[]> {
+  /** 列出房间（含所属公寓） */
+  async list(): Promise<Room[]> {
     return this.roomsRepository.find({
-      where: { apartment: { organizationId } },
       relations: { apartment: true },
       order: { createdAt: 'DESC' },
     });
   }
 
-  /** 按 ID 获取组织内的房间 */
-  async getById(organizationId: string, roomId: string): Promise<Room> {
+  /** 按 ID 获取房间 */
+  async getById(roomId: string): Promise<Room> {
     const room = await this.roomsRepository.findOne({
-      where: { id: roomId, apartment: { organizationId } },
+      where: { id: roomId },
       relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');
@@ -42,11 +41,10 @@ export class RoomsService {
 
   /** 批量创建房间：输入内按房间号去重，已存在的房间号跳过 */
   async batchCreate(
-    organizationId: string,
     apartmentId: string,
     rooms: Array<Partial<Room>>,
   ): Promise<Room[]> {
-    await this.apartmentsService.getById(organizationId, apartmentId);
+    await this.apartmentsService.getById(apartmentId);
 
     const deduped = rooms.filter(
       (room, index) =>
@@ -72,12 +70,8 @@ export class RoomsService {
   }
 
   /** 更新房间；已租房间不能直接改为空置（需走退租流程） */
-  async update(
-    organizationId: string,
-    roomId: string,
-    data: Partial<Room>,
-  ): Promise<void> {
-    const room = await this.getById(organizationId, roomId);
+  async update(roomId: string, data: Partial<Room>): Promise<void> {
+    const room = await this.getById(roomId);
     if (
       room.status === RoomStatus.OCCUPIED &&
       data.status === RoomStatus.VACANT
@@ -94,8 +88,8 @@ export class RoomsService {
   }
 
   /** 删除房间（软删）；存在生效租约时拒绝 */
-  async remove(organizationId: string, roomId: string): Promise<void> {
-    await this.getById(organizationId, roomId);
+  async remove(roomId: string): Promise<void> {
+    await this.getById(roomId);
     const activeLeases = await this.leasesRepository.count({
       where: { roomId, status: LeaseStatus.ACTIVE },
     });

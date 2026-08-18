@@ -35,7 +35,6 @@ const CYCLE_MONTHS: Record<RentCycle, number> = {
   YEARLY: 12,
 };
 
-/** 尾期账单入参：在事务内创建（尾期租金按天折算 + 尾期水电按读数实算 + 损坏扣款） */
 type TailBillInput = {
   lease: Lease & { fees?: LeaseFee[] };
   periodStart: Date;
@@ -45,12 +44,6 @@ type TailBillInput = {
   finalPowerReading?: number;
 };
 
-/**
- * 退租编排（lease.terminate，§5.3）：
- * 验收 → 终表 → 尾期账单 → 押金清算 → 尾账改标 → 释放房间 + 租约 TERMINATED。
- * 跨外部退款不适用单一 DB 事务，本实现把退款以外步骤放在一个事务内完成；
- * 退款流水与尾账改标由 SettleDepositService 在同一事务内承担（当前无外部退款通道，Saga 留待接入真实退款）。
- */
 @Injectable()
 export class TerminateLeaseService {
   constructor(
@@ -61,13 +54,12 @@ export class TerminateLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     leaseId: string,
     dto: TerminateLeaseDto,
     operatorId: string,
   ) {
     const lease = await this.dataSource.getRepository(Lease).findOne({
-      where: { id: leaseId, organizationId },
+      where: { id: leaseId },
       relations: { fees: true, room: true },
     });
     if (!lease) throw new NotFoundException('租约不存在');
@@ -83,10 +75,8 @@ export class TerminateLeaseService {
       : dayjs.utc().startOf('day').toDate();
 
     return this.dataSource.transaction(async (manager) => {
-      // 1. 验收单 PENDING → INSPECTED
       const checkout = await manager.getRepository(Checkout).save(
         manager.getRepository(Checkout).create({
-          organizationId,
           leaseId,
           status: CheckoutStatus.PENDING,
           inspectionNote: dto.inspectionNote ?? null,
@@ -97,7 +87,6 @@ export class TerminateLeaseService {
         status: CheckoutStatus.INSPECTED,
       });
 
-      // 2. 尾期账单（补最后账期：租金按天折算、水电按终表实算、损坏扣款）
       const periodStart = await this.resolveTailPeriodStart(
         lease,
         terminateDate,
@@ -118,15 +107,12 @@ export class TerminateLeaseService {
         manager,
       );
 
-      // 3. 押金清算（抵扣 → 退款 → 尾账改标）
       const settleResult = await this.settleDepositService.settle(
-        organizationId,
         leaseId,
         { operatorId, refundMethod: dto.refundMethod },
         manager,
       );
 
-      // 4. 清算单快照（清算时刻只读，不回写）
       const utilityAmount = addMoney(
         ...(tailBill.items ?? [])
           .filter((item) => item.category === BillCategory.UTILITY)
@@ -134,7 +120,6 @@ export class TerminateLeaseService {
       );
       const settlement = await manager.getRepository(Settlement).save(
         manager.getRepository(Settlement).create({
-          organizationId,
           checkoutId: checkout.id,
           leaseId,
           unpaidAmount: settleResult.unpaidBeforeAmount,
@@ -147,7 +132,6 @@ export class TerminateLeaseService {
         }),
       );
 
-      // 5. 验收单 SETTLED + 释放房间 + 租约 TERMINATED
       await manager.getRepository(Checkout).update(checkout.id, {
         status: CheckoutStatus.SETTLED,
       });
@@ -170,7 +154,6 @@ export class TerminateLeaseService {
     });
   }
 
-  /** 尾期账单起点：最近一张非作废账单的出账日（无则起租日），与终止日取较晚者 */
   private async resolveTailPeriodStart(
     lease: Lease,
     terminateDate: Date,
@@ -189,7 +172,6 @@ export class TerminateLeaseService {
     return latest;
   }
 
-  /** 在事务内创建尾期账单（尾期租金按天折算，水电按终表读数实算，损坏扣款落 OTHER 条目） */
   private async createTailBill(
     input: TailBillInput,
     manager: EntityManager,
@@ -202,7 +184,7 @@ export class TerminateLeaseService {
     const cycleMonths = CYCLE_MONTHS[lease.rentCycle];
     const cycleEnd = periodStartDay.add(cycleMonths, 'month');
     const cycleDays = cycleEnd.diff(periodStartDay, 'day');
-    const occupiedDays = terminateDay.diff(periodStartDay, 'day') + 1; // 含起止当天
+    const occupiedDays = terminateDay.diff(periodStartDay, 'day') + 1;
     const ratio = cycleDays > 0 ? occupiedDays / cycleDays : 0;
 
     const items: Array<{
@@ -231,7 +213,6 @@ export class TerminateLeaseService {
       });
     }
 
-    // 终表读数 → 尾期水电（上次读数在 periodStart 之前/之时）
     if (input.finalWaterReading !== undefined) {
       const amount = await this.utilityAmount(
         lease,
@@ -277,7 +258,6 @@ export class TerminateLeaseService {
 
     const bill = await manager.getRepository(Bill).save(
       manager.getRepository(Bill).create({
-        organizationId: lease.organizationId,
         leaseId: lease.id,
         billingDate: periodStartDay.toDate(),
         dueDate: terminateDay.toDate(),
@@ -296,7 +276,6 @@ export class TerminateLeaseService {
     return { ...bill, items: savedItems };
   }
 
-  /** 计算尾期水电：最近一次读数在 periodStart 前/时，与终表读数之差 × 倍率 × 单价 */
   private async utilityAmount(
     lease: Lease,
     type: MeterType,
@@ -305,7 +284,6 @@ export class TerminateLeaseService {
     manager: EntityManager,
   ): Promise<number> {
     const meter = await this.metersService.findOrCreateRoomMeter(
-      lease.organizationId,
       lease.roomId,
       type,
       manager,
@@ -314,10 +292,8 @@ export class TerminateLeaseService {
       where: { meterId: meter.id, readingDate: LessThanOrEqual(periodStart) },
       order: { readingDate: 'DESC' },
     });
-    // 终表读数落库（归属本租约）
     await manager.getRepository(MeterReading).save(
       manager.getRepository(MeterReading).create({
-        organizationId: lease.organizationId,
         meterId: meter.id,
         leaseId: lease.id,
         readingDate: dayjs.utc().startOf('day').toDate(),

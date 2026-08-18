@@ -39,7 +39,6 @@ export class MasterLeasesService {
 
   /** 按组织列出拿房合同（含公寓、房东） */
   list(
-    organizationId: string,
     filters?: {
       status?: MasterLeaseStatus;
       apartmentId?: string;
@@ -48,7 +47,6 @@ export class MasterLeasesService {
   ): Promise<MasterLease[]> {
     return this.masterLeasesRepository.find({
       where: {
-        organizationId,
         ...(filters?.status ? { status: filters.status } : {}),
         ...(filters?.apartmentId ? { apartmentId: filters.apartmentId } : {}),
         ...(filters?.landlordId ? { landlordId: filters.landlordId } : {}),
@@ -59,9 +57,9 @@ export class MasterLeasesService {
   }
 
   /** 拿房合同详情（含公寓、房东） */
-  async getById(organizationId: string, id: string): Promise<MasterLease> {
+  async getById(id: string): Promise<MasterLease> {
     const masterLease = await this.masterLeasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
       relations: { apartment: true, landlord: true },
     });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
@@ -70,19 +68,17 @@ export class MasterLeasesService {
 
   /** 签约前置校验：公寓与房东属于本组织；直接生效时校验公寓排他 */
   async assertSignable(
-    organizationId: string,
     dto: SignMasterLeaseDto,
   ): Promise<void> {
-    await this.apartmentsService.getById(organizationId, dto.apartmentId);
-    await this.landlordsService.getById(organizationId, dto.landlordId);
+    await this.apartmentsService.getById(dto.apartmentId);
+    await this.landlordsService.getById(dto.landlordId);
     if (dto.status === MasterLeaseStatus.ACTIVE) {
-      await this.assertApartmentAvailable(organizationId, dto.apartmentId);
+      await this.assertApartmentAvailable(dto.apartmentId);
     }
   }
 
   /** 公寓排他校验：同一公寓最多一份生效（ACTIVE/EXPIRED）拿房合同 */
   async assertApartmentAvailable(
-    organizationId: string,
     apartmentId: string,
     excludeId?: string,
     manager?: EntityManager,
@@ -91,7 +87,6 @@ export class MasterLeasesService {
       .getRepository(MasterLease)
       .findOne({
         where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
-          organizationId,
           apartmentId,
           status,
         })),
@@ -104,13 +99,11 @@ export class MasterLeasesService {
   /** 在给定事务内写入拿房合同，返回合同（含 id/status） */
   async createMasterLeaseRecord(
     manager: EntityManager,
-    organizationId: string,
     dto: SignMasterLeaseDto,
   ): Promise<MasterLease> {
     const status = dto.status ?? MasterLeaseStatus.DRAFT;
     return manager.getRepository(MasterLease).save(
       manager.getRepository(MasterLease).create({
-        organizationId,
         apartmentId: dto.apartmentId,
         landlordId: dto.landlordId,
         startDate: startOfMasterLeaseDay(dto.startDate).toDate(),
@@ -132,18 +125,16 @@ export class MasterLeasesService {
 
   /** 激活前置校验：合同须为 DRAFT，公寓无其他生效拿房合同 */
   async assertActivatable(
-    organizationId: string,
     id: string,
   ): Promise<{ masterLease: MasterLease }> {
     const masterLease = await this.masterLeasesRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
     });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
     if (masterLease.status !== MasterLeaseStatus.DRAFT) {
       throw new BadRequestException('仅草稿状态的拿房合同可以激活');
     }
     await this.assertApartmentAvailable(
-      organizationId,
       masterLease.apartmentId,
       masterLease.id,
     );

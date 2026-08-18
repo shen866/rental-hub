@@ -7,7 +7,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
 import { Landlord } from './entities/landlord.entity';
 
-/** 房东档案管理 */
 @Injectable()
 export class LandlordsService {
   constructor(
@@ -15,23 +14,20 @@ export class LandlordsService {
     private readonly landlordsRepository: Repository<Landlord>,
   ) {}
 
-  /** 按组织列出房东，keyword 匹配姓名或手机号 */
-  async list(organizationId: string, keyword?: string): Promise<Landlord[]> {
+  async list(keyword?: string): Promise<Landlord[]> {
     const where = keyword
       ? [
-          { organizationId, name: ILike(`%${keyword}%`) },
-          { organizationId, phone: ILike(`%${keyword}%`) },
+          { name: ILike(`%${keyword}%`) },
+          { phone: ILike(`%${keyword}%`) },
         ]
-      : { organizationId };
+      : {};
     return this.landlordsRepository.find({
       where,
       order: { createdAt: 'DESC' },
     });
   }
 
-  /** 创建房东；同组织同手机号视为同一房东，重复创建报错 */
   async create(
-    organizationId: string,
     data: {
       name: string;
       phone: string;
@@ -42,26 +38,23 @@ export class LandlordsService {
     },
   ): Promise<Landlord> {
     const existing = await this.landlordsRepository.findOne({
-      where: { organizationId, phone: data.phone },
+      where: { phone: data.phone },
     });
     if (existing) throw new ConflictException('该手机号的房东已存在');
     return this.landlordsRepository.save(
-      this.landlordsRepository.create({ ...data, organizationId }),
+      this.landlordsRepository.create({ ...data }),
     );
   }
 
-  /** 按 ID 获取组织内的房东 */
-  async getById(organizationId: string, id: string): Promise<Landlord> {
+  async getById(id: string): Promise<Landlord> {
     const landlord = await this.landlordsRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
     });
     if (!landlord) throw new NotFoundException('房东不存在');
     return landlord;
   }
 
-  /** 更新房东信息 */
   async update(
-    organizationId: string,
     id: string,
     data: Partial<
       Pick<
@@ -70,19 +63,18 @@ export class LandlordsService {
       >
     >,
   ): Promise<void> {
-    const landlord = await this.getById(organizationId, id);
+    const landlord = await this.getById(id);
     if (data.phone && data.phone !== landlord.phone) {
       const existing = await this.landlordsRepository.findOne({
-        where: { organizationId, phone: data.phone },
+        where: { phone: data.phone },
       });
       if (existing) throw new ConflictException('该手机号的房东已存在');
     }
     await this.landlordsRepository.update(id, data);
   }
 
-  /** 删除房东（软删） */
-  async remove(organizationId: string, id: string): Promise<void> {
-    await this.getById(organizationId, id);
+  async remove(id: string): Promise<void> {
+    await this.getById(id);
     await this.landlordsRepository.softDelete(id);
   }
 }

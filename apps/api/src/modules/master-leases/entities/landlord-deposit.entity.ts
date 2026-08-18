@@ -2,7 +2,6 @@ import {
   Column,
   CreateDateColumn,
   Entity,
-  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -27,13 +26,9 @@ export enum LandlordDepositStatus {
  * 在事务内重算的冗余快照，唯一事实源是流水。
  */
 @Entity('landlord_deposits')
-@Index(['organizationId', 'status'])
 export class LandlordDeposit {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   masterLeaseId: string;

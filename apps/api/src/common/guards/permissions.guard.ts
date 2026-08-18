@@ -6,10 +6,10 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { hasPermission } from '../../modules/organizations/permissions.constants';
+import { hasPermission } from '../../modules/roles/permissions.constants';
 import { REQUIRE_PERMISSIONS_KEY } from '../decorators/require-permissions.decorator';
 
-/** 权限守卫：校验 OrgContextGuard 挂载的组织权限是否满足路由要求 */
+/** 权限守卫：直接从当前用户关联的角色中获取权限，校验路由要求 */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -21,10 +21,12 @@ export class PermissionsGuard implements CanActivate {
     );
     if (!required || required.length === 0) return true;
 
-    const request = context
-      .switchToHttp()
-      .getRequest<Request & { orgPermissions?: string[] }>();
-    const granted = request.orgPermissions ?? [];
+    const request = context.switchToHttp().getRequest<
+      Request & {
+        user?: { role?: { permissions?: string[] } | null };
+      }
+    >();
+    const granted = request.user?.role?.permissions ?? [];
     const allowed = required.every((permission) =>
       hasPermission(granted, permission),
     );

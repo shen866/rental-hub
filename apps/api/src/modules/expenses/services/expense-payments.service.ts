@@ -67,10 +67,9 @@ export class ExpensePaymentsService {
   }
 
   /** 付款记录列表（按付款时间倒序，含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
-  async list(orgId: string, method?: PaymentMethod): Promise<Disbursement[]> {
+  async list(method?: PaymentMethod): Promise<Disbursement[]> {
     const disbursements = await this.disbursements().find({
       where: {
-        expense: { organizationId: orgId },
         ...(method ? { method } : {}),
       },
       relations: {
@@ -119,14 +118,13 @@ export class ExpensePaymentsService {
 
   /** 单应付付款 */
   async recordExpensePayment(
-    orgId: string,
     expenseId: string,
     userId: string,
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement> {
     const expense = await this.expenses(manager).findOne({
-      where: { id: expenseId, organizationId: orgId },
+      where: { id: expenseId },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     assertExpensePaymentAllowed(expense, input.amount);
@@ -147,14 +145,12 @@ export class ExpensePaymentsService {
 
   /** 合同级付款：按账期从旧到新分摊到该合同各未结清应付（镜像租约级收款） */
   async recordMasterLeasePayment(
-    orgId: string,
     masterLeaseId: string,
     userId: string,
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement[]> {
     const masterLease = await this.masterLeaseQueries.findById(
-      orgId,
       masterLeaseId,
     );
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
@@ -162,7 +158,6 @@ export class ExpensePaymentsService {
     const expenses = await this.expenses(manager).find({
       where: {
         masterLeaseId,
-        organizationId: orgId,
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PENDING])),
       },
       order: { billingDate: 'ASC' },

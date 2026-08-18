@@ -186,14 +186,12 @@ export class ExpenseEngineService {
 
   /** 查找表计在指定日期或之前最近的一条读数（向后对齐） */
   private async findReadingAtOrBefore(
-    organizationId: string,
     meterId: string,
     date: Date,
     manager?: EntityManager,
   ) {
     return this.meterReadings(manager).findOne({
       where: {
-        organizationId,
         meterId,
         readingDate: LessThanOrEqual(startOfDay(date).toDate()),
       },
@@ -230,13 +228,11 @@ export class ExpenseEngineService {
     };
     if (waterMeter) {
       readings.previousWater = await this.findReadingAtOrBefore(
-        masterLease.organizationId,
         waterMeter.id,
         periodStart,
         manager,
       );
       readings.currentWater = await this.findReadingAtOrBefore(
-        masterLease.organizationId,
         waterMeter.id,
         periodEnd,
         manager,
@@ -244,13 +240,11 @@ export class ExpenseEngineService {
     }
     if (powerMeter) {
       readings.previousPower = await this.findReadingAtOrBefore(
-        masterLease.organizationId,
         powerMeter.id,
         periodStart,
         manager,
       );
       readings.currentPower = await this.findReadingAtOrBefore(
-        masterLease.organizationId,
         powerMeter.id,
         periodEnd,
         manager,
@@ -385,7 +379,6 @@ export class ExpenseEngineService {
 
     const expense = await this.expenses(manager).save(
       this.expenses(manager).create({
-        organizationId: masterLease.organizationId,
         masterLeaseId: masterLease.id,
         billingDate: billingDay,
         dueDate: billingDay,
@@ -433,14 +426,12 @@ export class ExpenseEngineService {
     return generated;
   }
 
-  /** 生成应付入口：指定拿房合同或组织内全部生效合同 */
+  /** 生成应付入口：指定拿房合同或全部生效合同 */
   async generateExpenses(
-    orgId: string,
     options?: { masterLeaseId?: string; today?: Date },
   ): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
     if (options?.masterLeaseId) {
       const masterLease = await this.masterLeaseQueries.findById(
-        orgId,
         options.masterLeaseId,
       );
       if (!masterLease) throw new NotFoundException('拿房合同不存在');
@@ -452,7 +443,7 @@ export class ExpenseEngineService {
         expenseIds: expenses.map((expense) => expense.id),
       };
     }
-    const masterLeases = await this.masterLeaseQueries.findEffective(orgId);
+    const masterLeases = await this.masterLeaseQueries.findEffective();
     const expenseIds: string[] = [];
     for (const masterLease of masterLeases) {
       const expenses = await this.generateMasterLeaseExpenses(masterLease, {
@@ -465,12 +456,11 @@ export class ExpenseEngineService {
 
   /** 按已有总表读数重算应付水电条目（PENDING→UNPAID）；读数不足或倒退时保持原状 */
   async retryExpenseBilling(
-    orgId: string,
     expenseId: string,
     manager?: EntityManager,
   ): Promise<Expense> {
     const expense = await this.expenses(manager).findOne({
-      where: { id: expenseId, organizationId: orgId },
+      where: { id: expenseId },
       relations: { items: true, masterLease: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');

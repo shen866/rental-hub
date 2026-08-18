@@ -1220,82 +1220,6 @@
         ]
       }
     },
-    "/api/admin/configs": {
-      "get": {
-        "operationId": "AdminConfigsController_listConfigs",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SystemConfig"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "全部系统配置项",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/configs/{key}": {
-      "put": {
-        "operationId": "AdminConfigsController_upsertConfig",
-        "parameters": [
-          {
-            "name": "key",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertSystemConfigDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SystemConfig"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "设置配置项（不存在则创建）",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
     "/api/admin/stats/overview": {
       "get": {
         "operationId": "AdminStatsController_getOverview",
@@ -6461,56 +6385,6 @@
             "minimum": 0
           }
         }
-      },
-      "SystemConfig": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string",
-            "description": "配置键，全局唯一（如 features.aiAgent）"
-          },
-          "value": {
-            "type": "object",
-            "description": "配置值（任意 JSON）"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "key",
-          "value",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "UpsertSystemConfigDto": {
-        "type": "object",
-        "properties": {
-          "value": {
-            "type": "object",
-            "description": "配置值（任意 JSON）"
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "value"
-        ]
       },
       "Apartment": {
         "type": "object",

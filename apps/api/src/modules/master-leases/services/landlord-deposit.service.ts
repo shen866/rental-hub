@@ -17,7 +17,6 @@ import {
 
 /** 创建付房东押金入参 */
 export type CreateLandlordDepositInput = {
-  organizationId: string;
   masterLeaseId: string;
   amount: number;
   note?: string | null;
@@ -53,13 +52,12 @@ export class LandlordDepositService {
     );
   }
 
-  /** 组织付房东押金台账：含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
-  listByOrg(
-    orgId: string,
+  /** 付房东押金台账：含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
+  list(
     status?: LandlordDepositStatus,
   ): Promise<LandlordDeposit[]> {
     return this.deposits().find({
-      where: { organizationId: orgId, ...(status ? { status } : {}) },
+      where: { ...(status ? { status } : {}) },
       relations: {
         masterLease: { apartment: true, landlord: true },
         transactions: true,

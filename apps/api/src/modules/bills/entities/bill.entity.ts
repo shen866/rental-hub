@@ -33,14 +33,10 @@ export enum BillSource {
 
 /** 账单：某个账期应向租约收取的一笔款项 */
 @Entity('bills')
-@Index(['organizationId', 'status'])
 @Index(['leaseId', 'billingDate'])
 export class Bill {
   @PrimaryGeneratedColumn('uuid')
   id: string;
-
-  @Column()
-  organizationId: string;
 
   @Column()
   leaseId: string;

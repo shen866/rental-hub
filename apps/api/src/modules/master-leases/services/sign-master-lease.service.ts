@@ -25,16 +25,14 @@ export class SignMasterLeaseService {
   ) {}
 
   async execute(
-    organizationId: string,
     dto: SignMasterLeaseDto,
   ): Promise<MasterLease> {
-    await this.masterLeasesService.assertSignable(organizationId, dto);
+    await this.masterLeasesService.assertSignable(dto);
 
     const masterLeaseId = await this.dataSource.transaction(async (manager) => {
       const masterLease =
         await this.masterLeasesService.createMasterLeaseRecord(
           manager,
-          organizationId,
           dto,
         );
       // 草稿只落合同，不产生任何押金/应付联动
@@ -50,7 +48,7 @@ export class SignMasterLeaseService {
       return masterLease.id;
     });
 
-    return this.masterLeasesService.getById(organizationId, masterLeaseId);
+    return this.masterLeasesService.getById(masterLeaseId);
   }
 
   /** 生效联动：建付房东押金、出首期应付（供签约/激活/续租复用） */
@@ -61,7 +59,6 @@ export class SignMasterLeaseService {
     if (masterLease.depositAmount > 0) {
       await this.landlordDepositService.create(
         {
-          organizationId: masterLease.organizationId,
           masterLeaseId: masterLease.id,
           amount: masterLease.depositAmount,
         },

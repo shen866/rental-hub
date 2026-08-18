@@ -1,6 +1,7 @@
 import {
   AccountBookOutlined,
   ApartmentOutlined,
+  RobotOutlined,
   ContactsOutlined,
   DashboardOutlined,
   FileTextOutlined,
@@ -16,28 +17,21 @@ import {
   UserOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
 import {
   App,
   Avatar,
-  Button,
   Dropdown,
   Form,
   Input,
   Layout,
   Menu,
   Modal,
-  Select,
   Space,
 } from 'antd';
 import { useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import {
-  useAuthControllerChangePassword,
-  useOrganizationsControllerListMyOrganizations,
-} from '@rental-hub/api-client';
+import { useAuthControllerChangePassword } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
-import { isSystemUser } from '../auth/systemPermissions';
 import { useErrorMessage } from '../lib/http';
 
 const { Header, Sider, Content } = Layout;
@@ -127,13 +121,29 @@ const MENU_ITEMS = [
   },
   { type: 'divider' as const },
   {
+    type: 'group' as const,
+    key: 'group-agent',
+    label: 'AI 助手',
+    children: [
+      {
+        key: '/agent',
+        icon: <RobotOutlined />,
+        label: <Link to="/agent">对话</Link>,
+      },
+      {
+        key: '/agent/manage',
+        icon: <SettingOutlined />,
+        label: <Link to="/agent/manage">Agent 管理</Link>,
+      },
+    ],
+  },
+  {
     key: '/organization',
     icon: <SettingOutlined />,
     label: <Link to="/organization">组织管理</Link>,
   },
 ];
 
-/** 所有可跳转的菜单 key（含分组内的子项） */
 const MENU_KEYS = MENU_ITEMS.flatMap((item) =>
   'children' in item && item.children
     ? item.children.map((child) => child.key)
@@ -142,7 +152,6 @@ const MENU_KEYS = MENU_ITEMS.flatMap((item) =>
       : [],
 );
 
-/** 匹配当前路径对应的菜单 key（前缀匹配，详情页高亮列表菜单） */
 function selectedMenuKey(pathname: string): string {
   const match = MENU_KEYS.filter((key) => key !== '/').find((key) =>
     pathname.startsWith(key),
@@ -150,15 +159,10 @@ function selectedMenuKey(pathname: string): string {
   return match ?? '/';
 }
 
-interface OrgMemberEntry {
-  organization?: { id: string; name: string };
-}
-
 export default function AdminLayout() {
-  const { user, org, selectOrg, signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [pwdOpen, setPwdOpen] = useState(false);
@@ -166,12 +170,6 @@ export default function AdminLayout() {
     oldPassword: string;
     newPassword: string;
   }>();
-
-  const { data: orgsResp } = useOrganizationsControllerListMyOrganizations();
-  const orgOptions = ((orgsResp?.data ?? []) as OrgMemberEntry[])
-    .map((entry) => entry.organization)
-    .filter((o): o is { id: string; name: string } => Boolean(o))
-    .map((o) => ({ label: o.name, value: o.id }));
 
   const changePassword = useAuthControllerChangePassword({
     mutation: {
@@ -243,22 +241,6 @@ export default function AdminLayout() {
           }}
         >
           <Space size="large">
-            {isSystemUser(user?.systemRole) && (
-              <Button onClick={() => void navigate('/admin')}>运营后台</Button>
-            )}
-            <Select
-              style={{ minWidth: 200 }}
-              placeholder="选择组织"
-              value={org?.id}
-              options={orgOptions}
-              onChange={(id) => {
-                const target = orgOptions.find((o) => o.value === id);
-                if (target) {
-                  selectOrg({ id: target.value, name: target.label });
-                  void queryClient.invalidateQueries();
-                }
-              }}
-            />
             <Dropdown
               menu={{
                 items: [

@@ -15,31 +15,37 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import {
-  useOrganizationsControllerAddMember,
-  useOrganizationsControllerCreateRole,
-  useOrganizationsControllerDeleteRole,
-  useOrganizationsControllerListMembers,
-  useOrganizationsControllerListRoles,
-  useOrganizationsControllerRemoveMember,
-  useOrganizationsControllerUpdateMember,
-  useOrganizationsControllerUpdateRole,
-  type OrganizationMemberDto,
-  type Role,
-} from '@rental-hub/api-client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
-import {
-  ORG_MEMBER_STATUS,
-  PERMISSION,
-  enumLabel,
-  enumOptions,
-  enumTag,
-} from '../../constants/enums';
+import { PERMISSION, enumLabel, enumOptions, enumTag } from '../../constants/enums';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
+interface Role {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  permissions: string[];
+  system: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface MemberUser {
+  id: string;
+  phone: string;
+  username: string;
+  roleId?: string | null;
+  role?: Role | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 interface MemberFormValues {
   phone: string;
+  username: string;
+  password: string;
   roleId: string;
 }
 
@@ -49,19 +55,44 @@ interface RoleFormValues {
   permissions: string[];
 }
 
+/** 简单封装带 auth 头的 fetch，解包 { data } 响应 */
+async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const token = localStorage.getItem('token');
+  const headers = new Headers(options.headers ?? {});
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  headers.set('Content-Type', 'application/json');
+  const response = await fetch(url, { ...options, headers });
+  const body = await response.json().catch(() => undefined);
+  if (!response.ok) {
+    const message =
+      (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
+        ? body.message
+        : null) ?? '请求失败，请稍后重试';
+    throw new Error(message);
+  }
+  if (body && typeof body === 'object' && 'data' in body) {
+    return (body as { data: T }).data;
+  }
+  return body as T;
+}
+
 export default function OrganizationPage() {
   const { message } = App.useApp();
+  const { user: currentUser } = useAuth();
   const showError = useErrorMessage();
-  const { org } = useAuth();
-  const orgId = org?.id ?? '';
+  const queryClient = useQueryClient();
 
-  const membersQuery = useOrganizationsControllerListMembers(orgId);
-  const rolesQuery = useOrganizationsControllerListRoles(orgId);
-  const members = useMemo(
-    () => membersQuery.data?.data ?? [],
-    [membersQuery.data],
-  );
-  const roles = useMemo(() => rolesQuery.data?.data ?? [], [rolesQuery.data]);
+  // 用户列表 & 角色列表（通过 REST API 直接调用，无需 organizations 控制器 hooks）
+  const usersQuery = useQuery({
+    queryKey: ['users'],
+    queryFn: () => apiFetch<MemberUser[]>('/api/users'),
+  });
+  const rolesQuery = useQuery({
+    queryKey: ['roles'],
+    queryFn: () => apiFetch<Role[]>('/api/roles'),
+  });
+  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
+  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
 
   const roleOptions = useMemo(
     () => roles.map((role) => ({ label: role.name, value: role.id })),
@@ -75,104 +106,114 @@ export default function OrganizationPage() {
   const [roleForm] = Form.useForm<RoleFormValues>();
 
   const invalidate = () => {
-    void membersQuery.refetch();
-    void rolesQuery.refetch();
+    void queryClient.invalidateQueries({ queryKey: ['users'] });
+    void queryClient.invalidateQueries({ queryKey: ['roles'] });
   };
 
-  const addMemberMutation = useOrganizationsControllerAddMember({
-    mutation: {
-      onSuccess: () => {
-        message.success('成员已添加');
-        setMemberOpen(false);
-        memberForm.resetFields();
-        invalidate();
-      },
-      onError: showError,
+  // ===== Mutations =====
+  const addMemberMutation = useMutation({
+    mutationFn: (values: MemberFormValues) =>
+      apiFetch<MemberUser>('/api/users/members', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      }),
+    onSuccess: () => {
+      message.success('成员已添加');
+      setMemberOpen(false);
+      memberForm.resetFields();
+      invalidate();
     },
+    onError: showError,
   });
 
-  const updateMemberMutation = useOrganizationsControllerUpdateMember({
-    mutation: {
-      onSuccess: () => {
-        message.success('成员角色已更新');
-        invalidate();
-      },
-      onError: showError,
+  const updateMemberMutation = useMutation({
+    mutationFn: ({ id, roleId, username }: { id: string; roleId?: string; username?: string }) =>
+      apiFetch('/api/users/members/' + id, {
+        method: 'PATCH',
+        body: JSON.stringify({ roleId, username }),
+      }),
+    onSuccess: () => {
+      message.success('成员信息已更新');
+      invalidate();
     },
+    onError: showError,
   });
 
-  const removeMemberMutation = useOrganizationsControllerRemoveMember({
-    mutation: {
-      onSuccess: () => {
-        message.success('成员已移除');
-        invalidate();
-      },
-      onError: showError,
+  const removeMemberMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch('/api/users/members/' + id, { method: 'DELETE' }),
+    onSuccess: () => {
+      message.success('成员已移除');
+      invalidate();
     },
+    onError: showError,
   });
 
-  const saveRoleMutation = useOrganizationsControllerCreateRole({
-    mutation: {
-      onSuccess: () => {
-        message.success('角色已创建');
-        setRoleOpen(false);
-        invalidate();
-      },
-      onError: showError,
+  const saveRoleMutation = useMutation({
+    mutationFn: (values: RoleFormValues) =>
+      apiFetch<Role>('/api/roles', {
+        method: 'POST',
+        body: JSON.stringify(values),
+      }),
+    onSuccess: () => {
+      message.success('角色已创建');
+      setRoleOpen(false);
+      invalidate();
     },
+    onError: showError,
   });
 
-  const updateRoleMutation = useOrganizationsControllerUpdateRole({
-    mutation: {
-      onSuccess: () => {
-        message.success('角色已更新');
-        setRoleTarget(null);
-        invalidate();
-      },
-      onError: showError,
+  const updateRoleMutation = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: RoleFormValues }) =>
+      apiFetch('/api/roles/' + id, {
+        method: 'PATCH',
+        body: JSON.stringify(values),
+      }),
+    onSuccess: () => {
+      message.success('角色已更新');
+      setRoleTarget(null);
+      invalidate();
     },
+    onError: showError,
   });
 
-  const deleteRoleMutation = useOrganizationsControllerDeleteRole({
-    mutation: {
-      onSuccess: () => {
-        message.success('角色已删除');
-        invalidate();
-      },
-      onError: showError,
+  const deleteRoleMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiFetch('/api/roles/' + id, { method: 'DELETE' }),
+    onSuccess: () => {
+      message.success('角色已删除');
+      invalidate();
     },
+    onError: showError,
   });
 
   const handleAddMember = async () => {
     const values = await memberForm.validateFields();
-    addMemberMutation.mutate({ id: orgId, data: values });
+    addMemberMutation.mutate(values);
   };
 
   const handleSaveRole = async () => {
     const values = await roleForm.validateFields();
-    saveRoleMutation.mutate({ id: orgId, data: values });
+    saveRoleMutation.mutate(values);
   };
 
   const handleUpdateRole = async () => {
     if (!roleTarget) return;
     const values = await roleForm.validateFields();
-    updateRoleMutation.mutate({
-      id: orgId,
-      roleId: roleTarget.id,
-      data: values,
-    });
+    updateRoleMutation.mutate({ id: roleTarget.id, values });
   };
 
-  const memberColumns: ColumnsType<OrganizationMemberDto> = [
+  // ===== Table Columns =====
+  const memberColumns: ColumnsType<MemberUser> = [
     {
       title: '用户名',
+      dataIndex: 'username',
       key: 'username',
-      render: (_, record) => record.user?.username ?? '-',
     },
     {
       title: '手机号',
+      dataIndex: 'phone',
       key: 'phone',
-      render: (_, record) => record.user?.phone ?? '-',
     },
     {
       title: '角色',
@@ -185,12 +226,6 @@ export default function OrganizationPage() {
         ),
     },
     {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      render: (value: string) => enumTag(ORG_MEMBER_STATUS, value),
-    },
-    {
       title: '加入时间',
       dataIndex: 'createdAt',
       key: 'createdAt',
@@ -199,34 +234,31 @@ export default function OrganizationPage() {
     {
       title: '操作',
       key: 'actions',
-      render: (_, record) => (
-        <Space size="small">
-          <Select
-            size="small"
-            placeholder="变更角色"
-            style={{ width: 140 }}
-            options={roleOptions}
-            value={record.role?.id ?? undefined}
-            onChange={(roleId) =>
-              updateMemberMutation.mutate({
-                id: orgId,
-                memberId: record.id,
-                data: { roleId },
-              })
-            }
-          />
-          <Popconfirm
-            title="确认移除该成员？"
-            onConfirm={() =>
-              removeMemberMutation.mutate({ id: orgId, memberId: record.id })
-            }
-          >
-            <Button type="link" size="small" danger>
-              移除
-            </Button>
-          </Popconfirm>
-        </Space>
-      ),
+      render: (_, record) =>
+        currentUser?.id === record.id ? (
+          <Typography.Text type="secondary">当前用户</Typography.Text>
+        ) : (
+          <Space size="small">
+            <Select
+              size="small"
+              placeholder="变更角色"
+              style={{ width: 140 }}
+              options={roleOptions}
+              value={record.role?.id ?? undefined}
+              onChange={(roleId) =>
+                updateMemberMutation.mutate({ id: record.id, roleId })
+              }
+            />
+            <Popconfirm
+              title="确认移除该成员？"
+              onConfirm={() => removeMemberMutation.mutate(record.id)}
+            >
+              <Button type="link" size="small" danger>
+                移除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ),
     },
   ];
 
@@ -284,9 +316,7 @@ export default function OrganizationPage() {
             <Popconfirm
               title="确认删除该角色？"
               description="角色下仍有活跃成员时不可删除。"
-              onConfirm={() =>
-                deleteRoleMutation.mutate({ id: orgId, roleId: record.id })
-              }
+              onConfirm={() => deleteRoleMutation.mutate(record.id)}
             >
               <Button type="link" size="small" danger>
                 删除
@@ -326,7 +356,7 @@ export default function OrganizationPage() {
   );
 
   return (
-    <Card title={`组织管理${org?.name ? `：${org.name}` : ''}`}>
+    <Card title="用户与角色管理">
       <Tabs
         items={[
           {
@@ -339,11 +369,11 @@ export default function OrganizationPage() {
                     添加成员
                   </Button>
                 </Space>
-                <Table<OrganizationMemberDto>
+                <Table<MemberUser>
                   rowKey="id"
-                  loading={membersQuery.isLoading}
+                  loading={usersQuery.isLoading}
                   columns={memberColumns}
-                  dataSource={members}
+                  dataSource={users}
                   pagination={{ pageSize: 20 }}
                 />
               </>
@@ -389,16 +419,27 @@ export default function OrganizationPage() {
         confirmLoading={addMemberMutation.isPending}
         destroyOnHidden
       >
-        <Typography.Paragraph type="secondary">
-          按手机号添加已注册用户为当前组织成员。
-        </Typography.Paragraph>
         <Form form={memberForm} layout="vertical">
           <Form.Item
             name="phone"
             label="手机号"
             rules={[{ required: true, message: '请输入手机号' }]}
           >
-            <Input maxLength={11} />
+            <Input maxLength={11} placeholder="用于登录的手机号" />
+          </Form.Item>
+          <Form.Item
+            name="username"
+            label="用户名"
+            rules={[{ required: true, message: '请输入用户名' }]}
+          >
+            <Input maxLength={50} placeholder="成员展示名称" />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="初始密码"
+            rules={[{ required: true, message: '请设置初始密码' }]}
+          >
+            <Input.Password placeholder="首次登录后建议自行修改" />
           </Form.Item>
           <Form.Item
             name="roleId"
@@ -444,3 +485,6 @@ export default function OrganizationPage() {
     </Card>
   );
 }
+
+// 让旧的 ORG_MEMBER_STATUS 引用不影响 tsc（代码里实际没用到，但防止 enumTag enumOptions 报错）
+void enumTag;

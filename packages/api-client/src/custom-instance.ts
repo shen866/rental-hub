@@ -1,5 +1,5 @@
 /**
- * orval 自定义 fetch mutator：注入鉴权 / 组织请求头，并解包后端统一响应 { data: ... }。
+ * orval 自定义 fetch mutator：注入鉴权请求头，并解包后端统一响应 { data: ... }。
  * orval v8 的 react-query client 默认使用 fetch httpClient，生成代码以
  * customInstance<T>(url, options) 形式调用，返回值需符合 orval fetch client 的
  * { data, status, headers } 约定。
@@ -9,14 +9,10 @@ export const customInstance = async <T>(
   options: RequestInit = {},
 ): Promise<T> => {
   const token = localStorage.getItem('token');
-  const orgId = localStorage.getItem('orgId');
 
   const headers = new Headers(options.headers);
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
-  }
-  if (orgId) {
-    headers.set('x-organization-id', orgId);
   }
 
   const response = await fetch(url, { ...options, headers });
@@ -25,7 +21,6 @@ export const customInstance = async <T>(
   if (!response.ok) {
     if (response.status === 401 && !url.includes('/api/auth/')) {
       localStorage.removeItem('token');
-      localStorage.removeItem('orgId');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

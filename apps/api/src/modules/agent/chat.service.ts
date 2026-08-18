@@ -10,6 +10,7 @@ import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { Repository } from 'typeorm';
 import { AgentsService } from './agents.service';
 import { ProvidersService } from './providers.service';
+import { RentalToolsService } from './tools/rental-tools.service';
 import { CreateConversationDto } from './dto/create-conversation.dto';
 import { Agent } from './entities/agent.entity';
 import { Conversation } from './entities/conversation.entity';
@@ -25,39 +26,36 @@ export class ChatService {
     private readonly messagesRepository: Repository<Message>,
     private readonly agentsService: AgentsService,
     private readonly providersService: ProvidersService,
+    private readonly rentalToolsService: RentalToolsService,
   ) {}
 
-  /** 按组织列出会话（可按 Agent 过滤） */
+  /** 列出会话（可按 Agent 过滤） */
   async listConversations(
-    organizationId: string,
     agentId?: string,
   ): Promise<Conversation[]> {
     return this.conversationsRepository.find({
-      where: { organizationId, ...(agentId ? { agentId } : {}) },
+      where: { ...(agentId ? { agentId } : {}) },
       order: { updatedAt: 'DESC' },
     });
   }
 
   /** 创建会话 */
   async createConversation(
-    organizationId: string,
     data: CreateConversationDto,
   ): Promise<Conversation> {
-    await this.agentsService.getById(organizationId, data.agentId);
+    await this.agentsService.getById(data.agentId);
     return this.conversationsRepository.save(
       this.conversationsRepository.create({
         ...data,
-        organizationId,
       } as Partial<Conversation>),
     );
   }
 
   /** 列出会话内的消息（按时间正序） */
   async listMessages(
-    organizationId: string,
     conversationId: string,
   ): Promise<Message[]> {
-    await this.getConversationById(organizationId, conversationId);
+    await this.getConversationById(conversationId);
     return this.messagesRepository.find({
       where: { conversationId },
       order: { createdAt: 'ASC' },
@@ -66,16 +64,13 @@ export class ChatService {
 
   /** 发送消息：经 langgraph 执行 Agent，持久化用户消息与回复 */
   async sendMessage(
-    organizationId: string,
     conversationId: string,
     content: string,
   ): Promise<Message> {
     const conversation = await this.getConversationById(
-      organizationId,
       conversationId,
     );
     const agent = await this.agentsService.getById(
-      organizationId,
       conversation.agentId,
     );
     const history = await this.messagesRepository.find({
@@ -91,7 +86,7 @@ export class ChatService {
       }),
     );
 
-    const reply = await this.runAgent(organizationId, agent, [
+    const reply = await this.runAgent(agent, [
       ...history,
       userMessage,
     ]);
@@ -119,16 +114,15 @@ export class ChatService {
 
   /** 组装并执行 langgraph agent，返回助手文本回复 */
   private async runAgent(
-    organizationId: string,
     agent: Agent,
     messages: Message[],
   ): Promise<string> {
     const llm = await this.providersService.getChatModel(
-      organizationId,
       agent.providerId,
       { temperature: agent.temperature },
     );
-    const runnable = createReactAgent({ llm, tools: [] });
+    const tools = this.rentalToolsService.buildTools();
+    const runnable = createReactAgent({ llm, tools });
     const result = await runnable.invoke({
       messages: this.toLangChainMessages(agent.systemPrompt, messages),
     });
@@ -164,13 +158,12 @@ export class ChatService {
       .join('');
   }
 
-  /** 按 ID 获取组织内的会话 */
+  /** 按 ID 获取会话 */
   private async getConversationById(
-    organizationId: string,
     id: string,
   ): Promise<Conversation> {
     const conversation = await this.conversationsRepository.findOne({
-      where: { id, organizationId },
+      where: { id },
     });
     if (!conversation) throw new NotFoundException('会话不存在');
     return conversation;

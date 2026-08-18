@@ -5,8 +5,6 @@ import { BillSource, BillStatus } from '../entities/bill.entity';
 export class BillResponseDto {
   id: string;
 
-  organizationId: string;
-
   leaseId: string;
 
   /** 出账日期（预付账期开始日） */
