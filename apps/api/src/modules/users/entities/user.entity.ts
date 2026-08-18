@@ -6,9 +6,10 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-/** 系统级角色：普通用户 / 系统管理员 */
+/** 系统级角色：普通用户 / 运营人员 / 系统管理员 */
 export enum SystemRole {
   USER = 'USER',
+  OPERATOR = 'OPERATOR',
   ADMIN = 'ADMIN',
 }
 

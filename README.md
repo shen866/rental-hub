@@ -36,7 +36,7 @@ pnpm dev       # 并行启动 api(3006) 与 web(5173)
 - 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api-docs`
 - 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3006
 
-非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
+非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色、内置 free 套餐，并按 `ADMIN_PHONE` / `ADMIN_PASSWORD`（默认 `19900000000` / `REDACTED`）确保平台管理员账号存在——该账号登录后进入运营后台 `/admin`（组织管理、用户系统角色、预设角色、套餐、系统配置、用量统计）。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
 
 ## 常用命令（根目录）
 

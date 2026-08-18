@@ -9,6 +9,7 @@ import { Request } from 'express';
 import { OrganizationsService } from '../../modules/organizations/organizations.service';
 import { SystemRole, User } from '../../modules/users/entities/user.entity';
 import { REQUIRE_PERMISSIONS_KEY } from '../decorators/require-permissions.decorator';
+import { REQUIRE_SYSTEM_PERMISSION_KEY } from '../decorators/require-system-permission.decorator';
 
 /** 组织上下文守卫：解析 x-organization-id，校验成员身份并挂载组织权限 */
 @Injectable()
@@ -30,6 +31,14 @@ export class OrgContextGuard implements CanActivate {
       REQUIRE_PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
     );
+
+    // 路由声明了系统权限（admin 后台），无需组织上下文
+    const systemPermission = this.reflector.getAllAndOverride<string>(
+      REQUIRE_SYSTEM_PERMISSION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (systemPermission) return true;
+
     const organizationId = request.headers['x-organization-id'] as
       string | undefined;
 
@@ -53,6 +62,7 @@ export class OrgContextGuard implements CanActivate {
       organizationId,
       user.id,
     );
+    await this.organizationsService.assertOrganizationActive(organizationId);
     request.organizationId = organizationId;
     request.orgPermissions = member.role?.permissions ?? [];
     return true;

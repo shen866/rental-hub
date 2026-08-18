@@ -9,7 +9,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UsersService } from '../users/users.service';
 import { OrgMember, OrgMemberStatus } from './entities/org-member.entity';
-import { Organization } from './entities/organization.entity';
+import {
+  Organization,
+  OrganizationStatus,
+} from './entities/organization.entity';
 import { RolesService } from './roles.service';
 import { hasPermission } from './permissions.constants';
 
@@ -186,6 +189,17 @@ export class OrganizationsService {
       throw new BadRequestException('不能移除自己');
     }
     await this.membersRepository.delete(memberId);
+  }
+
+  /** 校验组织存在且未被停用（平台运营侧停用后成员禁止访问） */
+  async assertOrganizationActive(organizationId: string): Promise<void> {
+    const organization = await this.orgsRepository.findOneBy({
+      id: organizationId,
+    });
+    if (!organization) throw new NotFoundException('组织不存在');
+    if (organization.status === OrganizationStatus.SUSPENDED) {
+      throw new ForbiddenException('组织已被停用');
+    }
   }
 
   /** 校验用户是组织的活跃成员，返回成员记录（含角色） */

@@ -1,12 +1,13 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { App, Button, Card, Form, Input, List, Modal, Spin } from 'antd';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import {
   useOrganizationsControllerCreateOrganization,
   useOrganizationsControllerListMyOrganizations,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
+import { isSystemUser } from '../auth/systemPermissions';
 import { useErrorMessage } from '../lib/http';
 
 interface OrgMemberEntry {
@@ -16,7 +17,7 @@ interface OrgMemberEntry {
 
 /** 组织选择页：登录后若已有组织默认可点选，也可新建组织 */
 export default function OrgSelectPage() {
-  const { selectOrg } = useAuth();
+  const { user, selectOrg } = useAuth();
   const navigate = useNavigate();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -43,6 +44,11 @@ export default function OrgSelectPage() {
     selectOrg({ id, name });
     void navigate('/', { replace: true });
   };
+
+  // 系统用户无需选择组织，直接进入运营后台
+  if (isSystemUser(user?.systemRole)) {
+    return <Navigate to="/admin" replace />;
+  }
 
   return (
     <div

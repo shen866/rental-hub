@@ -102,6 +102,19 @@ export const ORG_MEMBER_STATUS: Record<string, EnumMeta> = {
   DISABLED: meta('已停用', 'default'),
 };
 
+/** 组织状态 */
+export const ORGANIZATION_STATUS: Record<string, EnumMeta> = {
+  ACTIVE: meta('正常', 'green'),
+  SUSPENDED: meta('已停用', 'red'),
+};
+
+/** 系统级角色 */
+export const SYSTEM_ROLE: Record<string, EnumMeta> = {
+  ADMIN: meta('系统管理员', 'purple'),
+  OPERATOR: meta('运营人员', 'blue'),
+  USER: meta('普通用户'),
+};
+
 /** 组织角色权限串（与后端 permissions.constants.ts 对齐） */
 export const PERMISSION: Record<string, EnumMeta> = {
   'apartment:view': meta('公寓查看'),

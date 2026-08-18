@@ -28,7 +28,7 @@ export class RolesService implements OnApplicationBootstrap {
     await this.ensureSystemRoles();
   }
 
-  /** 创建（或刷新名称/描述）owner、manager、readonly 三个系统预置角色 */
+  /** 创建 owner、manager、readonly 三个系统预置角色（仅缺失时插入，不覆盖平台的修改） */
   async ensureSystemRoles(): Promise<void> {
     const presets: Array<
       Pick<Role, 'code' | 'name' | 'description' | 'permissions' | 'system'>
@@ -73,10 +73,12 @@ export class RolesService implements OnApplicationBootstrap {
       },
     ];
     for (const preset of presets) {
-      await this.rolesRepository.upsert(preset, {
-        conflictPaths: ['code'],
-        skipUpdateIfNoValuesChanged: true,
+      const existing = await this.rolesRepository.findOneBy({
+        code: preset.code,
       });
+      if (!existing) {
+        await this.rolesRepository.save(this.rolesRepository.create(preset));
+      }
     }
     this.logger.log('系统预置角色已就绪');
   }

@@ -714,6 +714,615 @@
         ]
       }
     },
+    "/api/admin/organizations": {
+      "get": {
+        "operationId": "AdminOrganizationsController_listOrganizations",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "按名称模糊搜索",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "SUSPENDED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "全部组织列表（含套餐与用量概览）",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminOrganizationsController_createOrganization",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminCreateOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Organization"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "代建组织（owner 手机号未注册则自动开户）",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/organizations/{id}": {
+      "get": {
+        "operationId": "AdminOrganizationsController_getOrganizationDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "404": {
+            "description": "组织不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织详情（含用量统计）",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "patch": {
+        "operationId": "AdminOrganizationsController_updateOrganization",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminUpdateOrganizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "组织或套餐不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新组织（名称/状态/套餐）",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/organizations/{id}/members": {
+      "get": {
+        "operationId": "AdminOrganizationsController_listMembers",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "404": {
+            "description": "组织不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "组织成员列表（平台视角）",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/users": {
+      "get": {
+        "operationId": "AdminUsersController_listUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "全部用户列表",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/users/{id}/system-role": {
+      "patch": {
+        "operationId": "AdminUsersController_setSystemRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSystemRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "不能取消自己的系统管理员角色"
+          },
+          "404": {
+            "description": "用户不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "设置用户系统角色",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/preset-roles": {
+      "get": {
+        "operationId": "AdminPresetRolesController_listPresetRoles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Role"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "系统预置角色列表",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/preset-roles/{id}": {
+      "patch": {
+        "operationId": "AdminPresetRolesController_updatePresetRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePresetRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "owner 角色必须保留全部权限"
+          },
+          "404": {
+            "description": "预设角色不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新预置角色的名称/描述/权限",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/plans": {
+      "get": {
+        "operationId": "AdminPlansController_listPlans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Plan"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "套餐列表",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "post": {
+        "operationId": "AdminPlansController_createPlan",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Plan"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建套餐",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/plans/{id}": {
+      "patch": {
+        "operationId": "AdminPlansController_updatePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "套餐不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新套餐",
+        "tags": [
+          "Admin"
+        ]
+      },
+      "delete": {
+        "operationId": "AdminPlansController_deletePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "该套餐仍被组织引用，无法删除"
+          },
+          "404": {
+            "description": "套餐不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除套餐",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/configs": {
+      "get": {
+        "operationId": "AdminConfigsController_listConfigs",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SystemConfig"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "全部系统配置项",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/configs/{key}": {
+      "put": {
+        "operationId": "AdminConfigsController_upsertConfig",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertSystemConfigDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemConfig"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "设置配置项（不存在则创建）",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/admin/stats/overview": {
+      "get": {
+        "operationId": "AdminStatsController_getOverview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "平台用量总览（组织/用户总量 + 各组织聚合）",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
     "/api/apartments": {
       "get": {
         "operationId": "ApartmentsController_list",
@@ -5144,6 +5753,7 @@
             "description": "系统级角色：普通用户 / 系统管理员",
             "enum": [
               "USER",
+              "OPERATOR",
               "ADMIN"
             ]
           },
@@ -5222,6 +5832,7 @@
             "description": "系统级角色：普通用户 / 系统管理员",
             "enum": [
               "USER",
+              "OPERATOR",
               "ADMIN"
             ]
           }
@@ -5261,6 +5872,53 @@
           "success"
         ]
       },
+      "Plan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "套餐编码，全局唯一（如 free / standard / pro）"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "额度限制（如 {\"maxApartments\":50,\"maxMembers\":5}），当前版本只做存储展示"
+          },
+          "price": {
+            "type": "number",
+            "description": "月价格（元）"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "limits",
+          "price",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "Organization": {
         "type": "object",
         "properties": {
@@ -5269,6 +5927,33 @@
           },
           "name": {
             "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ],
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "nullable": true,
+            "description": "当前订阅的套餐，未订阅为 null"
+          },
+          "plan": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Plan"
+              }
+            ]
+          },
+          "planExpiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "套餐到期时间，null 表示长期有效"
           },
           "createdAt": {
             "format": "date-time",
@@ -5282,6 +5967,7 @@
         "required": [
           "id",
           "name",
+          "status",
           "createdAt",
           "updatedAt"
         ]
@@ -5306,6 +5992,7 @@
             "type": "string",
             "enum": [
               "USER",
+              "OPERATOR",
               "ADMIN"
             ]
           },
@@ -5623,6 +6310,207 @@
             }
           }
         }
+      },
+      "AdminCreateOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "ownerPhone": {
+            "type": "string",
+            "description": "组织所有者手机号，未注册则自动开户",
+            "format": "mobile-phone"
+          },
+          "ownerUsername": {
+            "type": "string",
+            "description": "所有者用户名（仅自动开户时生效）"
+          },
+          "ownerPassword": {
+            "type": "string",
+            "description": "所有者初始密码（仅自动开户时生效，默认 123456）",
+            "minLength": 6
+          },
+          "planId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "planExpiresAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "name",
+          "ownerPhone"
+        ]
+      },
+      "AdminUpdateOrganizationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ]
+          },
+          "planId": {
+            "type": "string",
+            "nullable": true,
+            "description": "传 null 表示取消订阅",
+            "format": "uuid"
+          },
+          "planExpiresAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "传 null 表示长期有效"
+          }
+        }
+      },
+      "SetSystemRoleDto": {
+        "type": "object",
+        "properties": {
+          "systemRole": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "OPERATOR",
+              "ADMIN"
+            ]
+          }
+        },
+        "required": [
+          "systemRole"
+        ]
+      },
+      "UpdatePresetRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ]
+      },
+      "CreatePlanDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "套餐编码（小写字母/数字/中划线）",
+            "pattern": "^[a-z0-9-]+$"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "额度限制，如 {\"maxApartments\":50,\"maxMembers\":5}"
+          },
+          "price": {
+            "type": "number",
+            "description": "月价格（元）",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "UpdatePlanDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "SystemConfig": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string",
+            "description": "配置键，全局唯一（如 features.aiAgent）"
+          },
+          "value": {
+            "type": "object",
+            "description": "配置值（任意 JSON）"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "value",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpsertSystemConfigDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "object",
+            "description": "配置值（任意 JSON）"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ]
       },
       "Apartment": {
         "type": "object",
