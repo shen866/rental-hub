@@ -20,27 +20,37 @@ describe('PermissionsGuard', () => {
 
   it('无权限要求时放行', () => {
     reflector.getAllAndOverride.mockReturnValue(undefined);
-    expect(guard.canActivate(buildContext({ orgPermissions: [] }))).toBe(true);
+    expect(guard.canActivate(buildContext({ user: {} }))).toBe(true);
   });
 
   it('持有所需权限时放行', () => {
     reflector.getAllAndOverride.mockReturnValue(['apartment:manage']);
     expect(
-      guard.canActivate(buildContext({ orgPermissions: ['apartment:manage'] })),
+      guard.canActivate(
+        buildContext({
+          user: { role: { permissions: ['apartment:manage'] } },
+        }),
+      ),
     ).toBe(true);
   });
 
   it('通配权限 * 放行任意要求', () => {
     reflector.getAllAndOverride.mockReturnValue(['bill:manage']);
-    expect(guard.canActivate(buildContext({ orgPermissions: ['*'] }))).toBe(
-      true,
-    );
+    expect(
+      guard.canActivate(
+        buildContext({ user: { role: { permissions: ['*'] } } }),
+      ),
+    ).toBe(true);
   });
 
   it('缺少权限时抛出 403', () => {
     reflector.getAllAndOverride.mockReturnValue(['apartment:manage']);
     expect(() =>
-      guard.canActivate(buildContext({ orgPermissions: ['apartment:view'] })),
+      guard.canActivate(
+        buildContext({
+          user: { role: { permissions: ['apartment:view'] } },
+        }),
+      ),
     ).toThrow(ForbiddenException);
   });
 
@@ -50,7 +60,11 @@ describe('PermissionsGuard', () => {
       'room:manage',
     ]);
     expect(() =>
-      guard.canActivate(buildContext({ orgPermissions: ['apartment:view'] })),
+      guard.canActivate(
+        buildContext({
+          user: { role: { permissions: ['apartment:view'] } },
+        }),
+      ),
     ).toThrow(ForbiddenException);
   });
 });

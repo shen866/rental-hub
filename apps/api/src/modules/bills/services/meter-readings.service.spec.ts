@@ -42,7 +42,7 @@ describe('MeterReadingsService', () => {
     id: 'r1',
     apartmentId: 'a1',
     roomNo: '101',
-    apartment: { id: 'a1', organizationId: 'org1', name: '公寓A' },
+    apartment: { id: 'a1', name: '公寓A' },
   };
   const input = {
     roomId: 'r1',
@@ -59,7 +59,7 @@ describe('MeterReadingsService', () => {
     billingEngine = { retryBillBilling: jest.fn() };
     leaseQueryService = { findByRoomOnDate: jest.fn(), findActive: jest.fn() };
     metersService = {
-      findOrCreateRoomMeter: jest.fn((_orgId, _roomId, type: MeterType) =>
+      findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
         Promise.resolve({
           id: type === MeterType.WATER ? 'mw1' : 'mp1',
           multiplier: 1,
@@ -92,18 +92,9 @@ describe('MeterReadingsService', () => {
   });
 
   describe('record', () => {
-    it('房间不存在或不属于该组织时抛出 404', async () => {
+    it('房间不存在时抛出 404', async () => {
       roomsRepo.findOne.mockResolvedValue(null);
-      await expect(service.record('org1', input)).rejects.toThrow(
-        NotFoundException,
-      );
-      roomsRepo.findOne.mockResolvedValue({
-        ...room,
-        apartment: { ...room.apartment, organizationId: 'org2' },
-      });
-      await expect(service.record('org1', input)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.record(input)).rejects.toThrow(NotFoundException);
     });
 
     it('同房间同日期录入水电两条读数，并关联当日生效租约', async () => {
@@ -113,11 +104,10 @@ describe('MeterReadingsService', () => {
         roomId: 'r1',
       });
       billsRepo.find.mockResolvedValue([]);
-      await service.record('org1', input);
+      await service.record(input);
       expect(meterReadingsRepo.save).toHaveBeenCalledTimes(2);
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          organizationId: 'org1',
           meterId: 'mw1',
           leaseId: 'l1',
           value: 130,
@@ -136,7 +126,7 @@ describe('MeterReadingsService', () => {
       roomsRepo.findOne.mockResolvedValue(room);
       leaseQueryService.findByRoomOnDate.mockResolvedValue(null);
       billsRepo.find.mockResolvedValue([]);
-      const result = await service.record('org1', input);
+      const result = await service.record(input);
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ leaseId: null }),
       );
@@ -150,9 +140,9 @@ describe('MeterReadingsService', () => {
       billingEngine.retryBillBilling
         .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
         .mockRejectedValueOnce(new Error('读数倒退'));
-      const result = await service.record('org1', input);
+      const result = await service.record(input);
       expect(billingEngine.retryBillBilling).toHaveBeenCalledTimes(2);
-      expect(billingEngine.retryBillBilling).toHaveBeenCalledWith('org1', 'b1');
+      expect(billingEngine.retryBillBilling).toHaveBeenCalledWith('b1');
       expect(result.pendingBillCount).toBe(2);
       expect(result.completedBillIds).toEqual(['b1']);
     });
@@ -161,14 +151,13 @@ describe('MeterReadingsService', () => {
   describe('list', () => {
     it('按条件查询抄表记录', async () => {
       meterReadingsRepo.find.mockResolvedValue([{ id: 'm1' }]);
-      const result = await service.list('org1', {
+      const result = await service.list({
         roomId: 'r1',
         meterType: MeterType.WATER,
         startDate: '2025-01-01',
         endDate: '2025-02-01',
       });
       const call = meterReadingsRepo.find.mock.calls[0][0];
-      expect(call.where.organizationId).toBe('org1');
       expect(call.where.meter.roomId).toBe('r1');
       expect(call.where.meter.type).toBe(MeterType.WATER);
       expect(call.where.readingDate).toBeDefined();
@@ -178,7 +167,7 @@ describe('MeterReadingsService', () => {
 
     it('按公寓过滤（经房间关联）', async () => {
       meterReadingsRepo.find.mockResolvedValue([]);
-      await service.list('org1', { apartmentId: 'a1' });
+      await service.list({ apartmentId: 'a1' });
       expect(meterReadingsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
@@ -234,8 +223,8 @@ describe('MeterReadingsService', () => {
           value: 260,
         },
       ]);
-      const result = await service.listRooms('org1');
-      expect(leaseQueryService.findActive).toHaveBeenCalledWith('org1', {
+      const result = await service.listRooms();
+      expect(leaseQueryService.findActive).toHaveBeenCalledWith({
         room: { apartment: true },
       });
       expect(result).toHaveLength(2);
@@ -263,7 +252,7 @@ describe('MeterReadingsService', () => {
 
     it('无活跃租约时返回空列表', async () => {
       leaseQueryService.findActive.mockResolvedValue([]);
-      await expect(service.listRooms('org1')).resolves.toEqual([]);
+      await expect(service.listRooms()).resolves.toEqual([]);
       expect(meterReadingsRepo.find).not.toHaveBeenCalled();
     });
   });

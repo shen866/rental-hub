@@ -25,7 +25,6 @@ describe('ActivateLeaseService', () => {
 
   const draftLease = {
     id: 'lease1',
-    organizationId: 'org1',
     roomId: 'room1',
     status: LeaseStatus.DRAFT,
     startDate: new Date('2025-01-01'),
@@ -70,10 +69,9 @@ describe('ActivateLeaseService', () => {
   });
 
   it('激活：置 ACTIVE、建押金账单、无读数按 0 补齐、占房、生成首期账单', async () => {
-    const result = await useCase.execute('org1', 'lease1');
+    const result = await useCase.execute('lease1');
 
     expect(leasesService.assertActivatable).toHaveBeenCalledWith(
-      'org1',
       'lease1',
     );
     expect(leasesService.activateLeaseRecord).toHaveBeenCalledWith(
@@ -108,13 +106,13 @@ describe('ActivateLeaseService', () => {
       { onlyCurrentPeriod: true },
       manager,
     );
-    expect(leasesService.getById).toHaveBeenCalledWith('org1', 'lease1');
+    expect(leasesService.getById).toHaveBeenCalledWith('lease1');
     expect(result).toEqual({ id: 'lease1', status: LeaseStatus.ACTIVE });
   });
 
   it('已有读数时不重复补齐', async () => {
     billingEngine.countLeaseReadings.mockResolvedValue(2);
-    await useCase.execute('org1', 'lease1');
+    await useCase.execute('lease1');
     expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
   });
 });

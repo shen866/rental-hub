@@ -95,11 +95,13 @@ export class RentalToolsService {
 
         const overview = await this.ledgerService.overview(periodStr);
         const apartments = await this.apartmentsService.list();
-        const totalRooms = apartments.reduce((sum, a) => sum + (a.rooms?.length ?? 0), 0);
+        const totalRooms = apartments.reduce(
+          (sum, a) => sum + (a.rooms?.length ?? 0),
+          0,
+        );
         const occupiedRooms = apartments.reduce(
           (sum, a) =>
-            sum +
-            (a.rooms?.filter((r) => r.status === 'OCCUPIED').length ?? 0),
+            sum + (a.rooms?.filter((r) => r.status === 'OCCUPIED').length ?? 0),
           0,
         );
 
@@ -121,10 +123,14 @@ export class RentalToolsService {
           totalReceivable: overview.receivable,
           totalPayable: overview.payable,
           grossProfit: overview.grossProfit,
-          occupancyRate: totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0,
-          activeLeaseCount: (await this.leasesService.list({ status: LeaseStatus.ACTIVE })).length,
+          occupancyRate:
+            totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0,
+          activeLeaseCount: (
+            await this.leasesService.list({ status: LeaseStatus.ACTIVE })
+          ).length,
           overdueAmount: Math.round(overdueAmount * 100) / 100,
-          overdueBillCount: unpaidBills.filter((b) => new Date(b.dueDate) < now).length,
+          overdueBillCount: unpaidBills.filter((b) => new Date(b.dueDate) < now)
+            .length,
         });
       },
     });
@@ -133,7 +139,8 @@ export class RentalToolsService {
   private occupancySummaryTool() {
     return new DynamicStructuredTool({
       name: 'occupancy_summary',
-      description: '详细的入住率分析，按公寓展示：总房间数、已入住、空置、维修中、入住率。',
+      description:
+        '详细的入住率分析，按公寓展示：总房间数、已入住、空置、维修中、入住率。',
       schema: z.object({}),
       func: async () => {
         const apartments = await this.apartmentsService.list();
@@ -142,7 +149,9 @@ export class RentalToolsService {
           const total = rooms.length;
           const occupied = rooms.filter((r) => r.status === 'OCCUPIED').length;
           const vacant = rooms.filter((r) => r.status === 'VACANT').length;
-          const maintenance = rooms.filter((r) => r.status === 'MAINTENANCE').length;
+          const maintenance = rooms.filter(
+            (r) => r.status === 'MAINTENANCE',
+          ).length;
           return {
             id: apt.id,
             name: apt.name,
@@ -162,7 +171,8 @@ export class RentalToolsService {
   private delinquentAccountsTool() {
     return new DynamicStructuredTool({
       name: 'get_delinquent_accounts',
-      description: '获取逾期账单列表，支持按逾期天数筛选（3天/7天/15天/30天以上）。返回：账单金额、逾期天数、租客联系方式、房间信息。',
+      description:
+        '获取逾期账单列表，支持按逾期天数筛选（3天/7天/15天/30天以上）。返回：账单金额、逾期天数、租客联系方式、房间信息。',
       schema: z.object({
         minDaysOverdue: z
           .number()
@@ -187,9 +197,13 @@ export class RentalToolsService {
 
         return JSON.stringify({
           totalCount: overdueBills.length,
-          totalAmount: Math.round(
-            overdueBills.reduce((sum, x) => sum + Number(x.bill.totalAmount), 0) * 100,
-          ) / 100,
+          totalAmount:
+            Math.round(
+              overdueBills.reduce(
+                (sum, x) => sum + Number(x.bill.totalAmount),
+                0,
+              ) * 100,
+            ) / 100,
           minDaysOverdue,
           bills: overdueBills.map(({ bill, daysOverdue }) => ({
             billId: bill.id,
@@ -209,7 +223,8 @@ export class RentalToolsService {
   private revenueByApartmentTool() {
     return new DynamicStructuredTool({
       name: 'get_revenue_by_apartment',
-      description: '按公寓统计收入分布，支持指定账期。对比各公寓的应收、已收、逾期情况。',
+      description:
+        '按公寓统计收入分布，支持指定账期。对比各公寓的应收、已收、逾期情况。',
       schema: z.object({
         period: z.string().describe('账期 YYYY-MM，如 2026-08'),
       }),
@@ -366,9 +381,15 @@ export class RentalToolsService {
             })) ?? [],
           billSummary: {
             totalBills: leaseBills.length,
-            paidBills: leaseBills.filter((b) => b.status === BillStatus.PAID).length,
-            unpaidBills: leaseBills.filter((b) => b.status === BillStatus.UNPAID).length,
-            totalBilled: leaseBills.reduce((sum, b) => sum + Number(b.totalAmount), 0),
+            paidBills: leaseBills.filter((b) => b.status === BillStatus.PAID)
+              .length,
+            unpaidBills: leaseBills.filter(
+              (b) => b.status === BillStatus.UNPAID,
+            ).length,
+            totalBilled: leaseBills.reduce(
+              (sum, b) => sum + Number(b.totalAmount),
+              0,
+            ),
             totalPaid: leaseBills
               .filter((b) => b.status === BillStatus.PAID)
               .reduce((sum, b) => sum + Number(b.totalAmount), 0),
@@ -468,9 +489,7 @@ export class RentalToolsService {
 
         const matchingRooms = apartments.flatMap((apt) =>
           (apt.rooms ?? [])
-            .filter(
-              (r) => r.roomNo.toLowerCase().includes(lowerKeyword),
-            )
+            .filter((r) => r.roomNo.toLowerCase().includes(lowerKeyword))
             .map((r) => ({
               ...r,
               apartmentName: apt.name,
@@ -531,7 +550,10 @@ export class RentalToolsService {
       func: async ({ leaseId }) => {
         const lease = await this.leasesService.getById(leaseId);
 
-        const guides: Record<string, { nextSteps: string[]; requiredData: string[] }> = {
+        const guides: Record<
+          string,
+          { nextSteps: string[]; requiredData: string[] }
+        > = {
           [LeaseStatus.DRAFT]: {
             nextSteps: [
               '1. 确认租客身份信息已完善',
@@ -739,7 +761,14 @@ export class RentalToolsService {
         leaseId: z.string().describe('租约 ID'),
         amount: z.number().describe('收款金额'),
         method: z
-          .enum(['CASH', 'WECHAT', 'ALIPAY', 'BANK_TRANSFER', 'OTHER', 'DEPOSIT_DEDUCT'])
+          .enum([
+            'CASH',
+            'WECHAT',
+            'ALIPAY',
+            'BANK_TRANSFER',
+            'OTHER',
+            'DEPOSIT_DEDUCT',
+          ])
           .optional()
           .describe('收款方式，默认 CASH'),
         note: z.string().optional().describe('备注'),

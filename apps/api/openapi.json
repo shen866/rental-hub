@@ -1,6 +1,322 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/users": {
+      "get": {
+        "operationId": "UsersController_listUsers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "用户列表（含角色）",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/users/members": {
+      "post": {
+        "operationId": "UsersController_addMember",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "角色不存在"
+          },
+          "409": {
+            "description": "该手机号已注册"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "添加成员（创建账号并设置角色）",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/users/members/{id}": {
+      "patch": {
+        "operationId": "UsersController_updateMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMemberDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "成员不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新成员（用户名/角色）",
+        "tags": [
+          "Users"
+        ]
+      },
+      "delete": {
+        "operationId": "UsersController_removeMember",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "成员不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "移除成员（删除账号）",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "operationId": "RolesController_listRoles",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Role"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "角色列表（系统预置 + 自定义）",
+        "tags": [
+          "Roles"
+        ]
+      },
+      "post": {
+        "operationId": "RolesController_createRole",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "创建自定义角色",
+        "tags": [
+          "Roles"
+        ]
+      }
+    },
+    "/api/roles/{id}": {
+      "patch": {
+        "operationId": "RolesController_updateRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "系统预置角色不可修改"
+          },
+          "404": {
+            "description": "角色不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "更新角色",
+        "tags": [
+          "Roles"
+        ]
+      },
+      "delete": {
+        "operationId": "RolesController_deleteRole",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "系统预置角色不可删除或该角色下仍有活跃用户"
+          },
+          "404": {
+            "description": "角色不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除角色",
+        "tags": [
+          "Roles"
+        ]
+      }
+    },
     "/api/auth/register": {
       "post": {
         "operationId": "AuthController_register",
@@ -141,1126 +457,10 @@
         ]
       }
     },
-    "/api/organizations": {
-      "get": {
-        "operationId": "OrganizationsController_listMyOrganizations",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrgMember"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "我加入的组织列表",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "post": {
-        "operationId": "OrganizationsController_createOrganization",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateOrganizationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Organization"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "创建组织",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/organizations/{id}": {
-      "get": {
-        "operationId": "OrganizationsController_getOrganization",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Organization"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "组织不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织详情",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "patch": {
-        "operationId": "OrganizationsController_updateOrganization",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateOrganizationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "组织不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新组织",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "delete": {
-        "operationId": "OrganizationsController_deleteOrganization",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "组织不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "删除组织",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/organizations/{id}/members": {
-      "get": {
-        "operationId": "OrganizationsController_listMembers",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrganizationMemberDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织成员列表",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "post": {
-        "operationId": "OrganizationsController_addMember",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMember"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "该手机号未注册或角色不存在"
-          },
-          "409": {
-            "description": "该用户已是组织成员"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "添加组织成员",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/organizations/{id}/members/{memberId}": {
-      "patch": {
-        "operationId": "OrganizationsController_updateMember",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "memberId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateMemberDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "成员不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新成员角色",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "delete": {
-        "operationId": "OrganizationsController_removeMember",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "memberId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "不能移除自己"
-          },
-          "404": {
-            "description": "成员不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "移除组织成员",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/organizations/{id}/roles": {
-      "get": {
-        "operationId": "OrganizationsController_listRoles",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Role"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织可用角色列表（系统预置 + 自定义）",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "post": {
-        "operationId": "OrganizationsController_createRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateRoleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Role"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "创建自定义角色",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/organizations/{id}/roles/{roleId}": {
-      "patch": {
-        "operationId": "OrganizationsController_updateRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "roleId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateRoleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "系统预置角色不可修改"
-          },
-          "404": {
-            "description": "角色不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新角色",
-        "tags": [
-          "Organizations"
-        ]
-      },
-      "delete": {
-        "operationId": "OrganizationsController_deleteRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "roleId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "系统预置角色不可删除或该角色下仍有活跃成员"
-          },
-          "404": {
-            "description": "角色不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "删除角色",
-        "tags": [
-          "Organizations"
-        ]
-      }
-    },
-    "/api/admin/organizations": {
-      "get": {
-        "operationId": "AdminOrganizationsController_listOrganizations",
-        "parameters": [
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "按名称模糊搜索",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ACTIVE",
-                "SUSPENDED"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "全部组织列表（含套餐与用量概览）",
-        "tags": [
-          "Admin"
-        ]
-      },
-      "post": {
-        "operationId": "AdminOrganizationsController_createOrganization",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminCreateOrganizationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Organization"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "代建组织（owner 手机号未注册则自动开户）",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/organizations/{id}": {
-      "get": {
-        "operationId": "AdminOrganizationsController_getOrganizationDetail",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "404": {
-            "description": "组织不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织详情（含用量统计）",
-        "tags": [
-          "Admin"
-        ]
-      },
-      "patch": {
-        "operationId": "AdminOrganizationsController_updateOrganization",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdminUpdateOrganizationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "组织或套餐不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新组织（名称/状态/套餐）",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/organizations/{id}/members": {
-      "get": {
-        "operationId": "AdminOrganizationsController_listMembers",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": ""
-          },
-          "404": {
-            "description": "组织不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织成员列表（平台视角）",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/users": {
-      "get": {
-        "operationId": "AdminUsersController_listUsers",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": ""
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "全部用户列表",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/users/{id}/system-role": {
-      "patch": {
-        "operationId": "AdminUsersController_setSystemRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SetSystemRoleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "不能取消自己的系统管理员角色"
-          },
-          "404": {
-            "description": "用户不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "设置用户系统角色",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/preset-roles": {
-      "get": {
-        "operationId": "AdminPresetRolesController_listPresetRoles",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Role"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "系统预置角色列表",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/preset-roles/{id}": {
-      "patch": {
-        "operationId": "AdminPresetRolesController_updatePresetRole",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePresetRoleDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Role"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "owner 角色必须保留全部权限"
-          },
-          "404": {
-            "description": "预设角色不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新预置角色的名称/描述/权限",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/plans": {
-      "get": {
-        "operationId": "AdminPlansController_listPlans",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Plan"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "套餐列表",
-        "tags": [
-          "Admin"
-        ]
-      },
-      "post": {
-        "operationId": "AdminPlansController_createPlan",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreatePlanDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Plan"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "创建套餐",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/plans/{id}": {
-      "patch": {
-        "operationId": "AdminPlansController_updatePlan",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdatePlanDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "套餐不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "更新套餐",
-        "tags": [
-          "Admin"
-        ]
-      },
-      "delete": {
-        "operationId": "AdminPlansController_deletePlan",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "该套餐仍被组织引用，无法删除"
-          },
-          "404": {
-            "description": "套餐不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "删除套餐",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
-    "/api/admin/stats/overview": {
-      "get": {
-        "operationId": "AdminStatsController_getOverview",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "平台用量总览（组织/用户总量 + 各组织聚合）",
-        "tags": [
-          "Admin"
-        ]
-      }
-    },
     "/api/apartments": {
       "get": {
         "operationId": "ApartmentsController_list",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -1276,11 +476,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "公寓列表",
         "tags": [
           "Apartments"
@@ -1288,17 +483,7 @@
       },
       "post": {
         "operationId": "ApartmentsController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1324,11 +509,6 @@
             "description": "公寓名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建公寓",
         "tags": [
           "Apartments"
@@ -1339,15 +519,6 @@
       "get": {
         "operationId": "ApartmentsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1372,11 +543,6 @@
             "description": "公寓不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "公寓详情",
         "tags": [
           "Apartments"
@@ -1385,15 +551,6 @@
       "patch": {
         "operationId": "ApartmentsController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1431,11 +588,6 @@
             "description": "公寓名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新公寓",
         "tags": [
           "Apartments"
@@ -1444,15 +596,6 @@
       "delete": {
         "operationId": "ApartmentsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1480,11 +623,6 @@
             "description": "公寓不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除公寓",
         "tags": [
           "Apartments"
@@ -1495,15 +633,6 @@
       "post": {
         "operationId": "ApartmentsController_batchCreateRooms",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1541,11 +670,6 @@
             "description": "公寓不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "批量创建房间（重复房间号自动跳过）",
         "tags": [
           "Apartments"
@@ -1555,17 +679,7 @@
     "/api/rooms": {
       "get": {
         "operationId": "RoomsController_list",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -1581,11 +695,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "房间列表",
         "tags": [
           "Rooms"
@@ -1596,15 +705,6 @@
       "get": {
         "operationId": "RoomsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1629,11 +729,6 @@
             "description": "房间不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "房间详情",
         "tags": [
           "Rooms"
@@ -1642,15 +737,6 @@
       "patch": {
         "operationId": "RoomsController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1691,11 +777,6 @@
             "description": "房间号已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新房间",
         "tags": [
           "Rooms"
@@ -1704,15 +785,6 @@
       "delete": {
         "operationId": "RoomsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -1740,11 +812,6 @@
             "description": "房间不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除房间",
         "tags": [
           "Rooms"
@@ -1755,15 +822,6 @@
       "get": {
         "operationId": "MetersController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "apartmentId",
             "required": true,
@@ -1788,11 +846,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "公寓表计列表（总表 + 各房间分表）",
         "tags": [
           "Meters"
@@ -1801,15 +854,6 @@
       "post": {
         "operationId": "MetersController_create",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "apartmentId",
             "required": true,
@@ -1847,11 +891,6 @@
             "description": "公寓或房间不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建表计",
         "tags": [
           "Meters"
@@ -1862,15 +901,6 @@
       "delete": {
         "operationId": "MetersController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "apartmentId",
             "required": true,
@@ -1903,11 +933,6 @@
             "description": "表计不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除表计",
         "tags": [
           "Meters"
@@ -1918,15 +943,6 @@
       "get": {
         "operationId": "TenantsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "keyword",
             "required": false,
@@ -1951,11 +967,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "租客列表（keyword 按姓名/手机号模糊搜索）",
         "tags": [
           "Tenants"
@@ -1963,17 +974,7 @@
       },
       "post": {
         "operationId": "TenantsController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -1999,11 +1000,6 @@
             "description": "该手机号的租客已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建租客",
         "tags": [
           "Tenants"
@@ -2014,15 +1010,6 @@
       "get": {
         "operationId": "TenantsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2047,11 +1034,6 @@
             "description": "租客不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "租客详情",
         "tags": [
           "Tenants"
@@ -2060,15 +1042,6 @@
       "patch": {
         "operationId": "TenantsController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2106,11 +1079,6 @@
             "description": "该手机号的租客已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新租客",
         "tags": [
           "Tenants"
@@ -2119,15 +1087,6 @@
       "delete": {
         "operationId": "TenantsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2152,11 +1111,6 @@
             "description": "租客不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除租客",
         "tags": [
           "Tenants"
@@ -2167,15 +1121,6 @@
       "get": {
         "operationId": "BillsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -2207,11 +1152,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "账单列表（可按状态筛选）",
         "tags": [
           "Bills"
@@ -2221,17 +1161,7 @@
     "/api/bills/generate": {
       "post": {
         "operationId": "BillsController_generate",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -2254,11 +1184,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "按租约生成到期账单",
         "tags": [
           "Bills"
@@ -2269,15 +1194,6 @@
       "get": {
         "operationId": "BillsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2302,11 +1218,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "账单详情",
         "tags": [
           "Bills"
@@ -2315,15 +1226,6 @@
       "delete": {
         "operationId": "BillsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2351,11 +1253,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除账单",
         "tags": [
           "Bills"
@@ -2366,15 +1263,6 @@
       "post": {
         "operationId": "BillsController_void",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2402,11 +1290,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "作废账单",
         "tags": [
           "Bills"
@@ -2417,15 +1300,6 @@
       "post": {
         "operationId": "BillsController_writeOff",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2463,11 +1337,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "核销账单（确认收不回的尾账转 WRITTEN_OFF）",
         "tags": [
           "Bills"
@@ -2478,15 +1347,6 @@
       "post": {
         "operationId": "BillsController_applyUtilityReading",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2524,11 +1384,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "录入水电读数并计入账单",
         "tags": [
           "Bills"
@@ -2539,15 +1394,6 @@
       "post": {
         "operationId": "BillsController_retryBilling",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2575,11 +1421,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "水电账单重新出账",
         "tags": [
           "Bills"
@@ -2590,15 +1431,6 @@
       "post": {
         "operationId": "BillsController_recordPayment",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2636,11 +1468,6 @@
             "description": "账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "账单收款",
         "tags": [
           "Bills"
@@ -2651,15 +1478,6 @@
       "get": {
         "operationId": "MeterReadingsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "roomId",
             "required": false,
@@ -2722,11 +1540,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "抄表记录列表",
         "tags": [
           "MeterReadings"
@@ -2734,17 +1547,7 @@
       },
       "post": {
         "operationId": "MeterReadingsController_record",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -2773,11 +1576,6 @@
             "description": "房间不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "录入抄表读数",
         "tags": [
           "MeterReadings"
@@ -2787,17 +1585,7 @@
     "/api/meter-readings/rooms": {
       "get": {
         "operationId": "MeterReadingsController_listRooms",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -2813,11 +1601,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "可抄表房间列表",
         "tags": [
           "MeterReadings"
@@ -2828,15 +1611,6 @@
       "post": {
         "operationId": "LeasePaymentsController_recordLeasePayment",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -2877,11 +1651,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "租约收款（按账期从旧到新自动分摊销账）",
         "tags": [
           "LeasePayments"
@@ -2892,15 +1661,6 @@
       "get": {
         "operationId": "PaymentsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "method",
             "required": false,
@@ -2933,11 +1693,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "收款记录列表（可按收款方式筛选）",
         "tags": [
           "Payments"
@@ -2948,15 +1703,6 @@
       "get": {
         "operationId": "LeasesController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -2997,11 +1743,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "租约列表（可按状态/关键字筛选）",
         "tags": [
           "Leases"
@@ -3009,17 +1750,7 @@
       },
       "post": {
         "operationId": "LeasesController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -3048,11 +1779,6 @@
             "description": "房间或租客不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建租约（仅空置房间可以签约）",
         "tags": [
           "Leases"
@@ -3063,15 +1789,6 @@
       "get": {
         "operationId": "LeasesController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3096,11 +1813,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "租约详情",
         "tags": [
           "Leases"
@@ -3109,15 +1821,6 @@
       "patch": {
         "operationId": "LeasesController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3155,11 +1858,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "变更租约",
         "tags": [
           "Leases"
@@ -3170,15 +1868,6 @@
       "post": {
         "operationId": "LeasesController_activate",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3206,11 +1895,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "激活租约（草稿 → 生效，占用房间）",
         "tags": [
           "Leases"
@@ -3221,15 +1905,6 @@
       "post": {
         "operationId": "LeasesController_renew",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3267,11 +1942,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "续租（lease.renew，RENEWED 接替 + 押金结转）",
         "tags": [
           "Leases"
@@ -3282,15 +1952,6 @@
       "post": {
         "operationId": "LeasesController_terminate",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3328,11 +1989,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
         "tags": [
           "Leases"
@@ -3343,15 +1999,6 @@
       "post": {
         "operationId": "LeasesController_settleDeposit",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3389,11 +2036,6 @@
             "description": "租约不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "押金清算（deposit.settle：抵扣未结 → 退款/尾账）",
         "tags": [
           "Leases"
@@ -3404,15 +2046,6 @@
       "get": {
         "operationId": "DepositsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -3444,11 +2077,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "收租客押金台账（含流水，可按状态筛选）",
         "tags": [
           "Deposits"
@@ -3459,15 +2087,6 @@
       "get": {
         "operationId": "LandlordsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "keyword",
             "required": false,
@@ -3492,11 +2111,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "房东列表（keyword 按姓名/手机号模糊搜索）",
         "tags": [
           "Landlords"
@@ -3504,17 +2118,7 @@
       },
       "post": {
         "operationId": "LandlordsController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -3540,11 +2144,6 @@
             "description": "该手机号的房东已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建房东",
         "tags": [
           "Landlords"
@@ -3555,15 +2154,6 @@
       "get": {
         "operationId": "LandlordsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3588,11 +2178,6 @@
             "description": "房东不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "房东详情",
         "tags": [
           "Landlords"
@@ -3601,15 +2186,6 @@
       "patch": {
         "operationId": "LandlordsController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3647,11 +2223,6 @@
             "description": "该手机号的房东已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新房东",
         "tags": [
           "Landlords"
@@ -3660,15 +2231,6 @@
       "delete": {
         "operationId": "LandlordsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3693,11 +2255,6 @@
             "description": "房东不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除房东",
         "tags": [
           "Landlords"
@@ -3708,15 +2265,6 @@
       "get": {
         "operationId": "MasterLeasesController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -3766,11 +2314,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "拿房合同列表",
         "tags": [
           "MasterLeases"
@@ -3778,17 +2321,7 @@
       },
       "post": {
         "operationId": "MasterLeasesController_sign",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -3817,11 +2350,6 @@
             "description": "公寓或房东不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "签约拿房合同（masterLease.sign）",
         "tags": [
           "MasterLeases"
@@ -3832,15 +2360,6 @@
       "get": {
         "operationId": "MasterLeasesController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3865,11 +2384,6 @@
             "description": "拿房合同不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "拿房合同详情",
         "tags": [
           "MasterLeases"
@@ -3880,15 +2394,6 @@
       "post": {
         "operationId": "MasterLeasesController_activate",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3916,11 +2421,6 @@
             "description": "拿房合同不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "激活拿房合同（masterLease.activate）",
         "tags": [
           "MasterLeases"
@@ -3931,15 +2431,6 @@
       "post": {
         "operationId": "MasterLeasesController_renew",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -3977,11 +2468,6 @@
             "description": "拿房合同不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "续租（masterLease.renew，RENEWED 接替 + 押金结转）",
         "tags": [
           "MasterLeases"
@@ -3992,15 +2478,6 @@
       "post": {
         "operationId": "MasterLeasesController_terminate",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4041,11 +2518,6 @@
             "description": "公寓内存在生效中的租约（返回待清租约列表）"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "退房（masterLease.terminate，§5.4 全流程）",
         "tags": [
           "MasterLeases"
@@ -4056,15 +2528,6 @@
       "post": {
         "operationId": "MasterLeasesController_forceTerminate",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4102,11 +2565,6 @@
             "description": "拿房合同不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "强制清退（masterLease.forceTerminate）",
         "tags": [
           "MasterLeases"
@@ -4117,15 +2575,6 @@
       "get": {
         "operationId": "MasterLeasesController_getDeposit",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4150,11 +2599,6 @@
             "description": "拿房合同不存在或没有押金记录"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "付房东押金详情（含流水）",
         "tags": [
           "MasterLeases"
@@ -4165,15 +2609,6 @@
       "post": {
         "operationId": "MasterLeasesController_payDeposit",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4211,11 +2646,6 @@
             "description": "拿房合同不存在或没有押金记录"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "支付付房东押金（只落 PAY 流水，不经应付）",
         "tags": [
           "MasterLeases"
@@ -4226,15 +2656,6 @@
       "post": {
         "operationId": "MasterLeasesController_settleDeposit",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4272,11 +2693,6 @@
             "description": "拿房合同不存在或没有押金记录"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "房东押金清算（landlordDeposit.settle：被扣 + 回收）",
         "tags": [
           "MasterLeases"
@@ -4287,15 +2703,6 @@
       "get": {
         "operationId": "LandlordDepositsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -4327,11 +2734,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "付房东押金台账（含流水，可按状态筛选）",
         "tags": [
           "LandlordDeposits"
@@ -4342,15 +2744,6 @@
       "get": {
         "operationId": "ExpensesController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "status",
             "required": false,
@@ -4390,11 +2783,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "应付列表（可按状态/拿房合同筛选）",
         "tags": [
           "Expenses"
@@ -4404,17 +2792,7 @@
     "/api/expenses/generate": {
       "post": {
         "operationId": "ExpensesController_generate",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -4437,11 +2815,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "生成到期应付（幂等；作用域为生效拿房合同）",
         "tags": [
           "Expenses"
@@ -4452,15 +2825,6 @@
       "get": {
         "operationId": "ExpensesController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4485,11 +2849,6 @@
             "description": "应付账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "应付详情",
         "tags": [
           "Expenses"
@@ -4498,15 +2857,6 @@
       "delete": {
         "operationId": "ExpensesController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4534,11 +2884,6 @@
             "description": "应付账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除应付",
         "tags": [
           "Expenses"
@@ -4549,15 +2894,6 @@
       "post": {
         "operationId": "ExpensesController_recordUtilityBill",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4595,11 +2931,6 @@
             "description": "应付账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "录入房东水电账单（房东直缴合同，PENDING→UNPAID）",
         "tags": [
           "Expenses"
@@ -4610,15 +2941,6 @@
       "post": {
         "operationId": "ExpensesController_pay",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4656,11 +2978,6 @@
             "description": "应付账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "应付付款",
         "tags": [
           "Expenses"
@@ -4671,15 +2988,6 @@
       "post": {
         "operationId": "ExpensesController_void",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4707,11 +3015,6 @@
             "description": "应付账单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "作废应付",
         "tags": [
           "Expenses"
@@ -4722,15 +3025,6 @@
       "post": {
         "operationId": "MasterMeterReadingsController_record",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4765,11 +3059,6 @@
             "description": "拿房合同不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
         "tags": [
           "MasterMeterReadings"
@@ -4780,15 +3069,6 @@
       "get": {
         "operationId": "DisbursementsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "method",
             "required": false,
@@ -4821,11 +3101,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "付款记录列表（可按付款方式筛选）",
         "tags": [
           "Disbursements"
@@ -4836,15 +3111,6 @@
       "get": {
         "operationId": "LedgerController_overview",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "period",
             "required": true,
@@ -4866,12 +3132,7 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "组织级经营概览（账期 YYYY-MM）",
+        "summary": "经营概览（账期 YYYY-MM）",
         "tags": [
           "Ledger"
         ]
@@ -4881,15 +3142,6 @@
       "get": {
         "operationId": "LedgerController_apartmentPeriod",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -4919,11 +3171,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "单公寓账期对账（毛利/水电差价/空置成本）",
         "tags": [
           "Ledger"
@@ -4933,17 +3180,7 @@
     "/api/providers": {
       "get": {
         "operationId": "ProvidersController_list",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -4959,11 +3196,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "提供商列表",
         "tags": [
           "Agent"
@@ -4971,17 +3203,7 @@
       },
       "post": {
         "operationId": "ProvidersController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -5007,12 +3229,40 @@
             "description": "提供商名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建提供商",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/providers/verify": {
+      "post": {
+        "description": "基于请求体中的 baseUrl/apiKey/model 执行一次最小 LLM 调用以验证连通性。",
+        "operationId": "ProvidersController_verify",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyProviderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "验证结果（无论成功失败均返回 200，通过 ok 字段区分）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderVerifyResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "验证未保存的提供商配置（保存前预检）",
         "tags": [
           "Agent"
         ]
@@ -5022,15 +3272,6 @@
       "get": {
         "operationId": "ProvidersController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5055,11 +3296,6 @@
             "description": "提供商不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "提供商详情",
         "tags": [
           "Agent"
@@ -5068,15 +3304,6 @@
       "patch": {
         "operationId": "ProvidersController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5114,11 +3341,6 @@
             "description": "提供商名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新提供商",
         "tags": [
           "Agent"
@@ -5127,15 +3349,6 @@
       "delete": {
         "operationId": "ProvidersController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5160,12 +3373,41 @@
             "description": "提供商不存在"
           }
         },
-        "security": [
+        "summary": "删除提供商",
+        "tags": [
+          "Agent"
+        ]
+      }
+    },
+    "/api/providers/{id}/verify": {
+      "post": {
+        "operationId": "ProvidersController_verifyById",
+        "parameters": [
           {
-            "bearer": []
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
-        "summary": "删除提供商",
+        "responses": {
+          "200": {
+            "description": "验证结果（无论成功失败均返回 200，通过 ok 字段区分）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderVerifyResultDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "提供商不存在"
+          }
+        },
+        "summary": "验证已保存的提供商配置",
         "tags": [
           "Agent"
         ]
@@ -5174,17 +3416,7 @@
     "/api/agents": {
       "get": {
         "operationId": "AgentsController_list",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "",
@@ -5200,11 +3432,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "Agent 列表",
         "tags": [
           "Agent"
@@ -5212,17 +3439,7 @@
       },
       "post": {
         "operationId": "AgentsController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -5251,11 +3468,6 @@
             "description": "Agent 名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建 Agent",
         "tags": [
           "Agent"
@@ -5266,15 +3478,6 @@
       "get": {
         "operationId": "AgentsController_getById",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5299,11 +3502,6 @@
             "description": "Agent 不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "Agent 详情",
         "tags": [
           "Agent"
@@ -5312,15 +3510,6 @@
       "patch": {
         "operationId": "AgentsController_update",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5358,11 +3547,6 @@
             "description": "Agent 名称已存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "更新 Agent",
         "tags": [
           "Agent"
@@ -5371,15 +3555,6 @@
       "delete": {
         "operationId": "AgentsController_remove",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5404,11 +3579,6 @@
             "description": "Agent 不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "删除 Agent",
         "tags": [
           "Agent"
@@ -5419,15 +3589,6 @@
       "get": {
         "operationId": "ConversationsController_list",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "agentId",
             "required": false,
@@ -5453,11 +3614,6 @@
             }
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "会话列表",
         "tags": [
           "Agent"
@@ -5465,17 +3621,7 @@
       },
       "post": {
         "operationId": "ConversationsController_create",
-        "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -5501,11 +3647,6 @@
             "description": "Agent 不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "创建会话",
         "tags": [
           "Agent"
@@ -5516,15 +3657,6 @@
       "get": {
         "operationId": "ConversationsController_listMessages",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5552,11 +3684,6 @@
             "description": "会话不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "会话消息列表",
         "tags": [
           "Agent"
@@ -5565,15 +3692,6 @@
       "post": {
         "operationId": "ConversationsController_sendMessage",
         "parameters": [
-          {
-            "name": "x-organization-id",
-            "in": "header",
-            "description": "当前组织 ID",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "name": "id",
             "required": true,
@@ -5608,11 +3726,6 @@
             "description": "会话不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
         "summary": "发送消息并获取 Agent 回复",
         "tags": [
           "Agent"
@@ -5621,9 +3734,9 @@
     }
   },
   "info": {
-    "title": "rental-hub-api 公寓租赁管理 API",
-    "description": "公寓租赁管理系统 REST 接口文档（组织、公寓、房间、租客、租约、账单、抄表、收款）。业务接口需携带 Bearer JWT 与 x-organization-id 请求头；成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。",
-    "version": "1.0",
+    "title": "rental-hub-api 公寓租赁管理 API（独立部署）",
+    "description": "公寓租赁管理系统 REST 接口文档（公寓、房间、租客、租约、账单、抄表、收款、AI 助手）。业务接口需携带 Bearer JWT 请求头；权限由当前用户的系统角色控制。成功响应统一包装为 { data: ... }，错误响应为 { statusCode, message }。",
+    "version": "2.0（独立部署）",
     "contact": {}
   },
   "tags": [],
@@ -5637,6 +3750,191 @@
       }
     },
     "schemas": {
+      "AddMemberDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "username",
+          "password",
+          "roleId"
+        ]
+      },
+      "Role": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "description": "角色编码，全局唯一（预置角色为 owner/manager/readonly）"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "permissions": {
+            "description": "权限串数组，'*' 表示全部权限",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "system": {
+            "type": "boolean",
+            "description": "是否为系统预置角色（预置角色不可修改/删除）"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "permissions",
+          "system",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "User": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "description": "登录手机号，全局唯一"
+          },
+          "username": {
+            "type": "string"
+          },
+          "passwordHash": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "nullable": true,
+            "description": "关联角色（独立部署模式下，角色为系统全局配置）"
+          },
+          "role": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              }
+            ]
+          },
+          "passwordChangedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username",
+          "passwordHash",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "UpdateMemberDto": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          }
+        }
+      },
+      "SuccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "操作是否成功"
+          }
+        },
+        "required": [
+          "success"
+        ]
+      },
+      "CreateRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ]
+      },
+      "UpdateRoleDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "RegisterDto": {
         "type": "object",
         "properties": {
@@ -5672,13 +3970,43 @@
           "username": {
             "type": "string"
           },
-          "systemRole": {
+          "roleId": {
             "type": "string",
-            "description": "系统级角色：普通用户 / 系统管理员",
-            "enum": [
-              "USER",
-              "OPERATOR",
-              "ADMIN"
+            "nullable": true,
+            "description": "关联角色 ID（独立部署模式下角色为系统全局配置）"
+          },
+          "role": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string",
+                "nullable": true
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "system": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name",
+              "permissions",
+              "system"
             ]
           },
           "passwordChangedAt": {
@@ -5700,7 +4028,6 @@
           "id",
           "phone",
           "username",
-          "systemRole",
           "createdAt",
           "updatedAt"
         ]
@@ -5751,21 +4078,42 @@
           "username": {
             "type": "string"
           },
-          "systemRole": {
+          "roleId": {
             "type": "string",
-            "description": "系统级角色：普通用户 / 系统管理员",
-            "enum": [
-              "USER",
-              "OPERATOR",
-              "ADMIN"
+            "nullable": true,
+            "description": "关联角色 ID"
+          },
+          "role": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "permissions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "id",
+              "code",
+              "name",
+              "permissions"
             ]
           }
         },
         "required": [
           "id",
           "phone",
-          "username",
-          "systemRole"
+          "username"
         ]
       },
       "ChangePasswordDto": {
@@ -5784,615 +4132,10 @@
           "newPassword"
         ]
       },
-      "SuccessResponseDto": {
-        "type": "object",
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "description": "操作是否成功"
-          }
-        },
-        "required": [
-          "success"
-        ]
-      },
-      "Plan": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "description": "套餐编码，全局唯一（如 free / standard / pro）"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "limits": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "额度限制（如 {\"maxApartments\":50,\"maxMembers\":5}），当前版本只做存储展示"
-          },
-          "price": {
-            "type": "number",
-            "description": "月价格（元）"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "name",
-          "limits",
-          "price",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "Organization": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "ACTIVE",
-              "SUSPENDED"
-            ],
-            "type": "string"
-          },
-          "planId": {
-            "type": "string",
-            "nullable": true,
-            "description": "当前订阅的套餐，未订阅为 null"
-          },
-          "plan": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Plan"
-              }
-            ]
-          },
-          "planExpiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "套餐到期时间，null 表示长期有效"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "status",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "User": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "description": "登录手机号，全局唯一"
-          },
-          "username": {
-            "type": "string"
-          },
-          "passwordHash": {
-            "type": "string"
-          },
-          "systemRole": {
-            "type": "string",
-            "enum": [
-              "USER",
-              "OPERATOR",
-              "ADMIN"
-            ]
-          },
-          "passwordChangedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "phone",
-          "username",
-          "passwordHash",
-          "systemRole",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "Role": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "code": {
-            "type": "string",
-            "description": "角色编码，全局唯一（预置角色为 owner/manager/readonly）"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string",
-            "nullable": true
-          },
-          "permissions": {
-            "description": "权限串数组，'*' 表示全部权限",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "system": {
-            "type": "boolean"
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
-          },
-          "organization": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Organization"
-              }
-            ]
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "name",
-          "permissions",
-          "system",
-          "createdAt"
-        ]
-      },
-      "OrgMember": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "organizationId": {
-            "type": "string"
-          },
-          "userId": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string"
-          },
-          "status": {
-            "enum": [
-              "ACTIVE",
-              "DISABLED"
-            ],
-            "type": "string"
-          },
-          "organization": {
-            "$ref": "#/components/schemas/Organization"
-          },
-          "user": {
-            "$ref": "#/components/schemas/User"
-          },
-          "role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "organizationId",
-          "userId",
-          "roleId",
-          "status",
-          "organization",
-          "user",
-          "role",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "CreateOrganizationDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ]
-      },
-      "UpdateOrganizationDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        }
-      },
-      "OrganizationMemberUserDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "用户 id"
-          },
-          "phone": {
-            "type": "string",
-            "description": "手机号"
-          },
-          "username": {
-            "type": "string",
-            "description": "用户名"
-          }
-        },
-        "required": [
-          "id",
-          "phone",
-          "username"
-        ]
-      },
-      "OrganizationMemberRoleDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "角色 id"
-          },
-          "code": {
-            "type": "string",
-            "description": "角色编码"
-          },
-          "name": {
-            "type": "string",
-            "description": "角色名称"
-          }
-        },
-        "required": [
-          "id",
-          "code",
-          "name"
-        ]
-      },
-      "OrganizationMemberDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "成员 id"
-          },
-          "status": {
-            "type": "string",
-            "description": "成员状态",
-            "enum": [
-              "ACTIVE",
-              "DISABLED"
-            ]
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string",
-            "description": "加入时间"
-          },
-          "user": {
-            "description": "用户信息",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrganizationMemberUserDto"
-              }
-            ]
-          },
-          "role": {
-            "nullable": true,
-            "description": "角色信息（未分配角色时为 null）",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OrganizationMemberRoleDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "createdAt",
-          "user",
-          "role"
-        ]
-      },
-      "AddMemberDto": {
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string",
-            "format": "mobile-phone"
-          },
-          "roleId": {
-            "type": "string",
-            "format": "uuid"
-          }
-        },
-        "required": [
-          "phone",
-          "roleId"
-        ]
-      },
-      "UpdateMemberDto": {
-        "type": "object",
-        "properties": {
-          "roleId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "DISABLED"
-            ]
-          }
-        }
-      },
-      "CreateRoleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "name",
-          "permissions"
-        ]
-      },
-      "UpdateRoleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "AdminCreateOrganizationDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "ownerPhone": {
-            "type": "string",
-            "description": "组织所有者手机号，未注册则自动开户",
-            "format": "mobile-phone"
-          },
-          "ownerUsername": {
-            "type": "string",
-            "description": "所有者用户名（仅自动开户时生效）"
-          },
-          "ownerPassword": {
-            "type": "string",
-            "description": "所有者初始密码（仅自动开户时生效，默认 123456）",
-            "minLength": 6
-          },
-          "planId": {
-            "type": "string",
-            "nullable": true,
-            "format": "uuid"
-          },
-          "planExpiresAt": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "name",
-          "ownerPhone"
-        ]
-      },
-      "AdminUpdateOrganizationDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "ACTIVE",
-              "SUSPENDED"
-            ]
-          },
-          "planId": {
-            "type": "string",
-            "nullable": true,
-            "description": "传 null 表示取消订阅",
-            "format": "uuid"
-          },
-          "planExpiresAt": {
-            "type": "string",
-            "nullable": true,
-            "description": "传 null 表示长期有效"
-          }
-        }
-      },
-      "SetSystemRoleDto": {
-        "type": "object",
-        "properties": {
-          "systemRole": {
-            "type": "string",
-            "enum": [
-              "USER",
-              "OPERATOR",
-              "ADMIN"
-            ]
-          }
-        },
-        "required": [
-          "systemRole"
-        ]
-      },
-      "UpdatePresetRoleDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "permissions": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "name",
-          "permissions"
-        ]
-      },
-      "CreatePlanDto": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "description": "套餐编码（小写字母/数字/中划线）",
-            "pattern": "^[a-z0-9-]+$"
-          },
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "limits": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "额度限制，如 {\"maxApartments\":50,\"maxMembers\":5}"
-          },
-          "price": {
-            "type": "number",
-            "description": "月价格（元）",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "code",
-          "name"
-        ]
-      },
-      "UpdatePlanDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "limits": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            }
-          },
-          "price": {
-            "type": "number",
-            "minimum": 0
-          }
-        }
-      },
       "Apartment": {
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "name": {
@@ -6432,7 +4175,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "name",
           "address",
           "rooms",
@@ -6635,9 +4377,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "scope": {
             "enum": [
               "ROOM",
@@ -6708,7 +4447,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "scope",
           "type",
           "code",
@@ -6766,9 +4504,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -6800,7 +4535,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "name",
           "phone",
           "createdAt",
@@ -6968,9 +4702,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "leaseId": {
             "type": "string"
           },
@@ -7037,7 +4768,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "leaseId",
           "type",
           "amount",
@@ -7055,9 +4785,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "roomId": {
@@ -7153,7 +4880,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "roomId",
           "tenantId",
           "startDate",
@@ -7243,9 +4969,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "leaseId": {
             "type": "string"
           },
@@ -7319,7 +5042,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "leaseId",
           "billingDate",
           "dueDate",
@@ -7442,9 +5164,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "leaseId": {
             "type": "string"
           },
@@ -7505,7 +5224,6 @@
         "required": [
           "items",
           "id",
-          "organizationId",
           "leaseId",
           "billingDate",
           "dueDate",
@@ -7533,9 +5251,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "leaseId": {
@@ -7597,7 +5312,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "leaseId",
           "billingDate",
           "dueDate",
@@ -7677,9 +5391,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "meterId": {
             "type": "string",
             "description": "读数所属表计（分表或总表）"
@@ -7725,7 +5436,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "meterId",
           "readingDate",
           "value",
@@ -8565,9 +6275,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "name": {
             "type": "string",
             "description": "房东姓名/公司名"
@@ -8609,7 +6316,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "name",
           "phone",
           "createdAt",
@@ -8698,9 +6404,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "apartmentId": {
@@ -8800,7 +6503,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "apartmentId",
           "landlordId",
           "rentAmount",
@@ -9039,9 +6741,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "leaseId": {
             "type": "string",
             "nullable": true,
@@ -9080,7 +6779,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "status",
           "damageDeduction",
           "createdAt",
@@ -9091,9 +6789,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "checkoutId": {
@@ -9152,7 +6847,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "checkoutId",
           "unpaidAmount",
           "utilityAmount",
@@ -9312,9 +7006,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "masterLeaseId": {
             "type": "string"
           },
@@ -9367,7 +7058,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "masterLeaseId",
           "amount",
           "paidAmount",
@@ -9450,9 +7140,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "masterLeaseId": {
             "type": "string"
           },
@@ -9504,7 +7191,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "masterLeaseId",
           "amount",
           "paidAmount",
@@ -9679,9 +7365,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "masterLeaseId": {
             "type": "string"
           },
@@ -9745,7 +7428,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "masterLeaseId",
           "billingDate",
           "dueDate",
@@ -9912,9 +7594,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "masterLeaseId": {
             "type": "string"
           },
@@ -9970,7 +7649,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "masterLeaseId",
           "billingDate",
           "dueDate",
@@ -10187,9 +7865,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "name": {
             "type": "string"
           },
@@ -10220,7 +7895,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "name",
           "baseUrl",
           "apiKey",
@@ -10253,6 +7927,47 @@
           "model"
         ]
       },
+      "VerifyProviderDto": {
+        "type": "object",
+        "properties": {
+          "baseUrl": {
+            "type": "string",
+            "format": "uri"
+          },
+          "apiKey": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseUrl",
+          "apiKey",
+          "model"
+        ]
+      },
+      "ProviderVerifyResultDto": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "description": "验证是否通过"
+          },
+          "message": {
+            "type": "string",
+            "description": "结果说明（成功时为成功提示，失败时为错误原因）"
+          },
+          "latencyMs": {
+            "type": "number",
+            "description": "验证调用耗时（毫秒）"
+          }
+        },
+        "required": [
+          "ok",
+          "message"
+        ]
+      },
       "UpdateProviderDto": {
         "type": "object",
         "properties": {
@@ -10275,9 +7990,6 @@
         "type": "object",
         "properties": {
           "id": {
-            "type": "string"
-          },
-          "organizationId": {
             "type": "string"
           },
           "name": {
@@ -10315,7 +8027,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "name",
           "systemPrompt",
           "providerId",
@@ -10381,9 +8092,6 @@
           "id": {
             "type": "string"
           },
-          "organizationId": {
-            "type": "string"
-          },
           "agentId": {
             "type": "string"
           },
@@ -10403,7 +8111,6 @@
         },
         "required": [
           "id",
-          "organizationId",
           "agentId",
           "createdAt",
           "updatedAt"

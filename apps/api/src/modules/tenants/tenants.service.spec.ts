@@ -34,18 +34,18 @@ describe('TenantsService', () => {
   });
 
   describe('list', () => {
-    it('按组织列出租客，支持姓名/手机号关键字过滤', async () => {
+    it('列出租客，支持姓名/手机号关键字过滤', async () => {
       tenantsRepository.find.mockResolvedValue([{ id: 't1' }]);
-      await service.list('org1');
+      await service.list();
       expect(tenantsRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { organizationId: 'org1' } }),
+        expect.objectContaining({ where: {} }),
       );
 
-      await service.list('org1', '张');
+      await service.list('张');
       expect(tenantsRepository.find).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: expect.arrayContaining([
-            expect.objectContaining({ organizationId: 'org1' }),
+            expect.objectContaining({ name: expect.anything() }),
           ]),
         }),
       );
@@ -57,16 +57,16 @@ describe('TenantsService', () => {
 
     it('创建租客', async () => {
       tenantsRepository.findOne.mockResolvedValue(null);
-      const tenant = await service.create('org1', dto);
+      const tenant = await service.create(dto);
       expect(tenant.id).toBe('t1');
       expect(tenantsRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: 'org1', ...dto }),
+        expect.objectContaining({ ...dto }),
       );
     });
 
-    it('同组织同手机号已存在时抛出 409', async () => {
+    it('同手机号已存在时抛出 409', async () => {
       tenantsRepository.findOne.mockResolvedValue({ id: 't9' });
-      await expect(service.create('org1', dto)).rejects.toThrow(
+      await expect(service.create(dto)).rejects.toThrow(
         ConflictException,
       );
     });
@@ -75,7 +75,7 @@ describe('TenantsService', () => {
   describe('getById', () => {
     it('不存在时抛出 404', async () => {
       tenantsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('org1', 't9')).rejects.toThrow(
+      await expect(service.getById('t9')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -87,7 +87,7 @@ describe('TenantsService', () => {
         id: 't1',
         phone: '19900000000',
       });
-      await service.update('org1', 't1', { name: '李四' });
+      await service.update('t1', { name: '李四' });
       expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
         name: '李四',
       });
@@ -98,7 +98,7 @@ describe('TenantsService', () => {
         .mockResolvedValueOnce({ id: 't1', phone: '19900000000' })
         .mockResolvedValueOnce({ id: 't2' });
       await expect(
-        service.update('org1', 't1', { phone: '13900000000' }),
+        service.update('t1', { phone: '13900000000' }),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -106,7 +106,7 @@ describe('TenantsService', () => {
   describe('remove', () => {
     it('软删除租客', async () => {
       tenantsRepository.findOne.mockResolvedValue({ id: 't1' });
-      await service.remove('org1', 't1');
+      await service.remove('t1');
       expect(tenantsRepository.softDelete).toHaveBeenCalledWith('t1');
     });
   });

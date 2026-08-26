@@ -1,4 +1,3 @@
-export * from './generated/admin/admin';
 export * from './generated/agent/agent';
 export * from './generated/apartments/apartments';
 export * from './generated/auth/auth';
@@ -15,9 +14,10 @@ export * from './generated/master-leases/master-leases';
 export * from './generated/master-meter-readings/master-meter-readings';
 export * from './generated/meter-readings/meter-readings';
 export * from './generated/meters/meters';
-export * from './generated/organizations/organizations';
 export * from './generated/payments/payments';
+export * from './generated/roles/roles';
 export * from './generated/rooms/rooms';
 export * from './generated/tenants/tenants';
+export * from './generated/users/users';
 export * from './generated/models';
 export { ApiError } from './custom-instance';

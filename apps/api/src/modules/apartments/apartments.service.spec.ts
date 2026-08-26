@@ -49,12 +49,11 @@ describe('ApartmentsService', () => {
   });
 
   describe('list', () => {
-    it('按组织返回公寓及其房间', async () => {
+    it('返回公寓及其房间', async () => {
       apartmentsRepository.find.mockResolvedValue([{ id: 'a1', rooms: [] }]);
-      const result = await service.list('org1');
+      const result = await service.list();
       expect(apartmentsRepository.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { organizationId: 'org1' },
           relations: { rooms: true },
         }),
       );
@@ -67,34 +66,34 @@ describe('ApartmentsService', () => {
 
     it('名称可用时创建成功', async () => {
       apartmentsRepository.count.mockResolvedValue(0);
-      const apartment = await service.create('org1', dto);
+      const apartment = await service.create(dto);
       expect(apartment.id).toBe('a1');
       expect(apartmentsRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: 'org1', name: dto.name }),
+        expect.objectContaining({ name: dto.name }),
       );
     });
 
-    it('名称在组织内重复（忽略大小写）时抛出 409', async () => {
+    it('名称重复（忽略大小写）时抛出 409', async () => {
       apartmentsRepository.count.mockResolvedValue(1);
-      await expect(service.create('org1', dto)).rejects.toThrow(
+      await expect(service.create(dto)).rejects.toThrow(
         ConflictException,
       );
       expect(apartmentsRepository.count).toHaveBeenCalledWith({
-        where: { organizationId: 'org1', name: ILike(dto.name) },
+        where: { name: ILike(dto.name) },
       });
     });
   });
 
   describe('getById', () => {
-    it('返回组织内的公寓', async () => {
+    it('返回公寓', async () => {
       apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
-      const apartment = await service.getById('org1', 'a1');
+      const apartment = await service.getById('a1');
       expect(apartment.id).toBe('a1');
     });
 
-    it('不存在或不属于该组织时抛出 404', async () => {
+    it('不存在时抛出 404', async () => {
       apartmentsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('org1', 'a9')).rejects.toThrow(
+      await expect(service.getById('a9')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -106,7 +105,7 @@ describe('ApartmentsService', () => {
         id: 'a1',
         name: '旧名称',
       });
-      await service.update('org1', 'a1', { address: '新地址' });
+      await service.update('a1', { address: '新地址' });
       expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', {
         address: '新地址',
       });
@@ -119,11 +118,10 @@ describe('ApartmentsService', () => {
       });
       apartmentsRepository.count.mockResolvedValue(1);
       await expect(
-        service.update('org1', 'a1', { name: '新名称' }),
+        service.update('a1', { name: '新名称' }),
       ).rejects.toThrow(ConflictException);
       expect(apartmentsRepository.count).toHaveBeenCalledWith({
         where: {
-          organizationId: 'org1',
           name: ILike('新名称'),
           id: Not('a1'),
         },
@@ -135,7 +133,7 @@ describe('ApartmentsService', () => {
         id: 'a1',
         name: '旧名称',
       });
-      await service.update('org1', 'a1', { name: '旧名称' });
+      await service.update('a1', { name: '旧名称' });
       expect(apartmentsRepository.count).not.toHaveBeenCalled();
     });
   });
@@ -144,14 +142,14 @@ describe('ApartmentsService', () => {
     it('无生效租约时软删除', async () => {
       apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
       leasesRepository.count.mockResolvedValue(0);
-      await service.remove('org1', 'a1');
+      await service.remove('a1');
       expect(apartmentsRepository.softDelete).toHaveBeenCalledWith('a1');
     });
 
     it('存在生效租约时拒绝删除', async () => {
       apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
       leasesRepository.count.mockResolvedValue(2);
-      await expect(service.remove('org1', 'a1')).rejects.toThrow(
+      await expect(service.remove('a1')).rejects.toThrow(
         BadRequestException,
       );
       expect(leasesRepository.count).toHaveBeenCalledWith({

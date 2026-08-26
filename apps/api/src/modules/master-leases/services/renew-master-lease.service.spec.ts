@@ -38,7 +38,6 @@ describe('RenewMasterLeaseService', () => {
 
   const oldLease = {
     id: 'ml1',
-    organizationId: 'org1',
     apartmentId: 'a1',
     landlordId: 'll1',
     rentCycle: 'MONTHLY',
@@ -112,18 +111,17 @@ describe('RenewMasterLeaseService', () => {
       MasterLeaseStatus.TERMINATED,
     ]) {
       masterLeasesService.getById.mockResolvedValue({ ...oldLease, status });
-      await expect(service.execute('org1', 'ml1', dto)).rejects.toThrow(
+      await expect(service.execute('ml1', dto)).rejects.toThrow(
         BadRequestException,
       );
     }
   });
 
   it('同一事务内：新合同 DRAFT（startDate=旧 endDate+1）→ 旧合同 RENEWED → 新合同激活', async () => {
-    await service.execute('org1', 'ml1', dto);
+    await service.execute('ml1', dto);
 
     expect(masterLeaseRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        organizationId: 'org1',
         apartmentId: 'a1',
         landlordId: 'll1',
         startDate: utc('2026-01-01'),
@@ -145,7 +143,7 @@ describe('RenewMasterLeaseService', () => {
   });
 
   it('押金结转：旧押金 DEDUCT 转出 + 新合同押金 PAY 转入，互标对方 id', async () => {
-    await service.execute('org1', 'ml1', dto);
+    await service.execute('ml1', dto);
 
     expect(landlordDepositService.recordTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -158,7 +156,6 @@ describe('RenewMasterLeaseService', () => {
     );
     expect(landlordDepositService.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        organizationId: 'org1',
         masterLeaseId: 'ml2',
         amount: 3000,
       }),
@@ -190,7 +187,7 @@ describe('RenewMasterLeaseService', () => {
       deductedAmount: 0,
       refundedAmount: 0,
     });
-    await service.execute('org1', 'ml1', dto);
+    await service.execute('ml1', dto);
     expect(landlordDepositService.recordTransaction).not.toHaveBeenCalled();
     expect(landlordDepositService.create).toHaveBeenCalled();
   });
@@ -199,12 +196,12 @@ describe('RenewMasterLeaseService', () => {
     masterLeasesService.getById
       .mockResolvedValueOnce(oldLease)
       .mockResolvedValueOnce({ id: 'ml2', status: MasterLeaseStatus.ACTIVE });
-    const result = await service.execute('org1', 'ml1', dto);
+    const result = await service.execute('ml1', dto);
     expect(result).toEqual({ id: 'ml2', status: MasterLeaseStatus.ACTIVE });
   });
 
   it('房东直缴（LANDLORD_BILL）：水电单价可缺省，落库 mode 与单价 0', async () => {
-    await service.execute('org1', 'ml1', {
+    await service.execute('ml1', {
       endDate: '2026-12-31',
       rentAmount: 3200,
       utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,

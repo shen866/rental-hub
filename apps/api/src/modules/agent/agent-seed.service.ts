@@ -1,16 +1,14 @@
-import {
-  Injectable,
-  Logger,
-  OnApplicationBootstrap,
-} from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Agent } from './entities/agent.entity';
 import { Provider } from './entities/provider.entity';
+import { encryptSecret, resolveEncryptionKey } from './crypto.util';
 
 const DEFAULT_AGENT_NAME = '租房运营助手';
-const DEFAULT_AGENT_DESCRIPTION = '默认 AI 助手，可查询公寓、租客、租约、账单等运营信息';
+const DEFAULT_AGENT_DESCRIPTION =
+  '默认 AI 助手，可查询公寓、租客、租约、账单等运营信息';
 const DEFAULT_SYSTEM_PROMPT = `你是一名专业的租房运营管理 AI 助手，服务于公寓租赁管理系统。
 
 ## 核心能力（三大场景）
@@ -42,11 +40,19 @@ const DEFAULT_SYSTEM_PROMPT = `你是一名专业的租房运营管理 AI 助手
 const DEFAULT_PROVIDER_NAME = '默认 LLM 提供商';
 const DEFAULT_PROVIDER_BASE_URL = 'https://api.openai.com/v1';
 const DEFAULT_PROVIDER_MODEL = 'gpt-4o-mini';
+/** 首次启动占位 Key：管理员需在「LLM 提供商配置」界面填入真实密钥并验证 */
+const DEFAULT_PROVIDER_API_KEY_PLACEHOLDER = 'placeholder-set-in-ui';
 
-/** Agent 默认数据初始化：启动时确保有默认 Agent 和 Provider */
+/** Agent 默认数据初始化：启动时确保有默认 Agent 和 Provider
+ *
+ * 注意：LLM 提供商配置已完全迁移到系统内部存储（数据库 providers 表），
+ * 不再从环境变量读取。首次启动写入一份占位配置，管理员通过
+ * 「AI 助手 - LLM 提供商」界面填入真实 apiKey 与 baseUrl 并验证。
+ */
 @Injectable()
 export class AgentSeedService implements OnApplicationBootstrap {
   private readonly logger = new Logger(AgentSeedService.name);
+  private readonly cryptoKey: Buffer;
 
   constructor(
     @InjectRepository(Provider)
@@ -54,42 +60,22 @@ export class AgentSeedService implements OnApplicationBootstrap {
     @InjectRepository(Agent)
     private readonly agentsRepository: Repository<Agent>,
     private readonly configService: ConfigService,
-  ) {}
+  ) {
+    this.cryptoKey = resolveEncryptionKey(this.configService);
+  }
 
   async onApplicationBootstrap(): Promise<void> {
-    const defaultApiKey =
-      this.configService.get<string>('agent.defaultApiKey') ?? '';
-    const defaultBaseUrl =
-      this.configService.get<string>('agent.defaultBaseUrl') ??
-      DEFAULT_PROVIDER_BASE_URL;
-    const defaultModel =
-      this.configService.get<string>('agent.defaultModel') ??
-      DEFAULT_PROVIDER_MODEL;
-
-    await this.ensureDefaultAgent(
-      defaultApiKey,
-      defaultBaseUrl,
-      defaultModel,
-    );
-
+    await this.ensureDefaultAgent();
     this.logger.log('Agent 默认数据初始化完成');
   }
 
-  private async ensureDefaultAgent(
-    apiKey: string,
-    baseUrl: string,
-    model: string,
-  ): Promise<void> {
+  private async ensureDefaultAgent(): Promise<void> {
     const existingAgent = await this.agentsRepository.findOne({
       where: { name: DEFAULT_AGENT_NAME },
     });
     if (existingAgent) return;
 
-    let provider = await this.findOrCreateDefaultProvider(
-      apiKey,
-      baseUrl,
-      model,
-    );
+    const provider = await this.findOrCreateDefaultProvider();
 
     const agent = this.agentsRepository.create({
       name: DEFAULT_AGENT_NAME,
@@ -102,11 +88,7 @@ export class AgentSeedService implements OnApplicationBootstrap {
     this.logger.log('已创建默认 Agent');
   }
 
-  private async findOrCreateDefaultProvider(
-    apiKey: string,
-    baseUrl: string,
-    model: string,
-  ): Promise<Provider> {
+  private async findOrCreateDefaultProvider(): Promise<Provider> {
     const existing = await this.providersRepository.findOne({
       where: { name: DEFAULT_PROVIDER_NAME },
     });
@@ -114,10 +96,17 @@ export class AgentSeedService implements OnApplicationBootstrap {
 
     const provider = this.providersRepository.create({
       name: DEFAULT_PROVIDER_NAME,
-      baseUrl,
-      apiKey: apiKey || 'placeholder-set-in-ui',
-      model,
+      baseUrl: DEFAULT_PROVIDER_BASE_URL,
+      apiKey: encryptSecret(
+        DEFAULT_PROVIDER_API_KEY_PLACEHOLDER,
+        this.cryptoKey,
+      ),
+      model: DEFAULT_PROVIDER_MODEL,
     });
-    return this.providersRepository.save(provider);
+    const saved = await this.providersRepository.save(provider);
+    this.logger.warn(
+      `已创建默认 LLM 提供商（占位 apiKey）。请前往「AI 助手 - LLM 提供商」界面填入真实 apiKey 并点击「验证」。`,
+    );
+    return saved;
   }
 }

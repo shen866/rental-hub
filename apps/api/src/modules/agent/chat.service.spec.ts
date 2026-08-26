@@ -32,17 +32,19 @@ describe('ChatService', () => {
 
   const conversation = {
     id: 'c1',
-    organizationId: 'org1',
     agentId: 'a1',
     title: null,
   };
   const agent = {
     id: 'a1',
-    organizationId: 'org1',
     name: '租房助手',
+    description: null,
     systemPrompt: '你是租房助手',
     providerId: 'p1',
     temperature: 0.7,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
   };
 
   beforeEach(async () => {
@@ -81,24 +83,28 @@ describe('ChatService', () => {
   });
 
   describe('listConversations', () => {
-    it('按组织返回会话，可按 Agent 过滤', async () => {
+    it('返回会话，可按 Agent 过滤', async () => {
       conversationsRepository.find.mockResolvedValue([conversation]);
-      await service.listConversations('org1', 'a1');
+      await service.listConversations('a1');
       expect(conversationsRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { organizationId: 'org1', agentId: 'a1' },
-        }),
+        expect.objectContaining({ where: { agentId: 'a1' } }),
+      );
+    });
+
+    it('未指定 Agent 时返回全部会话', async () => {
+      conversationsRepository.find.mockResolvedValue([conversation]);
+      await service.listConversations();
+      expect(conversationsRepository.find).toHaveBeenCalledWith(
+        expect.objectContaining({ where: {} }),
       );
     });
   });
 
   describe('createConversation', () => {
     it('Agent 存在时创建成功', async () => {
-      const result = await service.createConversation('org1', {
-        agentId: 'a1',
-      });
+      const result = await service.createConversation({ agentId: 'a1' });
       expect(result.id).toBe('c1');
-      expect(agentsService.getById).toHaveBeenCalledWith('org1', 'a1');
+      expect(agentsService.getById).toHaveBeenCalledWith('a1');
     });
 
     it('Agent 不存在时抛出 404', async () => {
@@ -106,7 +112,7 @@ describe('ChatService', () => {
         new NotFoundException('Agent 不存在'),
       );
       await expect(
-        service.createConversation('org1', { agentId: 'a1' }),
+        service.createConversation({ agentId: 'a1' }),
       ).rejects.toThrow(NotFoundException);
     });
   });
@@ -114,7 +120,7 @@ describe('ChatService', () => {
   describe('listMessages', () => {
     it('会话不存在时抛出 404', async () => {
       conversationsRepository.findOne.mockResolvedValue(null);
-      await expect(service.listMessages('org1', 'c1')).rejects.toThrow(
+      await expect(service.listMessages('c1')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -128,7 +134,7 @@ describe('ChatService', () => {
         messages: [{ content: '你好，有什么可以帮你？' }],
       });
 
-      const reply = await service.sendMessage('org1', 'c1', '你好');
+      const reply = await service.sendMessage('c1', '你好');
 
       expect(reply.role).toBe(MessageRole.ASSISTANT);
       expect(reply.content).toBe('你好，有什么可以帮你？');
@@ -163,7 +169,7 @@ describe('ChatService', () => {
       ]);
       invokeMock.mockResolvedValue({ messages: [{ content: '继续' }] });
 
-      await service.sendMessage('org1', 'c1', '再聊聊');
+      await service.sendMessage('c1', '再聊聊');
 
       const invokedMessages = invokeMock.mock.calls[0][0].messages as Array<{
         content: string;
@@ -180,7 +186,7 @@ describe('ChatService', () => {
 
     it('会话不存在时抛出 404', async () => {
       conversationsRepository.findOne.mockResolvedValue(null);
-      await expect(service.sendMessage('org1', 'c1', '你好')).rejects.toThrow(
+      await expect(service.sendMessage('c1', '你好')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -190,9 +196,9 @@ describe('ChatService', () => {
       messagesRepository.find.mockResolvedValue([]);
       invokeMock.mockResolvedValue({ messages: [{ content: 'ok' }] });
 
-      await service.sendMessage('org1', 'c1', '你好');
+      await service.sendMessage('c1', '你好');
 
-      expect(providersService.getChatModel).toHaveBeenCalledWith('org1', 'p1', {
+      expect(providersService.getChatModel).toHaveBeenCalledWith('p1', {
         temperature: 0.7,
       });
     });

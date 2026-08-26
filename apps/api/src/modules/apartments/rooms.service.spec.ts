@@ -49,12 +49,11 @@ describe('RoomsService', () => {
   });
 
   describe('list', () => {
-    it('按组织返回房间列表（含所属公寓）', async () => {
+    it('返回房间列表（含所属公寓）', async () => {
       roomsRepository.find.mockResolvedValue([{ id: 'r1' }]);
-      const result = await service.list('org1');
+      const result = await service.list();
       expect(roomsRepository.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { apartment: { organizationId: 'org1' } },
           relations: { apartment: true },
         }),
       );
@@ -63,9 +62,9 @@ describe('RoomsService', () => {
   });
 
   describe('getById', () => {
-    it('房间不存在或不属于该组织时抛出 404', async () => {
+    it('房间不存在时抛出 404', async () => {
       roomsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('org1', 'r9')).rejects.toThrow(
+      await expect(service.getById('r9')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -82,7 +81,7 @@ describe('RoomsService', () => {
     it('输入去重并跳过已存在的房间号', async () => {
       apartmentsService.getById.mockResolvedValue({ id: 'a1' });
       roomsRepository.find.mockResolvedValue([{ roomNo: '103' }]);
-      const created = await service.batchCreate('org1', 'a1', rooms);
+      const created = await service.batchCreate('a1', rooms);
       expect(roomsRepository.find).toHaveBeenCalledWith({
         where: { apartmentId: 'a1', roomNo: In(['101', '102', '103']) },
       });
@@ -93,11 +92,11 @@ describe('RoomsService', () => {
       expect(created).toHaveLength(2);
     });
 
-    it('公寓不属于该组织时抛出 404', async () => {
+    it('公寓不存在时抛出 404', async () => {
       apartmentsService.getById.mockRejectedValue(
         new NotFoundException('公寓不存在'),
       );
-      await expect(service.batchCreate('org1', 'a9', rooms)).rejects.toThrow(
+      await expect(service.batchCreate('a9', rooms)).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -110,7 +109,7 @@ describe('RoomsService', () => {
         roomNo: '101',
         status: RoomStatus.VACANT,
       });
-      await service.update('org1', 'r1', { layout: '两室一厅' });
+      await service.update('r1', { layout: '两室一厅' });
       expect(roomsRepository.update).toHaveBeenCalledWith('r1', {
         layout: '两室一厅',
       });
@@ -123,7 +122,7 @@ describe('RoomsService', () => {
         status: RoomStatus.OCCUPIED,
       });
       await expect(
-        service.update('org1', 'r1', { status: RoomStatus.VACANT }),
+        service.update('r1', { status: RoomStatus.VACANT }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -136,7 +135,7 @@ describe('RoomsService', () => {
       });
       roomsRepository.count.mockResolvedValue(1);
       await expect(
-        service.update('org1', 'r1', { roomNo: '102' }),
+        service.update('r1', { roomNo: '102' }),
       ).rejects.toThrow(ConflictException);
     });
   });
@@ -145,14 +144,14 @@ describe('RoomsService', () => {
     it('无生效租约时软删除', async () => {
       roomsRepository.findOne.mockResolvedValue({ id: 'r1' });
       leasesRepository.count.mockResolvedValue(0);
-      await service.remove('org1', 'r1');
+      await service.remove('r1');
       expect(roomsRepository.softDelete).toHaveBeenCalledWith('r1');
     });
 
     it('存在生效租约时拒绝删除', async () => {
       roomsRepository.findOne.mockResolvedValue({ id: 'r1' });
       leasesRepository.count.mockResolvedValue(1);
-      await expect(service.remove('org1', 'r1')).rejects.toThrow(
+      await expect(service.remove('r1')).rejects.toThrow(
         BadRequestException,
       );
       expect(leasesRepository.count).toHaveBeenCalledWith({
