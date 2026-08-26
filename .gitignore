@@ -30,6 +30,7 @@ packages/api-client/src/generated
 *.launch
 .settings/
 *.sublime-workspace
+.workbuddy/
 
 # IDE - VSCode
 .vscode/*

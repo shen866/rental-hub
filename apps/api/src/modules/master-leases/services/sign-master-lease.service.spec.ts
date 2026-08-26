@@ -64,7 +64,6 @@ describe('SignMasterLeaseService', () => {
   it('DRAFT 签约：只落合同，不产生押金/应付联动', async () => {
     masterLeasesService.createMasterLeaseRecord.mockResolvedValue({
       id: 'ml1',
-      organizationId: 'org1',
       apartmentId: 'a1',
       status: MasterLeaseStatus.DRAFT,
     });
@@ -73,10 +72,9 @@ describe('SignMasterLeaseService', () => {
       status: MasterLeaseStatus.DRAFT,
     });
 
-    const result = await service.execute('org1', dto);
+    const result = await service.execute(dto);
 
     expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(
-      'org1',
       dto,
     );
     expect(apartmentsService.setCurrentMasterLease).not.toHaveBeenCalled();
@@ -88,7 +86,6 @@ describe('SignMasterLeaseService', () => {
   it('ACTIVE 签约：写入当前合同指针 → 建付房东押金 → 出首期应付', async () => {
     const activeLease = {
       id: 'ml1',
-      organizationId: 'org1',
       apartmentId: 'a1',
       depositAmount: 3000,
       status: MasterLeaseStatus.ACTIVE,
@@ -96,7 +93,7 @@ describe('SignMasterLeaseService', () => {
     masterLeasesService.createMasterLeaseRecord.mockResolvedValue(activeLease);
     masterLeasesService.getById.mockResolvedValue(activeLease);
 
-    await service.execute('org1', { ...dto, status: MasterLeaseStatus.ACTIVE });
+    await service.execute({ ...dto, status: MasterLeaseStatus.ACTIVE });
 
     expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
       'a1',
@@ -105,7 +102,6 @@ describe('SignMasterLeaseService', () => {
     );
     expect(landlordDepositService.create).toHaveBeenCalledWith(
       {
-        organizationId: 'org1',
         masterLeaseId: 'ml1',
         amount: 3000,
       },
@@ -121,14 +117,13 @@ describe('SignMasterLeaseService', () => {
   it('押金为 0 时不建押金记录', async () => {
     masterLeasesService.createMasterLeaseRecord.mockResolvedValue({
       id: 'ml1',
-      organizationId: 'org1',
       apartmentId: 'a1',
       depositAmount: 0,
       status: MasterLeaseStatus.ACTIVE,
     });
     masterLeasesService.getById.mockResolvedValue({ id: 'ml1' });
 
-    await service.execute('org1', { ...dto, status: MasterLeaseStatus.ACTIVE });
+    await service.execute({ ...dto, status: MasterLeaseStatus.ACTIVE });
 
     expect(landlordDepositService.create).not.toHaveBeenCalled();
     expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalled();

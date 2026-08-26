@@ -50,7 +50,6 @@ describe('ExpenseEngineService', () => {
   ): MasterLease =>
     ({
       id: 'ml1',
-      organizationId: 'org1',
       apartmentId: 'a1',
       landlordId: 'll1',
       startDate: utc('2025-01-01'),
@@ -376,7 +375,7 @@ describe('ExpenseEngineService', () => {
     it('指定拿房合同不存在时抛出 404', async () => {
       masterLeaseQueries.findById.mockResolvedValue(null);
       await expect(
-        service.generateExpenses('org1', { masterLeaseId: 'ml9' }),
+        service.generateExpenses({ masterLeaseId: 'ml9' }),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -386,10 +385,10 @@ describe('ExpenseEngineService', () => {
         buildMasterLease({ id: 'ml2', apartmentId: 'a2' }),
       ]);
       expensesRepo.findOne.mockResolvedValue(null);
-      const result = await service.generateExpenses('org1', {
+      const result = await service.generateExpenses({
         today: utc('2025-01-10'),
       });
-      expect(masterLeaseQueries.findEffective).toHaveBeenCalledWith('org1');
+      expect(masterLeaseQueries.findEffective).toHaveBeenCalledWith();
       expect(result.masterLeaseCount).toBe(2);
       expect(result.expenseIds).toEqual(['e1', 'e2']);
     });
@@ -398,7 +397,6 @@ describe('ExpenseEngineService', () => {
   describe('retryExpenseBilling', () => {
     const pendingExpense = () => ({
       id: 'e1',
-      organizationId: 'org1',
       masterLeaseId: 'ml1',
       status: ExpenseStatus.PENDING,
       masterLease: buildMasterLease(),
@@ -432,7 +430,7 @@ describe('ExpenseEngineService', () => {
         .mockResolvedValueOnce({ id: 'w2', value: 120 })
         .mockResolvedValueOnce({ id: 'p1', value: 500 })
         .mockResolvedValueOnce({ id: 'p2', value: 600 });
-      await service.retryExpenseBilling('org1', 'e1');
+      await service.retryExpenseBilling('e1');
       expect(expenseItemsRepo.update).toHaveBeenCalledWith('i1', {
         amount: 80,
       });
@@ -447,7 +445,7 @@ describe('ExpenseEngineService', () => {
     it('读数仍不齐时保持原状', async () => {
       expensesRepo.findOne.mockResolvedValue(pendingExpense());
       meterReadingsRepo.findOne.mockResolvedValue(null);
-      const result = await service.retryExpenseBilling('org1', 'e1');
+      const result = await service.retryExpenseBilling('e1');
       expect(result.status).toBe(ExpenseStatus.PENDING);
       expect(expenseItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -459,7 +457,7 @@ describe('ExpenseEngineService', () => {
           utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
         }),
       });
-      const result = await service.retryExpenseBilling('org1', 'e1');
+      const result = await service.retryExpenseBilling('e1');
       expect(result.status).toBe(ExpenseStatus.PENDING);
       expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
       expect(expenseItemsRepo.update).not.toHaveBeenCalled();

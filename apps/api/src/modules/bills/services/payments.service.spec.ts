@@ -221,7 +221,7 @@ describe('PaymentsService', () => {
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.recordBillPayment('org1', 'b9', 'u1', input),
+        service.recordBillPayment('b9', 'u1', input),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -233,7 +233,7 @@ describe('PaymentsService', () => {
         paidAmount: 0,
       });
       await expect(
-        service.recordBillPayment('org1', 'b1', 'u1', input),
+        service.recordBillPayment('b1', 'u1', input),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -252,7 +252,7 @@ describe('PaymentsService', () => {
           payments: [{ amount: 500, waiverAmount: 0 }],
         });
       depositService.findByBillId.mockResolvedValue(null);
-      const payment = await service.recordBillPayment('org1', 'b1', 'u1', {
+      const payment = await service.recordBillPayment('b1', 'u1', {
         ...input,
         paidAt: '2025-02-01T10:00:00Z',
       });
@@ -288,7 +288,7 @@ describe('PaymentsService', () => {
           payments: [{ amount: 999.5, waiverAmount: 0.5 }],
         });
       depositService.findByBillId.mockResolvedValue(null);
-      await service.recordBillPayment('org1', 'b1', 'u1', {
+      await service.recordBillPayment('b1', 'u1', {
         amount: 999.5,
         waiverAmount: 0.5,
         method: PaymentMethod.WECHAT,
@@ -301,7 +301,7 @@ describe('PaymentsService', () => {
   });
 
   describe('recordLeasePayment', () => {
-    const lease = { id: 'l1', organizationId: 'org1' };
+    const lease = { id: 'l1' };
     /** 账单库：find 返回未结清列表，findOne 按 id 返回含 items/payments 的快照 */
     const setupBills = (
       bills: Array<{
@@ -345,7 +345,7 @@ describe('PaymentsService', () => {
     it('租约不存在时抛出 404', async () => {
       leaseQueryService.findById.mockResolvedValue(null);
       await expect(
-        service.recordLeasePayment('org1', 'l9', 'u1', {
+        service.recordLeasePayment('l9', 'u1', {
           amount: 100,
           method: PaymentMethod.CASH,
         }),
@@ -364,7 +364,7 @@ describe('PaymentsService', () => {
         },
       ]);
       await expect(
-        service.recordLeasePayment('org1', 'l1', 'u1', {
+        service.recordLeasePayment('l1', 'u1', {
           amount: 1001,
           method: PaymentMethod.CASH,
         }),
@@ -406,7 +406,7 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-02-01T00:00:00Z'),
         },
       ]);
-      const payments = await service.recordLeasePayment('org1', 'l1', 'u1', {
+      const payments = await service.recordLeasePayment('l1', 'u1', {
         amount: 800,
         method: PaymentMethod.ALIPAY,
       });
@@ -439,7 +439,7 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-01-01T00:00:00Z'),
         },
       ]);
-      const payments = await service.recordLeasePayment('org1', 'l1', 'u1', {
+      const payments = await service.recordLeasePayment('l1', 'u1', {
         amount: 999.5,
         waiverAmount: 0.5,
         method: PaymentMethod.CASH,
@@ -472,7 +472,7 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-02-01T00:00:00Z'),
         },
       ]);
-      await service.recordLeasePayment('org1', 'l1', 'u1', {
+      await service.recordLeasePayment('l1', 'u1', {
         amount: 500,
         method: PaymentMethod.CASH,
       });
@@ -506,7 +506,7 @@ describe('PaymentsService', () => {
             : null,
         ),
       );
-      await service.recordLeasePayment('org1', 'l1', 'u1', {
+      await service.recordLeasePayment('l1', 'u1', {
         amount: 1000,
         method: PaymentMethod.CASH,
       });

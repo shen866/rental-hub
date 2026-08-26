@@ -18,13 +18,16 @@ describe('AgentsService', () => {
   };
   let providersService: { getById: jest.Mock };
 
-  const rawAgent = {
+  const rawAgent: Agent = {
     id: 'a1',
-    organizationId: 'org1',
     name: '租房助手',
+    description: null,
     systemPrompt: '你是租房助手',
     providerId: 'p1',
     temperature: 0.7,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    deletedAt: null,
   };
 
   beforeEach(async () => {
@@ -49,11 +52,11 @@ describe('AgentsService', () => {
   });
 
   describe('list', () => {
-    it('按组织返回 Agent 列表', async () => {
+    it('返回 Agent 列表', async () => {
       agentsRepository.find.mockResolvedValue([rawAgent]);
-      const result = await service.list('org1');
+      const result = await service.list();
       expect(agentsRepository.find).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { organizationId: 'org1' } }),
+        expect.objectContaining({ order: { createdAt: 'DESC' } }),
       );
       expect(result).toHaveLength(1);
     });
@@ -68,19 +71,17 @@ describe('AgentsService', () => {
 
     it('名称可用且 provider 存在时创建成功', async () => {
       agentsRepository.count.mockResolvedValue(0);
-      const agent = await service.create('org1', dto);
+      const agent = await service.create(dto);
       expect(agent.id).toBe('a1');
-      expect(providersService.getById).toHaveBeenCalledWith('org1', 'p1');
+      expect(providersService.getById).toHaveBeenCalledWith('p1');
       expect(agentsRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({ organizationId: 'org1', name: dto.name }),
+        expect.objectContaining({ name: dto.name, providerId: 'p1' }),
       );
     });
 
-    it('名称在组织内重复（忽略大小写）时抛出 409', async () => {
+    it('名称重复时抛出 409', async () => {
       agentsRepository.count.mockResolvedValue(1);
-      await expect(service.create('org1', dto)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(ConflictException);
     });
 
     it('provider 不存在时抛出 404', async () => {
@@ -88,26 +89,28 @@ describe('AgentsService', () => {
       providersService.getById.mockRejectedValue(
         new NotFoundException('提供商不存在'),
       );
-      await expect(service.create('org1', dto)).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('getById', () => {
+    it('存在时返回 Agent', async () => {
+      agentsRepository.findOne.mockResolvedValue(rawAgent);
+      const agent = await service.getById('a1');
+      expect(agent.id).toBe('a1');
+    });
+
     it('不存在时抛出 404', async () => {
       agentsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('org1', 'a1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getById('a1')).rejects.toThrow(NotFoundException);
     });
   });
 
   describe('update', () => {
-    it('换绑 provider 时校验新 provider 属于本组织', async () => {
+    it('换绑 provider 时校验新 provider 存在', async () => {
       agentsRepository.findOne.mockResolvedValue(rawAgent);
-      await service.update('org1', 'a1', { providerId: 'p2' });
-      expect(providersService.getById).toHaveBeenCalledWith('org1', 'p2');
+      await service.update('a1', { providerId: 'p2' });
+      expect(providersService.getById).toHaveBeenCalledWith('p2');
       expect(agentsRepository.update).toHaveBeenCalledWith('a1', {
         providerId: 'p2',
       });
@@ -116,24 +119,22 @@ describe('AgentsService', () => {
     it('改名为已存在名称时抛出 409', async () => {
       agentsRepository.findOne.mockResolvedValue(rawAgent);
       agentsRepository.count.mockResolvedValue(1);
-      await expect(
-        service.update('org1', 'a1', { name: '账单助手' }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.update('a1', { name: '账单助手' })).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
   describe('remove', () => {
     it('存在时软删除', async () => {
       agentsRepository.findOne.mockResolvedValue(rawAgent);
-      await service.remove('org1', 'a1');
+      await service.remove('a1');
       expect(agentsRepository.softDelete).toHaveBeenCalledWith('a1');
     });
 
     it('不存在时抛出 404', async () => {
       agentsRepository.findOne.mockResolvedValue(null);
-      await expect(service.remove('org1', 'a1')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.remove('a1')).rejects.toThrow(NotFoundException);
     });
   });
 });

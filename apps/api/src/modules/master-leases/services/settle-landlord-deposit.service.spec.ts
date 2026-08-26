@@ -61,14 +61,14 @@ describe('SettleLandlordDepositService', () => {
 
   it('押金记录不存在时抛出 404', async () => {
     landlordDepositService.findByMasterLease.mockResolvedValue(null);
-    await expect(service.execute('org1', 'ml1', {})).rejects.toThrow(
+    await expect(service.execute('ml1', {})).rejects.toThrow(
       NotFoundException,
     );
   });
 
   it('扣减加回收金额超过押金可用额时抛出 400', async () => {
     await expect(
-      service.execute('org1', 'ml1', {
+      service.execute('ml1', {
         deductAmount: 2000,
         recoverAmount: 1500,
       }),
@@ -76,7 +76,7 @@ describe('SettleLandlordDepositService', () => {
   });
 
   it('按验收结果记 DEDUCT + RECOVER 流水（回收缺省 BANK_TRANSFER）', async () => {
-    const result = await service.execute('org1', 'ml1', {
+    const result = await service.execute('ml1', {
       deductAmount: 500,
       recoverAmount: 2500,
       operatorId: 'u1',
@@ -105,7 +105,7 @@ describe('SettleLandlordDepositService', () => {
   });
 
   it('金额为 0 的方向不记流水', async () => {
-    const result = await service.execute('org1', 'ml1', {
+    const result = await service.execute('ml1', {
       deductAmount: 0,
       recoverAmount: 3000,
     });

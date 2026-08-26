@@ -55,7 +55,6 @@ describe('BillingEngineService', () => {
   const buildLease = (overrides: Partial<Lease> = {}): Lease =>
     ({
       id: 'l1',
-      organizationId: 'org1',
       roomId: 'r1',
       tenantId: 't1',
       startDate: utc('2025-01-01'),
@@ -92,7 +91,7 @@ describe('BillingEngineService', () => {
           multiplier: 1,
         }),
       ),
-      findOrCreateRoomMeter: jest.fn((_orgId, _roomId, type: MeterType) =>
+      findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
         Promise.resolve({
           id: type === MeterType.WATER ? 'mw1' : 'mp1',
           multiplier: 1,
@@ -372,17 +371,17 @@ describe('BillingEngineService', () => {
   });
 
   describe('generateBills / generateCurrentBills', () => {
-    it('指定租约不属于该组织时抛出 404', async () => {
+    it('指定租约不存在时抛出 404', async () => {
       leaseQueryService.findById.mockResolvedValue(null);
       await expect(
-        service.generateBills('org1', { leaseId: 'l9' }),
+        service.generateBills({ leaseId: 'l9' }),
       ).rejects.toThrow(NotFoundException);
     });
 
     it('指定租约时只为该租约生成', async () => {
       leaseQueryService.findById.mockResolvedValue(buildLease());
       billsRepo.find.mockResolvedValue([]);
-      const result = await service.generateBills('org1', {
+      const result = await service.generateBills({
         leaseId: 'l1',
         today: utc('2025-01-10'),
       });
@@ -390,17 +389,14 @@ describe('BillingEngineService', () => {
       expect(result.billIds).toEqual(['b1']);
     });
 
-    it('未指定租约时为组织内所有 ACTIVE 租约生成', async () => {
+    it('未指定租约时为所有 ACTIVE 租约生成', async () => {
       leaseQueryService.findActive.mockResolvedValue([
         buildLease(),
         buildLease({ id: 'l2', roomId: 'r2' }),
       ]);
       billsRepo.find.mockResolvedValue([]);
-      const result = await service.generateCurrentBills(
-        'org1',
-        utc('2025-01-10'),
-      );
-      expect(leaseQueryService.findActive).toHaveBeenCalledWith('org1', {
+      const result = await service.generateCurrentBills(utc('2025-01-10'));
+      expect(leaseQueryService.findActive).toHaveBeenCalledWith({
         fees: true,
       });
       expect(result.leaseCount).toBe(2);
@@ -458,7 +454,6 @@ describe('BillingEngineService', () => {
   describe('applyUtilityReadingToBill', () => {
     const billWithUtilityItems = () => ({
       id: 'b1',
-      organizationId: 'org1',
       leaseId: 'l1',
       status: BillStatus.PENDING,
       lease: buildLease(),
@@ -491,7 +486,7 @@ describe('BillingEngineService', () => {
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.applyUtilityReadingToBill('org1', 'b9', readings),
+        service.applyUtilityReadingToBill('b9', readings),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -501,20 +496,20 @@ describe('BillingEngineService', () => {
         items: [],
       });
       await expect(
-        service.applyUtilityReadingToBill('org1', 'b1', readings),
+        service.applyUtilityReadingToBill('b1', readings),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('本期读数小于上期读数时抛出 400（负用量拒绝）', async () => {
       billsRepo.findOne.mockResolvedValue(billWithUtilityItems());
       await expect(
-        service.applyUtilityReadingToBill('org1', 'b1', {
+        service.applyUtilityReadingToBill('b1', {
           ...readings,
           currentWater: 90,
         }),
       ).rejects.toThrow(BadRequestException);
       await expect(
-        service.applyUtilityReadingToBill('org1', 'b1', {
+        service.applyUtilityReadingToBill('b1', {
           ...readings,
           currentPower: 100,
         }),
@@ -526,7 +521,7 @@ describe('BillingEngineService', () => {
       meterReadingsRepo.findOne
         .mockResolvedValueOnce({ id: 'm1' })
         .mockResolvedValue(null);
-      await service.applyUtilityReadingToBill('org1', 'b1', readings);
+      await service.applyUtilityReadingToBill('b1', readings);
       expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
       expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
@@ -539,7 +534,6 @@ describe('BillingEngineService', () => {
       expect(meterReadingsRepo.save).toHaveBeenCalledTimes(3);
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          organizationId: 'org1',
           leaseId: 'l1',
           meterId: 'mw1',
           readingDate: utc('2025-01-31'),
@@ -556,7 +550,6 @@ describe('BillingEngineService', () => {
   describe('retryBillBilling', () => {
     const pendingBill = () => ({
       id: 'b1',
-      organizationId: 'org1',
       leaseId: 'l1',
       status: BillStatus.PENDING,
       lease: buildLease(),
@@ -582,7 +575,7 @@ describe('BillingEngineService', () => {
 
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
-      await expect(service.retryBillBilling('org1', 'b9')).rejects.toThrow(
+      await expect(service.retryBillBilling('b9')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -590,7 +583,7 @@ describe('BillingEngineService', () => {
     it('无水电条目时直接返回原账单', async () => {
       const bill = { ...pendingBill(), items: [] };
       billsRepo.findOne.mockResolvedValue(bill);
-      const result = await service.retryBillBilling('org1', 'b1');
+      const result = await service.retryBillBilling('b1');
       expect(result).toBe(bill);
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -598,7 +591,7 @@ describe('BillingEngineService', () => {
     it('读数仍不齐全时保持原状', async () => {
       billsRepo.findOne.mockResolvedValue(pendingBill());
       meterReadingsRepo.findOne.mockResolvedValue(null);
-      const result = await service.retryBillBilling('org1', 'b1');
+      const result = await service.retryBillBilling('b1');
       expect(result.status).toBe(BillStatus.PENDING);
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -610,7 +603,7 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'w2', value: 90 })
         .mockResolvedValueOnce({ id: 'p1', value: 200 })
         .mockResolvedValueOnce({ id: 'p2', value: 260 });
-      const result = await service.retryBillBilling('org1', 'b1');
+      const result = await service.retryBillBilling('b1');
       expect(result.status).toBe(BillStatus.PENDING);
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -625,7 +618,7 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'w2', value: 130 })
         .mockResolvedValueOnce({ id: 'p1', value: 200 })
         .mockResolvedValueOnce({ id: 'p2', value: 260 });
-      await service.retryBillBilling('org1', 'b1');
+      await service.retryBillBilling('b1');
       expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
       expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {

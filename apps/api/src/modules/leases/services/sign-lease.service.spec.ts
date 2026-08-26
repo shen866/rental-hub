@@ -67,25 +67,23 @@ describe('SignLeaseService', () => {
       lease: { id: 'lease1', status: LeaseStatus.DRAFT },
       fees: [],
     });
-    const result = await useCase.execute('org1', {
+    const result = await useCase.execute({
       ...baseDto,
       status: LeaseStatus.DRAFT,
     });
 
     expect(leasesService.assertSignable).toHaveBeenCalledWith(
-      'org1',
       expect.objectContaining({ status: LeaseStatus.DRAFT }),
     );
     expect(leasesService.createLeaseRecord).toHaveBeenCalledWith(
       manager,
-      'org1',
       expect.anything(),
     );
     expect(billingEngine.createDepositBill).not.toHaveBeenCalled();
     expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
     expect(leasesService.occupyRoom).not.toHaveBeenCalled();
     expect(billingEngine.generateLeaseBills).not.toHaveBeenCalled();
-    expect(leasesService.getById).toHaveBeenCalledWith('org1', 'lease1');
+    expect(leasesService.getById).toHaveBeenCalledWith('lease1');
     expect(result).toEqual({ id: 'lease1' });
   });
 
@@ -99,7 +97,7 @@ describe('SignLeaseService', () => {
     const fees = [{ id: 'f1', name: '管理费' }];
     leasesService.createLeaseRecord.mockResolvedValue({ lease, fees });
 
-    await useCase.execute('org1', {
+    await useCase.execute({
       ...baseDto,
       status: LeaseStatus.ACTIVE,
       roomDepositAmount: 2000,

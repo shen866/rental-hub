@@ -62,7 +62,6 @@ describe('TerminateMasterLeaseService', () => {
 
   const masterLease = {
     id: 'ml1',
-    organizationId: 'org1',
     apartmentId: 'a1',
     startDate: utc('2025-01-01'),
     endDate: utc('2025-12-31'),
@@ -165,7 +164,7 @@ describe('TerminateMasterLeaseService', () => {
       ...masterLease,
       status: MasterLeaseStatus.TERMINATED,
     });
-    await expect(service.execute('org1', 'ml1', dto, 'u1')).rejects.toThrow(
+    await expect(service.execute('ml1', dto, 'u1')).rejects.toThrow(
       BadRequestException,
     );
   });
@@ -181,7 +180,7 @@ describe('TerminateMasterLeaseService', () => {
       },
     ]);
     const error = await service
-      .execute('org1', 'ml1', dto, 'u1')
+      .execute('ml1', dto, 'u1')
       .catch((e) => e);
     expect(error).toBeInstanceOf(ConflictException);
     expect(error.getResponse()).toEqual(
@@ -196,17 +195,16 @@ describe('TerminateMasterLeaseService', () => {
 
   it('结清应付时必须指定付款方式', async () => {
     await expect(
-      service.execute('org1', 'ml1', { paymentAmount: 100 }, 'u1'),
+      service.execute('ml1', { paymentAmount: 100 }, 'u1'),
     ).rejects.toThrow(BadRequestException);
   });
 
   it('退房全流程：Checkout 流转 → 结清应付 → 押金清算 → SETTLED/TERMINATED → 清指针 → 防御性清 OCCUPIED', async () => {
-    const result = await service.execute('org1', 'ml1', dto, 'u1');
+    const result = await service.execute('ml1', dto, 'u1');
 
     // Checkout PENDING → INSPECTED → SETTLED
     expect(checkoutRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        organizationId: 'org1',
         masterLeaseId: 'ml1',
         status: CheckoutStatus.PENDING,
       }),
@@ -230,7 +228,6 @@ describe('TerminateMasterLeaseService', () => {
       expect.anything(),
     );
     expect(expensePayments.recordMasterLeasePayment).toHaveBeenCalledWith(
-      'org1',
       'ml1',
       'u1',
       { amount: 600, method: PaymentMethod.BANK_TRANSFER },
@@ -239,7 +236,6 @@ describe('TerminateMasterLeaseService', () => {
 
     // 押金清算：被扣 500 + 回收 2500
     expect(settleDeposit.execute).toHaveBeenCalledWith(
-      'org1',
       'ml1',
       {
         deductAmount: 500,
@@ -288,7 +284,7 @@ describe('TerminateMasterLeaseService', () => {
 
   it('无押金记录时跳过押金清算', async () => {
     landlordDepositService.findByMasterLease.mockResolvedValue(null);
-    await service.execute('org1', 'ml1', {}, 'u1');
+    await service.execute('ml1', {}, 'u1');
     expect(settleDeposit.execute).not.toHaveBeenCalled();
     expect(settlementRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({

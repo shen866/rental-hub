@@ -36,7 +36,6 @@ describe('LandlordDepositService', () => {
   const buildDeposit = (overrides: Partial<LandlordDeposit> = {}) =>
     ({
       id: 'd1',
-      organizationId: 'org1',
       masterLeaseId: 'ml1',
       amount: 3000,
       paidAmount: 0,
@@ -69,7 +68,6 @@ describe('LandlordDepositService', () => {
   describe('create', () => {
     it('新建押金记录初始为 UNPAID', async () => {
       await service.create({
-        organizationId: 'org1',
         masterLeaseId: 'ml1',
         amount: 3000,
       });

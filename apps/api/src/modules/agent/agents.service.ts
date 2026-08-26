@@ -47,10 +47,7 @@ export class AgentsService {
   }
 
   /** 更新 Agent 信息 */
-  async update(
-    id: string,
-    data: UpdateAgentDto,
-  ): Promise<void> {
+  async update(id: string, data: UpdateAgentDto): Promise<void> {
     const agent = await this.getById(id);
     if (data.name && data.name !== agent.name) {
       await this.assertNameUnique(data.name, id);

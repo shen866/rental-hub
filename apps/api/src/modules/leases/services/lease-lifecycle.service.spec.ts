@@ -108,15 +108,13 @@ describe('LeaseLifecycleService', () => {
   });
 
   describe('expireLeases', () => {
-    it('把组织内结束日已过期的 ACTIVE 租约批量置为 EXPIRED', async () => {
+    it('把结束日已过期的 ACTIVE 租约批量置为 EXPIRED', async () => {
       leasesRepo.update.mockResolvedValue({ affected: 2 });
       const result = await service.expireLeases(
-        'org1',
         new Date('2025-02-01T10:00:00Z'),
       );
       expect(leasesRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({
-          organizationId: 'org1',
           status: LeaseStatus.ACTIVE,
         }),
         { status: LeaseStatus.EXPIRED },
@@ -132,7 +130,7 @@ describe('LeaseLifecycleService', () => {
 
     it('affected 为空时按 0 处理', async () => {
       leasesRepo.update.mockResolvedValue({ affected: undefined });
-      const result = await service.expireLeases('org1');
+      const result = await service.expireLeases();
       expect(result).toEqual({ expiredCount: 0 });
     });
   });

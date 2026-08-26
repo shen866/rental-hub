@@ -30,9 +30,7 @@ export class ChatService {
   ) {}
 
   /** 列出会话（可按 Agent 过滤） */
-  async listConversations(
-    agentId?: string,
-  ): Promise<Conversation[]> {
+  async listConversations(agentId?: string): Promise<Conversation[]> {
     return this.conversationsRepository.find({
       where: { ...(agentId ? { agentId } : {}) },
       order: { updatedAt: 'DESC' },
@@ -40,9 +38,7 @@ export class ChatService {
   }
 
   /** 创建会话 */
-  async createConversation(
-    data: CreateConversationDto,
-  ): Promise<Conversation> {
+  async createConversation(data: CreateConversationDto): Promise<Conversation> {
     await this.agentsService.getById(data.agentId);
     return this.conversationsRepository.save(
       this.conversationsRepository.create({
@@ -52,9 +48,7 @@ export class ChatService {
   }
 
   /** 列出会话内的消息（按时间正序） */
-  async listMessages(
-    conversationId: string,
-  ): Promise<Message[]> {
+  async listMessages(conversationId: string): Promise<Message[]> {
     await this.getConversationById(conversationId);
     return this.messagesRepository.find({
       where: { conversationId },
@@ -63,16 +57,9 @@ export class ChatService {
   }
 
   /** 发送消息：经 langgraph 执行 Agent，持久化用户消息与回复 */
-  async sendMessage(
-    conversationId: string,
-    content: string,
-  ): Promise<Message> {
-    const conversation = await this.getConversationById(
-      conversationId,
-    );
-    const agent = await this.agentsService.getById(
-      conversation.agentId,
-    );
+  async sendMessage(conversationId: string, content: string): Promise<Message> {
+    const conversation = await this.getConversationById(conversationId);
+    const agent = await this.agentsService.getById(conversation.agentId);
     const history = await this.messagesRepository.find({
       where: { conversationId },
       order: { createdAt: 'ASC' },
@@ -86,10 +73,7 @@ export class ChatService {
       }),
     );
 
-    const reply = await this.runAgent(agent, [
-      ...history,
-      userMessage,
-    ]);
+    const reply = await this.runAgent(agent, [...history, userMessage]);
 
     const assistantMessage = await this.messagesRepository.save(
       this.messagesRepository.create({
@@ -113,14 +97,10 @@ export class ChatService {
   }
 
   /** 组装并执行 langgraph agent，返回助手文本回复 */
-  private async runAgent(
-    agent: Agent,
-    messages: Message[],
-  ): Promise<string> {
-    const llm = await this.providersService.getChatModel(
-      agent.providerId,
-      { temperature: agent.temperature },
-    );
+  private async runAgent(agent: Agent, messages: Message[]): Promise<string> {
+    const llm = await this.providersService.getChatModel(agent.providerId, {
+      temperature: agent.temperature,
+    });
     const tools = this.rentalToolsService.buildTools();
     const runnable = createReactAgent({ llm, tools });
     const result = await runnable.invoke({
@@ -159,9 +139,7 @@ export class ChatService {
   }
 
   /** 按 ID 获取会话 */
-  private async getConversationById(
-    id: string,
-  ): Promise<Conversation> {
+  private async getConversationById(id: string): Promise<Conversation> {
     const conversation = await this.conversationsRepository.findOne({
       where: { id },
     });

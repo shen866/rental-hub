@@ -62,12 +62,12 @@ describe('BillsService', () => {
   });
 
   describe('list', () => {
-    it('按组织返回账单列表（含房间、条目、收款）', async () => {
+    it('返回账单列表（含房间、条目、收款）', async () => {
       billsRepo.find.mockResolvedValue([{ id: 'b1' }]);
-      const result = await service.list('org1');
+      const result = await service.list();
       expect(billsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { organizationId: 'org1' },
+          where: {},
           relations: { lease: { room: true }, items: true, payments: true },
         }),
       );
@@ -76,19 +76,19 @@ describe('BillsService', () => {
 
     it('按状态过滤', async () => {
       billsRepo.find.mockResolvedValue([]);
-      await service.list('org1', BillStatus.UNPAID);
+      await service.list(BillStatus.UNPAID);
       expect(billsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { organizationId: 'org1', status: BillStatus.UNPAID },
+          where: { status: BillStatus.UNPAID },
         }),
       );
     });
   });
 
   describe('getById', () => {
-    it('账单不存在或不属于该组织时抛出 404', async () => {
+    it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
-      await expect(service.getById('org1', 'b9')).rejects.toThrow(
+      await expect(service.getById('b9')).rejects.toThrow(
         NotFoundException,
       );
     });
@@ -104,7 +104,7 @@ describe('BillsService', () => {
         billId: 'b1',
         status: DepositStatus.UNPAID,
       });
-      await service.void('org1', 'b1');
+      await service.void('b1');
       expect(billItemsRepo.update).toHaveBeenCalledWith(
         { billId: 'b1' },
         { amount: 0 },
@@ -128,7 +128,7 @@ describe('BillsService', () => {
         billId: 'b1',
         status: DepositStatus.PAID,
       });
-      await service.void('org1', 'b1');
+      await service.void('b1');
       expect(depositService.remove).not.toHaveBeenCalled();
     });
 
@@ -139,7 +139,7 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.void('org1', 'b1')).rejects.toThrow(
+      await expect(service.void('b1')).rejects.toThrow(
         BadRequestException,
       );
       billsRepo.findOne.mockResolvedValue({
@@ -148,7 +148,7 @@ describe('BillsService', () => {
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.void('org1', 'b2')).rejects.toThrow(
+      await expect(service.void('b2')).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -163,7 +163,7 @@ describe('BillsService', () => {
         })
         .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
       depositService.findByBillId.mockResolvedValue(null);
-      await service.void('org1', 'b1');
+      await service.void('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         totalAmount: 0,
@@ -179,7 +179,7 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.remove('org1', 'b1')).rejects.toThrow(
+      await expect(service.remove('b1')).rejects.toThrow(
         BadRequestException,
       );
       billsRepo.findOne.mockResolvedValue({
@@ -188,7 +188,7 @@ describe('BillsService', () => {
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.remove('org1', 'b2')).rejects.toThrow(
+      await expect(service.remove('b2')).rejects.toThrow(
         BadRequestException,
       );
     });
@@ -200,7 +200,7 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await service.remove('org1', 'b1');
+      await service.remove('b1');
       expect(paymentsRepo.delete).toHaveBeenCalledWith({ billId: 'b1' });
       expect(billsRepo.delete).toHaveBeenCalledWith('b1');
     });

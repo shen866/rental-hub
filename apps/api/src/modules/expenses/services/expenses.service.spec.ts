@@ -15,7 +15,6 @@ describe('ExpensesService.recordUtilityBill', () => {
 
   const landlordBillExpense = (overrides: Record<string, unknown> = {}) => ({
     id: 'e1',
-    organizationId: 'org1',
     status: ExpenseStatus.PENDING,
     masterLease: { utilityBillingMode: UtilityBillingMode.LANDLORD_BILL },
     items: [
@@ -51,7 +50,7 @@ describe('ExpensesService.recordUtilityBill', () => {
 
   it('房东直缴 PENDING 应付：水电条目写实报金额并置 UNPAID', async () => {
     expensesRepo.findOne.mockResolvedValue(landlordBillExpense());
-    await service.recordUtilityBill('org1', 'e1', {
+    await service.recordUtilityBill('e1', {
       waterAmount: 35.5,
       powerAmount: 88,
       note: '1 月账单',
@@ -78,7 +77,7 @@ describe('ExpensesService.recordUtilityBill', () => {
       landlordBillExpense({ status: ExpenseStatus.UNPAID }),
     );
     await expect(
-      service.recordUtilityBill('org1', 'e1', {
+      service.recordUtilityBill('e1', {
         waterAmount: 1,
         powerAmount: 1,
       }),
@@ -92,7 +91,7 @@ describe('ExpensesService.recordUtilityBill', () => {
       }),
     );
     await expect(
-      service.recordUtilityBill('org1', 'e1', {
+      service.recordUtilityBill('e1', {
         waterAmount: 1,
         powerAmount: 1,
       }),
@@ -102,7 +101,7 @@ describe('ExpensesService.recordUtilityBill', () => {
   it('应付不存在时抛出 404', async () => {
     expensesRepo.findOne.mockResolvedValue(null);
     await expect(
-      service.recordUtilityBill('org1', 'e1', {
+      service.recordUtilityBill('e1', {
         waterAmount: 1,
         powerAmount: 1,
       }),

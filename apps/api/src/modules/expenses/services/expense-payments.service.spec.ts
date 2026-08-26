@@ -92,7 +92,7 @@ describe('ExpensePaymentsService', () => {
     it('应付不存在时抛出 404', async () => {
       expensesRepo.findOne.mockResolvedValue(null);
       await expect(
-        service.recordExpensePayment('org1', 'e9', 'u1', {
+        service.recordExpensePayment('e9', 'u1', {
           amount: 100,
           method: PaymentMethod.BANK_TRANSFER,
         }),
@@ -102,7 +102,6 @@ describe('ExpensePaymentsService', () => {
     it('记录付款并回写应付总额（无抹零）', async () => {
       expensesRepo.findOne.mockResolvedValue({
         id: 'e1',
-        organizationId: 'org1',
         status: ExpenseStatus.UNPAID,
         totalAmount: 1000,
         paidAmount: 0,
@@ -110,7 +109,6 @@ describe('ExpensePaymentsService', () => {
         disbursements: [],
       });
       const disbursement = await service.recordExpensePayment(
-        'org1',
         'e1',
         'u1',
         { amount: 600, method: PaymentMethod.BANK_TRANSFER },
@@ -132,7 +130,7 @@ describe('ExpensePaymentsService', () => {
     it('拿房合同不存在时抛出 404', async () => {
       masterLeaseQueries.findById.mockResolvedValue(null);
       await expect(
-        service.recordMasterLeasePayment('org1', 'ml9', 'u1', {
+        service.recordMasterLeasePayment('ml9', 'u1', {
           amount: 100,
           method: PaymentMethod.CASH,
         }),
@@ -145,7 +143,7 @@ describe('ExpensePaymentsService', () => {
         { id: 'e1', totalAmount: 1000, paidAmount: 900 },
       ]);
       await expect(
-        service.recordMasterLeasePayment('org1', 'ml1', 'u1', {
+        service.recordMasterLeasePayment('ml1', 'u1', {
           amount: 200,
           method: PaymentMethod.CASH,
         }),
@@ -169,7 +167,6 @@ describe('ExpensePaymentsService', () => {
         },
       ]);
       const disbursements = await service.recordMasterLeasePayment(
-        'org1',
         'ml1',
         'u1',
         { amount: 1200, method: PaymentMethod.BANK_TRANSFER },

@@ -25,6 +25,8 @@ import {
   useProvidersControllerList,
   useProvidersControllerRemove,
   useProvidersControllerUpdate,
+  useProvidersControllerVerify,
+  useProvidersControllerVerifyById,
 } from '@rental-hub/api-client';
 import type { ColumnsType } from 'antd/es/table';
 import { useErrorMessage } from '../../lib/http';
@@ -69,6 +71,14 @@ export default function AgentListPage() {
   const [providerModalOpen, setProviderModalOpen] = useState(false);
   const [editingAgent, setEditingAgent] = useState<AgentRecord | null>(null);
   const [editingProvider, setEditingProvider] = useState<ProviderRecord | null>(
+    null,
+  );
+  /** 正在验证的提供商 ID（用于表格按钮 loading 态） */
+  const [verifyingProviderId, setVerifyingProviderId] = useState<string | null>(
+    null,
+  );
+  /** Modal 内最近一次验证结果文本 */
+  const [modalVerifyResult, setModalVerifyResult] = useState<string | null>(
     null,
   );
   const [agentForm] = Form.useForm();
@@ -152,6 +162,59 @@ export default function AgentListPage() {
     },
   });
 
+  /** 展示验证结果（成功/失败均返回 200，通过 ok 字段区分） */
+  const showVerifyResult = (
+    result: { ok: boolean; message: string; latencyMs?: number } | undefined,
+  ) => {
+    if (!result) return;
+    const latency = result.latencyMs ?? 0;
+    if (result.ok) {
+      message.success(`${result.message}（${latency}ms）`);
+    } else {
+      message.error(result.message);
+    }
+  };
+
+  /** 验证已保存的提供商（按 ID） */
+  const providerVerifyByIdMutation = useProvidersControllerVerifyById({
+    mutation: {
+      onSuccess: (resp) => {
+        const result = resp.data;
+        if (!result) return;
+        showVerifyResult(result);
+        setVerifyingProviderId(null);
+        setModalVerifyResult(
+          result.ok
+            ? `✓ ${result.message}（${result.latencyMs ?? 0}ms）`
+            : `✗ ${result.message}`,
+        );
+      },
+      onError: (e) => {
+        showError(e);
+        setVerifyingProviderId(null);
+      },
+    },
+  });
+
+  /** 验证未保存的配置（保存前预检） */
+  const providerVerifyConfigMutation = useProvidersControllerVerify({
+    mutation: {
+      onSuccess: (resp) => {
+        const result = resp.data;
+        if (!result) return;
+        showVerifyResult(result);
+        setModalVerifyResult(
+          result.ok
+            ? `✓ ${result.message}（${result.latencyMs ?? 0}ms）`
+            : `✗ ${result.message}`,
+        );
+      },
+      onError: (e) => {
+        showError(e);
+      },
+    },
+  });
+
   const handleCreateAgent = () => {
     setEditingAgent(null);
     agentForm.setFieldsValue({
@@ -192,13 +255,50 @@ export default function AgentListPage() {
   const handleCreateProvider = () => {
     setEditingProvider(null);
     providerForm.resetFields();
+    setModalVerifyResult(null);
     setProviderModalOpen(true);
   };
 
   const handleEditProvider = (provider: ProviderRecord) => {
     setEditingProvider(provider);
     providerForm.setFieldsValue(provider);
+    setModalVerifyResult(null);
     setProviderModalOpen(true);
+  };
+
+  /** 表格行：验证已保存的提供商 */
+  const handleVerifyProvider = (provider: ProviderRecord) => {
+    setVerifyingProviderId(provider.id);
+    providerVerifyByIdMutation.mutate({ id: provider.id });
+  };
+
+  /** Modal 内：基于当前表单值验证（编辑模式且未修改 apiKey 时回退到 verifyById） */
+  const handleVerifyInModal = async () => {
+    try {
+      const values = await providerForm.validateFields([
+        'baseUrl',
+        'apiKey',
+        'model',
+      ]);
+      const apiKeyUnchanged =
+        editingProvider &&
+        (!values.apiKey || values.apiKey.startsWith('****'));
+      if (apiKeyUnchanged) {
+        // 编辑模式下未修改 apiKey：直接验证已保存的配置
+        providerVerifyByIdMutation.mutate({ id: editingProvider.id });
+      } else {
+        providerVerifyConfigMutation.mutate({
+          data: {
+            baseUrl: values.baseUrl,
+            apiKey: values.apiKey,
+            model: values.model,
+          },
+        });
+      }
+    } catch {
+      // 表单校验未通过：提示用户补全 baseUrl/apiKey/model
+      message.warning('请先填写 baseUrl、API Key、默认模型后再验证');
+    }
   };
 
   const handleProviderSubmit = async () => {
@@ -295,6 +395,16 @@ export default function AgentListPage() {
         <Space>
           <Button size="small" onClick={() => handleEditProvider(record)}>
             编辑
+          </Button>
+          <Button
+            size="small"
+            loading={
+              verifyingProviderId === record.id &&
+              providerVerifyByIdMutation.isPending
+            }
+            onClick={() => handleVerifyProvider(record)}
+          >
+            验证
           </Button>
           <Button
             size="small"
@@ -479,6 +589,32 @@ export default function AgentListPage() {
             rules={[{ required: true, message: '请输入模型名' }]}
           >
             <Input placeholder="例如：gpt-4o-mini" />
+          </Form.Item>
+          <Form.Item label="连接验证" extra="保存前可先验证配置可用性；编辑模式下若未修改 API Key，将使用已保存的配置验证。">
+            <Space direction="vertical" style={{ width: '100%' }}>
+              <Space>
+                <Button
+                  loading={
+                    providerVerifyConfigMutation.isPending ||
+                    providerVerifyByIdMutation.isPending
+                  }
+                  onClick={handleVerifyInModal}
+                >
+                  验证连接
+                </Button>
+                {modalVerifyResult && (
+                  <Text
+                    type={
+                      modalVerifyResult.startsWith('✓')
+                        ? 'success'
+                        : 'danger'
+                    }
+                  >
+                    {modalVerifyResult}
+                  </Text>
+                )}
+              </Space>
+            </Space>
           </Form.Item>
         </Form>
       </Modal>
