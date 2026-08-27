@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>rental-hub · UI 设计方案 v1.0</title>
+<style>
+  :root{
+    /* 色彩令牌 —— 与 apps/web/src/App.tsx 中 UX_TOKENS 保持一致 */
+    --primary:#4f46e5; --primary-hover:#6366f1; --primary-active:#4338ca;
+    --primary-bg:#eef2ff; --primary-border:#c7d2fe;
+    --success:#16a34a; --success-bg:#f0fdf4; --success-border:#bbf7d0;
+    --warning:#d97706; --warning-bg:#fffbeb; --warning-border:#fde68a;
+    --error:#dc2626;   --error-bg:#fef2f2;   --error-border:#fecaca;
+    --info:#0284c7;    --info-bg:#f0f9ff;    --info-border:#bae6fd;
+    --text:#111827; --text-2:#4b5563; --text-3:#9ca3af;
+    --border:#e5e7eb; --border-2:#d1d5db;
+    --bg-layout:#f4f5f7; --bg-container:#ffffff;
+    --sidebar:#0f172a; --sidebar-text:#94a3b8;
+    /* 字体 */
+    --font: -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+    --mono: "SF Mono","JetBrains Mono",Consolas,monospace;
+    /* 间距（4pt 栅格） */
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; --s12:48px;
+    --radius:10px; --radius-sm:8px; --radius-lg:14px;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.05);
+    --shadow-md:0 4px 12px -2px rgba(15,23,42,.10);
+    --shadow-lg:0 12px 32px -8px rgba(15,23,42,.18);
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:var(--font);background:var(--bg-layout);color:var(--text);font-size:14px;line-height:1.7}
+  /* ===== 文档骨架 ===== */
+  .doc{display:flex;max-width:1280px;margin:0 auto;background:var(--bg-container);min-height:100vh;box-shadow:var(--shadow-lg)}
+  .toc{width:230px;flex-shrink:0;border-right:1px solid var(--border);padding:32px 0;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .toc .brand{padding:0 24px 20px;border-bottom:1px solid var(--border);margin-bottom:16px}
+  .toc .brand h1{font-size:17px;color:var(--primary);letter-spacing:.5px}
+  .toc .brand p{font-size:12px;color:var(--text-3);margin-top:2px}
+  .toc a{display:block;padding:7px 24px 7px 28px;color:var(--text-2);text-decoration:none;font-size:13px;border-left:2px solid transparent}
+  .toc a:hover{color:var(--primary);background:var(--primary-bg)}
+  .toc a.sub{padding-left:44px;font-size:12.5px;color:var(--text-3)}
+  .main{flex:1;min-width:0;padding:48px 56px 96px;max-width:1020px}
+  section{margin-bottom:64px}
+  h2{font-size:24px;font-weight:700;padding-bottom:12px;border-bottom:2px solid var(--primary-bg);margin-bottom:8px;display:flex;align-items:baseline;gap:12px}
+  h2 .no{font-size:13px;color:var(--primary);font-family:var(--mono);background:var(--primary-bg);border-radius:6px;padding:2px 8px}
+  h3{font-size:17px;font-weight:600;margin:32px 0 12px;color:var(--text)}
+  h3::before{content:"";display:inline-block;width:4px;height:14px;background:var(--primary);border-radius:2px;margin-right:8px;vertical-align:-2px}
+  p{color:var(--text-2);margin-bottom:12px}
+  ul,ol{padding-left:22px;color:var(--text-2);margin-bottom:12px}
+  li{margin-bottom:6px}
+  code{font-family:var(--mono);font-size:12.5px;background:var(--bg-layout);border:1px solid var(--border);border-radius:4px;padding:1px 6px;color:#b91c1c}
+  pre{background:#0f172a;color:#e2e8f0;border-radius:var(--radius);padding:20px 24px;overflow-x:auto;margin:16px 0;font-family:var(--mono);font-size:12.5px;line-height:1.8}
+  pre .c{color:#64748b} pre .k{color:#a5b4fc} pre .s{color:#86efac} pre .n{color:#fbbf24} pre .p{color:#f472b6}
+  table{width:100%;border-collapse:collapse;margin:16px 0;font-size:13px}
+  th{background:var(--bg-layout);text-align:left;font-weight:600;color:var(--text-2);padding:10px 14px;border-bottom:2px solid var(--border)}
+  td{padding:10px 14px;border-bottom:1px solid var(--border);color:var(--text-2);vertical-align:middle}
+  tr:last-child td{border-bottom:none}
+  /* ===== 通用小组件 ===== */
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid;line-height:18px;white-space:nowrap}
+  .tag .dot{width:6px;height:6px;border-radius:50%}
+  .t-blue{color:#4338ca;background:var(--primary-bg);border-color:var(--primary-border)} .t-blue .dot{background:var(--primary)}
+  .t-green{color:#15803d;background:var(--success-bg);border-color:var(--success-border)} .t-green .dot{background:var(--success)}
+  .t-orange{color:#b45309;background:var(--warning-bg);border-color:var(--warning-border)} .t-orange .dot{background:var(--warning)}
+  .t-red{color:#b91c1c;background:var(--error-bg);border-color:var(--error-border)} .t-red .dot{background:var(--error)}
+  .t-sky{color:#0369a1;background:var(--info-bg);border-color:var(--info-border)} .t-sky .dot{background:var(--info)}
+  .t-gray{color:var(--text-2);background:var(--bg-layout);border-color:var(--border-2)} .t-gray .dot{background:var(--text-3)}
+  .callout{border-radius:var(--radius);padding:16px 20px;margin:16px 0;font-size:13.5px}
+  .callout b{display:block;margin-bottom:4px}
+  .co-info{background:var(--info-bg);border:1px solid var(--info-border);color:#075985}
+  .co-warn{background:var(--warning-bg);border:1px solid var(--warning-border);color:#92400e}
+  .co-primary{background:var(--primary-bg);border:1px solid var(--primary-border);color:#3730a3}
+  /* ===== 色板 ===== */
+  .swatches{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0}
+  .swatch{width:150px;border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-sm);border:1px solid var(--border)}
+  .swatch .chip{height:64px}
+  .swatch .meta{padding:8px 12px;background:#fff}
+  .swatch .meta b{font-size:13px;display:block}
+  .swatch .meta span{font-family:var(--mono);font-size:11.5px;color:var(--text-3)}
+  .scale{display:flex;border-radius:8px;overflow:hidden;border:1px solid var(--border);margin:8px 0 4px}
+  .scale div{flex:1;height:36px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:10px;color:#fff}
+  .scale div:first-child{border-radius:8px 0 0 8px}
+  /* ===== 线框 mockup ===== */
+  .mock{border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;box-shadow:var(--shadow-md);background:var(--bg-layout);margin:20px 0}
+  .mock-bar{height:10px;background:linear-gradient(90deg,var(--primary) 0%,#6366f1 50%,#a5b4fc 100%)}
+  .mock-body{display:flex}
+  .m-side{width:172px;background:var(--sidebar);padding:14px 0;flex-shrink:0}
+  .m-side .logo{color:#fff;font-weight:700;font-size:12px;padding:0 16px 14px;display:flex;gap:7px;align-items:center}
+  .m-side .logo i{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#6366f1,#a5b4fc);display:inline-block}
+  .m-side .grp{font-size:9.5px;color:#64748b;padding:12px 16px 4px;letter-spacing:1px}
+  .m-side .it{font-size:11px;color:var(--sidebar-text);padding:6px 16px;display:flex;align-items:center;gap:8px;position:relative}
+  .m-side .it i{width:12px;height:12px;border-radius:3px;background:#334155;display:inline-block;flex-shrink:0}
+  .m-side .it.on{background:rgba(79,70,229,.22);color:#e0e7ff;font-weight:600}
+  .m-side .it.on::before{content:"";position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:0 2px 2px 0;background:#818cf8}
+  .m-side .it .bdg{margin-left:auto;font-size:9px;background:var(--error);color:#fff;border-radius:8px;padding:0 6px;line-height:14px}
+  .m-side .it .bdg.w{background:var(--warning)}
+  .m-main{flex:1;min-width:0}
+  .m-head{background:#fff;border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .m-search{flex:1;max-width:300px;height:24px;border:1px solid var(--border-2);border-radius:6px;display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--text-3);font-size:10.5px;background:#fafafa}
+  .m-search i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--text-3)}
+  .m-ava{width:24px;height:24px;border-radius:50%;background:linear-gradient(135deg,#818cf8,#c7d2fe)}
+  .m-crumb{padding:10px 16px 0;font-size:10px;color:var(--text-3)}
+  .m-crumb b{color:var(--text-2)}
+  .m-content{padding:12px 16px 16px}
+  .m-card{background:#fff;border:1px solid var(--border);border-radius:8px;padding:12px;box-shadow:var(--shadow-sm)}
+  .m-title{font-size:12px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .m-title .sp{margin-left:auto;display:flex;gap:6px}
+  .btn-s{font-size:10px;border-radius:5px;padding:3px 9px;border:1px solid var(--border-2);color:var(--text-2)}
+  .btn-p{font-size:10px;border-radius:5px;padding:3px 9px;background:var(--primary);color:#fff}
+  .btn-d{font-size:10px;border-radius:5px;padding:3px 9px;background:#fff;border:1px solid var(--error);color:var(--error)}
+  /* 迷你表格 */
+  .m-tab{width:100%;border-collapse:collapse;font-size:10.5px}
+  .m-tab th{text-align:left;color:var(--text-3);font-weight:500;padding:5px 8px;border-bottom:1px solid var(--border)}
+  .m-tab td{padding:7px 8px;border-bottom:1px solid #f3f4f6;color:var(--text-2)}
+  .m-tab tr:last-child td{border-bottom:none}
+  .money-pos{color:var(--success);font-weight:600}
+  .money-neg{color:var(--error);font-weight:600}
+  /* stat 卡片 */
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+  .stat .k{font-size:9.5px;color:var(--text-3)}
+  .stat .v{font-size:16px;font-weight:700;margin:2px 0}
+  .stat .d{font-size:9.5px}
+  .up{color:var(--success)} .dn{color:var(--error)}
+  .bar{height:5px;background:var(--bg-layout);border-radius:3px;overflow:hidden;margin-top:6px}
+  .bar i{display:block;height:100%;border-radius:3px}
+  /* 迷你 tab */
+  .m-tabs{display:flex;gap:18px;border-bottom:1px solid var(--border);margin-bottom:10px}
+  .m-tabs span{font-size:11px;color:var(--text-3);padding-bottom:7px}
+  .m-tabs span.on{color:var(--primary);font-weight:600;border-bottom:2px solid var(--primary)}
+  .m-tabs .cnt{font-size:9px;background:var(--primary-bg);color:var(--primary);border-radius:8px;padding:0 5px;margin-left:3px}
+  /* desc list */
+  .desc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 16px;font-size:10.5px}
+  .desc dt{color:var(--text-3)} .desc dd{color:var(--text);padding:2px 0}
+  .desc dt,.desc dd{display:inline}
+  /* 流程图 */
+  .flow{display:flex;align-items:center;gap:0;margin:20px 0;flex-wrap:wrap}
+  .flow .node{background:#fff;border:1.5px solid var(--primary-border);border-radius:10px;padding:10px 14px;text-align:center;box-shadow:var(--shadow-sm)}
+  .flow .node b{display:block;font-size:12.5px;color:var(--text)}
+  .flow .node span{font-size:10.5px;color:var(--text-3)}
+  .flow .arr{width:34px;height:2px;background:linear-gradient(90deg,var(--primary-border),var(--primary));position:relative;flex-shrink:0}
+  .flow .arr::after{content:"";position:absolute;right:-1px;top:-3.5px;border:5px solid transparent;border-left-color:var(--primary)}
+  .ftype{font-size:10.5px;color:var(--text-3)}
+  /* typography demo */
+  .typerow{display:flex;align-items:baseline;gap:24px;padding:12px 0;border-bottom:1px dashed var(--border)}
+  .typerow:last-child{border-bottom:none}
+  .typerow .spec{margin-left:auto;font-family:var(--mono);font-size:11.5px;color:var(--text-3);white-space:nowrap}
+  .sp-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:16px 0}
+  .sp-grid div{background:var(--primary-bg);border:1px dashed var(--primary-border);border-radius:6px;color:var(--primary);font-size:11px;font-family:var(--mono);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 0}
+  .sp-grid div i{display:block;width:100%;background:var(--primary);opacity:.25;margin-bottom:6px;border-radius:2px}
+  footer{border-top:1px solid var(--border);margin-top:32px;padding-top:20px;color:var(--text-3);font-size:12px}
+  @media (max-width:900px){.toc{display:none}.main{padding:32px 20px}.stats{grid-template-columns:repeat(2,1fr)}.desc{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="doc">
+
+<!-- ================= TOC ================= -->
+<nav class="toc">
+  <div class="brand">
+    <h1>rental-hub</h1>
+    <p>UI 设计方案 · v1.0 · 2026-08</p>
+  </div>
+  <a href="#s1">01 设计目标与原则</a>
+  <a href="#s2">02 用户角色与核心场景</a>
+  <a href="#s3">03 设计令牌 Design Tokens</a>
+  <a href="#s4">04 布局框架</a>
+  <a href="#s5">05 信息架构与导航</a>
+  <a href="#s6">06 页面模板规范</a>
+  <a href="#s6-1" class="sub">6.1 工作台</a>
+  <a href="#s6-2" class="sub">6.2 通用列表页</a>
+  <a href="#s6-3" class="sub">6.3 详情页</a>
+  <a href="#s6-4" class="sub">6.4 表单与抽屉</a>
+  <a href="#s7">07 业务状态色彩规范</a>
+  <a href="#s8">08 交互与反馈模式</a>
+  <a href="#s9">09 响应式与可访问性</a>
+  <a href="#s10">10 落地实施指南</a>
+</nav>
+
+<div class="main">
+
+<!-- ================= 封面 ================= -->
+<div style="padding:8px 0 40px">
+  <div style="font-family:var(--mono);font-size:12px;color:var(--primary);letter-spacing:2px;margin-bottom:10px">DESIGN SPECIFICATION</div>
+  <div style="font-size:34px;font-weight:800;line-height:1.3">公寓租赁管理系统<br>UI 设计方案</div>
+  <p style="margin-top:14px;max-width:640px">基于 <b>Ant Design v6</b> 组件体系，为 rental-hub 打造一套<b>美观、易用、可扩展</b>的界面设计规范。本方案与现有代码（<code>UX_TOKENS</code> 主题令牌、深色侧边栏布局）完全对齐，可直接落地。</p>
+  <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap">
+    <span class="tag t-blue"><span class="dot"></span>设计基础：antd v6 ConfigProvider</span>
+    <span class="tag t-green"><span class="dot"></span>WCAG AA 对比度达标</span>
+    <span class="tag t-sky"><span class="dot"></span>4pt 间距栅格</span>
+    <span class="tag t-orange"><span class="dot"></span>覆盖 16 个业务页面</span>
+  </div>
+</div>
+
+<!-- ================= 01 ================= -->
+<section id="s1">
+  <h2><span class="no">01</span>设计目标与原则</h2>
+  <p>租赁管理是<b>高频、重数据、强流程</b>的 B 端业务。界面的首要目标不是炫技，而是让管家和财务<b>每天两小时的录单、对账、催收工作又快又不出错</b>。</p>
+  <div class="callout co-primary"><b>原则一 · 数据优先（Data First）</b>金额、日期、状态是三大核心信息。金额必须右对齐等宽显示、日期统一 <code>YYYY-MM-DD</code>、状态永远用「彩色标签 + 圆点」而不是纯文字。</div>
+  <div class="callout co-primary"><b>原则二 · 减少跳转（Stay in Context）</b>高频操作（收款登记、抄表、生成账单）通过 Drawer / Modal 在当前页完成，不打断列表浏览的心流。列表页内联展开行（expandable row）承载次级信息，避免「点进去—返回—再点进去」。</div>
+  <div class="callout co-primary"><b>原则三 · 一致的肌肉记忆（Consistency）</b>所有列表页共用同一套骨架：筛选区 → 统计条 → 表格 → 分页。所有详情页共用「页头 + Tabs」结构。用户学会一个页面，等于学会全部 16 个页面。</div>
+  <div class="callout co-primary"><b>原则四 · 安静的美（Calm Aesthetic）</b>indigo 主色只用于「可操作 / 进行中」的语义；大面积留白（页面底色 <code>#f4f5f7</code> + 白色卡片）营造安静的工作氛围；圆角 10px 传达友好而不失专业；深色侧边栏 <code>#0f172a</code> 收纳导航让视觉焦点始终在内容区。</div>
+</section>
+
+<!-- ================= 02 ================= -->
+<section id="s2">
+  <h2><span class="no">02</span>用户角色与核心场景</h2>
+  <table>
+    <tr><th style="width:110px">角色</th><th>核心诉求</th><th>界面侧重</th></tr>
+    <tr><td><b>业主 / Owner</b></td><td>看经营结果：出租率、收租率、净收益</td><td>工作台大数字卡片 + 趋势图；大字号金额；导出报表入口</td></tr>
+    <tr><td><b>管家 / Manager</b></td><td>日常作业：签约、抄表、催收、退房结算</td><td>列表批量操作、快捷筛选、逾期红色高亮、Drawer 快捷录单</td></tr>
+    <tr><td><b>财务 / Readonly</b></td><td>对账：收款 vs 应收、押金台账、付款审批</td><td>精确到分的金额、时间范围筛选、可导出明细、无编辑入口</td></tr>
+  </table>
+  <h3>核心业务主流程（界面需全程护航）</h3>
+  <div class="flow">
+    <div class="node"><b>拿房合同</b><span>master-leases</span></div><div class="arr"></div>
+    <div class="node"><b>公寓房间</b><span>apartments</span></div><div class="arr"></div>
+    <div class="node"><b>租约签约</b><span>leases</span></div><div class="arr"></div>
+    <div class="node"><b>抄表 → 账单</b><span>readings → bills</span></div><div class="arr"></div>
+    <div class="node"><b>收款</b><span>payments</span></div><div class="arr"></div>
+    <div class="node"><b>退房结算</b><span>checkouts</span></div>
+  </div>
+  <p class="ftype">贯穿全程：押金台账（deposits）· 应付费用（expenses）· 付款记录（disbursements）</p>
+  <div class="callout co-warn"><b>设计要点</b>这条主流程决定了导航分组顺序（见 05 节）和工作台的「待办」卡片内容——界面结构 = 业务结构。</div>
+</section>
+
+<!-- ================= 03 ================= -->
+<section id="s3">
+  <h2><span class="no">03</span>设计令牌 Design Tokens</h2>
+  <p>所有令牌通过 <code>ConfigProvider theme.token</code> 注入（见 10 节代码），全局唯一来源，禁止组件内写死色值。</p>
+
+  <h3>主色 · Indigo（信赖 · 专业）</h3>
+  <div class="scale">
+    <div style="background:#eef2ff;color:#4338ca">50</div>
+    <div style="background:#c7d2fe;color:#4338ca">100</div>
+    <div style="background:#a5b4fc;color:#312e81">300</div>
+    <div style="background:#818cf8;color:#fff">400</div>
+    <div style="background:#6366f1;color:#fff">500</div>
+    <div style="background:#4f46e5;color:#fff">600 ◉主色</div>
+    <div style="background:#4338ca;color:#fff">700</div>
+    <div style="background:#312e81;color:#fff">800</div>
+  </div>
+  <p>主色 <code>#4f46e5</code> 同时兼任 <code>colorInfo</code>，避免界面出现两种蓝色造成歧义。</p>
+
+  <h3>语义色（状态色）</h3>
+  <div class="swatches">
+    <div class="swatch"><div class="chip" style="background:#16a34a"></div><div class="meta"><b>Success 成功/已收</b><span>#16a34a</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#d97706"></div><div class="meta"><b>Warning 预警/将到期</b><span>#d97706</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#dc2626"></div><div class="meta"><b>Error 逾期/失败</b><span>#dc2626</span></div></div>
+    <div class="swatch"><div class="chip" style="background:#0284c7"></div><div class="meta"><b>Info 进行中</b><span>#0284c7</span></div></div>
+  </div>
+
+  <h3>中性色</h3>
+  <div class="scale">
+    <div style="background:#111827;color:#fff">900 文字主色</div>
+    <div style="background:#4b5563;color:#fff">700 文本次级</div>
+    <div style="background:#9ca3af;color:#fff">400 占位/禁用</div>
+    <div style="background:#e5e7eb;color:#374151">200 描边</div>
+    <div style="background:#f4f5f7;color:#374151">100 页面底色</div>
+    <div style="background:#ffffff;color:#374151;border:1px solid #e5e7eb">000 容器</div>
+  </div>
+
+  <h3>字体系统</h3>
+  <div class="typerow"><span style="font-size:28px;font-weight:800">页面大标题</span><span style="font-size:11px;color:var(--text-3)">详情页页头 · 账单号</span><span class="spec">20px / 700 / lh 1.4</span></div>
+  <div class="typerow"><span style="font-size:20px;font-weight:700">卡片标题</span><span class="spec">16px / 600 / lh 1.5</span></div>
+  <div class="typerow"><span style="font-size:14px">正文与表格内容</span><span class="spec">14px / 400 / lh 1.7</span></div>
+  <div class="typerow"><span style="font-size:12px;color:var(--text-3)">辅助说明 · 表头 · 标签</span><span class="spec">12px / 400 / lh 1.5</span></div>
+  <div class="typerow"><span style="font-family:var(--mono);font-weight:700">¥12,860.00</span><span style="font-size:11px;color:var(--text-3)">金额：tabular-nums 等宽数字，右对齐</span><span class="spec">JetBrains Mono / SF Mono</span></div>
+  <p style="margin-top:12px">中文字体栈：<code>-apple-system, "PingFang SC", "Microsoft YaHei"</code>。金额数字使用 <code>font-variant-numeric: tabular-nums</code>，保证纵向对齐——财务对账时眼睛可以竖着扫下来。</p>
+
+  <h3>间距与圆角（4pt 栅格）</h3>
+  <div class="sp-grid">
+    <div><i style="height:4px"></i>4</div>
+    <div><i style="height:8px"></i>8</div>
+    <div><i style="height:12px"></i>12</div>
+    <div><i style="height:16px"></i>16</div>
+    <div><i style="height:24px"></i>24</div>
+    <div><i style="height:32px"></i>32</div>
+    <div><i style="height:48px"></i>48</div>
+    <div><i style="height:64px"></i>64</div>
+  </div>
+  <table>
+    <tr><th>场景</th><th>令牌</th><th>值</th></tr>
+    <tr><td>卡片内边距</td><td><code>space-6</code></td><td>24px</td></tr>
+    <tr><td>卡片之间 / 表单分组之间</td><td><code>space-4</code></td><td>16px</td></tr>
+    <tr><td>页面级区块之间</td><td><code>space-8</code></td><td>32px</td></tr>
+    <tr><td>内容区左右留白</td><td><code>space-6~8</code></td><td>24–32px</td></tr>
+    <tr><td>圆角：按钮/输入框</td><td><code>borderRadius</code></td><td>10px</td></tr>
+    <tr><td>圆角：卡片/弹窗</td><td><code>borderRadiusLG</code></td><td>14px</td></tr>
+  </table>
+</section>
+
+<!-- ================= 04 ================= -->
+<section id="s4">
+  <h2><span class="no">04</span>布局框架</h2>
+  <p>全局采用 <b>「深色侧边栏（固定 232px）+ 白色顶栏 + 灰底内容区」</b>三段式布局（antd <code>Layout</code> / <code>Layout.Sider</code> / <code>Layout.Header</code>）。</p>
+
+  <div class="mock">
+    <div class="mock-bar"></div>
+    <div class="mock-body">
+      <div class="m-side">
+        <div class="logo"><i></i>Rental Hub</div>
+        <div class="grp">总览</div>
+        <div class="it on"><i></i>工作台</div>
+        <div class="grp">租赁业务</div>
+        <div class="it"><i></i>公寓房间</div>
+        <div class="it"><i></i>租约管理</div>
+        <div class="it"><i></i>租客</div>
+        <div class="grp">财务流水</div>
+        <div class="it"><i></i>账单 · 收款<span class="bdg">12</span></div>
+        <div class="it"><i></i>押金台账</div>
+        <div class="it"><i></i>应付 · 付款<span class="bdg w">3</span></div>
+        <div class="grp">资产管理</div>
+        <div class="it"><i></i>拿房合同</div>
+        <div class="it"><i></i>房东</div>
+        <div class="grp">作业</div>
+        <div class="it"><i></i>抄表</div>
+        <div class="it"><i></i>退房结算</div>
+      </div>
+      <div class="m-main">
+        <div class="m-head">
+          <div class="m-search"><i></i>搜索房间 / 租客 / 房东</div>
+          <div style="flex:1"></div>
+          <div class="m-ava"></div>
+          <div style="font-size:10px;color:var(--text-2)">张管家 · 蓝湾公寓</div>
+        </div>
+        <div class="m-crumb">租赁业务 / <b>租约管理</b></div>
+        <div class="m-content">
+          <div class="m-card">
+            <div class="m-title">进行中的租约<div class="sp"><span class="btn-p">新建租约</span><span class="btn-s">导出</span></div></div>
+            <table class="m-tab">
+              <tr><th>租客</th><th>房间</th><th>租期</th><th style="text-align:right">月租金</th><th>状态</th></tr>
+              <tr><td>李先生</td><td>A-1203</td><td>2026-03 ~ 2027-02</td><td style="text-align:right" class="money-pos">¥4,200</td><td><span class="tag t-green"><span class="dot"></span>生效中</span></td></tr>
+              <tr><td>王女士</td><td>B-0805</td><td>2025-09 ~ 2026-08</td><td style="text-align:right" class="money-pos">¥3,600</td><td><span class="tag t-orange"><span class="dot"></span>30天内到期</span></td></tr>
+              <tr><td>陈先生</td><td>A-0901</td><td>2024-12 ~ 2026-11</td><td style="text-align:right" class="money-pos">¥5,800</td><td><span class="tag t-green"><span class="dot"></span>生效中</span></td></tr>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <table>
+    <tr><th>区域</th><th>规格</th><th>说明</th></tr>
+    <tr><td><b>侧边栏</b></td><td>固定 232px，背景 <code>#0f172a</code></td><td>分组标题用 <code>Menu type="group"</code>；选中项 indigo 高亮 + 左侧 3px 指示条；<b>&lt;1200px 自动收起为 64px 图标模式</b></td></tr>
+    <tr><td><b>顶栏</b></td><td>高 56px，白色，底部 1px 分隔线</td><td>左：折叠按钮；中：全局搜索（⌘K 唤起）；右：逾期 Badge 通知 + 组织切换 + 用户头像下拉</td></tr>
+    <tr><td><b>面包屑</b></td><td>内容区顶部，<code>Breadcrumb</code></td><td>层级 ≤ 3：模块 / 列表 / 详情；详情级用「名称 + 编号」</td></tr>
+    <tr><td><b>内容区</b></td><td>底色 <code>#f4f5f7</code>，内边距 24px</td><td>所有内容装在白色 Card 中，不直接裸排在灰底上</td></tr>
+  </table>
+</section>
+
+<!-- ================= 05 ================= -->
+<section id="s5">
+  <h2><span class="no">05</span>信息架构与导航</h2>
+  <p>按<b>业务主流程</b>而非系统模块重新组织菜单分组——用户脑海中的地图是「房子→租约→钱」，不是数据库表。</p>
+  <table>
+    <tr><th style="width:130px">分组</th><th>菜单项（页面）</th><th>排序逻辑</th></tr>
+    <tr><td><b>总览</b></td><td>工作台（Dashboard）</td><td>每天的第一站</td></tr>
+    <tr><td><b>租赁业务</b></td><td>公寓房间 · 租约管理 · 租客</td><td>从房源到人：先有房、再有约、再有人</td></tr>
+    <tr><td><b>财务流水</b></td><td>账单·收款 <span class="tag t-red"><span class="dot"></span>badge:逾期数</span> · 收款记录 · 押金台账 · 应付·付款 <span class="tag t-orange"><span class="dot"></span>badge:待付数</span> · 付款记录</td><td>应收在前、实收居中、应付在后</td></tr>
+    <tr><td><b>资产管理</b></td><td>拿房合同 · 房东 · 总表抄表</td><td>上游成本侧</td></tr>
+    <tr><td><b>日常作业</b></td><td>分表抄表 · 退房结算</td><td>高频轻操作放底部固定</td></tr>
+    <tr><td><b>设置</b></td><td>组织管理</td><td>低频，底部独立</td></tr>
+  </table>
+  <div class="callout co-info"><b>快捷键体系（符合用户习惯）</b><code>⌘K</code> 全局搜索（房间/租客/房东/账单号）；列表页 <code>N</code> 新建；<code>Esc</code> 关闭 Drawer。搜索框回车后跳转账单页并带入关键词，与现有原型行为一致。</div>
+</section>
+
+<!-- ================= 06 ================= -->
+<section id="s6">
+  <h2><span class="no">06</span>页面模板规范</h2>
+
+  <h3 id="s6-1">6.1 工作台（Dashboard）</h3>
+  <p>采用「指标卡片 + 待办清单 + 趋势」三段结构。大数字用 24–28px，业主 3 秒内能读出经营状态。</p>
+  <div class="mock">
+    <div class="mock-bar"></div>
+    <div class="mock-body">
+      <div class="m-side" style="width:60px"><div class="logo" style="padding:0 0 12px;justify-content:center"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div><div class="it on" style="justify-content:center;padding:8px 0"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div></div>
+      <div class="m-main">
+        <div class="m-head"><div style="font-size:12px;font-weight:700">工作台</div><div style="flex:1"></div><span style="font-size:10px;color:var(--text-3)">近30天 ▾</span><div class="m-ava"></div></div>
+        <div class="m-content">
+          <div class="stats">
+            <div class="m-card stat"><div class="k">在租房间 / 总房间</div><div class="v">268<span style="font-size:11px;color:var(--text-3)"> / 300</span></div><div class="d up">出租率 89.3% ↑1.2%</div><div class="bar"><i style="width:89%;background:var(--primary)"></i></div></div>
+            <div class="m-card stat"><div class="k">本月应收</div><div class="v">¥1,082,400</div><div class="d">已收 82.6%</div><div class="bar"><i style="width:83%;background:var(--success)"></i></div></div>
+            <div class="m-card stat"><div class="k">逾期账单</div><div class="v" style="color:var(--error)">12 笔</div><div class="d dn">¥38,600 待催收</div><div class="bar"><i style="width:32%;background:var(--error)"></i></div></div>
+            <div class="m-card stat"><div class="k">本月净收益</div><div class="v">¥412,050</div><div class="d up">环比 +6.8%</div><div class="bar"><i style="width:66%;background:var(--success)"></i></div></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:10px">
+            <div class="m-card">
+              <div class="m-title">今日待办 <span class="tag t-red" style="margin-left:0"><span class="dot"></span>逾期催收 12</span><span class="tag t-orange"><span class="dot"></span>将到期 5</span><div class="sp"><span class="btn-s">全部处理</span></div></div>
+              <table class="m-tab">
+                <tr><th>事项</th><th>对象</th><th style="text-align:right">金额</th><th></th></tr>
+                <tr><td><span class="tag t-red"><span class="dot"></span>逾期 8 天</span></td><td>B-0805 王女士</td><td style="text-align:right" class="money-neg">¥3,600</td><td><span class="btn-p">登记收款</span></td></tr>
+                <tr><td><span class="tag t-orange"><span class="dot"></span>租约将到期</span></td><td>A-1203 李先生</td><td style="text-align:right;color:var(--text-3)">—</td><td><span class="btn-s">续约</span></td></tr>
+              </table>
+            </div>
+            <div class="m-card">
+              <div class="m-title">收租趋势</div>
+              <svg viewBox="0 0 200 90" width="100%">
+                <polyline points="0,70 20,62 40,66 60,50 80,54 100,40 120,44 140,30 160,34 180,22 200,18" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round"/>
+                <polyline points="0,78 20,74 40,75 60,68 80,70 100,62 120,64 140,56 160,58 180,50 200,46" fill="none" stroke="#16a34a" stroke-width="2" stroke-dasharray="4 3"/>
+                <circle cx="200" cy="18" r="3.5" fill="#4f46e5"/>
+              </svg>
+              <div style="font-size:9.5px;color:var(--text-3);margin-top:6px">— 应收&nbsp;&nbsp;-- 实收（近 10 期）</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul>
+    <li><b>指标卡规则</b>：标题 12px 灰 → 主数值 26px 粗体 → 环比变化（↑ 绿 ↓ 红）→ 迷你进度条。四卡等宽栅格，<1200px 折为 2×2。</li>
+    <li><b>待办区</b>：逾期（红）优先于将到期（橙），每行直接给「登记收款 / 续约」动作按钮——<b>在工作台就能完成 80% 的催收动作</b>，不用跳页。</li>
+    <li><b>空状态</b>：待办为空时展示插画 +「本期全部收讫 🎉」文案（antd <code>Empty</code> 定制）。</li>
+  </ul>
+
+  <h3 id="s6-2">6.2 通用列表页（Template：Filter → Stat → Table）</h3>
+  <p>公寓、租约、账单、房东、租客、付款……全部列表页复用同一骨架，这是本方案最重要的一致性约定。</p>
+  <div class="mock">
+    <div class="mock-bar"></div>
+    <div class="mock-body">
+      <div class="m-side" style="width:60px"><div class="logo" style="padding:0 0 12px;justify-content:center"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div><div class="it on" style="justify-content:center;padding:8px 0"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div></div>
+      <div class="m-main">
+        <div class="m-head"><div style="font-size:12px;font-weight:700">账单 · 收款</div><div style="flex:1"></div><span style="font-size:10px;color:var(--text-3)">导出</span><div class="m-ava"></div></div>
+        <div class="m-crumb">财务流水 / <b>账单 · 收款</b></div>
+        <div class="m-content">
+          <div class="m-card" style="margin-bottom:10px;padding:10px 12px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span style="font-size:10px;color:var(--text-3)">状态</span>
+              <span class="btn-p" style="border-radius:999px">全部 248</span>
+              <span class="btn-s" style="border-radius:999px">待收 96</span>
+              <span class="btn-s" style="border-radius:999px;background:var(--error-bg);border-color:var(--error-border);color:var(--error)">逾期 12</span>
+              <span class="btn-s" style="border-radius:999px">已收 140</span>
+              <div style="flex:1"></div>
+              <div class="m-search" style="max-width:160px;height:22px;font-size:10px">搜索账单号/租客…</div>
+              <span class="btn-s">高级筛选 ▾</span>
+            </div>
+          </div>
+          <div class="m-card">
+            <table class="m-tab">
+              <tr><th><input type="checkbox" style="accent-color:#4f46e5"></th><th>账单</th><th>房间 / 租客</th><th>账期</th><th style="text-align:right">应收</th><th style="text-align:right">实收</th><th>状态</th><th></th></tr>
+              <tr style="background:var(--error-bg)"><td><input type="checkbox" style="accent-color:#4f46e5"></td><td style="font-weight:600">B-2026-0812</td><td>B-0805 · 王女士</td><td>2026-08</td><td style="text-align:right">¥3,600.00</td><td style="text-align:right">—</td><td><span class="tag t-red"><span class="dot"></span>逾期 8 天</span></td><td><span class="btn-p">收款</span></td></tr>
+              <tr><td><input type="checkbox" style="accent-color:#4f46e5"></td><td style="font-weight:600">B-2026-0813</td><td>A-1203 · 李先生</td><td>2026-08</td><td style="text-align:right">¥4,200.00</td><td style="text-align:right" class="money-pos">¥4,200.00</td><td><span class="tag t-green"><span class="dot"></span>已收讫</span></td><td><span class="btn-s">详情</span></td></tr>
+              <tr><td><input type="checkbox" style="accent-color:#4f46e5"></td><td style="font-weight:600">B-2026-0814</td><td>A-0901 · 陈先生</td><td>2026-08</td><td style="text-align:right">¥5,800.00</td><td style="text-align:right">—</td><td><span class="tag t-sky"><span class="dot"></span>待收款</span></td><td><span class="btn-p">收款</span></td></tr>
+            </table>
+            <div style="display:flex;align-items:center;margin-top:10px;font-size:10px;color:var(--text-3)"><span>批量收款</span><div style="flex:1"></div><span>共 248 条 · 每页 20 ▾ · ‹ 1 2 3 … 13 ›</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <table>
+    <tr><th style="width:150px">区域</th><th>规范</th></tr>
+    <tr><td><b>① 筛选区</b></td><td>状态用「分段标签（antd <code>Segmented</code>）+ 数量」而非下拉——一眼可见分布；时间范围用 <code>DatePicker.RangePicker</code>；高级筛选（楼盘、房东、金额区间）收进「高级筛选 ▾」展开行，默认收起保持页面干净</td></tr>
+    <tr><td><b>② 统计条</b></td><td>当前筛选结果下「应收合计 / 实收合计 / 差额」三数字随筛选实时联动，放筛选区右侧或表格上方（<code>Alert</code> 样式）</td></tr>
+    <tr><td><b>③ 表格</b></td><td>行高 ≥ 48px；数字列右对齐 + tabular-nums；单号列等宽字体；<b>逾期行整行淡红底色 <code>#fef2f2</code></b>；行尾只放一个主操作 + 「⋯」收纳次操作</td></tr>
+    <tr><td><b>④ 批量操作</b></td><td>勾选后底部浮出操作条（floating bar）显示「已选 N 项」+ 批量动作，替代工具栏塞满按钮</td></tr>
+    <tr><td><b>⑤ 加载</b></td><td>首次用 antd Table 自带 skeleton；翻页/筛选用局部 loading，不整页白屏</td></tr>
+  </table>
+
+  <h3 id="s6-3">6.3 详情页（Template：PageHeader + Tabs）</h3>
+  <p>租约、拿房合同、退房结算详情共用结构：<b>页头身份区 + Tab 内容区</b>。身份区让人 3 秒认出「这是谁」。</p>
+  <div class="mock">
+    <div class="mock-bar"></div>
+    <div class="mock-body">
+      <div class="m-side" style="width:60px"><div class="logo" style="padding:0 0 12px;justify-content:center"><i></i></div><div class="it on" style="justify-content:center;padding:8px 0"><i></i></div><div class="it" style="justify-content:center;padding:8px 0"><i></i></div></div>
+      <div class="m-main">
+        <div class="m-crumb" style="padding-top:14px">租赁业务 / 租约管理 / <b>租约 LSE-2026-0142</b></div>
+        <div class="m-content" style="padding-top:8px">
+          <div class="m-card" style="margin-bottom:10px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#c7d2fe);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">李</div>
+              <div>
+                <div style="font-size:14px;font-weight:700">李先生 · A-1203 <span class="tag t-green" style="margin-left:6px"><span class="dot"></span>生效中</span></div>
+                <div style="font-size:10px;color:var(--text-3);font-family:var(--mono)">LSE-2026-0142 · 蓝湾公寓 1 栋 · 2026-03-01 ~ 2027-02-28</div>
+              </div>
+              <div style="flex:1"></div>
+              <span class="btn-s">⋯</span><span class="btn-d">退房结算</span><span class="btn-p">登记收款</span>
+            </div>
+          </div>
+          <div class="m-card">
+            <div class="m-tabs"><span class="on">概览</span><span>账单 <span class="cnt">12</span></span><span>收款记录 <span class="cnt">5</span></span><span>押金</span><span>操作日志</span></div>
+            <dl class="desc">
+              <div><dt>月租金</dt> <dd style="font-weight:700">¥4,200.00</dd></div>
+              <div><dt>付款方式</dt> <dd>押二付一</dd></div>
+              <div><dt>押金</dt> <dd>¥8,400.00</dd></div>
+              <div><dt>水电承担</dt> <dd>租客自理 · 分表计费</dd></div>
+              <div><dt>联系人</dt> <dd>138****6672</dd></div>
+              <div><dt>紧急联系人</dt> <dd>李女士 139****2210</dd></div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <ul>
+    <li><b>页头身份区</b>：头像/首字块 + 名称 + 状态 Tag + 关键编号（等宽字体）+ 右侧「1 个危险操作（退房结算/作废）+ 1 个主操作」。绝不把编辑按钮散落在表单字段旁。</li>
+    <li><b>概览 Tab</b> 用 antd <code>Descriptions</code> 3 列（<1200px 2 列，<768px 1 列）；金额字段加粗并右对齐。</li>
+    <li><b>数字 Tab</b> 带数量徽标（如「账单 12」），用 <code>Badge count</code>，让用户预知内容体量。</li>
+  </ul>
+
+  <h3 id="s6-4">6.4 表单与抽屉（Drawer）</h3>
+  <ul>
+    <li><b>新建/编辑走右侧 Drawer（640px）而非整页</b>：保留列表上下文，Esc/遮罩即返回。只有「新建租约」这类多步骤长表单才用整页 + 分步表单（<code>Steps</code>：房间 → 租客信息 → 费用条款 → 确认）。</li>
+    <li><b>分组</b>：Drawer 内表单用 <code>Divider 带小标题</code> 或 <code>Card size="small"</code> 分组；组间距 24px，字段间距 16px。</li>
+    <li><b>校验时机</b>：失焦即时校验（onChange 后），提交时统一 <code>Form.validateFields</code>；错误信息放字段下方，红字 12px + 具体原因（「实收金额不能大于应收金额」而不是「格式错误」）。</li>
+    <li><b>危险操作</b>：退房结算、作废账单等二次确认用 <code>Modal.confirm</code> + 红色主按钮，并要求输入对象编号确认（type-in-to-confirm）。</li>
+    <li><b>收款登记抽屉</b>：预填应收金额，支持多笔拆分；「保存并下一笔」按钮配合列表勾选实现连续录单——财务最爱的省键操作。</li>
+  </ul>
+</section>
+
+<!-- ================= 07 ================= -->
+<section id="s7">
+  <h2><span class="no">07</span>业务状态色彩规范</h2>
+  <p>状态 = 颜色 + 圆点 + 文案，三者同时出现（色盲用户靠文字、弱网用户靠形状）。全系统只允许以下映射，禁止自造颜色。</p>
+  <table>
+    <tr><th style="width:120px">业务域</th><th>状态 → 视觉</th></tr>
+    <tr><td><b>账单</b></td><td><span class="tag t-sky"><span class="dot"></span>待收款</span> <span class="tag t-red"><span class="dot"></span>逾期</span> <span class="tag t-green"><span class="dot"></span>已收讫</span> <span class="tag t-gray"><span class="dot"></span>已作废</span>（部分收款用 <span class="tag t-orange"><span class="dot"></span>部分收款</span>）</td></tr>
+    <tr><td><b>租约</b></td><td><span class="tag t-green"><span class="dot"></span>生效中</span> <span class="tag t-orange"><span class="dot"></span>30天内到期</span> <span class="tag t-red"><span class="dot"></span>已到期</span> <span class="tag t-gray"><span class="dot"></span>已退租</span></td></tr>
+    <tr><td><b>退房结算</b></td><td><span class="tag t-blue"><span class="dot"></span>结算中</span> <span class="tag t-green"><span class="dot"></span>已完成</span> <span class="tag t-orange"><span class="dot"></span>待退款</span></td></tr>
+    <tr><td><b>押金</b></td><td><span class="tag t-green"><span class="dot"></span>已收</span> <span class="tag t-orange"><span class="dot"></span>扣押中</span> <span class="tag t-sky"><span class="dot"></span>已退还</span></td></tr>
+    <tr><td><b>房间</b></td><td><span class="tag t-green"><span class="dot"></span>已出租</span> <span class="tag t-blue"><span class="dot"></span>待出租</span> <span class="tag t-gray"><span class="dot"></span>已停用</span></td></tr>
+  </table>
+  <div class="callout co-warn"><b>金额颜色约定（中文语境）</b>应收/收入增加用 <b style="color:var(--success)">绿</b>（正向资金），欠款/逾期/支出扣减用 <b style="color:var(--error)">红</b>（警示）。中性数字（金额本身）默认文字色，只有「差额、变化量」才着色，避免满屏红绿。</div>
+</section>
+
+<!-- ================= 08 ================= -->
+<section id="s8">
+  <h2><span class="no">08</span>交互与反馈模式</h2>
+  <table>
+    <tr><th style="width:170px">场景</th><th>规范</th></tr>
+    <tr><td><b>成功反馈</b></td><td><code>message.success</code> 顶部轻提示 2.5s，文案带具体结果：「已登记收款 ¥4,200.00」；不弹 Modal 打断</td></tr>
+    <tr><td><b>失败反馈</b></td><td>沿用现有全局 <code>QueryCache onError → notifyError</code>；表单内错误就地展示，不弹全局</td></tr>
+    <tr><td><b>进行中</b></td><td>按钮级 <code>loading</code>（防重复提交）；表格级局部 spin；绝不整页遮罩</td></tr>
+    <tr><td><b>删除/作废</b></td><td>红色描边按钮 + Modal 二次确认，说明不可逆后果；高危者要求输入单号</td></tr>
+    <tr><td><b>数据变更后</b></td><td>react-query invalidate 自动刷新列表并高亮新行 2s（<code>rowClassName</code> + CSS animation），让用户确认「写进去了」</td></tr>
+    <tr><td><b>空状态</b></td><td>统一插画 + 一句话原因 + 一个动作按钮：「暂无逾期账单，本期收租顺利 🎉」/「还没有租约，先新建一个」</td></tr>
+    <tr><td><b>键盘</b></td><td>Drawer/Modal 支持 Esc 关闭；表格双击行 = 打开详情；Enter 提交筛选</td></tr>
+  </table>
+</section>
+
+<!-- ================= 09 ================= -->
+<section id="s9">
+  <h2><span class="no">09</span>响应式与可访问性</h2>
+  <table>
+    <tr><th>断点</th><th>布局行为</th></tr>
+    <tr><td><b>≥ 1200px</b> 桌面</td><td>侧边栏 232px 展开；指标卡 4 列；Descriptions 3 列</td></tr>
+    <tr><td><b>768–1199px</b> 小屏</td><td>侧边栏自动收起为 64px（<code>Layout.Sider breakpoint</code>）；指标卡 2×2；Descriptions 2 列</td></tr>
+    <tr><td><b>&lt; 768px</b> 平板/手机</td><td>侧边栏改为抽屉式（汉堡按钮）；表格降级为卡片列表（或 antd Table <code>scroll x</code> 横向滚动）；操作按钮收进「⋯」</td></tr>
+  </table>
+  <h3>可访问性清单（WCAG AA）</h3>
+  <ul>
+    <li>正文对比度 ≥ 4.5:1（本方案 <code>#111827/#4b5563 on #fff</code> 均达标；深色侧边栏文字 <code>#94a3b8 on #0f172a</code> ≈ 5.2:1 ✓）</li>
+    <li>所有可点击元素 ≥ 32px 命中区（表格行内小按钮补 padding 扩展热区）</li>
+    <li>状态不仅靠颜色：Tag 同时含圆点 + 文字；图表提供表格降级（收租趋势旁附数字摘要）</li>
+    <li>表单控件全部有 <code>label</code> 绑定；图标按钮必须有 <code>aria-label</code>（「⋯」菜单、折叠按钮等）</li>
+    <li>动画尊重 <code>prefers-reduced-motion</code>：行高亮、Drawer 滑入提供减弱动效降级</li>
+  </ul>
+</section>
+
+<!-- ================= 10 ================= -->
+<section id="s10">
+  <h2><span class="no">10</span>落地实施指南</h2>
+  <h3>主题配置（对齐现有 App.tsx，antd v6）</h3>
+<pre>
+<span class="k">import</span> { ConfigProvider, theme } <span class="k">from</span> <span class="s">'antd'</span>;
+
+<span class="c">// 设计令牌：与 docs/ui-design-scheme.html 第 03 节一一对应</span>
+&lt;ConfigProvider
+  locale={zhCN}
+  theme={{
+    token: {
+      <span class="n">colorPrimary</span>: <span class="s">'#4f46e5'</span>,   <span class="c">// Indigo 600</span>
+      <span class="n">colorInfo</span>: <span class="s">'#4f46e5'</span>,      <span class="c">// 与主色统一，避免双蓝</span>
+      <span class="n">colorSuccess</span>: <span class="s">'#16a34a'</span>, <span class="n">colorWarning</span>: <span class="s">'#d97706'</span>, <span class="n">colorError</span>: <span class="s">'#dc2626'</span>,
+      <span class="n">colorBgLayout</span>: <span class="s">'#f4f5f7'</span>,
+      <span class="n">borderRadius</span>: <span class="n">10</span>, <span class="n">borderRadiusLG</span>: <span class="n">14</span>, <span class="n">borderRadiusSM</span>: <span class="n">8</span>,
+      <span class="n">controlHeight</span>: <span class="n">34</span>,  <span class="c">// 紧凑 B 端密度</span>
+      <span class="n">fontSize</span>: <span class="n">14</span>,
+      <span class="n">fontFamily</span>: <span class="s">'-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif'</span>,
+    },
+    components: {
+      Table: { <span class="n">cellPaddingBlock</span>: <span class="n">14</span>, <span class="n">headerColor</span>: <span class="s">'#9ca3af'</span> },
+      Layout: { <span class="n">siderBg</span>: <span class="s">'#0f172a'</span>, <span class="n">headerHeight</span>: <span class="n">56</span>, <span class="n">headerBg</span>: <span class="s">'#ffffff'</span> },
+      Menu:   { <span class="n">darkItemBg</span>: <span class="s">'#0f172a'</span>, <span class="n">darkItemSelectedBg</span>: <span class="s">'rgba(79,70,229,.22)'</span> },
+      Card:   { <span class="n">paddingLG</span>: <span class="n">24</span> },
+    },
+  }}
+&gt;
+</pre>
+  <h3>实施路线（建议 4 个迭代）</h3>
+  <ol>
+    <li><b>迭代 1 · 基础统一</b>：核对全局 token / 布局折叠 / 面包屑 / 全局搜索 ⌘K——一次性覆盖所有页面</li>
+    <li><b>迭代 2 · 列表页模板化</b>：抽公共组件 <code>ListPageLayout</code>（筛选 + 统计 + 表格 + 批量操作条），账单页先行，再推广到其余 9 个列表页</li>
+    <li><b>迭代 3 · 工作台升级</b>：指标卡 + 待办 + 趋势；接入逾期 summary 徽标</li>
+    <li><b>迭代 4 · 详情页统一 + 体验打磨</b>：PageHeader + Tabs 模板、Drawer 表单规范化、空状态插画、行高亮动画</li>
+  </ol>
+  <div class="callout co-info"><b>验收标准</b>① 16 个页面导航分组、列表骨架、状态色 100% 一致；② 新页面开发只需关注业务字段，模板直接复用；③ 关键操作（收款、退房结算）点击路径 ≤ 2 次；④ 金额可纵向扫读对齐；⑤ Lighthouse 可访问性 ≥ 95。</div>
+</section>
+
+<footer>
+  rental-hub UI 设计方案 v1.0 · UI Designer · 2026-08-27 · 基于 Ant Design v6 / React 19 · 本文档与 <code>apps/web/src/App.tsx</code> 中的 UX_TOKENS 及 <code>layouts/AdminLayout.tsx</code> 原型对齐
+</footer>
+
+</div>
+</div>
+</body>
+</html>
