@@ -15,6 +15,7 @@ import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
 import {
   BillItemCategory,
+  BillSource,
   BillStatus,
   useBillsControllerApplyUtilityReading,
   useBillsControllerGenerate,
@@ -24,6 +25,7 @@ import {
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
   useBillsControllerWriteOff,
+  useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
 } from '@rental-hub/api-client';
 import type { Bill, RecordPaymentDtoMethod } from '@rental-hub/api-client';
@@ -93,6 +95,32 @@ function overdueDays(bill: Bill): number {
   return dayjs().diff(dayjs(bill.dueDate), 'day');
 }
 
+function billRemaining(bill: Bill): number {
+  return bill.totalAmount - bill.paidAmount;
+}
+
+/** 按房间聚合的租约级分组（一次收齐的载体） */
+type LeaseGroup = {
+  leaseId: string;
+  roomNo: string;
+  apartmentName: string;
+  tenantName: string;
+  /** 全部未结账单（含待抄表） */
+  unsettled: BillWithOverdue[];
+  /** 待抄表（PENDING）账单数，本次收款不参与 */
+  pendingCount: number;
+  /** 全部未结合计待收 */
+  totalRemaining: number;
+  /** 本次可收合计（排除 PENDING） */
+  collectibleRemaining: number;
+  overdue: boolean;
+  maxOverdueDays: number;
+  earliestDueDate: string;
+}
+
+/** 视图模式：按账单（逐张）/ 按房间（聚合一次收齐） */
+type ViewMode = 'bill' | 'room';
+
 /** 账单内容明细：平铺为「租金 ¥1,900 ＋ 管理费 ¥50 ＋ 水电 ¥103」 */
 function renderBillContent(bill: Bill): React.ReactNode {
   const items = bill.items ?? [];
@@ -132,6 +160,7 @@ export default function BillListPage() {
   );
 
   const [segment, setSegment] = useState<Segment>('all');
+  const [viewMode, setViewMode] = useState<ViewMode>('bill');
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -162,6 +191,7 @@ export default function BillListPage() {
 
   const [generateOpen, setGenerateOpen] = useState(false);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
+  const [paymentGroup, setPaymentGroup] = useState<LeaseGroup | null>(null);
   const [readingBill, setReadingBill] = useState<Bill | null>(null);
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
@@ -185,6 +215,17 @@ export default function BillListPage() {
       onSuccess: () => {
         message.success('收款成功');
         setPaymentBill(null);
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+  // 租约级合并收款：一笔金额按账期从旧到新自动分摊到该租约全部未结账单
+  const leasePaymentMutation = useLeasePaymentsControllerRecordLeasePayment({
+    mutation: {
+      onSuccess: () => {
+        message.success('收款成功，已按账期自动分摊销账');
+        setPaymentGroup(null);
         void refetch();
       },
       onError: showError,
@@ -307,6 +348,51 @@ export default function BillListPage() {
     });
   }, [bills, segment, overdueOnly, apartmentId, keyword]);
 
+  // 按房间（租约）聚合：仅展示存在未结账单的分组；逾期分组置顶
+  const roomGroups = useMemo(() => {
+    const map = new Map<string, LeaseGroup>();
+    for (const b of filtered) {
+      if (!isUnsettled(b)) continue;
+      let g = map.get(b.leaseId);
+      if (!g) {
+        g = {
+          leaseId: b.leaseId,
+          roomNo: b.lease?.room?.roomNo ?? `租约 ${b.leaseId.slice(0, 8)}`,
+          apartmentName: b.lease?.room?.apartment?.name ?? '',
+          tenantName: b.lease?.tenant?.name ?? '',
+          unsettled: [],
+          pendingCount: 0,
+          totalRemaining: 0,
+          collectibleRemaining: 0,
+          overdue: false,
+          maxOverdueDays: 0,
+          earliestDueDate: b.dueDate,
+        };
+        map.set(b.leaseId, g);
+      }
+      g.unsettled.push(b);
+      const remaining = billRemaining(b);
+      g.totalRemaining += remaining;
+      if (b.status === BillStatus.PENDING) {
+        g.pendingCount += 1;
+      } else {
+        g.collectibleRemaining += remaining;
+      }
+      if (isOverdueBill(b)) {
+        g.overdue = true;
+        g.maxOverdueDays = Math.max(g.maxOverdueDays, overdueDays(b));
+      }
+      if (dayjs(b.dueDate).isBefore(dayjs(g.earliestDueDate))) {
+        g.earliestDueDate = b.dueDate;
+      }
+    }
+    return [...map.values()].sort((a, b) => {
+      if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      if (a.overdue && b.overdue) return b.maxOverdueDays - a.maxOverdueDays;
+      return dayjs(a.earliestDueDate).valueOf() - dayjs(b.earliestDueDate).valueOf();
+    });
+  }, [filtered]);
+
   const handleGenerate = async () => {
     const values = await generateForm.validateFields();
     generateMutation.mutate({
@@ -384,8 +470,20 @@ export default function BillListPage() {
       />
 
       <PageCard>
-        {/* 筛选栏：分段状态 + 公寓 + 关键词 + 仅看逾期 */}
+        {/* 筛选栏：视图切换 + 分段状态 + 公寓 + 关键词 + 仅看逾期 */}
         <div className="ux-filterbar">
+          {/* 视图切换：按账单逐张 / 按房间一次收齐 */}
+          <SegmentedFilter
+            items={[
+              { key: 'bill', label: '按账单' },
+              { key: 'room', label: '按房间' },
+            ]}
+            value={viewMode}
+            onChange={(key) => {
+              setViewMode(key as ViewMode);
+              setPage(1);
+            }}
+          />
           <SegmentedFilter
             items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
               key: s,
@@ -432,7 +530,103 @@ export default function BillListPage() {
           </label>
         </div>
 
-        {/* 自定义 HTML table（ux-table 风格）+ 分页（ux-pager） */}
+        {/* 自定义 HTML table（ux-table 风格）+ 分页（ux-pager）：按账单 / 按房间两种视图 */}
+        {viewMode === 'room' ? (
+          <UxTable
+            columns={[
+              { key: 'room', title: '房间 · 租客', width: 170 },
+              { key: 'bills', title: '未结账单' },
+              { key: 'due', title: '最早截止日', width: 110, num: true },
+              { key: 'remaining', title: '合计待收', width: 130, num: true },
+              { key: 'status', title: '状态', width: 120, align: 'center' },
+              { key: 'actions', title: '操作', width: 120, align: 'right' },
+            ]}
+            rows={roomGroups}
+            renderRow={(group) => {
+              const allPending =
+                group.pendingCount === group.unsettled.length;
+              return (
+                <tr
+                  key={group.leaseId}
+                  className={group.overdue ? 'row-overdue' : ''}
+                >
+                  <RoomTenantCell
+                    title={group.roomNo}
+                    tenant={group.tenantName}
+                    sub={group.apartmentName}
+                  />
+                  <td>
+                    <div>
+                      {group.unsettled.length} 笔未结
+                      {group.pendingCount > 0 && (
+                        <span className="ux-tag" style={{ marginLeft: 8 }}>
+                          含 {group.pendingCount} 笔待抄表
+                        </span>
+                      )}
+                    </div>
+                    <div
+                      className="ux-note"
+                      style={{ marginTop: 2, fontSize: 12 }}
+                    >
+                      {group.unsettled
+                        .map((b) =>
+                          b.source === BillSource.DEPOSIT
+                            ? enumLabel(BILL_SOURCE, b.source)
+                            : `${dayjs(b.billingDate).format('YYYY-MM')}账期`,
+                        )
+                        .join('、')}
+                    </div>
+                  </td>
+                  <td className="num">{formatDate(group.earliestDueDate)}</td>
+                  <td className="num">
+                    <MoneyText
+                      value={group.totalRemaining}
+                      tone={group.overdue ? 'red' : 'plain'}
+                    />
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
+                    >
+                      {group.overdue && (
+                        <StatusTag tone="red">
+                          逾期 {group.maxOverdueDays} 天
+                        </StatusTag>
+                      )}
+                      {allPending && <StatusTag tone="gray">待抄表</StatusTag>}
+                    </div>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button
+                      type="button"
+                      className="ux-btn sm primary"
+                      disabled={group.collectibleRemaining <= 0}
+                      title={
+                        group.collectibleRemaining <= 0
+                          ? '账单均待抄表，补录读数后才能收款'
+                          : '一次收齐该房间全部未结费用'
+                      }
+                      onClick={() => setPaymentGroup(group)}
+                    >
+                      一次收齐
+                    </button>
+                  </td>
+                </tr>
+              );
+            }}
+            loading={isLoading}
+            loadingText="加载中"
+            emptyText="没有待收的房间（按房间视图仅展示未结清账单）"
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
+        ) : (
         <UxTable
           columns={[
             { key: 'room', title: '房间 · 租客', width: 160 },
@@ -519,6 +713,7 @@ export default function BillListPage() {
           pageSize={pageSize}
           onPageChange={setPage}
         />
+        )}
       </PageCard>
 
       {/* 收款弹窗：顶部摘要卡 + 四宫格方式 + 金额默认全额（原型风格：520px） */}
@@ -609,6 +804,144 @@ export default function BillListPage() {
           if (!paymentBill) return;
           paymentMutation.mutate({
             id: paymentBill.id,
+            data: {
+              amount: values.amount,
+              method: values.method as RecordPaymentDtoMethod,
+              note: values.note,
+              paidAt: values.paidAt?.format('YYYY-MM-DD'),
+            },
+          });
+        }}
+      />
+
+      {/* 合并收款弹窗：按房间一次收齐（租约级收款，按账期从旧到新自动分摊） */}
+      <PaymentModal
+        open={paymentGroup !== null}
+        direction="collect"
+        title="一次收齐"
+        okText="✓ 确认收款"
+        methods={PAY_METHODS}
+        initialAmount={
+          paymentGroup ? paymentGroup.collectibleRemaining : undefined
+        }
+        initialMethod="WECHAT"
+        confirmLoading={leasePaymentMutation.isPending}
+        hint={
+          <span>
+            一笔收款将按账期从旧到新自动分摊到该房间全部未结账单；支持部分收款，余款保留待收。
+          </span>
+        }
+        summary={
+          paymentGroup && (
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+                background: '#fafafa',
+                padding: '14px 16px',
+                marginBottom: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <b>
+                    {paymentGroup.apartmentName} {paymentGroup.roomNo} ·{' '}
+                    {paymentGroup.tenantName}
+                  </b>
+                  <div className="ux-note" style={{ marginTop: 2 }}>
+                    {paymentGroup.unsettled.length} 笔未结账单
+                    {paymentGroup.pendingCount > 0 &&
+                      `（含 ${paymentGroup.pendingCount} 笔待抄表，本次不收）`}
+                  </div>
+                </div>
+                {paymentGroup.overdue && (
+                  <span className="ux-tag red">
+                    逾期 {paymentGroup.maxOverdueDays} 天
+                  </span>
+                )}
+              </div>
+              {/* 未结账单明细：待抄表账单灰显并标注不参与本次收款 */}
+              <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+                {paymentGroup.unsettled.map((b) => {
+                  const pending = b.status === BillStatus.PENDING;
+                  return (
+                    <div
+                      key={b.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        gap: 8,
+                        fontSize: 13,
+                        color: pending ? 'var(--text-3)' : 'var(--text-1)',
+                      }}
+                    >
+                      <span>
+                        {b.source === BillSource.DEPOSIT
+                          ? enumLabel(BILL_SOURCE, b.source)
+                          : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
+                        · {renderBillContent(b)}
+                        {pending && (
+                          <span
+                            className="ux-tag"
+                            style={{ marginLeft: 6, fontSize: 12 }}
+                          >
+                            待抄表 · 本次不收
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        style={{
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {formatAmount(billRemaining(b))}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginTop: 12,
+                  paddingTop: 10,
+                  borderTop: '1px dashed var(--border)',
+                }}
+              >
+                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
+                  本次可收（待抄表不计入）
+                </span>
+                <span
+                  style={{
+                    fontSize: 26,
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: paymentGroup.overdue
+                      ? 'var(--danger)'
+                      : 'var(--text-1)',
+                  }}
+                >
+                  {formatAmount(paymentGroup.collectibleRemaining)}
+                </span>
+              </div>
+            </div>
+          )
+        }
+        onCancel={() => setPaymentGroup(null)}
+        onSubmit={(values) => {
+          if (!paymentGroup) return;
+          leasePaymentMutation.mutate({
+            id: paymentGroup.leaseId,
             data: {
               amount: values.amount,
               method: values.method as RecordPaymentDtoMethod,
