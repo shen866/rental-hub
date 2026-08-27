@@ -3,7 +3,6 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import appConfig from './config/app.config';
 import databaseConfig from './config/database.config';
-import { AgentModule } from './modules/agent/agent.module';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
@@ -41,7 +40,6 @@ import { DatabaseModule } from './shared/database/database.module';
     MasterLeasesModule,
     ExpensesModule,
     LedgerModule,
-    AgentModule,
     BillingScheduleModule,
   ],
 })

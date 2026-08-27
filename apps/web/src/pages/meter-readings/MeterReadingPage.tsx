@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   App,
   Button,
-  Card,
   DatePicker,
   Form,
   Input,
@@ -32,6 +31,7 @@ import type {
 import { enumOptions, METER_TYPE } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { PageCard, PageHeader } from '../../components';
 
 interface RecordFormValues {
   readingDate: Dayjs;
@@ -284,13 +284,19 @@ export default function MeterReadingPage() {
   );
 
   return (
-    <Card title="抄表管理">
-      <Tabs
-        items={[
-          { key: 'pending', label: '待抄表', children: pendingTab },
-          { key: 'history', label: '历史读数', children: historyTab },
-        ]}
+    <>
+      <PageHeader
+        title="抄表管理"
+        sub="记录各房间水/电表读数，本月抄表数据将用于生成租客水电账单。"
       />
+      <PageCard>
+        <Tabs
+          items={[
+            { key: 'pending', label: '待抄表', children: pendingTab },
+            { key: 'history', label: '历史读数', children: historyTab },
+          ]}
+        />
+      </PageCard>
       <Modal
         title={`录入读数${recording ? `（${recording.apartmentName}-${recording.roomNo}）` : ''}`}
         open={!!recording}
@@ -369,6 +375,6 @@ export default function MeterReadingPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }

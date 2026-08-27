@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   App,
   Button,
-  Card,
   Form,
   Input,
   Modal,
@@ -17,7 +16,8 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../auth/AuthContext';
-import { PERMISSION, enumLabel, enumOptions, enumTag } from '../../constants/enums';
+import { PageCard, PageHeader } from '../../components';
+import { PERMISSION, enumLabel, enumOptions } from '../../constants/enums';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -71,10 +71,13 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   if (token) headers.set('Authorization', `Bearer ${token}`);
   headers.set('Content-Type', 'application/json');
   const response = await fetch(url, { ...options, headers });
-  const body = await response.json().catch(() => undefined);
+  const body: unknown = await response.json().catch(() => undefined);
   if (!response.ok) {
     const message =
-      (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string'
+      (body &&
+      typeof body === 'object' &&
+      'message' in body &&
+      typeof body.message === 'string'
         ? body.message
         : null) ?? '请求失败，请稍后重试';
     throw new Error(message);
@@ -144,7 +147,15 @@ export default function OrganizationPage() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: ({ id, roleId, username }: { id: string; roleId?: string; username?: string }) =>
+    mutationFn: ({
+      id,
+      roleId,
+      username,
+    }: {
+      id: string;
+      roleId?: string;
+      username?: string;
+    }) =>
       apiFetch('/api/users/members/' + id, {
         method: 'PATCH',
         body: JSON.stringify({ roleId, username }),
@@ -423,66 +434,72 @@ export default function OrganizationPage() {
   );
 
   return (
-    <Card title="用户与角色管理">
-      <Tabs
-        items={[
-          {
-            key: 'members',
-            label: '成员',
-            children: (
-              <>
-                <Space style={{ marginBottom: 16 }}>
-                  <Button type="primary" onClick={() => setMemberOpen(true)}>
-                    添加成员
-                  </Button>
-                </Space>
-                <Table<MemberUser>
-                  rowKey="id"
-                  loading={usersQuery.isLoading}
-                  columns={memberColumns}
-                  dataSource={users}
-                  pagination={{ pageSize: 20 }}
-                />
-              </>
-            ),
-          },
-          {
-            key: 'roles',
-            label: '角色',
-            children: (
-              <>
-                <Space style={{ marginBottom: 16 }}>
-                  <Button
-                    type="primary"
-                    onClick={() => {
-                      roleForm.resetFields();
-                      setRoleOpen(true);
-                    }}
-                  >
-                    新建角色
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      cloneForm.resetFields();
-                      setCloneOpen(true);
-                    }}
-                    disabled={roleTemplates.length === 0}
-                  >
-                    从模板克隆
-                  </Button>
-                </Space>
-                <Table<Role>
-                  rowKey="id"
-                  loading={rolesQuery.isLoading}
-                  columns={roleColumns}
-                  dataSource={roles}
-                  pagination={{ pageSize: 20 }}
-                />
-              </>
-            ),
-          },
-        ]}
+    <div>
+      <PageHeader
+        title="用户与角色管理"
+        sub="管理团队成员、分配角色与权限；系统预置角色不可删除，分工模板可克隆为自定义角色。"
       />
+      <PageCard>
+        <Tabs
+          items={[
+            {
+              key: 'members',
+              label: '成员',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Button type="primary" onClick={() => setMemberOpen(true)}>
+                      添加成员
+                    </Button>
+                  </Space>
+                  <Table<MemberUser>
+                    rowKey="id"
+                    loading={usersQuery.isLoading}
+                    columns={memberColumns}
+                    dataSource={users}
+                    pagination={{ pageSize: 20 }}
+                  />
+                </>
+              ),
+            },
+            {
+              key: 'roles',
+              label: '角色',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        roleForm.resetFields();
+                        setRoleOpen(true);
+                      }}
+                    >
+                      新建角色
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        cloneForm.resetFields();
+                        setCloneOpen(true);
+                      }}
+                      disabled={roleTemplates.length === 0}
+                    >
+                      从模板克隆
+                    </Button>
+                  </Space>
+                  <Table<Role>
+                    rowKey="id"
+                    loading={rolesQuery.isLoading}
+                    columns={roleColumns}
+                    dataSource={roles}
+                    pagination={{ pageSize: 20 }}
+                  />
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageCard>
 
       {/* 添加成员 */}
       <Modal
@@ -622,9 +639,6 @@ export default function OrganizationPage() {
           {roleFormItems}
         </Form>
       </Modal>
-    </Card>
+    </div>
   );
 }
-
-// 让旧的 ORG_MEMBER_STATUS 引用不影响 tsc（代码里实际没用到，但防止 enumTag enumOptions 报错）
-void enumTag;

@@ -3,7 +3,6 @@ import {
   Alert,
   App,
   Button,
-  Card,
   DatePicker,
   Descriptions,
   Form,
@@ -16,14 +15,9 @@ import {
   Spin,
   Table,
   Tabs,
-  Tag,
   Typography,
 } from 'antd';
-import {
-  ArrowLeftOutlined,
-  MinusCircleOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
+import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
@@ -45,6 +39,7 @@ import {
   type TerminateLeaseResultDto,
   type UpdateLeaseDto,
 } from '@rental-hub/api-client';
+import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import {
@@ -55,7 +50,6 @@ import {
   DEPOSIT_TYPE,
   enumLabel,
   enumOptions,
-  enumTag,
   FEE_TYPE,
   LEASE_STATUS,
   PAYMENT_METHOD,
@@ -123,9 +117,9 @@ export default function LeaseDetailPage() {
   const lease = data?.data;
 
   const billsQuery = useBillsControllerList();
-  const bills = (
-    (billsQuery.data?.data ?? []) as unknown as Bill[]
-  ).filter((b) => b.leaseId === id);
+  const bills = ((billsQuery.data?.data ?? []) as unknown as Bill[]).filter(
+    (b) => b.leaseId === id,
+  );
 
   const unpaidBillsTotal = bills
     .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
@@ -179,11 +173,11 @@ export default function LeaseDetailPage() {
 
   if (isLoading || !lease) {
     return (
-      <Card>
+      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
         <Spin spinning={isLoading}>
-          <div style={{ minHeight: 200 }}>{!isLoading && '租约不存在'}</div>
+          <div style={{ minHeight: 120 }}>{!isLoading && '租约不存在'}</div>
         </Spin>
-      </Card>
+      </div>
     );
   }
 
@@ -372,94 +366,102 @@ export default function LeaseDetailPage() {
   );
 
   return (
-    <Card
-      title={
-        <Space>
-          <Button
-            icon={<ArrowLeftOutlined />}
-            type="text"
-            onClick={() => {
-              void navigate('/leases');
-            }}
-          />
-          <span>租约详情</span>
-          {enumTag(LEASE_STATUS, lease.status)}
-          {lease.hasExpired && <Tag color="red">已过期</Tag>}
-        </Space>
-      }
-      extra={
-        <Space wrap>
-          {canActivate && (
-            <Popconfirm
-              title="确认激活该租约？"
-              description="激活后房间将被占用"
-              onConfirm={() => activateMutation.mutate({ id })}
-            >
-              <Button type="primary" loading={activateMutation.isPending}>
-                激活
+    <div>
+      <DetailHeader
+        avatarText={lease.tenant?.name?.[0] ?? '租'}
+        title={`${lease.tenant?.name ?? '未知租客'} · ${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
+        tags={
+          <>
+            <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
+            {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
+          </>
+        }
+        sub={
+          <>
+            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
+            {enumLabel(RENT_CYCLE, lease.rentCycle)} · 每期租金{' '}
+            {formatAmount(lease.rentAmount)}
+          </>
+        }
+        actions={
+          <Space wrap>
+            {canActivate && (
+              <Popconfirm
+                title="确认激活该租约？"
+                description="激活后房间将被占用"
+                onConfirm={() => activateMutation.mutate({ id })}
+              >
+                <Button type="primary" loading={activateMutation.isPending}>
+                  激活
+                </Button>
+              </Popconfirm>
+            )}
+            {canUpdate && <Button onClick={openUpdate}>变更</Button>}
+            {canRenewOrTerminate && <Button onClick={openRenew}>续租</Button>}
+            {canRenewOrTerminate && (
+              <Button danger onClick={() => setActiveModal('terminate')}>
+                退租
               </Button>
-            </Popconfirm>
-          )}
-          {canUpdate && <Button onClick={openUpdate}>变更</Button>}
-          {canRenewOrTerminate && <Button onClick={openRenew}>续租</Button>}
-          {canRenewOrTerminate && (
-            <Button danger onClick={() => setActiveModal('terminate')}>
-              退租
-            </Button>
-          )}
-          {canPayOrSettle && (
-            <Button onClick={() => setActiveModal('settle')}>押金清算</Button>
-          )}
-          {canPayOrSettle && (
-            <Button type="primary" onClick={() => setActiveModal('payment')}>
-              租约收款
-            </Button>
-          )}
-        </Space>
-      }
-    >
-      <Descriptions
-        bordered
-        size="small"
-        column={{ xs: 1, sm: 2, md: 3 }}
-        style={{ marginBottom: 24 }}
-      >
-        <Descriptions.Item label="房间">
-          {lease.room?.apartment?.name ?? ''}-{lease.room?.roomNo ?? ''}
-        </Descriptions.Item>
-        <Descriptions.Item label="租客">
-          {lease.tenant?.name}（{lease.tenant?.phone}）
-        </Descriptions.Item>
-        <Descriptions.Item label="起止日期">
-          {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
-        </Descriptions.Item>
-        <Descriptions.Item label="账期">
-          {enumLabel(RENT_CYCLE, lease.rentCycle)}
-        </Descriptions.Item>
-        <Descriptions.Item label="每期租金">
-          {formatAmount(lease.rentAmount)}
-        </Descriptions.Item>
-        <Descriptions.Item label="水费单价">
-          {formatAmount(lease.waterUnitPrice)} 元/吨
-        </Descriptions.Item>
-        <Descriptions.Item label="电费单价">
-          {formatAmount(lease.powerUnitPrice)} 元/度
-        </Descriptions.Item>
-        <Descriptions.Item label="房租押金">
-          {formatAmount(lease.depositAmount)}
-        </Descriptions.Item>
-        <Descriptions.Item label="钥匙押金">
-          {formatAmount(lease.keyDepositAmount)}
-        </Descriptions.Item>
-        {lease.terminatedAt && (
-          <Descriptions.Item label="退租时间">
-            {formatDate(lease.terminatedAt)}
-          </Descriptions.Item>
-        )}
-      </Descriptions>
+            )}
+            {canPayOrSettle && (
+              <Button onClick={() => setActiveModal('settle')}>押金清算</Button>
+            )}
+            {canPayOrSettle && (
+              <Button type="primary" onClick={() => setActiveModal('payment')}>
+                租约收款
+              </Button>
+            )}
+          </Space>
+        }
+        onBack={() => void navigate('/leases')}
+      />
 
       <Tabs
         items={[
+          {
+            key: 'overview',
+            label: '概览',
+            children: (
+              <Descriptions
+                bordered
+                size="small"
+                column={{ xs: 1, sm: 2, md: 3 }}
+              >
+                <Descriptions.Item label="房间">
+                  {lease.room?.apartment?.name ?? ''}-{lease.room?.roomNo ?? ''}
+                </Descriptions.Item>
+                <Descriptions.Item label="租客">
+                  {lease.tenant?.name}（{lease.tenant?.phone}）
+                </Descriptions.Item>
+                <Descriptions.Item label="起止日期">
+                  {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="账期">
+                  {enumLabel(RENT_CYCLE, lease.rentCycle)}
+                </Descriptions.Item>
+                <Descriptions.Item label="每期租金">
+                  {formatAmount(lease.rentAmount)}
+                </Descriptions.Item>
+                <Descriptions.Item label="水费单价">
+                  {formatAmount(lease.waterUnitPrice)} 元/吨
+                </Descriptions.Item>
+                <Descriptions.Item label="电费单价">
+                  {formatAmount(lease.powerUnitPrice)} 元/度
+                </Descriptions.Item>
+                <Descriptions.Item label="房租押金">
+                  {formatAmount(lease.depositAmount)}
+                </Descriptions.Item>
+                <Descriptions.Item label="钥匙押金">
+                  {formatAmount(lease.keyDepositAmount)}
+                </Descriptions.Item>
+                {lease.terminatedAt && (
+                  <Descriptions.Item label="退租时间">
+                    {formatDate(lease.terminatedAt)}
+                  </Descriptions.Item>
+                )}
+              </Descriptions>
+            ),
+          },
           {
             key: 'fees',
             label: '附加费',
@@ -521,7 +523,9 @@ export default function LeaseDetailPage() {
                   {
                     title: '状态',
                     dataIndex: 'status',
-                    render: (v: string) => enumTag(DEPOSIT_STATUS, v),
+                    render: (v: string) => (
+                      <EnumStatusTag map={DEPOSIT_STATUS} value={v} />
+                    ),
                   },
                 ]}
               />
@@ -581,7 +585,9 @@ export default function LeaseDetailPage() {
                   {
                     title: '状态',
                     dataIndex: 'status',
-                    render: (v: string) => enumTag(BILL_STATUS, v),
+                    render: (v: string) => (
+                      <EnumStatusTag map={BILL_STATUS} value={v} />
+                    ),
                   },
                 ]}
               />
@@ -813,6 +819,6 @@ export default function LeaseDetailPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </div>
   );
 }

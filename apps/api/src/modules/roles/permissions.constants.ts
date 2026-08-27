@@ -19,10 +19,6 @@ export const PERMISSIONS = {
   LEDGER_VIEW: 'ledger:view',
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
-  PROVIDER_VIEW: 'provider:view',
-  PROVIDER_MANAGE: 'provider:manage',
-  AGENT_VIEW: 'agent:view',
-  AGENT_MANAGE: 'agent:manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];

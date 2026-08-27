@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   App,
   Button,
-  Card,
   Form,
   Input,
   Modal,
@@ -22,6 +21,7 @@ import type {
   CreateTenantDto,
   UpdateTenantDto,
 } from '@rental-hub/api-client';
+import { PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 
 type TenantFormValues = {
@@ -150,29 +150,33 @@ export default function TenantListPage() {
   ];
 
   return (
-    <Card
-      title="租客管理"
-      extra={
-        <Space>
-          <Input.Search
-            placeholder="按姓名/手机号搜索"
-            allowClear
-            style={{ width: 240 }}
-            onSearch={(value) => setKeyword(value.trim())}
-          />
-          <Button type="primary" onClick={openCreate}>
-            新建租客
-          </Button>
-        </Space>
-      }
-    >
-      <Table<Tenant>
-        rowKey="id"
-        loading={isLoading}
-        columns={columns}
-        dataSource={tenants}
-        pagination={{ pageSize: 20 }}
+    <>
+      <PageHeader
+        title="租客管理"
+        sub="维护租客档案，签约时可直接从已有档案中选择，无需重复录入。"
+        actions={
+          <>
+            <Input.Search
+              placeholder="按姓名/手机号搜索"
+              allowClear
+              style={{ width: 240 }}
+              onSearch={(value) => setKeyword(value.trim())}
+            />
+            <Button type="primary" onClick={openCreate}>
+              ＋ 新建租客
+            </Button>
+          </>
+        }
       />
+      <PageCard>
+        <Table<Tenant>
+          rowKey="id"
+          loading={isLoading}
+          columns={columns}
+          dataSource={tenants}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+        />
+      </PageCard>
 
       <Modal
         title={editing ? '编辑租客' : '新建租客'}
@@ -210,6 +214,6 @@ export default function TenantListPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }

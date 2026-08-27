@@ -64,7 +64,7 @@ pnpm --filter @rental-hub/api-client codegen
 ## 接口约定
 
 - 全局前缀 `/api`（仅业务接口）；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
-- 认证：`Authorization: Bearer <jwt>`；业务接口还需 `x-organization-id: <组织ID>` 头
+- 认证：`Authorization: Bearer <jwt>`
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
 - API 文档：Swagger UI `/api-docs`，OpenAPI JSON `/api-docs-json`
 
@@ -75,6 +75,6 @@ pnpm --filter @rental-hub/api-client codegen
 1. `pnpm --filter @rental-hub/api generate:openapi` 输出 `apps/api/openapi.json`
 2. `pnpm --filter @rental-hub/api-client codegen` 生成 `packages/api-client/src/generated`（该目录已 gitignore）
 
-生成产物通过 `packages/api-client/src/custom-instance.ts` 注入 `Authorization` / `x-organization-id` 头，并解包 `{ data: ... }` 响应信封。新增/修改后端接口后，重新执行 `pnpm codegen` 即可同步前端契约。
+生成产物通过 `packages/api-client/src/custom-instance.ts` 注入 `Authorization` 头，并解包 `{ data: ... }` 响应信封。新增/修改后端接口后，重新执行 `pnpm codegen` 即可同步前端契约。
 
 > **CI 契约检查**：`.github/workflows/contract-check.yml` 会在 PR / push 时重新生成 OpenAPI 与 api-client，若 `apps/api/openapi.json` 或 `packages/api-client/src/index.ts` 出现差异，则判定契约未同步并阻塞合并。

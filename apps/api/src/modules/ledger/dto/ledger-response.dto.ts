@@ -36,6 +36,12 @@ export class ApartmentPeriodResultDto {
   /** 押金净头寸 = 收租客押金净额 − 付房东押金净额 */
   depositNetPosition: number;
 
+  /** 房间总数 */
+  totalRoomCount: number;
+
+  /** 已租房间数（生效租约数） */
+  occupiedRoomCount: number;
+
   /** 生效中租约数 */
   effectiveLeaseCount: number;
 }
@@ -65,6 +71,12 @@ export class LedgerOverviewResponseDto {
 
   /** 押金净头寸合计 */
   depositNetPosition: number;
+
+  /** 房间总数合计 */
+  totalRoomCount: number;
+
+  /** 已租房间数合计 */
+  occupiedRoomCount: number;
 
   /** 逐公寓对账明细 */
   rows: ApartmentPeriodResultDto[];

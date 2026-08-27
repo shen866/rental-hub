@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import {
   App,
   Button,
-  Card,
   DatePicker,
   Form,
   Input,
@@ -23,9 +22,10 @@ import {
   type MasterLease,
   type RecordMasterMeterReadingResultDto,
 } from '@rental-hub/api-client';
-import { LEASE_STATUS, enumTag } from '../../constants/enums';
+import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { EnumStatusTag, PageCard, PageHeader } from '../../components';
 
 interface RecordFormValues {
   readingDate: Dayjs;
@@ -185,7 +185,9 @@ export default function MasterMeterReadingPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => enumTag(LEASE_STATUS, value),
+      render: (value: string) => (
+        <EnumStatusTag map={LEASE_STATUS} value={value} />
+      ),
     },
     {
       title: '最近抄表日',
@@ -251,58 +253,64 @@ export default function MasterMeterReadingPage() {
     : undefined;
 
   return (
-    <Card title="总表抄表">
-      <Tabs
-        items={[
-          {
-            key: 'pending',
-            label: '待抄表',
-            children: (
-              <Table<MasterLease>
-                rowKey="id"
-                loading={masterLeasesQuery.isLoading}
-                columns={pendingColumns}
-                dataSource={activeMasterLeases}
-                pagination={{ pageSize: 20 }}
-              />
-            ),
-          },
-          {
-            key: 'history',
-            label: '历史读数',
-            children: (
-              <>
-                <Space wrap style={{ marginBottom: 16 }}>
-                  <Select
-                    allowClear
-                    showSearch
-                    optionFilterProp="label"
-                    placeholder="拿房合同"
-                    style={{ width: 260 }}
-                    options={masterLeases.map((ml) => ({
-                      label: masterLeaseLabel(ml),
-                      value: ml.id,
-                    }))}
-                    value={historyLeaseId}
-                    onChange={(value) => setHistoryLeaseId(value)}
-                  />
-                  <DatePicker.RangePicker
-                    value={range}
-                    onChange={(value) => setRange(value)}
-                  />
-                </Space>
-                <Table<HistoryRow>
-                  rowKey="key"
-                  loading={readingsQuery.isLoading}
-                  columns={historyColumns}
-                  dataSource={historyRows}
+    <>
+      <PageHeader
+        title="总表抄表"
+        sub="记录各拿房合同的水/电总表读数，用于生成房东水电应付账单。"
+      />
+      <PageCard>
+        <Tabs
+          items={[
+            {
+              key: 'pending',
+              label: '待抄表',
+              children: (
+                <Table<MasterLease>
+                  rowKey="id"
+                  loading={masterLeasesQuery.isLoading}
+                  columns={pendingColumns}
+                  dataSource={activeMasterLeases}
                   pagination={{ pageSize: 20 }}
                 />
-              </>
-            ),
-          },
-        ]}
-      />
+              ),
+            },
+            {
+              key: 'history',
+              label: '历史读数',
+              children: (
+                <>
+                  <Space wrap style={{ marginBottom: 16 }}>
+                    <Select
+                      allowClear
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="拿房合同"
+                      style={{ width: 260 }}
+                      options={masterLeases.map((ml) => ({
+                        label: masterLeaseLabel(ml),
+                        value: ml.id,
+                      }))}
+                      value={historyLeaseId}
+                      onChange={(value) => setHistoryLeaseId(value)}
+                    />
+                    <DatePicker.RangePicker
+                      value={range}
+                      onChange={(value) => setRange(value)}
+                    />
+                  </Space>
+                  <Table<HistoryRow>
+                    rowKey="key"
+                    loading={readingsQuery.isLoading}
+                    columns={historyColumns}
+                    dataSource={historyRows}
+                    pagination={{ pageSize: 20 }}
+                  />
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageCard>
 
       <Modal
         title={`录入总表读数${recording ? `（${masterLeaseLabel(recording)}）` : ''}`}
@@ -383,6 +391,6 @@ export default function MasterMeterReadingPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }

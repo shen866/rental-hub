@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Card, DatePicker, Select, Space, Table, Typography } from 'antd';
+import { DatePicker, Select, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
@@ -7,8 +7,14 @@ import {
   type Disbursement,
   type DisbursementsControllerListMethod,
 } from '@rental-hub/api-client';
-import { PAYMENT_METHOD, enumOptions, enumTag } from '../../constants/enums';
-import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
+import { PAYMENT_METHOD, enumOptions } from '../../constants/enums';
+import { formatDate, formatDateTime } from '../../lib/format';
+import {
+  EnumStatusTag,
+  MoneyText,
+  PageCard,
+  PageHeader,
+} from '../../components';
 
 export default function DisbursementListPage() {
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
@@ -57,13 +63,15 @@ export default function DisbursementListPage() {
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} tone="red" />,
     },
     {
       title: '付款方式',
       dataIndex: 'method',
       key: 'method',
-      render: (value: string) => enumTag(PAYMENT_METHOD, value),
+      render: (value: string) => (
+        <EnumStatusTag map={PAYMENT_METHOD} value={value} />
+      ),
     },
     {
       title: '备注',
@@ -79,45 +87,50 @@ export default function DisbursementListPage() {
   ];
 
   return (
-    <Card title="付款记录">
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Select
-          allowClear
-          placeholder="按付款方式筛选"
-          style={{ width: 160 }}
-          options={enumOptions(PAYMENT_METHOD)}
-          value={method}
-          onChange={(value) => setMethod(value)}
-        />
-        <DatePicker.RangePicker
-          value={range}
-          onChange={(value) => setRange(value)}
-          placeholder={['付款开始日', '付款结束日']}
-        />
-      </Space>
-
-      <Table<Disbursement>
-        rowKey="id"
-        loading={isLoading}
-        dataSource={disbursements}
-        columns={columns}
-        pagination={{ pageSize: 20 }}
-        summary={() => (
-          <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={3}>
-              <Typography.Text strong>
-                合计（{disbursements.length} 笔）
-              </Typography.Text>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={3} align="right">
-              <Typography.Text strong>
-                {formatAmount(totalAmount)}
-              </Typography.Text>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={4} colSpan={3} />
-          </Table.Summary.Row>
-        )}
+    <>
+      <PageHeader
+        title="付款记录"
+        sub="全部付款流水，可按付款方式与时间段筛选，与应付账单一一对应。"
+        actions={
+          <>
+            <Select
+              allowClear
+              placeholder="按付款方式筛选"
+              style={{ width: 160 }}
+              options={enumOptions(PAYMENT_METHOD)}
+              value={method}
+              onChange={(value) => setMethod(value)}
+            />
+            <DatePicker.RangePicker
+              value={range}
+              onChange={(value) => setRange(value)}
+              placeholder={['付款开始日', '付款结束日']}
+            />
+          </>
+        }
       />
-    </Card>
+      <PageCard>
+        <Table<Disbursement>
+          rowKey="id"
+          loading={isLoading}
+          dataSource={disbursements}
+          columns={columns}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          summary={() => (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={3}>
+                <Typography.Text strong>
+                  合计（{disbursements.length} 笔）
+                </Typography.Text>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={3} align="right">
+                <MoneyText value={totalAmount} tone="red" />
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={4} colSpan={3} />
+            </Table.Summary.Row>
+          )}
+        />
+      </PageCard>
+    </>
   );
 }

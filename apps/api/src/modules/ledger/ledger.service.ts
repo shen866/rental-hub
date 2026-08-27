@@ -167,6 +167,8 @@ export class LedgerService {
       tenantDepositNet,
       landlordDepositNet,
       depositNetPosition: subMoney(tenantDepositNet, landlordDepositNet),
+      totalRoomCount: rooms.length,
+      occupiedRoomCount: effectiveLeases.length,
       effectiveLeaseCount: effectiveLeases.length,
     };
   }
@@ -191,6 +193,11 @@ export class LedgerService {
       vacancyCost: addMoney(...rows.map((row) => row.vacancyCost)),
       depositNetPosition: addMoney(
         ...rows.map((row) => row.depositNetPosition),
+      ),
+      totalRoomCount: rows.reduce((sum, row) => sum + row.totalRoomCount, 0),
+      occupiedRoomCount: rows.reduce(
+        (sum, row) => sum + row.occupiedRoomCount,
+        0,
       ),
       rows,
     };

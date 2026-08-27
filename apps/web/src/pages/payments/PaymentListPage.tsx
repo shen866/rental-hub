@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Card, DatePicker, Select, Space, Table, Typography } from 'antd';
+import { DatePicker, Select, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
@@ -7,8 +7,14 @@ import {
   type Payment,
   type PaymentsControllerListMethod,
 } from '@rental-hub/api-client';
-import { PAYMENT_METHOD, enumOptions, enumTag } from '../../constants/enums';
-import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
+import { PAYMENT_METHOD, enumOptions } from '../../constants/enums';
+import { formatDate, formatDateTime } from '../../lib/format';
+import {
+  EnumStatusTag,
+  MoneyText,
+  PageCard,
+  PageHeader,
+} from '../../components';
 
 export default function PaymentListPage() {
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
@@ -58,20 +64,23 @@ export default function PaymentListPage() {
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} tone="green" />,
     },
     {
       title: '抹零',
       dataIndex: 'waiverAmount',
       key: 'waiverAmount',
       align: 'right',
-      render: (value: number) => (value > 0 ? formatAmount(value) : '-'),
+      render: (value: number) =>
+        value > 0 ? <MoneyText value={value} /> : '-',
     },
     {
       title: '收款方式',
       dataIndex: 'method',
       key: 'method',
-      render: (value: string) => enumTag(PAYMENT_METHOD, value),
+      render: (value: string) => (
+        <EnumStatusTag map={PAYMENT_METHOD} value={value} />
+      ),
     },
     {
       title: '备注',
@@ -87,50 +96,53 @@ export default function PaymentListPage() {
   ];
 
   return (
-    <Card title="收款记录">
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Select
-          allowClear
-          placeholder="按收款方式筛选"
-          style={{ width: 160 }}
-          options={enumOptions(PAYMENT_METHOD)}
-          value={method}
-          onChange={(value) => setMethod(value)}
-        />
-        <DatePicker.RangePicker
-          value={range}
-          onChange={(value) => setRange(value)}
-          placeholder={['收款开始日', '收款结束日']}
-        />
-      </Space>
-
-      <Table<Payment>
-        rowKey="id"
-        loading={isLoading}
-        dataSource={payments}
-        columns={columns}
-        pagination={{ pageSize: 20 }}
-        summary={() => (
-          <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={3}>
-              <Typography.Text strong>
-                合计（{payments.length} 笔）
-              </Typography.Text>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={3} align="right">
-              <Typography.Text strong>
-                {formatAmount(totalAmount)}
-              </Typography.Text>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={4} align="right">
-              <Typography.Text strong>
-                {totalWaiver > 0 ? formatAmount(totalWaiver) : '-'}
-              </Typography.Text>
-            </Table.Summary.Cell>
-            <Table.Summary.Cell index={5} colSpan={3} />
-          </Table.Summary.Row>
-        )}
+    <>
+      <PageHeader
+        title="收款记录"
+        sub="全部收款流水，可按收款方式与时间段筛选，支持按账期核对金额。"
+        actions={
+          <>
+            <Select
+              allowClear
+              placeholder="按收款方式筛选"
+              style={{ width: 160 }}
+              options={enumOptions(PAYMENT_METHOD)}
+              value={method}
+              onChange={(value) => setMethod(value)}
+            />
+            <DatePicker.RangePicker
+              value={range}
+              onChange={(value) => setRange(value)}
+              placeholder={['收款开始日', '收款结束日']}
+            />
+          </>
+        }
       />
-    </Card>
+      <PageCard>
+        <Table<Payment>
+          rowKey="id"
+          loading={isLoading}
+          dataSource={payments}
+          columns={columns}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          summary={() => (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0} colSpan={3}>
+                <Typography.Text strong>
+                  合计（{payments.length} 笔）
+                </Typography.Text>
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={3} align="right">
+                <MoneyText value={totalAmount} tone="green" />
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={4} align="right">
+                {totalWaiver > 0 ? <MoneyText value={totalWaiver} /> : '-'}
+              </Table.Summary.Cell>
+              <Table.Summary.Cell index={5} colSpan={3} />
+            </Table.Summary.Row>
+          )}
+        />
+      </PageCard>
+    </>
   );
 }
