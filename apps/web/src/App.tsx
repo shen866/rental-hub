@@ -1,10 +1,16 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryCache,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { App as AntdApp, ConfigProvider } from 'antd';
+import { useEffect } from 'react';
 import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
+import { notifyError, setMessageInstance } from './lib/http';
 import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
 import DashboardPage from './pages/DashboardPage';
@@ -32,6 +38,7 @@ import AgentListPage from './pages/agent/AgentListPage';
 dayjs.locale('zh-cn');
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: notifyError }),
   defaultOptions: {
     queries: {
       retry: 1,
@@ -40,11 +47,21 @@ const queryClient = new QueryClient({
   },
 });
 
+/** 在 AntdApp 上下文内捕获 message 实例，注入 http 模块供 QueryClient 全局错误处理使用。 */
+function GlobalMessageBridge() {
+  const { message } = AntdApp.useApp();
+  useEffect(() => {
+    setMessageInstance(message);
+  }, [message]);
+  return null;
+}
+
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ConfigProvider locale={zhCN}>
         <AntdApp>
+          <GlobalMessageBridge />
           <BrowserRouter>
             <AuthProvider>
               <Routes>
