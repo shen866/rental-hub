@@ -476,6 +476,9 @@ export default function MasterLeaseDetailPage() {
           <Descriptions.Item label="免租天数">
             {lease.freeRentDays ?? 0} 天
           </Descriptions.Item>
+          <Descriptions.Item label="起收租日期（计费起点）">
+            {formatDate(lease.rentStartDate)}
+          </Descriptions.Item>
           <Descriptions.Item label="递增档位">
             {formatEscalations(lease.escalations)}
           </Descriptions.Item>

@@ -29,6 +29,7 @@ describe('UsersService', () => {
     description: null,
     permissions: ['*'],
     system: true,
+    isTemplate: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -90,7 +91,7 @@ describe('UsersService', () => {
 
   describe('findByPhone', () => {
     it('按手机号查找用户（含 role 关系）', async () => {
-      repository.findOne.mockResolvedValue({ id: 'u1' });
+      repository.findOne.mockResolvedValue({ id: 'u1' } as unknown as User);
       const user = await service.findByPhone('19900000000');
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { phone: '19900000000' },
@@ -107,7 +108,10 @@ describe('UsersService', () => {
 
   describe('findById', () => {
     it('按 ID 查找用户（含 role 关系）', async () => {
-      repository.findOne.mockResolvedValue({ id: 'u1', role: ownerRole });
+      repository.findOne.mockResolvedValue({
+        id: 'u1',
+        role: ownerRole,
+      } as unknown as User);
       const user = await service.findById('u1');
       expect(repository.findOne).toHaveBeenCalledWith({
         where: { id: 'u1' },

@@ -1,8 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
+import { Role } from '../src/modules/roles/entities/role.entity';
+import { User } from '../src/modules/users/entities/user.entity';
 
 /** 已应用全局配置（前缀/管道/过滤器/拦截器）的测试应用 */
 export async function createTestApp(): Promise<INestApplication> {
@@ -25,13 +28,13 @@ export interface TestAccount {
   userId: string;
   phone: string;
   orgId: string;
-  /** 业务接口所需的两个请求头 */
+  /** 业务接口所需的请求头 */
   headers: Record<string, string>;
 }
 
 /**
- * 注册一个全新的随机手机号用户并创建一个组织（创建者为 owner），
- * 返回令牌与组织上下文。每个 spec 用独立账号隔离数据。
+ * 注册一个全新的随机手机号用户并授予 owner 角色（独立部署模式，
+ * 保留原函数签名兼容既有 spec；非首位注册用户默认无角色，需手动提升）。
  */
 export async function createUserAndOrg(
   app: INestApplication,
@@ -48,21 +51,22 @@ export async function createUserAndOrg(
   const token: string = registerRes.body.data.accessToken;
   const userId: string = registerRes.body.data.user.id;
 
-  const orgRes = await http
-    .post('/api/organizations')
-    .set('Authorization', `Bearer ${token}`)
-    .send({ name: `${orgName}-${phone}` })
-    .expect(201);
-  const orgId: string = orgRes.body.data.id;
+  // 直接落库提升为 owner，保证业务接口权限可用
+  const dataSource = app.get(DataSource);
+  const ownerRole = await dataSource
+    .getRepository(Role)
+    .findOneByOrFail({ code: 'owner' });
+  await dataSource
+    .getRepository(User)
+    .update(userId, { roleId: ownerRole.id });
 
   return {
     token,
     userId,
     phone,
-    orgId,
+    orgId: '',
     headers: {
       Authorization: `Bearer ${token}`,
-      'x-organization-id': orgId,
     },
   };
 }

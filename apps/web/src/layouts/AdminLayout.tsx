@@ -4,6 +4,7 @@ import {
   RobotOutlined,
   ContactsOutlined,
   DashboardOutlined,
+  ExportOutlined,
   FileTextOutlined,
   HomeOutlined,
   MoneyCollectOutlined,
@@ -57,6 +58,11 @@ const MENU_ITEMS = [
         key: '/leases',
         icon: <ProfileOutlined />,
         label: <Link to="/leases">租约</Link>,
+      },
+      {
+        key: '/checkouts',
+        icon: <ExportOutlined />,
+        label: <Link to="/checkouts">退房验收</Link>,
       },
       {
         key: '/landlords',

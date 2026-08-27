@@ -85,6 +85,13 @@ export class ExpenseEngineService {
     return (manager ?? this.dataSource).getRepository(MeterReading);
   }
 
+  /** 起收租日期（T1 决策：首个应付账期判定依据；缺省回退 startDate 兼容旧数据） */
+  resolveRentStart(masterLease: MasterLease): Date {
+    return masterLease.rentStartDate
+      ? startOfDay(masterLease.rentStartDate).toDate()
+      : startOfDay(masterLease.startDate).toDate();
+  }
+
   /** 计算某出账日的预付周期（当期租金）与后付周期（上期总表水电） */
   calculateBillingPeriods(masterLease: MasterLease, billingDate: Date) {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
@@ -112,7 +119,7 @@ export class ExpenseEngineService {
     };
   }
 
-  /** 合同开始日至 min(today, 结束日) 之间的全部出账日 */
+  /** 起收租日期至 min(today, 结束日) 之间的全部出账日（rentStartDate 之前不产生应付） */
   getBillingDatesThrough(
     masterLease: MasterLease,
     today: Date = new Date(),
@@ -125,7 +132,7 @@ export class ExpenseEngineService {
       ? startOfDay(today)
       : startOfDay(masterLease.endDate);
     const dates: Date[] = [];
-    let cursor = startOfDay(masterLease.startDate);
+    let cursor = startOfDay(this.resolveRentStart(masterLease));
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
       cursor = cursor.add(months, 'month');
@@ -153,35 +160,16 @@ export class ExpenseEngineService {
   }
 
   /**
-   * 某出账日的租金条目金额（§5.5）：
-   * 免租只作用首期按天折算，超额天数结转下期继续扣减；递增按档位阶梯（见 nominalRent）。
+   * 某出账日的租金条目金额（§5.5 / T1 决策）：
+   * 免租不参与计费（freeRentDays 仅展示/追溯），首个应付账期由 rentStartDate 决定；
+   * 递增按档位阶梯（见 nominalRent）。
    */
   calculateRentAmount(masterLease: MasterLease, billingDate: Date): number {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
     const start = startOfDay(masterLease.startDate);
     const periodIndex =
       Math.floor(startOfDay(billingDate).diff(start, 'month') / months) + 1;
-    const nominal = this.nominalRent(masterLease, periodIndex);
-
-    let freeRemaining = masterLease.freeRentDays;
-    for (let index = 1; index <= periodIndex; index++) {
-      const periodStart = start.add((index - 1) * months, 'month');
-      const periods = this.calculateBillingPeriods(
-        masterLease,
-        periodStart.toDate(),
-      );
-      const days =
-        startOfDay(periods.prepaid.end).diff(
-          startOfDay(periods.prepaid.start),
-          'day',
-        ) + 1;
-      const freeUsed = Math.min(days, Math.max(0, freeRemaining));
-      if (index === periodIndex) {
-        return roundMoney((nominal * (days - freeUsed)) / days);
-      }
-      freeRemaining -= freeUsed;
-    }
-    return nominal;
+    return this.nominalRent(masterLease, periodIndex);
   }
 
   /** 查找表计在指定日期或之前最近的一条读数（向后对齐） */

@@ -1,12 +1,24 @@
+import { resolve } from 'node:path';
 import { Client } from 'pg';
-
-const TEST_URL =
-  process.env.TEST_DATABASE_URL ??
-  'postgres://postgres:postgres@localhost:5432/t_harness_test';
 
 /** jest globalSetup：确保 e2e 独立测试库存在（表结构由 TypeORM synchronize 自动创建） */
 export default async function globalSetup(): Promise<void> {
-  const url = new URL(TEST_URL);
+  // 环境变量统一在 monorepo 根目录的 .env.local；globalSetup 运行期早于 setupFiles，
+  // 需在此显式加载根目录 .env.local，使 TEST_DATABASE_URL 可见。
+  const rootEnvLocal = resolve(__dirname, '../../../.env.local');
+  try {
+    process.loadEnvFile(rootEnvLocal);
+  } catch {
+    // .env.local 不存在或不可读时忽略，依赖系统环境变量
+  }
+
+  const testDbUrl = process.env.TEST_DATABASE_URL;
+  if (!testDbUrl) {
+    throw new Error(
+      '环境变量 TEST_DATABASE_URL 未配置。请在项目根目录 .env.local 中设置 PostgreSQL 测试库连接串（参考 .env.example），或通过系统环境变量提供。',
+    );
+  }
+  const url = new URL(testDbUrl);
   const testDb = url.pathname.replace(/^\//, '');
   // 连接同实例的 postgres 默认库来创建测试库
   url.pathname = '/postgres';

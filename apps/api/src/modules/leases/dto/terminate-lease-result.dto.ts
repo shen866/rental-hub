@@ -13,4 +13,7 @@ export class TerminateLeaseResultDto extends SettleDepositResultDto {
 
   /** 尾期账单 id */
   tailBillId: string;
+
+  /** 是否提前退租（terminateDate 早于租约 endDate；供前端「押金不退」提示用） */
+  isEarly: boolean;
 }

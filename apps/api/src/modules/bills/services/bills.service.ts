@@ -3,13 +3,32 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
-import { subMoney } from '../../../common/utils/money.util';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
+
+dayjs.extend(utc);
+
+/** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
+const OPEN_BILL_STATUSES = [BillStatus.UNPAID, BillStatus.PENDING];
+
+export const isBillOverdue = (
+  bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'>,
+  today: Date = new Date(),
+): boolean =>
+  OPEN_BILL_STATUSES.includes(bill.status) &&
+  dayjs.utc(bill.dueDate).startOf('day').isBefore(dayjs.utc(today).startOf('day')) &&
+  subMoney(bill.totalAmount, bill.paidAmount) > 0;
+
+/** 账单逾期未收金额 */
+export const billOverdueAmount = (bill: Bill): number =>
+  Math.max(0, subMoney(bill.totalAmount, bill.paidAmount));
 
 /** 账单查询与管理：列表、详情、作废、删除 */
 @Injectable()
@@ -23,23 +42,103 @@ export class BillsService {
     return this.dataSource.getRepository(Bill);
   }
 
-  /** 账单列表（可按状态过滤，含租约房间、条目、收款） */
-  list(status?: BillStatus) {
-    return this.bills().find({
+  /** 账单列表（可按状态过滤、仅看逾期；含租约房间/租客、条目、收款，附派生 isOverdue） */
+  async list(status?: BillStatus, overdue?: boolean) {
+    const bills = await this.bills().find({
       where: { ...(status ? { status } : {}) },
-      relations: { lease: { room: true }, items: true, payments: true },
+      relations: { lease: { room: true, tenant: true }, items: true, payments: true },
       order: { dueDate: 'ASC' },
     });
+    return bills
+      .filter((bill) => (overdue === undefined ? true : isBillOverdue(bill) === overdue))
+      .map((bill) => ({ ...bill, isOverdue: isBillOverdue(bill) }));
   }
 
-  /** 账单详情 */
+  /** 账单详情（附派生 isOverdue） */
   async getById(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
-      relations: { lease: { room: true }, items: true, payments: true },
+      relations: { lease: { room: true, tenant: true }, items: true, payments: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    return bill;
+    return { ...bill, isOverdue: isBillOverdue(bill) };
+  }
+
+  /**
+   * 逾期汇总（F-13 / B-4）：逾期单数 + 逾期金额合计，
+   * 支持按租客、按公寓维度分组（均返回，前端按需取用）。
+   */
+  async overdueSummary(): Promise<{
+    totalCount: number;
+    totalAmount: number;
+    byTenant: Array<{
+      tenantId: string;
+      tenantName: string | null;
+      count: number;
+      amount: number;
+    }>;
+    byApartment: Array<{
+      apartmentId: string;
+      apartmentName: string | null;
+      count: number;
+      amount: number;
+    }>;
+  }> {
+    const bills = await this.bills().find({
+      relations: { lease: { room: { apartment: true }, tenant: true } },
+    });
+    const overdueBills = bills.filter((bill) => isBillOverdue(bill));
+
+    const tenantMap = new Map<
+      string,
+      { tenantName: string | null; count: number; amount: number }
+    >();
+    const apartmentMap = new Map<
+      string,
+      { apartmentName: string | null; count: number; amount: number }
+    >();
+    let totalCount = 0;
+    let totalAmount = 0;
+    for (const bill of overdueBills) {
+      const amount = billOverdueAmount(bill);
+      totalCount += 1;
+      totalAmount = addMoney(totalAmount, amount);
+
+      const tenant = bill.lease?.tenant;
+      const tenantKey = bill.lease?.tenantId ?? 'unknown';
+      const tenantEntry = tenantMap.get(tenantKey) ?? {
+        tenantName: tenant?.name ?? null,
+        count: 0,
+        amount: 0,
+      };
+      tenantEntry.count += 1;
+      tenantEntry.amount = addMoney(tenantEntry.amount, amount);
+      tenantMap.set(tenantKey, tenantEntry);
+
+      const apartment = bill.lease?.room?.apartment;
+      const apartmentKey = bill.lease?.room?.apartmentId ?? 'unknown';
+      const apartmentEntry = apartmentMap.get(apartmentKey) ?? {
+        apartmentName: apartment?.name ?? null,
+        count: 0,
+        amount: 0,
+      };
+      apartmentEntry.count += 1;
+      apartmentEntry.amount = addMoney(apartmentEntry.amount, amount);
+      apartmentMap.set(apartmentKey, apartmentEntry);
+    }
+
+    return {
+      totalCount,
+      totalAmount,
+      byTenant: [...tenantMap.entries()].map(([tenantId, entry]) => ({
+        tenantId,
+        ...entry,
+      })),
+      byApartment: [...apartmentMap.entries()].map(([apartmentId, entry]) => ({
+        apartmentId,
+        ...entry,
+      })),
+    };
   }
 
   /** 作废账单：条目清零、状态置 VOID，联动删除未支付的押金记录 */

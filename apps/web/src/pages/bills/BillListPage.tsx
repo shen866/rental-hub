@@ -12,6 +12,7 @@ import {
   Select,
   Space,
   Table,
+  Tag,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -88,15 +89,23 @@ interface GenerateFormValues {
   today?: Dayjs;
 }
 
+/** 列表项：账单 + 后端派生的逾期标记（OpenAPI 未覆盖该附加字段） */
+type BillWithOverdue = Bill & { isOverdue?: boolean };
+
 export default function BillListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
   const [status, setStatus] = useState<BillsControllerListStatus>();
-  const { data, isLoading, refetch } = useBillsControllerList(
-    status ? { status } : undefined,
+  const [overdueOnly, setOverdueOnly] = useState(false);
+  const { data, isLoading, refetch } = useBillsControllerList({
+    ...(status ? { status } : {}),
+    ...(overdueOnly ? { overdue: true } : {}),
+  });
+  const bills = useMemo(
+    () => (data?.data ?? []) as unknown as BillWithOverdue[],
+    [data],
   );
-  const bills = useMemo(() => data?.data ?? [], [data]);
 
   const [generateOpen, setGenerateOpen] = useState(false);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
@@ -193,7 +202,7 @@ export default function BillListPage() {
     },
   });
 
-  const columns: ColumnsType<Bill> = [
+  const columns: ColumnsType<BillWithOverdue> = [
     {
       title: '出账日 / 截止日',
       key: 'period',
@@ -253,7 +262,12 @@ export default function BillListPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => enumTag(BILL_STATUS, value),
+      render: (_, record) => (
+        <Space size={4}>
+          {enumTag(BILL_STATUS, record.status)}
+          {record.isOverdue && <Tag color="red">逾期</Tag>}
+        </Space>
+      ),
     },
     {
       title: '操作',
@@ -398,13 +412,21 @@ export default function BillListPage() {
             value={status}
             onChange={(value) => setStatus(value)}
           />
+          <Select
+            allowClear
+            placeholder="逾期筛选"
+            style={{ width: 120 }}
+            value={overdueOnly ? true : undefined}
+            onChange={(value) => setOverdueOnly(value === true)}
+            options={[{ label: '仅看逾期', value: true }]}
+          />
           <Button type="primary" onClick={() => setGenerateOpen(true)}>
             生成账单
           </Button>
         </Space>
       }
     >
-      <Table<Bill>
+      <Table<BillWithOverdue>
         rowKey="id"
         loading={isLoading}
         dataSource={bills}

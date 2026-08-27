@@ -16,6 +16,7 @@ import {
 } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
+import type { Dayjs } from 'dayjs';
 import {
   useApartmentsControllerCreate,
   useApartmentsControllerList,
@@ -57,6 +58,10 @@ interface SignFormValues {
   waterUnitPrice?: number;
   powerUnitPrice?: number;
   freeRentDays?: number;
+  /** 免租月数（换算辅助：自动推算起收租日期） */
+  freeRentMonths?: number;
+  /** 起收租日期（计费口径：其前不产生应付） */
+  rentStartDate?: { format: (pattern: string) => string };
   escalations?: EscalationStepDto[];
   status: SignMasterLeaseDtoStatus;
 }
@@ -226,6 +231,9 @@ export default function MasterLeaseListPage() {
             }
           : {}),
         freeRentDays: values.freeRentDays,
+        ...(values.rentStartDate
+          ? { rentStartDate: values.rentStartDate.format('YYYY-MM-DD') }
+          : {}),
         escalations: values.escalations,
         status: values.status,
       },
@@ -425,9 +433,44 @@ export default function MasterLeaseListPage() {
               )
             }
           </Form.Item>
-          <Form.Item name="freeRentDays" label="免租天数（可选）">
+          <Form.Item name="freeRentDays" label="免租天数（仅记录展示，不参与计费）">
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
+          <Space.Compact block>
+            <Form.Item
+              name="freeRentMonths"
+              label="免租月数（换算辅助）"
+              style={{ width: '50%' }}
+              extra="按 开始日期 + 免租月数 自动推算起收租日期"
+            >
+              <InputNumber
+                min={0}
+                precision={0}
+                style={{ width: '100%' }}
+                onChange={(value) => {
+                  // 交接日期 + 免租月数 → 起收租日期；可手动微调
+                  const start = form.getFieldValue('startDate') as
+                    | Dayjs
+                    | undefined;
+                  if (!start || value === null || value === undefined) {
+                    return;
+                  }
+                  form.setFieldValue(
+                    'rentStartDate',
+                    (start as Dayjs).add(value, 'month'),
+                  );
+                }}
+              />
+            </Form.Item>
+            <Form.Item
+              name="rentStartDate"
+              label="起收租日期（计费起点）"
+              style={{ width: '50%' }}
+              extra="该日期前不产生应付，缺省为开始日期"
+            >
+              <DatePicker style={{ width: '100%' }} />
+            </Form.Item>
+          </Space.Compact>
           <EscalationFields />
           <Form.Item name="status" label="初始状态">
             <Radio.Group

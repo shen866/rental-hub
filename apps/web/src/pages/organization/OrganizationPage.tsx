@@ -28,6 +28,8 @@ interface Role {
   description?: string | null;
   permissions: string[];
   system: boolean;
+  /** 是否为分工模板（仅用于克隆创建自定义角色） */
+  isTemplate?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -50,6 +52,13 @@ interface MemberFormValues {
 }
 
 interface RoleFormValues {
+  name: string;
+  description?: string;
+  permissions: string[];
+}
+
+interface CloneRoleFormValues {
+  templateCode: string;
   name: string;
   description?: string;
   permissions: string[];
@@ -102,8 +111,16 @@ export default function OrganizationPage() {
   const [memberOpen, setMemberOpen] = useState(false);
   const [roleTarget, setRoleTarget] = useState<Role | null>(null);
   const [roleOpen, setRoleOpen] = useState(false);
+  const [cloneOpen, setCloneOpen] = useState(false);
   const [memberForm] = Form.useForm<MemberFormValues>();
   const [roleForm] = Form.useForm<RoleFormValues>();
+  const [cloneForm] = Form.useForm<CloneRoleFormValues>();
+
+  /** 分工模板（tpl_ 前缀且 isTemplate），供克隆 */
+  const roleTemplates = useMemo(
+    () => roles.filter((role) => role.isTemplate),
+    [roles],
+  );
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -187,6 +204,29 @@ export default function OrganizationPage() {
     onError: showError,
   });
 
+  // F-7：从分工模板克隆创建自定义角色
+  const cloneRoleMutation = useMutation({
+    mutationFn: (values: CloneRoleFormValues) =>
+      apiFetch<Role>(
+        `/api/roles/templates/${encodeURIComponent(values.templateCode)}/clone`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: values.name,
+            description: values.description,
+            permissions: values.permissions,
+          }),
+        },
+      ),
+    onSuccess: () => {
+      message.success('角色已从模板克隆创建');
+      setCloneOpen(false);
+      cloneForm.resetFields();
+      invalidate();
+    },
+    onError: showError,
+  });
+
   const handleAddMember = async () => {
     const values = await memberForm.validateFields();
     addMemberMutation.mutate(values);
@@ -195,6 +235,11 @@ export default function OrganizationPage() {
   const handleSaveRole = async () => {
     const values = await roleForm.validateFields();
     saveRoleMutation.mutate(values);
+  };
+
+  const handleCloneRole = async () => {
+    const values = await cloneForm.validateFields();
+    cloneRoleMutation.mutate(values);
   };
 
   const handleUpdateRole = async () => {
@@ -289,13 +334,35 @@ export default function OrganizationPage() {
       title: '类型',
       key: 'system',
       render: (_, record) =>
-        record.system ? <Tag>系统预置</Tag> : <Tag color="cyan">自定义</Tag>,
+        record.isTemplate ? (
+          <Tag color="purple">分工模板</Tag>
+        ) : record.system ? (
+          <Tag>系统预置</Tag>
+        ) : (
+          <Tag color="cyan">自定义</Tag>
+        ),
     },
     {
       title: '操作',
       key: 'actions',
       render: (_, record) =>
-        record.system ? (
+        record.isTemplate ? (
+          <Button
+            type="link"
+            size="small"
+            onClick={() => {
+              cloneForm.setFieldsValue({
+                templateCode: record.code,
+                name: `${record.name}（克隆）`,
+                description: `从模板「${record.name}」克隆`,
+                permissions: [...record.permissions],
+              });
+              setCloneOpen(true);
+            }}
+          >
+            克隆
+          </Button>
+        ) : record.system ? (
           '-'
         ) : (
           <Space size="small">
@@ -394,6 +461,15 @@ export default function OrganizationPage() {
                   >
                     新建角色
                   </Button>
+                  <Button
+                    onClick={() => {
+                      cloneForm.resetFields();
+                      setCloneOpen(true);
+                    }}
+                    disabled={roleTemplates.length === 0}
+                  >
+                    从模板克隆
+                  </Button>
                 </Space>
                 <Table<Role>
                   rowKey="id"
@@ -464,6 +540,70 @@ export default function OrganizationPage() {
       >
         <Form form={roleForm} layout="vertical">
           {roleFormItems}
+        </Form>
+      </Modal>
+
+      {/* 从模板克隆角色（F-7） */}
+      <Modal
+        title="从模板克隆角色"
+        open={cloneOpen}
+        onOk={() => {
+          void handleCloneRole();
+        }}
+        onCancel={() => setCloneOpen(false)}
+        confirmLoading={cloneRoleMutation.isPending}
+        destroyOnHidden
+      >
+        <Typography.Paragraph type="secondary">
+          基于分工模板克隆创建自定义角色，可调整名称与权限组合。
+        </Typography.Paragraph>
+        <Form form={cloneForm} layout="vertical">
+          <Form.Item
+            name="templateCode"
+            label="角色模板"
+            rules={[{ required: true, message: '请选择角色模板' }]}
+          >
+            <Select
+              placeholder="选择分工模板"
+              options={roleTemplates.map((template) => ({
+                label: `${template.name}（${template.description ?? ''}）`,
+                value: template.code,
+              }))}
+              onChange={(code) => {
+                const template = roleTemplates.find(
+                  (item) => item.code === code,
+                );
+                if (template) {
+                  cloneForm.setFieldsValue({
+                    name: `${template.name}（克隆）`,
+                    description: `从模板「${template.name}」克隆`,
+                    permissions: [...template.permissions],
+                  });
+                }
+              }}
+            />
+          </Form.Item>
+          <Form.Item
+            name="name"
+            label="新角色名称"
+            rules={[{ required: true, message: '请输入角色名称' }]}
+          >
+            <Input maxLength={50} />
+          </Form.Item>
+          <Form.Item name="description" label="描述（可选）">
+            <Input.TextArea rows={2} maxLength={200} />
+          </Form.Item>
+          <Form.Item
+            name="permissions"
+            label="权限（默认继承模板，可增删）"
+            rules={[{ required: true, message: '请选择至少一项权限' }]}
+          >
+            <Select
+              mode="multiple"
+              placeholder="选择该角色拥有的权限"
+              options={permissionOptions}
+            />
+          </Form.Item>
         </Form>
       </Modal>
 

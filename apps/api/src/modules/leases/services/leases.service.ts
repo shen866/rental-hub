@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { mulMoney } from '../../../common/utils/money.util';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
@@ -92,7 +93,8 @@ export class LeasesService {
         endDate: startOfLeaseDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
-        depositAmount: dto.roomDepositAmount ?? 0,
+        // 押金默认两倍房租（F-8），可覆盖为任意金额（含 0）
+        depositAmount: dto.roomDepositAmount ?? mulMoney(dto.rentAmount, 2),
         keyDepositAmount: dto.keyDepositAmount ?? 0,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,

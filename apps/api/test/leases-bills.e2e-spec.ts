@@ -2,7 +2,13 @@ import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
-import { createTestApp, createUserAndOrg, TestAccount } from './helpers';
+import {
+  createTestApp,
+  createUser,
+  createUserAndOrg,
+  randomPhone,
+  TestAccount,
+} from './helpers';
 
 dayjs.extend(utc);
 
@@ -32,13 +38,16 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     app = await createTestApp();
     account = await createUserAndOrg(app, '租约账单');
 
-    const http = request(app.getHttpServer());
-    const apt = await http
+    const req = request(app.getHttpServer());
+    const apt = await req
       .post('/api/apartments')
       .set(account.headers)
-      .send({ name: '租约测试公寓', address: '账单路 2 号' })
+      .send({
+        name: `租约测试公寓-${Date.now()}`,
+        address: '账单路 2 号',
+      })
       .expect(201);
-    const rooms = await http
+    const rooms = await req
       .post(`/api/apartments/${apt.body.data.id}/rooms/batch`)
       .set(account.headers)
       .send({
@@ -49,10 +58,10 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       })
       .expect(201);
     roomId = rooms.body.data.find((r: any) => r.roomNo === '201').id;
-    const tenant = await http
+    const tenant = await req
       .post('/api/tenants')
       .set(account.headers)
-      .send({ name: '王租', phone: '13800002222' })
+      .send({ name: '王租', phone: randomPhone() })
       .expect(201);
     tenantId = tenant.body.data.id;
   });
@@ -62,13 +71,13 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   });
 
   const http = () => request(app.getHttpServer());
-  const listBills = async (status?: string) => {
+  const listBills = async (status?: string, byLeaseId: string = leaseId) => {
     const res = await http()
       .get('/api/bills')
       .query(status ? { status } : {})
       .set(account.headers)
       .expect(200);
-    return res.body.data as any[];
+    return (res.body.data as any[]).filter((b) => b.leaseId === byLeaseId);
   };
   const getBill = async (id: string) => {
     const res = await http()
@@ -306,6 +315,9 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
           rentAmount: 1200,
           waterUnitPrice: WATER_PRICE,
           powerUnitPrice: POWER_PRICE,
+          // 显式无押金（B-5 后缺省为 2 倍房租）
+          roomDepositAmount: 0,
+          keyDepositAmount: 0,
         })
         .expect(201);
       draftLeaseId = res.body.data.id;
@@ -334,9 +346,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .expect(200);
       expect(room.body.data.status).toBe('OCCUPIED');
 
-      const bills = (await listBills()).filter(
-        (b) => b.leaseId === draftLeaseId,
-      );
+      const bills = await listBills(undefined, draftLeaseId);
       expect(bills).toHaveLength(1);
       expect(bills[0].status).toBe('UNPAID');
       expect(bills[0].totalAmount).toBe(1200);
@@ -354,9 +364,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .set(account.headers)
         .expect(201);
 
-      const bills = (await listBills()).filter(
-        (b) => b.leaseId === draftLeaseId,
-      );
+      const bills = await listBills(undefined, draftLeaseId);
       const res = await http()
         .post(`/api/bills/${bills[0].id}/void`)
         .set(account.headers)
@@ -366,39 +374,22 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     });
   });
 
-  describe('跨组织数据隔离', () => {
-    let other: TestAccount;
+  describe('权限控制（独立部署）', () => {
+    /** 未分配角色的普通用户 */
+    let plain: { token: string; userId: string };
 
     beforeAll(async () => {
-      other = await createUserAndOrg(app, '其他组织');
+      plain = await createUser(app);
     });
 
-    it('他组织令牌访问本组织租约 / 账单 / 房间返回 404', async () => {
-      await http().get(`/api/leases/${leaseId}`).set(other.headers).expect(404);
-      const bills = await listBills();
-      await http()
-        .get(`/api/bills/${bills[0].id}`)
-        .set(other.headers)
-        .expect(404);
-      await http().get(`/api/rooms/${roomId}`).set(other.headers).expect(404);
-    });
-
-    it('他组织看不到本组织数据，也不能用本组织房间签约', async () => {
-      const rooms = await http()
-        .get('/api/rooms')
-        .set(other.headers)
-        .expect(200);
-      expect(rooms.body.data).toHaveLength(0);
-
-      const tenants = await http()
-        .get('/api/tenants')
-        .set(other.headers)
-        .expect(200);
-      expect(tenants.body.data).toHaveLength(0);
-
+    it('无角色用户访问业务接口返回 403', async () => {
+      const headers = { Authorization: `Bearer ${plain.token}` };
+      await http().get('/api/leases').set(headers).expect(403);
+      await http().get('/api/bills').set(headers).expect(403);
+      await http().get('/api/rooms').set(headers).expect(403);
       await http()
         .post('/api/leases')
-        .set(other.headers)
+        .set(headers)
         .send({
           roomId,
           tenantId,
@@ -409,7 +400,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
           waterUnitPrice: 5,
           powerUnitPrice: 1,
         })
-        .expect(404);
+        .expect(403);
     });
   });
 });

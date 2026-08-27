@@ -27,10 +27,12 @@ import { BillsService } from '../services/bills.service';
 import { GenerateBillsResultDto } from '../dto/generate-bills-result.dto';
 import { GenerateBillsDto } from '../dto/generate-bills.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
+import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { BillCategory } from '../entities/bill-item.entity';
+import { Bill } from '../entities/bill.entity';
 import { BillResponseDto, VoidBillResponseDto } from '../dto/bill-response.dto';
 import { PaymentsService } from '../services/payments.service';
 
@@ -46,9 +48,19 @@ export class BillsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '账单列表（可按状态筛选）' })
-  list(@Query() query: ListBillsQueryDto) {
-    return this.billsService.list(query.status);
+  @ApiOperation({ summary: '账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）' })
+  list(
+    @Query() query: ListBillsQueryDto,
+  ): Promise<Array<Bill & { isOverdue: boolean }>> {
+    return this.billsService.list(query.status, query.overdue);
+  }
+
+  @Get('overdue-summary')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）' })
+  @ApiOkResponse({ type: OverdueSummaryResponseDto })
+  overdueSummary(): Promise<OverdueSummaryResponseDto> {
+    return this.billsService.overdueSummary();
   }
 
   @Post('generate')
@@ -64,9 +76,11 @@ export class BillsController {
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '账单详情' })
+  @ApiOperation({ summary: '账单详情（附派生 isOverdue）' })
   @ApiNotFoundResponse({ description: '账单不存在' })
-  getById(@Param('id', ParseUUIDPipe) id: string) {
+  getById(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<Bill & { isOverdue: boolean }> {
     return this.billsService.getById(id);
   }
 

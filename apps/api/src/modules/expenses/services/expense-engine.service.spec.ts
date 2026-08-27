@@ -162,45 +162,50 @@ describe('ExpenseEngineService', () => {
     });
   });
 
-  describe('calculateRentAmount（免租期，§5.5）', () => {
+  describe('calculateRentAmount（T1 计费口径：免租不参与计费）', () => {
     it('无免租时首期按名义租金', () => {
       expect(
         service.calculateRentAmount(buildMasterLease(), utc('2025-01-01')),
       ).toBe(3000);
     });
 
-    it('免租只作用首期按天折算（1 月 31 天免 10 天）', () => {
+    it('freeRentDays 不再扣减租金（仅展示/追溯字段）', () => {
       const masterLease = buildMasterLease({ freeRentDays: 10 });
       expect(service.calculateRentAmount(masterLease, utc('2025-01-01'))).toBe(
-        2032.26,
-      ); // 3000 × 21 / 31
-      // 第二期起不再扣减
+        3000,
+      );
       expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
         3000,
       );
     });
 
-    it('免租天数超首期天数时结转下期继续扣减', () => {
-      const masterLease = buildMasterLease({ freeRentDays: 40 });
-      // 首期 31 天全免
-      expect(service.calculateRentAmount(masterLease, utc('2025-01-01'))).toBe(
-        0,
-      );
-      // 结转 9 天到 2 月（28 天）
-      expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
-        2035.71,
-      ); // 3000 × 19 / 28
+    it('免租改由 rentStartDate 表达：起收租日前不出账', () => {
+      const masterLease = buildMasterLease({
+        rentStartDate: utc('2025-02-01'),
+      });
+      const dates = service.getBillingDatesThrough(masterLease, utc('2025-03-15'));
+      expect(dates.map((date) => date.toISOString())).toEqual([
+        utc('2025-02-01').toISOString(),
+        utc('2025-03-01').toISOString(),
+      ]);
     });
 
-    it('免租与递增叠加：先算当期名义租金再按天扣免租', () => {
+    it('rentStartDate 缺省回退 startDate（兼容旧数据）', () => {
+      const masterLease = buildMasterLease();
+      expect(service.resolveRentStart(masterLease).toISOString()).toBe(
+        utc('2025-01-01').toISOString(),
+      );
+    });
+
+    it('递增档不受 rentStartDate 影响仍按期数计算', () => {
       const masterLease = buildMasterLease({
-        freeRentDays: 35,
+        rentStartDate: utc('2025-02-01'),
         escalations: [{ startCycle: 2, type: EscalationType.RATE, value: 0.1 }],
       });
-      // 第 2 期名义租金 3300，免租 35 天首期用掉 31 天、结转 4 天到 2 月（28 天）
+      // 第 2 期（2025-02-01 起收）名义租金 3300
       expect(service.calculateRentAmount(masterLease, utc('2025-02-01'))).toBe(
-        2828.57,
-      ); // 3300 × 24 / 28
+        3300,
+      );
     });
   });
 

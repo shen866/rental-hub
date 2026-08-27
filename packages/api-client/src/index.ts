@@ -2,6 +2,7 @@ export * from './generated/agent/agent';
 export * from './generated/apartments/apartments';
 export * from './generated/auth/auth';
 export * from './generated/bills/bills';
+export * from './generated/checkouts/checkouts';
 export * from './generated/deposits/deposits';
 export * from './generated/disbursements/disbursements';
 export * from './generated/expenses/expenses';

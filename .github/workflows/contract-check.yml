@@ -15,7 +15,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: t_harness
+          POSTGRES_DB: rental_hub
         ports:
           - 5432:5432
         options: >-
@@ -44,7 +44,7 @@ jobs:
 
       - name: Generate OpenAPI & API client
         env:
-          DATABASE_URL: postgres://postgres:postgres@localhost:5432/t_harness
+          DATABASE_URL: postgres://postgres:postgres@localhost:5432/rental_hub
           NODE_ENV: test
         run: pnpm codegen
 

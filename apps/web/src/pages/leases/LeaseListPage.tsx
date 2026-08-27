@@ -74,6 +74,8 @@ export default function LeaseListPage() {
 
   const [form] = Form.useForm<CreateLeaseForm>();
   const [tenantForm] = Form.useForm<NewTenantForm>();
+  // 押金默认 2 倍房租（后端兜底），表单内实时提示
+  const watchedRentAmount = Form.useWatch('rentAmount', form);
 
   const params: LeasesControllerListParams = {
     ...(status
@@ -432,8 +434,21 @@ export default function LeaseListPage() {
             </Form.Item>
           </Space>
           <Space size={16} wrap>
-            <Form.Item name="roomDepositAmount" label="房租押金（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
+            <Form.Item
+              name="roomDepositAmount"
+              label="房租押金（元，可选）"
+              extra="缺省为 2 倍房租"
+            >
+              <InputNumber
+                min={0}
+                precision={2}
+                style={{ width: 160 }}
+                placeholder={
+                  watchedRentAmount
+                    ? String(Math.round(watchedRentAmount * 2 * 100) / 100)
+                    : undefined
+                }
+              />
             </Form.Item>
             <Form.Item name="keyDepositAmount" label="钥匙押金（元，可选）">
               <InputNumber min={0} precision={2} style={{ width: 160 }} />
