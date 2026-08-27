@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { Payment, PaymentMethod } from '../../bills/entities/payment.entity';
+import { Payment } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { PaymentsService } from '../../bills/services/payments.service';
 import {
   DepositTransaction,
@@ -10,6 +11,11 @@ import {
 } from '../entities/deposit-transaction.entity';
 import { Deposit, DepositStatus } from '../entities/deposit.entity';
 import { depositAvailable, DepositService } from './deposit.service';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 export type SettleDepositInput = {
   operatorId: string;
@@ -40,6 +46,7 @@ export class SettleDepositService {
     private readonly dataSource: DataSource,
     private readonly depositService: DepositService,
     private readonly paymentsService: PaymentsService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   private bills(manager: EntityManager) {
@@ -200,6 +207,24 @@ export class SettleDepositService {
       leaseId,
       manager,
     );
+
+    // 押金清算完成事件：本次实际发生扣款/退还的押金各发一条（同事务，ADR-002）
+    const settledDepositIds = new Set<string>([
+      ...deductTransactions.map((transaction) => transaction.depositId),
+      ...refundTransactions.map((transaction) => transaction.depositId),
+    ]);
+    for (const depositId of settledDepositIds) {
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.DepositSettled,
+          aggregateType: AggregateType.Deposit,
+          aggregateId: depositId,
+          payload: { depositId, leaseId },
+        },
+        manager,
+      );
+    }
+
     return {
       deposits: finalDeposits,
       deductTransactions,

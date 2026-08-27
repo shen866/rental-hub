@@ -6,6 +6,7 @@ import { PaymentsService } from '../../bills/services/payments.service';
 import { Deposit, DepositStatus } from '../entities/deposit.entity';
 import { DepositService } from './deposit.service';
 import { SettleDepositService } from './settle-deposit.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -93,6 +94,7 @@ describe('SettleDepositService（押金抵扣 / 多退少补 / 倒欠）', () =>
         { provide: DataSource, useValue: dataSource },
         { provide: DepositService, useValue: depositService },
         { provide: PaymentsService, useValue: paymentsService },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(SettleDepositService);

@@ -9,6 +9,7 @@ import { Disbursement } from './entities/disbursement.entity';
 import { ExpenseItem } from './entities/expense-item.entity';
 import { Expense } from './entities/expense.entity';
 import { ExpenseEngineService } from './services/expense-engine.service';
+import { ExpenseEventListener } from './services/expense-listener.service';
 import { ExpensePaymentsService } from './services/expense-payments.service';
 import { ExpensesService } from './services/expenses.service';
 import { MasterMeterService } from './services/master-meter.service';
@@ -34,6 +35,7 @@ import { MasterMeterService } from './services/master-meter.service';
     ExpensePaymentsService,
     ExpensesService,
     MasterMeterService,
+    ExpenseEventListener,
   ],
   exports: [ExpenseEngineService, ExpensePaymentsService, ExpensesService],
 })

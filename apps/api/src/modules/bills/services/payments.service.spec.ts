@@ -6,8 +6,10 @@ import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment, PaymentMethod } from '../entities/payment.entity';
+import { Payment } from '../entities/payment.entity';
+import { PaymentMethod } from '../entities/payment-method.enum';
 import { assertBillPaymentAllowed, PaymentsService } from './payments.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -117,6 +119,7 @@ describe('PaymentsService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(PaymentsService);

@@ -29,6 +29,11 @@ import {
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import {
   landlordDepositAvailable,
   SettleLandlordDepositService,
 } from './settle-landlord-deposit.service';
@@ -58,6 +63,7 @@ export class TerminateMasterLeaseService {
     private readonly expensePayments: ExpensePaymentsService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly settleDeposit: SettleLandlordDepositService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   async execute(
@@ -189,6 +195,26 @@ export class TerminateMasterLeaseService {
             status: RoomStatus.OCCUPIED,
           },
           { status: RoomStatus.VACANT },
+        );
+
+        // 域事件：拿房合同终止 + 退房结算完成（同事务，ADR-002）
+        await this.outbox.record(
+          {
+            eventType: DomainEventType.MasterLeaseTerminated,
+            aggregateType: AggregateType.MasterLease,
+            aggregateId: id,
+            payload: { masterLeaseId: id },
+          },
+          manager,
+        );
+        await this.outbox.record(
+          {
+            eventType: DomainEventType.CheckoutSettled,
+            aggregateType: AggregateType.Checkout,
+            aggregateId: checkout.id,
+            payload: { checkoutId: checkout.id, masterLeaseId: id },
+          },
+          manager,
         );
 
         return { checkoutId: checkout.id, settlementId: settlement.id };

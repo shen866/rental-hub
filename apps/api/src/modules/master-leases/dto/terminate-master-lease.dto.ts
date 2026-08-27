@@ -6,7 +6,7 @@ import {
   IsString,
   Min,
 } from 'class-validator';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
 /**
  * 退房请求（masterLease.terminate）：

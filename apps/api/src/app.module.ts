@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import appConfig from './config/app.config';
+import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -28,6 +29,7 @@ import { DatabaseModule } from './shared/database/database.module';
     }),
     ScheduleModule.forRoot(),
     DatabaseModule,
+    EventsModule,
     UsersModule,
     AuthModule,
     RolesModule,

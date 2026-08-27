@@ -1,0 +1,164 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource, EntityManager } from 'typeorm';
+import { DomainEventBus } from './domain-event-bus.service';
+import {
+  OutboxDispatcher,
+} from './outbox-dispatcher.service';
+import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
+
+type RepoMock = {
+  createQueryBuilder: jest.Mock;
+  update: jest.Mock;
+};
+
+type QbMock = {
+  where: jest.Mock;
+  andWhere: jest.Mock;
+  orderBy: jest.Mock;
+  take: jest.Mock;
+  setLock: jest.Mock;
+  getMany: jest.Mock;
+};
+
+const buildEvent = (overrides: Partial<OutboxEvent> = {}): OutboxEvent =>
+  ({
+    id: 'evt1',
+    eventType: 'lease.signed',
+    aggregateType: 'lease',
+    aggregateId: 'l1',
+    payload: { leaseId: 'l1' },
+    status: OutboxStatus.PENDING,
+    attempts: 0,
+    createdAt: new Date('2026-08-27T00:00:00Z'),
+    ...overrides,
+  }) as OutboxEvent;
+
+describe('OutboxDispatcher', () => {
+  let dispatcher: OutboxDispatcher;
+  let repo: RepoMock;
+  let qb: QbMock;
+  let bus: { deliver: jest.Mock };
+  let dataSource: {
+    transaction: jest.Mock;
+    getRepository: jest.Mock;
+  };
+
+  beforeEach(async () => {
+    qb = {
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      orderBy: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      setLock: jest.fn().mockReturnThis(),
+      getMany: jest.fn(),
+    };
+    repo = {
+      createQueryBuilder: jest.fn().mockReturnValue(qb),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    bus = { deliver: jest.fn().mockResolvedValue(undefined) };
+    // 关键：领取查询必须走 dataSource.transaction（FOR UPDATE 需事务内执行）
+    dataSource = {
+      transaction: jest.fn(
+        (cb: (manager: EntityManager) => unknown) =>
+          cb({ getRepository: () => repo } as never),
+      ),
+      getRepository: jest.fn().mockReturnValue(repo),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OutboxDispatcher,
+        { provide: DataSource, useValue: dataSource },
+        { provide: DomainEventBus, useValue: bus },
+      ],
+    }).compile();
+    dispatcher = module.get(OutboxDispatcher);
+  });
+
+  it('领取在事务内执行（FOR UPDATE 行锁需要事务），并只认领 PENDING/FAILED 且未达重试上限的事件', async () => {
+    qb.getMany.mockResolvedValue([buildEvent()]);
+    await dispatcher.dispatchPending();
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(repo.createQueryBuilder).toHaveBeenCalledWith('event');
+    expect(qb.where).toHaveBeenCalledWith(
+      'event.status IN (:...statuses)',
+      { statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED] },
+    );
+    expect(qb.andWhere).toHaveBeenCalledWith('event.attempts < :max', {
+      max: OutboxDispatcher.MAX_ATTEMPTS,
+    });
+    expect(qb.setLock).toHaveBeenCalledWith('pessimistic_write');
+  });
+
+  it('投递成功：调用总线 deliver 并标记 DISPATCHED', async () => {
+    const event = buildEvent();
+    qb.getMany.mockResolvedValue([event]);
+    const delivered = await dispatcher.dispatchPending();
+    expect(delivered).toBe(1);
+    expect(bus.deliver).toHaveBeenCalledWith(
+      'lease.signed',
+      { leaseId: 'l1' },
+      {
+        eventId: 'evt1',
+        eventType: 'lease.signed',
+        occurredAt: event.createdAt,
+      },
+    );
+    expect(repo.update).toHaveBeenCalledWith('evt1', {
+      status: OutboxStatus.DISPATCHED,
+      dispatchedAt: expect.any(Date),
+      attempts: 1,
+      lastError: null,
+    });
+  });
+
+  it('投递失败：attempts+1 并回到 PENDING，可重试', async () => {
+    bus.deliver.mockRejectedValue(new Error('订阅者异常'));
+    qb.getMany.mockResolvedValue([buildEvent()]);
+    const delivered = await dispatcher.dispatchPending();
+    expect(delivered).toBe(0); // 失败不计入成功条数，但不向上抛出
+    expect(repo.update).toHaveBeenCalledWith('evt1', {
+      attempts: 1,
+      status: OutboxStatus.PENDING,
+      lastError: '订阅者异常',
+    });
+  });
+
+  it('达到最大尝试次数后标记 FAILED，等待人工补投', async () => {
+    bus.deliver.mockRejectedValue(new Error('持久性故障'));
+    qb.getMany.mockResolvedValue([
+      buildEvent({ attempts: OutboxDispatcher.MAX_ATTEMPTS - 1 }),
+    ]);
+    await dispatcher.dispatchPending();
+    expect(repo.update).toHaveBeenCalledWith('evt1', {
+      attempts: OutboxDispatcher.MAX_ATTEMPTS,
+      status: OutboxStatus.FAILED,
+      lastError: '持久性故障',
+    });
+  });
+
+  it('单条失败不阻塞同批其它事件', async () => {
+    bus.deliver
+      .mockRejectedValueOnce(new Error('bad'))
+      .mockResolvedValueOnce(undefined);
+    qb.getMany.mockResolvedValue([
+      buildEvent({ id: 'evt1' }),
+      buildEvent({ id: 'evt2' }),
+    ]);
+    const delivered = await dispatcher.dispatchPending();
+    expect(delivered).toBe(1);
+    expect(bus.deliver).toHaveBeenCalledTimes(2);
+    expect(repo.update).toHaveBeenCalledWith('evt1', {
+      attempts: 1,
+      status: OutboxStatus.PENDING,
+      lastError: 'bad',
+    });
+    expect(repo.update).toHaveBeenCalledWith('evt2', {
+      status: OutboxStatus.DISPATCHED,
+      dispatchedAt: expect.any(Date),
+      attempts: 1,
+      lastError: null,
+    });
+  });
+});

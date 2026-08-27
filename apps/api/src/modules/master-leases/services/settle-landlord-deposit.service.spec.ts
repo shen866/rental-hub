@@ -1,6 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { DataSource } from 'typeorm';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
@@ -52,8 +54,18 @@ describe('SettleLandlordDepositService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         SettleLandlordDepositService,
+        {
+          provide: DataSource,
+          useValue: {
+            // 无外部事务时服务自包事务（ADR-002 同事务写 outbox）
+            transaction: jest.fn(
+              (cb: (manager: unknown) => unknown) => cb({}),
+            ),
+          },
+        },
         { provide: MasterLeasesService, useValue: masterLeasesService },
         { provide: LandlordDepositService, useValue: landlordDepositService },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(SettleLandlordDepositService);
@@ -89,7 +101,7 @@ describe('SettleLandlordDepositService', () => {
         amount: 500,
         operatorId: 'u1',
       }),
-      undefined,
+      expect.anything(),
     );
     expect(landlordDepositService.recordTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -98,7 +110,7 @@ describe('SettleLandlordDepositService', () => {
         amount: 2500,
         method: PaymentMethod.BANK_TRANSFER,
       }),
-      undefined,
+      expect.anything(),
     );
     expect(result.deductTransaction).not.toBeNull();
     expect(result.recoverTransaction).not.toBeNull();

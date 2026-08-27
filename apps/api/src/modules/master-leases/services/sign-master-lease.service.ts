@@ -9,6 +9,11 @@ import {
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 /**
  * 拿房签约编排服务：校验公寓排他 → 写合同（DRAFT 或直接生效）→
@@ -22,6 +27,7 @@ export class SignMasterLeaseService {
     private readonly apartmentsService: ApartmentsService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly expenseEngine: ExpenseEngineService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   async execute(
@@ -45,6 +51,15 @@ export class SignMasterLeaseService {
         manager,
       );
       await this.activateSideEffects(masterLease, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.MasterLeaseSigned,
+          aggregateType: AggregateType.MasterLease,
+          aggregateId: masterLease.id,
+          payload: { masterLeaseId: masterLease.id },
+        },
+        manager,
+      );
       return masterLease.id;
     });
 

@@ -1,5 +1,5 @@
 import { IsEnum, IsNumber, IsOptional, IsString, Min } from 'class-validator';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
 /** 房东押金清算请求：被扣（DEDUCT）+ 回收（RECOVER），写流水 */
 export class SettleLandlordDepositDto {

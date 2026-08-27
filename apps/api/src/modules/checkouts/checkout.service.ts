@@ -16,6 +16,11 @@ import { Bill, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills/services/payments.service';
 import {
+  AggregateType,
+  DomainEventType,
+} from '../events/domain-event';
+import { OutboxPublisher } from '../events/outbox-publisher.service';
+import {
   Lease,
   LeaseStatus,
   RentCycle,
@@ -60,6 +65,7 @@ export class CheckoutService {
     private readonly metersService: MetersService,
     private readonly settleDepositService: SettleDepositService,
     private readonly apartmentsService: ApartmentsService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   /** 验收单列表（可按状态筛选，双侧共用） */
@@ -192,6 +198,15 @@ export class CheckoutService {
         status: LeaseStatus.TERMINATED,
         terminatedAt: new Date(),
       });
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.CheckoutSettled,
+          aggregateType: AggregateType.Checkout,
+          aggregateId: checkout.id,
+          payload: { checkoutId: checkout.id, leaseId },
+        },
+        manager,
+      );
 
       return {
         leaseId,
@@ -429,6 +444,15 @@ export class CheckoutService {
       ),
     );
     await this.paymentsService.refreshBillTotals(bill.id, manager);
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.BillGenerated,
+        aggregateType: AggregateType.Bill,
+        aggregateId: bill.id,
+        payload: { billId: bill.id, leaseId: lease.id },
+      },
+      manager,
+    );
     return { ...bill, items: savedItems };
   }
 
