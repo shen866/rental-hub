@@ -8,8 +8,6 @@ import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 export class LeaseResponseDto {
   id: string;
 
-  organizationId: string;
-
   roomId: string;
 
   tenantId: string;

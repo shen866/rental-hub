@@ -1,15 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Card,
-  Col,
-  Row,
-  Select,
-  Space,
-  Statistic,
-  Table,
-  Tabs,
-  Typography,
-} from 'antd';
+import { Select, Space, Table, Tabs, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
   useDepositsControllerList,
@@ -29,9 +19,15 @@ import {
   PAYMENT_METHOD,
   enumLabel,
   enumOptions,
-  enumTag,
 } from '../../constants/enums';
-import { formatAmount, formatDateTime } from '../../lib/format';
+import { formatDateTime } from '../../lib/format';
+import {
+  EnumStatusTag,
+  MoneyText,
+  PageCard,
+  PageHeader,
+  StatCard,
+} from '../../components';
 
 /** 押金可用额 = 实收 − 已抵 − 已退（处置基准是实收，见领域设计 §4.3） */
 function availableOf(
@@ -49,13 +45,15 @@ const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
   {
     title: '类型',
     dataIndex: 'type',
-    render: (value: string) => enumTag(DEPOSIT_TRANSACTION_TYPE, value),
+    render: (value: string) => (
+      <EnumStatusTag map={DEPOSIT_TRANSACTION_TYPE} value={value} />
+    ),
   },
   {
     title: '金额',
     dataIndex: 'amount',
     align: 'right',
-    render: (value: number) => formatAmount(value),
+    render: (value: number) => <MoneyText value={value} />,
   },
   {
     title: '方式',
@@ -78,14 +76,15 @@ const landlordTransactionColumns: ColumnsType<LandlordDepositTransaction> = [
   {
     title: '类型',
     dataIndex: 'type',
-    render: (value: string) =>
-      enumTag(LANDLORD_DEPOSIT_TRANSACTION_TYPE, value),
+    render: (value: string) => (
+      <EnumStatusTag map={LANDLORD_DEPOSIT_TRANSACTION_TYPE} value={value} />
+    ),
   },
   {
     title: '金额',
     dataIndex: 'amount',
     align: 'right',
-    render: (value: number) => formatAmount(value),
+    render: (value: number) => <MoneyText value={value} />,
   },
   {
     title: '方式',
@@ -151,36 +150,40 @@ export default function DepositLedgerPage() {
       title: '应收',
       dataIndex: 'amount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已收',
       dataIndex: 'paidAmount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} tone="green" />,
     },
     {
       title: '已抵',
       dataIndex: 'deductedAmount',
       align: 'right',
-      render: (value: number) => (value > 0 ? formatAmount(value) : '-'),
+      render: (value: number) =>
+        value > 0 ? <MoneyText value={value} /> : '-',
     },
     {
       title: '已退',
       dataIndex: 'refundedAmount',
       align: 'right',
-      render: (value: number) => (value > 0 ? formatAmount(value) : '-'),
+      render: (value: number) =>
+        value > 0 ? <MoneyText value={value} /> : '-',
     },
     {
       title: '可用额',
       key: 'available',
       align: 'right',
-      render: (_, record) => formatAmount(availableOf(record)),
+      render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
     {
       title: '状态',
       dataIndex: 'status',
-      render: (value: string) => enumTag(DEPOSIT_STATUS, value),
+      render: (value: string) => (
+        <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
+      ),
     },
   ];
 
@@ -200,156 +203,156 @@ export default function DepositLedgerPage() {
       title: '应付',
       dataIndex: 'amount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已付',
       dataIndex: 'paidAmount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} tone="red" />,
     },
     {
       title: '被扣',
       dataIndex: 'deductedAmount',
       align: 'right',
-      render: (value: number) => (value > 0 ? formatAmount(value) : '-'),
+      render: (value: number) =>
+        value > 0 ? <MoneyText value={value} /> : '-',
     },
     {
       title: '已回收',
       dataIndex: 'refundedAmount',
       align: 'right',
-      render: (value: number) => (value > 0 ? formatAmount(value) : '-'),
+      render: (value: number) =>
+        value > 0 ? <MoneyText value={value} /> : '-',
     },
     {
       title: '可用额',
       key: 'available',
       align: 'right',
-      render: (_, record) => formatAmount(availableOf(record)),
+      render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
     {
       title: '状态',
       dataIndex: 'status',
-      render: (value: string) => enumTag(DEPOSIT_STATUS, value),
+      render: (value: string) => (
+        <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
+      ),
     },
   ];
 
   return (
-    <Card title="押金台账">
-      <Row gutter={16} style={{ marginBottom: 16 }}>
-        <Col span={8}>
-          <Card size="small">
-            <Statistic
-              title="收租客押金负债（可用额合计）"
-              value={tenantLiability}
-              precision={2}
-              prefix="¥"
-            />
-          </Card>
-        </Col>
-        <Col span={8}>
-          <Card size="small">
-            <Statistic
-              title="付房东押金资产（可用额合计）"
-              value={landlordAsset}
-              precision={2}
-              prefix="¥"
-            />
-          </Card>
-        </Col>
-        <Col span={8}>
-          <Card size="small">
-            <Statistic
-              title="押金净头寸（负债 − 资产）"
-              value={tenantLiability - landlordAsset}
-              precision={2}
-              prefix="¥"
-            />
-          </Card>
-        </Col>
-      </Row>
-
-      <Tabs
-        items={[
-          {
-            key: 'tenant',
-            label: '收租客押金',
-            children: (
-              <>
-                <Space style={{ marginBottom: 16 }}>
-                  <Select
-                    allowClear
-                    placeholder="按状态筛选"
-                    style={{ width: 160 }}
-                    options={enumOptions(DEPOSIT_STATUS)}
-                    value={tenantStatus}
-                    onChange={(value) => setTenantStatus(value)}
-                  />
-                  <Typography.Text type="secondary">
-                    展开行可查看押金流水
-                  </Typography.Text>
-                </Space>
-                <Table<Deposit>
-                  rowKey="id"
-                  loading={tenantQuery.isLoading}
-                  columns={tenantColumns}
-                  dataSource={tenantDeposits}
-                  pagination={{ pageSize: 20 }}
-                  expandable={{
-                    expandedRowRender: (record) => (
-                      <Table<DepositTransaction>
-                        rowKey="id"
-                        size="small"
-                        columns={tenantTransactionColumns}
-                        dataSource={record.transactions ?? []}
-                        pagination={false}
-                      />
-                    ),
-                  }}
-                />
-              </>
-            ),
-          },
-          {
-            key: 'landlord',
-            label: '付房东押金',
-            children: (
-              <>
-                <Space style={{ marginBottom: 16 }}>
-                  <Select
-                    allowClear
-                    placeholder="按状态筛选"
-                    style={{ width: 160 }}
-                    options={enumOptions(DEPOSIT_STATUS)}
-                    value={landlordStatus}
-                    onChange={(value) => setLandlordStatus(value)}
-                  />
-                  <Typography.Text type="secondary">
-                    展开行可查看押金流水
-                  </Typography.Text>
-                </Space>
-                <Table<LandlordDeposit>
-                  rowKey="id"
-                  loading={landlordQuery.isLoading}
-                  columns={landlordColumns}
-                  dataSource={landlordDeposits}
-                  pagination={{ pageSize: 20 }}
-                  expandable={{
-                    expandedRowRender: (record) => (
-                      <Table<LandlordDepositTransaction>
-                        rowKey="id"
-                        size="small"
-                        columns={landlordTransactionColumns}
-                        dataSource={record.transactions ?? []}
-                        pagination={false}
-                      />
-                    ),
-                  }}
-                />
-              </>
-            ),
-          },
-        ]}
+    <>
+      <PageHeader
+        title="押金台账"
+        sub="收租客押金与付房东押金双向台账，押金净头寸 = 收租客可用额 − 付房东可用额。"
       />
-    </Card>
+      <PageCard>
+        <div className="ux-kpi-grid" style={{ marginBottom: 20 }}>
+          <StatCard
+            title="收租客押金负债（可用额合计）"
+            value={tenantLiability}
+            amount
+            tone="red"
+            sub="应向租客退还的押金总额"
+          />
+          <StatCard
+            title="付房东押金资产（可用额合计）"
+            value={landlordAsset}
+            amount
+            tone="green"
+            sub="垫付给房东、可回收的押金总额"
+          />
+          <StatCard
+            title="押金净头寸（负债 − 资产）"
+            value={tenantLiability - landlordAsset}
+            amount
+            sub="正数代表资金被占用，负数代表持有租客资金"
+          />
+        </div>
+
+        <Tabs
+          items={[
+            {
+              key: 'tenant',
+              label: '收租客押金',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Select
+                      allowClear
+                      placeholder="按状态筛选"
+                      style={{ width: 160 }}
+                      options={enumOptions(DEPOSIT_STATUS)}
+                      value={tenantStatus}
+                      onChange={(value) => setTenantStatus(value)}
+                    />
+                    <Typography.Text type="secondary">
+                      展开行可查看押金流水
+                    </Typography.Text>
+                  </Space>
+                  <Table<Deposit>
+                    rowKey="id"
+                    loading={tenantQuery.isLoading}
+                    columns={tenantColumns}
+                    dataSource={tenantDeposits}
+                    pagination={{ pageSize: 20 }}
+                    expandable={{
+                      expandedRowRender: (record) => (
+                        <Table<DepositTransaction>
+                          rowKey="id"
+                          size="small"
+                          columns={tenantTransactionColumns}
+                          dataSource={record.transactions ?? []}
+                          pagination={false}
+                        />
+                      ),
+                    }}
+                  />
+                </>
+              ),
+            },
+            {
+              key: 'landlord',
+              label: '付房东押金',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Select
+                      allowClear
+                      placeholder="按状态筛选"
+                      style={{ width: 160 }}
+                      options={enumOptions(DEPOSIT_STATUS)}
+                      value={landlordStatus}
+                      onChange={(value) => setLandlordStatus(value)}
+                    />
+                    <Typography.Text type="secondary">
+                      展开行可查看押金流水
+                    </Typography.Text>
+                  </Space>
+                  <Table<LandlordDeposit>
+                    rowKey="id"
+                    loading={landlordQuery.isLoading}
+                    columns={landlordColumns}
+                    dataSource={landlordDeposits}
+                    pagination={{ pageSize: 20 }}
+                    expandable={{
+                      expandedRowRender: (record) => (
+                        <Table<LandlordDepositTransaction>
+                          rowKey="id"
+                          size="small"
+                          columns={landlordTransactionColumns}
+                          dataSource={record.transactions ?? []}
+                          pagination={false}
+                        />
+                      ),
+                    }}
+                  />
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageCard>
+    </>
   );
 }

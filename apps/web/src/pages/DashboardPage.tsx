@@ -1,42 +1,50 @@
-import { ReloadOutlined } from '@ant-design/icons';
 import {
-  Button,
-  Card,
-  Col,
-  DatePicker,
-  Descriptions,
-  Drawer,
-  Row,
-  Space,
-  Spin,
-  Statistic,
-  Table,
-} from 'antd';
+  AlertOutlined,
+  CalendarOutlined,
+  ClockCircleOutlined,
+  ExportOutlined,
+  ReloadOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
+import { DatePicker, Descriptions, Drawer, Spin, Table } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerList,
+  useBillsControllerList,
   useBillsControllerOverdueSummary,
+  useCheckoutsControllerList,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
+  useLeasesControllerList,
+  usePaymentsControllerList,
 } from '@rental-hub/api-client';
 import type {
   ApartmentPeriodResultDto,
+  Bill,
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
 import { formatAmount, formatPercent } from '../lib/format';
+import {
+  MoneyText,
+  PageCard,
+  PageHeader,
+  StatCard,
+  TodoItem,
+} from '../components';
+import type { StatTone } from '../components';
 
 /** 毛利为负时红色 */
-function profitStyle(
-  value: number | undefined,
-): React.CSSProperties | undefined {
-  return value !== undefined && value < 0 ? { color: '#cf1322' } : undefined;
+function profitTone(value: number | undefined): StatTone {
+  return value !== undefined && value < 0 ? 'red' : 'green';
 }
 
-/** 工作台：组织级经营概览 + 公寓账期明细 + 单公寓对账 */
+/** 工作台：任务导向首页 —— 1:1 还原原型（KPI 6 列 / 待办列表 / 逾期提醒 / 公寓明细表） */
 export default function DashboardPage() {
+  const navigate = useNavigate();
   const [month, setMonth] = useState<Dayjs>(() => dayjs());
   const period = month.format('YYYY-MM');
   const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
@@ -65,83 +73,232 @@ export default function DashboardPage() {
   const detail: ApartmentPeriodResultDto | null =
     detailQuery.data?.data ?? null;
 
-  const stats = [
-    { title: '公寓数', value: overview?.apartmentCount },
-    { title: '应收', value: overview?.receivable, amount: true },
-    { title: '应付', value: overview?.payable, amount: true },
-    { title: '毛利', value: overview?.grossProfit, amount: true, profit: true },
-    { title: '水电差价', value: overview?.utilityDiff, amount: true },
-    { title: '空置成本', value: overview?.vacancyCost, amount: true },
-    { title: '押金净头寸', value: overview?.depositNetPosition, amount: true },
-  ];
-
-  // 逾期汇总（B-4 / F-13）：逾期单数 + 逾期金额合计
+  // 逾期汇总
   const overdueQuery = useBillsControllerOverdueSummary();
   const overdueSummary = overdueQuery.data?.data ?? null;
+
+  // 全量账单：用于「最早逾期」与「今日到期」待办
+  const billsQuery = useBillsControllerList();
+  const bills = (billsQuery.data?.data ?? []) as unknown as Bill[];
+
+  const today = dayjs().format('YYYY-MM-DD');
+
+  const pendingTotal = useMemo(
+    () =>
+      bills
+        .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
+        .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0),
+    [bills],
+  );
+
+  const earliestOverdue = useMemo(() => {
+    const overdue = bills
+      .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
+      .filter((b) => dayjs(b.dueDate).isBefore(dayjs(today)));
+    return overdue.sort(
+      (a, b) => dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf(),
+    )[0];
+  }, [bills, today]);
+
+  const dueTodayTotal = useMemo(() => {
+    return bills
+      .filter(
+        (b) =>
+          b.dueDate === today &&
+          (b.status === 'UNPAID' || b.status === 'PENDING'),
+      )
+      .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0);
+  }, [bills, today]);
+  const dueTodayCount = useMemo(
+    () =>
+      bills.filter(
+        (b) =>
+          b.dueDate === today &&
+          (b.status === 'UNPAID' || b.status === 'PENDING'),
+      ).length,
+    [bills, today],
+  );
+
+  // 待验收退房（待办）
+  const pendingCheckoutQuery = useCheckoutsControllerList({
+    status: 'PENDING',
+  });
+  const pendingCheckouts = pendingCheckoutQuery.data?.data ?? [];
+
+  // 本月待抄表：以生效租约数作为需抄表房间数近似
+  const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
+  const meterTodoCount = leasesQuery.data?.data?.length ?? 0;
+
+  // 本月已收：按收款记录的实收时间归集（含押金实收）
+  const paymentsQuery = usePaymentsControllerList();
+  const monthCollected = useMemo(() => {
+    const start = month.startOf('month');
+    const end = month.endOf('month');
+    return (paymentsQuery.data?.data ?? []).reduce((sum, payment) => {
+      const paidAt = payment.paidAt ? dayjs(payment.paidAt) : null;
+      return paidAt && !paidAt.isBefore(start) && !paidAt.isAfter(end, 'day')
+        ? sum + (payment.amount ?? 0)
+        : sum;
+    }, 0);
+  }, [paymentsQuery.data, month]);
+
+  // 原型 KPI 定义（6 列）
+  const receivable = overview?.receivable;
+  const grossProfit = overview?.grossProfit;
+  const overviewRec = overview as unknown as
+    Record<string, number | undefined> | null | undefined;
+  interface StatDef {
+    title: string;
+    value?: number | string | null;
+    amount?: boolean;
+    tone?: StatTone;
+    small?: boolean;
+    sub?: string;
+  }
+  const stats: StatDef[] = [
+    {
+      title: '本月应收',
+      value: receivable,
+      amount: true,
+      sub: `覆盖 ${rows.reduce((s, r) => s + ((r as unknown as Record<string, number>).effectiveLeaseCount ?? 0), 0)} 个生效租约`,
+    },
+    {
+      title: '本月已收',
+      value: monthCollected,
+      amount: true,
+      tone: 'green',
+      sub:
+        receivable != null && receivable > 0
+          ? `收款率 ${formatPercent(Math.min(1, monthCollected / receivable))}`
+          : '—',
+    },
+    {
+      title: '本月待收',
+      value: pendingTotal,
+      amount: true,
+      tone: 'red',
+      sub: overdueSummary
+        ? `含逾期 ${formatAmount((overdueSummary as unknown as Record<string, number>).totalAmount ?? 0)}`
+        : undefined,
+    },
+    {
+      title: '本月毛利',
+      value: grossProfit,
+      amount: true,
+      tone: grossProfit != null && grossProfit < 0 ? 'red' : 'green',
+      sub: '租金差 − 水电差后',
+    },
+    {
+      title: '出租率',
+      value: overviewRec?.totalRoomCount
+        ? formatPercent(
+            (overviewRec.occupiedRoomCount ?? 0) / overviewRec.totalRoomCount,
+          )
+        : '-',
+      small: true,
+      sub:
+        overviewRec != null
+          ? `空置 ${
+              (overviewRec.totalRoomCount ?? 0) -
+              (overviewRec.occupiedRoomCount ?? 0)
+            } / 共 ${overviewRec.totalRoomCount ?? 0} 间`
+          : '—',
+    },
+    {
+      title: '押金净头寸',
+      value: overview?.depositNetPosition,
+      amount: true,
+      sub: '租客押金 − 房东押金',
+    },
+  ];
 
   const columns: TableProps<ApartmentPeriodResultDto>['columns'] = [
     {
       title: '公寓',
       dataIndex: 'apartmentId',
-      render: (id: string) => apartmentNames.get(id) ?? id,
+      render: (_: unknown, r: ApartmentPeriodResultDto) => {
+        const name = apartmentNames.get(r.apartmentId) ?? r.apartmentId;
+        const rr = r as unknown as Record<string, number | undefined>;
+        return (
+          <div>
+            <b style={{ color: 'var(--text-1)' }}>{name}</b>
+            <div className="ux-note">
+              {rr.effectiveLeaseCount ?? 0} 间 · 已租{' '}
+              {rr.occupiedRoomCount ?? 0}
+            </div>
+          </div>
+        );
+      },
     },
     {
       title: '应收',
       dataIndex: 'receivable',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => (
+        <span className="amount">{formatAmount(value)}</span>
+      ),
     },
     {
-      title: '应付',
-      dataIndex: 'payable',
+      title: '已收',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (_: unknown, r: ApartmentPeriodResultDto) => {
+        const rr = r as unknown as Record<string, number | undefined>;
+        return (
+          <span className="num">
+            {formatAmount(
+              (rr.receivable ?? 0) - (rr.tenantReceivableRemaining ?? 0),
+            )}
+          </span>
+        );
+      },
+    },
+    {
+      title: '待收',
+      dataIndex:
+        'tenantReceivableRemaining' as unknown as keyof ApartmentPeriodResultDto,
+      align: 'right',
+      render: (value: number) => (
+        <span className={`amount${value > 0 ? ' red' : ''}`}>
+          {formatAmount(value)}
+        </span>
+      ),
     },
     {
       title: '毛利',
       dataIndex: 'grossProfit',
       align: 'right',
       render: (value: number) => (
-        <span style={profitStyle(value)}>{formatAmount(value)}</span>
+        <MoneyText value={value} tone={profitTone(value)} plusSign />
       ),
-    },
-    {
-      title: '水电差价',
-      dataIndex: 'utilityDiff',
-      align: 'right',
-      render: (value: number) => formatAmount(value),
-    },
-    {
-      title: '空置成本',
-      dataIndex: 'vacancyCost',
-      align: 'right',
-      render: (value: number) => formatAmount(value),
     },
     {
       title: '出租率',
       dataIndex: 'occupancy',
       align: 'right',
-      render: (value: number) => formatPercent(value),
+      render: (value: number) => (
+        <span className="num">{formatPercent(value)}</span>
+      ),
     },
     {
-      title: '租金覆盖度',
-      dataIndex: 'rentCoverage',
+      title: '空置成本',
+      dataIndex: 'vacancyCost',
       align: 'right',
-      render: (value: number | null) => formatPercent(value),
-    },
-    {
-      title: '押金净头寸',
-      dataIndex: 'depositNetPosition',
-      align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => (
+        <span className="num">{formatAmount(value)}</span>
+      ),
     },
     {
       title: '操作',
       key: 'actions',
-      render: (_, record) => (
-        <Button type="link" size="small" onClick={() => setSelected(record)}>
+      align: 'right',
+      render: (_: unknown, record: ApartmentPeriodResultDto) => (
+        <button
+          type="button"
+          className="ux-btn sm"
+          onClick={() => setSelected(record)}
+        >
           对账
-        </Button>
+        </button>
       ),
     },
   ];
@@ -150,93 +307,196 @@ export default function DashboardPage() {
     ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
     : '';
 
-  return (
-    <Card
-      title="工作台"
-      extra={
-        <Space>
-          <DatePicker
-            picker="month"
-            value={month}
-            allowClear={false}
-            onChange={(value) => {
-              if (value) {
-                setMonth(value);
-              }
-            }}
-          />
-          <Button
-            icon={<ReloadOutlined />}
-            onClick={() => void overviewQuery.refetch()}
-          >
-            刷新
-          </Button>
-        </Space>
-      }
-    >
-      <Spin spinning={overviewQuery.isLoading}>
-        <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
-          {stats.map((stat) => (
-            <Col key={stat.title} xs={12} sm={12} md={8} lg={6} xl={6}>
-              <Card size="small">
-                <Statistic
-                  title={stat.title}
-                  value={
-                    stat.value === undefined
-                      ? '-'
-                      : stat.amount
-                        ? formatAmount(stat.value)
-                        : stat.value
-                  }
-                  valueStyle={stat.profit ? profitStyle(stat.value) : undefined}
-                />
-              </Card>
-            </Col>
-          ))}
-        </Row>
-      </Spin>
+  const hour = dayjs().hour();
+  const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
 
+  return (
+    <Spin spinning={overviewQuery.isLoading}>
+      {/* 页面头：统一 PageHeader */}
+      <PageHeader
+        title="工作台"
+        sub={
+          <>
+            {greeting}
+            {overdueSummary && overdueSummary.totalCount > 0 && (
+              <>
+                ，今天有{' '}
+                <b style={{ color: 'var(--danger)' }}>
+                  {overdueSummary.totalCount} 笔逾期
+                </b>
+              </>
+            )}
+            {overdueSummary &&
+              overdueSummary.totalCount > 0 &&
+              pendingCheckouts.length > 0 &&
+              '、'}
+            {pendingCheckouts.length > 0 && (
+              <b style={{ color: 'var(--warn)' }}>
+                {pendingCheckouts.length} 单待验收退房
+              </b>
+            )}
+            {((overdueSummary?.totalCount ?? 0) > 0 ||
+              pendingCheckouts.length > 0) &&
+              ' 需要处理。'}
+          </>
+        }
+        actions={
+          <>
+            <DatePicker
+              picker="month"
+              value={month}
+              allowClear={false}
+              onChange={(value) => value && setMonth(value)}
+            />
+            <button
+              type="button"
+              className="ux-btn"
+              onClick={() => void overviewQuery.refetch()}
+            >
+              <ReloadOutlined /> 刷新
+            </button>
+          </>
+        }
+      />
+
+      {/* 逾期提醒条：原型红色 ux-alert */}
       {overdueSummary && overdueSummary.totalCount > 0 && (
-        <Card
-          size="small"
-          style={{ marginBottom: 24, borderColor: '#ffccc7' }}
-          title={
-            <span style={{ color: '#cf1322' }}>
-              逾期汇总（截止日期已过且未结清）
-            </span>
-          }
+        <div
+          className="ux-alert red"
+          style={{ cursor: 'pointer' }}
+          onClick={() => void navigate('/bills?overdue=1')}
         >
-          <Space size={32} wrap>
-            <Statistic
-              title="逾期单数"
-              value={overdueSummary.totalCount}
-              valueStyle={{ color: '#cf1322' }}
-            />
-            <Statistic
-              title="逾期金额合计"
-              value={formatAmount(overdueSummary.totalAmount)}
-              valueStyle={{ color: '#cf1322' }}
-            />
-            {overdueSummary.byApartment.map((item) => (
-              <Statistic
-                key={item.apartmentId}
-                title={`${item.apartmentName ?? item.apartmentId} 逾期`}
-                value={formatAmount(item.amount)}
-                suffix={`（${item.count} 单）`}
-                valueStyle={{ color: '#cf1322' }}
-              />
-            ))}
-          </Space>
-        </Card>
+          <span className="aic">
+            <AlertOutlined />
+          </span>
+          <div>
+            <b>
+              {overdueSummary.totalCount} 笔账单逾期，合计{' '}
+              {formatAmount(overdueSummary.totalAmount)}
+            </b>
+            ，建议尽快催收。
+            {earliestOverdue && (
+              <>
+                {' 最早逾期：'}
+                {earliestOverdue.lease?.tenant?.name ?? '未知租客'}（
+                {earliestOverdue.lease?.room?.apartment?.name ?? ''}
+                {earliestOverdue.lease?.room?.roomNo
+                  ? ` ${earliestOverdue.lease.room.roomNo}`
+                  : ''}
+                ，已逾期 {dayjs().diff(dayjs(earliestOverdue.dueDate), 'day')}{' '}
+                天）
+              </>
+            )}
+          </div>
+          <span className="act">去催收 →</span>
+        </div>
       )}
 
-      <Table<ApartmentPeriodResultDto>
-        rowKey="apartmentId"
-        columns={columns}
-        dataSource={rows}
-        loading={overviewQuery.isLoading}
-        pagination={{ pageSize: 20 }}
-      />
+      {/* 今日待办：PageCard + TodoItem */}
+      <PageCard
+        title="今日待办"
+        extra={
+          <a
+            style={{ cursor: 'pointer', color: 'var(--primary)' }}
+            onClick={() => void navigate('/checkouts')}
+          >
+            查看全部 →
+          </a>
+        }
+        bodyStyle={{ padding: 0 }}
+      >
+        <div className="ux-todo-list">
+          <TodoItem
+            tone="amber"
+            icon={<ExportOutlined />}
+            title={`${pendingCheckouts.length} 单退房待验收`}
+            sub={
+              pendingCheckouts.length > 0
+                ? pendingCheckouts
+                    .slice(0, 2)
+                    .map((c) =>
+                      c.lease
+                        ? `${c.lease.tenant?.name ?? ''}（${c.lease.room?.roomNo ?? ''}）`
+                        : `${c.masterLease?.apartment?.name ?? ''}（房东：${c.masterLease?.landlord?.name ?? ''}）`,
+                    )
+                    .join(' · ')
+                    .concat(' —— 点击进入验收流程')
+                : '暂无待验收退房'
+            }
+            goText="去办理 →"
+            onClick={() => void navigate('/checkouts?status=PENDING')}
+            hidden={pendingCheckouts.length === 0}
+          />
+          <TodoItem
+            tone="red"
+            icon={<ClockCircleOutlined />}
+            title={`${overdueSummary?.totalCount ?? 0} 笔账单已逾期，合计 ${formatAmount(
+              overdueSummary?.totalAmount,
+            )}`}
+            sub={
+              earliestOverdue
+                ? `含押金抵扣可用，优先处理金额最大的 ${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
+                    earliestOverdue.totalAmount - earliestOverdue.paidAmount,
+                  )}）`
+                : '建议尽快催收'
+            }
+            goText="去催收 →"
+            onClick={() => void navigate('/bills?overdue=1')}
+            hidden={!overdueSummary || overdueSummary.totalCount === 0}
+          />
+          <TodoItem
+            tone="blue"
+            icon={<CalendarOutlined />}
+            title={`${dueTodayCount} 笔应收今日到期，合计 ${formatAmount(
+              dueTodayTotal,
+            )}`}
+            sub="到期未收将自动标记逾期"
+            goText="去收款 →"
+            onClick={() => void navigate('/bills?due=today')}
+            hidden={dueTodayCount === 0}
+          />
+          <TodoItem
+            tone="blue"
+            icon={<SearchOutlined />}
+            title={`${meterTodoCount} 间房本月待抄表`}
+            sub="建议在 27 号前完成，避免影响水电账单生成"
+            goText="去抄表 →"
+            onClick={() => void navigate('/meter-readings')}
+            hidden={meterTodoCount === 0}
+          />
+        </div>
+      </PageCard>
+
+      {/* KPI 指标卡：StatCard */}
+      <div className="ux-kpi-grid">
+        {stats.map((stat) => (
+          <StatCard
+            key={stat.title}
+            title={stat.title}
+            value={stat.value}
+            amount={stat.amount}
+            tone={stat.tone ?? 'plain'}
+            small={stat.small}
+            sub={stat.sub}
+          />
+        ))}
+      </div>
+
+      {/* 公寓本月经营明细：PageCard + Table */}
+      <PageCard
+        title="各公寓本月经营明细"
+        extra={<>{period} 账期</>}
+        bodyStyle={{ padding: 0 }}
+      >
+        <Table<ApartmentPeriodResultDto>
+          rowKey="apartmentId"
+          columns={columns}
+          dataSource={rows}
+          loading={overviewQuery.isLoading}
+          pagination={false}
+          className="ux-apartment-table"
+        />
+      </PageCard>
 
       <Drawer
         title={`对账：${selectedName}（${period}）`}
@@ -265,7 +525,16 @@ export default function DashboardPage() {
                 key: 'grossProfit',
                 label: '毛利',
                 children: (
-                  <span style={profitStyle(detail?.grossProfit)}>
+                  <span
+                    style={{
+                      color:
+                        detail?.grossProfit !== undefined &&
+                        detail.grossProfit < 0
+                          ? 'var(--danger)'
+                          : 'var(--text-1)',
+                      fontWeight: 600,
+                    }}
+                  >
                     {formatAmount(detail?.grossProfit)}
                   </span>
                 ),
@@ -314,6 +583,6 @@ export default function DashboardPage() {
           />
         </Spin>
       </Drawer>
-    </Card>
+    </Spin>
   );
 }

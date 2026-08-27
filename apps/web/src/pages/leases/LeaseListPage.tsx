@@ -1,8 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   App,
-  Button,
-  Card,
   DatePicker,
   Form,
   Input,
@@ -10,34 +8,42 @@ import {
   Modal,
   Radio,
   Select,
-  Space,
-  Table,
-  Tag,
 } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
+  useBillsControllerList,
   useLeasesControllerCreate,
   useLeasesControllerList,
   useRoomsControllerList,
   useTenantsControllerCreate,
   useTenantsControllerList,
+  BillStatus,
+  type Bill,
   type CreateLeaseDto,
   type LeaseDetailResponseDto,
   type LeaseListItemResponseDto,
-  type LeasesControllerListParams,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import {
-  enumLabel,
   enumOptions,
-  enumTag,
   FEE_TYPE,
   LEASE_STATUS,
   RENT_CYCLE,
 } from '../../constants/enums';
+import {
+  EnumStatusTag,
+  MoneyText,
+  PageHeader,
+  RoomTenantCell,
+  SearchInput,
+  SegmentedFilter,
+  StatusTag,
+  UxTable,
+} from '../../components';
+import type { UxColumn } from '../../components';
 
 interface CreateLeaseForm {
   roomId: string;
@@ -62,29 +68,99 @@ interface NewTenantForm {
   idNumber?: string;
 }
 
+type Segment = 'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
+
+/** 判断租约是否即将到期（30 天内） */
+function isExpiring(record: LeaseListItemResponseDto): boolean {
+  if (record.status !== 'ACTIVE' || record.hasExpired) return false;
+  return dayjs(record.endDate).diff(dayjs(), 'day') <= 30;
+}
+
+/** 判断租约是否已到期（含 ACTIVE 但已过结束日） */
+function isExpired(record: LeaseListItemResponseDto): boolean {
+  return record.status === 'EXPIRED' || record.hasExpired;
+}
+
+/** 判断租约是否已终止/续租 */
+function isTerminated(record: LeaseListItemResponseDto): boolean {
+  return record.status === 'TERMINATED' || record.status === 'RENEWED';
+}
+
+/** 判断账单是否未结清 */
+function isUnsettled(bill: Bill): boolean {
+  return (
+    bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
+  );
+}
+
+/** 判断账单是否逾期 */
+function isOverdueBill(bill: Bill): boolean {
+  return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
+}
+
+/** 按租约聚合待收金额与逾期标记 */
+interface LeasePending {
+  pending: number;
+  hasOverdue: boolean;
+  overdueDays: number;
+}
+
+function computePendingByLease(bills: Bill[]): Map<string, LeasePending> {
+  const map = new Map<string, LeasePending>();
+  for (const bill of bills) {
+    if (!bill.leaseId) continue;
+    const remaining = bill.totalAmount - bill.paidAmount;
+    if (remaining <= 0) continue;
+    const existing = map.get(bill.leaseId) ?? {
+      pending: 0,
+      hasOverdue: false,
+      overdueDays: 0,
+    };
+    existing.pending += remaining;
+    if (isOverdueBill(bill)) {
+      existing.hasOverdue = true;
+      const days = dayjs().diff(dayjs(bill.dueDate), 'day');
+      existing.overdueDays = Math.max(existing.overdueDays, days);
+    }
+    map.set(bill.leaseId, existing);
+  }
+  return map;
+}
+
+const SEG_LABELS: Record<Segment, string> = {
+  ACTIVE: '生效中',
+  EXPIRING: '即将到期',
+  DRAFT: '草稿',
+  EXPIRED: '已到期',
+  TERMINATED: '已终止',
+};
+
 export default function LeaseListPage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
 
-  const [status, setStatus] = useState<string>();
-  const [roomId, setRoomId] = useState<string>();
+  const [segment, setSegment] = useState<Segment>('ACTIVE');
+  const [keyword, setKeyword] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [newTenantOpen, setNewTenantOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
 
   const [form] = Form.useForm<CreateLeaseForm>();
   const [tenantForm] = Form.useForm<NewTenantForm>();
-  // 押金默认 2 倍房租（后端兜底），表单内实时提示
   const watchedRentAmount = Form.useWatch('rentAmount', form);
+  const watchedDeposit = Form.useWatch('roomDepositAmount', form);
+  const watchedRoomId = Form.useWatch('roomId', form);
 
-  const params: LeasesControllerListParams = {
-    ...(status
-      ? { status: status as LeasesControllerListParams['status'] }
-      : {}),
-    ...(roomId ? { roomId } : {}),
-  };
-  const { data, isLoading, refetch } = useLeasesControllerList(params);
-  const leases = data?.data ?? [];
+  const { data: leasesData, isLoading, refetch } = useLeasesControllerList();
+  const leases = leasesData?.data ?? [];
+
+  const { data: billsData } = useBillsControllerList();
+  const pendingMap = useMemo(
+    () => computePendingByLease((billsData?.data ?? []) as unknown as Bill[]),
+    [billsData],
+  );
 
   const roomsQuery = useRoomsControllerList();
   const rooms = roomsQuery.data?.data ?? [];
@@ -101,9 +177,7 @@ export default function LeaseListPage() {
         message.success('签约成功');
         setCreateOpen(false);
         void refetch();
-        const goDetail = () => {
-          void navigate(`/leases/${lease.id}`);
-        };
+        const goDetail = () => void navigate(`/leases/${lease.id}`);
         if (lease.warning) {
           modal.warning({
             title: '租金覆盖度提醒',
@@ -177,357 +251,828 @@ export default function LeaseListPage() {
     createMutation.mutate({ data: dto });
   };
 
+  // 分段计数
+  const counts = useMemo(() => {
+    return {
+      ACTIVE: leases.filter(
+        (l) => l.status === 'ACTIVE' && !isExpiring(l) && !l.hasExpired,
+      ).length,
+      EXPIRING: leases.filter(isExpiring).length,
+      DRAFT: leases.filter((l) => l.status === 'DRAFT').length,
+      EXPIRED: leases.filter(isExpired).length,
+      TERMINATED: leases.filter(isTerminated).length,
+    };
+  }, [leases]);
+
+  const filtered = useMemo(() => {
+    let list = leases;
+    switch (segment) {
+      case 'ACTIVE':
+        list = list.filter(
+          (l) => l.status === 'ACTIVE' && !isExpiring(l) && !l.hasExpired,
+        );
+        break;
+      case 'EXPIRING':
+        list = list.filter(isExpiring);
+        break;
+      case 'DRAFT':
+        list = list.filter((l) => l.status === 'DRAFT');
+        break;
+      case 'EXPIRED':
+        list = list.filter(isExpired);
+        break;
+      case 'TERMINATED':
+        list = list.filter(isTerminated);
+        break;
+    }
+    if (keyword.trim()) {
+      const kw = keyword.trim();
+      list = list.filter(
+        (l) =>
+          (l.room?.roomNo ?? '').includes(kw) ||
+          (l.room?.apartment?.name ?? '').includes(kw) ||
+          (l.tenant?.name ?? '').includes(kw),
+      );
+    }
+    return list;
+  }, [leases, segment, keyword]);
+
+  const columns: UxColumn[] = [
+    { key: 'room', title: '房间 · 租客', width: 200 },
+    { key: 'period', title: '租期', width: 210 },
+    { key: 'rent', title: '每期租金', width: 110, num: true },
+    { key: 'deposit', title: '押金', width: 110, num: true },
+    { key: 'pending', title: '待收', width: 130, num: true },
+    { key: 'status', title: '状态', width: 120, align: 'center' },
+    { key: 'actions', title: '操作', width: 200, align: 'right' },
+  ];
+
+  // 押金默认计算与提示
+  const expectedDeposit = watchedRentAmount
+    ? Math.round(watchedRentAmount * 2 * 100) / 100
+    : 0;
+  const depositHint =
+    watchedRentAmount != null && watchedRentAmount > 0
+      ? watchedDeposit != null && watchedDeposit !== expectedDeposit
+        ? {
+            text: `已手动修改（默认应为 ${formatAmount(expectedDeposit)}）`,
+            color: '#d97706',
+          }
+        : {
+            text: `已自动按两个月房租计算：${formatAmount(watchedRentAmount)} × 2 = ${formatAmount(expectedDeposit)}`,
+            color: '#4f46e5',
+          }
+      : null;
+
   const vacantRooms = rooms.filter((r) => r.status === 'VACANT');
+  // 按公寓分组房间选择网格
+  const roomsByApartment = useMemo(() => {
+    const map = new Map<string, typeof vacantRooms>();
+    for (const r of vacantRooms) {
+      const key = r.apartment?.id ?? r.apartmentId ?? '其他';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(r);
+    }
+    return map;
+  }, [vacantRooms]);
 
   return (
-    <Card
-      title="租约管理"
-      extra={
-        <Button type="primary" onClick={() => setCreateOpen(true)}>
-          签约
-        </Button>
-      }
-    >
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Select
-          allowClear
-          placeholder="状态筛选"
-          style={{ width: 160 }}
-          options={enumOptions(LEASE_STATUS)}
-          value={status}
-          onChange={(v) => setStatus(v)}
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="房间筛选"
-          style={{ width: 220 }}
-          options={rooms.map((r) => ({
-            label: `${r.apartment?.name ?? ''}-${r.roomNo}`,
-            value: r.id,
-          }))}
-          value={roomId}
-          onChange={(v) => setRoomId(v)}
-        />
-      </Space>
-
-      <Table<LeaseListItemResponseDto>
-        rowKey="id"
-        loading={isLoading}
-        dataSource={leases}
-        pagination={{ pageSize: 20 }}
-        columns={[
-          {
-            title: '房间',
-            key: 'room',
-            render: (_, record) =>
-              `${record.room?.apartment?.name ?? ''}-${record.room?.roomNo ?? ''}`,
-          },
-          {
-            title: '租客',
-            key: 'tenant',
-            render: (_, record) => (
-              <span>
-                {record.tenant?.name}
-                <span style={{ color: '#999', marginLeft: 8 }}>
-                  {record.tenant?.phone}
-                </span>
-              </span>
-            ),
-          },
-          {
-            title: '起止日期',
-            key: 'period',
-            render: (_, record) =>
-              `${formatDate(record.startDate)} ~ ${formatDate(record.endDate)}`,
-          },
-          {
-            title: '账期',
-            dataIndex: 'rentCycle',
-            render: (v: string) => enumLabel(RENT_CYCLE, v),
-          },
-          {
-            title: '租金',
-            dataIndex: 'rentAmount',
-            align: 'right',
-            render: (v: number) => formatAmount(v),
-          },
-          {
-            title: '状态',
-            key: 'status',
-            render: (_, record) => (
-              <Space size={4}>
-                {enumTag(LEASE_STATUS, record.status)}
-                {record.hasExpired && <Tag color="red">已过期</Tag>}
-              </Space>
-            ),
-          },
-          {
-            title: '操作',
-            key: 'actions',
-            render: (_, record) => (
-              <Link to={`/leases/${record.id}`}>详情</Link>
-            ),
-          },
-        ]}
+    <div>
+      <PageHeader
+        title="租约管理"
+        sub="押金默认自动带出「两个月房租」，可直接改。续租 / 换房时押金自动结转。"
+        actions={
+          <button
+            type="button"
+            className="ux-btn primary"
+            onClick={() => setCreateOpen(true)}
+          >
+            ＋ 新建租约
+          </button>
+        }
       />
 
+      <div className="ux-card">
+        <div className="ux-filterbar">
+          <SegmentedFilter
+            items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
+              key: s,
+              label: SEG_LABELS[s],
+              count: counts[s],
+            }))}
+            value={segment}
+            onChange={(key) => setSegment(key as Segment)}
+          />
+          <SearchInput
+            placeholder="房间号 / 租客姓名"
+            value={keyword}
+            onChange={setKeyword}
+          />
+        </div>
+
+        {/* 自定义 HTML table */}
+        <UxTable
+          columns={columns}
+          rows={filtered}
+          renderRow={(record) => {
+            const pending = pendingMap.get(record.id);
+            const rowClass = pending?.hasOverdue ? 'row-overdue' : '';
+            return (
+              <tr key={record.id} className={rowClass}>
+                <RoomTenantCell
+                  title={record.room?.roomNo ?? record.roomId}
+                  tenant={record.tenant?.name ?? ''}
+                  sub={
+                    <>
+                      {record.room?.apartment?.name ?? ''}
+                      {isExpiring(record) &&
+                        ` · ${formatDate(record.endDate)} 到期`}
+                    </>
+                  }
+                />
+                <td className="num-mono" style={{ fontSize: 12.5 }}>
+                  {formatDate(record.startDate)} ~ {formatDate(record.endDate)}
+                </td>
+                <td className="num">
+                  <MoneyText value={record.rentAmount} />
+                </td>
+                <td className="num">
+                  <MoneyText value={record.depositAmount} />
+                </td>
+                <td className="num">
+                  {!pending || pending.pending <= 0 ? (
+                    <span className="ux-note">—</span>
+                  ) : (
+                    <div>
+                      <MoneyText
+                        value={pending.pending}
+                        tone={pending.hasOverdue ? 'red' : 'plain'}
+                      />
+                      {pending.hasOverdue && (
+                        <div style={{ fontSize: 12, color: 'var(--danger)' }}>
+                          含逾期 {pending.overdueDays} 天
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </td>
+                <td style={{ textAlign: 'center' }}>
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      flexDirection: 'column',
+                      gap: 3,
+                      alignItems: 'center',
+                    }}
+                  >
+                    {isExpiring(record) ? (
+                      <StatusTag tone="amber">即将到期</StatusTag>
+                    ) : isExpired(record) ? (
+                      <StatusTag tone="amber">已到期</StatusTag>
+                    ) : isTerminated(record) ? (
+                      <StatusTag tone="red">已终止</StatusTag>
+                    ) : (
+                      <EnumStatusTag map={LEASE_STATUS} value={record.status} />
+                    )}
+                    {pending?.hasOverdue && (
+                      <StatusTag tone="red">逾期</StatusTag>
+                    )}
+                  </div>
+                </td>
+                <td style={{ textAlign: 'right' }}>
+                  <div style={{ display: 'inline-flex', gap: 6 }}>
+                    {record.status === 'ACTIVE' && !isExpired(record) && (
+                      <>
+                        <Link to={`/leases/${record.id}`}>
+                          <button type="button" className="ux-btn sm primary">
+                            收款
+                          </button>
+                        </Link>
+                        <Link to={`/leases/${record.id}`}>
+                          <button type="button" className="ux-btn sm">
+                            {isExpiring(record) ? '续租' : '变更'}
+                          </button>
+                        </Link>
+                        <Link to={`/leases/${record.id}`}>
+                          <button type="button" className="ux-btn sm danger">
+                            退租
+                          </button>
+                        </Link>
+                      </>
+                    )}
+                    {record.status !== 'ACTIVE' && (
+                      <Link to={`/leases/${record.id}`}>
+                        <button type="button" className="ux-btn sm">
+                          详情
+                        </button>
+                      </Link>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            );
+          }}
+          loading={isLoading}
+          loadingText="加载租约中"
+          emptyText="没有符合条件的租约"
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+        />
+      </div>
+
+      {/* 新建租约弹窗：720px · 房间卡片网格选择 */}
       <Modal
-        title="签约（创建租约）"
+        title="新建租约"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => form.submit()}
         confirmLoading={createMutation.isPending}
         destroyOnHidden
         width={720}
+        okText="✓ 提交签约"
+        cancelText="取消"
       >
+        <div className="ux-alert info" style={{ marginBottom: 16 }}>
+          <span>💡</span>
+          <span>
+            只需填 3 步：选房间 → 定租金押金 →
+            定租期。押金会自动按两个月房租计算，可直接改。
+          </span>
+        </div>
+
         <Form<CreateLeaseForm>
           form={form}
           layout="vertical"
           onFinish={onCreate}
           initialValues={{ status: 'DRAFT', rentCycle: 'MONTHLY' }}
         >
+          {/* ① 选择房间：网格卡片（原型 room-select-grid） */}
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+            ① 选择房间
+          </div>
+          <div className="ux-note" style={{ marginBottom: 10 }}>
+            仅显示空置房间，点击卡片即选中
+          </div>
           <Form.Item
             name="roomId"
-            label="房间"
             rules={[{ required: true, message: '请选择房间' }]}
+            style={{ marginBottom: 16 }}
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              placeholder="仅空置房间可签约"
-              options={vacantRooms.map((r) => ({
-                label: `${r.apartment?.name ?? ''}-${r.roomNo}`,
-                value: r.id,
-              }))}
-            />
+            <div style={{ display: 'none' }}>
+              <Select />
+            </div>
           </Form.Item>
+          <div
+            style={{
+              border: '1px solid var(--border)',
+              borderRadius: 10,
+              padding: 14,
+              background: '#fafafa',
+              marginBottom: 18,
+              maxHeight: 240,
+              overflowY: 'auto',
+            }}
+          >
+            {vacantRooms.length === 0 ? (
+              <div className="ux-empty" style={{ padding: 24 }}>
+                <div className="e-ic">🏠</div>暂无空置房间
+              </div>
+            ) : (
+              [...roomsByApartment.entries()].map(([aptId, aptRooms]) => {
+                const aptName = aptRooms[0]?.apartment?.name ?? '未分组';
+                return (
+                  <div key={aptId} style={{ marginBottom: aptName ? 14 : 0 }}>
+                    {aptName && (
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: 'var(--text-2)',
+                          marginBottom: 8,
+                        }}
+                      >
+                        {aptName}
+                      </div>
+                    )}
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                          'repeat(auto-fill, minmax(128px, 1fr))',
+                        gap: 10,
+                      }}
+                    >
+                      {aptRooms.map((r) => {
+                        const selected = watchedRoomId === r.id;
+                        return (
+                          <div
+                            key={r.id}
+                            onClick={() => {
+                              form.setFieldValue('roomId', r.id);
+                              if (
+                                (r.targetRent ?? 0) > 0 &&
+                                !form.getFieldValue('rentAmount')
+                              ) {
+                                const rr = r.targetRent ?? 0;
+                                form.setFieldsValue({
+                                  rentAmount: rr,
+                                  roomDepositAmount:
+                                    Math.round(rr * 2 * 100) / 100,
+                                });
+                              }
+                            }}
+                            style={{
+                              border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border-2)'}`,
+                              borderRadius: 10,
+                              padding: '12px 14px',
+                              background: selected
+                                ? 'rgba(59,130,246,0.05)'
+                                : '#fff',
+                              cursor: 'pointer',
+                              transition: 'all 0.15s',
+                              boxShadow: selected
+                                ? '0 0 0 3px rgba(59,130,246,0.12)'
+                                : 'none',
+                            }}
+                          >
+                            <div
+                              style={{
+                                fontSize: 15,
+                                fontWeight: 700,
+                                color: selected
+                                  ? 'var(--primary)'
+                                  : 'var(--text-1)',
+                              }}
+                            >
+                              {r.roomNo}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: 12,
+                                color: 'var(--text-2)',
+                                marginTop: 4,
+                              }}
+                            >
+                              {r.floor != null ? `${r.floor}F` : ''}
+                              {r.area ? ` · ${r.area}㎡` : ''}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: 13.5,
+                                fontWeight: 700,
+                                color: 'var(--text-1)',
+                                fontVariantNumeric: 'tabular-nums',
+                                marginTop: 8,
+                              }}
+                            >
+                              {formatAmount(r.targetRent ?? 0)}
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  color: 'var(--text-3)',
+                                  fontWeight: 400,
+                                  marginLeft: 2,
+                                }}
+                              >
+                                /月
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* ② 租客 */}
+          <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
+            ② 租客
+          </div>
+          <div className="ux-note" style={{ marginBottom: 10 }}>
+            支持从已有档案选择或新建
+          </div>
           <Form.Item
             name="tenantId"
-            label="租客"
             rules={[{ required: true, message: '请选择租客' }]}
+            style={{ marginTop: 2 }}
           >
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="选择租客"
+              placeholder="选择已有租客"
               options={tenants.map((t) => ({
                 label: `${t.name}（${t.phone}）`,
                 value: t.id,
               }))}
+              className="ux-select"
             />
           </Form.Item>
           {!newTenantOpen && (
-            <Button
-              type="link"
-              style={{ padding: 0, marginBottom: 16 }}
+            <button
+              type="button"
+              className="ux-btn sm"
+              style={{
+                marginBottom: 14,
+                marginTop: -4,
+                padding: '0 6px',
+                border: 'none',
+                height: 26,
+                color: 'var(--primary)',
+              }}
               onClick={() => setNewTenantOpen(true)}
             >
               没有该租客？点击新建租客
-            </Button>
+            </button>
           )}
           {newTenantOpen && (
-            <Card size="small" title="新建租客" style={{ marginBottom: 16 }}>
+            <div
+              className="ux-card"
+              style={{
+                marginBottom: 16,
+                background: '#fafafa',
+                padding: 14,
+              }}
+            >
+              <div className="ux-card-head" style={{ marginTop: 0 }}>
+                <div className="ux-card-title" style={{ fontSize: 14 }}>
+                  新建租客
+                </div>
+              </div>
               <Form<NewTenantForm>
                 form={tenantForm}
-                layout="inline"
+                layout="vertical"
                 onFinish={(values) =>
                   createTenantMutation.mutate({ data: values })
                 }
               >
+                <div className="ux-form-grid">
+                  <Form.Item
+                    name="name"
+                    rules={[{ required: true, message: '请输入姓名' }]}
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Input placeholder="姓名" className="ux-input" />
+                  </Form.Item>
+                  <Form.Item
+                    name="phone"
+                    rules={[
+                      { required: true, message: '请输入手机号' },
+                      { pattern: /^1\d{10}$/, message: '手机号格式不正确' },
+                    ]}
+                    style={{ marginBottom: 0 }}
+                  >
+                    <Input placeholder="手机号" className="ux-input" />
+                  </Form.Item>
+                  <Form.Item
+                    name="idNumber"
+                    style={{ marginBottom: 0, gridColumn: '1 / -1' }}
+                  >
+                    <Input
+                      placeholder="身份证号（可选）"
+                      className="ux-input"
+                    />
+                  </Form.Item>
+                </div>
+                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                  <button
+                    type="submit"
+                    className="ux-btn sm primary"
+                    disabled={createTenantMutation.isPending}
+                  >
+                    创建并选中
+                  </button>
+                  <button
+                    type="button"
+                    className="ux-btn sm"
+                    onClick={() => setNewTenantOpen(false)}
+                  >
+                    取消
+                  </button>
+                </div>
+              </Form>
+            </div>
+          )}
+
+          {/* ③ 定租金押金 */}
+          <div
+            style={{
+              fontSize: 15,
+              fontWeight: 700,
+              marginBottom: 4,
+              marginTop: 6,
+            }}
+          >
+            ③ 定租金押金
+          </div>
+          <div className="ux-note" style={{ marginBottom: 10 }}>
+            押金默认 = 租金 × 2，可修改
+          </div>
+          <div className="ux-form-grid">
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                每期租金（元）<span className="req">*</span>
+              </label>
+              <div className="ux-field-with-suffix">
                 <Form.Item
-                  name="name"
-                  rules={[{ required: true, message: '姓名' }]}
+                  name="rentAmount"
+                  noStyle
+                  rules={[{ required: true, message: '请输入租金' }]}
                 >
-                  <Input placeholder="姓名" style={{ width: 120 }} />
-                </Form.Item>
-                <Form.Item
-                  name="phone"
-                  rules={[
-                    { required: true, message: '手机号' },
-                    { pattern: /^1\d{10}$/, message: '手机号格式不正确' },
-                  ]}
-                >
-                  <Input placeholder="手机号" style={{ width: 160 }} />
-                </Form.Item>
-                <Form.Item name="idNumber">
-                  <Input
-                    placeholder="身份证号（可选）"
-                    style={{ width: 180 }}
+                  <InputNumber
+                    min={1}
+                    precision={2}
+                    style={{ width: '100%' }}
+                    className="ux-input mono"
+                    onChange={(v) => {
+                      if (v != null && v > 0) {
+                        const auto = Math.round(v * 2 * 100) / 100;
+                        form.setFieldValue('roomDepositAmount', auto);
+                      }
+                    }}
                   />
                 </Form.Item>
-                <Form.Item>
-                  <Space>
-                    <Button
-                      type="primary"
-                      htmlType="submit"
-                      size="small"
-                      loading={createTenantMutation.isPending}
-                    >
-                      创建并选中
-                    </Button>
-                    <Button
-                      size="small"
-                      onClick={() => setNewTenantOpen(false)}
-                    >
-                      取消
-                    </Button>
-                  </Space>
+                <span className="suffix">元/期</span>
+              </div>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">房租押金（元）</label>
+              <div className="ux-field-with-suffix">
+                <Form.Item name="roomDepositAmount" noStyle>
+                  <InputNumber
+                    min={0}
+                    precision={2}
+                    style={{ width: '100%' }}
+                    className="ux-input mono"
+                  />
                 </Form.Item>
-              </Form>
-            </Card>
-          )}
-          <Space size={16} wrap>
-            <Form.Item
-              name="startDate"
-              label="起租日期"
-              rules={[{ required: true, message: '请选择起租日期' }]}
-            >
-              <DatePicker />
-            </Form.Item>
-            <Form.Item
-              name="endDate"
-              label="结束日期"
-              rules={[{ required: true, message: '请选择结束日期' }]}
-            >
-              <DatePicker
-                disabledDate={(d) => {
-                  const start = form.getFieldValue('startDate') as
-                    Dayjs | undefined;
-                  return start ? d.isBefore(dayjs(start)) : false;
-                }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="rentCycle"
-              label="付款周期"
-              rules={[{ required: true }]}
-            >
-              <Select
-                style={{ width: 120 }}
-                options={enumOptions(RENT_CYCLE)}
-              />
-            </Form.Item>
-          </Space>
-          <Space size={16} wrap>
-            <Form.Item
-              name="rentAmount"
-              label="每期租金（元）"
-              rules={[{ required: true, message: '请输入租金' }]}
-            >
-              <InputNumber min={1} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="waterUnitPrice"
-              label="水费单价（元/吨）"
-              rules={[{ required: true, message: '请输入水费单价' }]}
-            >
-              <InputNumber min={1} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="powerUnitPrice"
-              label="电费单价（元/度）"
-              rules={[{ required: true, message: '请输入电费单价' }]}
-            >
-              <InputNumber min={1} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-          </Space>
-          <Space size={16} wrap>
-            <Form.Item
-              name="roomDepositAmount"
-              label="房租押金（元，可选）"
-              extra="缺省为 2 倍房租"
-            >
-              <InputNumber
-                min={0}
-                precision={2}
-                style={{ width: 160 }}
-                placeholder={
-                  watchedRentAmount
-                    ? String(Math.round(watchedRentAmount * 2 * 100) / 100)
-                    : undefined
-                }
-              />
-            </Form.Item>
-            <Form.Item name="keyDepositAmount" label="钥匙押金（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="initialWaterReading" label="初始水表读数（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="initialPowerReading" label="初始电表读数（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-          </Space>
-          <Form.Item
-            name="status"
-            label="初始状态"
-            rules={[{ required: true }]}
+                <span className="suffix">元</span>
+              </div>
+              {depositHint && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    marginTop: 4,
+                    color: depositHint.color,
+                    fontWeight: 600,
+                  }}
+                >
+                  {depositHint.text}
+                </div>
+              )}
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">钥匙押金（元）</label>
+              <div className="ux-field-with-suffix">
+                <Form.Item name="keyDepositAmount" noStyle>
+                  <InputNumber
+                    min={0}
+                    precision={2}
+                    style={{ width: '100%' }}
+                    className="ux-input mono"
+                  />
+                </Form.Item>
+                <span className="suffix">元</span>
+              </div>
+            </div>
+          </div>
+
+          {/* ④ 定租期与附加费 */}
+          <div
+            style={{
+              fontSize: 15,
+              fontWeight: 700,
+              marginBottom: 4,
+              marginTop: 6,
+            }}
           >
-            <Radio.Group
-              options={[
-                { label: '草稿（不占用房间）', value: 'DRAFT' },
-                { label: '立即生效（占用房间）', value: 'ACTIVE' },
-              ]}
-            />
-          </Form.Item>
+            ④ 定租期与附加费
+          </div>
+          <div className="ux-form-grid">
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                起租日期<span className="req">*</span>
+              </label>
+              <Form.Item
+                name="startDate"
+                noStyle
+                rules={[{ required: true, message: '请选择起租日期' }]}
+              >
+                <DatePicker style={{ width: '100%' }} />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                结束日期<span className="req">*</span>
+              </label>
+              <Form.Item
+                name="endDate"
+                noStyle
+                rules={[{ required: true, message: '请选择结束日期' }]}
+              >
+                <DatePicker
+                  style={{ width: '100%' }}
+                  disabledDate={(d) => {
+                    const start = form.getFieldValue('startDate') as
+                      Dayjs | undefined;
+                    return start ? d.isBefore(dayjs(start)) : false;
+                  }}
+                />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                付款周期<span className="req">*</span>
+              </label>
+              <Form.Item name="rentCycle" noStyle rules={[{ required: true }]}>
+                <Select
+                  style={{ width: '100%' }}
+                  options={enumOptions(RENT_CYCLE)}
+                />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                水费单价（元/吨）<span className="req">*</span>
+              </label>
+              <Form.Item
+                name="waterUnitPrice"
+                noStyle
+                rules={[{ required: true, message: '请输入水费单价' }]}
+              >
+                <InputNumber
+                  min={1}
+                  precision={2}
+                  style={{ width: '100%' }}
+                  className="ux-input mono"
+                />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">
+                电费单价（元/度）<span className="req">*</span>
+              </label>
+              <Form.Item
+                name="powerUnitPrice"
+                noStyle
+                rules={[{ required: true, message: '请输入电费单价' }]}
+              >
+                <InputNumber
+                  min={1}
+                  precision={2}
+                  style={{ width: '100%' }}
+                  className="ux-input mono"
+                />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">初始水表读数（可选）</label>
+              <Form.Item name="initialWaterReading" noStyle>
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  style={{ width: '100%' }}
+                  className="ux-input mono"
+                />
+              </Form.Item>
+            </div>
+            <div className="ux-form-item">
+              <label className="ux-form-label">初始电表读数（可选）</label>
+              <Form.Item name="initialPowerReading" noStyle>
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  style={{ width: '100%' }}
+                  className="ux-input mono"
+                />
+              </Form.Item>
+            </div>
+          </div>
+
+          <div className="ux-form-item" style={{ marginTop: 8 }}>
+            <label className="ux-form-label">初始状态</label>
+            <Form.Item name="status" noStyle rules={[{ required: true }]}>
+              <Radio.Group
+                options={[
+                  { label: '草稿（不占用房间）', value: 'DRAFT' },
+                  { label: '立即生效（占用房间）', value: 'ACTIVE' },
+                ]}
+              />
+            </Form.Item>
+          </div>
+
           <Form.List name="fees">
             {(fields, { add, remove }) => (
               <>
-                {fields.map((field) => (
-                  <Space
+                <div
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 600,
+                    marginBottom: 8,
+                    marginTop: 6,
+                  }}
+                >
+                  附加费（可选）
+                </div>
+                {fields.length === 0 && (
+                  <div
+                    style={{
+                      border: '1px dashed var(--border-2)',
+                      borderRadius: 8,
+                      padding: 12,
+                      textAlign: 'center',
+                      color: 'var(--text-3)',
+                      fontSize: 13,
+                      marginBottom: 8,
+                    }}
+                  >
+                    没有附加费（如管理费、宽带、垃圾处理），可点击下方添加
+                  </div>
+                )}
+                {fields.map((field, idx) => (
+                  <div
                     key={field.key}
-                    align="baseline"
-                    wrap
-                    style={{ display: 'flex', marginBottom: 8 }}
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '120px 1fr 140px auto',
+                      gap: 10,
+                      marginBottom: 8,
+                      alignItems: 'center',
+                    }}
                   >
                     <Form.Item
                       name={[field.name, 'type']}
-                      label={field.name === 0 ? '附加费类型' : ''}
+                      noStyle
                       rules={[{ required: true, message: '类型' }]}
                     >
                       <Select
-                        style={{ width: 130 }}
                         options={enumOptions(FEE_TYPE)}
-                        placeholder="类型"
+                        placeholder={idx === 0 ? '类型' : ''}
                       />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'name']}
-                      label={field.name === 0 ? '名称' : ''}
+                      noStyle
                       rules={[{ required: true, message: '名称' }]}
                     >
-                      <Input placeholder="如：管理费" style={{ width: 160 }} />
+                      <Input
+                        placeholder={idx === 0 ? '如：管理费' : ''}
+                        className="ux-input"
+                      />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'amount']}
-                      label={field.name === 0 ? '每期金额' : ''}
+                      noStyle
                       rules={[{ required: true, message: '金额' }]}
                     >
                       <InputNumber
                         min={1}
                         precision={2}
-                        style={{ width: 130 }}
+                        style={{ width: '100%' }}
+                        className="ux-input mono"
+                        placeholder={idx === 0 ? '每期金额' : ''}
                       />
                     </Form.Item>
-                    <MinusCircleOutlined onClick={() => remove(field.name)} />
-                  </Space>
+                    <button
+                      type="button"
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: '#9ca3af',
+                        cursor: 'pointer',
+                        fontSize: 16,
+                        padding: '6px 10px',
+                      }}
+                      onClick={() => remove(field.name)}
+                    >
+                      <MinusCircleOutlined />
+                    </button>
+                  </div>
                 ))}
-                <Form.Item>
-                  <Button
-                    type="dashed"
+                <div style={{ marginTop: 4 }}>
+                  <button
+                    type="button"
+                    className="ux-btn"
                     onClick={() => add()}
-                    icon={<PlusOutlined />}
+                    style={{
+                      width: '100%',
+                      borderStyle: 'dashed',
+                      color: 'var(--primary)',
+                      borderColor: '#bfdbfe',
+                      background: '#fff',
+                    }}
                   >
-                    添加附加费
-                  </Button>
-                </Form.Item>
+                    <PlusOutlined style={{ fontSize: 13 }} /> 添加附加费
+                  </button>
+                </div>
               </>
             )}
           </Form.List>
         </Form>
       </Modal>
-    </Card>
+    </div>
   );
 }

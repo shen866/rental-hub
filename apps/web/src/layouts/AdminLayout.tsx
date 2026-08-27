@@ -1,7 +1,6 @@
 import {
   AccountBookOutlined,
   ApartmentOutlined,
-  RobotOutlined,
   ContactsOutlined,
   DashboardOutlined,
   ExportOutlined,
@@ -10,159 +9,105 @@ import {
   MoneyCollectOutlined,
   PayCircleOutlined,
   ProfileOutlined,
-  ReadOutlined,
   SettingOutlined,
   TeamOutlined,
   ThunderboltOutlined,
   TransactionOutlined,
-  UserOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Avatar,
-  Dropdown,
-  Form,
-  Input,
-  Layout,
-  Menu,
-  Modal,
-  Space,
-} from 'antd';
-import { useState } from 'react';
+import { App, Dropdown, Form, Input, Layout, Modal } from 'antd';
+import type { ReactNode } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import type { MenuProps } from 'antd';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useAuthControllerChangePassword } from '@rental-hub/api-client';
+import {
+  useAuthControllerChangePassword,
+  useBillsControllerOverdueSummary,
+  useCheckoutsControllerList,
+} from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
+import { SearchInput } from '../components';
 import { useErrorMessage } from '../lib/http';
 
-const { Header, Sider, Content } = Layout;
+const { Header, Content } = Layout;
 
-const MENU_ITEMS = [
-  { key: '/', icon: <DashboardOutlined />, label: <Link to="/">工作台</Link> },
-  {
-    type: 'group' as const,
-    key: 'group-property',
-    label: '房源与契约',
-    children: [
-      {
-        key: '/apartments',
-        icon: <HomeOutlined />,
-        label: <Link to="/apartments">公寓房间</Link>,
-      },
-      {
-        key: '/master-leases',
-        icon: <FileTextOutlined />,
-        label: <Link to="/master-leases">拿房合同</Link>,
-      },
-      {
-        key: '/leases',
-        icon: <ProfileOutlined />,
-        label: <Link to="/leases">租约</Link>,
-      },
-      {
-        key: '/checkouts',
-        icon: <ExportOutlined />,
-        label: <Link to="/checkouts">退房验收</Link>,
-      },
-      {
-        key: '/landlords',
-        icon: <ContactsOutlined />,
-        label: <Link to="/landlords">房东</Link>,
-      },
-      {
-        key: '/tenants',
-        icon: <TeamOutlined />,
-        label: <Link to="/tenants">租客</Link>,
-      },
-    ],
-  },
-  {
-    type: 'group' as const,
-    key: 'group-finance',
-    label: '资金账务',
-    children: [
-      {
-        key: '/bills',
-        icon: <ReadOutlined />,
-        label: <Link to="/bills">账单</Link>,
-      },
-      {
-        key: '/payments',
-        icon: <MoneyCollectOutlined />,
-        label: <Link to="/payments">收款记录</Link>,
-      },
-      {
-        key: '/expenses',
-        icon: <WalletOutlined />,
-        label: <Link to="/expenses">应付</Link>,
-      },
-      {
-        key: '/disbursements',
-        icon: <TransactionOutlined />,
-        label: <Link to="/disbursements">付款记录</Link>,
-      },
-      {
-        key: '/deposits',
-        icon: <AccountBookOutlined />,
-        label: <Link to="/deposits">押金台账</Link>,
-      },
-    ],
-  },
-  {
-    type: 'group' as const,
-    key: 'group-meter',
-    label: '水电抄表',
-    children: [
-      {
-        key: '/meter-readings',
-        icon: <ApartmentOutlined />,
-        label: <Link to="/meter-readings">分表抄表</Link>,
-      },
-      {
-        key: '/master-meter-readings',
-        icon: <ThunderboltOutlined />,
-        label: <Link to="/master-meter-readings">总表抄表</Link>,
-      },
-    ],
-  },
-  { type: 'divider' as const },
-  {
-    type: 'group' as const,
-    key: 'group-agent',
-    label: 'AI 助手',
-    children: [
-      {
-        key: '/agent',
-        icon: <RobotOutlined />,
-        label: <Link to="/agent">对话</Link>,
-      },
-      {
-        key: '/agent/manage',
-        icon: <SettingOutlined />,
-        label: <Link to="/agent/manage">Agent 管理</Link>,
-      },
-    ],
-  },
-  {
-    key: '/organization',
-    icon: <SettingOutlined />,
-    label: <Link to="/organization">组织管理</Link>,
-  },
+/** 面包屑映射（与原型一致） */
+const CRUMB_MAP: Record<string, string> = {
+  '/': '工作台',
+  '/bills': '账单 · 收款',
+  '/checkouts': '退房结算',
+  '/meter-readings': '分表抄表',
+  '/master-meter-readings': '总表抄表',
+  '/leases': '租约管理',
+  '/apartments': '公寓房间',
+  '/master-leases': '拿房合同',
+  '/landlords': '房东',
+  '/tenants': '租客',
+  '/payments': '收款记录',
+  '/expenses': '应付 · 付款',
+  '/disbursements': '付款记录',
+  '/deposits': '押金台账',
+  '/organization': '组织管理',
+};
+
+/** 所有菜单关联的顶级路由，用于高亮 */
+const MENU_KEYS = [
+  '/',
+  '/bills',
+  '/checkouts',
+  '/meter-readings',
+  '/master-meter-readings',
+  '/leases',
+  '/apartments',
+  '/master-leases',
+  '/landlords',
+  '/tenants',
+  '/payments',
+  '/expenses',
+  '/disbursements',
+  '/deposits',
+  '/organization',
 ];
 
-const MENU_KEYS = MENU_ITEMS.flatMap((item) =>
-  'children' in item && item.children
-    ? item.children.map((child) => child.key)
-    : 'key' in item && item.key
-      ? [item.key]
-      : [],
-);
-
-function selectedMenuKey(pathname: string): string {
-  const match = MENU_KEYS.filter((key) => key !== '/').find((key) =>
-    pathname.startsWith(key),
+function matchedMenuKey(pathname: string): string {
+  const sub = MENU_KEYS.filter((k) => k !== '/').find((k) =>
+    pathname.startsWith(k),
   );
-  return match ?? '/';
+  return sub ?? '/';
+}
+
+/** 全局搜索：按原型跳转账单页 */
+function GlobalSearch() {
+  const navigate = useNavigate();
+  return (
+    <SearchInput
+      width={220}
+      placeholder="搜索房间 / 租客 / 房东"
+      onSearch={(kw) => void navigate(`/bills?q=${encodeURIComponent(kw)}`)}
+    />
+  );
+}
+
+/** 侧边栏菜单项（原型：深色 #0f172a · 分组 · 选中色 primary · badge） */
+interface NavItem {
+  key: string;
+  icon: ReactNode;
+  label: string;
+  path: string;
+  badge?: number;
+  badgeTone?: 'danger' | 'warn';
+}
+
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+/** 取用户名首字：中文取首字，英文取首字母大写 */
+function initial(name: string): string {
+  if (!name) return 'U';
+  const ch = name.trim().charAt(0);
+  return ch.toUpperCase();
 }
 
 export default function AdminLayout() {
@@ -171,6 +116,7 @@ export default function AdminLayout() {
   const location = useLocation();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+
   const [pwdOpen, setPwdOpen] = useState(false);
   const [pwdForm] = Form.useForm<{
     oldPassword: string;
@@ -189,91 +135,265 @@ export default function AdminLayout() {
     },
   });
 
+  // 管理后台为独立滚动容器，避免 body 滚动导致顶栏/侧边栏错位
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+
+  /** 侧边栏徽标：账单逾期（红）/ 退房待验收（琥珀） */
+  const overdueQuery = useBillsControllerOverdueSummary({
+    query: { refetchInterval: 60_000 },
+  });
+  const pendingCheckoutQuery = useCheckoutsControllerList(
+    { status: 'PENDING' },
+    { query: { refetchInterval: 60_000 } },
+  );
+  const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
+  const pendingCheckoutCount =
+    (pendingCheckoutQuery.data?.data?.length ?? 0) || 0;
+
+  const navGroups: NavGroup[] = useMemo(
+    () => [
+      {
+        title: '工作台',
+        items: [
+          {
+            key: '/',
+            icon: <DashboardOutlined />,
+            label: '工作台',
+            path: '/',
+          },
+        ],
+      },
+      {
+        title: '日常收租',
+        items: [
+          {
+            key: '/bills',
+            icon: <PayCircleOutlined />,
+            label: '账单 · 收款',
+            path: '/bills',
+            badge: overdueCount || undefined,
+            badgeTone: 'danger',
+          },
+          {
+            key: '/checkouts',
+            icon: <ExportOutlined />,
+            label: '退房结算',
+            path: '/checkouts',
+            badge: pendingCheckoutCount || undefined,
+            badgeTone: 'warn',
+          },
+          {
+            key: '/meter-readings',
+            icon: <ApartmentOutlined />,
+            label: '分表抄表',
+            path: '/meter-readings',
+          },
+          {
+            key: '/master-meter-readings',
+            icon: <ThunderboltOutlined />,
+            label: '总表抄表',
+            path: '/master-meter-readings',
+          },
+        ],
+      },
+      {
+        title: '租务管理',
+        items: [
+          {
+            key: '/leases',
+            icon: <ProfileOutlined />,
+            label: '租约管理',
+            path: '/leases',
+          },
+          {
+            key: '/apartments',
+            icon: <HomeOutlined />,
+            label: '公寓房间',
+            path: '/apartments',
+          },
+          {
+            key: '/master-leases',
+            icon: <FileTextOutlined />,
+            label: '拿房合同',
+            path: '/master-leases',
+          },
+          {
+            key: '/landlords',
+            icon: <ContactsOutlined />,
+            label: '房东',
+            path: '/landlords',
+          },
+          {
+            key: '/tenants',
+            icon: <TeamOutlined />,
+            label: '租客',
+            path: '/tenants',
+          },
+        ],
+      },
+      {
+        title: '资金账务',
+        items: [
+          {
+            key: '/payments',
+            icon: <MoneyCollectOutlined />,
+            label: '收款记录',
+            path: '/payments',
+          },
+          {
+            key: '/expenses',
+            icon: <WalletOutlined />,
+            label: '应付 · 付款',
+            path: '/expenses',
+          },
+          {
+            key: '/disbursements',
+            icon: <TransactionOutlined />,
+            label: '付款记录',
+            path: '/disbursements',
+          },
+          {
+            key: '/deposits',
+            icon: <AccountBookOutlined />,
+            label: '押金台账',
+            path: '/deposits',
+          },
+        ],
+      },
+      {
+        title: '系统',
+        items: [
+          {
+            key: '/organization',
+            icon: <SettingOutlined />,
+            label: '组织管理',
+            path: '/organization',
+          },
+        ],
+      },
+    ],
+    [overdueCount, pendingCheckoutCount],
+  );
+
+  const activeKey = matchedMenuKey(location.pathname);
+  const crumb = CRUMB_MAP[activeKey] ?? '工作台';
+
+  /** 用户下拉菜单 */
+  const userMenu: MenuProps = {
+    items: [
+      { key: 'password', label: '修改密码' },
+      { key: 'logout', label: '退出登录', danger: true },
+    ],
+    onClick: ({ key }) => {
+      if (key === 'password') {
+        setPwdOpen(true);
+      } else if (key === 'logout') {
+        signOut();
+        void navigate('/login');
+      }
+    },
+  };
+
   return (
-    <Layout style={{ minHeight: '100vh' }}>
-      <Sider
-        theme="dark"
-        width={208}
-        style={{
-          position: 'sticky',
-          top: 0,
-          height: '100vh',
-        }}
-      >
-        <div
-          style={{
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
-          <div
-            style={{
-              height: 48,
-              margin: 12,
-              color: '#fff',
-              fontSize: 18,
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              flexShrink: 0,
-            }}
-          >
-            <PayCircleOutlined style={{ marginRight: 8 }} />
-            rental-hub
+    <Layout
+      style={{
+        minHeight: '100vh',
+        background: 'var(--bg)',
+        flexDirection: 'row',
+      }}
+    >
+      {/* 原型样式侧边栏（不使用 AntD Sider/Menu，以 1:1 还原结构/间距/颜色/badge） */}
+      <aside className="ux-sidebar">
+        <div className="ux-brand">
+          <div className="logo">
+            <PayCircleOutlined />
           </div>
-          <div
-            className="sider-menu-scroll"
-            style={{ flex: 1, overflowY: 'auto' }}
-          >
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectedKeys={[selectedMenuKey(location.pathname)]}
-              items={MENU_ITEMS}
-            />
-          </div>
+          <span>租易管</span>
         </div>
-      </Sider>
-      <Layout>
+        <nav className="ux-nav">
+          {navGroups.map((g) => (
+            <div key={g.title}>
+              <div className="ux-nav-group">{g.title}</div>
+              {g.items.map((it) => {
+                const active = it.key === activeKey;
+                return (
+                  <Link
+                    key={it.key}
+                    to={it.path}
+                    className={`ux-nav-item${active ? ' active' : ''}`}
+                  >
+                    <span className="ic">{it.icon}</span>
+                    <span>{it.label}</span>
+                    {it.badge ? (
+                      <span
+                        className={`badge${it.badgeTone === 'warn' ? ' amber' : ''}`}
+                      >
+                        {it.badge}
+                      </span>
+                    ) : null}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+      </aside>
+
+      {/* 主区域 */}
+      <div className="ux-main">
         <Header
           style={{
-            background: '#fff',
-            padding: '0 24px',
-            display: 'flex',
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-            borderBottom: '1px solid #f0f0f0',
+            height: 0,
+            lineHeight: 'normal',
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
           }}
         >
-          <Space size="large">
-            <Dropdown
-              menu={{
-                items: [
-                  { key: 'password', label: '修改密码' },
-                  { key: 'logout', label: '退出登录', danger: true },
-                ],
-                onClick: ({ key }) => {
-                  if (key === 'password') {
-                    setPwdOpen(true);
-                  } else if (key === 'logout') {
-                    signOut();
-                    void navigate('/login');
-                  }
-                },
-              }}
-            >
-              <Space style={{ cursor: 'pointer' }}>
-                <Avatar size="small" icon={<UserOutlined />} />
-                {user?.username ?? '用户'}
-              </Space>
-            </Dropdown>
-          </Space>
+          <div className="ux-topbar">
+            <div className="crumbs">
+              <b>{crumb}</b>
+            </div>
+            <div className="tools">
+              <GlobalSearch />
+              <button
+                type="button"
+                className="ux-btn"
+                onClick={() => void navigate('/leases?new=1')}
+              >
+                <ProfileOutlined /> 新建租约
+              </button>
+              <button
+                type="button"
+                className="ux-btn primary"
+                onClick={() => void navigate('/bills?collect=1')}
+              >
+                <MoneyCollectOutlined /> 记一笔收款
+              </button>
+              <Dropdown menu={userMenu} placement="bottomRight">
+                <div className="ux-tb-user">
+                  <div className="ux-avatar">
+                    {initial(user?.username ?? 'U')}
+                  </div>
+                  <span>{user?.username ?? '用户'}</span>
+                </div>
+              </Dropdown>
+            </div>
+          </div>
         </Header>
-        <Content style={{ padding: 24 }}>
-          <Outlet />
+
+        <Content style={{ padding: 0, background: 'transparent' }}>
+          <div className="ux-content">
+            <Outlet />
+          </div>
         </Content>
-      </Layout>
+      </div>
 
       <Modal
         title="修改密码"

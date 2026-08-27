@@ -137,10 +137,6 @@ export const PERMISSION: Record<string, EnumMeta> = {
   'org:manage': meta('组织管理'),
   'org_role:manage': meta('角色管理'),
   'member:manage': meta('成员管理'),
-  'provider:view': meta('AI Provider 查看'),
-  'provider:manage': meta('AI Provider 管理'),
-  'agent:view': meta('AI Agent 查看'),
-  'agent:manage': meta('AI Agent 管理'),
 };
 
 /** 拿房合同递增档位类型 */

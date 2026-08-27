@@ -1,5 +1,4 @@
 import {
-  ArrowLeftOutlined,
   DeleteOutlined,
   EditOutlined,
   MinusCircleOutlined,
@@ -8,7 +7,6 @@ import {
 import {
   App,
   Button,
-  Card,
   Descriptions,
   Form,
   Input,
@@ -18,6 +16,7 @@ import {
   Radio,
   Select,
   Space,
+  Spin,
   Table,
   Tabs,
 } from 'antd';
@@ -40,9 +39,9 @@ import type {
   Room,
   UpdateRoomDto,
 } from '@rental-hub/api-client';
+import { DetailHeader, EnumStatusTag } from '../../components';
 import {
   enumOptions,
-  enumTag,
   LEASE_STATUS,
   METER_TYPE,
   ROOM_STATUS,
@@ -248,7 +247,9 @@ export default function ApartmentDetailPage() {
       title: '状态',
       dataIndex: 'status',
       width: 100,
-      render: (value: string) => enumTag(ROOM_STATUS, value),
+      render: (value: string) => (
+        <EnumStatusTag map={ROOM_STATUS} value={value} />
+      ),
     },
     {
       title: '目标租金',
@@ -302,7 +303,9 @@ export default function ApartmentDetailPage() {
       title: '类型',
       dataIndex: 'type',
       width: 90,
-      render: (value: string) => enumTag(METER_TYPE, value),
+      render: (value: string) => (
+        <EnumStatusTag map={METER_TYPE} value={value} />
+      ),
     },
     {
       title: '关联房间',
@@ -343,49 +346,75 @@ export default function ApartmentDetailPage() {
     },
   ];
 
+  if (isLoading && !apartment) {
+    return <Spin style={{ display: 'block', margin: '120px auto' }} />;
+  }
+  if (!apartment) {
+    return (
+      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
+        公寓不存在或已被删除
+      </div>
+    );
+  }
+
   return (
-    <Card
-      title={apartment?.name ?? '公寓详情'}
-      loading={isLoading && !apartment}
-      extra={
-        <Button icon={<ArrowLeftOutlined />} onClick={() => void navigate(-1)}>
-          返回
-        </Button>
-      }
-    >
-      <Descriptions column={3} style={{ marginBottom: 16 }}>
-        <Descriptions.Item label="名称">
-          {apartment?.name ?? '-'}
-        </Descriptions.Item>
-        <Descriptions.Item label="地址">
-          {apartment?.address ?? '-'}
-        </Descriptions.Item>
-        <Descriptions.Item label="楼层数">
-          {apartment?.floors ?? '-'}
-        </Descriptions.Item>
-        <Descriptions.Item label="房间数">{rooms.length}</Descriptions.Item>
-        <Descriptions.Item label="空置数">
-          {rooms.filter((room) => room.status === 'VACANT').length}
-        </Descriptions.Item>
-        <Descriptions.Item label="当前拿房合同">
-          {currentMasterLease ? (
-            <Space size={4}>
-              <Link to={`/master-leases/${currentMasterLease.id}`}>
-                {currentMasterLease.landlord?.name ?? '-'}
-              </Link>
-              {enumTag(LEASE_STATUS, currentMasterLease.status)}
-            </Space>
-          ) : (
-            <Link to="/master-leases">未签约，去签约</Link>
-          )}
-        </Descriptions.Item>
-        <Descriptions.Item label="创建时间">
-          {formatDate(apartment?.createdAt)}
-        </Descriptions.Item>
-      </Descriptions>
+    <div>
+      <DetailHeader
+        avatarText={apartment.name?.[0] ?? '寓'}
+        title={apartment.name}
+        sub={
+          <>
+            {apartment.address ?? '暂无地址'} · 共 {apartment.floors ?? '-'} 层
+            · {rooms.length} 间房（空置{' '}
+            {rooms.filter((room) => room.status === 'VACANT').length} 间）
+          </>
+        }
+        onBack={() => void navigate(-1)}
+      />
 
       <Tabs
         items={[
+          {
+            key: 'overview',
+            label: '概览',
+            children: (
+              <Descriptions column={3}>
+                <Descriptions.Item label="名称">
+                  {apartment.name ?? '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="地址">
+                  {apartment.address ?? '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="楼层数">
+                  {apartment.floors ?? '-'}
+                </Descriptions.Item>
+                <Descriptions.Item label="房间数">
+                  {rooms.length}
+                </Descriptions.Item>
+                <Descriptions.Item label="空置数">
+                  {rooms.filter((room) => room.status === 'VACANT').length}
+                </Descriptions.Item>
+                <Descriptions.Item label="当前拿房合同">
+                  {currentMasterLease ? (
+                    <Space size={4}>
+                      <Link to={`/master-leases/${currentMasterLease.id}`}>
+                        {currentMasterLease.landlord?.name ?? '-'}
+                      </Link>
+                      <EnumStatusTag
+                        map={LEASE_STATUS}
+                        value={currentMasterLease.status}
+                      />
+                    </Space>
+                  ) : (
+                    <Link to="/master-leases">未签约，去签约</Link>
+                  )}
+                </Descriptions.Item>
+                <Descriptions.Item label="创建时间">
+                  {formatDate(apartment.createdAt)}
+                </Descriptions.Item>
+              </Descriptions>
+            ),
+          },
           {
             key: 'rooms',
             label: '房间',
@@ -646,6 +675,6 @@ export default function ApartmentDetailPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </div>
   );
 }

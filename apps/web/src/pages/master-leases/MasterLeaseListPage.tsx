@@ -2,7 +2,6 @@ import { useState } from 'react';
 import {
   App,
   Button,
-  Card,
   DatePicker,
   Flex,
   Form,
@@ -36,13 +35,18 @@ import type {
 import {
   enumLabel,
   enumOptions,
-  enumTag,
   LEASE_STATUS,
   RENT_CYCLE,
   UTILITY_BILLING_MODE,
 } from '../../constants/enums';
-import { formatAmount, formatDate } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import {
+  EnumStatusTag,
+  MoneyText,
+  PageCard,
+  PageHeader,
+} from '../../components';
 import { EscalationFields } from './EscalationFields';
 
 interface SignFormValues {
@@ -185,13 +189,13 @@ export default function MasterLeaseListPage() {
       dataIndex: 'rentAmount',
       key: 'rentAmount',
       align: 'right',
-      render: (v: number) => formatAmount(v),
+      render: (v: number) => <MoneyText value={v} />,
     },
     {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (v: string) => enumTag(LEASE_STATUS, v),
+      render: (v: string) => <EnumStatusTag map={LEASE_STATUS} value={v} />,
     },
     {
       title: '操作',
@@ -241,61 +245,65 @@ export default function MasterLeaseListPage() {
   };
 
   return (
-    <Card
-      title="拿房合同"
-      extra={
-        <Button
-          type="primary"
-          onClick={() => {
-            setSignOpen(true);
-            setNewLandlordOpen(false);
-            landlordForm.resetFields();
-            setNewApartmentOpen(false);
-            apartmentForm.resetFields();
-          }}
-        >
-          签约
-        </Button>
-      }
-    >
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Select
-          placeholder="状态"
-          allowClear
-          style={{ width: 140 }}
-          options={enumOptions(LEASE_STATUS)}
-          value={status}
-          onChange={setStatus}
-        />
-        <Select
-          placeholder="公寓"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          style={{ width: 200 }}
-          options={apartmentOptions}
-          value={apartmentId}
-          onChange={setApartmentId}
-        />
-        <Select
-          placeholder="房东"
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          style={{ width: 180 }}
-          options={landlordOptions}
-          value={landlordId}
-          onChange={setLandlordId}
-        />
-      </Space>
-
-      <Table
-        rowKey="id"
-        loading={isLoading}
-        columns={columns}
-        dataSource={data?.data ?? []}
-        pagination={{ pageSize: 20 }}
+    <>
+      <PageHeader
+        title="拿房合同"
+        sub="与房东的整租合同，支持免租期、租金递增与两种水电结算方式。"
+        actions={
+          <Button
+            type="primary"
+            onClick={() => {
+              setSignOpen(true);
+              setNewLandlordOpen(false);
+              landlordForm.resetFields();
+              setNewApartmentOpen(false);
+              apartmentForm.resetFields();
+            }}
+          >
+            ＋ 签约
+          </Button>
+        }
       />
+      <PageCard>
+        <Space style={{ marginBottom: 16 }} wrap>
+          <Select
+            placeholder="状态"
+            allowClear
+            style={{ width: 140 }}
+            options={enumOptions(LEASE_STATUS)}
+            value={status}
+            onChange={setStatus}
+          />
+          <Select
+            placeholder="公寓"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            style={{ width: 200 }}
+            options={apartmentOptions}
+            value={apartmentId}
+            onChange={setApartmentId}
+          />
+          <Select
+            placeholder="房东"
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            style={{ width: 180 }}
+            options={landlordOptions}
+            value={landlordId}
+            onChange={setLandlordId}
+          />
+        </Space>
+
+        <Table
+          rowKey="id"
+          loading={isLoading}
+          columns={columns}
+          dataSource={data?.data ?? []}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+        />
+      </PageCard>
 
       <Modal
         title="签约拿房合同"
@@ -433,7 +441,10 @@ export default function MasterLeaseListPage() {
               )
             }
           </Form.Item>
-          <Form.Item name="freeRentDays" label="免租天数（仅记录展示，不参与计费）">
+          <Form.Item
+            name="freeRentDays"
+            label="免租天数（仅记录展示，不参与计费）"
+          >
             <InputNumber min={0} precision={0} style={{ width: '100%' }} />
           </Form.Item>
           <Space.Compact block>
@@ -450,14 +461,13 @@ export default function MasterLeaseListPage() {
                 onChange={(value) => {
                   // 交接日期 + 免租月数 → 起收租日期；可手动微调
                   const start = form.getFieldValue('startDate') as
-                    | Dayjs
-                    | undefined;
+                    Dayjs | undefined;
                   if (!start || value === null || value === undefined) {
                     return;
                   }
                   form.setFieldValue(
                     'rentStartDate',
-                    (start as Dayjs).add(value, 'month'),
+                    start.add(value, 'month'),
                   );
                 }}
               />
@@ -573,6 +583,6 @@ export default function MasterLeaseListPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }

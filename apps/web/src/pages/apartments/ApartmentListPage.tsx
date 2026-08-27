@@ -7,7 +7,6 @@ import {
 import {
   App,
   Button,
-  Card,
   Form,
   Input,
   InputNumber,
@@ -27,7 +26,8 @@ import {
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
-import { enumTag, LEASE_STATUS } from '../../constants/enums';
+import { EnumStatusTag, PageCard, PageHeader } from '../../components';
+import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -170,7 +170,7 @@ export default function ApartmentListPage() {
         return (
           <Space size={4}>
             <span>{lease.landlord?.name ?? '-'}</span>
-            {enumTag(LEASE_STATUS, lease.status)}
+            <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
           </Space>
         );
       },
@@ -229,21 +229,25 @@ export default function ApartmentListPage() {
   ];
 
   return (
-    <Card
-      title="公寓管理"
-      extra={
-        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
-          新建公寓
-        </Button>
-      }
-    >
-      <Table<Apartment>
-        rowKey="id"
-        loading={isLoading}
-        dataSource={apartments}
-        columns={columns}
-        pagination={{ pageSize: 20 }}
+    <>
+      <PageHeader
+        title="公寓管理"
+        sub="管理整租公寓（拿房）与分租房间（出租），维护楼层与地址信息。"
+        actions={
+          <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+            ＋ 新建公寓
+          </Button>
+        }
       />
+      <PageCard>
+        <Table<Apartment>
+          rowKey="id"
+          loading={isLoading}
+          dataSource={apartments}
+          columns={columns}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+        />
+      </PageCard>
       <Modal
         title={editing ? '编辑公寓' : '新建公寓'}
         open={modalOpen}
@@ -279,6 +283,6 @@ export default function ApartmentListPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }

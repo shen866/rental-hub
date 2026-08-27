@@ -3,7 +3,6 @@ import {
   Alert,
   App,
   Button,
-  Card,
   DatePicker,
   Descriptions,
   Empty,
@@ -19,8 +18,7 @@ import {
   Tabs,
   Typography,
 } from 'antd';
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
@@ -51,10 +49,10 @@ import type {
   RenewMasterLeaseDtoRentCycle,
   TerminateMasterLeaseDto,
 } from '@rental-hub/api-client';
+import { DetailHeader, EnumStatusTag, PageCard } from '../../components';
 import {
   enumLabel,
   enumOptions,
-  enumTag,
   DEPOSIT_STATUS,
   EXPENSE_CATEGORY,
   EXPENSE_STATUS,
@@ -183,6 +181,7 @@ function toTerminateDto(values: TerminateFormValues): TerminateMasterLeaseDto {
 
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
@@ -294,9 +293,9 @@ export default function MasterLeaseDetailPage() {
   }
   if (!lease) {
     return (
-      <Card>
+      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
         <Empty description="拿房合同不存在或已被删除" />
-      </Card>
+      </div>
     );
   }
 
@@ -393,16 +392,18 @@ export default function MasterLeaseDetailPage() {
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Card
-        title={
-          <Space>
-            <Link to="/master-leases">
-              <Button type="text" icon={<ArrowLeftOutlined />} />
-            </Link>
-            <span>拿房合同详情</span>
-          </Space>
+      <DetailHeader
+        avatarText={lease.apartment?.name?.[0] ?? '房'}
+        title={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
+        tags={<EnumStatusTag map={LEASE_STATUS} value={lease.status} />}
+        sub={
+          <>
+            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
+            {enumLabel(RENT_CYCLE, lease.rentCycle)} · 整租租金{' '}
+            {formatAmount(lease.rentAmount)}
+          </>
         }
-        extra={
+        actions={
           <Space>
             <Popconfirm
               title="确认激活该拿房合同？"
@@ -437,66 +438,72 @@ export default function MasterLeaseDetailPage() {
             </Popconfirm>
           </Space>
         }
-      >
-        <Descriptions column={3} bordered size="small">
-          <Descriptions.Item label="公寓">
-            {lease.apartment?.name ?? '-'}
-          </Descriptions.Item>
-          <Descriptions.Item label="房东">
-            {lease.landlord?.name ?? '-'}
-          </Descriptions.Item>
-          <Descriptions.Item label="状态">
-            {enumTag(LEASE_STATUS, lease.status)}
-          </Descriptions.Item>
-          <Descriptions.Item label="起止日期">
-            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
-          </Descriptions.Item>
-          <Descriptions.Item label="账期">
-            {enumLabel(RENT_CYCLE, lease.rentCycle)}
-          </Descriptions.Item>
-          <Descriptions.Item label="整租租金">
-            {formatAmount(lease.rentAmount)}
-          </Descriptions.Item>
-          <Descriptions.Item label="付房东押金">
-            {formatAmount(lease.depositAmount)}
-          </Descriptions.Item>
-          <Descriptions.Item label="水电结算方式">
-            {enumLabel(UTILITY_BILLING_MODE, lease.utilityBillingMode)}
-          </Descriptions.Item>
-          {isMetered && (
-            <>
-              <Descriptions.Item label="水费单价">
-                {formatAmount(lease.waterUnitPrice)}
-              </Descriptions.Item>
-              <Descriptions.Item label="电费单价">
-                {formatAmount(lease.powerUnitPrice)}
-              </Descriptions.Item>
-            </>
-          )}
-          <Descriptions.Item label="免租天数">
-            {lease.freeRentDays ?? 0} 天
-          </Descriptions.Item>
-          <Descriptions.Item label="起收租日期（计费起点）">
-            {formatDate(lease.rentStartDate)}
-          </Descriptions.Item>
-          <Descriptions.Item label="递增档位">
-            {formatEscalations(lease.escalations)}
-          </Descriptions.Item>
-          <Descriptions.Item label="退房时间">
-            {formatDate(lease.terminatedAt)}
-          </Descriptions.Item>
-          <Descriptions.Item label="创建时间">
-            {formatDate(lease.createdAt)}
-          </Descriptions.Item>
-          <Descriptions.Item label="更新时间">
-            {formatDate(lease.updatedAt)}
-          </Descriptions.Item>
-        </Descriptions>
-      </Card>
+        onBack={() => void navigate(-1)}
+      />
 
-      <Card>
+      <PageCard>
         <Tabs
           items={[
+            {
+              key: 'overview',
+              label: '概览',
+              children: (
+                <Descriptions column={3} bordered size="small">
+                  <Descriptions.Item label="公寓">
+                    {lease.apartment?.name ?? '-'}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="房东">
+                    {lease.landlord?.name ?? '-'}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="状态">
+                    <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
+                  </Descriptions.Item>
+                  <Descriptions.Item label="起止日期">
+                    {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="账期">
+                    {enumLabel(RENT_CYCLE, lease.rentCycle)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="整租租金">
+                    {formatAmount(lease.rentAmount)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="付房东押金">
+                    {formatAmount(lease.depositAmount)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="水电结算方式">
+                    {enumLabel(UTILITY_BILLING_MODE, lease.utilityBillingMode)}
+                  </Descriptions.Item>
+                  {isMetered && (
+                    <>
+                      <Descriptions.Item label="水费单价">
+                        {formatAmount(lease.waterUnitPrice)}
+                      </Descriptions.Item>
+                      <Descriptions.Item label="电费单价">
+                        {formatAmount(lease.powerUnitPrice)}
+                      </Descriptions.Item>
+                    </>
+                  )}
+                  <Descriptions.Item label="免租天数">
+                    {lease.freeRentDays ?? 0} 天
+                  </Descriptions.Item>
+                  <Descriptions.Item label="起收租日期（计费起点）">
+                    {formatDate(lease.rentStartDate)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="递增档位">
+                    {formatEscalations(lease.escalations)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="退房时间">
+                    {formatDate(lease.terminatedAt)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="创建时间">
+                    {formatDate(lease.createdAt)}
+                  </Descriptions.Item>
+                  <Descriptions.Item label="更新时间">
+                    {formatDate(lease.updatedAt)}
+                  </Descriptions.Item>
+                </Descriptions>
+              ),
+            },
             {
               key: 'deposit',
               label: '押金',
@@ -532,7 +539,7 @@ export default function MasterLeaseDetailPage() {
             },
           ]}
         />
-      </Card>
+      </PageCard>
 
       <Modal
         title="续租"
@@ -807,7 +814,7 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
           {formatAmount(deposit?.refundedAmount)}
         </Descriptions.Item>
         <Descriptions.Item label="状态">
-          {enumTag(DEPOSIT_STATUS, deposit?.status)}
+          <EnumStatusTag map={DEPOSIT_STATUS} value={deposit?.status} />
         </Descriptions.Item>
       </Descriptions>
       <Space>
@@ -1149,7 +1156,7 @@ function ExpensesTab({
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (v: string) => enumTag(EXPENSE_STATUS, v),
+      render: (v: string) => <EnumStatusTag map={EXPENSE_STATUS} value={v} />,
     },
     {
       title: '应付日期',

@@ -2,13 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   App,
   Button,
-  Card,
   DatePicker,
   Form,
   Input,
   InputNumber,
   Modal,
-  Popconfirm,
   Select,
   Space,
   Table,
@@ -30,20 +28,20 @@ import {
 } from '@rental-hub/api-client';
 import {
   enumOptions,
-  enumTag,
   EXPENSE_CATEGORY,
   EXPENSE_STATUS,
   PAYMENT_METHOD,
 } from '../../constants/enums';
-import { formatAmount, formatDate } from '../../lib/format';
+import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-
-interface PayFormValues {
-  amount: number;
-  method: RecordDisbursementDtoMethod;
-  note?: string;
-  paidAt?: Dayjs;
-}
+import {
+  ConfirmButton,
+  EnumStatusTag,
+  MoneyText,
+  PageCard,
+  PageHeader,
+  PaymentModal,
+} from '../../components';
 
 interface GenerateFormValues {
   masterLeaseId?: string;
@@ -70,7 +68,6 @@ export default function ExpenseListPage() {
   );
 
   const [generateForm] = Form.useForm<GenerateFormValues>();
-  const [payForm] = Form.useForm<PayFormValues>();
   const [utilityBillForm] = Form.useForm<UtilityBillFormValues>();
 
   const params = useMemo(
@@ -172,16 +169,6 @@ export default function ExpenseListPage() {
       .catch(() => undefined);
   };
 
-  const openPayModal = (expense: Expense) => {
-    setPayTarget(expense);
-    payForm.setFieldsValue({
-      amount: Number((expense.totalAmount - expense.paidAmount).toFixed(2)),
-      method: undefined,
-      note: undefined,
-      paidAt: undefined,
-    });
-  };
-
   const handleGenerate = () => {
     generateForm
       .validateFields()
@@ -193,26 +180,6 @@ export default function ExpenseListPage() {
               : {}),
             ...(values.today
               ? { today: values.today.format('YYYY-MM-DD') }
-              : {}),
-          },
-        });
-      })
-      .catch(() => undefined);
-  };
-
-  const handlePay = () => {
-    if (!payTarget) return;
-    payForm
-      .validateFields()
-      .then((values) => {
-        payMutation.mutate({
-          id: payTarget.id,
-          data: {
-            amount: values.amount,
-            method: values.method,
-            ...(values.note ? { note: values.note } : {}),
-            ...(values.paidAt
-              ? { paidAt: values.paidAt.format('YYYY-MM-DD') }
               : {}),
           },
         });
@@ -239,7 +206,11 @@ export default function ExpenseListPage() {
     return (
       <Space size={4}>
         {categories.map((category) => (
-          <span key={category}>{enumTag(EXPENSE_CATEGORY, category)}</span>
+          <EnumStatusTag
+            key={category}
+            map={EXPENSE_CATEGORY}
+            value={category}
+          />
         ))}
       </Space>
     );
@@ -270,16 +241,21 @@ export default function ExpenseListPage() {
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       align: 'right',
-      render: (value: number) => formatAmount(value),
+      render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已付 / 待付',
       key: 'paid',
       align: 'right',
-      render: (_, record) =>
-        `${formatAmount(record.paidAmount)} / ${formatAmount(
-          Number((record.totalAmount - record.paidAmount).toFixed(2)),
-        )}`,
+      render: (_, record) => (
+        <span>
+          <MoneyText value={record.paidAmount} tone="green" /> /{' '}
+          <MoneyText
+            value={Number((record.totalAmount - record.paidAmount).toFixed(2))}
+            tone="red"
+          />
+        </span>
+      ),
     },
     {
       title: '应付日期',
@@ -299,7 +275,9 @@ export default function ExpenseListPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
-      render: (value: string) => enumTag(EXPENSE_STATUS, value),
+      render: (value: string) => (
+        <EnumStatusTag map={EXPENSE_STATUS} value={value} />
+      ),
     },
     {
       title: '操作',
@@ -334,32 +312,32 @@ export default function ExpenseListPage() {
               <Button
                 type="link"
                 size="small"
-                onClick={() => openPayModal(record)}
+                onClick={() => setPayTarget(record)}
               >
                 付款
               </Button>
             )}
             {canVoid && (
-              <Popconfirm
+              <ConfirmButton
                 title="确认作废该应付？"
                 description="作废后条目金额将清零。"
+                variant="link"
+                danger
                 onConfirm={() => voidMutation.mutate({ id: record.id })}
               >
-                <Button type="link" size="small" danger>
-                  作废
-                </Button>
-              </Popconfirm>
+                作废
+              </ConfirmButton>
             )}
             {canDelete && (
-              <Popconfirm
+              <ConfirmButton
                 title="确认删除该应付？"
                 description="删除后不可恢复。"
+                variant="link"
+                danger
                 onConfirm={() => removeMutation.mutate({ id: record.id })}
               >
-                <Button type="link" size="small" danger>
-                  删除
-                </Button>
-              </Popconfirm>
+                删除
+              </ConfirmButton>
             )}
             {!canRecordUtilityBill && !canPay && !canVoid && !canDelete && '-'}
           </Space>
@@ -369,42 +347,46 @@ export default function ExpenseListPage() {
   ];
 
   return (
-    <Card
-      title="应付管理"
-      extra={
-        <Button type="primary" onClick={() => setGenerateOpen(true)}>
-          生成应付
-        </Button>
-      }
-    >
-      <Space style={{ marginBottom: 16 }} wrap>
-        <Select
-          allowClear
-          placeholder="状态筛选"
-          style={{ width: 160 }}
-          options={enumOptions(EXPENSE_STATUS)}
-          value={status}
-          onChange={(value) => setStatus(value)}
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="拿房合同筛选"
-          style={{ width: 280 }}
-          options={masterLeaseOptions}
-          value={masterLeaseId}
-          onChange={(value) => setMasterLeaseId(value)}
-        />
-      </Space>
-
-      <Table<Expense>
-        rowKey="id"
-        loading={isLoading}
-        columns={columns}
-        dataSource={expenses}
-        pagination={{ pageSize: 20 }}
+    <>
+      <PageHeader
+        title="应付管理"
+        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与房东直缴水电录入。"
+        actions={
+          <Button type="primary" onClick={() => setGenerateOpen(true)}>
+            ＋ 生成应付
+          </Button>
+        }
       />
+      <PageCard>
+        <Space style={{ marginBottom: 16 }} wrap>
+          <Select
+            allowClear
+            placeholder="状态筛选"
+            style={{ width: 160 }}
+            options={enumOptions(EXPENSE_STATUS)}
+            value={status}
+            onChange={(value) => setStatus(value)}
+          />
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="拿房合同筛选"
+            style={{ width: 280 }}
+            options={masterLeaseOptions}
+            value={masterLeaseId}
+            onChange={(value) => setMasterLeaseId(value)}
+          />
+        </Space>
+
+        <Table<Expense>
+          rowKey="id"
+          loading={isLoading}
+          columns={columns}
+          dataSource={expenses}
+          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+        />
+      </PageCard>
 
       <Modal
         title="生成应付"
@@ -441,40 +423,34 @@ export default function ExpenseListPage() {
         </Form>
       </Modal>
 
-      <Modal
-        title="应付付款"
+      <PaymentModal
         open={payTarget !== null}
-        onOk={handlePay}
-        onCancel={() => setPayTarget(null)}
+        direction="pay"
+        title="应付付款"
+        methods={enumOptions(PAYMENT_METHOD)}
+        initialAmount={
+          payTarget
+            ? Number((payTarget.totalAmount - payTarget.paidAmount).toFixed(2))
+            : undefined
+        }
+        amountMin={0.01}
         confirmLoading={payMutation.isPending}
-        destroyOnHidden
-      >
-        <Form form={payForm} layout="vertical">
-          <Form.Item
-            name="amount"
-            label="付款金额"
-            rules={[{ required: true, message: '请输入付款金额' }]}
-          >
-            <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item
-            name="method"
-            label="付款方式"
-            rules={[{ required: true, message: '请选择付款方式' }]}
-          >
-            <Select
-              options={enumOptions(PAYMENT_METHOD)}
-              placeholder="请选择"
-            />
-          </Form.Item>
-          <Form.Item name="paidAt" label="付款日期">
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} maxLength={200} />
-          </Form.Item>
-        </Form>
-      </Modal>
+        onCancel={() => setPayTarget(null)}
+        onSubmit={(values) => {
+          if (!payTarget) return;
+          payMutation.mutate({
+            id: payTarget.id,
+            data: {
+              amount: values.amount,
+              method: values.method as RecordDisbursementDtoMethod,
+              ...(values.note ? { note: values.note } : {}),
+              ...(values.paidAt
+                ? { paidAt: values.paidAt.format('YYYY-MM-DD') }
+                : {}),
+            },
+          });
+        }}
+      />
 
       <Modal
         title="录入水电账单"
@@ -507,6 +483,6 @@ export default function ExpenseListPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Card>
+    </>
   );
 }
