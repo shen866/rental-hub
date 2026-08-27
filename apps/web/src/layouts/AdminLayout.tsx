@@ -314,7 +314,7 @@ export default function AdminLayout() {
           <div className="logo">
             <PayCircleOutlined />
           </div>
-          <span>租易管</span>
+          <span>公寓管家</span>
         </div>
         <nav className="ux-nav">
           {navGroups.map((g) => (
