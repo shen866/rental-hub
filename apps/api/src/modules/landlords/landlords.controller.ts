@@ -24,7 +24,7 @@ import { UpdateLandlordDto } from './dto/update-landlord.dto';
 import { LandlordsService } from './landlords.service';
 
 @ApiTags('Landlords')
-@Controller('landlords')
+@Controller('staff/landlords')
 export class LandlordsController {
   constructor(private readonly landlordsService: LandlordsService) {}
 

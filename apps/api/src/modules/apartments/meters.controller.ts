@@ -22,7 +22,7 @@ import { MetersService } from './meters.service';
 
 /** 表计管理接口（分表挂房间、总表挂公寓） */
 @ApiTags('Meters')
-@Controller('apartments/:apartmentId/meters')
+@Controller('staff/apartments/:apartmentId/meters')
 export class MetersController {
   constructor(private readonly metersService: MetersService) {}
 

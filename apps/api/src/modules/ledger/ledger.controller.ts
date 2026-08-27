@@ -10,7 +10,7 @@ import { LedgerService } from './ledger.service';
 
 /** 经营概览接口（只读，需 ledger:view） */
 @ApiTags('Ledger')
-@Controller('ledger')
+@Controller('staff/ledger')
 export class LedgerController {
   constructor(private readonly ledgerService: LedgerService) {}
 

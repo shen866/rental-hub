@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.0",
   "paths": {
-    "/api/users": {
+    "/api/v1/staff/users": {
       "get": {
         "operationId": "UsersController_listUsers",
         "parameters": [],
@@ -31,7 +31,7 @@
         ]
       }
     },
-    "/api/users/members": {
+    "/api/v1/staff/users/members": {
       "post": {
         "operationId": "UsersController_addMember",
         "parameters": [],
@@ -74,7 +74,7 @@
         ]
       }
     },
-    "/api/users/members/{id}": {
+    "/api/v1/staff/users/members/{id}": {
       "patch": {
         "operationId": "UsersController_updateMember",
         "parameters": [
@@ -160,7 +160,7 @@
         ]
       }
     },
-    "/api/roles": {
+    "/api/v1/staff/roles": {
       "get": {
         "operationId": "RolesController_listRoles",
         "parameters": [],
@@ -225,7 +225,7 @@
         ]
       }
     },
-    "/api/roles/templates/{code}/clone": {
+    "/api/v1/staff/roles/templates/{code}/clone": {
       "post": {
         "operationId": "RolesController_cloneTemplate",
         "parameters": [
@@ -274,7 +274,7 @@
         ]
       }
     },
-    "/api/roles/{id}": {
+    "/api/v1/staff/roles/{id}": {
       "patch": {
         "operationId": "RolesController_updateRole",
         "parameters": [
@@ -366,7 +366,7 @@
         ]
       }
     },
-    "/api/auth/register": {
+    "/api/v1/staff/auth/register": {
       "post": {
         "operationId": "AuthController_register",
         "parameters": [],
@@ -401,7 +401,7 @@
         ]
       }
     },
-    "/api/auth/login": {
+    "/api/v1/staff/auth/login": {
       "post": {
         "operationId": "AuthController_login",
         "parameters": [],
@@ -436,7 +436,7 @@
         ]
       }
     },
-    "/api/auth/profile": {
+    "/api/v1/staff/auth/profile": {
       "get": {
         "operationId": "AuthController_getProfile",
         "parameters": [],
@@ -466,7 +466,7 @@
         ]
       }
     },
-    "/api/auth/password": {
+    "/api/v1/staff/auth/password": {
       "patch": {
         "operationId": "AuthController_changePassword",
         "parameters": [],
@@ -506,7 +506,7 @@
         ]
       }
     },
-    "/api/apartments": {
+    "/api/v1/staff/apartments": {
       "get": {
         "operationId": "ApartmentsController_list",
         "parameters": [],
@@ -564,7 +564,7 @@
         ]
       }
     },
-    "/api/apartments/{id}": {
+    "/api/v1/staff/apartments/{id}": {
       "get": {
         "operationId": "ApartmentsController_getById",
         "parameters": [
@@ -678,7 +678,7 @@
         ]
       }
     },
-    "/api/apartments/{id}/rooms/batch": {
+    "/api/v1/staff/apartments/{id}/rooms/batch": {
       "post": {
         "operationId": "ApartmentsController_batchCreateRooms",
         "parameters": [
@@ -725,7 +725,7 @@
         ]
       }
     },
-    "/api/rooms": {
+    "/api/v1/staff/rooms": {
       "get": {
         "operationId": "RoomsController_list",
         "parameters": [],
@@ -750,7 +750,7 @@
         ]
       }
     },
-    "/api/rooms/{id}": {
+    "/api/v1/staff/rooms/{id}": {
       "get": {
         "operationId": "RoomsController_getById",
         "parameters": [
@@ -867,7 +867,7 @@
         ]
       }
     },
-    "/api/apartments/{apartmentId}/meters": {
+    "/api/v1/staff/apartments/{apartmentId}/meters": {
       "get": {
         "operationId": "MetersController_list",
         "parameters": [
@@ -946,7 +946,7 @@
         ]
       }
     },
-    "/api/apartments/{apartmentId}/meters/{meterId}": {
+    "/api/v1/staff/apartments/{apartmentId}/meters/{meterId}": {
       "delete": {
         "operationId": "MetersController_remove",
         "parameters": [
@@ -988,7 +988,7 @@
         ]
       }
     },
-    "/api/tenants": {
+    "/api/v1/staff/tenants": {
       "get": {
         "operationId": "TenantsController_list",
         "parameters": [
@@ -1055,7 +1055,7 @@
         ]
       }
     },
-    "/api/tenants/{id}": {
+    "/api/v1/staff/tenants/{id}": {
       "get": {
         "operationId": "TenantsController_getById",
         "parameters": [
@@ -1166,7 +1166,7 @@
         ]
       }
     },
-    "/api/bills": {
+    "/api/v1/staff/bills": {
       "get": {
         "operationId": "BillsController_list",
         "parameters": [
@@ -1216,7 +1216,7 @@
         ]
       }
     },
-    "/api/bills/overdue-summary": {
+    "/api/v1/staff/bills/overdue-summary": {
       "get": {
         "operationId": "BillsController_overdueSummary",
         "parameters": [],
@@ -1238,7 +1238,7 @@
         ]
       }
     },
-    "/api/bills/generate": {
+    "/api/v1/staff/bills/generate": {
       "post": {
         "operationId": "BillsController_generate",
         "parameters": [],
@@ -1270,7 +1270,7 @@
         ]
       }
     },
-    "/api/bills/{id}": {
+    "/api/v1/staff/bills/{id}": {
       "get": {
         "operationId": "BillsController_getById",
         "parameters": [
@@ -1339,7 +1339,7 @@
         ]
       }
     },
-    "/api/bills/{id}/void": {
+    "/api/v1/staff/bills/{id}/void": {
       "post": {
         "operationId": "BillsController_void",
         "parameters": [
@@ -1376,7 +1376,7 @@
         ]
       }
     },
-    "/api/bills/{id}/write-off": {
+    "/api/v1/staff/bills/{id}/write-off": {
       "post": {
         "operationId": "BillsController_writeOff",
         "parameters": [
@@ -1423,7 +1423,7 @@
         ]
       }
     },
-    "/api/bills/{id}/utility-reading": {
+    "/api/v1/staff/bills/{id}/utility-reading": {
       "post": {
         "operationId": "BillsController_applyUtilityReading",
         "parameters": [
@@ -1470,7 +1470,7 @@
         ]
       }
     },
-    "/api/bills/{id}/retry-billing": {
+    "/api/v1/staff/bills/{id}/retry-billing": {
       "post": {
         "operationId": "BillsController_retryBilling",
         "parameters": [
@@ -1507,7 +1507,7 @@
         ]
       }
     },
-    "/api/bills/{id}/payments": {
+    "/api/v1/staff/bills/{id}/payments": {
       "post": {
         "operationId": "BillsController_recordPayment",
         "parameters": [
@@ -1554,7 +1554,7 @@
         ]
       }
     },
-    "/api/meter-readings": {
+    "/api/v1/staff/meter-readings": {
       "get": {
         "operationId": "MeterReadingsController_list",
         "parameters": [
@@ -1662,7 +1662,7 @@
         ]
       }
     },
-    "/api/meter-readings/rooms": {
+    "/api/v1/staff/meter-readings/rooms": {
       "get": {
         "operationId": "MeterReadingsController_listRooms",
         "parameters": [],
@@ -1687,7 +1687,7 @@
         ]
       }
     },
-    "/api/leases/{id}/payments": {
+    "/api/v1/staff/leases/{id}/payments": {
       "post": {
         "operationId": "LeasePaymentsController_recordLeasePayment",
         "parameters": [
@@ -1737,7 +1737,7 @@
         ]
       }
     },
-    "/api/payments": {
+    "/api/v1/staff/payments": {
       "get": {
         "operationId": "PaymentsController_list",
         "parameters": [
@@ -1779,7 +1779,7 @@
         ]
       }
     },
-    "/api/leases": {
+    "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
         "parameters": [
@@ -1865,7 +1865,7 @@
         ]
       }
     },
-    "/api/leases/{id}": {
+    "/api/v1/staff/leases/{id}": {
       "get": {
         "operationId": "LeasesController_getById",
         "parameters": [
@@ -1944,7 +1944,7 @@
         ]
       }
     },
-    "/api/leases/{id}/activate": {
+    "/api/v1/staff/leases/{id}/activate": {
       "post": {
         "operationId": "LeasesController_activate",
         "parameters": [
@@ -1981,7 +1981,7 @@
         ]
       }
     },
-    "/api/leases/{id}/renew": {
+    "/api/v1/staff/leases/{id}/renew": {
       "post": {
         "operationId": "LeasesController_renew",
         "parameters": [
@@ -2028,7 +2028,7 @@
         ]
       }
     },
-    "/api/leases/{id}/terminate": {
+    "/api/v1/staff/leases/{id}/terminate": {
       "post": {
         "operationId": "LeasesController_terminate",
         "parameters": [
@@ -2075,7 +2075,7 @@
         ]
       }
     },
-    "/api/leases/{id}/deposit/settle": {
+    "/api/v1/staff/leases/{id}/deposit/settle": {
       "post": {
         "operationId": "LeasesController_settleDeposit",
         "parameters": [
@@ -2122,7 +2122,7 @@
         ]
       }
     },
-    "/api/deposits": {
+    "/api/v1/staff/deposits": {
       "get": {
         "operationId": "DepositsController_list",
         "parameters": [
@@ -2163,7 +2163,7 @@
         ]
       }
     },
-    "/api/checkouts": {
+    "/api/v1/staff/checkouts": {
       "get": {
         "operationId": "CheckoutsController_list",
         "parameters": [
@@ -2208,7 +2208,7 @@
         ]
       }
     },
-    "/api/checkouts/{id}": {
+    "/api/v1/staff/checkouts/{id}": {
       "get": {
         "operationId": "CheckoutsController_getById",
         "parameters": [
@@ -2247,7 +2247,7 @@
         ]
       }
     },
-    "/api/checkouts/{id}/void": {
+    "/api/v1/staff/checkouts/{id}/void": {
       "post": {
         "operationId": "CheckoutsController_void",
         "parameters": [
@@ -2292,7 +2292,7 @@
         ]
       }
     },
-    "/api/landlords": {
+    "/api/v1/staff/landlords": {
       "get": {
         "operationId": "LandlordsController_list",
         "parameters": [
@@ -2359,7 +2359,7 @@
         ]
       }
     },
-    "/api/landlords/{id}": {
+    "/api/v1/staff/landlords/{id}": {
       "get": {
         "operationId": "LandlordsController_getById",
         "parameters": [
@@ -2470,7 +2470,7 @@
         ]
       }
     },
-    "/api/master-leases": {
+    "/api/v1/staff/master-leases": {
       "get": {
         "operationId": "MasterLeasesController_list",
         "parameters": [
@@ -2565,7 +2565,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}": {
+    "/api/v1/staff/master-leases/{id}": {
       "get": {
         "operationId": "MasterLeasesController_getById",
         "parameters": [
@@ -2599,7 +2599,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/activate": {
+    "/api/v1/staff/master-leases/{id}/activate": {
       "post": {
         "operationId": "MasterLeasesController_activate",
         "parameters": [
@@ -2636,7 +2636,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/renew": {
+    "/api/v1/staff/master-leases/{id}/renew": {
       "post": {
         "operationId": "MasterLeasesController_renew",
         "parameters": [
@@ -2683,7 +2683,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/terminate": {
+    "/api/v1/staff/master-leases/{id}/terminate": {
       "post": {
         "operationId": "MasterLeasesController_terminate",
         "parameters": [
@@ -2733,7 +2733,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/force-terminate": {
+    "/api/v1/staff/master-leases/{id}/force-terminate": {
       "post": {
         "operationId": "MasterLeasesController_forceTerminate",
         "parameters": [
@@ -2780,7 +2780,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/deposit": {
+    "/api/v1/staff/master-leases/{id}/deposit": {
       "get": {
         "operationId": "MasterLeasesController_getDeposit",
         "parameters": [
@@ -2814,7 +2814,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/deposit/pay": {
+    "/api/v1/staff/master-leases/{id}/deposit/pay": {
       "post": {
         "operationId": "MasterLeasesController_payDeposit",
         "parameters": [
@@ -2861,7 +2861,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/deposit/settle": {
+    "/api/v1/staff/master-leases/{id}/deposit/settle": {
       "post": {
         "operationId": "MasterLeasesController_settleDeposit",
         "parameters": [
@@ -2908,7 +2908,7 @@
         ]
       }
     },
-    "/api/landlord-deposits": {
+    "/api/v1/staff/landlord-deposits": {
       "get": {
         "operationId": "LandlordDepositsController_list",
         "parameters": [
@@ -2949,7 +2949,7 @@
         ]
       }
     },
-    "/api/expenses": {
+    "/api/v1/staff/expenses": {
       "get": {
         "operationId": "ExpensesController_list",
         "parameters": [
@@ -2998,7 +2998,7 @@
         ]
       }
     },
-    "/api/expenses/generate": {
+    "/api/v1/staff/expenses/generate": {
       "post": {
         "operationId": "ExpensesController_generate",
         "parameters": [],
@@ -3030,7 +3030,7 @@
         ]
       }
     },
-    "/api/expenses/{id}": {
+    "/api/v1/staff/expenses/{id}": {
       "get": {
         "operationId": "ExpensesController_getById",
         "parameters": [
@@ -3099,7 +3099,7 @@
         ]
       }
     },
-    "/api/expenses/{id}/utility-bill": {
+    "/api/v1/staff/expenses/{id}/utility-bill": {
       "post": {
         "operationId": "ExpensesController_recordUtilityBill",
         "parameters": [
@@ -3146,7 +3146,7 @@
         ]
       }
     },
-    "/api/expenses/{id}/pay": {
+    "/api/v1/staff/expenses/{id}/pay": {
       "post": {
         "operationId": "ExpensesController_pay",
         "parameters": [
@@ -3193,7 +3193,7 @@
         ]
       }
     },
-    "/api/expenses/{id}/void": {
+    "/api/v1/staff/expenses/{id}/void": {
       "post": {
         "operationId": "ExpensesController_void",
         "parameters": [
@@ -3230,7 +3230,7 @@
         ]
       }
     },
-    "/api/master-leases/{id}/meter-readings": {
+    "/api/v1/staff/master-leases/{id}/meter-readings": {
       "post": {
         "operationId": "MasterMeterReadingsController_record",
         "parameters": [
@@ -3274,7 +3274,7 @@
         ]
       }
     },
-    "/api/disbursements": {
+    "/api/v1/staff/disbursements": {
       "get": {
         "operationId": "DisbursementsController_list",
         "parameters": [
@@ -3316,7 +3316,7 @@
         ]
       }
     },
-    "/api/ledger/overview": {
+    "/api/v1/staff/ledger/overview": {
       "get": {
         "operationId": "LedgerController_overview",
         "parameters": [
@@ -3347,7 +3347,7 @@
         ]
       }
     },
-    "/api/ledger/apartments/{id}": {
+    "/api/v1/staff/ledger/apartments/{id}": {
       "get": {
         "operationId": "LedgerController_apartmentPeriod",
         "parameters": [

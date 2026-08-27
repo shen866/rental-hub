@@ -8,7 +8,9 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
  * main.ts 与 e2e 测试共用，保证测试环境与生产行为一致。
  */
 export function applyAppConfig(app: INestApplication): void {
-  app.setGlobalPrefix('api');
+  // ADR-003：业务端点统一挂 /api/v1/<身份域>/...（运营端由 controller 加 staff/ 前缀实现，
+  // 租客端 tenant/ 前缀于 Phase 1 落地）；/api 前缀保留给基础设施（Swagger 文档、健康检查）。
+  app.setGlobalPrefix('api/v1');
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new TransformInterceptor());
@@ -16,7 +18,7 @@ export function applyAppConfig(app: INestApplication): void {
 
 /**
  * 构建 Swagger 文档并挂载 Swagger UI（/api/api-docs）与原始 JSON（/api/api-docs-json）。
- * main.ts 与 generate-openapi 脚本共用，保证接口文档来源单一。
+ * 挂载路径显式带 /api 基础设施前缀（不带版本号，ADR-003），main.ts 与 generate-openapi 脚本共用。
  */
 export function buildSwaggerDocument(app: INestApplication) {
   const config = new DocumentBuilder()
@@ -30,8 +32,8 @@ export function buildSwaggerDocument(app: INestApplication) {
     .addBearerAuth()
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api-docs', app, document, {
-    jsonDocumentUrl: 'api-docs-json',
+  SwaggerModule.setup('api/api-docs', app, document, {
+    jsonDocumentUrl: 'api/api-docs-json',
   });
   return document;
 }

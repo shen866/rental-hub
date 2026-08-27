@@ -28,7 +28,7 @@ import { UsersService } from './users.service';
 /** 用户与成员管理接口（独立部署，系统全局用户） */
 @ApiTags('Users')
 @ApiBearerAuth()
-@Controller('users')
+@Controller('staff/users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

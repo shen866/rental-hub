@@ -41,7 +41,7 @@ import { SignLeaseService } from '../services/sign-lease.service';
 import { TerminateLeaseService } from '../services/terminate-lease.service';
 
 @ApiTags('Leases')
-@Controller('leases')
+@Controller('staff/leases')
 export class LeasesController {
   constructor(
     private readonly leasesService: LeasesService,

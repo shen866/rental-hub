@@ -97,11 +97,11 @@ export default function OrganizationPage() {
   // 用户列表 & 角色列表（通过 REST API 直接调用，无需 organizations 控制器 hooks）
   const usersQuery = useQuery({
     queryKey: ['users'],
-    queryFn: () => apiFetch<MemberUser[]>('/api/users'),
+    queryFn: () => apiFetch<MemberUser[]>('/api/v1/staff/users'),
   });
   const rolesQuery = useQuery({
     queryKey: ['roles'],
-    queryFn: () => apiFetch<Role[]>('/api/roles'),
+    queryFn: () => apiFetch<Role[]>('/api/v1/staff/roles'),
   });
   const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
   const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
@@ -133,7 +133,7 @@ export default function OrganizationPage() {
   // ===== Mutations =====
   const addMemberMutation = useMutation({
     mutationFn: (values: MemberFormValues) =>
-      apiFetch<MemberUser>('/api/users/members', {
+      apiFetch<MemberUser>('/api/v1/staff/users/members', {
         method: 'POST',
         body: JSON.stringify(values),
       }),
@@ -156,7 +156,7 @@ export default function OrganizationPage() {
       roleId?: string;
       username?: string;
     }) =>
-      apiFetch('/api/users/members/' + id, {
+      apiFetch('/api/v1/staff/users/members/' + id, {
         method: 'PATCH',
         body: JSON.stringify({ roleId, username }),
       }),
@@ -169,7 +169,7 @@ export default function OrganizationPage() {
 
   const removeMemberMutation = useMutation({
     mutationFn: (id: string) =>
-      apiFetch('/api/users/members/' + id, { method: 'DELETE' }),
+      apiFetch('/api/v1/staff/users/members/' + id, { method: 'DELETE' }),
     onSuccess: () => {
       message.success('成员已移除');
       invalidate();
@@ -179,7 +179,7 @@ export default function OrganizationPage() {
 
   const saveRoleMutation = useMutation({
     mutationFn: (values: RoleFormValues) =>
-      apiFetch<Role>('/api/roles', {
+      apiFetch<Role>('/api/v1/staff/roles', {
         method: 'POST',
         body: JSON.stringify(values),
       }),
@@ -193,7 +193,7 @@ export default function OrganizationPage() {
 
   const updateRoleMutation = useMutation({
     mutationFn: ({ id, values }: { id: string; values: RoleFormValues }) =>
-      apiFetch('/api/roles/' + id, {
+      apiFetch('/api/v1/staff/roles/' + id, {
         method: 'PATCH',
         body: JSON.stringify(values),
       }),
@@ -207,7 +207,7 @@ export default function OrganizationPage() {
 
   const deleteRoleMutation = useMutation({
     mutationFn: (id: string) =>
-      apiFetch('/api/roles/' + id, { method: 'DELETE' }),
+      apiFetch('/api/v1/staff/roles/' + id, { method: 'DELETE' }),
     onSuccess: () => {
       message.success('角色已删除');
       invalidate();
@@ -219,7 +219,7 @@ export default function OrganizationPage() {
   const cloneRoleMutation = useMutation({
     mutationFn: (values: CloneRoleFormValues) =>
       apiFetch<Role>(
-        `/api/roles/templates/${encodeURIComponent(values.templateCode)}/clone`,
+        `/api/v1/staff/roles/templates/${encodeURIComponent(values.templateCode)}/clone`,
         {
           method: 'POST',
           body: JSON.stringify({

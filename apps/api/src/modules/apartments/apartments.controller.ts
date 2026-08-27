@@ -27,7 +27,7 @@ import { RoomsService } from './rooms.service';
 
 /** 公寓管理接口 */
 @ApiTags('Apartments')
-@Controller('apartments')
+@Controller('staff/apartments')
 export class ApartmentsController {
   constructor(
     private readonly apartmentsService: ApartmentsService,

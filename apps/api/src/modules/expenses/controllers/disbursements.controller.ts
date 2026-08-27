@@ -7,7 +7,7 @@ import { ExpensePaymentsService } from '../services/expense-payments.service';
 
 /** 付款记录接口（查看需 expense:view） */
 @ApiTags('Disbursements')
-@Controller('disbursements')
+@Controller('staff/disbursements')
 export class DisbursementsController {
   constructor(private readonly expensePayments: ExpensePaymentsService) {}
 

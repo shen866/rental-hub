@@ -27,7 +27,7 @@ import { RolesService } from './roles.service';
 /** 角色管理接口（独立部署，全局角色） */
 @ApiTags('Roles')
 @ApiBearerAuth()
-@Controller('roles')
+@Controller('staff/roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 

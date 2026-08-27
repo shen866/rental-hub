@@ -38,7 +38,7 @@ import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
 @ApiTags('Bills')
-@Controller('bills')
+@Controller('staff/bills')
 export class BillsController {
   constructor(
     private readonly billsService: BillsService,
