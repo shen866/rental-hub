@@ -441,6 +441,7 @@ export default function CheckoutDetailPage() {
         <Form
           form={voidForm}
           layout="vertical"
+          preserve={false}
           onFinish={(values) => {
             voidMutation.mutate({
               id: checkout.id,

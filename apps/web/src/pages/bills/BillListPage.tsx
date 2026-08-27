@@ -746,7 +746,7 @@ export default function BillListPage() {
         <div className="ux-note" style={{ marginBottom: 12 }}>
           生成是幂等的：重复执行不会重复出账。不选租约时为所有租约生成到期账单。
         </div>
-        <Form form={generateForm} layout="vertical">
+        <Form form={generateForm} layout="vertical" preserve={false}>
           <Form.Item name="leaseId" label="租约（可选）">
             <Select
               allowClear
@@ -775,7 +775,7 @@ export default function BillListPage() {
         okText="✓ 保存"
         cancelText="取消"
       >
-        <Form form={readingForm} layout="vertical">
+        <Form form={readingForm} layout="vertical" preserve={false}>
           <Form.Item
             name="previousWater"
             label="水表上期读数"
@@ -823,7 +823,7 @@ export default function BillListPage() {
         <div className="ux-note" style={{ marginBottom: 12 }}>
           核销用于确认收不回的尾账，账单将转为「已核销」，不再计入未收。
         </div>
-        <Form form={writeOffForm} layout="vertical">
+        <Form form={writeOffForm} layout="vertical" preserve={false}>
           <Form.Item
             name="note"
             label="核销原因"

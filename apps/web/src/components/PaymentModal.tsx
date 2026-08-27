@@ -98,7 +98,7 @@ export default function PaymentModal({
       cancelText="取消"
     >
       {summary}
-      <Form form={form} layout="vertical">
+      <Form form={form} layout="vertical" preserve={false}>
         <div className="ux-form-item">
           <label className="ux-form-label">
             {methodLabel} <span className="req">*</span>

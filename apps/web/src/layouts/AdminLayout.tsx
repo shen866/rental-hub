@@ -406,6 +406,7 @@ export default function AdminLayout() {
         <Form
           form={pwdForm}
           layout="vertical"
+          preserve={false}
           onFinish={(values) => changePassword.mutate({ data: values })}
         >
           <Form.Item

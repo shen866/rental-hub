@@ -323,6 +323,7 @@ export default function MasterLeaseListPage() {
         <Form
           form={form}
           layout="vertical"
+          preserve={false}
           initialValues={{
             status: 'DRAFT',
             utilityBillingMode: 'LANDLORD_BILL',

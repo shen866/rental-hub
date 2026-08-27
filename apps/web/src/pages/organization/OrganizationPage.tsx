@@ -512,7 +512,7 @@ export default function OrganizationPage() {
         confirmLoading={addMemberMutation.isPending}
         destroyOnHidden
       >
-        <Form form={memberForm} layout="vertical">
+        <Form form={memberForm} layout="vertical" preserve={false}>
           <Form.Item
             name="phone"
             label="手机号"
@@ -555,7 +555,7 @@ export default function OrganizationPage() {
         confirmLoading={saveRoleMutation.isPending}
         destroyOnHidden
       >
-        <Form form={roleForm} layout="vertical">
+        <Form form={roleForm} layout="vertical" preserve={false}>
           {roleFormItems}
         </Form>
       </Modal>
@@ -574,7 +574,7 @@ export default function OrganizationPage() {
         <Typography.Paragraph type="secondary">
           基于分工模板克隆创建自定义角色，可调整名称与权限组合。
         </Typography.Paragraph>
-        <Form form={cloneForm} layout="vertical">
+        <Form form={cloneForm} layout="vertical" preserve={false}>
           <Form.Item
             name="templateCode"
             label="角色模板"
@@ -635,7 +635,7 @@ export default function OrganizationPage() {
         confirmLoading={updateRoleMutation.isPending}
         destroyOnHidden={false}
       >
-        <Form form={roleForm} layout="vertical">
+        <Form form={roleForm} layout="vertical" preserve={false}>
           {roleFormItems}
         </Form>
       </Modal>

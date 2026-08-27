@@ -479,6 +479,7 @@ export default function ApartmentDetailPage() {
         <Form<BatchRoomsForm>
           form={batchForm}
           onFinish={onSubmitBatch}
+          preserve={false}
           initialValues={{ rooms: [{}] }}
         >
           <Form.List name="rooms">
@@ -567,6 +568,7 @@ export default function ApartmentDetailPage() {
         <Form<RoomForm>
           form={roomForm}
           layout="vertical"
+          preserve={false}
           onFinish={onSubmitRoom}
         >
           <Form.Item
@@ -619,6 +621,7 @@ export default function ApartmentDetailPage() {
         <Form<MeterForm>
           form={meterForm}
           layout="vertical"
+          preserve={false}
           onFinish={onSubmitMeter}
           initialValues={{ scope: 'ROOM', type: 'POWER' }}
         >

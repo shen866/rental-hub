@@ -399,7 +399,7 @@ export default function ExpenseListPage() {
         <Typography.Paragraph type="secondary">
           按拿房合同生成到期应付，操作幂等，可重复执行；自动应用免租期与递增公式。
         </Typography.Paragraph>
-        <Form form={generateForm} layout="vertical">
+        <Form form={generateForm} layout="vertical" preserve={false}>
           <Form.Item
             name="masterLeaseId"
             label="拿房合同"
@@ -463,7 +463,7 @@ export default function ExpenseListPage() {
         <Typography.Paragraph type="secondary">
           按房东提供的水电账单实报实销，录入后该应付转为待支付。
         </Typography.Paragraph>
-        <Form form={utilityBillForm} layout="vertical">
+        <Form form={utilityBillForm} layout="vertical" preserve={false}>
           <Form.Item
             name="waterAmount"
             label="水费金额"

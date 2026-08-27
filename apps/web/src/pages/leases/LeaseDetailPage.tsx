@@ -608,6 +608,7 @@ export default function LeaseDetailPage() {
         <Form<UpdateForm>
           form={updateForm}
           layout="vertical"
+          preserve={false}
           onFinish={onUpdate}
         >
           <Space size={16} wrap>
@@ -651,7 +652,7 @@ export default function LeaseDetailPage() {
         <Typography.Paragraph type="secondary">
           续租将生成一条 RENEWED 关联的新租约，原租约押金自动结转到新租约。
         </Typography.Paragraph>
-        <Form<RenewForm> form={renewForm} layout="vertical" onFinish={onRenew}>
+        <Form<RenewForm> form={renewForm} layout="vertical" preserve={false} onFinish={onRenew}>
           <Form.Item
             name="endDate"
             label="新租约结束日期"
@@ -713,6 +714,7 @@ export default function LeaseDetailPage() {
         <Form<TerminateForm>
           form={terminateForm}
           layout="vertical"
+          preserve={false}
           onFinish={onTerminate}
         >
           <Form.Item name="terminateDate" label="退租日期（缺省今天）">
@@ -756,6 +758,7 @@ export default function LeaseDetailPage() {
         <Form<SettleForm>
           form={settleForm}
           layout="vertical"
+          preserve={false}
           onFinish={onSettle}
         >
           <Form.Item name="refundMethod" label="余款退回方式">
@@ -785,6 +788,7 @@ export default function LeaseDetailPage() {
         <Form<PaymentForm>
           form={paymentForm}
           layout="vertical"
+          preserve={false}
           onFinish={onPayment}
         >
           <Space size={16} wrap>
