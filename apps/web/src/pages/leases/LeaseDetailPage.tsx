@@ -10,6 +10,7 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
+  Radio,
   Select,
   Space,
   Spin,
@@ -83,6 +84,7 @@ interface TerminateForm {
   finalWaterReading?: number;
   finalPowerReading?: number;
   refundMethod?: string;
+  unfinishedBillHandling?: string;
 }
 
 interface SettleForm {
@@ -284,6 +286,12 @@ export default function LeaseDetailPage() {
         ? {
             refundMethod:
               values.refundMethod as TerminateLeaseDto['refundMethod'],
+          }
+        : {}),
+      ...(values.unfinishedBillHandling
+        ? {
+            unfinishedBillHandling:
+              values.unfinishedBillHandling as TerminateLeaseDto['unfinishedBillHandling'],
           }
         : {}),
     };
@@ -740,6 +748,17 @@ export default function LeaseDetailPage() {
               options={enumOptions(PAYMENT_METHOD)}
               placeholder="缺省银行转账"
             />
+          </Form.Item>
+          <Form.Item
+            name="unfinishedBillHandling"
+            label="未完成账单处理"
+            initialValue="UNIFIED"
+            extra="统一结算：所有未完成账单核销（备注退租统一结算）；逐个结算：需先对每笔未完成账单收款后再结算。"
+          >
+            <Radio.Group>
+              <Radio.Button value="UNIFIED">统一结算（自动核销）</Radio.Button>
+              <Radio.Button value="INDIVIDUAL">逐个结算（先收款）</Radio.Button>
+            </Radio.Group>
           </Form.Item>
         </Form>
       </Modal>

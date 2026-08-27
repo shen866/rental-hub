@@ -9,6 +9,7 @@ import { BillItem } from '../bills/entities/bill-item.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { PaymentsService } from '../bills/services/payments.service';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { UnfinishedBillHandling } from '../leases/dto/terminate-lease.dto';
 import { SettleDepositService } from '../leases/services/settle-deposit.service';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { CheckoutService } from './checkout.service';
@@ -76,6 +77,8 @@ describe('CheckoutService', () => {
     leaseRepo = createRepoMock('l');
     roomRepo = createRepoMock('r');
     billRepo = createRepoMock('b');
+    // 缺省无未完成账单（handleUnfinishedBills 查询）
+    billRepo.find.mockResolvedValue([]);
     const meterReadingsRepo = createRepoMock('m');
     billItemsRepo = createRepoMock('i');
     const masterLeaseRepo = createRepoMock('ml');
@@ -205,6 +208,67 @@ describe('CheckoutService', () => {
       await expect(
         service.terminateLease('l1', {}, 'u1'),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('缺省统一结算：结算后未完成账单批量核销 WRITTEN_OFF 并备注退租统一结算', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      // resolveTailPeriodStart 的 lastBill 查询：无历史账单
+      billRepo.findOne.mockResolvedValue(null);
+      billRepo.find.mockResolvedValue([
+        { id: 'b1', totalAmount: 100, paidAmount: 0 },
+        { id: 'b2', totalAmount: 50, paidAmount: 20 },
+      ]);
+
+      const result = await service.terminateLease(
+        'l1',
+        { terminateDate: '2025-03-15' },
+        'u1',
+      );
+
+      expect(result.unfinishedBillHandling).toBe('UNIFIED');
+      expect(billRepo.update).toHaveBeenCalledWith(
+        expect.objectContaining({ id: expect.any(Object) }),
+        { status: 'WRITTEN_OFF', note: '退租统一结算' },
+      );
+      // In() 批量条件：按 id 覆盖两张未完成账单
+      const criteria = billRepo.update.mock.calls[0][0] as {
+        id: { _value: string[] };
+      };
+      expect(criteria.id._value).toEqual(['b1', 'b2']);
+    });
+
+    it('逐个结算：仍有未完成账单时拒绝并提示', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      billRepo.findOne.mockResolvedValue(null);
+      billRepo.find.mockResolvedValue([{ id: 'b1' }]);
+
+      await expect(
+        service.terminateLease(
+          'l1',
+          {
+            terminateDate: '2025-03-15',
+            unfinishedBillHandling: UnfinishedBillHandling.INDIVIDUAL,
+          },
+          'u1',
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('逐个结算：全部结清后正常结算且不触发核销', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      billRepo.findOne.mockResolvedValue(null);
+      billRepo.find.mockResolvedValue([]);
+
+      const result = await service.terminateLease(
+        'l1',
+        {
+          terminateDate: '2025-03-15',
+          unfinishedBillHandling: UnfinishedBillHandling.INDIVIDUAL,
+        },
+        'u1',
+      );
+      expect(result.unfinishedBillHandling).toBe('INDIVIDUAL');
+      expect(billRepo.update).not.toHaveBeenCalled();
     });
   });
 

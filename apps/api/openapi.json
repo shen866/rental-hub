@@ -5856,6 +5856,14 @@
               "OTHER",
               "DEPOSIT_DEDUCT"
             ]
+          },
+          "unfinishedBillHandling": {
+            "type": "string",
+            "description": "结算时未完成账单处理方式（缺省 UNIFIED）：\n- INDIVIDUAL：逐个结算——用户已对未完成账单逐笔收款，结算时校验无未完成账单，否则 400；\n- UNIFIED：统一结算——结算时所有未完成账单核销 WRITTEN_OFF，备注「退租统一结算」。",
+            "enum": [
+              "INDIVIDUAL",
+              "UNIFIED"
+            ]
           }
         }
       },
@@ -5881,6 +5889,10 @@
           "isEarly": {
             "type": "boolean",
             "description": "是否提前退租（terminateDate 早于租约 endDate；供前端「押金不退」提示用）"
+          },
+          "unfinishedBillHandling": {
+            "type": "string",
+            "description": "本次结算采用的未完成账单处理方式（INDIVIDUAL / UNIFIED）"
           },
           "deposits": {
             "description": "清算后的押金记录",
@@ -5933,6 +5945,7 @@
           "settlementId",
           "tailBillId",
           "isEarly",
+          "unfinishedBillHandling",
           "deposits",
           "deductTransactions",
           "refundTransactions",

@@ -16,4 +16,7 @@ export class TerminateLeaseResultDto extends SettleDepositResultDto {
 
   /** 是否提前退租（terminateDate 早于租约 endDate；供前端「押金不退」提示用） */
   isEarly: boolean;
+
+  /** 本次结算采用的未完成账单处理方式（INDIVIDUAL / UNIFIED） */
+  unfinishedBillHandling: string;
 }
