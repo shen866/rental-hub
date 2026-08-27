@@ -6,7 +6,7 @@ import { ListDepositsQueryDto } from '../dto/list-deposits-query.dto';
 import { DepositService } from '../services/deposit.service';
 
 @ApiTags('Deposits')
-@Controller('deposits')
+@Controller('staff/deposits')
 export class DepositsController {
   constructor(private readonly depositService: DepositService) {}
 

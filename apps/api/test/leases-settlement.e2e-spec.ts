@@ -32,20 +32,20 @@ describe('租约退租与续租结算（e2e）', () => {
 
   const setupRoomAndLease = async (roomNoBase: string, deposit: number) => { const roomNo = roomNoBase + '-' + Math.floor(Math.random() * 1e6);
     const aptRes = await http()
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({ name: `结算公寓-${roomNo}`, address: `结算路 ${roomNo}` })
       .expect(201);
     const apartmentId = aptRes.body.data.id as string;
     const roomRes = await http()
-      .post(`/api/apartments/${apartmentId}/rooms/batch`)
+      .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(account.headers)
       .send({ rooms: [{ roomNo, layout: '一室一厅' }] })
       .expect(201);
     const roomId = roomRes.body.data[0].id as string;
 
     const tenantRes = await http()
-      .post('/api/tenants')
+      .post('/api/v1/staff/tenants')
       .set(account.headers)
       .send({ name: `租客-${roomNo}`, phone: randomPhone() })
       .expect(201);
@@ -54,7 +54,7 @@ describe('租约退租与续租结算（e2e）', () => {
     const startDate = today().format('YYYY-MM-DD');
     const endDate = today().add(1, 'year').format('YYYY-MM-DD');
     const leaseRes = await http()
-      .post('/api/leases')
+      .post('/api/v1/staff/leases')
       .set(account.headers)
       .send({
         roomId,
@@ -81,7 +81,7 @@ describe('租约退租与续租结算（e2e）', () => {
   };
 
   const billsFor = async (leaseId: string): Promise<any[]> => {
-    const res = await http().get('/api/bills').set(account.headers).expect(200);
+    const res = await http().get('/api/v1/staff/bills').set(account.headers).expect(200);
     return res.body.data.filter((bill: any) => bill.leaseId === leaseId);
   };
 
@@ -93,18 +93,18 @@ describe('租约退租与续租结算（e2e）', () => {
     );
     const rentBill = bills.find((b) => b.source === 'PERIODIC');
     await http()
-      .post(`/api/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 1000, method: 'BANK_TRANSFER' })
       .expect(201);
     await http()
-      .post(`/api/bills/${rentBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 2000, method: 'CASH' })
       .expect(201);
 
     const term = await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({
         terminateDate: today().format('YYYY-MM-DD'),
@@ -116,7 +116,7 @@ describe('租约退租与续租结算（e2e）', () => {
     expect(term.body.data.refundedAmount).toBeGreaterThan(0);
 
     const tailBill = await http()
-      .get(`/api/bills/${term.body.data.tailBillId}`)
+      .get(`/api/v1/staff/bills/${term.body.data.tailBillId}`)
       .set(account.headers)
       .expect(200);
     expect(tailBill.body.data.status).toBe('PAID');
@@ -140,13 +140,13 @@ describe('租约退租与续租结算（e2e）', () => {
       b.items.every((i: any) => i.category === 'DEPOSIT'),
     );
     await http()
-      .post(`/api/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 1000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const term = await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({
         terminateDate: today().format('YYYY-MM-DD'),
@@ -194,14 +194,14 @@ describe('租约退租与续租结算（e2e）', () => {
       b.items.every((i: any) => i.category === 'DEPOSIT'),
     );
     await http()
-      .post(`/api/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 1000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     // 仍有未完成账单 → 400
     await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({
         terminateDate: today().format('YYYY-MM-DD'),
@@ -216,7 +216,7 @@ describe('租约退租与续租结算（e2e）', () => {
     for (const bill of open) {
       const remaining = round2(Number(bill.totalAmount) - Number(bill.paidAmount));
       await http()
-        .post(`/api/bills/${bill.id}/payments`)
+        .post(`/api/v1/staff/bills/${bill.id}/payments`)
         .set(account.headers)
         .send({ amount: remaining, method: 'CASH' })
         .expect(201);
@@ -224,7 +224,7 @@ describe('租约退租与续租结算（e2e）', () => {
 
     // 全部结清后逐个结算成功，无账单被核销
     const term = await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({
         terminateDate: today().format('YYYY-MM-DD'),
@@ -247,13 +247,13 @@ describe('租约退租与续租结算（e2e）', () => {
       b.items.every((i: any) => i.category === 'DEPOSIT'),
     );
     await http()
-      .post(`/api/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 1000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const renew = await http()
-      .post(`/api/leases/${leaseId}/renew`)
+      .post(`/api/v1/staff/leases/${leaseId}/renew`)
       .set(account.headers)
       .send({ endDate: today().add(2, 'year').format('YYYY-MM-DD') })
       .expect(201);
@@ -262,13 +262,13 @@ describe('租约退租与续租结算（e2e）', () => {
     ]);
 
     const oldLease = await http()
-      .get(`/api/leases/${leaseId}`)
+      .get(`/api/v1/staff/leases/${leaseId}`)
       .set(account.headers)
       .expect(200);
     expect(oldLease.body.data.status).toBe('RENEWED');
 
     const newLease = await http()
-      .get(`/api/leases/${renew.body.data.leaseId}`)
+      .get(`/api/v1/staff/leases/${renew.body.data.leaseId}`)
       .set(account.headers)
       .expect(200);
     expect(newLease.body.data.status).toBe('ACTIVE');

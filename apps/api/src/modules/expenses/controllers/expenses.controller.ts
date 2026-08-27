@@ -33,7 +33,7 @@ import { ExpensesService } from '../services/expenses.service';
 
 /** 应付接口（查看需 expense:view，操作需 expense:manage） */
 @ApiTags('Expenses')
-@Controller('expenses')
+@Controller('staff/expenses')
 export class ExpensesController {
   constructor(
     private readonly expensesService: ExpensesService,

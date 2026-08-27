@@ -23,7 +23,7 @@ import { RoomsService } from './rooms.service';
 
 /** 房间管理接口 */
 @ApiTags('Rooms')
-@Controller('rooms')
+@Controller('staff/rooms')
 export class RoomsController {
   constructor(private readonly roomsService: RoomsService) {}
 

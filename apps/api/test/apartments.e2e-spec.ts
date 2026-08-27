@@ -23,7 +23,7 @@ describe('Apartments & Rooms (e2e)', () => {
 
   it('创建公寓', async () => {
     const res = await http()
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({ name: apartmentName, address: '测试路 1 号', floors: 6 })
       .expect(201);
@@ -34,7 +34,7 @@ describe('Apartments & Rooms (e2e)', () => {
 
   it('公寓重名（大小写不敏感）返回 409', async () => {
     await http()
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({
         name: apartmentName.toLowerCase(),
@@ -42,7 +42,7 @@ describe('Apartments & Rooms (e2e)', () => {
       })
       .expect(409);
     await http()
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({ name: apartmentName.toUpperCase(), address: '另一个地址' })
       .expect(409);
@@ -50,7 +50,7 @@ describe('Apartments & Rooms (e2e)', () => {
 
   it('批量创建房间：请求内去重，已存在房间号跳过', async () => {
     const first = await http()
-      .post(`/api/apartments/${apartmentId}/rooms/batch`)
+      .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(account.headers)
       .send({
         rooms: [
@@ -63,7 +63,7 @@ describe('Apartments & Rooms (e2e)', () => {
     expect(first.body.data).toHaveLength(2);
 
     const second = await http()
-      .post(`/api/apartments/${apartmentId}/rooms/batch`)
+      .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(account.headers)
       .send({
         rooms: [
@@ -76,7 +76,7 @@ describe('Apartments & Rooms (e2e)', () => {
     expect(second.body.data[0].roomNo).toBe('103');
 
     const list = await http()
-      .get('/api/rooms')
+      .get('/api/v1/staff/rooms')
       .set(account.headers)
       .expect(200);
     const rooms = list.body.data.filter(
@@ -92,20 +92,20 @@ describe('Apartments & Rooms (e2e)', () => {
 
   it('修改房间：合法修改成功，房号冲突 409', async () => {
     await http()
-      .patch(`/api/rooms/${roomIds['103']}`)
+      .patch(`/api/v1/staff/rooms/${roomIds['103']}`)
       .set(account.headers)
       .send({ layout: '精装单间', area: 20 })
       .expect(200);
 
     const res = await http()
-      .get(`/api/rooms/${roomIds['103']}`)
+      .get(`/api/v1/staff/rooms/${roomIds['103']}`)
       .set(account.headers)
       .expect(200);
     expect(res.body.data.layout).toBe('精装单间');
     expect(res.body.data.area).toBe(20);
 
     await http()
-      .patch(`/api/rooms/${roomIds['103']}`)
+      .patch(`/api/v1/staff/rooms/${roomIds['103']}`)
       .set(account.headers)
       .send({ roomNo: '101' })
       .expect(409);
@@ -116,7 +116,7 @@ describe('Apartments & Rooms (e2e)', () => {
 
     it('前置：创建租客并对 101 签约 ACTIVE 租约', async () => {
       const tenantRes = await http()
-        .post('/api/tenants')
+        .post('/api/v1/staff/tenants')
         .set(account.headers)
         .send({ name: '测试租客', phone: randomPhone() })
         .expect(201);
@@ -133,7 +133,7 @@ describe('Apartments & Rooms (e2e)', () => {
         .slice(0, 10);
 
       const leaseRes = await http()
-        .post('/api/leases')
+        .post('/api/v1/staff/leases')
         .set(account.headers)
         .send({
           roomId: roomIds['101'],
@@ -150,7 +150,7 @@ describe('Apartments & Rooms (e2e)', () => {
       leaseId = leaseRes.body.data.id;
 
       const room = await http()
-        .get(`/api/rooms/${roomIds['101']}`)
+        .get(`/api/v1/staff/rooms/${roomIds['101']}`)
         .set(account.headers)
         .expect(200);
       expect(room.body.data.status).toBe('OCCUPIED');
@@ -158,7 +158,7 @@ describe('Apartments & Rooms (e2e)', () => {
 
     it('OCCUPIED 房间不能直接改为 VACANT（400）', async () => {
       const res = await http()
-        .patch(`/api/rooms/${roomIds['101']}`)
+        .patch(`/api/v1/staff/rooms/${roomIds['101']}`)
         .set(account.headers)
         .send({ status: 'VACANT' })
         .expect(400);
@@ -167,39 +167,39 @@ describe('Apartments & Rooms (e2e)', () => {
 
     it('存在生效租约时删除房间 / 公寓被拒绝（400）', async () => {
       await http()
-        .delete(`/api/rooms/${roomIds['101']}`)
+        .delete(`/api/v1/staff/rooms/${roomIds['101']}`)
         .set(account.headers)
         .expect(400);
       await http()
-        .delete(`/api/apartments/${apartmentId}`)
+        .delete(`/api/v1/staff/apartments/${apartmentId}`)
         .set(account.headers)
         .expect(400);
     });
 
     it('退租后房间可删除，公寓随之可删除', async () => {
       await http()
-        .post(`/api/leases/${leaseId}/terminate`)
+        .post(`/api/v1/staff/leases/${leaseId}/terminate`)
         .set(account.headers)
         .expect(201);
 
       const room = await http()
-        .get(`/api/rooms/${roomIds['101']}`)
+        .get(`/api/v1/staff/rooms/${roomIds['101']}`)
         .set(account.headers)
         .expect(200);
       expect(room.body.data.status).toBe('VACANT');
 
       await http()
-        .delete(`/api/rooms/${roomIds['101']}`)
+        .delete(`/api/v1/staff/rooms/${roomIds['101']}`)
         .set(account.headers)
         .expect(200);
       await http()
-        .delete(`/api/apartments/${apartmentId}`)
+        .delete(`/api/v1/staff/apartments/${apartmentId}`)
         .set(account.headers)
         .expect(200);
 
       // 软删后详情 404
       await http()
-        .get(`/api/apartments/${apartmentId}`)
+        .get(`/api/v1/staff/apartments/${apartmentId}`)
         .set(account.headers)
         .expect(404);
     });

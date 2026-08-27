@@ -13,7 +13,7 @@ import { MasterMeterService } from '../services/master-meter.service';
 
 /** 总表抄表接口（masterMeter.record，挂在拿房合同路径下） */
 @ApiTags('MasterMeterReadings')
-@Controller('master-leases')
+@Controller('staff/master-leases')
 export class MasterMeterReadingsController {
   constructor(private readonly masterMeterService: MasterMeterService) {}
 

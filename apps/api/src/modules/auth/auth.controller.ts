@@ -20,7 +20,7 @@ import { RegisterDto } from './dto/register.dto';
 
 /** 认证接口：注册、登录、个人信息、修改密码 */
 @ApiTags('Auth')
-@Controller('auth')
+@Controller('staff/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 

@@ -45,7 +45,7 @@ export async function createUserAndOrg(
   const password = 'e2e-pass-123456';
 
   const registerRes = await http
-    .post('/api/auth/register')
+    .post('/api/v1/staff/auth/register')
     .send({ phone, username: 'E2E用户', password })
     .expect(201);
   const token: string = registerRes.body.data.accessToken;
@@ -78,7 +78,7 @@ export async function createUser(
   const http = request(app.getHttpServer());
   const phone = randomPhone();
   const registerRes = await http
-    .post('/api/auth/register')
+    .post('/api/v1/staff/auth/register')
     .send({ phone, username: 'E2E用户', password: 'e2e-pass-123456' })
     .expect(201);
   return {

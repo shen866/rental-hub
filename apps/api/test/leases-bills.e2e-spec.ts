@@ -40,7 +40,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     const req = request(app.getHttpServer());
     const apt = await req
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({
         name: `租约测试公寓-${Date.now()}`,
@@ -48,7 +48,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       })
       .expect(201);
     const rooms = await req
-      .post(`/api/apartments/${apt.body.data.id}/rooms/batch`)
+      .post(`/api/v1/staff/apartments/${apt.body.data.id}/rooms/batch`)
       .set(account.headers)
       .send({
         rooms: [
@@ -59,7 +59,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       .expect(201);
     roomId = rooms.body.data.find((r: any) => r.roomNo === '201').id;
     const tenant = await req
-      .post('/api/tenants')
+      .post('/api/v1/staff/tenants')
       .set(account.headers)
       .send({ name: '王租', phone: randomPhone() })
       .expect(201);
@@ -73,7 +73,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   const http = () => request(app.getHttpServer());
   const listBills = async (status?: string, byLeaseId: string = leaseId) => {
     const res = await http()
-      .get('/api/bills')
+      .get('/api/v1/staff/bills')
       .query(status ? { status } : {})
       .set(account.headers)
       .expect(200);
@@ -81,7 +81,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   };
   const getBill = async (id: string) => {
     const res = await http()
-      .get(`/api/bills/${id}`)
+      .get(`/api/v1/staff/bills/${id}`)
       .set(account.headers)
       .expect(200);
     return res.body.data;
@@ -89,7 +89,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
   it('创建 ACTIVE 租约：房间置已租，生成押金账单与当期账单', async () => {
     const res = await http()
-      .post('/api/leases')
+      .post('/api/v1/staff/leases')
       .set(account.headers)
       .send({
         roomId,
@@ -113,7 +113,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     expect(res.body.data.hasExpired).toBe(false);
 
     const room = await http()
-      .get(`/api/rooms/${roomId}`)
+      .get(`/api/v1/staff/rooms/${roomId}`)
       .set(account.headers)
       .expect(200);
     expect(room.body.data.status).toBe('OCCUPIED');
@@ -145,7 +145,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
   it('非空置房间不能再次签约', async () => {
     await http()
-      .post('/api/leases')
+      .post('/api/v1/staff/leases')
       .set(account.headers)
       .send({
         roomId,
@@ -166,7 +166,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('读数缺失时生成 PENDING 账单（水电金额 0）', async () => {
       const gen = await http()
-        .post('/api/bills/generate')
+        .post('/api/v1/staff/bills/generate')
         .set(account.headers)
         .send({ leaseId, today: nextBillingDate.format('YYYY-MM-DD') })
         .expect(201);
@@ -184,7 +184,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('PENDING 账单不能收款（400）', async () => {
       await http()
-        .post(`/api/bills/${secondBillId}/payments`)
+        .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
         .send({ amount: 1, method: 'CASH' })
         .expect(400);
@@ -193,7 +193,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     it('录入抄表读数后自动算费：PENDING → UNPAID', async () => {
       // 上期截止日抄表：水 100→130（30 吨 × 5 = 150），电 200→260（60 度 × 1 = 60）
       const res = await http()
-        .post('/api/meter-readings')
+        .post('/api/v1/staff/meter-readings')
         .set(account.headers)
         .send({
           roomId,
@@ -215,7 +215,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     it('收款含抹零：账单结清为 PAID', async () => {
       const total = RENT + FEE + 150 + 60; // 2310
       await http()
-        .post(`/api/bills/${secondBillId}/payments`)
+        .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
         .send({ amount: total - 0.5, waiverAmount: 0.5, method: 'WECHAT' })
         .expect(201);
@@ -231,7 +231,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         b.items.some((i: any) => i.category === 'RENT'),
       );
       await http()
-        .post(`/api/bills/${rentBill.id}/payments`)
+        .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
         .set(account.headers)
         .send({ amount: 100, waiverAmount: 0.5, method: 'CASH' })
         .expect(400);
@@ -242,7 +242,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     it('按账期从旧到新分摊，结清首期账单与两笔押金', async () => {
       const totalDue = RENT + FEE + ROOM_DEPOSIT + KEY_DEPOSIT; // 4200
       const res = await http()
-        .post(`/api/leases/${leaseId}/payments`)
+        .post(`/api/v1/staff/leases/${leaseId}/payments`)
         .set(account.headers)
         .send({ amount: totalDue, method: 'BANK_TRANSFER' })
         .expect(201);
@@ -258,7 +258,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('超额收款被拒绝（400）', async () => {
       await http()
-        .post(`/api/leases/${leaseId}/payments`)
+        .post(`/api/v1/staff/leases/${leaseId}/payments`)
         .set(account.headers)
         .send({ amount: 1, method: 'CASH' })
         .expect(400);
@@ -267,7 +267,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
   it('退租：租约 TERMINATED、房间恢复空置', async () => {
     const res = await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
       .expect(201);
@@ -275,21 +275,21 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     expect(res.body.data.settlementId).toBeTruthy();
 
     const lease = await http()
-      .get(`/api/leases/${leaseId}`)
+      .get(`/api/v1/staff/leases/${leaseId}`)
       .set(account.headers)
       .expect(200);
     expect(lease.body.data.status).toBe('TERMINATED');
     expect(lease.body.data.terminatedAt).toBeTruthy();
 
     const room = await http()
-      .get(`/api/rooms/${roomId}`)
+      .get(`/api/v1/staff/rooms/${roomId}`)
       .set(account.headers)
       .expect(200);
     expect(room.body.data.status).toBe('VACANT');
 
     // 重复退租 → 400
     await http()
-      .post(`/api/leases/${leaseId}/terminate`)
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
       .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
       .expect(400);
@@ -300,11 +300,11 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     let draftRoomId: string;
 
     it('创建 DRAFT 租约：不出账、房间保持空置', async () => {
-      const rooms = await http().get('/api/rooms').set(account.headers);
+      const rooms = await http().get('/api/v1/staff/rooms').set(account.headers);
       draftRoomId = rooms.body.data.find((r: any) => r.roomNo === '202').id;
 
       const res = await http()
-        .post('/api/leases')
+        .post('/api/v1/staff/leases')
         .set(account.headers)
         .send({
           roomId: draftRoomId,
@@ -324,7 +324,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(res.body.data.status).toBe('DRAFT');
 
       const room = await http()
-        .get(`/api/rooms/${draftRoomId}`)
+        .get(`/api/v1/staff/rooms/${draftRoomId}`)
         .set(account.headers)
         .expect(200);
       expect(room.body.data.status).toBe('VACANT');
@@ -335,13 +335,13 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('activate：出账（无押金则只有租金账单）、房间置已租', async () => {
       const res = await http()
-        .post(`/api/leases/${draftLeaseId}/activate`)
+        .post(`/api/v1/staff/leases/${draftLeaseId}/activate`)
         .set(account.headers)
         .expect(201);
       expect(res.body.data.status).toBe('ACTIVE');
 
       const room = await http()
-        .get(`/api/rooms/${draftRoomId}`)
+        .get(`/api/v1/staff/rooms/${draftRoomId}`)
         .set(account.headers)
         .expect(200);
       expect(room.body.data.status).toBe('OCCUPIED');
@@ -353,14 +353,14 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
       // 重复激活 → 400
       await http()
-        .post(`/api/leases/${draftLeaseId}/activate`)
+        .post(`/api/v1/staff/leases/${draftLeaseId}/activate`)
         .set(account.headers)
         .expect(400);
     });
 
     it('退租后未完成账单自动核销（统一结算缺省）', async () => {
       await http()
-        .post(`/api/leases/${draftLeaseId}/terminate`)
+        .post(`/api/v1/staff/leases/${draftLeaseId}/terminate`)
         .set(account.headers)
         .expect(201);
 
@@ -375,7 +375,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
       // 已核销账单不可再作废
       await http()
-        .post(`/api/bills/${bills[0].id}/void`)
+        .post(`/api/v1/staff/bills/${bills[0].id}/void`)
         .set(account.headers)
         .expect(400);
     });
@@ -391,11 +391,11 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('无角色用户访问业务接口返回 403', async () => {
       const headers = { Authorization: `Bearer ${plain.token}` };
-      await http().get('/api/leases').set(headers).expect(403);
-      await http().get('/api/bills').set(headers).expect(403);
-      await http().get('/api/rooms').set(headers).expect(403);
+      await http().get('/api/v1/staff/leases').set(headers).expect(403);
+      await http().get('/api/v1/staff/bills').set(headers).expect(403);
+      await http().get('/api/v1/staff/rooms').set(headers).expect(403);
       await http()
-        .post('/api/leases')
+        .post('/api/v1/staff/leases')
         .set(headers)
         .send({
           roomId,

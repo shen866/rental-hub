@@ -25,7 +25,7 @@ import { TenantsService } from './tenants.service';
 
 /** 租客管理接口（查看需 lease:view，增删改需 lease:manage） */
 @ApiTags('Tenants')
-@Controller('tenants')
+@Controller('staff/tenants')
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) {}
 

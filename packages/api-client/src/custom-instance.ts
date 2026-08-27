@@ -19,7 +19,7 @@ export const customInstance = async <T>(
   const body = await parseBody(response);
 
   if (!response.ok) {
-    if (response.status === 401 && !url.includes('/api/auth/')) {
+    if (response.status === 401 && !url.includes('/api/v1/staff/auth/')) {
       localStorage.removeItem('token');
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';

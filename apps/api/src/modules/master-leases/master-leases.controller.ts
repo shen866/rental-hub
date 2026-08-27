@@ -43,7 +43,7 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
 
 /** 拿房合同接口（查看需 master_lease:view，操作需 master_lease:manage） */
 @ApiTags('MasterLeases')
-@Controller('master-leases')
+@Controller('staff/master-leases')
 export class MasterLeasesController {
   constructor(
     private readonly masterLeasesService: MasterLeasesService,

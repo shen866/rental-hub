@@ -7,7 +7,7 @@ import { LandlordDepositService } from '../services/landlord-deposit.service';
 
 /** 付房东押金台账接口（查看需 master_lease:view） */
 @ApiTags('LandlordDeposits')
-@Controller('landlord-deposits')
+@Controller('staff/landlord-deposits')
 export class LandlordDepositsController {
   constructor(
     private readonly landlordDepositService: LandlordDepositService,

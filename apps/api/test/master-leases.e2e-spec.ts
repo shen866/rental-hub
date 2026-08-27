@@ -30,7 +30,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
   const createLandlord = async (name: string) => {
     const res = await http()
-      .post('/api/landlords')
+      .post('/api/v1/staff/landlords')
       .set(account.headers)
       .send({ name, phone: randomPhone(), bankAccount: '6222020000000000' })
       .expect(201);
@@ -39,13 +39,13 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
   const createApartmentWithRoom = async (name: string) => {
     const aptRes = await http()
-      .post('/api/apartments')
+      .post('/api/v1/staff/apartments')
       .set(account.headers)
       .send({ name, address: '测试路 1 号' })
       .expect(201);
     const apartmentId = aptRes.body.data.id as string;
     const roomRes = await http()
-      .post(`/api/apartments/${apartmentId}/rooms/batch`)
+      .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(account.headers)
       .send({ rooms: [{ roomNo: '101', layout: '一室一厅' }] })
       .expect(201);
@@ -66,7 +66,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
     it('创建房东档案', async () => {
       landlordId = await createLandlord('张三');
       const list = await http()
-        .get('/api/landlords')
+        .get('/api/v1/staff/landlords')
         .set(account.headers)
         .expect(200);
       expect(list.body.data.some((l: any) => l.id === landlordId)).toBe(true);
@@ -75,7 +75,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
     it('签约拿房合同（直接生效）：写入当前合同指针 + 建押金 + 出首期应付', async () => {
       ({ apartmentId } = await createApartmentWithRoom('闭环公寓A-' + Date.now()));
       const res = await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -95,7 +95,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       expect(res.body.data.status).toBe('ACTIVE');
 
       const apartment = await http()
-        .get(`/api/apartments/${apartmentId}`)
+        .get(`/api/v1/staff/apartments/${apartmentId}`)
         .set(account.headers)
         .expect(200);
       expect(apartment.body.data.currentMasterLeaseId).toBe(masterLeaseId);
@@ -103,7 +103,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('首期应付：免租天数不参与计费（T1 口径，金额=全额租金）', async () => {
       const list = await http()
-        .get(`/api/expenses?masterLeaseId=${masterLeaseId}`)
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
       expect(list.body.data).toHaveLength(1);
@@ -124,7 +124,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         `闭环公寓D-${Date.now()}`,
       );
       const res = await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -142,7 +142,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         })
         .expect(201);
       const expenses = await http()
-        .get(`/api/expenses?masterLeaseId=${res.body.data.id}`)
+        .get(`/api/v1/staff/expenses?masterLeaseId=${res.body.data.id}`)
         .set(account.headers)
         .expect(200);
       expect(expenses.body.data).toHaveLength(0);
@@ -150,7 +150,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('expense.generate 幂等：同出账日不重复出账', async () => {
       const first = await http()
-        .post('/api/expenses/generate')
+        .post('/api/v1/staff/expenses/generate')
         .set(account.headers)
         .send({ masterLeaseId })
         .expect(201);
@@ -159,7 +159,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('公寓排他：同公寓再签生效合同返回 400', async () => {
       await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -177,13 +177,13 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('支付付房东押金：只落 PAY 流水，不经应付', async () => {
       await http()
-        .post(`/api/master-leases/${masterLeaseId}/deposit/pay`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/deposit/pay`)
         .set(account.headers)
         .send({ amount: 3000, method: 'BANK_TRANSFER' })
         .expect(201);
 
       const deposit = await http()
-        .get(`/api/master-leases/${masterLeaseId}/deposit`)
+        .get(`/api/v1/staff/master-leases/${masterLeaseId}/deposit`)
         .set(account.headers)
         .expect(200);
       expect(Number(deposit.body.data.paidAmount)).toBe(3000);
@@ -194,7 +194,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
       // 押金不进应付：应付仍只有首期一张
       const expenses = await http()
-        .get(`/api/expenses?masterLeaseId=${masterLeaseId}`)
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
       expect(expenses.body.data).toHaveLength(1);
@@ -202,11 +202,11 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('应付付款：全额付款后置 PAID', async () => {
       const detail = await http()
-        .get(`/api/expenses/${firstExpenseId}`)
+        .get(`/api/v1/staff/expenses/${firstExpenseId}`)
         .set(account.headers)
         .expect(200);
       await http()
-        .post(`/api/expenses/${firstExpenseId}/pay`)
+        .post(`/api/v1/staff/expenses/${firstExpenseId}/pay`)
         .set(account.headers)
         .send({
           amount: Number(detail.body.data.totalAmount),
@@ -214,7 +214,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         })
         .expect(201);
       const paid = await http()
-        .get(`/api/expenses/${firstExpenseId}`)
+        .get(`/api/v1/staff/expenses/${firstExpenseId}`)
         .set(account.headers)
         .expect(200);
       expect(paid.body.data.status).toBe('PAID');
@@ -222,7 +222,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('退房：合同 TERMINATED、清当前合同指针、押金全额回收（REFUNDED）', async () => {
       const res = await http()
-        .post(`/api/master-leases/${masterLeaseId}/terminate`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/terminate`)
         .set(account.headers)
         .send({ inspectionNote: '验收通过', recoverMethod: 'BANK_TRANSFER' })
         .expect(201);
@@ -233,13 +233,13 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       expect(Number(res.body.data.settlement.depositReturnedAmount)).toBe(3000);
 
       const apartment = await http()
-        .get(`/api/apartments/${apartmentId}`)
+        .get(`/api/v1/staff/apartments/${apartmentId}`)
         .set(account.headers)
         .expect(200);
       expect(apartment.body.data.currentMasterLeaseId).toBeNull();
 
       const deposit = await http()
-        .get(`/api/master-leases/${masterLeaseId}/deposit`)
+        .get(`/api/v1/staff/master-leases/${masterLeaseId}/deposit`)
         .set(account.headers)
         .expect(200);
       expect(deposit.body.data.status).toBe('REFUNDED');
@@ -258,7 +258,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       const landlordId = await createLandlord('李四');
       const { apartmentId } = await createApartmentWithRoom('闭环公寓B-' + Date.now());
       const res = await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -276,7 +276,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       masterLeaseId = res.body.data.id;
 
       const expenses = await http()
-        .get(`/api/expenses?masterLeaseId=${masterLeaseId}`)
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
       // 当期账期含上期总表水电条目，读数不齐 → PENDING
@@ -291,7 +291,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('录入期初/期末总表读数后，应付水电回写金额并转 UNPAID', async () => {
       await http()
-        .post(`/api/master-leases/${masterLeaseId}/meter-readings`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/meter-readings`)
         .set(account.headers)
         .send({
           readingDate: start.format('YYYY-MM-DD'),
@@ -301,7 +301,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(201);
       // 期末读数落在后付周期边界内（≤ 出账日前一天）
       await http()
-        .post(`/api/master-leases/${masterLeaseId}/meter-readings`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/meter-readings`)
         .set(account.headers)
         .send({
           readingDate: today().subtract(1, 'day').format('YYYY-MM-DD'),
@@ -311,7 +311,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(201);
 
       const expenses = await http()
-        .get(`/api/expenses?masterLeaseId=${masterLeaseId}`)
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
       const completed = expenses.body.data.find(
@@ -332,7 +332,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       const landlordId = await createLandlord('王五');
       const { apartmentId } = await createApartmentWithRoom('闭环公寓C-' + Date.now());
       const res = await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -349,7 +349,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(201);
       masterLeaseId = res.body.data.id;
       await http()
-        .post(`/api/master-leases/${masterLeaseId}/deposit/pay`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/deposit/pay`)
         .set(account.headers)
         .send({ amount: 3000, method: 'CASH' })
         .expect(201);
@@ -357,7 +357,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('续租：旧合同 RENEWED、新合同 ACTIVE，押金结转无现金流', async () => {
       const res = await http()
-        .post(`/api/master-leases/${masterLeaseId}/renew`)
+        .post(`/api/v1/staff/master-leases/${masterLeaseId}/renew`)
         .set(account.headers)
         .send({
           endDate: today().add(18, 'month').format('YYYY-MM-DD'),
@@ -375,21 +375,21 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       );
 
       const oldLease = await http()
-        .get(`/api/master-leases/${masterLeaseId}`)
+        .get(`/api/v1/staff/master-leases/${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
       expect(oldLease.body.data.status).toBe('RENEWED');
 
       // 旧押金 DEDUCT 转出（处置完毕），新押金 PAY 转入
       const oldDeposit = await http()
-        .get(`/api/master-leases/${masterLeaseId}/deposit`)
+        .get(`/api/v1/staff/master-leases/${masterLeaseId}/deposit`)
         .set(account.headers)
         .expect(200);
       expect(oldDeposit.body.data.status).toBe('DEDUCTED');
       expect(Number(oldDeposit.body.data.deductedAmount)).toBe(3000);
 
       const newDeposit = await http()
-        .get(`/api/master-leases/${newLease.id}/deposit`)
+        .get(`/api/v1/staff/master-leases/${newLease.id}/deposit`)
         .set(account.headers)
         .expect(200);
       expect(Number(newDeposit.body.data.paidAmount)).toBe(3000);
@@ -407,7 +407,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         `闭环公寓E-${Date.now()}`,
       );
       const leaseRes = await http()
-        .post('/api/master-leases')
+        .post('/api/v1/staff/master-leases')
         .set(account.headers)
         .send({
           apartmentId,
@@ -424,12 +424,12 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(201);
 
       const tenantRes = await http()
-        .post('/api/tenants')
+        .post('/api/v1/staff/tenants')
         .set(account.headers)
         .send({ name: '测试租客', phone: randomPhone() })
         .expect(201);
       await http()
-        .post('/api/leases')
+        .post('/api/v1/staff/leases')
         .set(account.headers)
         .send({
           roomId,
@@ -445,7 +445,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(201);
 
       const res = await http()
-        .post(`/api/master-leases/${leaseRes.body.data.id}/terminate`)
+        .post(`/api/v1/staff/master-leases/${leaseRes.body.data.id}/terminate`)
         .set(account.headers)
         .send({})
         .expect(409);

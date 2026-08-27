@@ -14,7 +14,7 @@ import { PaymentsService } from '../services/payments.service';
 
 /** 租约级收款接口（按账期从旧到新自动分摊销账） */
 @ApiTags('LeasePayments')
-@Controller('leases')
+@Controller('staff/leases')
 export class LeasePaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 

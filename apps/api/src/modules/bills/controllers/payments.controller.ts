@@ -7,7 +7,7 @@ import { PaymentsService } from '../services/payments.service';
 
 /** 收款记录接口（查看需 bill:view） */
 @ApiTags('Payments')
-@Controller('payments')
+@Controller('staff/payments')
 export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) {}
 

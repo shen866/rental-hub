@@ -17,7 +17,7 @@ import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（查看需 bill:view，录入需 bill:manage） */
 @ApiTags('MeterReadings')
-@Controller('meter-readings')
+@Controller('staff/meter-readings')
 export class MeterReadingsController {
   constructor(private readonly meterReadingsService: MeterReadingsService) {}
 
