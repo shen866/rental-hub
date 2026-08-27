@@ -62,16 +62,23 @@ describe('BillsService', () => {
   });
 
   describe('list', () => {
-    it('返回账单列表（含房间、条目、收款）', async () => {
-      billsRepo.find.mockResolvedValue([{ id: 'b1' }]);
+    it('返回账单列表（含房间、租客、条目、收款，附派生 isOverdue）', async () => {
+      billsRepo.find.mockResolvedValue([
+        { id: 'b1', dueDate: '2099-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 0 },
+      ]);
       const result = await service.list();
       expect(billsRepo.find).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {},
-          relations: { lease: { room: true }, items: true, payments: true },
+          relations: {
+            lease: { room: true, tenant: true },
+            items: true,
+            payments: true,
+          },
         }),
       );
       expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({ id: 'b1', isOverdue: false });
     });
 
     it('按状态过滤', async () => {
@@ -82,6 +89,62 @@ describe('BillsService', () => {
           where: { status: BillStatus.UNPAID },
         }),
       );
+    });
+
+    it('逾期筛选：仅返回 dueDate 早于今天且未结清的账单', async () => {
+      billsRepo.find.mockResolvedValue([
+        { id: 'b1', dueDate: '2000-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 30 },
+        { id: 'b2', dueDate: '2000-01-01', status: BillStatus.PAID, totalAmount: 100, paidAmount: 100 },
+        { id: 'b3', dueDate: '2099-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 0 },
+        { id: 'b4', dueDate: '2000-01-01', status: BillStatus.WRITTEN_OFF, totalAmount: 100, paidAmount: 0 },
+      ]);
+      const result = await service.list(undefined, true);
+      expect(result.map((bill: { id: string }) => bill.id)).toEqual(['b1']);
+      expect(result[0]).toMatchObject({ isOverdue: true });
+    });
+  });
+
+  describe('overdueSummary', () => {
+    it('汇总逾期单数与金额，按租客/公寓分组', async () => {
+      billsRepo.find.mockResolvedValue([
+        {
+          id: 'b1',
+          dueDate: '2000-01-01',
+          status: BillStatus.UNPAID,
+          totalAmount: 100,
+          paidAmount: 30,
+          lease: {
+            tenantId: 't1',
+            tenant: { name: '张三' },
+            roomId: 'r1',
+            room: { apartmentId: 'a1', apartment: { name: '阳光公寓' } },
+          },
+        },
+        {
+          id: 'b2',
+          dueDate: '2000-01-01',
+          status: BillStatus.UNPAID,
+          totalAmount: 50,
+          paidAmount: 0,
+          lease: {
+            tenantId: 't2',
+            tenant: { name: '李四' },
+            roomId: 'r2',
+            room: { apartmentId: 'a1', apartment: { name: '阳光公寓' } },
+          },
+        },
+      ]);
+      const summary = await service.overdueSummary();
+      expect(summary.totalCount).toBe(2);
+      expect(summary.totalAmount).toBe(120); // 70 + 50
+      expect(summary.byTenant).toHaveLength(2);
+      expect(summary.byApartment).toHaveLength(1);
+      expect(summary.byApartment[0]).toMatchObject({
+        apartmentId: 'a1',
+        apartmentName: '阳光公寓',
+        count: 2,
+        amount: 120,
+      });
     });
   });
 

@@ -73,7 +73,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
     });
 
     it('签约拿房合同（直接生效）：写入当前合同指针 + 建押金 + 出首期应付', async () => {
-      ({ apartmentId } = await createApartmentWithRoom('闭环公寓A'));
+      ({ apartmentId } = await createApartmentWithRoom('闭环公寓A-' + Date.now()));
       const res = await http()
         .post('/api/master-leases')
         .set(account.headers)
@@ -101,7 +101,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       expect(apartment.body.data.currentMasterLeaseId).toBe(masterLeaseId);
     });
 
-    it('首期应付：免租只作用首期按天折算', async () => {
+    it('首期应付：免租天数不参与计费（T1 口径，金额=全额租金）', async () => {
       const list = await http()
         .get(`/api/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
@@ -111,16 +111,41 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       firstExpenseId = expense.id;
       expect(expense.status).toBe('UNPAID');
 
-      // 期望：rentAmount × (首期自然天数 − 免租天数) / 首期自然天数
-      const start = today();
-      const periodEnd = start.add(1, 'month').subtract(1, 'day');
-      const days = periodEnd.diff(start, 'day') + 1;
-      const expected =
-        Math.round(((rentAmount * (days - freeRentDays)) / days) * 100) / 100;
+      // T1 决策：freeRentDays 仅展示/追溯；首期应付按名义租金全额出账
       const rentItem = expense.items.find((i: any) => i.category === 'RENT');
-      expect(Number(rentItem.amount)).toBeCloseTo(expected, 2);
+      expect(Number(rentItem.amount)).toBe(rentAmount);
       // 首期无水电条目、无押金条目
       expect(expense.items.every((i: any) => i.category === 'RENT')).toBe(true);
+    });
+
+    it('rentStartDate 起收租：起收租日前不产生应付', async () => {
+      const landlordId = await createLandlord('免租测试房东');
+      const { apartmentId } = await createApartmentWithRoom(
+        `闭环公寓D-${Date.now()}`,
+      );
+      const res = await http()
+        .post('/api/master-leases')
+        .set(account.headers)
+        .send({
+          apartmentId,
+          landlordId,
+          startDate: today().format('YYYY-MM-DD'),
+          endDate: today().add(1, 'year').format('YYYY-MM-DD'),
+          rentCycle: 'MONTHLY',
+          rentAmount: 3000,
+          depositAmount: 0,
+          waterUnitPrice: 4,
+          powerUnitPrice: 0.8,
+          // 交接后免租 1 个月，下月才起收租
+          rentStartDate: today().add(1, 'month').format('YYYY-MM-DD'),
+          status: 'ACTIVE',
+        })
+        .expect(201);
+      const expenses = await http()
+        .get(`/api/expenses?masterLeaseId=${res.body.data.id}`)
+        .set(account.headers)
+        .expect(200);
+      expect(expenses.body.data).toHaveLength(0);
     });
 
     it('expense.generate 幂等：同出账日不重复出账', async () => {
@@ -231,7 +256,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('两个月前起租的合同签约生效：当期应付出账，总表读数缺失置 PENDING', async () => {
       const landlordId = await createLandlord('李四');
-      const { apartmentId } = await createApartmentWithRoom('闭环公寓B');
+      const { apartmentId } = await createApartmentWithRoom('闭环公寓B-' + Date.now());
       const res = await http()
         .post('/api/master-leases')
         .set(account.headers)
@@ -305,7 +330,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('签约并付清押金', async () => {
       const landlordId = await createLandlord('王五');
-      const { apartmentId } = await createApartmentWithRoom('闭环公寓C');
+      const { apartmentId } = await createApartmentWithRoom('闭环公寓C-' + Date.now());
       const res = await http()
         .post('/api/master-leases')
         .set(account.headers)
@@ -378,8 +403,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
   describe('退房前置：公寓存在生效租约时 blocked', () => {
     it('terminate 返回 409 与待清租约列表', async () => {
       const landlordId = await createLandlord('赵六');
-      const { apartmentId, roomId } =
-        await createApartmentWithRoom('闭环公寓D');
+      const { apartmentId, roomId } = await createApartmentWithRoom(
+        `闭环公寓E-${Date.now()}`,
+      );
       const leaseRes = await http()
         .post('/api/master-leases')
         .set(account.headers)
@@ -400,7 +426,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       const tenantRes = await http()
         .post('/api/tenants')
         .set(account.headers)
-        .send({ name: '测试租客', phone: '13911112222' })
+        .send({ name: '测试租客', phone: randomPhone() })
         .expect(201);
       await http()
         .post('/api/leases')

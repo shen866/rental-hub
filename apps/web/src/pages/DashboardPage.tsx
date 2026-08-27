@@ -18,6 +18,7 @@ import type { Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import {
   useApartmentsControllerList,
+  useBillsControllerOverdueSummary,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
 } from '@rental-hub/api-client';
@@ -73,6 +74,10 @@ export default function DashboardPage() {
     { title: '空置成本', value: overview?.vacancyCost, amount: true },
     { title: '押金净头寸', value: overview?.depositNetPosition, amount: true },
   ];
+
+  // 逾期汇总（B-4 / F-13）：逾期单数 + 逾期金额合计
+  const overdueQuery = useBillsControllerOverdueSummary();
+  const overdueSummary = overdueQuery.data?.data ?? null;
 
   const columns: TableProps<ApartmentPeriodResultDto>['columns'] = [
     {
@@ -190,6 +195,40 @@ export default function DashboardPage() {
           ))}
         </Row>
       </Spin>
+
+      {overdueSummary && overdueSummary.totalCount > 0 && (
+        <Card
+          size="small"
+          style={{ marginBottom: 24, borderColor: '#ffccc7' }}
+          title={
+            <span style={{ color: '#cf1322' }}>
+              逾期汇总（截止日期已过且未结清）
+            </span>
+          }
+        >
+          <Space size={32} wrap>
+            <Statistic
+              title="逾期单数"
+              value={overdueSummary.totalCount}
+              valueStyle={{ color: '#cf1322' }}
+            />
+            <Statistic
+              title="逾期金额合计"
+              value={formatAmount(overdueSummary.totalAmount)}
+              valueStyle={{ color: '#cf1322' }}
+            />
+            {overdueSummary.byApartment.map((item) => (
+              <Statistic
+                key={item.apartmentId}
+                title={`${item.apartmentName ?? item.apartmentId} 逾期`}
+                value={formatAmount(item.amount)}
+                suffix={`（${item.count} 单）`}
+                valueStyle={{ color: '#cf1322' }}
+              />
+            ))}
+          </Space>
+        </Card>
+      )}
 
       <Table<ApartmentPeriodResultDto>
         rowKey="apartmentId"

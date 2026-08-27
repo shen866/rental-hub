@@ -1,6 +1,6 @@
 # rental-hub
 
-公寓租赁管理全栈 monorepo（pnpm workspace）。
+公寓租赁管理全栈（pnpm workspace）。
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端
 - `apps/web`：React 19 + Vite 8 前端（SPA）
@@ -28,7 +28,7 @@ rental-hub/
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL
+cp .env.example .env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL，并设置 TEST_DATABASE_URL
 pnpm codegen   # 导出 OpenAPI 并生成前端客户端（需要可连接的 PostgreSQL）
 pnpm dev       # 并行启动 api(3006) 与 web(5173)
 ```
@@ -36,7 +36,10 @@ pnpm dev       # 并行启动 api(3006) 与 web(5173)
 - 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api-docs`
 - 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3006
 
-非生产环境 TypeORM `synchronize` 自动建表；启动时自动预置 owner/manager/readonly 三个系统角色、内置 free 套餐，并按 `ADMIN_PHONE` / `ADMIN_PASSWORD`（默认 `13800000000` / `admin123`）确保平台管理员账号存在——该账号登录后进入运营后台 `/admin`（组织管理、用户系统角色、预设角色、套餐、系统配置、用量统计）。e2e 测试会在 `DATABASE_URL` 指向的实例上自动创建 `t_harness_test` 库（可用 `TEST_DATABASE_URL` 指定其他实例）。
+> **环境变量**：`.env.example` / `.env.local` 统一放在 monorepo 根目录，由 api（NestJS `ConfigModule`）与 web（Vite `envDir`）共享加载。前端可使用以 `VITE_` 开头的变量（如 `VITE_API_TARGET`）；后端则按 `process.env.*` 读取。
+
+非生产环境 TypeORM `synchronize` 自动建表；
+启动时自动预置 owner/manager/readonly 三个角色
 
 ## 常用命令（根目录）
 

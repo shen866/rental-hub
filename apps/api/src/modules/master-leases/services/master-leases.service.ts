@@ -23,6 +23,12 @@ dayjs.extend(utc);
 export const startOfMasterLeaseDay = (date: Date | string) =>
   dayjs.utc(date).startOf('day');
 
+/** 「交接日期 + 免租月数 → 起收租日期」换算辅助（T1/F-4） */
+export const computeRentStartDate = (
+  startDate: Date | string,
+  freeRentMonths: number,
+): Date => startOfMasterLeaseDay(startDate).add(freeRentMonths, 'month').toDate();
+
 /**
  * 拿房合同域服务：只负责合同自身的规则——校验、状态机、公寓排他、CRUD。
  * 跨域联动（押金、首期应付）由编排服务（sign/activate/renew/terminate）负责。
@@ -117,6 +123,12 @@ export class MasterLeasesService {
         waterUnitPrice: dto.waterUnitPrice ?? 0,
         powerUnitPrice: dto.powerUnitPrice ?? 0,
         freeRentDays: dto.freeRentDays ?? 0,
+        // 起收租日期：显式录入优先；否则按「交接日期 + 免租月数」换算；均缺省回退 startDate
+        rentStartDate: dto.rentStartDate
+          ? startOfMasterLeaseDay(dto.rentStartDate).toDate()
+          : dto.freeRentMonths
+            ? computeRentStartDate(dto.startDate, dto.freeRentMonths)
+            : startOfMasterLeaseDay(dto.startDate).toDate(),
         escalations: dto.escalations ?? [],
         status,
       }),

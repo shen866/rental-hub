@@ -2,16 +2,22 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { Lease } from '../../leases/entities/lease.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 
 /** 验收单状态 */
 export enum CheckoutStatus {
   PENDING = 'PENDING',
   INSPECTED = 'INSPECTED',
   SETTLED = 'SETTLED',
+  /** 已作废（结算被作废，可重新退租/退房生成新验收单） */
+  VOID = 'VOID',
 }
 
 /** 退租/退房验收单（双侧共用）：leaseId 与 masterLeaseId 二选一 */
@@ -39,7 +45,7 @@ export class Checkout {
   @Column({ type: 'text', nullable: true })
   inspectionNote?: string | null;
 
-  /** 损坏扣款（验收录入的输入事实） */
+  /** 损坏扣款（验收录入的输入事实，单一金额；明细表 P1） */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -47,6 +53,40 @@ export class Checkout {
     transformer: decimalTransformer,
   })
   damageDeduction: number;
+
+  /** 退租/退房日期（快照） */
+  @Column({ type: 'date', nullable: true })
+  terminateDate?: Date | null;
+
+  /** 终表水表读数（快照，尾期水电实算依据） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  finalWaterReading?: number | null;
+
+  /** 终表电表读数（快照） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  finalPowerReading?: number | null;
+
+  /** 尾期账单 id（租客侧；作废重算时联动作废） */
+  @Column({ type: 'varchar', nullable: true })
+  tailBillId?: string | null;
+
+  @ManyToOne(() => Lease)
+  @JoinColumn({ name: 'leaseId' })
+  lease?: Lease | null;
+
+  @ManyToOne(() => MasterLease)
+  @JoinColumn({ name: 'masterLeaseId' })
+  masterLease?: MasterLease | null;
 
   @CreateDateColumn()
   createdAt: Date;

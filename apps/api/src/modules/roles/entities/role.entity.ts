@@ -30,6 +30,10 @@ export class Role {
   @Column({ default: false })
   system: boolean;
 
+  /** 是否为分工模板（模板仅用于克隆创建自定义角色，不可直接分配） */
+  @Column({ default: false })
+  isTemplate: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

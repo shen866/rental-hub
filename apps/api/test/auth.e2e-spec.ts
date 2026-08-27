@@ -92,7 +92,8 @@ describe('Auth (e2e)', () => {
         .expect(200);
       expect(res.body.data.id).toBe(userId);
       expect(res.body.data.phone).toBe(phone);
-      expect(res.body.data.systemRole).toBeDefined();
+      // 独立部署：非首位注册用户默认无角色（role 可为 null）
+      expect(res.body.data).toHaveProperty('role');
     });
 
     it('未携带令牌返回 401', async () => {

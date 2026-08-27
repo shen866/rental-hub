@@ -1,0 +1,65 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PERMISSIONS } from '../roles/permissions.constants';
+import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
+import { VoidCheckoutDto } from './dto/void-checkout.dto';
+import { CheckoutService } from './checkout.service';
+import { Checkout } from './entities/checkout.entity';
+import { Settlement } from './entities/settlement.entity';
+
+/** 退房验收单接口（B-7/B-8：查询 + 结算作废重算） */
+@ApiTags('Checkouts')
+@ApiBearerAuth()
+@Controller('checkouts')
+export class CheckoutsController {
+  constructor(private readonly checkoutService: CheckoutService) {}
+
+  @Get()
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({ summary: '验收单列表（可按状态筛选，双侧共用）' })
+  list(@Query() query: ListCheckoutsQueryDto) {
+    return this.checkoutService.list(query.status);
+  }
+
+  @Get(':id')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({ summary: '验收单详情（含结算单快照）' })
+  @ApiNotFoundResponse({ description: '验收单不存在' })
+  getById(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<Checkout & { settlement: Settlement | null }> {
+    return this.checkoutService.getById(id);
+  }
+
+  @Post(':id/void')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    summary: '作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）',
+  })
+  @ApiCreatedResponse({ description: '作废后的验收单详情（含 VOID 结算单）' })
+  @ApiNotFoundResponse({ description: '验收单不存在' })
+  @ApiBadRequestResponse({ description: '仅已结算的验收单可以作废' })
+  void(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VoidCheckoutDto,
+  ): Promise<Checkout & { settlement: Settlement | null }> {
+    return this.checkoutService.void(id, dto.reason);
+  }
+}

@@ -14,6 +14,8 @@ import { Checkout } from './checkout.entity';
 export enum SettlementStatus {
   PENDING = 'PENDING',
   SETTLED = 'SETTLED',
+  /** 已作废（允许重新结算生成新结算单，原单留痕） */
+  VOID = 'VOID',
 }
 
 /**
@@ -94,6 +96,14 @@ export class Settlement {
     default: SettlementStatus.PENDING,
   })
   status: SettlementStatus;
+
+  /** 作废时间（status=VOID 时有值） */
+  @Column({ type: 'timestamptz', nullable: true })
+  voidedAt?: Date | null;
+
+  /** 作废原因（必填留痕） */
+  @Column({ type: 'text', nullable: true })
+  voidReason?: string | null;
 
   @ManyToOne(() => Checkout)
   @JoinColumn({ name: 'checkoutId' })

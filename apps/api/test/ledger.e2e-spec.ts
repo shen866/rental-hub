@@ -27,7 +27,7 @@ describe('经营概览对账（e2e）', () => {
     const aptRes = await http()
       .post('/api/apartments')
       .set(account.headers)
-      .send({ name: '对账公寓', address: '对账路 1 号' })
+      .send({ name: '对账公寓-' + Date.now(), address: '对账路 1 号' })
       .expect(201);
     const apartmentId = aptRes.body.data.id as string;
 

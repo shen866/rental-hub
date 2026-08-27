@@ -225,6 +225,55 @@
         ]
       }
     },
+    "/api/roles/templates/{code}/clone": {
+      "post": {
+        "operationId": "RolesController_cloneTemplate",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloneRoleTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Role"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "角色模板不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "从角色分工模板克隆创建自定义角色",
+        "tags": [
+          "Roles"
+        ]
+      }
+    },
     "/api/roles/{id}": {
       "patch": {
         "operationId": "RolesController_updateRole",
@@ -1135,6 +1184,15 @@
                 "WRITTEN_OFF"
               ]
             }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "仅看逾期（派生：dueDate < 今天且未结清，不落库）",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -1145,14 +1203,36 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/Bill"
+                    "type": "object"
                   }
                 }
               }
             }
           }
         },
-        "summary": "账单列表（可按状态筛选）",
+        "summary": "账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）",
+        "tags": [
+          "Bills"
+        ]
+      }
+    },
+    "/api/bills/overdue-summary": {
+      "get": {
+        "operationId": "BillsController_overdueSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OverdueSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）",
         "tags": [
           "Bills"
         ]
@@ -1209,7 +1289,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Bill"
+                  "type": "object"
                 }
               }
             }
@@ -1218,7 +1298,7 @@
             "description": "账单不存在"
           }
         },
-        "summary": "账单详情",
+        "summary": "账单详情（附派生 isOverdue）",
         "tags": [
           "Bills"
         ]
@@ -2080,6 +2160,135 @@
         "summary": "收租客押金台账（含流水，可按状态筛选）",
         "tags": [
           "Deposits"
+        ]
+      }
+    },
+    "/api/checkouts": {
+      "get": {
+        "operationId": "CheckoutsController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "INSPECTED",
+                "SETTLED",
+                "VOID"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Checkout"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验收单列表（可按状态筛选，双侧共用）",
+        "tags": [
+          "Checkouts"
+        ]
+      }
+    },
+    "/api/checkouts/{id}": {
+      "get": {
+        "operationId": "CheckoutsController_getById",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "验收单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "验收单详情（含结算单快照）",
+        "tags": [
+          "Checkouts"
+        ]
+      }
+    },
+    "/api/checkouts/{id}/void": {
+      "post": {
+        "operationId": "CheckoutsController_void",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidCheckoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "作废后的验收单详情（含 VOID 结算单）"
+          },
+          "400": {
+            "description": "仅已结算的验收单可以作废"
+          },
+          "404": {
+            "description": "验收单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）",
+        "tags": [
+          "Checkouts"
         ]
       }
     },
@@ -3801,6 +4010,10 @@
             "type": "boolean",
             "description": "是否为系统预置角色（预置角色不可修改/删除）"
           },
+          "isTemplate": {
+            "type": "boolean",
+            "description": "是否为分工模板（模板仅用于克隆创建自定义角色，不可直接分配）"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -3816,6 +4029,7 @@
           "name",
           "permissions",
           "system",
+          "isTemplate",
           "createdAt",
           "updatedAt"
         ]
@@ -3917,6 +4131,27 @@
           "name",
           "permissions"
         ]
+      },
+      "CloneRoleTemplateDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "新角色名称（缺省「模板名（克隆）」）"
+          },
+          "description": {
+            "type": "string",
+            "description": "新角色描述"
+          },
+          "permissions": {
+            "description": "权限串数组（缺省继承模板权限组合）",
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
       },
       "UpdateRoleDto": {
         "type": "object",
@@ -4581,6 +4816,115 @@
           }
         }
       },
+      "OverdueByTenantDto": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tenantId",
+          "tenantName",
+          "count",
+          "amount"
+        ]
+      },
+      "OverdueByApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "apartmentId",
+          "apartmentName",
+          "count",
+          "amount"
+        ]
+      },
+      "OverdueSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "byTenant": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueByTenantDto"
+            }
+          },
+          "byApartment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueByApartmentDto"
+            }
+          }
+        },
+        "required": [
+          "totalCount",
+          "totalAmount",
+          "byTenant",
+          "byApartment"
+        ]
+      },
+      "GenerateBillsDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateBillsResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseCount": {
+            "type": "number",
+            "description": "参与生成的租约数"
+          },
+          "billIds": {
+            "description": "新生成的账单 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "leaseCount",
+          "billIds"
+        ]
+      },
       "LeaseFee": {
         "type": "object",
         "properties": {
@@ -5118,38 +5462,6 @@
           "periodEnd",
           "bill",
           "createdAt"
-        ]
-      },
-      "GenerateBillsDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "today": {
-            "type": "string"
-          }
-        }
-      },
-      "GenerateBillsResultDto": {
-        "type": "object",
-        "properties": {
-          "leaseCount": {
-            "type": "number",
-            "description": "参与生成的租约数"
-          },
-          "billIds": {
-            "description": "新生成的账单 id 列表",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "leaseCount",
-          "billIds"
         ]
       },
       "VoidBillResponseDto": {
@@ -6129,6 +6441,10 @@
             "type": "string",
             "description": "尾期账单 id"
           },
+          "isEarly": {
+            "type": "boolean",
+            "description": "是否提前退租（terminateDate 早于租约 endDate；供前端「押金不退」提示用）"
+          },
           "deposits": {
             "description": "清算后的押金记录",
             "type": "array",
@@ -6179,6 +6495,7 @@
           "checkoutId",
           "settlementId",
           "tailBillId",
+          "isEarly",
           "deposits",
           "deductTransactions",
           "refundTransactions",
@@ -6269,6 +6586,32 @@
           "settlementBillIds"
         ]
       },
+      "MasterLeaseEscalation": {
+        "type": "object",
+        "properties": {
+          "startCycle": {
+            "type": "number",
+            "description": "起始周期（1 起计）"
+          },
+          "type": {
+            "type": "string",
+            "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
+            "enum": [
+              "RATE",
+              "AMOUNT"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "description": "RATE=比例（如 0.05），AMOUNT=金额（元）"
+          }
+        },
+        "required": [
+          "startCycle",
+          "type",
+          "value"
+        ]
+      },
       "Landlord": {
         "type": "object",
         "properties": {
@@ -6322,84 +6665,6 @@
           "updatedAt"
         ]
       },
-      "CreateLandlordDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^1\\d{10}$"
-          },
-          "idNumber": {
-            "type": "string"
-          },
-          "bankAccount": {
-            "type": "string"
-          },
-          "bankName": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "phone"
-        ]
-      },
-      "UpdateLandlordDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^1\\d{10}$"
-          },
-          "idNumber": {
-            "type": "string"
-          },
-          "bankAccount": {
-            "type": "string"
-          },
-          "bankName": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        }
-      },
-      "MasterLeaseEscalation": {
-        "type": "object",
-        "properties": {
-          "startCycle": {
-            "type": "number",
-            "description": "起始周期（1 起计）"
-          },
-          "type": {
-            "type": "string",
-            "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
-            "enum": [
-              "RATE",
-              "AMOUNT"
-            ]
-          },
-          "value": {
-            "type": "number",
-            "description": "RATE=比例（如 0.05），AMOUNT=金额（元）"
-          }
-        },
-        "required": [
-          "startCycle",
-          "type",
-          "value"
-        ]
-      },
       "MasterLease": {
         "type": "object",
         "properties": {
@@ -6448,7 +6713,13 @@
           },
           "freeRentDays": {
             "type": "number",
-            "description": "免租期天数（只作用首期，超额结转下期，见 §5.5）"
+            "description": "免租期天数（仅作展示/追溯，不参与计费；计费口径以 rentStartDate 为准，见 T1 决策）。\n兼容旧数据：rentStartDate 为空时按 startDate 起算。"
+          },
+          "rentStartDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "起收租日期（首个应付账期判定依据；其前不产生应付，缺省回退 startDate）"
           },
           "escalations": {
             "description": "递增档位（多档按 startCycle 升序依次应用，见 §5.5）",
@@ -6521,6 +6792,159 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "租客侧退租"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "房东侧退房"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "INSPECTED",
+              "SETTLED",
+              "VOID"
+            ]
+          },
+          "inspectionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "损坏扣款（验收录入的输入事实，单一金额；明细表 P1）"
+          },
+          "terminateDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退租/退房日期（快照）"
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "终表水表读数（快照，尾期水电实算依据）"
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "nullable": true,
+            "description": "终表电表读数（快照）"
+          },
+          "tailBillId": {
+            "type": "string",
+            "nullable": true,
+            "description": "尾期账单 id（租客侧；作废重算时联动作废）"
+          },
+          "lease": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lease"
+              }
+            ]
+          },
+          "masterLease": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MasterLease"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "damageDeduction",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VoidCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
+      "CreateLandlordDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
+      "UpdateLandlordDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "bankAccount": {
+            "type": "string"
+          },
+          "bankName": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
       },
       "EscalationStepDto": {
         "type": "object",
@@ -6605,8 +7029,17 @@
           },
           "freeRentDays": {
             "type": "number",
-            "description": "免租期天数（只作用首期，超额结转下期）",
+            "description": "免租期天数（仅展示/追溯，不参与计费；计费以 rentStartDate 为准）",
             "minimum": 0
+          },
+          "freeRentMonths": {
+            "type": "number",
+            "description": "免租月数（辅助换算：rentStartDate 缺省时按 startDate + freeRentMonths 推导）",
+            "minimum": 0
+          },
+          "rentStartDate": {
+            "type": "string",
+            "description": "起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付）"
           },
           "escalations": {
             "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
@@ -6735,56 +7168,6 @@
           }
         }
       },
-      "Checkout": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "租客侧退租"
-          },
-          "masterLeaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "房东侧退房"
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "PENDING",
-              "INSPECTED",
-              "SETTLED"
-            ]
-          },
-          "inspectionNote": {
-            "type": "string",
-            "nullable": true,
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "损坏扣款（验收录入的输入事实）"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "damageDeduction",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
       "Settlement": {
         "type": "object",
         "properties": {
@@ -6830,8 +7213,20 @@
             "type": "string",
             "enum": [
               "PENDING",
-              "SETTLED"
+              "SETTLED",
+              "VOID"
             ]
+          },
+          "voidedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "作废时间（status=VOID 时有值）"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "作废原因（必填留痕）"
           },
           "checkout": {
             "$ref": "#/components/schemas/Checkout"

@@ -1,12 +1,14 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, createUserAndOrg, TestAccount } from './helpers';
+import { createTestApp, createUserAndOrg, randomPhone, TestAccount } from './helpers';
 
 describe('Apartments & Rooms (e2e)', () => {
   let app: INestApplication;
   let account: TestAccount;
   let apartmentId: string;
   const roomIds: Record<string, string> = {};
+  // 随机基名，避免测试库残留数据导致公寓名唯一冲突
+  const apartmentName = `Sunshine公寓-${Date.now()}`;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -23,10 +25,10 @@ describe('Apartments & Rooms (e2e)', () => {
     const res = await http()
       .post('/api/apartments')
       .set(account.headers)
-      .send({ name: 'Sunshine公寓', address: '测试路 1 号', floors: 6 })
+      .send({ name: apartmentName, address: '测试路 1 号', floors: 6 })
       .expect(201);
     apartmentId = res.body.data.id;
-    expect(res.body.data.name).toBe('Sunshine公寓');
+    expect(res.body.data.name).toBe(apartmentName);
     expect(res.body.data.floors).toBe(6);
   });
 
@@ -34,12 +36,15 @@ describe('Apartments & Rooms (e2e)', () => {
     await http()
       .post('/api/apartments')
       .set(account.headers)
-      .send({ name: 'sunshine公寓', address: '另一个地址' })
+      .send({
+        name: apartmentName.toLowerCase(),
+        address: '另一个地址',
+      })
       .expect(409);
     await http()
       .post('/api/apartments')
       .set(account.headers)
-      .send({ name: 'SUNSHINE公寓', address: '另一个地址' })
+      .send({ name: apartmentName.toUpperCase(), address: '另一个地址' })
       .expect(409);
   });
 
@@ -113,7 +118,7 @@ describe('Apartments & Rooms (e2e)', () => {
       const tenantRes = await http()
         .post('/api/tenants')
         .set(account.headers)
-        .send({ name: '测试租客', phone: '13900001111' })
+        .send({ name: '测试租客', phone: randomPhone() })
         .expect(201);
 
       const today = new Date().toISOString().slice(0, 10);

@@ -30,7 +30,7 @@ describe('租约退租与续租结算（e2e）', () => {
 
   const http = () => request(app.getHttpServer());
 
-  const setupRoomAndLease = async (roomNo: string, deposit: number) => {
+  const setupRoomAndLease = async (roomNoBase: string, deposit: number) => { const roomNo = roomNoBase + '-' + Math.floor(Math.random() * 1e6);
     const aptRes = await http()
       .post('/api/apartments')
       .set(account.headers)

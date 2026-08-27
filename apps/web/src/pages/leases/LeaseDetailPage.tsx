@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   App,
   Button,
   Card,
@@ -24,7 +25,7 @@ import {
   PlusOutlined,
 } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import {
   useBillsControllerList,
   useLeasePaymentsControllerRecordLeasePayment,
@@ -41,6 +42,7 @@ import {
   type RenewLeaseDto,
   type SettleDepositDto,
   type TerminateLeaseDto,
+  type TerminateLeaseResultDto,
   type UpdateLeaseDto,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
@@ -114,12 +116,16 @@ export default function LeaseDetailPage() {
   const [terminateForm] = Form.useForm<TerminateForm>();
   const [settleForm] = Form.useForm<SettleForm>();
   const [paymentForm] = Form.useForm<PaymentForm>();
+  // 退租日期实时监听：早于租约结束日时提示「提前退租，默认押金不退」（仅提示，F-20）
+  const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
 
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
 
   const billsQuery = useBillsControllerList();
-  const bills = (billsQuery.data?.data ?? []).filter((b) => b.leaseId === id);
+  const bills = (
+    (billsQuery.data?.data ?? []) as unknown as Bill[]
+  ).filter((b) => b.leaseId === id);
 
   const unpaidBillsTotal = bills
     .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
@@ -145,7 +151,24 @@ export default function LeaseDetailPage() {
     },
   });
   const terminateMutation = useLeasesControllerTerminate({
-    mutation: { onSuccess: onSuccess('退租完成'), onError: showError },
+    mutation: {
+      onSuccess: (resp) => {
+        const result = resp.data as TerminateLeaseResultDto;
+        setActiveModal(null);
+        if (result.isEarly) {
+          message.warning('该租约为提前退租，默认押金不退');
+        } else {
+          message.success('退租完成');
+        }
+        void refetch();
+        void billsQuery.refetch();
+        // F-6：跳转验收单详情，查看完整结算（尾期账单 / 押金清算 / 结算单）
+        if (result.checkoutId) {
+          void navigate(`/checkouts/${result.checkoutId}`);
+        }
+      },
+      onError: showError,
+    },
   });
   const settleMutation = useLeasesControllerSettleDeposit({
     mutation: { onSuccess: onSuccess('押金清算完成'), onError: showError },
@@ -666,6 +689,16 @@ export default function LeaseDetailPage() {
         <Typography.Paragraph type="secondary">
           退租将完成验收、录入终表读数、生成尾账、执行押金抵扣并释放房间，操作后租约状态变为已终止。
         </Typography.Paragraph>
+        {watchedTerminateDate &&
+          dayjs(watchedTerminateDate).isBefore(dayjs(lease.endDate), 'day') && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: 16 }}
+              message="提前退租"
+              description="退租日期早于租约结束日，默认押金不退。请与租客确认后再提交（仅提示，不强制）。"
+            />
+          )}
         <Typography.Paragraph type="secondary">
           未结账单合计：{formatAmount(unpaidBillsTotal)} 元；押金可用额：
           {formatAmount(depositAvailable)}{' '}

@@ -169,6 +169,21 @@ export const METER_TYPE: Record<string, EnumMeta> = {
   POWER: meta('电表', 'gold'),
 };
 
+/** 退房验收单状态 */
+export const CHECKOUT_STATUS: Record<string, EnumMeta> = {
+  PENDING: meta('待验收', 'gold'),
+  INSPECTED: meta('已验收', 'processing'),
+  SETTLED: meta('已结算', 'green'),
+  VOID: meta('已作废', 'default'),
+};
+
+/** 清算单状态 */
+export const SETTLEMENT_STATUS: Record<string, EnumMeta> = {
+  PENDING: meta('待清算', 'gold'),
+  SETTLED: meta('已清算', 'green'),
+  VOID: meta('已作废', 'default'),
+};
+
 export const FEE_TYPE: Record<string, EnumMeta> = {
   MANAGEMENT: meta('管理费'),
   SANITATION: meta('卫生费'),
