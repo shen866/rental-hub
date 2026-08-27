@@ -12,6 +12,7 @@ import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { SettleDepositService } from '../leases/services/settle-deposit.service';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { CheckoutService } from './checkout.service';
+import { OutboxPublisher } from '../events/outbox-publisher.service';
 import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { Settlement, SettlementStatus } from './entities/settlement.entity';
 
@@ -126,6 +127,7 @@ describe('CheckoutService', () => {
         { provide: MetersService, useValue: metersService },
         { provide: SettleDepositService, useValue: settleDepositService },
         { provide: ApartmentsService, useValue: apartmentsService },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(CheckoutService);

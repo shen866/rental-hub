@@ -16,7 +16,7 @@ import { Expense } from '../../expenses/entities/expense.entity';
 import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
 import { ExpensePaymentsService } from '../../expenses/services/expense-payments.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
 import {
   MasterLease,
@@ -26,6 +26,7 @@ import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -154,6 +155,7 @@ describe('TerminateMasterLeaseService', () => {
         { provide: ExpensePaymentsService, useValue: expensePayments },
         { provide: LandlordDepositService, useValue: landlordDepositService },
         { provide: SettleLandlordDepositService, useValue: settleDeposit },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(TerminateMasterLeaseService);

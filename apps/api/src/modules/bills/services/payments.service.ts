@@ -14,7 +14,13 @@ import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { User } from '../../users/entities/user.entity';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { Payment, PaymentMethod } from '../entities/payment.entity';
+import { Payment } from '../entities/payment.entity';
+import { PaymentMethod } from '../entities/payment-method.enum';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 /** 收款入参 */
 export type RecordPaymentInput = {
@@ -60,6 +66,7 @@ export class PaymentsService {
     private readonly dataSource: DataSource,
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   private bills(manager?: EntityManager) {
@@ -147,6 +154,12 @@ export class PaymentsService {
     input: RecordPaymentInput,
     manager?: EntityManager,
   ): Promise<Payment> {
+    // 无外部事务时自包事务：收款 + 账单回写 + Outbox 事件同事务提交（ADR-002）
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.recordBillPayment(billId, userId, input, transaction),
+      );
+    }
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
     });
@@ -165,6 +178,15 @@ export class PaymentsService {
       }),
     );
     await this.refreshBillTotals(bill.id, manager);
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.PaymentRecorded,
+        aggregateType: AggregateType.Payment,
+        aggregateId: payment.id,
+        payload: { paymentId: payment.id, billId: bill.id },
+      },
+      manager,
+    );
     return payment;
   }
 
@@ -261,6 +283,15 @@ export class PaymentsService {
         );
         created.push(payment);
         await this.refreshBillTotals(allocation.billId, manager);
+        await this.outbox.record(
+          {
+            eventType: DomainEventType.PaymentRecorded,
+            aggregateType: AggregateType.Payment,
+            aggregateId: payment.id,
+            payload: { paymentId: payment.id, billId: allocation.billId },
+          },
+          manager,
+        );
       }
       // 修正剩余应收为 0 但状态未结清的账单
       for (const billId of fullyPaidBillIds) {

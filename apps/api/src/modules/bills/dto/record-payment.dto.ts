@@ -8,7 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import { PaymentMethod } from '../entities/payment.entity';
+import { PaymentMethod } from '../entities/payment-method.enum';
 
 /** 收款请求（账单级与租约级共用） */
 export class RecordPaymentDto {

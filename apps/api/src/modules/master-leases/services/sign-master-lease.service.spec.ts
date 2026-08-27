@@ -8,6 +8,7 @@ import { RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import { SignMasterLeaseService } from './sign-master-lease.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 describe('SignMasterLeaseService', () => {
   let service: SignMasterLeaseService;
@@ -56,6 +57,7 @@ describe('SignMasterLeaseService', () => {
         { provide: ApartmentsService, useValue: apartmentsService },
         { provide: LandlordDepositService, useValue: landlordDepositService },
         { provide: ExpenseEngineService, useValue: expenseEngine },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(SignMasterLeaseService);

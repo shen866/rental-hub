@@ -17,6 +17,7 @@ import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -123,6 +124,7 @@ describe('BillingEngineService', () => {
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
         { provide: MetersService, useValue: metersService },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(BillingEngineService);
@@ -290,9 +292,10 @@ describe('BillingEngineService', () => {
           amount: 60,
         }),
       );
+      // 无外部事务时自包事务（ADR-002），manager 为事务内 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
-        undefined,
+        expect.anything(),
       );
     });
 
@@ -445,7 +448,7 @@ describe('BillingEngineService', () => {
           type: DepositType.KEY,
           amount: 200,
         }),
-        undefined,
+        expect.anything(),
       );
       expect(deposit).toEqual(expect.objectContaining({ billId: 'b1' }));
     });

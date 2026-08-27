@@ -5,6 +5,7 @@ import { DepositType } from '../entities/deposit.entity';
 import { LeaseStatus } from '../entities/lease.entity';
 import { LeasesService } from './leases.service';
 import { ActivateLeaseService } from './activate-lease.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 describe('ActivateLeaseService', () => {
   let useCase: ActivateLeaseService;
@@ -63,6 +64,7 @@ describe('ActivateLeaseService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: LeasesService, useValue: leasesService },
         { provide: BillingEngineService, useValue: billingEngine },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     useCase = module.get(ActivateLeaseService);

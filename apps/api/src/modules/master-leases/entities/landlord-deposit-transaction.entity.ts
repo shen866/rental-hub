@@ -8,7 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { LandlordDeposit } from './landlord-deposit.entity';
 
 /** 付房东押金流水类型：支付 / 被房东扣减 / 从房东回收（RECOVER 区别于租客侧的 REFUND，方向相反） */

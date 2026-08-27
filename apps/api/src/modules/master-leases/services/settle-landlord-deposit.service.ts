@@ -3,9 +3,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { subMoney } from '../../../common/utils/money.util';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   LandlordDepositTransaction,
   LandlordDepositTransactionType,
@@ -42,8 +47,10 @@ export const landlordDepositAvailable = (
 @Injectable()
 export class SettleLandlordDepositService {
   constructor(
+    private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly landlordDepositService: LandlordDepositService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   async execute(
@@ -55,6 +62,12 @@ export class SettleLandlordDepositService {
     deductTransaction: LandlordDepositTransaction | null;
     recoverTransaction: LandlordDepositTransaction | null;
   }> {
+    // 无外部事务时自包事务：清算流水 + Outbox 事件同事务提交（ADR-002）
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.execute(masterLeaseId, input, transaction),
+      );
+    }
     await this.masterLeasesService.getById(masterLeaseId);
     const deposit = await this.landlordDepositService.findByMasterLease(
       masterLeaseId,
@@ -104,6 +117,18 @@ export class SettleLandlordDepositService {
       masterLeaseId,
       manager,
     );
+    // 押金清算完成（房东侧）：本次发生扣减或回收才发事件（同事务，ADR-002）
+    if (deductTransaction || recoverTransaction) {
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.DepositSettled,
+          aggregateType: AggregateType.Deposit,
+          aggregateId: deposit.id,
+          payload: { depositId: deposit.id, masterLeaseId },
+        },
+        manager,
+      );
+    }
     return {
       deposit: refreshed as LandlordDeposit,
       deductTransaction,

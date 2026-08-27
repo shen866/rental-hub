@@ -8,7 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { Deposit } from './deposit.entity';
 
 /** 收租客押金流水类型：收取 / 退租客 / 抵扣欠费·损坏 */

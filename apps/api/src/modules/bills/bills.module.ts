@@ -11,6 +11,7 @@ import { Bill } from './entities/bill.entity';
 import { MeterReading } from './entities/meter-reading.entity';
 import { Payment } from './entities/payment.entity';
 import { BillingEngineService } from './services/billing-engine.service';
+import { BillingEventListener } from './services/billing-listener.service';
 import { BillsController } from './controllers/bills.controller';
 import { LeasePaymentsController } from './controllers/lease-payments.controller';
 import { MeterReadingsController } from './controllers/meter-readings.controller';
@@ -38,6 +39,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsService,
     BillsService,
     MeterReadingsService,
+    BillingEventListener,
   ],
   exports: [BillingEngineService, PaymentsService, BillsService, MeterReadingsService],
 })

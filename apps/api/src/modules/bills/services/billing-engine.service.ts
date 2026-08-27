@@ -17,6 +17,11 @@ import {
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
@@ -92,6 +97,7 @@ export class BillingEngineService {
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
     private readonly metersService: MetersService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   private bills(manager?: EntityManager) {
@@ -239,6 +245,12 @@ export class BillingEngineService {
     billingDate: Date,
     manager?: EntityManager,
   ): Promise<{ bill: Bill; created: boolean }> {
+    // 无外部事务时自包事务：账单 + Outbox 事件同事务提交（ADR-002「事件不丢」）
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.createBillForBillingDate(lease, billingDate, transaction),
+      );
+    }
     const billingDay = startOfDay(billingDate).toDate();
     // 押金账单可能与首期账单同日出账，不能视为已生成；已作废账单允许重新生成
     const existingBills = await this.bills(manager).find({
@@ -337,6 +349,15 @@ export class BillingEngineService {
     );
     // 回写总额与状态（无应收金额的账单直接结清）
     await this.paymentsService.refreshBillTotals(bill.id, manager);
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.BillGenerated,
+        aggregateType: AggregateType.Bill,
+        aggregateId: bill.id,
+        payload: { billId: bill.id, leaseId: lease.id },
+      },
+      manager,
+    );
     return { bill: { ...bill, items: savedItems }, created: true };
   }
 
@@ -410,6 +431,12 @@ export class BillingEngineService {
     manager?: EntityManager,
   ): Promise<Deposit | null> {
     if (amount <= 0) return null;
+    // 无外部事务时自包事务：押金账单 + 押金记录 + Outbox 事件同事务提交
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.createDepositBill(lease, type, amount, transaction),
+      );
+    }
     const periodStart = startOfDay(lease.startDate).toDate();
     const periodEnd = startOfDay(lease.endDate).toDate();
     const bill = await this.bills(manager).save(
@@ -432,6 +459,15 @@ export class BillingEngineService {
         periodStart,
         periodEnd,
       }),
+    );
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.BillGenerated,
+        aggregateType: AggregateType.Bill,
+        aggregateId: bill.id,
+        payload: { billId: bill.id, leaseId: lease.id },
+      },
+      manager,
     );
     return this.depositService.create(
       {

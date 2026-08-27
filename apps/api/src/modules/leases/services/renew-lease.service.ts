@@ -14,6 +14,11 @@ import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { depositAvailable, DepositService } from './deposit.service';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 dayjs.extend(utc);
 
@@ -22,6 +27,7 @@ export class RenewLeaseService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly depositService: DepositService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   async execute(
@@ -69,6 +75,15 @@ export class RenewLeaseService {
           keyDepositAmount: dto.keyDepositAmount ?? oldLease.keyDepositAmount,
           status: LeaseStatus.ACTIVE,
         }),
+      );
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.LeaseActivated,
+          aggregateType: AggregateType.Lease,
+          aggregateId: newLease.id,
+          payload: { leaseId: newLease.id },
+        },
+        manager,
       );
 
       const oldDeposits = await this.depositService.findByLeaseId(
@@ -146,6 +161,15 @@ export class RenewLeaseService {
           await manager.getRepository(Deposit).update(newDeposit.id, {
             billId: bill.id,
           });
+          await this.outbox.record(
+            {
+              eventType: DomainEventType.BillGenerated,
+              aggregateType: AggregateType.Bill,
+              aggregateId: bill.id,
+              payload: { billId: bill.id, leaseId: newLease.id },
+            },
+            manager,
+          );
         }
       }
 

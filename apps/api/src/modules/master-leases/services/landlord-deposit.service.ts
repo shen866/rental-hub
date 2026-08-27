@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
-import { PaymentMethod } from '../../bills/entities/payment.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   LandlordDepositTransaction,
   LandlordDepositTransactionType,

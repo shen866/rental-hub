@@ -5,6 +5,11 @@ import { DepositType } from '../entities/deposit.entity';
 import { Lease } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
+import {
+  AggregateType,
+  DomainEventType,
+} from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 @Injectable()
 export class ActivateLeaseService {
@@ -12,6 +17,7 @@ export class ActivateLeaseService {
     private readonly dataSource: DataSource,
     private readonly leasesService: LeasesService,
     private readonly billingEngine: BillingEngineService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   async execute(
@@ -54,6 +60,15 @@ export class ActivateLeaseService {
       await this.billingEngine.generateLeaseBills(
         activeLease,
         { onlyCurrentPeriod: true },
+        manager,
+      );
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.LeaseActivated,
+          aggregateType: AggregateType.Lease,
+          aggregateId: activeLease.id,
+          payload: { leaseId: activeLease.id },
+        },
         manager,
       );
     });

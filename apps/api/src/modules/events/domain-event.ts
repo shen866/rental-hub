@@ -1,0 +1,68 @@
+/**
+ * 域事件定义（ADR-002）。
+ *
+ * 首批 8 个域事件：跨上下文协作一律以「发布事件 → 下游订阅」进行，
+ * 事件与业务变更同事务写入 outbox_events 表（OutboxPublisher），
+ * 由 OutboxDispatcher 轮询投递到进程内 DomainEventBus。
+ */
+
+/** 首批域事件类型（聚合根变更的事实，落 Outbox） */
+export const DomainEventType = {
+  /** 租约签约（创建即生效） */
+  LeaseSigned: 'lease.signed',
+  /** 租约激活（草稿 → 生效，含续租新约生效） */
+  LeaseActivated: 'lease.activated',
+  /** 拿房合同签约（创建即生效） */
+  MasterLeaseSigned: 'master-lease.signed',
+  /** 账单生成（周期/押金/尾期/续租补差） */
+  BillGenerated: 'bill.generated',
+  /** 收款入账（含押金抵扣） */
+  PaymentRecorded: 'payment.recorded',
+  /** 退房结算完成（租客侧 / 房东侧） */
+  CheckoutSettled: 'checkout.settled',
+  /** 押金清算完成（扣款或退还落定） */
+  DepositSettled: 'deposit.settled',
+  /** 拿房合同终止（含强制清退） */
+  MasterLeaseTerminated: 'master-lease.terminated',
+} as const;
+
+export type DomainEventType =
+  (typeof DomainEventType)[keyof typeof DomainEventType];
+
+/** 聚合类型 */
+export const AggregateType = {
+  Lease: 'lease',
+  MasterLease: 'master-lease',
+  Bill: 'bill',
+  Payment: 'payment',
+  Checkout: 'checkout',
+  Deposit: 'deposit',
+} as const;
+
+export type AggregateType = (typeof AggregateType)[keyof typeof AggregateType];
+
+/** 域事件负载（各事件对应一种形状） */
+export type DomainEventPayload =
+  | { leaseId: string }
+  | { masterLeaseId: string }
+  | { billId: string; leaseId: string }
+  | { paymentId: string; billId: string }
+  | {
+      checkoutId: string;
+      leaseId?: string | null;
+      masterLeaseId?: string | null;
+    }
+  | { depositId: string; leaseId: string }
+  | { depositId: string; masterLeaseId: string };
+
+/**
+ * 进程内应用事件（非域事实，不入 Outbox；丢失可容忍，触发方幂等可重试）。
+ * 用于跨模块的命令式触发，如定时出账。
+ */
+export const ApplicationEventType = {
+  /** 月度自动出账触发（billing/expenses 各自订阅执行生成） */
+  MonthlyBillingDue: 'billing.monthly.due',
+} as const;
+
+export type ApplicationEventType =
+  (typeof ApplicationEventType)[keyof typeof ApplicationEventType];
