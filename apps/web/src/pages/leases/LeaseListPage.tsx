@@ -784,9 +784,10 @@ export default function LeaseListPage() {
                   新建租客
                 </div>
               </div>
+              {/* component={false}：不渲染嵌套 <form>，避免原生 submit 冒泡触发外层租约表单 */}
               <Form<NewTenantForm>
                 form={tenantForm}
-                layout="vertical"
+                component={false}
                 preserve={false}
                 onFinish={(values) =>
                   createTenantMutation.mutate({ data: values })
@@ -822,9 +823,10 @@ export default function LeaseListPage() {
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
                   <button
-                    type="submit"
+                    type="button"
                     className="ux-btn sm primary"
                     disabled={createTenantMutation.isPending}
+                    onClick={() => tenantForm.submit()}
                   >
                     创建并选中
                   </button>
