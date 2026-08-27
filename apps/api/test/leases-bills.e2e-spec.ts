@@ -358,19 +358,26 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .expect(400);
     });
 
-    it('退租后可作废未收账单', async () => {
+    it('退租后未完成账单自动核销（统一结算缺省）', async () => {
       await http()
         .post(`/api/leases/${draftLeaseId}/terminate`)
         .set(account.headers)
         .expect(201);
 
       const bills = await listBills(undefined, draftLeaseId);
-      const res = await http()
+      expect(bills.length).toBeGreaterThan(0);
+      // 租约内所有未完成账单（历史租金 + 尾期）均被核销，备注「退租统一结算」
+      for (const bill of bills) {
+        expect(bill.status).toBe('WRITTEN_OFF');
+        expect(bill.note).toBe('退租统一结算');
+      }
+      expect(bills.map((b: any) => Number(b.totalAmount))).toContain(1200);
+
+      // 已核销账单不可再作废
+      await http()
         .post(`/api/bills/${bills[0].id}/void`)
         .set(account.headers)
-        .expect(201);
-      expect(res.body.data.status).toBe('VOID');
-      expect(res.body.data.totalAmount).toBe(0);
+        .expect(400);
     });
   });
 

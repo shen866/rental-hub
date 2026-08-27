@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, In, LessThanOrEqual, Not } from 'typeorm';
 import { addMoney, mulMoney } from '../../common/utils/money.util';
 import { MetersService } from '../apartments/meters.service';
 import { MeterType } from '../apartments/entities/meter.entity';
@@ -26,7 +26,7 @@ import {
   RentCycle,
 } from '../leases/entities/lease.entity';
 import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
-import { TerminateLeaseDto } from '../leases/dto/terminate-lease.dto';
+import { TerminateLeaseDto, UnfinishedBillHandling } from '../leases/dto/terminate-lease.dto';
 import { SettleDepositService } from '../leases/services/settle-deposit.service';
 import {
   MasterLease,
@@ -168,6 +168,15 @@ export class CheckoutService {
         manager,
       );
 
+      // 未完成账单统一处理（缺省 UNIFIED）：逐个结算校验已结清 / 统一结算批量核销（同事务）
+      const unfinishedBillHandling =
+        dto.unfinishedBillHandling ?? UnfinishedBillHandling.UNIFIED;
+      await this.handleUnfinishedBills(
+        leaseId,
+        unfinishedBillHandling,
+        manager,
+      );
+
       const utilityAmount = addMoney(
         ...(tailBill.items ?? [])
           .filter((item) => item.category === BillCategory.UTILITY)
@@ -214,10 +223,47 @@ export class CheckoutService {
         settlementId: settlement.id,
         tailBillId: tailBill.id,
         isEarly,
+        unfinishedBillHandling,
         ...settleResult,
         settlementBillIds: settleResult.settlementBillIds,
       };
     });
+  }
+
+  /**
+   * 结算时未完成账单（UNPAID/PENDING）的统一处理（同事务，settle 之后调用）：
+   * - UNIFIED（统一结算）：将租约下所有未完成账单核销 WRITTEN_OFF 并备注「退租统一结算」——
+   *   应收事实保留在账单与结算单快照（unpaidAmount/outstandingAmount），不再计入未收；
+   * - INDIVIDUAL（逐个结算）：校验租约下无未完成账单（用户已逐笔收款结清），否则 400 提示。
+   * 已 PAID / VOID / WRITTEN_OFF 账单不受影响；已发生的收款与押金抵扣流水保留留痕。
+   */
+  private async handleUnfinishedBills(
+    leaseId: string,
+    handling: UnfinishedBillHandling,
+    manager: EntityManager,
+  ): Promise<void> {
+    const unfinished = await manager.getRepository(Bill).find({
+      where: {
+        leaseId,
+        status: Not(
+          In([BillStatus.VOID, BillStatus.PAID, BillStatus.WRITTEN_OFF]),
+        ),
+      },
+    });
+    if (unfinished.length === 0) return;
+
+    if (handling === UnfinishedBillHandling.INDIVIDUAL) {
+      throw new BadRequestException(
+        `存在 ${unfinished.length} 笔未完成账单，请先逐个结算，或改用统一结算`,
+      );
+    }
+    await manager.getRepository(Bill).update(
+      { id: In(unfinished.map((bill) => bill.id)) },
+      {
+        status: BillStatus.WRITTEN_OFF,
+        note: '退租统一结算',
+      },
+    );
   }
 
   /**

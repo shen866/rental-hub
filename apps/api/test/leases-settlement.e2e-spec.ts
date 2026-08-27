@@ -133,7 +133,7 @@ describe('租约退租与续租结算（e2e）', () => {
     );
   });
 
-  it('退租押金不足：未结账单改标尾账并可核销', async () => {
+  it('统一结算（缺省）：结算后未完成账单自动核销 WRITTEN_OFF 并备注退租统一结算', async () => {
     const { leaseId } = await setupRoomAndLease('402', 1000);
     const bills = await billsFor(leaseId);
     const depositBill = bills.find((b) =>
@@ -154,37 +154,90 @@ describe('租约退租与续租结算（e2e）', () => {
       })
       .expect(201);
     expect(term.body.data.outstandingAmount).toBeGreaterThan(0);
+    expect(term.body.data.unfinishedBillHandling).toBe('UNIFIED');
     expect(term.body.data.settlementBillIds.length).toBeGreaterThan(0);
 
-    const tailBillId = term.body.data.settlementBillIds[0] as string;
-    const before = await http()
-      .get(`/api/bills/${tailBillId}`)
-      .set(account.headers)
-      .expect(200);
-    expect(before.body.data.source).toBe('SETTLEMENT');
+    // 结算后该租约不再存在 UNPAID/PENDING 账单
+    const after = await billsFor(leaseId);
+    const unfinished = after.filter((b) =>
+      ['UNPAID', 'PENDING'].includes(b.status),
+    );
+    expect(unfinished).toHaveLength(0);
 
-    const remaining = round2(
-      before.body.data.totalAmount - before.body.data.paidAmount,
+    // 结算单快照中的尾账账单均被核销，备注「退租统一结算」
+    const writtenOff = after.filter((b) => b.status === 'WRITTEN_OFF');
+    expect(writtenOff.length).toBeGreaterThan(0);
+    for (const bill of writtenOff) {
+      expect(bill.note).toBe('退租统一结算');
+      expect(Number(bill.totalAmount)).toBeGreaterThan(0);
+    }
+    // 倒欠金额只沉淀在结算单快照，与核销账单未收余额合计一致
+    const writtenOffRemaining = round2(
+      writtenOff.reduce(
+        (sum: number, b: any) =>
+          sum + Number(b.totalAmount) - Number(b.paidAmount),
+        0,
+      ),
+    );
+    expect(writtenOffRemaining).toBeCloseTo(
+      Number(term.body.data.outstandingAmount),
+      2,
+    );
+    // 押金抵扣发生并留痕（抵扣优先落在账期更早的历史租金账单）
+    expect(term.body.data.deductTransactions.length).toBeGreaterThan(0);
+  });
+
+  it('逐个结算（INDIVIDUAL）：存在未完成账单时拒绝，先逐笔结清后成功且账单 PAID', async () => {
+    const { leaseId } = await setupRoomAndLease('403', 1000);
+    const bills = await billsFor(leaseId);
+    const depositBill = bills.find((b) =>
+      b.items.every((i: any) => i.category === 'DEPOSIT'),
     );
     await http()
-      .post(`/api/bills/${tailBillId}/payments`)
+      .post(`/api/bills/${depositBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: remaining, method: 'CASH' })
+      .send({ amount: 1000, method: 'BANK_TRANSFER' })
       .expect(201);
-    const after = await http()
-      .get(`/api/bills/${tailBillId}`)
-      .set(account.headers)
-      .expect(200);
-    expect(after.body.data.status).toBe('PAID');
 
-    const secondTailId = term.body.data.settlementBillIds[1] as string;
-    const writeOff = await http()
-      .post(`/api/bills/${secondTailId}/write-off`)
+    // 仍有未完成账单 → 400
+    await http()
+      .post(`/api/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({ note: '确认收不回' })
+      .send({
+        terminateDate: today().format('YYYY-MM-DD'),
+        unfinishedBillHandling: 'INDIVIDUAL',
+      })
+      .expect(400);
+
+    // 对每笔未完成账单直接收款（账单走正常结算 → PAID）
+    const open = (await billsFor(leaseId)).filter((b) =>
+      ['UNPAID', 'PENDING'].includes(b.status),
+    );
+    for (const bill of open) {
+      const remaining = round2(Number(bill.totalAmount) - Number(bill.paidAmount));
+      await http()
+        .post(`/api/bills/${bill.id}/payments`)
+        .set(account.headers)
+        .send({ amount: remaining, method: 'CASH' })
+        .expect(201);
+    }
+
+    // 全部结清后逐个结算成功，无账单被核销
+    const term = await http()
+      .post(`/api/leases/${leaseId}/terminate`)
+      .set(account.headers)
+      .send({
+        terminateDate: today().format('YYYY-MM-DD'),
+        unfinishedBillHandling: 'INDIVIDUAL',
+      })
       .expect(201);
-    expect(writeOff.body.data.status).toBe('WRITTEN_OFF');
-    expect(Number(writeOff.body.data.totalAmount)).toBeGreaterThan(0);
+    expect(term.body.data.unfinishedBillHandling).toBe('INDIVIDUAL');
+
+    const after = await billsFor(leaseId);
+    expect(after.filter((b) => b.status === 'WRITTEN_OFF')).toHaveLength(0);
+    expect(
+      after.filter((b) => ['UNPAID', 'PENDING'].includes(b.status)),
+    ).toHaveLength(0);
   });
 
   it('续租：旧租约 RENEWED、押金结转至新租约无现金流', async () => {
