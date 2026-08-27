@@ -144,6 +144,9 @@ export default function LeaseListPage() {
   const [keyword, setKeyword] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [newTenantOpen, setNewTenantOpen] = useState(false);
+  const [selectedApartmentId, setSelectedApartmentId] = useState<string | null>(
+    null,
+  );
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -325,16 +328,44 @@ export default function LeaseListPage() {
       : null;
 
   const vacantRooms = rooms.filter((r) => r.status === 'VACANT');
-  // 按公寓分组房间选择网格
-  const roomsByApartment = useMemo(() => {
-    const map = new Map<string, typeof vacantRooms>();
+  // 公寓 → 空置房间 二级选择数据（仅列出有空置房的公寓）
+  const apartmentsWithVacant = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; rooms: typeof vacantRooms }
+    >();
     for (const r of vacantRooms) {
-      const key = r.apartment?.id ?? r.apartmentId ?? '其他';
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(r);
+      const id = r.apartment?.id ?? r.apartmentId ?? 'other';
+      if (!map.has(id)) {
+        map.set(id, {
+          id,
+          name: r.apartment?.name ?? '未分组公寓',
+          rooms: [],
+        });
+      }
+      map.get(id)?.rooms.push(r);
     }
-    return map;
+    return [...map.values()];
   }, [vacantRooms]);
+
+  // 当前生效的公寓：未手动选择时默认第一个
+  const activeApartmentId = selectedApartmentId
+    ? selectedApartmentId
+    : (apartmentsWithVacant[0]?.id ?? null);
+  const activeApartmentRooms =
+    apartmentsWithVacant.find((a) => a.id === activeApartmentId)?.rooms ?? [];
+
+  /** 切换公寓时清空不属于该公寓的房间选择 */
+  const handleSelectApartment = (aptId: string) => {
+    setSelectedApartmentId(aptId);
+    const currentRoomId = form.getFieldValue('roomId') as string | undefined;
+    const stillValid = apartmentsWithVacant.some(
+      (a) => a.id === aptId && a.rooms.some((r) => r.id === currentRoomId),
+    );
+    if (!stillValid) {
+      form.setFieldValue('roomId', undefined);
+    }
+  };
 
   return (
     <div>
@@ -345,7 +376,10 @@ export default function LeaseListPage() {
           <button
             type="button"
             className="ux-btn primary"
-            onClick={() => setCreateOpen(true)}
+            onClick={() => {
+              setSelectedApartmentId(null);
+              setCreateOpen(true);
+            }}
           >
             ＋ 新建租约
           </button>
@@ -481,7 +515,7 @@ export default function LeaseListPage() {
         />
       </div>
 
-      {/* 新建租约弹窗：720px · 房间卡片网格选择 */}
+      {/* 新建租约弹窗：720px · 公寓→房间 二级选择 */}
       <Modal
         title="新建租约"
         open={createOpen}
@@ -508,12 +542,12 @@ export default function LeaseListPage() {
           onFinish={onCreate}
           initialValues={{ status: 'DRAFT', rentCycle: 'MONTHLY' }}
         >
-          {/* ① 选择房间：网格卡片（原型 room-select-grid） */}
+          {/* ① 选择房间：公寓 → 房间 二级选择 */}
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
             ① 选择房间
           </div>
           <div className="ux-note" style={{ marginBottom: 10 }}>
-            仅显示空置房间，点击卡片即选中
+            仅显示空置房间：先选公寓，再点选房间卡片
           </div>
           <Form.Item
             name="roomId"
@@ -524,130 +558,177 @@ export default function LeaseListPage() {
               <Select />
             </div>
           </Form.Item>
-          <div
-            style={{
-              border: '1px solid var(--border)',
-              borderRadius: 10,
-              padding: 14,
-              background: '#fafafa',
-              marginBottom: 18,
-              maxHeight: 240,
-              overflowY: 'auto',
-            }}
-          >
-            {vacantRooms.length === 0 ? (
+          {apartmentsWithVacant.length === 0 ? (
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: 14,
+                background: '#fafafa',
+                marginBottom: 18,
+              }}
+            >
               <div className="ux-empty" style={{ padding: 24 }}>
                 <div className="e-ic">🏠</div>暂无空置房间
               </div>
-            ) : (
-              [...roomsByApartment.entries()].map(([aptId, aptRooms]) => {
-                const aptName = aptRooms[0]?.apartment?.name ?? '未分组';
-                return (
-                  <div key={aptId} style={{ marginBottom: aptName ? 14 : 0 }}>
-                    {aptName && (
-                      <div
-                        style={{
-                          fontSize: 12,
-                          fontWeight: 600,
-                          color: 'var(--text-2)',
-                          marginBottom: 8,
-                        }}
-                      >
-                        {aptName}
-                      </div>
-                    )}
-                    <div
+            </div>
+          ) : (
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 10,
+                padding: 14,
+                background: '#fafafa',
+                marginBottom: 18,
+              }}
+            >
+              {/* 第一级：公寓选择（含空置数徽标） */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  marginBottom: 12,
+                }}
+              >
+                {apartmentsWithVacant.map((apt) => {
+                  const active = apt.id === activeApartmentId;
+                  return (
+                    <button
+                      key={apt.id}
+                      type="button"
+                      onClick={() => handleSelectApartment(apt.id)}
                       style={{
-                        display: 'grid',
-                        gridTemplateColumns:
-                          'repeat(auto-fill, minmax(128px, 1fr))',
-                        gap: 10,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        padding: '5px 12px',
+                        borderRadius: 999,
+                        border: `1.5px solid ${active ? 'var(--primary)' : 'var(--border-2)'}`,
+                        background: active ? 'rgba(59,130,246,0.08)' : '#fff',
+                        color: active ? 'var(--primary)' : 'var(--text-1)',
+                        fontWeight: active ? 700 : 500,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                        transition: 'all 0.15s',
                       }}
                     >
-                      {aptRooms.map((r) => {
-                        const selected = watchedRoomId === r.id;
-                        return (
-                          <div
-                            key={r.id}
-                            onClick={() => {
-                              form.setFieldValue('roomId', r.id);
-                              if (
-                                (r.targetRent ?? 0) > 0 &&
-                                !form.getFieldValue('rentAmount')
-                              ) {
-                                const rr = r.targetRent ?? 0;
-                                form.setFieldsValue({
-                                  rentAmount: rr,
-                                  roomDepositAmount:
-                                    Math.round(rr * 2 * 100) / 100,
-                                });
-                              }
-                            }}
+                      {apt.name}
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          minWidth: 18,
+                          padding: '0 5px',
+                          borderRadius: 999,
+                          textAlign: 'center',
+                          fontSize: 11,
+                          lineHeight: '16px',
+                          background: active ? 'var(--primary)' : '#e5e7eb',
+                          color: active ? '#fff' : 'var(--text-2)',
+                          fontWeight: 600,
+                        }}
+                      >
+                        {apt.rooms.length}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+              {/* 第二级：所选公寓的房间卡片网格 */}
+              {activeApartmentRooms.length === 0 ? (
+                <div className="ux-empty" style={{ padding: 20, fontSize: 13 }}>
+                  该公寓暂无空置房间
+                </div>
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns:
+                      'repeat(auto-fill, minmax(128px, 1fr))',
+                    gap: 10,
+                  }}
+                >
+                  {activeApartmentRooms.map((r) => {
+                    const selected = watchedRoomId === r.id;
+                    return (
+                      <div
+                        key={r.id}
+                        onClick={() => {
+                          form.setFieldValue('roomId', r.id);
+                          if (
+                            (r.targetRent ?? 0) > 0 &&
+                            !form.getFieldValue('rentAmount')
+                          ) {
+                            const rr = r.targetRent ?? 0;
+                            form.setFieldsValue({
+                              rentAmount: rr,
+                              roomDepositAmount: Math.round(rr * 2 * 100) / 100,
+                            });
+                          }
+                        }}
+                        style={{
+                          border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border-2)'}`,
+                          borderRadius: 10,
+                          padding: '12px 14px',
+                          background: selected
+                            ? 'rgba(59,130,246,0.05)'
+                            : '#fff',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s',
+                          boxShadow: selected
+                            ? '0 0 0 3px rgba(59,130,246,0.12)'
+                            : 'none',
+                        }}
+                      >
+                        <div
+                          style={{
+                            fontSize: 15,
+                            fontWeight: 700,
+                            color: selected
+                              ? 'var(--primary)'
+                              : 'var(--text-1)',
+                          }}
+                        >
+                          {r.roomNo}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 12,
+                            color: 'var(--text-2)',
+                            marginTop: 4,
+                          }}
+                        >
+                          {r.floor != null ? `${r.floor}F` : ''}
+                          {r.area ? ` · ${r.area}㎡` : ''}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: 13.5,
+                            fontWeight: 700,
+                            color: 'var(--text-1)',
+                            fontVariantNumeric: 'tabular-nums',
+                            marginTop: 8,
+                          }}
+                        >
+                          {formatAmount(r.targetRent ?? 0)}
+                          <span
                             style={{
-                              border: `1.5px solid ${selected ? 'var(--primary)' : 'var(--border-2)'}`,
-                              borderRadius: 10,
-                              padding: '12px 14px',
-                              background: selected
-                                ? 'rgba(59,130,246,0.05)'
-                                : '#fff',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s',
-                              boxShadow: selected
-                                ? '0 0 0 3px rgba(59,130,246,0.12)'
-                                : 'none',
+                              fontSize: 11,
+                              color: 'var(--text-3)',
+                              fontWeight: 400,
+                              marginLeft: 2,
                             }}
                           >
-                            <div
-                              style={{
-                                fontSize: 15,
-                                fontWeight: 700,
-                                color: selected
-                                  ? 'var(--primary)'
-                                  : 'var(--text-1)',
-                              }}
-                            >
-                              {r.roomNo}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: 12,
-                                color: 'var(--text-2)',
-                                marginTop: 4,
-                              }}
-                            >
-                              {r.floor != null ? `${r.floor}F` : ''}
-                              {r.area ? ` · ${r.area}㎡` : ''}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: 13.5,
-                                fontWeight: 700,
-                                color: 'var(--text-1)',
-                                fontVariantNumeric: 'tabular-nums',
-                                marginTop: 8,
-                              }}
-                            >
-                              {formatAmount(r.targetRent ?? 0)}
-                              <span
-                                style={{
-                                  fontSize: 11,
-                                  color: 'var(--text-3)',
-                                  fontWeight: 400,
-                                  marginLeft: 2,
-                                }}
-                              >
-                                /月
-                              </span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
+                            /月
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* ② 租客 */}
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
