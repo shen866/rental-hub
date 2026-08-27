@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 
-/** PostgreSQL 连接配置；非生产环境开启 synchronize 自动建表 */
+/** PostgreSQL 连接配置；schema 变更一律走 TypeORM 迁移，任何环境默认关闭 synchronize */
 export default registerAs('database', () => {
   const url = process.env.DATABASE_URL;
   if (!url) {
@@ -10,6 +10,7 @@ export default registerAs('database', () => {
   }
   return {
     url,
-    synchronize: process.env.NODE_ENV !== 'production',
+    // 默认关闭；仅本地调试可显式设置 DB_SYNCHRONIZE=true 临时开启（勿用于生产）
+    synchronize: process.env.DB_SYNCHRONIZE === 'true',
   };
 });

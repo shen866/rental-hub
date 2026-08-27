@@ -1,7 +1,13 @@
 import { resolve } from 'node:path';
 import { Client } from 'pg';
+import { createDataSource } from '../src/database/data-source';
 
-/** jest globalSetup：确保 e2e 独立测试库存在（表结构由 TypeORM synchronize 自动创建） */
+/**
+ * jest globalSetup：
+ * 1. 确保 e2e 独立测试库存在
+ * 2. 表结构由 TypeORM 迁移创建（替代旧的 synchronize 自动建表），
+ *    使测试天然校验迁移文件正确性（与 src/database/data-source.ts 共用配置）
+ */
 export default async function globalSetup(): Promise<void> {
   // 环境变量统一在 monorepo 根目录的 .env.local；globalSetup 运行期早于 setupFiles，
   // 需在此显式加载根目录 .env.local，使 TEST_DATABASE_URL 可见。
@@ -34,5 +40,14 @@ export default async function globalSetup(): Promise<void> {
     }
   } finally {
     await client.end();
+  }
+
+  // 用迁移建表（含基线），保证测试库 schema 与实体一致
+  const dataSource = createDataSource(testDbUrl);
+  await dataSource.initialize();
+  try {
+    await dataSource.runMigrations();
+  } finally {
+    await dataSource.destroy();
   }
 }
