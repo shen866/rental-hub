@@ -504,6 +504,7 @@ export default function LeaseListPage() {
         <Form<CreateLeaseForm>
           form={form}
           layout="vertical"
+          preserve={false}
           onFinish={onCreate}
           initialValues={{ status: 'DRAFT', rentCycle: 'MONTHLY' }}
         >
@@ -705,6 +706,7 @@ export default function LeaseListPage() {
               <Form<NewTenantForm>
                 form={tenantForm}
                 layout="vertical"
+                preserve={false}
                 onFinish={(values) =>
                   createTenantMutation.mutate({ data: values })
                 }
