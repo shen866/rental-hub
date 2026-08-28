@@ -121,7 +121,7 @@ type LeaseGroup = {
   overdue: boolean;
   maxOverdueDays: number;
   earliestDueDate: string;
-}
+};
 
 /** 视图模式：按账单（逐张）/ 按房间（聚合一次收齐） */
 type ViewMode = 'bill' | 'room';
@@ -165,7 +165,7 @@ export default function BillListPage() {
   );
 
   const [segment, setSegment] = useState<Segment>('all');
-  const [viewMode, setViewMode] = useState<ViewMode>('bill');
+  const [viewMode, setViewMode] = useState<ViewMode>('room');
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -217,7 +217,9 @@ export default function BillListPage() {
   const readingRoomId = readingBill?.lease?.roomId;
   // 查该房间 ≤ 周期起点的历史读数（后端按 readingDate DESC 返回），用于回填上期读数
   const { data: readingsData } = useMeterReadingsControllerList(
-    readingRoomId ? { roomId: readingRoomId, endDate: readingPeriodStart } : undefined,
+    readingRoomId
+      ? { roomId: readingRoomId, endDate: readingPeriodStart }
+      : undefined,
     { query: { enabled: readingBill !== null && !!readingRoomId } },
   );
   // 按表类型各取最新一条（列表已 DESC）作为上期读数，仅填空字段、不覆盖用户手填
@@ -460,7 +462,9 @@ export default function BillListPage() {
     return [...map.values()].sort((a, b) => {
       if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
       if (a.overdue && b.overdue) return b.maxOverdueDays - a.maxOverdueDays;
-      return dayjs(a.earliestDueDate).valueOf() - dayjs(b.earliestDueDate).valueOf();
+      return (
+        dayjs(a.earliestDueDate).valueOf() - dayjs(b.earliestDueDate).valueOf()
+      );
     });
   }, [filtered]);
 
@@ -546,8 +550,8 @@ export default function BillListPage() {
           {/* 视图切换：按账单逐张 / 按房间一次收齐 */}
           <SegmentedFilter
             items={[
-              { key: 'bill', label: '按账单' },
               { key: 'room', label: '按房间' },
+              { key: 'bill', label: '按账单' },
             ]}
             value={viewMode}
             onChange={(key) => {
@@ -614,8 +618,7 @@ export default function BillListPage() {
             ]}
             rows={roomGroups}
             renderRow={(group) => {
-              const allPending =
-                group.pendingCount === group.unsettled.length;
+              const allPending = group.pendingCount === group.unsettled.length;
               return (
                 <tr
                   key={group.leaseId}
@@ -680,11 +683,11 @@ export default function BillListPage() {
                       title={
                         group.collectibleRemaining <= 0
                           ? '账单均待抄表，补录读数后才能收款'
-                          : '一次收齐该房间全部未结费用'
+                          : '一键收款该房间全部未结费用'
                       }
                       onClick={() => setPaymentGroup(group)}
                     >
-                      一次收齐
+                      一键收款
                     </button>
                   </td>
                 </tr>
@@ -698,100 +701,100 @@ export default function BillListPage() {
             onPageChange={setPage}
           />
         ) : (
-        <UxTable
-          columns={[
-            { key: 'room', title: '房间 · 租客', width: 160 },
-            { key: 'content', title: '账单内容' },
-            { key: 'period', title: '账期', width: 110, num: true },
-            { key: 'due', title: '截止日', width: 110, num: true },
-            { key: 'remaining', title: '待收金额', width: 130, num: true },
-            { key: 'status', title: '状态', width: 100, align: 'center' },
-            { key: 'actions', title: '操作', width: 150, align: 'right' },
-          ]}
-          rows={filtered}
-          renderRow={(record) => {
-            const overdue = isOverdueBill(record);
-            const remaining = record.totalAmount - record.paidAmount;
-            const settled = record.status === BillStatus.PAID;
-            return (
-              <tr key={record.id} className={overdue ? 'row-overdue' : ''}>
-                <RoomTenantCell
-                  title={
-                    record.lease?.room?.roomNo ??
-                    `租约 ${record.leaseId?.slice(0, 8)}`
-                  }
-                  tenant={record.lease?.tenant?.name ?? ''}
-                  sub={record.lease?.room?.apartment?.name ?? ''}
-                />
-                <td>
-                  <div>{renderBillContent(record)}</div>
-                  {overdue && (
-                    <div style={{ fontSize: 12, color: 'var(--danger)' }}>
-                      已逾期 {overdueDays(record)} 天
-                    </div>
-                  )}
-                </td>
-                <td className="num">
-                  {dayjs(record.billingDate).format('YYYY-MM')}
-                </td>
-                <td className="num">{formatDate(record.dueDate)}</td>
-                <td className="num">
-                  <MoneyText
-                    value={remaining}
-                    tone={overdue ? 'red' : settled ? 'green' : 'plain'}
+          <UxTable
+            columns={[
+              { key: 'room', title: '房间 · 租客', width: 160 },
+              { key: 'content', title: '账单内容' },
+              { key: 'period', title: '账期', width: 110, num: true },
+              { key: 'due', title: '截止日', width: 110, num: true },
+              { key: 'remaining', title: '待收金额', width: 130, num: true },
+              { key: 'status', title: '状态', width: 100, align: 'center' },
+              { key: 'actions', title: '操作', width: 150, align: 'right' },
+            ]}
+            rows={filtered}
+            renderRow={(record) => {
+              const overdue = isOverdueBill(record);
+              const remaining = record.totalAmount - record.paidAmount;
+              const settled = record.status === BillStatus.PAID;
+              return (
+                <tr key={record.id} className={overdue ? 'row-overdue' : ''}>
+                  <RoomTenantCell
+                    title={
+                      record.lease?.room?.roomNo ??
+                      `租约 ${record.leaseId?.slice(0, 8)}`
+                    }
+                    tenant={record.lease?.tenant?.name ?? ''}
+                    sub={record.lease?.room?.apartment?.name ?? ''}
                   />
-                </td>
-                <td style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      gap: 3,
-                    }}
-                  >
-                    <EnumStatusTag map={BILL_STATUS} value={record.status} />
-                    {overdue && <StatusTag tone="red">逾期</StatusTag>}
-                  </div>
-                </td>
-                <td style={{ textAlign: 'right' }}>
-                  <div style={{ display: 'inline-flex', gap: 6 }}>
-                    {record.status === BillStatus.PENDING ? (
-                      <button
-                        type="button"
-                        className="ux-btn sm primary"
-                        onClick={() => setReadingBill(record)}
-                      >
-                        补读数
-                      </button>
-                    ) : record.status === BillStatus.UNPAID ? (
-                      <button
-                        type="button"
-                        className="ux-btn sm primary"
-                        onClick={() => setPaymentBill(record)}
-                      >
-                        收款
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      className="ux-btn sm"
-                      onClick={() => setDetailBill(record)}
+                  <td>
+                    <div>{renderBillContent(record)}</div>
+                    {overdue && (
+                      <div style={{ fontSize: 12, color: 'var(--danger)' }}>
+                        已逾期 {overdueDays(record)} 天
+                      </div>
+                    )}
+                  </td>
+                  <td className="num">
+                    {dayjs(record.billingDate).format('YYYY-MM')}
+                  </td>
+                  <td className="num">{formatDate(record.dueDate)}</td>
+                  <td className="num">
+                    <MoneyText
+                      value={remaining}
+                      tone={overdue ? 'red' : settled ? 'green' : 'plain'}
+                    />
+                  </td>
+                  <td style={{ textAlign: 'center' }}>
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: 3,
+                      }}
                     >
-                      明细
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            );
-          }}
-          loading={isLoading}
-          loadingText="加载中"
-          emptyText="没有符合条件的账单"
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
-        />
+                      <EnumStatusTag map={BILL_STATUS} value={record.status} />
+                      {overdue && <StatusTag tone="red">逾期</StatusTag>}
+                    </div>
+                  </td>
+                  <td style={{ textAlign: 'right' }}>
+                    <div style={{ display: 'inline-flex', gap: 6 }}>
+                      {record.status === BillStatus.PENDING ? (
+                        <button
+                          type="button"
+                          className="ux-btn sm primary"
+                          onClick={() => setReadingBill(record)}
+                        >
+                          补读数
+                        </button>
+                      ) : record.status === BillStatus.UNPAID ? (
+                        <button
+                          type="button"
+                          className="ux-btn sm primary"
+                          onClick={() => setPaymentBill(record)}
+                        >
+                          收款
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="ux-btn sm"
+                        onClick={() => setDetailBill(record)}
+                      >
+                        明细
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            }}
+            loading={isLoading}
+            loadingText="加载中"
+            emptyText="没有符合条件的账单"
+            page={page}
+            pageSize={pageSize}
+            onPageChange={setPage}
+          />
         )}
       </PageCard>
 
