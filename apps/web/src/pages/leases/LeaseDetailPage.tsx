@@ -22,8 +22,8 @@ import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
+  BillItemCategory,
   useBillsControllerList,
-  useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerActivate,
   useLeasesControllerGetById,
   useLeasesControllerRenew,
@@ -32,7 +32,6 @@ import {
   type Bill,
   type Deposit,
   type LeaseFee,
-  type RecordPaymentDto,
   type RenewLeaseDto,
   type TerminateLeaseDto,
   type TerminateLeaseResultDto,
@@ -41,6 +40,7 @@ import {
 import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
+import { depositBillName } from '../../lib/bill';
 import {
   BILL_CATEGORY,
   BILL_SOURCE,
@@ -56,7 +56,7 @@ import {
 } from '../../constants/enums';
 
 type ActionModal =
-  'update' | 'renew' | 'terminate' | 'payment' | null;
+  'update' | 'renew' | 'terminate' | null;
 
 interface UpdateForm {
   rentAmount: number;
@@ -85,14 +85,6 @@ interface TerminateForm {
   unfinishedBillHandling?: string;
 }
 
-interface PaymentForm {
-  amount: number;
-  waiverAmount?: number;
-  method: string;
-  note?: string;
-  paidAt?: Dayjs;
-}
-
 export default function LeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -103,7 +95,6 @@ export default function LeaseDetailPage() {
   const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
   const [terminateForm] = Form.useForm<TerminateForm>();
-  const [paymentForm] = Form.useForm<PaymentForm>();
   // 退租日期实时监听：早于租约结束日时提示「提前退租，默认押金不退」（仅提示，F-20）
   const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
 
@@ -158,9 +149,6 @@ export default function LeaseDetailPage() {
       onError: showError,
     },
   });
-  const paymentMutation = useLeasePaymentsControllerRecordLeasePayment({
-    mutation: { onSuccess: onSuccess('收款成功'), onError: showError },
-  });
 
   if (isLoading || !lease) {
     return (
@@ -176,8 +164,6 @@ export default function LeaseDetailPage() {
   const canActivate = status === 'DRAFT';
   const canUpdate = status === 'ACTIVE';
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
-  const canPay =
-    status === 'ACTIVE' || status === 'EXPIRED' || status === 'TERMINATED';
 
   const depositAvailable = lease.deposits.reduce(
     (sum, d) => sum + (d.paidAmount - d.refundedAmount - d.deductedAmount),
@@ -287,19 +273,6 @@ export default function LeaseDetailPage() {
     terminateMutation.mutate({ id, data: dto });
   };
 
-  const onPayment = (values: PaymentForm) => {
-    const dto: RecordPaymentDto = {
-      amount: values.amount,
-      method: values.method as RecordPaymentDto['method'],
-      ...(values.waiverAmount !== undefined && values.waiverAmount !== null
-        ? { waiverAmount: values.waiverAmount }
-        : {}),
-      ...(values.note ? { note: values.note } : {}),
-      ...(values.paidAt ? { paidAt: values.paidAt.format('YYYY-MM-DD') } : {}),
-    };
-    paymentMutation.mutate({ id, data: dto });
-  };
-
   const feesFormList = (
     <Form.List name="fees">
       {(fields, { add, remove }) => (
@@ -385,11 +358,6 @@ export default function LeaseDetailPage() {
             {canRenewOrTerminate && (
               <Button danger onClick={() => setActiveModal('terminate')}>
                 退租
-              </Button>
-            )}
-            {canPay && (
-              <Button type="primary" onClick={() => setActiveModal('payment')}>
-                租约收款
               </Button>
             )}
           </Space>
@@ -547,7 +515,12 @@ export default function LeaseDetailPage() {
                         return enumLabel(BILL_SOURCE, record.source);
                       }
                       return categories
-                        .map((c) => enumLabel(BILL_CATEGORY, c))
+                        .map((c) =>
+                          c === BillItemCategory.DEPOSIT
+                            ? (depositBillName(record) ??
+                              enumLabel(BILL_CATEGORY, c))
+                            : enumLabel(BILL_CATEGORY, c),
+                        )
                         .join('、');
                     },
                   },
@@ -732,56 +705,6 @@ export default function LeaseDetailPage() {
               <Radio.Button value="UNIFIED">统一结算（自动核销）</Radio.Button>
               <Radio.Button value="INDIVIDUAL">逐个结算（先收款）</Radio.Button>
             </Radio.Group>
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="租约收款"
-        open={activeModal === 'payment'}
-        onCancel={() => setActiveModal(null)}
-        onOk={() => paymentForm.submit()}
-        confirmLoading={paymentMutation.isPending}
-        destroyOnHidden
-      >
-        <Typography.Paragraph type="secondary">
-          收款金额将按账期从旧到新自动分摊到该租约的未结账单。
-        </Typography.Paragraph>
-        <Form<PaymentForm>
-          form={paymentForm}
-          layout="vertical"
-          preserve={false}
-          onFinish={onPayment}
-        >
-          <Space size={16} wrap>
-            <Form.Item
-              name="amount"
-              label="收款金额（元）"
-              rules={[{ required: true, message: '请输入收款金额' }]}
-            >
-              <InputNumber min={1} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="waiverAmount" label="减免金额（元，可选）">
-              <InputNumber
-                min={0}
-                max={1}
-                precision={2}
-                style={{ width: 160 }}
-              />
-            </Form.Item>
-          </Space>
-          <Form.Item
-            name="method"
-            label="收款方式"
-            rules={[{ required: true, message: '请选择收款方式' }]}
-          >
-            <Select options={enumOptions(PAYMENT_METHOD)} />
-          </Form.Item>
-          <Form.Item name="paidAt" label="收款日期（缺省今天）">
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} placeholder="可选" />
           </Form.Item>
         </Form>
       </Modal>

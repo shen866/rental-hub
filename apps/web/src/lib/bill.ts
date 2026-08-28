@@ -1,0 +1,32 @@
+import { BillItemCategory, type Bill } from '@rental-hub/api-client';
+import { createElement, type ReactNode } from 'react';
+import { BILL_CATEGORY, BILL_SOURCE, enumLabel } from '../constants/enums';
+import { formatAmount } from './format';
+
+/** 押金账单的押金条目名称（房间押金 / 钥匙押金）；非押金账单返回 undefined */
+export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {
+  return (bill.items ?? []).find(
+    (item) => item.category === BillItemCategory.DEPOSIT,
+  )?.name;
+}
+
+/** 账单内容摘要：按 category 聚合展示，无条目时回退到 source 标签 */
+export function renderBillContent(bill: Bill): ReactNode {
+  const items = bill.items ?? [];
+  if (!items.length) return enumLabel(BILL_SOURCE, bill.source);
+  const byCat = new Map<string, number>();
+  for (const item of items) {
+    byCat.set(item.category, (byCat.get(item.category) ?? 0) + item.amount);
+  }
+  const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'OTHER'];
+  const parts = [...byCat.entries()]
+    .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+    .map(([cat, amt]) => {
+      const label =
+        cat === BillItemCategory.DEPOSIT
+          ? (depositBillName(bill) ?? enumLabel(BILL_CATEGORY, cat))
+          : enumLabel(BILL_CATEGORY, cat);
+      return `${label} ${formatAmount(amt)}`;
+    });
+  return createElement('span', null, parts.join(' ＋ '));
+}

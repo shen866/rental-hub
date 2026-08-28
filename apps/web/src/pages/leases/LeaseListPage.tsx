@@ -14,19 +14,23 @@ import { Link, useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   useBillsControllerList,
+  useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerCreate,
   useLeasesControllerList,
   useRoomsControllerList,
   useTenantsControllerCreate,
   useTenantsControllerList,
+  BillSource,
   BillStatus,
   type Bill,
   type CreateLeaseDto,
   type LeaseDetailResponseDto,
   type LeaseListItemResponseDto,
+  type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
+import { depositBillName, renderBillContent } from '../../lib/bill';
 import {
   enumOptions,
   FEE_TYPE,
@@ -37,6 +41,7 @@ import {
   EnumStatusTag,
   MoneyText,
   PageHeader,
+  PaymentModal,
   RoomTenantCell,
   SearchInput,
   SegmentedFilter,
@@ -67,6 +72,14 @@ interface NewTenantForm {
   phone: string;
   idNumber?: string;
 }
+
+/** 收款方式四宫格 */
+const PAY_METHODS: { value: RecordPaymentDtoMethod; label: string; emoji: string }[] = [
+  { value: 'WECHAT', label: '微信', emoji: '💚' },
+  { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
+  { value: 'CASH', label: '现金', emoji: '💵' },
+  { value: 'BANK_TRANSFER', label: '转账', emoji: '🏦' },
+];
 
 type Segment = 'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
 
@@ -148,6 +161,7 @@ export default function LeaseListPage() {
     null,
   );
   const [page, setPage] = useState(1);
+  const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
   const pageSize = 20;
 
   const [form] = Form.useForm<CreateLeaseForm>();
@@ -159,11 +173,61 @@ export default function LeaseListPage() {
   const { data: leasesData, isLoading, refetch } = useLeasesControllerList();
   const leases = leasesData?.data ?? [];
 
-  const { data: billsData } = useBillsControllerList();
+  const { data: billsData, refetch: refetchBills } = useBillsControllerList();
+  const allBills = (billsData?.data ?? []) as unknown as Bill[];
   const pendingMap = useMemo(
-    () => computePendingByLease((billsData?.data ?? []) as unknown as Bill[]),
+    () => computePendingByLease(allBills),
     [billsData],
   );
+
+  const paymentLease = leases.find((l) => l.id === paymentLeaseId);
+  const paymentGroup = useMemo(() => {
+    if (!paymentLeaseId || !paymentLease) return null;
+    const unsettled = allBills.filter(
+      (b) => b.leaseId === paymentLeaseId && isUnsettled(b),
+    );
+    let collectible = 0;
+    let pendingCount = 0;
+    let maxOverdueDays = 0;
+    let hasOverdue = false;
+    for (const b of unsettled) {
+      const remaining = b.totalAmount - b.paidAmount;
+      if (b.status === BillStatus.PENDING) {
+        pendingCount++;
+      } else {
+        collectible += remaining;
+      }
+      if (isOverdueBill(b)) {
+        hasOverdue = true;
+        maxOverdueDays = Math.max(
+          maxOverdueDays,
+          dayjs().diff(dayjs(b.dueDate), 'day'),
+        );
+      }
+    }
+    return {
+      leaseId: paymentLeaseId,
+      roomNo: paymentLease.room?.roomNo ?? '',
+      apartmentName: paymentLease.room?.apartment?.name ?? '',
+      tenantName: paymentLease.tenant?.name ?? '',
+      unsettled,
+      collectibleRemaining: collectible,
+      pendingCount,
+      hasOverdue,
+      maxOverdueDays,
+    };
+  }, [paymentLeaseId, paymentLease, allBills]);
+
+  const collectibleLeaseIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const b of allBills) {
+      if (b.leaseId && b.status === BillStatus.UNPAID) {
+        const remaining = b.totalAmount - b.paidAmount;
+        if (remaining > 0) set.add(b.leaseId);
+      }
+    }
+    return set;
+  }, [allBills]);
 
   const roomsQuery = useRoomsControllerList();
   const rooms = roomsQuery.data?.data ?? [];
@@ -212,6 +276,18 @@ export default function LeaseListPage() {
     },
   });
 
+  const paymentMutation = useLeasePaymentsControllerRecordLeasePayment({
+    mutation: {
+      onSuccess: () => {
+        message.success('收款成功，已按账期自动分摊销账');
+        setPaymentLeaseId(null);
+        void refetch();
+        void refetchBills();
+      },
+      onError: showError,
+    },
+  });
+
   const onCreate = (values: CreateLeaseForm) => {
     const dto: CreateLeaseDto = {
       roomId: values.roomId,
@@ -252,6 +328,10 @@ export default function LeaseListPage() {
         : {}),
     };
     createMutation.mutate({ data: dto });
+  };
+
+  const openPayment = (leaseId: string) => {
+    setPaymentLeaseId(leaseId);
   };
 
   // 分段计数
@@ -307,7 +387,7 @@ export default function LeaseListPage() {
     { key: 'deposit', title: '押金', width: 110, num: true },
     { key: 'pending', title: '待收', width: 130, num: true },
     { key: 'status', title: '状态', width: 120, align: 'center' },
-    { key: 'actions', title: '操作', width: 100, align: 'right' },
+    { key: 'actions', title: '操作', width: 160, align: 'right' },
   ];
 
   // 押金默认计算与提示
@@ -474,11 +554,26 @@ export default function LeaseListPage() {
                   </div>
                 </td>
                 <td style={{ textAlign: 'right' }}>
-                  <Link to={`/leases/${record.id}`}>
-                    <button type="button" className="ux-btn sm primary">
-                      查看详情
-                    </button>
-                  </Link>
+                  <div style={{ display: 'inline-flex', gap: 6 }}>
+                    {(record.status === 'ACTIVE' ||
+                      record.status === 'EXPIRED' ||
+                      record.status === 'TERMINATED') && (
+                      <button
+                        type="button"
+                        className="ux-btn sm primary"
+                        onClick={() => openPayment(record.id)}
+                        disabled={!collectibleLeaseIds.has(record.id)}
+                        title="一键收款该租约全部未结费用"
+                      >
+                        一键收款
+                      </button>
+                    )}
+                    <Link to={`/leases/${record.id}`}>
+                      <button type="button" className="ux-btn sm">
+                        详情
+                      </button>
+                    </Link>
+                  </div>
                 </td>
               </tr>
             );
@@ -1135,6 +1230,136 @@ export default function LeaseListPage() {
           </Form.List>
         </Form>
       </Modal>
+
+      <PaymentModal
+        open={paymentLeaseId !== null}
+        direction="collect"
+        title="一次收齐"
+        okText="✓ 确认收款"
+        methods={PAY_METHODS}
+        initialAmount={paymentGroup?.collectibleRemaining}
+        initialMethod="WECHAT"
+        confirmLoading={paymentMutation.isPending}
+        hint="一笔收款将按账期从旧到新自动分摊到该租约全部未结账单；支持部分收款，余款保留待收。"
+        summary={
+          paymentGroup && (
+            <div
+              style={{
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+                background: '#fafafa',
+                padding: '14px 16px',
+                marginBottom: 16,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <div>
+                  <b>
+                    {paymentGroup.apartmentName} {paymentGroup.roomNo} ·{' '}
+                    {paymentGroup.tenantName}
+                  </b>
+                  <div className="ux-note" style={{ marginTop: 2 }}>
+                    {paymentGroup.unsettled.length} 笔未结账单
+                    {paymentGroup.pendingCount > 0 &&
+                      `（含 ${paymentGroup.pendingCount} 笔待抄表，本次不收）`}
+                  </div>
+                </div>
+                {paymentGroup.hasOverdue && (
+                  <span className="ux-tag red">
+                    逾期 {paymentGroup.maxOverdueDays} 天
+                  </span>
+                )}
+              </div>
+              <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
+                {paymentGroup.unsettled.map((b) => {
+                  const pending = b.status === BillStatus.PENDING;
+                  return (
+                    <div
+                      key={b.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'baseline',
+                        gap: 8,
+                        fontSize: 13,
+                        color: pending ? 'var(--text-3)' : 'var(--text-1)',
+                      }}
+                    >
+                      <span>
+                        {b.source === BillSource.DEPOSIT
+                          ? (depositBillName(b) ?? '押金')
+                          : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
+                        · {renderBillContent(b)}
+                        {pending && (
+                          <span
+                            className="ux-tag"
+                            style={{ marginLeft: 6, fontSize: 12 }}
+                          >
+                            待抄表 · 本次不收
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        style={{
+                          fontVariantNumeric: 'tabular-nums',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {formatAmount(b.totalAmount - b.paidAmount)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline',
+                  marginTop: 12,
+                  paddingTop: 10,
+                  borderTop: '1px dashed var(--border)',
+                }}
+              >
+                <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
+                  本次可收（待抄表不计入）
+                </span>
+                <span
+                  style={{
+                    fontSize: 26,
+                    fontWeight: 800,
+                    fontVariantNumeric: 'tabular-nums',
+                    color: paymentGroup.hasOverdue
+                      ? 'var(--danger)'
+                      : 'var(--text-1)',
+                  }}
+                >
+                  {formatAmount(paymentGroup.collectibleRemaining)}
+                </span>
+              </div>
+            </div>
+          )
+        }
+        onCancel={() => setPaymentLeaseId(null)}
+        onSubmit={(values) => {
+          if (!paymentLeaseId) return;
+          paymentMutation.mutate({
+            id: paymentLeaseId,
+            data: {
+              amount: values.amount,
+              method: values.method as RecordPaymentDtoMethod,
+              note: values.note,
+              paidAt: values.paidAt?.format('YYYY-MM-DD'),
+            },
+          });
+        }}
+      />
     </div>
   );
 }
