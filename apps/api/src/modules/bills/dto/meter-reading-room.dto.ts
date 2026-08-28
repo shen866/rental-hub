@@ -29,4 +29,13 @@ export class MeterReadingRoomDto {
 
   /** 最近一次电表读数（无读数时为 null） */
   lastPowerValue: number | null;
+
+  /** 下次出账日（无后续出账日时为 null） */
+  nextBillingDate: Date | null;
+
+  /** 是否即将出账：下次出账日距今 ≤ 3 天 */
+  upcoming: boolean;
+
+  /** 下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true；非预告房间为 false） */
+  readingsReady: boolean;
 }

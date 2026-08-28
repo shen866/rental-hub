@@ -27,8 +27,13 @@ import {
   useBillsControllerWriteOff,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
+  useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
-import type { Bill, RecordPaymentDtoMethod } from '@rental-hub/api-client';
+import type {
+  Bill,
+  MeterReading,
+  RecordPaymentDtoMethod,
+} from '@rental-hub/api-client';
 import {
   BILL_CATEGORY,
   BILL_SOURCE,
@@ -199,6 +204,72 @@ export default function BillListPage() {
   const [generateForm] = Form.useForm<GenerateFormValues>();
   const [readingForm] = Form.useForm<ReadingFormValues>();
   const [writeOffForm] = Form.useForm<{ note: string }>();
+
+  // 读数补录：取水电条目最早的 periodStart 作为计费周期起点
+  const readingPeriodStart = useMemo(() => {
+    if (!readingBill) return undefined;
+    const starts = (readingBill.items ?? [])
+      .filter((i) => i.category === BillItemCategory.UTILITY)
+      .map((i) => i.periodStart)
+      .sort();
+    return starts[0];
+  }, [readingBill]);
+  const readingRoomId = readingBill?.lease?.roomId;
+  // 查该房间 ≤ 周期起点的历史读数（后端按 readingDate DESC 返回），用于回填上期读数
+  const { data: readingsData } = useMeterReadingsControllerList(
+    readingRoomId ? { roomId: readingRoomId, endDate: readingPeriodStart } : undefined,
+    { query: { enabled: readingBill !== null && !!readingRoomId } },
+  );
+  // 按表类型各取最新一条（列表已 DESC）作为上期读数，仅填空字段、不覆盖用户手填
+  useEffect(() => {
+    if (!readingBill || !readingsData) return;
+    const readings = (readingsData.data ?? []) as MeterReading[];
+    const latest = (type: 'WATER' | 'POWER') =>
+      readings.find(
+        (r) =>
+          r.meter?.type === type &&
+          (!readingPeriodStart ||
+            !dayjs(r.readingDate).isAfter(dayjs(readingPeriodStart), 'day')),
+      )?.value;
+    const prevWater = latest('WATER');
+    const prevPower = latest('POWER');
+    const patch: Partial<ReadingFormValues> = {};
+    if (
+      prevWater !== undefined &&
+      readingForm.getFieldValue('previousWater') === undefined
+    ) {
+      patch.previousWater = prevWater;
+    }
+    if (
+      prevPower !== undefined &&
+      readingForm.getFieldValue('previousPower') === undefined
+    ) {
+      patch.previousPower = prevPower;
+    }
+    if (Object.keys(patch).length) readingForm.setFieldsValue(patch);
+  }, [readingBill, readingsData, readingPeriodStart, readingForm]);
+
+  // 实时金额：读数 × 租约单价，缺读数不显示，本期 < 上期红字提示
+  const prevWaterVal = Form.useWatch('previousWater', readingForm);
+  const curWaterVal = Form.useWatch('currentWater', readingForm);
+  const prevPowerVal = Form.useWatch('previousPower', readingForm);
+  const curPowerVal = Form.useWatch('currentPower', readingForm);
+  const waterUsage =
+    typeof prevWaterVal === 'number' && typeof curWaterVal === 'number'
+      ? curWaterVal - prevWaterVal
+      : null;
+  const powerUsage =
+    typeof prevPowerVal === 'number' && typeof curPowerVal === 'number'
+      ? curPowerVal - prevPowerVal
+      : null;
+  const waterAmount =
+    waterUsage !== null && readingBill?.lease?.waterUnitPrice != null
+      ? waterUsage * readingBill.lease.waterUnitPrice
+      : null;
+  const powerAmount =
+    powerUsage !== null && readingBill?.lease?.powerUnitPrice != null
+      ? powerUsage * readingBill.lease.powerUnitPrice
+      : null;
 
   const generateMutation = useBillsControllerGenerate({
     mutation: {
@@ -685,7 +756,15 @@ export default function BillListPage() {
                 </td>
                 <td style={{ textAlign: 'right' }}>
                   <div style={{ display: 'inline-flex', gap: 6 }}>
-                    {isUnsettled(record) && (
+                    {record.status === BillStatus.PENDING ? (
+                      <button
+                        type="button"
+                        className="ux-btn sm primary"
+                        onClick={() => setReadingBill(record)}
+                      >
+                        补读数
+                      </button>
+                    ) : record.status === BillStatus.UNPAID ? (
                       <button
                         type="button"
                         className="ux-btn sm primary"
@@ -693,7 +772,7 @@ export default function BillListPage() {
                       >
                         收款
                       </button>
-                    )}
+                    ) : null}
                     <button
                       type="button"
                       className="ux-btn sm"
@@ -1138,6 +1217,31 @@ export default function BillListPage() {
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
         </Form>
+        {/* 实时计算金额：读数 × 租约单价；本期 < 上期红字提示 */}
+        {(waterAmount !== null || powerAmount !== null) && (
+          <div className="ux-note" style={{ marginTop: 12 }}>
+            {waterAmount !== null && (
+              <div
+                style={{
+                  color: waterUsage! < 0 ? 'var(--danger)' : undefined,
+                }}
+              >
+                水费：{formatAmount(waterUsage! < 0 ? 0 : waterAmount)}
+                {waterUsage! < 0 && '（本期读数小于上期）'}
+              </div>
+            )}
+            {powerAmount !== null && (
+              <div
+                style={{
+                  color: powerUsage! < 0 ? 'var(--danger)' : undefined,
+                }}
+              >
+                电费：{formatAmount(powerUsage! < 0 ? 0 : powerAmount)}
+                {powerUsage! < 0 && '（本期读数小于上期）'}
+              </div>
+            )}
+          </div>
+        )}
       </Modal>
 
       {/* 核销 */}

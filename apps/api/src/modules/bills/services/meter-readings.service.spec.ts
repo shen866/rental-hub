@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
@@ -10,6 +12,8 @@ import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
+
+dayjs.extend(utc);
 
 type RepoMock = {
   find: jest.Mock;
@@ -34,7 +38,11 @@ describe('MeterReadingsService', () => {
   let meterReadingsRepo: RepoMock;
   let roomsRepo: RepoMock;
   let billsRepo: RepoMock;
-  let billingEngine: { retryBillBilling: jest.Mock };
+  let billingEngine: {
+    retryBillBilling: jest.Mock;
+    getNextBillingDate: jest.Mock;
+    hasCompleteReadingsForBillingDate: jest.Mock;
+  };
   let leaseQueryService: { findByRoomOnDate: jest.Mock; findActive: jest.Mock };
   let metersService: { findOrCreateRoomMeter: jest.Mock };
 
@@ -56,7 +64,11 @@ describe('MeterReadingsService', () => {
     meterReadingsRepo = createRepoMock();
     roomsRepo = createRepoMock();
     billsRepo = createRepoMock();
-    billingEngine = { retryBillBilling: jest.fn() };
+    billingEngine = {
+      retryBillBilling: jest.fn(),
+      getNextBillingDate: jest.fn().mockReturnValue(null),
+      hasCompleteReadingsForBillingDate: jest.fn().mockResolvedValue(false),
+    };
     leaseQueryService = { findByRoomOnDate: jest.fn(), findActive: jest.fn() };
     metersService = {
       findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
@@ -254,6 +266,60 @@ describe('MeterReadingsService', () => {
       leaseQueryService.findActive.mockResolvedValue([]);
       await expect(service.listRooms()).resolves.toEqual([]);
       expect(meterReadingsRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('预告窗口内的房间标记 upcoming 并查询读数齐全性，其余房间不查询', async () => {
+      leaseQueryService.findActive.mockResolvedValue([
+        {
+          id: 'l1',
+          roomId: 'r1',
+          tenantId: 't1',
+          status: LeaseStatus.ACTIVE,
+          room: {
+            id: 'r1',
+            roomNo: '101',
+            apartmentId: 'a1',
+            apartment: { name: '公寓A' },
+          },
+        },
+        {
+          id: 'l2',
+          roomId: 'r2',
+          tenantId: 't2',
+          status: LeaseStatus.ACTIVE,
+          room: {
+            id: 'r2',
+            roomNo: '102',
+            apartmentId: 'a1',
+            apartment: { name: '公寓A' },
+          },
+        },
+      ]);
+      meterReadingsRepo.find.mockResolvedValue([]);
+      const soon = dayjs.utc().add(2, 'day').startOf('day').toDate();
+      billingEngine.getNextBillingDate.mockImplementation((lease: {
+        id: string;
+      }) => (lease.id === 'l1' ? soon : null));
+      billingEngine.hasCompleteReadingsForBillingDate.mockResolvedValue(true);
+
+      const result = await service.listRooms();
+      expect(result[0]).toEqual(
+        expect.objectContaining({
+          nextBillingDate: soon,
+          upcoming: true,
+          readingsReady: true,
+        }),
+      );
+      expect(
+        billingEngine.hasCompleteReadingsForBillingDate,
+      ).toHaveBeenCalledTimes(1);
+      expect(result[1]).toEqual(
+        expect.objectContaining({
+          nextBillingDate: null,
+          upcoming: false,
+          readingsReady: false,
+        }),
+      );
     });
   });
 });

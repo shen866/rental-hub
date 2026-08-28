@@ -223,7 +223,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     const { leaseId } = await setupLease('304', 0);
     const scheduler = app.get(BillingScheduleService);
 
-    await scheduler.generateMonthly();
+    await scheduler.generateDaily();
     const billsAfterFirst = (
       await (
         await http()
@@ -233,7 +233,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       ).body.data.filter((b: any) => b.leaseId === leaseId)
     ).length;
 
-    await scheduler.generateMonthly();
+    await scheduler.generateDaily();
     const billsAfterSecond = (
       await (
         await http()

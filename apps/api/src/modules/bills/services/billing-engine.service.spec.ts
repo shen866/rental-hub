@@ -206,6 +206,59 @@ describe('BillingEngineService', () => {
     });
   });
 
+  describe('getNextBillingDate', () => {
+    it('返回第一个 ≥ today 的出账日（月付）', () => {
+      const next = service.getNextBillingDate(
+        buildLease({ startDate: utc('2025-01-01') }),
+        utc('2025-03-15'),
+      );
+      expect(next).toEqual(utc('2025-04-01'));
+    });
+
+    it('today 恰为出账日时返回当天', () => {
+      const next = service.getNextBillingDate(
+        buildLease({ startDate: utc('2025-01-01') }),
+        utc('2025-04-01'),
+      );
+      expect(next).toEqual(utc('2025-04-01'));
+    });
+
+    it('按付款周期推算（季付）', () => {
+      const next = service.getNextBillingDate(
+        buildLease({
+          startDate: utc('2025-01-10'),
+          rentCycle: RentCycle.QUARTERLY,
+          endDate: utc('2026-01-09'),
+        }),
+        utc('2025-02-01'),
+      );
+      expect(next).toEqual(utc('2025-04-10'));
+    });
+
+    it('租约剩余期内无后续出账日时返回 null', () => {
+      const next = service.getNextBillingDate(
+        buildLease({
+          startDate: utc('2025-01-01'),
+          endDate: utc('2025-03-20'),
+        }),
+        utc('2025-03-15'),
+      );
+      expect(next).toBeNull();
+    });
+
+    it('EXPIRED 占用中的租约不钳结束日，继续推算下次出账日', () => {
+      const next = service.getNextBillingDate(
+        buildLease({
+          startDate: utc('2025-01-01'),
+          endDate: utc('2025-03-20'),
+          status: LeaseStatus.EXPIRED,
+        }),
+        utc('2025-04-15'),
+      );
+      expect(next).toEqual(utc('2025-05-01'));
+    });
+  });
+
   describe('generateBillForBillingDate', () => {
     it('同租约同出账日已存在未作废非押金账单时跳过（幂等）', async () => {
       const existing = {

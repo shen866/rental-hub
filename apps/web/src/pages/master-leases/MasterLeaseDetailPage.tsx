@@ -33,7 +33,6 @@ import {
   useMasterLeasesControllerGetDeposit,
   useMasterLeasesControllerPayDeposit,
   useMasterLeasesControllerRenew,
-  useMasterLeasesControllerSettleDeposit,
   useMasterLeasesControllerTerminate,
   useMasterMeterReadingsControllerRecord,
   useMeterReadingsControllerList,
@@ -135,13 +134,6 @@ interface PayDepositFormValues {
   amount: number;
   method: string;
   paidAt?: Dayjs;
-  note?: string;
-}
-
-interface SettleDepositFormValues {
-  deductAmount?: number;
-  recoverAmount?: number;
-  recoverMethod?: string;
   note?: string;
 }
 
@@ -694,26 +686,13 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       (depositError instanceof ApiError && depositError.status === 404));
 
   const [payOpen, setPayOpen] = useState(false);
-  const [settleOpen, setSettleOpen] = useState(false);
   const [payForm] = Form.useForm<PayDepositFormValues>();
-  const [settleForm] = Form.useForm<SettleDepositFormValues>();
 
   const payMutation = useMasterLeasesControllerPayDeposit({
     mutation: {
       onSuccess: () => {
         message.success('押金支付成功');
         setPayOpen(false);
-        void depositQuery.refetch();
-      },
-      onError: showError,
-    },
-  });
-
-  const settleMutation = useMasterLeasesControllerSettleDeposit({
-    mutation: {
-      onSuccess: () => {
-        message.success('押金清算完成');
-        setSettleOpen(false);
         void depositQuery.refetch();
       },
       onError: showError,
@@ -732,19 +711,6 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
         paidAt: values.paidAt
           ? values.paidAt.format('YYYY-MM-DD HH:mm:ss')
           : undefined,
-        note: values.note,
-      },
-    });
-  };
-
-  const onSettle = async () => {
-    const values = await settleForm.validateFields();
-    settleMutation.mutate({
-      id: masterLeaseId,
-      data: {
-        deductAmount: values.deductAmount,
-        recoverAmount: values.recoverAmount,
-        recoverMethod: values.recoverMethod as never,
         note: values.note,
       },
     });
@@ -823,7 +789,6 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
             支付押金
           </Button>
         )}
-        <Button onClick={() => setSettleOpen(true)}>押金清算</Button>
       </Space>
       <Table
         rowKey="id"
@@ -858,30 +823,6 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
           </Form.Item>
           <Form.Item name="paidAt" label="支付时间">
             <DatePicker showTime style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="押金清算"
-        open={settleOpen}
-        onOk={() => void onSettle()}
-        confirmLoading={settleMutation.isPending}
-        onCancel={() => setSettleOpen(false)}
-        destroyOnHidden
-      >
-        <Form form={settleForm} layout="vertical" preserve={false}>
-          <Form.Item name="deductAmount" label="被房东扣减金额（欠费/损坏）">
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="recoverAmount" label="从房东处回收金额">
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="recoverMethod" label="回收方式">
-            <Select allowClear options={enumOptions(PAYMENT_METHOD)} />
           </Form.Item>
           <Form.Item name="note" label="备注">
             <Input.TextArea rows={2} />
