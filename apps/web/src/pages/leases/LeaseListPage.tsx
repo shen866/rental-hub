@@ -307,7 +307,7 @@ export default function LeaseListPage() {
     { key: 'deposit', title: '押金', width: 110, num: true },
     { key: 'pending', title: '待收', width: 130, num: true },
     { key: 'status', title: '状态', width: 120, align: 'center' },
-    { key: 'actions', title: '操作', width: 200, align: 'right' },
+    { key: 'actions', title: '操作', width: 100, align: 'right' },
   ];
 
   // 押金默认计算与提示
@@ -474,34 +474,11 @@ export default function LeaseListPage() {
                   </div>
                 </td>
                 <td style={{ textAlign: 'right' }}>
-                  <div style={{ display: 'inline-flex', gap: 6 }}>
-                    {record.status === 'ACTIVE' && !isExpired(record) && (
-                      <>
-                        <Link to={`/leases/${record.id}`}>
-                          <button type="button" className="ux-btn sm primary">
-                            收款
-                          </button>
-                        </Link>
-                        <Link to={`/leases/${record.id}`}>
-                          <button type="button" className="ux-btn sm">
-                            {isExpiring(record) ? '续租' : '变更'}
-                          </button>
-                        </Link>
-                        <Link to={`/leases/${record.id}`}>
-                          <button type="button" className="ux-btn sm danger">
-                            退租
-                          </button>
-                        </Link>
-                      </>
-                    )}
-                    {record.status !== 'ACTIVE' && (
-                      <Link to={`/leases/${record.id}`}>
-                        <button type="button" className="ux-btn sm">
-                          详情
-                        </button>
-                      </Link>
-                    )}
-                  </div>
+                  <Link to={`/leases/${record.id}`}>
+                    <button type="button" className="ux-btn sm primary">
+                      查看详情
+                    </button>
+                  </Link>
                 </td>
               </tr>
             );

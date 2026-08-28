@@ -158,6 +158,36 @@ export class BillingEngineService {
     return dates;
   }
 
+  /** 下次出账日：第一个 ≥ today 的出账日（无则 null），供抄表预告复用 */
+  getNextBillingDate(lease: Lease, today: Date = new Date()): Date | null {
+    // 推算上界前移一个付款周期，保证序列中必含下一个 ≥ today 的出账日
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const horizon = startOfDay(today).add(months, 'month').toDate();
+    const dates = this.getBillingDatesThrough(lease, horizon);
+    const next = dates.find(
+      (date) => !startOfDay(date).isBefore(startOfDay(today), 'day'),
+    );
+    return next ?? null;
+  }
+
+  /** 指定出账日的后付周期水电读数是否齐全（齐全则出账当天可直接 UNPAID）；首期无后付周期视为齐全 */
+  async hasCompleteReadingsForBillingDate(
+    lease: Lease,
+    billingDate: Date,
+  ): Promise<boolean> {
+    if (
+      startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day')
+    )
+      return true;
+    const periods = this.calculateBillingPeriods(lease, billingDate);
+    const readings = await this.findUtilityReadingsForPeriod(
+      lease.roomId,
+      periods.postpaid.start,
+      periods.postpaid.end,
+    );
+    return hasCompleteUtilityReadings(readings);
+  }
+
   /** 查找表计在指定日期或之前最近的一条读数 */
   private async findReadingAtOrBefore(
     meterId: string,

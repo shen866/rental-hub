@@ -18,7 +18,7 @@ const PASSWORD = process.env.SEED_PASSWORD ?? 'admin123';
 let token = '';
 
 async function api(path, method = 'GET', body) {
-  const res = await fetch(`${API_BASE}/api${path}`, {
+  const res = await fetch(`${API_BASE}/api/v1/staff${path}`, {
     method,
     headers: {
       'Content-Type': 'application/json',

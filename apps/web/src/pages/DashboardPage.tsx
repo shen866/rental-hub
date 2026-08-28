@@ -20,6 +20,7 @@ import {
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useLeasesControllerList,
+  useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
 import type {
@@ -128,6 +129,25 @@ export default function DashboardPage() {
   // 本月待抄表：以生效租约数作为需抄表房间数近似
   const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
   const meterTodoCount = leasesQuery.data?.data?.length ?? 0;
+
+  // 即将出账摘要：3 天内出账房间的读数齐备情况
+  // 接口需 bill:view 权限，失败（如 403）时静默降级，不渲染该待办
+  const meterRoomsQuery = useMeterReadingsControllerListRooms({
+    query: { retry: false },
+  });
+  const upcomingSummary = useMemo(() => {
+    if (!meterRoomsQuery.isSuccess) return null;
+    const upcoming = (meterRoomsQuery.data?.data ?? []).filter(
+      (room) => room.upcoming,
+    );
+    if (upcoming.length === 0) return null;
+    const ready = upcoming.filter((room) => room.readingsReady).length;
+    return {
+      total: upcoming.length,
+      ready,
+      pending: upcoming.length - ready,
+    };
+  }, [meterRoomsQuery.data, meterRoomsQuery.isSuccess]);
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
   const paymentsQuery = usePaymentsControllerList();
@@ -463,6 +483,15 @@ export default function DashboardPage() {
             goText="去抄表 →"
             onClick={() => void navigate('/meter-readings')}
             hidden={meterTodoCount === 0}
+          />
+          <TodoItem
+            tone="amber"
+            icon={<CalendarOutlined />}
+            title={`3 天内 ${upcomingSummary?.total ?? 0} 间房即将出账，${upcomingSummary?.ready ?? 0} 间已录 / ${upcomingSummary?.pending ?? 0} 间待抄表`}
+            sub="提前录读数，出账当天账单直接带水电金额"
+            goText="去抄表 →"
+            onClick={() => void navigate('/meter-readings')}
+            hidden={upcomingSummary === null}
           />
         </div>
       </PageCard>

@@ -31,6 +31,9 @@ export type RecordMeterReadingInput = {
   note?: string;
 };
 
+/** 抄表预告窗口：出账日前 3 天（设计-出账日对齐与抄表预告 v0.1） */
+const UPCOMING_BILLING_PREVIEW_DAYS = 3;
+
 /** 抄表服务：录入读数、查询、待抄表房间列表（读数统一挂在分表 Meter 上） */
 @Injectable()
 export class MeterReadingsService {
@@ -152,7 +155,7 @@ export class MeterReadingsService {
     };
   }
 
-  /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数） */
+  /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数 + 下次出账日预告） */
   async listRooms() {
     const leases = await this.leaseQueries.findActive({
       room: { apartment: true },
@@ -177,22 +180,43 @@ export class MeterReadingsService {
       latestByRoom.set(roomId, byType);
     }
 
-    return leases.map((lease) => {
-      const roomReadings = latestByRoom.get(lease.roomId);
-      const water = roomReadings?.get(MeterType.WATER);
-      const power = roomReadings?.get(MeterType.POWER);
-      return {
-        leaseId: lease.id,
-        tenantId: lease.tenantId,
-        roomId: lease.roomId,
-        roomNo: lease.room.roomNo,
-        apartmentId: lease.room.apartmentId,
-        apartmentName: lease.room.apartment.name,
-        lastWaterReadingDate: water?.readingDate ?? null,
-        lastWaterValue: water?.value ?? null,
-        lastPowerReadingDate: power?.readingDate ?? null,
-        lastPowerValue: power?.value ?? null,
-      };
-    });
+    const today = dayjs.utc().startOf('day');
+    const previewEnd = today.add(UPCOMING_BILLING_PREVIEW_DAYS, 'day');
+    return Promise.all(
+      leases.map(async (lease) => {
+        const roomReadings = latestByRoom.get(lease.roomId);
+        const water = roomReadings?.get(MeterType.WATER);
+        const power = roomReadings?.get(MeterType.POWER);
+        const nextBillingDate = this.billingEngine.getNextBillingDate(
+          lease,
+          today.toDate(),
+        );
+        const upcoming =
+          !!nextBillingDate &&
+          !dayjs.utc(nextBillingDate).isAfter(previewEnd, 'day');
+        // 仅预告窗口内的房间才查读数齐全性（每期多次读表查询，避免全量开销）
+        const readingsReady = upcoming
+          ? await this.billingEngine.hasCompleteReadingsForBillingDate(
+              lease,
+              nextBillingDate,
+            )
+          : false;
+        return {
+          leaseId: lease.id,
+          tenantId: lease.tenantId,
+          roomId: lease.roomId,
+          roomNo: lease.room.roomNo,
+          apartmentId: lease.room.apartmentId,
+          apartmentName: lease.room.apartment.name,
+          lastWaterReadingDate: water?.readingDate ?? null,
+          lastWaterValue: water?.value ?? null,
+          lastPowerReadingDate: power?.readingDate ?? null,
+          lastPowerValue: power?.value ?? null,
+          nextBillingDate,
+          upcoming,
+          readingsReady,
+        };
+      }),
+    );
   }
 }

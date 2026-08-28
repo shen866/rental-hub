@@ -7,28 +7,24 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
-  Space,
   Table,
   Tabs,
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  useApartmentsControllerList,
+  getMeterReadingsControllerListRoomsQueryKey,
   useMeterReadingsControllerList,
   useMeterReadingsControllerListRooms,
   useMeterReadingsControllerRecord,
-  useRoomsControllerList,
   useTenantsControllerList,
 } from '@rental-hub/api-client';
 import type {
   MeterReading,
   MeterReadingRoomDto,
-  MeterReadingsControllerListParams,
 } from '@rental-hub/api-client';
-import { enumOptions, METER_TYPE } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { PageCard, PageHeader } from '../../components';
@@ -72,14 +68,26 @@ function mergeReadings(readings: MeterReading[]): HistoryRow[] {
 export default function MeterReadingPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const queryClient = useQueryClient();
   const [form] = Form.useForm<RecordFormValues>();
   const [recording, setRecording] = useState<MeterReadingRoomDto | null>(null);
-  const [filters, setFilters] = useState<MeterReadingsControllerListParams>({});
+  const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
+    null,
+  );
 
   const pendingQuery = useMeterReadingsControllerListRooms();
   const pendingRooms: MeterReadingRoomDto[] = pendingQuery.data?.data ?? [];
 
-  const historyQuery = useMeterReadingsControllerList(filters);
+  /** 待抄表：已到出账日或未来 3 天内出账且读数未齐全的房间（录完读数自动消失） */
+  const upcomingRooms = useMemo(
+    () => pendingRooms.filter((room) => room.upcoming && !room.readingsReady),
+    [pendingRooms],
+  );
+
+  const historyQuery = useMeterReadingsControllerList(
+    historyRoom ? { roomId: historyRoom.roomId } : undefined,
+    { query: { enabled: !!historyRoom } },
+  );
   const historyRows = useMemo(
     () => mergeReadings(historyQuery.data?.data ?? []),
     [historyQuery.data],
@@ -94,22 +102,14 @@ export default function MeterReadingPage() {
     return map;
   }, [tenantsQuery.data]);
 
-  const roomsQuery = useRoomsControllerList();
-  const apartmentsQuery = useApartmentsControllerList();
-  const roomLabels = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const room of roomsQuery.data?.data ?? []) {
-      map.set(room.id, `${room.apartment?.name ?? ''}-${room.roomNo}`);
-    }
-    return map;
-  }, [roomsQuery.data]);
-
   const recordMutation = useMeterReadingsControllerRecord({
     mutation: {
       onSuccess: () => {
         message.success('抄表读数已录入');
         setRecording(null);
-        void pendingQuery.refetch();
+        void queryClient.invalidateQueries({
+          queryKey: getMeterReadingsControllerListRoomsQueryKey(),
+        });
         void historyQuery.refetch();
       },
       onError: showError,
@@ -130,7 +130,59 @@ export default function MeterReadingPage() {
     });
   };
 
+  /** 距出账天数文案：0 天显示「今天出账」 */
+  const upcomingDaysText = (date: string | null): string => {
+    const days = dayjs(date)
+      .startOf('day')
+      .diff(dayjs().startOf('day'), 'day');
+    return days <= 0 ? '今天出账' : `${days} 天后`;
+  };
+
   const pendingColumns: ColumnsType<MeterReadingRoomDto> = [
+    {
+      title: '公寓-房间',
+      key: 'room',
+      render: (_, row) => `${row.apartmentName}-${row.roomNo}`,
+    },
+    {
+      title: '租客',
+      dataIndex: 'tenantId',
+      render: (tenantId: string) => tenantNames.get(tenantId) ?? '-',
+    },
+    {
+      title: '预计出账日',
+      dataIndex: 'nextBillingDate',
+      render: formatDate,
+    },
+    {
+      title: '距今',
+      key: 'days',
+      render: (_, row) => upcomingDaysText(row.nextBillingDate),
+    },
+    {
+      title: '上期水表读数',
+      dataIndex: 'lastWaterValue',
+      align: 'right',
+      render: (v: number | null) => v ?? '-',
+    },
+    {
+      title: '上期电表读数',
+      dataIndex: 'lastPowerValue',
+      align: 'right',
+      render: (v: number | null) => v ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_, row) => (
+        <Button type="link" size="small" onClick={() => setRecording(row)}>
+          录入读数
+        </Button>
+      ),
+    },
+  ];
+
+  const allRoomsColumns: ColumnsType<MeterReadingRoomDto> = [
     {
       title: '公寓-房间',
       key: 'room',
@@ -148,7 +200,7 @@ export default function MeterReadingPage() {
         const dates = [row.lastWaterReadingDate, row.lastPowerReadingDate]
           .filter((d): d is string => !!d)
           .sort();
-        return formatDate(dates[dates.length - 1]);
+        return dates.length ? formatDate(dates[dates.length - 1]) : '-';
       },
     },
     {
@@ -167,20 +219,14 @@ export default function MeterReadingPage() {
       title: '操作',
       key: 'action',
       render: (_, row) => (
-        <Button type="link" size="small" onClick={() => setRecording(row)}>
-          录入读数
+        <Button type="link" size="small" onClick={() => setHistoryRoom(row)}>
+          查看历史
         </Button>
       ),
     },
   ];
 
-  const historyColumns: ColumnsType<HistoryRow> = [
-    {
-      title: '房间',
-      dataIndex: 'roomId',
-      render: (roomId: string | null) =>
-        (roomId && roomLabels.get(roomId)) ?? '-',
-    },
+  const historyModalColumns: ColumnsType<HistoryRow> = [
     {
       title: '抄表日期',
       dataIndex: 'readingDate',
@@ -210,77 +256,19 @@ export default function MeterReadingPage() {
       rowKey="leaseId"
       loading={pendingQuery.isLoading}
       columns={pendingColumns}
-      dataSource={pendingRooms}
+      dataSource={upcomingRooms}
       pagination={{ pageSize: 20 }}
     />
   );
 
-  const historyTab = (
-    <>
-      <Space wrap style={{ marginBottom: 16 }}>
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="房间"
-          style={{ width: 220 }}
-          options={(roomsQuery.data?.data ?? []).map((room) => ({
-            label: `${room.apartment?.name ?? ''}-${room.roomNo}`,
-            value: room.id,
-          }))}
-          onChange={(roomId: string | undefined) =>
-            setFilters((prev) => ({ ...prev, roomId: roomId ?? undefined }))
-          }
-        />
-        <Select
-          allowClear
-          showSearch
-          optionFilterProp="label"
-          placeholder="公寓"
-          style={{ width: 200 }}
-          options={(apartmentsQuery.data?.data ?? []).map((apt) => ({
-            label: apt.name,
-            value: apt.id,
-          }))}
-          onChange={(apartmentId: string | undefined) =>
-            setFilters((prev) => ({
-              ...prev,
-              apartmentId: apartmentId ?? undefined,
-            }))
-          }
-        />
-        <Select
-          allowClear
-          placeholder="表类型"
-          style={{ width: 140 }}
-          options={enumOptions(METER_TYPE)}
-          onChange={(meterType) =>
-            setFilters((prev) => ({
-              ...prev,
-              meterType:
-                (meterType as MeterReadingsControllerListParams['meterType']) ??
-                undefined,
-            }))
-          }
-        />
-        <DatePicker.RangePicker
-          onChange={(range) =>
-            setFilters((prev) => ({
-              ...prev,
-              startDate: range?.[0]?.format('YYYY-MM-DD'),
-              endDate: range?.[1]?.format('YYYY-MM-DD'),
-            }))
-          }
-        />
-      </Space>
-      <Table<HistoryRow>
-        rowKey="key"
-        loading={historyQuery.isLoading}
-        columns={historyColumns}
-        dataSource={historyRows}
-        pagination={{ pageSize: 20 }}
-      />
-    </>
+  const allRoomsTab = (
+    <Table<MeterReadingRoomDto>
+      rowKey="leaseId"
+      loading={pendingQuery.isLoading}
+      columns={allRoomsColumns}
+      dataSource={pendingRooms}
+      pagination={{ pageSize: 20 }}
+    />
   );
 
   return (
@@ -293,7 +281,7 @@ export default function MeterReadingPage() {
         <Tabs
           items={[
             { key: 'pending', label: '待抄表', children: pendingTab },
-            { key: 'history', label: '历史读数', children: historyTab },
+            { key: 'allRooms', label: '全部房间', children: allRoomsTab },
           ]}
         />
       </PageCard>
@@ -374,6 +362,23 @@ export default function MeterReadingPage() {
             <Input.TextArea rows={2} placeholder="选填" />
           </Form.Item>
         </Form>
+      </Modal>
+      <Modal
+        title={`历史读数${historyRoom ? `（${historyRoom.apartmentName}-${historyRoom.roomNo}）` : ''}`}
+        open={!!historyRoom}
+        onCancel={() => setHistoryRoom(null)}
+        footer={null}
+        destroyOnHidden
+        width={640}
+      >
+        <Table<HistoryRow>
+          rowKey="key"
+          size="small"
+          loading={historyQuery.isLoading}
+          columns={historyModalColumns}
+          dataSource={historyRows}
+          pagination={{ pageSize: 10 }}
+        />
       </Modal>
     </>
   );

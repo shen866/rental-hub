@@ -7,8 +7,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Select,
-  Space,
   Table,
   Tabs,
   Typography,
@@ -62,8 +60,7 @@ export default function MasterMeterReadingPage() {
   const showError = useErrorMessage();
   const [form] = Form.useForm<RecordFormValues>();
   const [recording, setRecording] = useState<MasterLease | null>(null);
-  const [historyLeaseId, setHistoryLeaseId] = useState<string>();
-  const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [historyLease, setHistoryLease] = useState<MasterLease | null>(null);
 
   const masterLeasesQuery = useMasterLeasesControllerList();
   const masterLeases = useMemo(
@@ -72,7 +69,6 @@ export default function MasterMeterReadingPage() {
   );
   const activeMasterLeases = useMemo(
     () =>
-      // 房东直缴无需抄表，不出现在待抄表列表
       masterLeases.filter(
         (ml) =>
           (ml.status === 'ACTIVE' || ml.status === 'EXPIRED') &&
@@ -108,10 +104,11 @@ export default function MasterMeterReadingPage() {
   }, [masterReadings]);
 
   const historyRows = useMemo(() => {
+    if (!historyLease) return [];
     const rows = new Map<string, HistoryRow>();
     for (const reading of masterReadings) {
       const masterLeaseId = reading.masterLeaseId;
-      if (historyLeaseId && masterLeaseId !== historyLeaseId) continue;
+      if (masterLeaseId !== historyLease.id) continue;
       const key = `${masterLeaseId}|${reading.readingDate}`;
       const row =
         rows.get(key) ??
@@ -125,23 +122,8 @@ export default function MasterMeterReadingPage() {
       row.note = row.note ?? reading.note;
       rows.set(key, row);
     }
-    let list = [...rows.values()];
-    if (range?.[0] && range?.[1]) {
-      const [start, end] = range;
-      list = list.filter(
-        (row) =>
-          !start.isAfter(row.readingDate, 'day') &&
-          !end.isBefore(row.readingDate, 'day'),
-      );
-    }
-    return list;
-  }, [masterReadings, historyLeaseId, range]);
-
-  const masterLeaseLabels = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const ml of masterLeases) map.set(ml.id, masterLeaseLabel(ml));
-    return map;
-  }, [masterLeases]);
+    return [...rows.values()];
+  }, [masterReadings, historyLease]);
 
   const recordMutation = useMasterMeterReadingsControllerRecord({
     mutation: {
@@ -218,12 +200,50 @@ export default function MasterMeterReadingPage() {
     },
   ];
 
-  const historyColumns: ColumnsType<HistoryRow> = [
+  const allLeasesColumns: ColumnsType<MasterLease> = [
     {
       title: '拿房合同',
-      dataIndex: 'masterLeaseId',
-      render: (id: string) => masterLeaseLabels.get(id) ?? '-',
+      key: 'masterLease',
+      render: (_, record) => masterLeaseLabel(record),
     },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      render: (value: string) => (
+        <EnumStatusTag map={LEASE_STATUS} value={value} />
+      ),
+    },
+    {
+      title: '最近抄表日',
+      key: 'lastDate',
+      render: (_, record) =>
+        formatDate(lastReadingsMap.get(record.id)?.lastDate),
+    },
+    {
+      title: '最近水表读数',
+      key: 'lastWater',
+      align: 'right',
+      render: (_, record) => lastReadingsMap.get(record.id)?.waterValue ?? '-',
+    },
+    {
+      title: '最近电表读数',
+      key: 'lastPower',
+      align: 'right',
+      render: (_, record) => lastReadingsMap.get(record.id)?.powerValue ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      render: (_, record) => (
+        <Button type="link" size="small" onClick={() => setHistoryLease(record)}>
+          查看历史
+        </Button>
+      ),
+    },
+  ];
+
+  const historyModalColumns: ColumnsType<HistoryRow> = [
     {
       title: '抄表日期',
       dataIndex: 'readingDate',
@@ -275,37 +295,16 @@ export default function MasterMeterReadingPage() {
               ),
             },
             {
-              key: 'history',
-              label: '历史读数',
+              key: 'allLeases',
+              label: '全部合同',
               children: (
-                <>
-                  <Space wrap style={{ marginBottom: 16 }}>
-                    <Select
-                      allowClear
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="拿房合同"
-                      style={{ width: 260 }}
-                      options={masterLeases.map((ml) => ({
-                        label: masterLeaseLabel(ml),
-                        value: ml.id,
-                      }))}
-                      value={historyLeaseId}
-                      onChange={(value) => setHistoryLeaseId(value)}
-                    />
-                    <DatePicker.RangePicker
-                      value={range}
-                      onChange={(value) => setRange(value)}
-                    />
-                  </Space>
-                  <Table<HistoryRow>
-                    rowKey="key"
-                    loading={readingsQuery.isLoading}
-                    columns={historyColumns}
-                    dataSource={historyRows}
-                    pagination={{ pageSize: 20 }}
-                  />
-                </>
+                <Table<MasterLease>
+                  rowKey="id"
+                  loading={masterLeasesQuery.isLoading}
+                  columns={allLeasesColumns}
+                  dataSource={activeMasterLeases}
+                  pagination={{ pageSize: 20 }}
+                />
               ),
             },
           ]}
@@ -390,6 +389,23 @@ export default function MasterMeterReadingPage() {
             <Input.TextArea rows={2} placeholder="选填" />
           </Form.Item>
         </Form>
+      </Modal>
+      <Modal
+        title={`历史读数${historyLease ? `（${masterLeaseLabel(historyLease)}）` : ''}`}
+        open={!!historyLease}
+        onCancel={() => setHistoryLease(null)}
+        footer={null}
+        destroyOnHidden
+        width={640}
+      >
+        <Table<HistoryRow>
+          rowKey="key"
+          size="small"
+          loading={readingsQuery.isLoading}
+          columns={historyModalColumns}
+          dataSource={historyRows}
+          pagination={{ pageSize: 10 }}
+        />
       </Modal>
     </>
   );

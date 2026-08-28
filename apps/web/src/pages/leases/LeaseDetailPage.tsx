@@ -27,7 +27,6 @@ import {
   useLeasesControllerActivate,
   useLeasesControllerGetById,
   useLeasesControllerRenew,
-  useLeasesControllerSettleDeposit,
   useLeasesControllerTerminate,
   useLeasesControllerUpdate,
   type Bill,
@@ -35,7 +34,6 @@ import {
   type LeaseFee,
   type RecordPaymentDto,
   type RenewLeaseDto,
-  type SettleDepositDto,
   type TerminateLeaseDto,
   type TerminateLeaseResultDto,
   type UpdateLeaseDto,
@@ -58,7 +56,7 @@ import {
 } from '../../constants/enums';
 
 type ActionModal =
-  'update' | 'renew' | 'terminate' | 'settle' | 'payment' | null;
+  'update' | 'renew' | 'terminate' | 'payment' | null;
 
 interface UpdateForm {
   rentAmount: number;
@@ -87,11 +85,6 @@ interface TerminateForm {
   unfinishedBillHandling?: string;
 }
 
-interface SettleForm {
-  refundMethod?: string;
-  note?: string;
-}
-
 interface PaymentForm {
   amount: number;
   waiverAmount?: number;
@@ -110,7 +103,6 @@ export default function LeaseDetailPage() {
   const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
   const [terminateForm] = Form.useForm<TerminateForm>();
-  const [settleForm] = Form.useForm<SettleForm>();
   const [paymentForm] = Form.useForm<PaymentForm>();
   // 退租日期实时监听：早于租约结束日时提示「提前退租，默认押金不退」（仅提示，F-20）
   const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
@@ -166,9 +158,6 @@ export default function LeaseDetailPage() {
       onError: showError,
     },
   });
-  const settleMutation = useLeasesControllerSettleDeposit({
-    mutation: { onSuccess: onSuccess('押金清算完成'), onError: showError },
-  });
   const paymentMutation = useLeasePaymentsControllerRecordLeasePayment({
     mutation: { onSuccess: onSuccess('收款成功'), onError: showError },
   });
@@ -187,7 +176,7 @@ export default function LeaseDetailPage() {
   const canActivate = status === 'DRAFT';
   const canUpdate = status === 'ACTIVE';
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
-  const canPayOrSettle =
+  const canPay =
     status === 'ACTIVE' || status === 'EXPIRED' || status === 'TERMINATED';
 
   const depositAvailable = lease.deposits.reduce(
@@ -298,19 +287,6 @@ export default function LeaseDetailPage() {
     terminateMutation.mutate({ id, data: dto });
   };
 
-  const onSettle = (values: SettleForm) => {
-    const dto: SettleDepositDto = {
-      ...(values.refundMethod
-        ? {
-            refundMethod:
-              values.refundMethod as SettleDepositDto['refundMethod'],
-          }
-        : {}),
-      ...(values.note ? { note: values.note } : {}),
-    };
-    settleMutation.mutate({ id, data: dto });
-  };
-
   const onPayment = (values: PaymentForm) => {
     const dto: RecordPaymentDto = {
       amount: values.amount,
@@ -411,10 +387,7 @@ export default function LeaseDetailPage() {
                 退租
               </Button>
             )}
-            {canPayOrSettle && (
-              <Button onClick={() => setActiveModal('settle')}>押金清算</Button>
-            )}
-            {canPayOrSettle && (
+            {canPay && (
               <Button type="primary" onClick={() => setActiveModal('payment')}>
                 租约收款
               </Button>
@@ -759,36 +732,6 @@ export default function LeaseDetailPage() {
               <Radio.Button value="UNIFIED">统一结算（自动核销）</Radio.Button>
               <Radio.Button value="INDIVIDUAL">逐个结算（先收款）</Radio.Button>
             </Radio.Group>
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="押金清算"
-        open={activeModal === 'settle'}
-        onCancel={() => setActiveModal(null)}
-        onOk={() => settleForm.submit()}
-        confirmLoading={settleMutation.isPending}
-        destroyOnHidden
-      >
-        <Typography.Paragraph type="secondary">
-          押金清算将按未结账单余额自动抵扣，余款按所选方式退回租客。
-        </Typography.Paragraph>
-        <Form<SettleForm>
-          form={settleForm}
-          layout="vertical"
-          preserve={false}
-          onFinish={onSettle}
-        >
-          <Form.Item name="refundMethod" label="余款退回方式">
-            <Select
-              allowClear
-              options={enumOptions(PAYMENT_METHOD)}
-              placeholder="缺省银行转账"
-            />
-          </Form.Item>
-          <Form.Item name="note" label="清算备注">
-            <Input.TextArea rows={2} placeholder="可选" />
           </Form.Item>
         </Form>
       </Modal>
