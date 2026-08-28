@@ -30,11 +30,11 @@ rental-hub/
 pnpm install
 cp .env.example .env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL，并设置 TEST_DATABASE_URL
 pnpm codegen   # 导出 OpenAPI 并生成前端客户端（需要可连接的 PostgreSQL）
-pnpm dev       # 并行启动 api(3006) 与 web(5173)
+pnpm dev       # 并行启动 api(3006) 与 web(5178)，启动前会自动清理本仓库残留的 dev 进程
 ```
 
-- 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api-docs`
-- 前端：`http://localhost:5173`，开发期通过 Vite 代理把 `/api` 转发到 3006
+- 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api/api-docs`
+- 前端：`http://localhost:5178`，开发期通过 Vite 代理把 `/api` 转发到 3006
 
 > **环境变量**：`.env.example` / `.env.local` 统一放在 monorepo 根目录，由 api（NestJS `ConfigModule`）与 web（Vite `envDir`）共享加载。前端可使用以 `VITE_` 开头的变量（如 `VITE_API_TARGET`）；后端则按 `process.env.*` 读取。
 
@@ -45,7 +45,8 @@ pnpm dev       # 并行启动 api(3006) 与 web(5173)
 
 | 命令             | 说明                                             |
 | ---------------- | ------------------------------------------------ |
-| `pnpm dev`       | 并行启动 api 与 web                              |
+| `pnpm dev`       | 并行启动 api 与 web（启动前自动清理残留进程；Ctrl+C / 关终端会杀干净整棵进程树） |
+| `pnpm dev:kill`  | 只清理本仓库残留的 dev 进程，不启动服务          |
 | `pnpm build`     | 构建所有包                                       |
 | `pnpm test`      | 运行所有测试（当前仅 api）                       |
 | `pnpm lint`      | lint 所有包                                      |
@@ -66,7 +67,7 @@ pnpm --filter @rental-hub/api-client codegen
 - 全局前缀 `/api`（仅业务接口）；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
 - 认证：`Authorization: Bearer <jwt>`
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
-- API 文档：Swagger UI `/api-docs`，OpenAPI JSON `/api-docs-json`
+- API 文档：Swagger UI `/api/api-docs`，OpenAPI JSON `/api/api-docs-json`
 
 ## OpenAPI 契约与代码生成
 
