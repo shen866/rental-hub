@@ -553,11 +553,10 @@ body {
   color: var(--success);
 }
 
-/* 逾期行强调：红色左边线 3px + 极浅红底（与原型一致） */
+/* 逾期行强调：极浅红底 */
 .ux-tbody .row-overdue td,
 .ant-table-tbody > tr.row-overdue > td {
   background: #fffafa !important;
-  box-shadow: inset 3px 0 0 var(--danger);
 }
 .ux-tbody .row-overdue:hover td,
 .ant-table-tbody > tr.row-overdue:hover > td {
