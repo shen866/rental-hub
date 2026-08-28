@@ -54,6 +54,7 @@ import {
   UxTable,
 } from '../../components';
 import { formatAmount, formatDate } from '../../lib/format';
+import { depositBillName, renderBillContent } from '../../lib/bill';
 import { useErrorMessage } from '../../lib/http';
 
 /** 列表项：账单 + 后端派生的逾期标记 */
@@ -125,24 +126,6 @@ type LeaseGroup = {
 
 /** 视图模式：按账单（逐张）/ 按房间（聚合一次收齐） */
 type ViewMode = 'bill' | 'room';
-
-/** 账单内容明细：平铺为「租金 ¥1,900 ＋ 管理费 ¥50 ＋ 水电 ¥103」 */
-function renderBillContent(bill: Bill): React.ReactNode {
-  const items = bill.items ?? [];
-  if (!items.length) return enumLabel(BILL_SOURCE, bill.source);
-  // 按 category 聚合
-  const byCat = new Map<string, number>();
-  for (const item of items) {
-    byCat.set(item.category, (byCat.get(item.category) ?? 0) + item.amount);
-  }
-  const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'OTHER'];
-  const parts = [...byCat.entries()]
-    .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
-    .map(
-      ([cat, amt]) => `${enumLabel(BILL_CATEGORY, cat)} ${formatAmount(amt)}`,
-    );
-  return <span>{parts.join(' ＋ ')}</span>;
-}
 
 /** 分段筛选按钮文案（原型风格：全部 / 仅看逾期 / 待收 / 已结清） */
 const SEG_LABELS: Record<Segment, string> = {
@@ -645,7 +628,8 @@ export default function BillListPage() {
                       {group.unsettled
                         .map((b) =>
                           b.source === BillSource.DEPOSIT
-                            ? enumLabel(BILL_SOURCE, b.source)
+                            ? (depositBillName(b) ??
+                              enumLabel(BILL_SOURCE, b.source))
                             : `${dayjs(b.billingDate).format('YYYY-MM')}账期`,
                         )
                         .join('、')}
@@ -966,7 +950,8 @@ export default function BillListPage() {
                     >
                       <span>
                         {b.source === BillSource.DEPOSIT
-                          ? enumLabel(BILL_SOURCE, b.source)
+                          ? (depositBillName(b) ??
+                            enumLabel(BILL_SOURCE, b.source))
                           : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
                         · {renderBillContent(b)}
                         {pending && (
@@ -1115,7 +1100,10 @@ export default function BillListPage() {
               {formatDate(detailBill.dueDate)}
             </Descriptions.Item>
             <Descriptions.Item label="来源">
-              {enumLabel(BILL_SOURCE, detailBill.source)}
+              {detailBill.source === BillSource.DEPOSIT
+                ? (depositBillName(detailBill) ??
+                  enumLabel(BILL_SOURCE, detailBill.source))
+                : enumLabel(BILL_SOURCE, detailBill.source)}
             </Descriptions.Item>
             <Descriptions.Item label="状态">
               <div
