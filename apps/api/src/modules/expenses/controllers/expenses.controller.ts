@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
@@ -27,6 +28,7 @@ import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
 import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
+import { Expense } from '../entities/expense.entity';
 import { ExpenseEngineService } from '../services/expense-engine.service';
 import { ExpensePaymentsService } from '../services/expense-payments.service';
 import { ExpensesService } from '../services/expenses.service';
@@ -44,8 +46,9 @@ export class ExpensesController {
   @Get()
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({ summary: '应付列表（可按状态/拿房合同筛选）' })
+  @ApiOkResponse({ type: PaginatedResponse(Expense) })
   list(@Query() query: ListExpensesQueryDto) {
-    return this.expensesService.list(query);
+    return this.expensesService.list(query, query.page, query.pageSize);
   }
 
   @Post('generate')

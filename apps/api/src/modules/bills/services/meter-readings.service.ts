@@ -2,6 +2,8 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Between, DataSource, In } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { paginate } from '../../../common/utils/paginate';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
@@ -57,32 +59,41 @@ export class MeterReadingsService {
   }
 
   /** 按条件查询抄表记录 */
-  list(filters: MeterReadingFilters) {
-    return this.meterReadings().find({
-      where: {
-        ...(filters.roomId || filters.apartmentId || filters.meterType
-          ? {
-              meter: {
-                ...(filters.roomId ? { roomId: filters.roomId } : {}),
-                ...(filters.apartmentId
-                  ? { room: { apartmentId: filters.apartmentId } }
-                  : {}),
-                ...(filters.meterType ? { type: filters.meterType } : {}),
-              },
-            }
-          : {}),
-        ...(filters.startDate || filters.endDate
-          ? {
-              readingDate: Between(
-                dayjs.utc(filters.startDate ?? '1970-01-01').toDate(),
-                dayjs.utc(filters.endDate ?? '9999-12-31').toDate(),
-              ),
-            }
-          : {}),
+  list(
+    filters: MeterReadingFilters,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<MeterReading>> {
+    return paginate(
+      this.meterReadings(),
+      {
+        where: {
+          ...(filters.roomId || filters.apartmentId || filters.meterType
+            ? {
+                meter: {
+                  ...(filters.roomId ? { roomId: filters.roomId } : {}),
+                  ...(filters.apartmentId
+                    ? { room: { apartmentId: filters.apartmentId } }
+                    : {}),
+                  ...(filters.meterType ? { type: filters.meterType } : {}),
+                },
+              }
+            : {}),
+          ...(filters.startDate || filters.endDate
+            ? {
+                readingDate: Between(
+                  dayjs.utc(filters.startDate ?? '1970-01-01').toDate(),
+                  dayjs.utc(filters.endDate ?? '9999-12-31').toDate(),
+                ),
+              }
+            : {}),
+        },
+        relations: { meter: { room: true }, lease: true },
+        order: { readingDate: 'DESC' },
       },
-      relations: { meter: { room: true }, lease: true },
-      order: { readingDate: 'DESC' },
-    });
+      page,
+      pageSize,
+    );
   }
 
   /** 录入读数（水电两条），并自动重试完成该房间的待抄表账单 */

@@ -16,7 +16,7 @@ export interface UxColumn {
 
 interface UxTableProps<T> {
   columns: UxColumn[];
-  /** 过滤后的全量数据（内部负责分页 slice） */
+  /** 过滤后的全量数据（内部负责分页 slice）；服务端分页时传当前页数据 */
   rows: T[];
   /** 行渲染：返回带 key 的完整 <tr> */
   renderRow: (row: T) => ReactNode;
@@ -27,6 +27,8 @@ interface UxTableProps<T> {
   page?: number;
   pageSize?: number;
   onPageChange?: (page: number) => void;
+  /** 服务端分页时传入服务端总数；不传则使用 rows.length */
+  total?: number;
 }
 
 /** 原型风格表格：ux-table 外壳 + 加载/空态占位 + 内置分页 */
@@ -40,12 +42,16 @@ export default function UxTable<T>({
   page,
   pageSize,
   onPageChange,
+  total,
 }: UxTableProps<T>) {
   const hasPagination =
     page != null && pageSize != null && onPageChange != null;
-  const paged = hasPagination
-    ? rows.slice((page - 1) * pageSize, page * pageSize)
-    : rows;
+  const isServerPagination = total != null;
+  const paged =
+    hasPagination && !isServerPagination
+      ? rows.slice((page - 1) * pageSize, page * pageSize)
+      : rows;
+  const displayTotal = total ?? rows.length;
 
   return (
     <div>
@@ -85,7 +91,7 @@ export default function UxTable<T>({
       </table>
       {hasPagination && (
         <PaginationBar
-          total={rows.length}
+          total={displayTotal}
           page={page}
           pageSize={pageSize}
           onChange={onPageChange}

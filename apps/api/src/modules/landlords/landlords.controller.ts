@@ -17,10 +17,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../roles/permissions.constants';
 import { CreateLandlordDto } from './dto/create-landlord.dto';
+import { ListLandlordsQueryDto } from './dto/list-landlords-query.dto';
 import { UpdateLandlordDto } from './dto/update-landlord.dto';
+import { Landlord } from './entities/landlord.entity';
 import { LandlordsService } from './landlords.service';
 
 @ApiTags('Landlords')
@@ -31,8 +34,13 @@ export class LandlordsController {
   @Get()
   @RequirePermissions(PERMISSIONS.LANDLORD_VIEW)
   @ApiOperation({ summary: '房东列表（keyword 按姓名/手机号模糊搜索）' })
-  list(@Query('keyword') keyword?: string) {
-    return this.landlordsService.list(keyword);
+  @ApiOkResponse({ type: PaginatedResponse(Landlord) })
+  list(@Query() query: ListLandlordsQueryDto) {
+    return this.landlordsService.list(
+      query.keyword,
+      query.page,
+      query.pageSize,
+    );
   }
 
   @Post()

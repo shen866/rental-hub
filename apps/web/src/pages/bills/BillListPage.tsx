@@ -131,10 +131,12 @@ export default function BillListPage() {
   const showError = useErrorMessage();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // 一次性拉全量账单，分段筛选与计数均在客户端完成（保证计数一致）
-  const { data, isLoading, refetch } = useBillsControllerList();
+  // 拉全量账单（pageSize: 1000），分段筛选与计数均在客户端完成
+  const { data, isLoading, refetch } = useBillsControllerList({
+    pageSize: 1000,
+  });
   const bills = useMemo(
-    () => (data?.data ?? []) as unknown as BillWithOverdue[],
+    () => (data?.data?.items ?? []) as unknown as BillWithOverdue[],
     [data],
   );
 
@@ -147,10 +149,10 @@ export default function BillListPage() {
   const pageSize = 20;
 
   // 生成账单弹窗里的租约选项
-  const { data: leasesData } = useLeasesControllerList();
+  const { data: leasesData } = useLeasesControllerList({ pageSize: 1000 });
   const leaseOptions = useMemo(
     () =>
-      (leasesData?.data ?? []).map((lease) => ({
+      (leasesData?.data?.items ?? []).map((lease) => ({
         value: lease.id,
         label: `${lease.room?.roomNo ?? lease.roomId} - ${lease.tenant?.name ?? lease.tenantId}`,
       })),
@@ -192,14 +194,14 @@ export default function BillListPage() {
   // 查该房间 ≤ 周期起点的历史读数（后端按 readingDate DESC 返回），用于回填上期读数
   const { data: readingsData } = useMeterReadingsControllerList(
     readingRoomId
-      ? { roomId: readingRoomId, endDate: readingPeriodStart }
+      ? { roomId: readingRoomId, endDate: readingPeriodStart, pageSize: 1000 }
       : undefined,
     { query: { enabled: readingBill !== null && !!readingRoomId } },
   );
   // 按表类型各取最新一条（列表已 DESC）作为上期读数，仅填空字段、不覆盖用户手填
   useEffect(() => {
     if (!readingBill || !readingsData) return;
-    const readings = readingsData.data ?? [];
+    const readings = readingsData.data?.items ?? [];
     const latest = (type: 'WATER' | 'POWER') =>
       readings.find(
         (r) =>

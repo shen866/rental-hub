@@ -11,6 +11,7 @@ import { LeasesService } from './leases.service';
 
 type RepoMock = {
   find: jest.Mock;
+  findAndCount: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
@@ -20,6 +21,7 @@ type RepoMock = {
 
 const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
+  findAndCount: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
@@ -71,27 +73,31 @@ describe('LeasesService', () => {
 
   describe('list', () => {
     it('返回租约（含 room.apartment、tenant、fees）并附带 hasExpired', async () => {
-      leasesRepo.find.mockResolvedValue([
-        {
-          id: 'l1',
-          status: LeaseStatus.ACTIVE,
-          endDate: new Date('2000-01-01'),
-        },
+      leasesRepo.findAndCount.mockResolvedValue([
+        [
+          {
+            id: 'l1',
+            status: LeaseStatus.ACTIVE,
+            endDate: new Date('2000-01-01'),
+          },
+        ],
+        1,
       ]);
       const result = await service.list();
-      expect(leasesRepo.find).toHaveBeenCalledWith(
+      expect(leasesRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {},
           relations: { room: { apartment: true }, tenant: true, fees: true },
         }),
       );
-      expect(result[0].hasExpired).toBe(true);
+      expect(result.items[0].hasExpired).toBe(true);
+      expect(result.total).toBe(1);
     });
 
     it('支持 status 与 roomId 过滤', async () => {
-      leasesRepo.find.mockResolvedValue([]);
+      leasesRepo.findAndCount.mockResolvedValue([[], 0]);
       await service.list({ status: LeaseStatus.ACTIVE, roomId: 'r1' });
-      expect(leasesRepo.find).toHaveBeenCalledWith(
+      expect(leasesRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
             status: LeaseStatus.ACTIVE,

@@ -93,6 +93,8 @@ export default function MasterLeaseListPage() {
   const [status, setStatus] = useState<string>();
   const [apartmentId, setApartmentId] = useState<string>();
   const [landlordId, setLandlordId] = useState<string>();
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
   const [signOpen, setSignOpen] = useState(false);
   const [newLandlordOpen, setNewLandlordOpen] = useState(false);
   const [newApartmentOpen, setNewApartmentOpen] = useState(false);
@@ -104,10 +106,13 @@ export default function MasterLeaseListPage() {
     ...(status ? { status: status as MasterLeasesControllerListStatus } : {}),
     ...(apartmentId ? { apartmentId } : {}),
     ...(landlordId ? { landlordId } : {}),
+    page,
+    pageSize,
   };
   const { data, isLoading, refetch } = useMasterLeasesControllerList(params);
+  const total = data?.data?.total ?? 0;
   const apartmentsQuery = useApartmentsControllerList();
-  const landlordsQuery = useLandlordsControllerList();
+  const landlordsQuery = useLandlordsControllerList({ pageSize: 1000 });
 
   const signMutation = useMasterLeasesControllerSign({
     mutation: {
@@ -165,7 +170,7 @@ export default function MasterLeaseListPage() {
     label: a.name,
     value: a.id,
   }));
-  const landlordOptions = (landlordsQuery.data?.data ?? []).map((l) => ({
+  const landlordOptions = (landlordsQuery.data?.data?.items ?? []).map((l) => ({
     label: l.name,
     value: l.id,
   }));
@@ -272,7 +277,10 @@ export default function MasterLeaseListPage() {
             style={{ width: 140 }}
             options={enumOptions(LEASE_STATUS)}
             value={status}
-            onChange={setStatus}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
           />
           <Select
             placeholder="公寓"
@@ -282,7 +290,10 @@ export default function MasterLeaseListPage() {
             style={{ width: 200 }}
             options={apartmentOptions}
             value={apartmentId}
-            onChange={setApartmentId}
+            onChange={(value) => {
+              setApartmentId(value);
+              setPage(1);
+            }}
           />
           <Select
             placeholder="房东"
@@ -292,7 +303,10 @@ export default function MasterLeaseListPage() {
             style={{ width: 180 }}
             options={landlordOptions}
             value={landlordId}
-            onChange={setLandlordId}
+            onChange={(value) => {
+              setLandlordId(value);
+              setPage(1);
+            }}
           />
         </Space>
 
@@ -300,8 +314,14 @@ export default function MasterLeaseListPage() {
           rowKey="id"
           loading={isLoading}
           columns={columns}
-          dataSource={data?.data ?? []}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          dataSource={data?.data?.items ?? []}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </PageCard>
 

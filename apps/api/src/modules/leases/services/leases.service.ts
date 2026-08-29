@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
@@ -34,16 +36,24 @@ export class LeasesService {
 
   async list(
     filters?: ListLeasesQueryDto,
-  ): Promise<LeaseWithExpiredFlag<Lease>[]> {
-    const leases = await this.leasesRepository.find({
-      where: {
-        ...(filters?.status ? { status: filters.status } : {}),
-        ...(filters?.roomId ? { roomId: filters.roomId } : {}),
+  ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
+    const result = await paginate(
+      this.leasesRepository,
+      {
+        where: {
+          ...(filters?.status ? { status: filters.status } : {}),
+          ...(filters?.roomId ? { roomId: filters.roomId } : {}),
+        },
+        relations: { room: { apartment: true }, tenant: true, fees: true },
+        order: { createdAt: 'DESC' },
       },
-      relations: { room: { apartment: true }, tenant: true, fees: true },
-      order: { createdAt: 'DESC' },
-    });
-    return this.lifecycle.withLeaseExpiredFlag(leases);
+      filters?.page,
+      filters?.pageSize,
+    );
+    return {
+      items: this.lifecycle.withLeaseExpiredFlag(result.items),
+      total: result.total,
+    };
   }
 
   async getById(id: string): Promise<LeaseWithExpiredFlag<Lease>> {

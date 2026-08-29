@@ -12,10 +12,12 @@ import {
   ApiBearerAuth,
   ApiCreatedResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../roles/permissions.constants';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
@@ -33,8 +35,9 @@ export class CheckoutsController {
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOperation({ summary: '验收单列表（可按状态筛选，双侧共用）' })
+  @ApiOkResponse({ type: PaginatedResponse(Checkout) })
   list(@Query() query: ListCheckoutsQueryDto) {
-    return this.checkoutService.list(query.status);
+    return this.checkoutService.list(query.status, query.page, query.pageSize);
   }
 
   @Get(':id')

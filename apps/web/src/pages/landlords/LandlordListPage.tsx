@@ -38,10 +38,15 @@ export default function LandlordListPage() {
   const showError = useErrorMessage();
 
   const [keyword, setKeyword] = useState('');
-  const { data, isLoading, refetch } = useLandlordsControllerList(
-    keyword ? { keyword } : undefined,
-  );
-  const landlords = data?.data ?? [];
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+  const { data, isLoading, refetch } = useLandlordsControllerList({
+    keyword: keyword || undefined,
+    page,
+    pageSize,
+  });
+  const landlords = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Landlord | null>(null);
@@ -176,7 +181,10 @@ export default function LandlordListPage() {
               placeholder="按姓名/手机号搜索"
               allowClear
               style={{ width: 240 }}
-              onSearch={(value) => setKeyword(value.trim())}
+              onSearch={(value) => {
+                setKeyword(value.trim());
+                setPage(1);
+              }}
             />
             <Button type="primary" onClick={openCreate}>
               ＋ 新建房东
@@ -190,7 +198,13 @@ export default function LandlordListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={landlords}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </PageCard>
 

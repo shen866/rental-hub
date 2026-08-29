@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { paginate } from '../../../common/utils/paginate';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
@@ -24,17 +25,26 @@ export class ExpensesService {
   }
 
   /** 应付列表（可按状态/合同过滤，含条目、付款） */
-  list(filters?: { status?: ExpenseStatus; masterLeaseId?: string }) {
-    return this.expenses().find({
-      where: {
-        ...(filters?.status ? { status: filters.status } : {}),
-        ...(filters?.masterLeaseId
-          ? { masterLeaseId: filters.masterLeaseId }
-          : {}),
+  list(
+    filters?: { status?: ExpenseStatus; masterLeaseId?: string },
+    page?: number,
+    pageSize?: number,
+  ) {
+    return paginate(
+      this.expenses(),
+      {
+        where: {
+          ...(filters?.status ? { status: filters.status } : {}),
+          ...(filters?.masterLeaseId
+            ? { masterLeaseId: filters.masterLeaseId }
+            : {}),
+        },
+        relations: { masterLease: true, items: true, disbursements: true },
+        order: { dueDate: 'ASC' },
       },
-      relations: { masterLease: true, items: true, disbursements: true },
-      order: { dueDate: 'ASC' },
-    });
+      page,
+      pageSize,
+    );
   }
 
   /** 应付详情 */

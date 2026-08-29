@@ -8,6 +8,7 @@ describe('TenantsService', () => {
   let service: TenantsService;
   let tenantsRepository: {
     find: jest.Mock;
+    findAndCount: jest.Mock;
     findOne: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
@@ -18,6 +19,7 @@ describe('TenantsService', () => {
   beforeEach(async () => {
     tenantsRepository = {
       find: jest.fn(),
+      findAndCount: jest.fn(),
       findOne: jest.fn(),
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve({ id: 't1', ...data })),
@@ -35,14 +37,16 @@ describe('TenantsService', () => {
 
   describe('list', () => {
     it('列出租客，支持姓名/手机号关键字过滤', async () => {
-      tenantsRepository.find.mockResolvedValue([{ id: 't1' }]);
-      await service.list();
-      expect(tenantsRepository.find).toHaveBeenCalledWith(
+      tenantsRepository.findAndCount.mockResolvedValue([[{ id: 't1' }], 1]);
+      const result = await service.list();
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(tenantsRepository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({ where: {} }),
       );
 
       await service.list('张');
-      expect(tenantsRepository.find).toHaveBeenLastCalledWith(
+      expect(tenantsRepository.findAndCount).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: expect.arrayContaining([
             expect.objectContaining({ name: expect.anything() }),

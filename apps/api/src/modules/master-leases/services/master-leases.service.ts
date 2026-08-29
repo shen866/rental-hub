@@ -7,6 +7,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { paginate } from '../../../common/utils/paginate';
 import { ApartmentsService } from '../../apartments/apartments.service';
 import { LandlordsService } from '../../landlords/landlords.service';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
@@ -45,20 +47,29 @@ export class MasterLeasesService {
   ) {}
 
   /** 按组织列出拿房合同（含公寓、房东） */
-  list(filters?: {
-    status?: MasterLeaseStatus;
-    apartmentId?: string;
-    landlordId?: string;
-  }): Promise<MasterLease[]> {
-    return this.masterLeasesRepository.find({
-      where: {
-        ...(filters?.status ? { status: filters.status } : {}),
-        ...(filters?.apartmentId ? { apartmentId: filters.apartmentId } : {}),
-        ...(filters?.landlordId ? { landlordId: filters.landlordId } : {}),
+  list(
+    filters?: {
+      status?: MasterLeaseStatus;
+      apartmentId?: string;
+      landlordId?: string;
+    },
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<MasterLease>> {
+    return paginate(
+      this.masterLeasesRepository,
+      {
+        where: {
+          ...(filters?.status ? { status: filters.status } : {}),
+          ...(filters?.apartmentId ? { apartmentId: filters.apartmentId } : {}),
+          ...(filters?.landlordId ? { landlordId: filters.landlordId } : {}),
+        },
+        relations: { apartment: true, landlord: true },
+        order: { createdAt: 'DESC' },
       },
-      relations: { apartment: true, landlord: true },
-      order: { createdAt: 'DESC' },
-    });
+      page,
+      pageSize,
+    );
   }
 
   /** 拿房合同详情（含公寓、房东） */

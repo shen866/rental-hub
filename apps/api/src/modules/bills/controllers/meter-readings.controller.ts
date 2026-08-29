@@ -8,11 +8,13 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../roles/permissions.constants';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
 import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.dto';
 import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
+import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（查看需 bill:view，录入需 bill:manage） */
@@ -24,8 +26,9 @@ export class MeterReadingsController {
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '抄表记录列表' })
+  @ApiOkResponse({ type: PaginatedResponse(MeterReading) })
   list(@Query() query: ListMeterReadingsQueryDto) {
-    return this.meterReadingsService.list(query);
+    return this.meterReadingsService.list(query, query.page, query.pageSize);
   }
 
   @Get('rooms')

@@ -100,8 +100,8 @@ export default function LeaseDetailPage() {
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
 
-  const billsQuery = useBillsControllerList();
-  const bills = ((billsQuery.data?.data ?? []) as unknown as Bill[]).filter(
+  const billsQuery = useBillsControllerList({ pageSize: 1000 });
+  const bills = (billsQuery.data?.data?.items ?? []).filter(
     (b) => b.leaseId === id,
   );
 

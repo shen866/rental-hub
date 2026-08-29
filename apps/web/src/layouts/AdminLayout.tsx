@@ -154,7 +154,7 @@ export default function AdminLayout() {
   );
   const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
   const pendingCheckoutCount =
-    (pendingCheckoutQuery.data?.data?.length ?? 0) || 0;
+    (pendingCheckoutQuery.data?.data?.total ?? 0) || 0;
 
   const navGroups: NavGroup[] = useMemo(
     () => [

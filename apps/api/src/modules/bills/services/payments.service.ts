@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { paginate } from '../../../common/utils/paginate';
 import {
   addMoney,
   roundMoney,
@@ -71,23 +73,30 @@ export class PaymentsService {
   }
 
   /** 收款记录列表（按收款时间倒序，含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
-  async list(method?: PaymentMethod): Promise<Payment[]> {
-    const payments = await this.payments().find({
-      where: {
-        ...(method ? { method } : {}),
+  async list(
+    method?: PaymentMethod,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<Payment>> {
+    const result = await paginate(
+      this.payments(),
+      {
+        where: { ...(method ? { method } : {}) },
+        relations: {
+          bill: { lease: { room: true, tenant: true } },
+          recordedBy: true,
+        },
+        order: { paidAt: 'DESC' },
       },
-      relations: {
-        bill: { lease: { room: true, tenant: true } },
-        recordedBy: true,
-      },
-      order: { paidAt: 'DESC' },
-    });
-    for (const payment of payments) {
+      page,
+      pageSize,
+    );
+    for (const payment of result.items) {
       if (payment.recordedBy) {
         delete (payment.recordedBy as Partial<User>).passwordHash;
       }
     }
-    return payments;
+    return result;
   }
 
   /** 回写账单总额/已收/状态，并联动关联押金的已付金额与状态 */

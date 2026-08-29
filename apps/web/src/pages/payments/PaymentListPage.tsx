@@ -19,12 +19,16 @@ import {
 export default function PaymentListPage() {
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
 
-  const { data, isLoading } = usePaymentsControllerList(
-    method ? { method } : undefined,
-  );
+  const { data, isLoading } = usePaymentsControllerList({
+    method,
+    page,
+    pageSize,
+  });
   const payments = useMemo(() => {
-    const list = data?.data ?? [];
+    const list = data?.data?.items ?? [];
     if (!range?.[0] || !range?.[1]) return list;
     const [start, end] = range;
     return list.filter((payment) => {
@@ -32,6 +36,7 @@ export default function PaymentListPage() {
       return !start.isAfter(paidAt, 'day') && !end.isBefore(paidAt, 'day');
     });
   }, [data, range]);
+  const total = data?.data?.total ?? 0;
 
   const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
   const totalDiscount = payments.reduce((sum, p) => sum + p.discountAmount, 0);
@@ -108,7 +113,10 @@ export default function PaymentListPage() {
               style={{ width: 160 }}
               options={enumOptions(PAYMENT_METHOD)}
               value={method}
-              onChange={(value) => setMethod(value)}
+              onChange={(value) => {
+                setMethod(value);
+                setPage(1);
+              }}
             />
             <DatePicker.RangePicker
               value={range}
@@ -124,7 +132,13 @@ export default function PaymentListPage() {
           loading={isLoading}
           dataSource={payments}
           columns={columns}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
           summary={() => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={3}>

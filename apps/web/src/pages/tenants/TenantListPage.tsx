@@ -36,10 +36,15 @@ export default function TenantListPage() {
   const showError = useErrorMessage();
 
   const [keyword, setKeyword] = useState('');
-  const { data, isLoading, refetch } = useTenantsControllerList(
-    keyword ? { keyword } : undefined,
-  );
-  const tenants = data?.data ?? [];
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
+  const { data, isLoading, refetch } = useTenantsControllerList({
+    keyword: keyword || undefined,
+    page,
+    pageSize,
+  });
+  const tenants = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Tenant | null>(null);
@@ -160,7 +165,10 @@ export default function TenantListPage() {
               placeholder="按姓名/手机号搜索"
               allowClear
               style={{ width: 240 }}
-              onSearch={(value) => setKeyword(value.trim())}
+              onSearch={(value) => {
+                setKeyword(value.trim());
+                setPage(1);
+              }}
             />
             <Button type="primary" onClick={openCreate}>
               ＋ 新建租客
@@ -174,7 +182,13 @@ export default function TenantListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={tenants}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </PageCard>
 
