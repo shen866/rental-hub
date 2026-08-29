@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Role } from '../roles/entities/role.entity';
 import { RolesService } from '../roles/roles.service';
 import { User } from './entities/user.entity';
@@ -11,15 +11,7 @@ describe('UsersService', () => {
   let service: UsersService;
   let repository: jest.Mocked<Repository<User>>;
   let rolesService: {
-    findByCode: jest.Mock;
     findById: jest.Mock;
-  };
-  let dataSource: {
-    transaction: jest.Mock;
-  };
-  let transactionManager: {
-    count: jest.Mock;
-    update: jest.Mock;
   };
 
   const ownerRole: Role = {
@@ -47,19 +39,7 @@ describe('UsersService', () => {
     } as unknown as jest.Mocked<Repository<User>>;
 
     rolesService = {
-      findByCode: jest.fn(),
       findById: jest.fn(),
-    };
-
-    transactionManager = {
-      count: jest.fn(),
-      update: jest.fn(),
-    };
-    dataSource = {
-      transaction: jest.fn(
-        (cb: (manager: typeof transactionManager) => Promise<unknown>) =>
-          cb(transactionManager),
-      ),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -68,7 +48,6 @@ describe('UsersService', () => {
         { provide: getRepositoryToken(User), useValue: repository },
         { provide: RolesService, useValue: rolesService },
         { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(4) } },
-        { provide: DataSource, useValue: dataSource },
       ],
     }).compile();
 
@@ -128,52 +107,6 @@ describe('UsersService', () => {
         passwordHash: 'new-hash',
         passwordChangedAt: expect.any(Date),
       });
-    });
-  });
-
-  describe('promoteIfFirstUser', () => {
-    it('场景一：系统中尚无 owner 用户时，将当前用户提升为 owner', async () => {
-      rolesService.findByCode.mockResolvedValue(ownerRole);
-      transactionManager.count.mockResolvedValue(0);
-      transactionManager.update.mockResolvedValue(undefined);
-
-      await service.promoteIfFirstUser('u1');
-
-      expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-      expect(transactionManager.count).toHaveBeenCalledWith(User, {
-        where: { roleId: ownerRole.id },
-      });
-      expect(transactionManager.update).toHaveBeenCalledWith(
-        User,
-        'u1',
-        { roleId: ownerRole.id },
-      );
-    });
-
-    it('场景二：系统中已存在 owner 用户时，不进行提升', async () => {
-      rolesService.findByCode.mockResolvedValue(ownerRole);
-      transactionManager.count.mockResolvedValue(1);
-
-      await service.promoteIfFirstUser('u2');
-
-      expect(transactionManager.update).not.toHaveBeenCalled();
-    });
-
-    it('场景三：权限切换——已存在 owner 时第二个用户保持普通成员', async () => {
-      rolesService.findByCode.mockResolvedValue(ownerRole);
-      transactionManager.count.mockResolvedValue(1);
-
-      await service.promoteIfFirstUser('u2');
-
-      // 验证：count 判定为 1 后直接返回，不调用 update
-      expect(transactionManager.update).not.toHaveBeenCalled();
-    });
-
-    it('未找到 owner 预置角色时跳过提升且不报错', async () => {
-      rolesService.findByCode.mockResolvedValue(null);
-
-      await expect(service.promoteIfFirstUser('u1')).resolves.toBeUndefined();
-      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
   });
 });

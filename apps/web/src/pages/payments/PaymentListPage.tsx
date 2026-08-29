@@ -34,7 +34,10 @@ export default function PaymentListPage() {
   }, [data, range]);
 
   const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
-  const totalWaiver = payments.reduce((sum, p) => sum + p.waiverAmount, 0);
+  const totalDiscount = payments.reduce(
+    (sum, p) => sum + p.discountAmount,
+    0,
+  );
 
   const columns: ColumnsType<Payment> = [
     {
@@ -67,9 +70,9 @@ export default function PaymentListPage() {
       render: (value: number) => <MoneyText value={value} tone="green" />,
     },
     {
-      title: '抹零',
-      dataIndex: 'waiverAmount',
-      key: 'waiverAmount',
+      title: '减免',
+      dataIndex: 'discountAmount',
+      key: 'discountAmount',
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -136,7 +139,7 @@ export default function PaymentListPage() {
                 <MoneyText value={totalAmount} tone="green" />
               </Table.Summary.Cell>
               <Table.Summary.Cell index={4} align="right">
-                {totalWaiver > 0 ? <MoneyText value={totalWaiver} /> : '-'}
+                {totalDiscount > 0 ? <MoneyText value={totalDiscount} /> : '-'}
               </Table.Summary.Cell>
               <Table.Summary.Cell index={5} colSpan={3} />
             </Table.Summary.Row>

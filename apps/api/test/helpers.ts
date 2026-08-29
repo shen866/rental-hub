@@ -1,7 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { JwtService } from '@nestjs/jwt';
 import { DataSource } from 'typeorm';
-import request from 'supertest';
+import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
 import { Role } from '../src/modules/roles/entities/role.entity';
@@ -23,6 +24,13 @@ export function randomPhone(): string {
   return `13${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 }
 
+function signToken(userId: string): Promise<string> {
+  const jwtService = new JwtService({
+    secret: process.env.JWT_SECRET ?? 'dev-only-secret-change-me',
+  });
+  return jwtService.signAsync({ sub: userId });
+}
+
 export interface TestAccount {
   token: string;
   userId: string;
@@ -33,36 +41,34 @@ export interface TestAccount {
 }
 
 /**
- * 注册一个全新的随机手机号用户并授予 owner 角色（独立部署模式，
- * 保留原函数签名兼容既有 spec；非首位注册用户默认无角色，需手动提升）。
+ * 直接通过数据库创建测试用户并授予 owner 角色，返回 JWT 令牌等信息。
  */
 export async function createUserAndOrg(
   app: INestApplication,
-  orgName = 'E2E测试组织',
+  _orgName = 'E2E测试组织',
 ): Promise<TestAccount> {
-  const http = request(app.getHttpServer());
-  const phone = randomPhone();
-  const password = 'e2e-pass-123456';
-
-  const registerRes = await http
-    .post('/api/v1/staff/auth/register')
-    .send({ phone, username: 'E2E用户', password })
-    .expect(201);
-  const token: string = registerRes.body.data.accessToken;
-  const userId: string = registerRes.body.data.user.id;
-
-  // 直接落库提升为 owner，保证业务接口权限可用
   const dataSource = app.get(DataSource);
+  const phone = randomPhone();
+  const passwordHash = await bcrypt.hash('e2e-pass-123456', 10);
+
   const ownerRole = await dataSource
     .getRepository(Role)
     .findOneByOrFail({ code: 'owner' });
-  await dataSource
-    .getRepository(User)
-    .update(userId, { roleId: ownerRole.id });
+
+  const user = await dataSource.getRepository(User).save(
+    dataSource.getRepository(User).create({
+      phone,
+      username: 'E2E用户',
+      passwordHash,
+      roleId: ownerRole.id,
+    }),
+  );
+
+  const token = await signToken(user.id);
 
   return {
     token,
-    userId,
+    userId: user.id,
     phone,
     orgId: '',
     headers: {
@@ -71,19 +77,27 @@ export async function createUserAndOrg(
   };
 }
 
-/** 仅注册用户（不建组织），返回令牌与手机号 */
+/** 直接通过数据库创建测试用户，返回令牌与手机号 */
 export async function createUser(
   app: INestApplication,
 ): Promise<{ token: string; userId: string; phone: string }> {
-  const http = request(app.getHttpServer());
+  const dataSource = app.get(DataSource);
   const phone = randomPhone();
-  const registerRes = await http
-    .post('/api/v1/staff/auth/register')
-    .send({ phone, username: 'E2E用户', password: 'e2e-pass-123456' })
-    .expect(201);
+  const passwordHash = await bcrypt.hash('e2e-pass-123456', 10);
+
+  const user = await dataSource.getRepository(User).save(
+    dataSource.getRepository(User).create({
+      phone,
+      username: 'E2E用户',
+      passwordHash,
+    }),
+  );
+
+  const token = await signToken(user.id);
+
   return {
-    token: registerRes.body.data.accessToken,
-    userId: registerRes.body.data.user.id,
+    token,
+    userId: user.id,
     phone,
   };
 }

@@ -19,8 +19,8 @@ export class RecordPaymentDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Max(1)
-  waiverAmount?: number;
+  @Max(10)
+  discountAmount?: number;
 
   @IsEnum(PaymentMethod)
   method: PaymentMethod;

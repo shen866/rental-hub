@@ -8,12 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
-import { DataSource, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Role } from '../roles/entities/role.entity';
 import { RolesService } from '../roles/roles.service';
 import { User } from './entities/user.entity';
 
-/** 用户账号与成员管理（独立部署模式，单实例全局用户） */
+/** 用户账号与成员管理（私有部署模式，管理员通过系统内部添加成员） */
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
@@ -23,7 +23,6 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
     private readonly rolesService: RolesService,
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource,
   ) {}
 
   /** 创建用户账号 */
@@ -119,46 +118,5 @@ export class UsersService {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('用户不存在');
     await this.usersRepository.delete(id);
-  }
-
-  /**
-   * 注册流程调用：若系统中尚无任何管理员（owner 角色）账户，
-   * 则将当前注册用户提升为 owner。
-   *
-   * 设计要点：
-   * 1) 判定口径为「是否存在 owner 角色的用户」，而非「总用户数 === 1」。
-   *    这样在并发注册或已有非 owner 用户的情况下仍能保证仅首位注册者获得管理员权限。
-   * 2) 使用数据库事务 + 行级查询，确保并发场景下不会被多个注册请求同时判定为"无管理员"。
-   * 3) 全过程打日志，便于追踪管理员账户的创建过程。
-   */
-  async promoteIfFirstUser(userId: string): Promise<void> {
-    const ownerRole = await this.rolesService.findByCode('owner');
-    if (!ownerRole) {
-      this.logger.warn(
-        `未找到 owner 预置角色，跳过管理员自动提升（userId=${userId}）`,
-      );
-      return;
-    }
-
-    await this.dataSource.transaction(async (manager) => {
-      // 事务内查询：是否存在 owner 角色的用户
-      // 使用 REPEATABL‌E READ 隔离级别由事务自身保证；这里通过 count 锁定判定
-      const ownerCount = await manager.count(User, {
-        where: { roleId: ownerRole.id },
-      });
-
-      if (ownerCount > 0) {
-        this.logger.debug(
-          `系统中已存在管理员账户（ownerCount=${ownerCount}），用户 ${userId} 注册为普通成员`,
-        );
-        return;
-      }
-
-      // 提升当前用户为 owner
-      await manager.update(User, userId, { roleId: ownerRole.id });
-      this.logger.log(
-        `系统首位注册用户 ${userId} 已自动提升为管理员（owner 角色）`,
-      );
-    });
   }
 }

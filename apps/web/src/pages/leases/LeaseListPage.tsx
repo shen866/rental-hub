@@ -1353,6 +1353,7 @@ export default function LeaseListPage() {
             id: paymentLeaseId,
             data: {
               amount: values.amount,
+              discountAmount: values.discountAmount || 0,
               method: values.method as RecordPaymentDtoMethod,
               note: values.note,
               paidAt: values.paidAt?.format('YYYY-MM-DD'),

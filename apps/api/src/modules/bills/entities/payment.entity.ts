@@ -34,14 +34,14 @@ export class Payment {
   })
   amount: number;
 
-  /** 抹零减免金额（0~1 元） */
+  /** 减免金额（0~10 元，含抹零与小额优惠） */
   @Column('decimal', {
-    precision: 10,
+    precision: 12,
     scale: 2,
     default: 0,
     transformer: decimalTransformer,
   })
-  waiverAmount: number;
+  discountAmount: number;
 
   @Column({ type: 'enum', enum: PaymentMethod })
   method: PaymentMethod;

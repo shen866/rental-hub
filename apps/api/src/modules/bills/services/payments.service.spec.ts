@@ -56,8 +56,8 @@ describe('assertBillPaymentAllowed', () => {
     );
   });
 
-  it('抹零金额必须在 0~1 元之间', () => {
-    expect(() => assertBillPaymentAllowed(bill, 1000, 1.01)).toThrow(
+  it('减免金额必须在 0~10 元之间', () => {
+    expect(() => assertBillPaymentAllowed(bill, 1000, 10.01)).toThrow(
       BadRequestException,
     );
     expect(() => assertBillPaymentAllowed(bill, 1000, -0.1)).toThrow(
@@ -65,21 +65,22 @@ describe('assertBillPaymentAllowed', () => {
     );
   });
 
-  it('收款加抹零不能超过剩余应收', () => {
+  it('收款加减免不能超过剩余应收', () => {
     expect(() =>
       assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 601),
     ).toThrow(BadRequestException);
+    expect(() =>
+      assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 599, 2),
+    ).toThrow(BadRequestException);
   });
 
-  it('抹零仅允许用于结清尾差', () => {
-    expect(() => assertBillPaymentAllowed(bill, 500, 0.5)).toThrow(
-      BadRequestException,
-    );
-    expect(() => assertBillPaymentAllowed(bill, 999.5, 0.5)).not.toThrow();
-  });
-
-  it('部分收款（无抹零）允许', () => {
+  it('部分收款（无减免）允许', () => {
     expect(() => assertBillPaymentAllowed(bill, 500)).not.toThrow();
+  });
+
+  it('部分收款（含减免）允许，不要求结清尾差', () => {
+    expect(() => assertBillPaymentAllowed(bill, 500, 0.5)).not.toThrow();
+    expect(() => assertBillPaymentAllowed(bill, 100, 5)).not.toThrow();
   });
 });
 
@@ -131,7 +132,7 @@ describe('PaymentsService', () => {
         id: 'b1',
         status: BillStatus.UNPAID,
         items: [{ amount: 1000 }, { amount: 50 }],
-        payments: [{ amount: 400, waiverAmount: 0 }],
+        payments: [{ amount: 400, discountAmount: 0 }],
       });
       depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
@@ -142,12 +143,12 @@ describe('PaymentsService', () => {
       });
     });
 
-    it('收齐（含抹零）后置为 PAID', async () => {
+    it('收齐（含减免）后置为 PAID', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
         items: [{ amount: 1000 }],
-        payments: [{ amount: 999.5, waiverAmount: 0.5 }],
+        payments: [{ amount: 999.5, discountAmount: 0.5 }],
       });
       depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
@@ -163,7 +164,7 @@ describe('PaymentsService', () => {
         id: 'b1',
         status: BillStatus.PENDING,
         items: [{ amount: 100 }],
-        payments: [{ amount: 100, waiverAmount: 0 }],
+        payments: [{ amount: 100, discountAmount: 0 }],
       });
       depositService.findByBillId.mockResolvedValue(null);
       await service.refreshBillTotals('b1');
@@ -178,7 +179,7 @@ describe('PaymentsService', () => {
         id: 'b1',
         status: BillStatus.UNPAID,
         items: [{ amount: 1000 }],
-        payments: [{ amount: 1000, waiverAmount: 0 }],
+        payments: [{ amount: 1000, discountAmount: 0 }],
       });
       depositService.findByBillId.mockResolvedValue({
         id: 'd1',
@@ -252,7 +253,7 @@ describe('PaymentsService', () => {
           id: 'b1',
           status: BillStatus.UNPAID,
           items: [{ amount: 1000 }],
-          payments: [{ amount: 500, waiverAmount: 0 }],
+          payments: [{ amount: 500, discountAmount: 0 }],
         });
       depositService.findByBillId.mockResolvedValue(null);
       const payment = await service.recordBillPayment('b1', 'u1', {
@@ -264,7 +265,7 @@ describe('PaymentsService', () => {
           billId: 'b1',
           recordedById: 'u1',
           amount: 500,
-          waiverAmount: 0,
+          discountAmount: 0,
           method: PaymentMethod.CASH,
           paidAt: new Date('2025-02-01T10:00:00Z'),
         }),
@@ -276,7 +277,7 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('抹零结清尾差后账单为 PAID', async () => {
+    it('减免结清尾差后账单为 PAID', async () => {
       billsRepo.findOne
         .mockResolvedValueOnce({
           id: 'b1',
@@ -288,12 +289,12 @@ describe('PaymentsService', () => {
           id: 'b1',
           status: BillStatus.UNPAID,
           items: [{ amount: 1000 }],
-          payments: [{ amount: 999.5, waiverAmount: 0.5 }],
+          payments: [{ amount: 999.5, discountAmount: 0.5 }],
         });
       depositService.findByBillId.mockResolvedValue(null);
       await service.recordBillPayment('b1', 'u1', {
         amount: 999.5,
-        waiverAmount: 0.5,
+        discountAmount: 0.5,
         method: PaymentMethod.WECHAT,
       });
       expect(billsRepo.update).toHaveBeenCalledWith(
@@ -317,10 +318,10 @@ describe('PaymentsService', () => {
     ) => {
       const paymentsByBill: Record<
         string,
-        Array<{ amount: number; waiverAmount: number }>
+        Array<{ amount: number; discountAmount: number }>
       > = {};
       paymentsRepo.save.mockImplementation((data) => {
-        const entry = { amount: data.amount, waiverAmount: data.waiverAmount };
+        const entry = { amount: data.amount, discountAmount: data.discountAmount };
         paymentsByBill[data.billId] = [
           ...(paymentsByBill[data.billId] ?? []),
           entry,
@@ -336,7 +337,7 @@ describe('PaymentsService', () => {
           items: [{ amount: bill.totalAmount }],
           payments: [
             ...(bill.paidAmount > 0
-              ? [{ amount: bill.paidAmount, waiverAmount: 0 }]
+              ? [{ amount: bill.paidAmount, discountAmount: 0 }]
               : []),
             ...(paymentsByBill[bill.id] ?? []),
           ],
@@ -355,7 +356,7 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('收款加抹零超过租约剩余应收时拒绝', async () => {
+    it('收款加减免超过租约剩余应收时拒绝', async () => {
       leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
@@ -431,7 +432,7 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('抹零分摊到最后一笔尾差', async () => {
+    it('减免分摊到最后一笔尾差', async () => {
       leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
@@ -444,7 +445,7 @@ describe('PaymentsService', () => {
       ]);
       const payments = await service.recordLeasePayment('l1', 'u1', {
         amount: 999.5,
-        waiverAmount: 0.5,
+        discountAmount: 0.5,
         method: PaymentMethod.CASH,
       });
       expect(payments).toHaveLength(1);
@@ -452,7 +453,7 @@ describe('PaymentsService', () => {
         expect.objectContaining({
           billId: 'b1',
           amount: 999.5,
-          waiverAmount: 0.5,
+          discountAmount: 0.5,
         }),
       );
     });

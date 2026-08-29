@@ -1,4 +1,4 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
+import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -36,9 +36,7 @@ describe('AuthService', () => {
   let usersService: {
     findByPhone: jest.Mock;
     findById: jest.Mock;
-    createUser: jest.Mock;
     updatePassword: jest.Mock;
-    promoteIfFirstUser: jest.Mock;
   };
   let jwtService: { signAsync: jest.Mock };
 
@@ -46,9 +44,7 @@ describe('AuthService', () => {
     usersService = {
       findByPhone: jest.fn(),
       findById: jest.fn(),
-      createUser: jest.fn(),
       updatePassword: jest.fn(),
-      promoteIfFirstUser: jest.fn().mockResolvedValue(undefined),
     };
     jwtService = { signAsync: jest.fn().mockResolvedValue('token') };
     const module: TestingModule = await Test.createTestingModule({
@@ -63,62 +59,6 @@ describe('AuthService', () => {
       ],
     }).compile();
     service = module.get(AuthService);
-  });
-
-  describe('register', () => {
-    const dto = { phone: '13800000000', username: '张三', password: 'abc123' };
-
-    it('注册成功返回用户与令牌，密码不落明文', async () => {
-      usersService.findByPhone.mockResolvedValue(null);
-      usersService.createUser.mockImplementation((data) =>
-        Promise.resolve(mockUser(data as Partial<User>)),
-      );
-      const result = await service.register(dto);
-      expect(usersService.createUser).toHaveBeenCalledWith(
-        expect.objectContaining({
-          phone: dto.phone,
-          passwordHash: expect.not.stringContaining(dto.password),
-        }),
-      );
-      expect(result.accessToken).toBe('token');
-      expect(result.user).not.toHaveProperty('passwordHash');
-      expect(result.user.phone).toBe(dto.phone);
-    });
-
-    it('手机号已注册时抛出 409', async () => {
-      usersService.findByPhone.mockResolvedValue(mockUser());
-      await expect(service.register(dto)).rejects.toThrow(ConflictException);
-    });
-
-    it('场景一：首位注册用户——调用 promoteIfFirstUser 并返回 owner 角色', async () => {
-      usersService.findByPhone.mockResolvedValue(null);
-      usersService.createUser.mockResolvedValue(mockUser({ id: 'u1' }));
-      // 注册后重新加载的 user 带 owner 角色
-      usersService.findById.mockResolvedValue(
-        mockUser({ id: 'u1', roleId: ownerRole.id, role: ownerRole }),
-      );
-
-      const result = await service.register(dto);
-
-      expect(usersService.promoteIfFirstUser).toHaveBeenCalledWith('u1');
-      expect(result.user.role?.code).toBe('owner');
-    });
-
-    it('场景二：后续注册用户——仍调用 promoteIfFirstUser，但返回非 owner 角色', async () => {
-      usersService.findByPhone.mockResolvedValue(null);
-      usersService.createUser.mockResolvedValue(mockUser({ id: 'u2' }));
-      // 第二个用户重新加载后无角色（普通成员）
-      usersService.findById.mockResolvedValue(
-        mockUser({ id: 'u2', roleId: null, role: null }),
-      );
-
-      const result = await service.register({ ...dto, phone: '13900000000' });
-
-      // promoteIfFirstUser 一定被调用，由 UsersService 内部判定是否真的提升
-      expect(usersService.promoteIfFirstUser).toHaveBeenCalledWith('u2');
-      // 第二个用户角色不是 owner
-      expect(result.user.role).toBeNull();
-    });
   });
 
   describe('login', () => {
@@ -190,41 +130,6 @@ describe('AuthService', () => {
           newPassword: 'new-pass',
         }),
       ).rejects.toThrow(UnauthorizedException);
-    });
-  });
-
-  describe('场景三：权限切换——首注册与后续注册权限差异', () => {
-    it('首位注册用户被提升为 owner，第二位保持普通成员', async () => {
-      // 模拟首位用户注册流程
-      usersService.findByPhone.mockResolvedValueOnce(null);
-      usersService.createUser.mockResolvedValueOnce(mockUser({ id: 'u1' }));
-      usersService.findById.mockResolvedValueOnce(
-        mockUser({ id: 'u1', roleId: ownerRole.id, role: ownerRole }),
-      );
-
-      const firstResult = await service.register({
-        phone: '13800000000',
-        username: '张三',
-        password: 'abc123',
-      });
-      expect(firstResult.user.role?.code).toBe('owner');
-
-      // 模拟第二位用户注册流程
-      usersService.findByPhone.mockResolvedValueOnce(null);
-      usersService.createUser.mockResolvedValueOnce(mockUser({ id: 'u2' }));
-      usersService.findById.mockResolvedValueOnce(
-        mockUser({ id: 'u2', roleId: null, role: null }),
-      );
-
-      const secondResult = await service.register({
-        phone: '13900000000',
-        username: '李四',
-        password: 'xyz789',
-      });
-      expect(secondResult.user.role).toBeNull();
-
-      // 两位注册都触发了 promoteIfFirstUser 判定
-      expect(usersService.promoteIfFirstUser).toHaveBeenCalledTimes(2);
     });
   });
 });

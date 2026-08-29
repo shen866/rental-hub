@@ -128,7 +128,7 @@ export class SettleDepositService {
             billId: bill.id,
             recordedById: input.operatorId,
             amount: apply,
-            waiverAmount: 0,
+            discountAmount: 0,
             method: PaymentMethod.DEPOSIT_DEDUCT,
             paidAt: new Date(),
             note: input.note ?? '押金抵扣',
