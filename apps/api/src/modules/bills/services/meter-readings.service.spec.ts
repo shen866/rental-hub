@@ -17,6 +17,7 @@ dayjs.extend(utc);
 
 type RepoMock = {
   find: jest.Mock;
+  findAndCount: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
@@ -26,6 +27,7 @@ type RepoMock = {
 
 const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
+  findAndCount: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
@@ -162,25 +164,26 @@ describe('MeterReadingsService', () => {
 
   describe('list', () => {
     it('按条件查询抄表记录', async () => {
-      meterReadingsRepo.find.mockResolvedValue([{ id: 'm1' }]);
+      meterReadingsRepo.findAndCount.mockResolvedValue([[{ id: 'm1' }], 1]);
       const result = await service.list({
         roomId: 'r1',
         meterType: MeterType.WATER,
         startDate: '2025-01-01',
         endDate: '2025-02-01',
       });
-      const call = meterReadingsRepo.find.mock.calls[0][0];
+      const call = meterReadingsRepo.findAndCount.mock.calls[0][0];
       expect(call.where.meter.roomId).toBe('r1');
       expect(call.where.meter.type).toBe(MeterType.WATER);
       expect(call.where.readingDate).toBeDefined();
       expect(call.order).toEqual({ readingDate: 'DESC' });
-      expect(result).toHaveLength(1);
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(1);
     });
 
     it('按公寓过滤（经房间关联）', async () => {
-      meterReadingsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findAndCount.mockResolvedValue([[], 0]);
       await service.list({ apartmentId: 'a1' });
-      expect(meterReadingsRepo.find).toHaveBeenCalledWith(
+      expect(meterReadingsRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             meter: { room: { apartmentId: 'a1' } },

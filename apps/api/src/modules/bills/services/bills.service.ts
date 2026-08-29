@@ -6,6 +6,7 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
@@ -46,21 +47,51 @@ export class BillsService {
   }
 
   /** 账单列表（可按状态过滤、仅看逾期；含租约房间/租客、条目、收款，附派生 isOverdue） */
-  async list(status?: BillStatus, overdue?: boolean) {
-    const bills = await this.bills().find({
-      where: { ...(status ? { status } : {}) },
-      relations: {
-        lease: { room: true, tenant: true },
-        items: true,
-        payments: true,
-      },
-      order: { dueDate: 'ASC' },
-    });
-    return bills
-      .filter((bill) =>
-        overdue === undefined ? true : isBillOverdue(bill) === overdue,
-      )
-      .map((bill) => ({ ...bill, isOverdue: isBillOverdue(bill) }));
+  async list(
+    status?: BillStatus,
+    overdue?: boolean,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<Bill & { isOverdue: boolean }>> {
+    const repo = this.bills();
+    const qb = repo
+      .createQueryBuilder('bill')
+      .leftJoinAndSelect('bill.lease', 'lease')
+      .leftJoinAndSelect('lease.room', 'room')
+      .leftJoinAndSelect('lease.tenant', 'tenant')
+      .leftJoinAndSelect('bill.items', 'items')
+      .leftJoinAndSelect('bill.payments', 'payments')
+      .orderBy('bill.dueDate', 'ASC');
+
+    if (status) {
+      qb.andWhere('bill.status = :status', { status });
+    }
+    if (overdue === true) {
+      qb.andWhere('bill.status IN (:...openStatuses)', {
+        openStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
+      });
+      qb.andWhere('bill.dueDate < :today', {
+        today: dayjs.utc().startOf('day').toDate(),
+      });
+      qb.andWhere('(bill.totalAmount - bill.paidAmount) > 0');
+    } else if (overdue === false) {
+      qb.andWhere(
+        '(bill.status NOT IN (:...openStatuses) OR bill.dueDate >= :today OR (bill.totalAmount - bill.paidAmount) <= 0)',
+        {
+          openStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
+          today: dayjs.utc().startOf('day').toDate(),
+        },
+      );
+    }
+
+    const p = page ?? 1;
+    const ps = pageSize ?? 20;
+    qb.skip((p - 1) * ps).take(ps);
+    const [items, total] = await qb.getManyAndCount();
+    return {
+      items: items.map((bill) => ({ ...bill, isOverdue: isBillOverdue(bill) })),
+      total,
+    };
   }
 
   /** 账单详情（附派生 isOverdue） */

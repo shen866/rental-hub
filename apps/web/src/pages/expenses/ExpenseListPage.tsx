@@ -61,6 +61,8 @@ export default function ExpenseListPage() {
 
   const [status, setStatus] = useState<ExpensesControllerListStatus>();
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
   const [generateOpen, setGenerateOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Expense | null>(null);
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
@@ -74,15 +76,20 @@ export default function ExpenseListPage() {
     () => ({
       ...(status ? { status } : {}),
       ...(masterLeaseId ? { masterLeaseId } : {}),
+      page,
+      pageSize,
     }),
-    [status, masterLeaseId],
+    [status, masterLeaseId, page, pageSize],
   );
 
   const { data, isLoading, refetch } = useExpensesControllerList(params);
-  const expenses = data?.data ?? [];
+  const expenses = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList();
-  const masterLeases = masterLeaseData?.data ?? [];
+  const { data: masterLeaseData } = useMasterLeasesControllerList({
+    pageSize: 1000,
+  });
+  const masterLeases = masterLeaseData?.data?.items ?? [];
 
   const masterLeaseMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -365,7 +372,10 @@ export default function ExpenseListPage() {
             style={{ width: 160 }}
             options={enumOptions(EXPENSE_STATUS)}
             value={status}
-            onChange={(value) => setStatus(value)}
+            onChange={(value) => {
+              setStatus(value);
+              setPage(1);
+            }}
           />
           <Select
             allowClear
@@ -375,7 +385,10 @@ export default function ExpenseListPage() {
             style={{ width: 280 }}
             options={masterLeaseOptions}
             value={masterLeaseId}
-            onChange={(value) => setMasterLeaseId(value)}
+            onChange={(value) => {
+              setMasterLeaseId(value);
+              setPage(1);
+            }}
           />
         </Space>
 
@@ -384,7 +397,13 @@ export default function ExpenseListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={expenses}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </PageCard>
 

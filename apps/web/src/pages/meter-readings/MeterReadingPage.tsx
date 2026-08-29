@@ -82,18 +82,18 @@ export default function MeterReadingPage() {
   );
 
   const historyQuery = useMeterReadingsControllerList(
-    historyRoom ? { roomId: historyRoom.roomId } : undefined,
+    historyRoom ? { roomId: historyRoom.roomId, pageSize: 1000 } : undefined,
     { query: { enabled: !!historyRoom } },
   );
   const historyRows = useMemo(
-    () => mergeReadings(historyQuery.data?.data ?? []),
+    () => mergeReadings(historyQuery.data?.data?.items ?? []),
     [historyQuery.data],
   );
 
-  const tenantsQuery = useTenantsControllerList();
+  const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
   const tenantNames = useMemo(() => {
     const map = new Map<string, string>();
-    for (const tenant of tenantsQuery.data?.data ?? []) {
+    for (const tenant of tenantsQuery.data?.data?.items ?? []) {
       map.set(tenant.id, tenant.name);
     }
     return map;

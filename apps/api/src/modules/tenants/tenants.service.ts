@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import { Tenant } from './entities/tenant.entity';
 
 /** 租客档案管理 */
@@ -16,14 +18,20 @@ export class TenantsService {
   ) {}
 
   /** 列出租客，keyword 匹配姓名或手机号 */
-  async list(keyword?: string): Promise<Tenant[]> {
+  async list(
+    keyword?: string,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<Tenant>> {
     const where = keyword
       ? [{ name: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
       : {};
-    return this.tenantsRepository.find({
-      where,
-      order: { createdAt: 'DESC' },
-    });
+    return paginate(
+      this.tenantsRepository,
+      { where, order: { createdAt: 'DESC' } },
+      page,
+      pageSize,
+    );
   }
 
   /** 创建租客；同手机号视为同一租客，重复创建报错 */

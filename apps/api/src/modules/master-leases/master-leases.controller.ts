@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../roles/permissions.constants';
 import { User } from '../users/entities/user.entity';
 import { ListMasterLeasesQueryDto } from './dto/list-master-leases-query.dto';
@@ -32,6 +33,7 @@ import { SettleLandlordDepositDto } from './dto/settle-landlord-deposit.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
 import { TerminateMasterLeaseResultDto } from './dto/terminate-master-lease-result.dto';
+import { MasterLease } from './entities/master-lease.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
 import { LandlordDepositService } from './services/landlord-deposit.service';
@@ -59,8 +61,9 @@ export class MasterLeasesController {
   @Get()
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOperation({ summary: '拿房合同列表' })
+  @ApiOkResponse({ type: PaginatedResponse(MasterLease) })
   list(@Query() query: ListMasterLeasesQueryDto) {
-    return this.masterLeasesService.list(query);
+    return this.masterLeasesService.list(query, query.page, query.pageSize);
   }
 
   @Post()

@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { ILike, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import { Landlord } from './entities/landlord.entity';
 
 @Injectable()
@@ -14,14 +16,20 @@ export class LandlordsService {
     private readonly landlordsRepository: Repository<Landlord>,
   ) {}
 
-  async list(keyword?: string): Promise<Landlord[]> {
+  async list(
+    keyword?: string,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<Landlord>> {
     const where = keyword
       ? [{ name: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
       : {};
-    return this.landlordsRepository.find({
-      where,
-      order: { createdAt: 'DESC' },
-    });
+    return paginate(
+      this.landlordsRepository,
+      { where, order: { createdAt: 'DESC' } },
+      page,
+      pageSize,
+    );
   }
 
   async create(data: {

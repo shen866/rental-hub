@@ -18,13 +18,11 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
-import {
-  LeaseDetailResponseDto,
-  LeaseListItemResponseDto,
-} from '../dto/lease-response.dto';
+import { LeaseDetailResponseDto } from '../dto/lease-response.dto';
 import { SettleDepositResultDto } from '../dto/settle-deposit-result.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseResultDto } from '../dto/renew-lease-result.dto';
@@ -33,6 +31,7 @@ import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 import { SettleDepositDto } from '../dto/settle-deposit.dto';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
+import { Lease } from '../entities/lease.entity';
 import { LeasesService } from '../services/leases.service';
 import { ActivateLeaseService } from '../services/activate-lease.service';
 import { RenewLeaseService } from '../services/renew-lease.service';
@@ -55,7 +54,7 @@ export class LeasesController {
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOperation({ summary: '租约列表（可按状态/关键字筛选）' })
-  @ApiOkResponse({ type: [LeaseListItemResponseDto] })
+  @ApiOkResponse({ type: PaginatedResponse(Lease) })
   list(@Query() query: ListLeasesQueryDto) {
     return this.leasesService.list(query);
   }

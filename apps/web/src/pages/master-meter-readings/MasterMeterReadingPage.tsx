@@ -62,9 +62,9 @@ export default function MasterMeterReadingPage() {
   const [recording, setRecording] = useState<MasterLease | null>(null);
   const [historyLease, setHistoryLease] = useState<MasterLease | null>(null);
 
-  const masterLeasesQuery = useMasterLeasesControllerList();
+  const masterLeasesQuery = useMasterLeasesControllerList({ pageSize: 1000 });
   const masterLeases = useMemo(
-    () => masterLeasesQuery.data?.data ?? [],
+    () => masterLeasesQuery.data?.data?.items ?? [],
     [masterLeasesQuery.data],
   );
   const activeMasterLeases = useMemo(
@@ -77,10 +77,10 @@ export default function MasterMeterReadingPage() {
     [masterLeases],
   );
 
-  const readingsQuery = useMeterReadingsControllerList();
+  const readingsQuery = useMeterReadingsControllerList({ pageSize: 1000 });
   const masterReadings = useMemo(
     () =>
-      (readingsQuery.data?.data ?? []).filter(
+      (readingsQuery.data?.data?.items ?? []).filter(
         (reading) => reading.masterLeaseId != null,
       ),
     [readingsQuery.data],

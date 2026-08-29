@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
@@ -51,10 +52,14 @@ export class BillsController {
   @ApiOperation({
     summary: '账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）',
   })
-  list(
-    @Query() query: ListBillsQueryDto,
-  ): Promise<Array<Bill & { isOverdue: boolean }>> {
-    return this.billsService.list(query.status, query.overdue);
+  @ApiOkResponse({ type: PaginatedResponse(Bill) })
+  list(@Query() query: ListBillsQueryDto) {
+    return this.billsService.list(
+      query.status,
+      query.overdue,
+      query.page,
+      query.pageSize,
+    );
   }
 
   @Get('overdue-summary')

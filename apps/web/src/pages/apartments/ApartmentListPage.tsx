@@ -44,10 +44,12 @@ export default function ApartmentListPage() {
   const { data, isLoading, refetch } = useApartmentsControllerList();
   const apartments = data?.data ?? [];
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList();
+  const { data: masterLeaseData } = useMasterLeasesControllerList({
+    pageSize: 1000,
+  });
   const currentMasterLeaseMap = (() => {
     const map = new Map<string, MasterLease>();
-    for (const lease of masterLeaseData?.data ?? []) {
+    for (const lease of masterLeaseData?.data?.items ?? []) {
       const existing = map.get(lease.apartmentId);
       if (!existing) {
         map.set(lease.apartmentId, lease);

@@ -15,6 +15,7 @@ type RepoMock = {
   save: jest.Mock;
   update: jest.Mock;
   delete: jest.Mock;
+  createQueryBuilder: jest.Mock;
 };
 
 const createRepoMock = (): RepoMock => ({
@@ -24,6 +25,7 @@ const createRepoMock = (): RepoMock => ({
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
   delete: jest.fn(),
+  createQueryBuilder: jest.fn(),
 });
 
 describe('BillsService', () => {
@@ -32,6 +34,7 @@ describe('BillsService', () => {
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let depositService: { findByBillId: jest.Mock; remove: jest.Mock };
+  let qb: Record<string, jest.Mock>;
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
@@ -39,11 +42,27 @@ describe('BillsService', () => {
     paymentsRepo = createRepoMock();
     depositService = { findByBillId: jest.fn(), remove: jest.fn() };
 
+    qb = {
+      leftJoinAndSelect: jest.fn(),
+      orderBy: jest.fn(),
+      andWhere: jest.fn(),
+      skip: jest.fn(),
+      take: jest.fn(),
+      getManyAndCount: jest.fn(),
+    };
+    qb.leftJoinAndSelect.mockReturnValue(qb);
+    qb.orderBy.mockReturnValue(qb);
+    qb.andWhere.mockReturnValue(qb);
+    qb.skip.mockReturnValue(qb);
+    qb.take.mockReturnValue(qb);
+    qb.getManyAndCount.mockResolvedValue([[], 0]);
+
     const repoMap = new Map<unknown, RepoMock>([
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
     ]);
+    billsRepo.createQueryBuilder.mockReturnValue(qb);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
       transaction: jest.fn((cb: (manager: unknown) => unknown) =>
@@ -63,74 +82,55 @@ describe('BillsService', () => {
 
   describe('list', () => {
     it('返回账单列表（含房间、租客、条目、收款，附派生 isOverdue）', async () => {
-      billsRepo.find.mockResolvedValue([
-        {
-          id: 'b1',
-          dueDate: '2099-01-01',
-          status: BillStatus.UNPAID,
-          totalAmount: 100,
-          paidAmount: 0,
-        },
+      qb.getManyAndCount.mockResolvedValue([
+        [
+          {
+            id: 'b1',
+            dueDate: '2099-01-01',
+            status: BillStatus.UNPAID,
+            totalAmount: 100,
+            paidAmount: 0,
+          },
+        ],
+        1,
       ]);
       const result = await service.list();
-      expect(billsRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {},
-          relations: {
-            lease: { room: true, tenant: true },
-            items: true,
-            payments: true,
-          },
-        }),
-      );
-      expect(result).toHaveLength(1);
-      expect(result[0]).toMatchObject({ id: 'b1', isOverdue: false });
+      expect(billsRepo.createQueryBuilder).toHaveBeenCalledWith('bill');
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(result.items[0]).toMatchObject({ id: 'b1', isOverdue: false });
     });
 
     it('按状态过滤', async () => {
-      billsRepo.find.mockResolvedValue([]);
+      qb.getManyAndCount.mockResolvedValue([[], 0]);
       await service.list(BillStatus.UNPAID);
-      expect(billsRepo.find).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { status: BillStatus.UNPAID },
-        }),
-      );
+      expect(qb.andWhere).toHaveBeenCalledWith('bill.status = :status', {
+        status: BillStatus.UNPAID,
+      });
     });
 
     it('逾期筛选：仅返回 dueDate 早于今天且未结清的账单', async () => {
-      billsRepo.find.mockResolvedValue([
-        {
-          id: 'b1',
-          dueDate: '2000-01-01',
-          status: BillStatus.UNPAID,
-          totalAmount: 100,
-          paidAmount: 30,
-        },
-        {
-          id: 'b2',
-          dueDate: '2000-01-01',
-          status: BillStatus.PAID,
-          totalAmount: 100,
-          paidAmount: 100,
-        },
-        {
-          id: 'b3',
-          dueDate: '2099-01-01',
-          status: BillStatus.UNPAID,
-          totalAmount: 100,
-          paidAmount: 0,
-        },
-        {
-          id: 'b4',
-          dueDate: '2000-01-01',
-          status: BillStatus.WRITTEN_OFF,
-          totalAmount: 100,
-          paidAmount: 0,
-        },
+      qb.getManyAndCount.mockResolvedValue([
+        [
+          {
+            id: 'b1',
+            dueDate: '2000-01-01',
+            status: BillStatus.UNPAID,
+            totalAmount: 100,
+            paidAmount: 30,
+          },
+        ],
+        1,
       ]);
       const result = await service.list(undefined, true);
-      expect(result.map((bill: { id: string }) => bill.id)).toEqual(['b1']);
-      expect(result[0]).toMatchObject({ isOverdue: true });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'bill.status IN (:...openStatuses)',
+        { openStatuses: [BillStatus.UNPAID, BillStatus.PENDING] },
+      );
+      expect(result.items.map((bill: { id: string }) => bill.id)).toEqual([
+        'b1',
+      ]);
+      expect(result.items[0]).toMatchObject({ isOverdue: true });
     });
   });
 

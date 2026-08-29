@@ -24,8 +24,8 @@ import {
   BillStatus,
   type Bill,
   type CreateLeaseDto,
+  type Lease,
   type LeaseDetailResponseDto,
-  type LeaseListItemResponseDto,
   type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
@@ -86,20 +86,21 @@ const PAY_METHODS: {
 ];
 
 type Segment = 'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
+type LeaseWithFlag = Lease & { hasExpired?: boolean };
 
 /** 判断租约是否即将到期（30 天内） */
-function isExpiring(record: LeaseListItemResponseDto): boolean {
+function isExpiring(record: LeaseWithFlag): boolean {
   if (record.status !== 'ACTIVE' || record.hasExpired) return false;
   return dayjs(record.endDate).diff(dayjs(), 'day') <= 30;
 }
 
 /** 判断租约是否已到期（含 ACTIVE 但已过结束日） */
-function isExpired(record: LeaseListItemResponseDto): boolean {
+function isExpired(record: LeaseWithFlag): boolean {
   return record.status === 'EXPIRED' || record.hasExpired;
 }
 
 /** 判断租约是否已终止/续租 */
-function isTerminated(record: LeaseListItemResponseDto): boolean {
+function isTerminated(record: LeaseWithFlag): boolean {
   return record.status === 'TERMINATED' || record.status === 'RENEWED';
 }
 
@@ -174,11 +175,17 @@ export default function LeaseListPage() {
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
   const watchedRoomId = Form.useWatch('roomId', form);
 
-  const { data: leasesData, isLoading, refetch } = useLeasesControllerList();
-  const leases = leasesData?.data ?? [];
+  const {
+    data: leasesData,
+    isLoading,
+    refetch,
+  } = useLeasesControllerList({ pageSize: 1000 });
+  const leases = leasesData?.data?.items ?? [];
 
-  const { data: billsData, refetch: refetchBills } = useBillsControllerList();
-  const allBills = (billsData?.data ?? []) as unknown as Bill[];
+  const { data: billsData, refetch: refetchBills } = useBillsControllerList({
+    pageSize: 1000,
+  });
+  const allBills = billsData?.data?.items ?? [];
   const pendingMap = useMemo(
     () => computePendingByLease(allBills),
     [billsData],
@@ -236,8 +243,8 @@ export default function LeaseListPage() {
   const roomsQuery = useRoomsControllerList();
   const rooms = roomsQuery.data?.data ?? [];
 
-  const tenantsQuery = useTenantsControllerList();
-  const tenants = tenantsQuery.data?.data ?? [];
+  const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
+  const tenants = tenantsQuery.data?.data?.items ?? [];
 
   const createMutation = useLeasesControllerCreate({
     mutation: {
@@ -342,7 +349,10 @@ export default function LeaseListPage() {
   const counts = useMemo(() => {
     return {
       ACTIVE: leases.filter(
-        (l) => l.status === 'ACTIVE' && !isExpiring(l) && !l.hasExpired,
+        (l) =>
+          l.status === 'ACTIVE' &&
+          !isExpiring(l) &&
+          !(l as LeaseWithFlag).hasExpired,
       ).length,
       EXPIRING: leases.filter(isExpiring).length,
       DRAFT: leases.filter((l) => l.status === 'DRAFT').length,
@@ -356,7 +366,10 @@ export default function LeaseListPage() {
     switch (segment) {
       case 'ACTIVE':
         list = list.filter(
-          (l) => l.status === 'ACTIVE' && !isExpiring(l) && !l.hasExpired,
+          (l) =>
+            l.status === 'ACTIVE' &&
+            !isExpiring(l) &&
+            !(l as LeaseWithFlag).hasExpired,
         );
         break;
       case 'EXPIRING':

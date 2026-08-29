@@ -1,9 +1,10 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { PaginationQuery } from '../../../common/dto/pagination-query.dto';
 import { BillStatus } from '../entities/bill.entity';
 
 /** 账单列表查询参数 */
-export class ListBillsQueryDto {
+export class ListBillsQueryDto extends PaginationQuery {
   @IsOptional()
   @IsEnum(BillStatus)
   status?: BillStatus;

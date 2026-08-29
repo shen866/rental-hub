@@ -964,6 +964,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -972,10 +991,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Tenant"
-                  }
+                  "$ref": "#/components/schemas/PaginatedTenant"
                 }
               }
             }
@@ -1158,6 +1174,25 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -1166,10 +1201,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object"
-                  }
+                  "$ref": "#/components/schemas/PaginatedBill"
                 }
               }
             }
@@ -1568,6 +1600,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -1576,10 +1627,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MeterReading"
-                  }
+                  "$ref": "#/components/schemas/PaginatedMeterReading"
                 }
               }
             }
@@ -1721,6 +1769,25 @@
                 "DEPOSIT_DEDUCT"
               ]
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -1729,10 +1796,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Payment"
-                  }
+                  "$ref": "#/components/schemas/PaginatedPayment"
                 }
               }
             }
@@ -1771,6 +1835,25 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -1779,10 +1862,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LeaseListItemResponseDto"
-                  }
+                  "$ref": "#/components/schemas/PaginatedLease"
                 }
               }
             }
@@ -2145,6 +2225,25 @@
                 "VOID"
               ]
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2153,10 +2252,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Checkout"
-                  }
+                  "$ref": "#/components/schemas/PaginatedCheckout"
                 }
               }
             }
@@ -2268,6 +2364,25 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2276,10 +2391,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Landlord"
-                  }
+                  "$ref": "#/components/schemas/PaginatedLandlord"
                 }
               }
             }
@@ -2471,6 +2583,25 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2479,10 +2610,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MasterLease"
-                  }
+                  "$ref": "#/components/schemas/PaginatedMasterLease"
                 }
               }
             }
@@ -2940,6 +3068,25 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -2948,10 +3095,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Expense"
-                  }
+                  "$ref": "#/components/schemas/PaginatedExpense"
                 }
               }
             }
@@ -4164,6 +4308,24 @@
           "updatedAt"
         ]
       },
+      "PaginatedTenant": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tenant"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
       "CreateTenantDto": {
         "type": "object",
         "properties": {
@@ -4203,115 +4365,6 @@
             "type": "string"
           }
         }
-      },
-      "OverdueByTenantDto": {
-        "type": "object",
-        "properties": {
-          "tenantId": {
-            "type": "string"
-          },
-          "tenantName": {
-            "type": "string",
-            "nullable": true
-          },
-          "count": {
-            "type": "number"
-          },
-          "amount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "tenantId",
-          "tenantName",
-          "count",
-          "amount"
-        ]
-      },
-      "OverdueByApartmentDto": {
-        "type": "object",
-        "properties": {
-          "apartmentId": {
-            "type": "string"
-          },
-          "apartmentName": {
-            "type": "string",
-            "nullable": true
-          },
-          "count": {
-            "type": "number"
-          },
-          "amount": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "apartmentId",
-          "apartmentName",
-          "count",
-          "amount"
-        ]
-      },
-      "OverdueSummaryResponseDto": {
-        "type": "object",
-        "properties": {
-          "totalCount": {
-            "type": "number"
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "byTenant": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OverdueByTenantDto"
-            }
-          },
-          "byApartment": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OverdueByApartmentDto"
-            }
-          }
-        },
-        "required": [
-          "totalCount",
-          "totalAmount",
-          "byTenant",
-          "byApartment"
-        ]
-      },
-      "GenerateBillsDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "today": {
-            "type": "string"
-          }
-        }
-      },
-      "GenerateBillsResultDto": {
-        "type": "object",
-        "properties": {
-          "leaseCount": {
-            "type": "number",
-            "description": "参与生成的租约数"
-          },
-          "billIds": {
-            "description": "新生成的账单 id 列表",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "leaseCount",
-          "billIds"
-        ]
       },
       "LeaseFee": {
         "type": "object",
@@ -4631,6 +4684,70 @@
           "updatedAt"
         ]
       },
+      "BillItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "UTILITY",
+              "FEE",
+              "DEPOSIT",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「租金」「水费」"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属周期"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "$ref": "#/components/schemas/Bill"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "billId",
+          "category",
+          "name",
+          "amount",
+          "periodStart",
+          "periodEnd",
+          "bill",
+          "createdAt"
+        ]
+      },
       "Payment": {
         "type": "object",
         "properties": {
@@ -4788,68 +4905,131 @@
           "updatedAt"
         ]
       },
-      "BillItem": {
+      "PaginatedBill": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            }
           },
-          "billId": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "RENT",
-              "UTILITY",
-              "FEE",
-              "DEPOSIT",
-              "OTHER"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "description": "展示名称，如「租金」「水费」"
-          },
-          "amount": {
+          "total": {
             "type": "number"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属周期"
-          },
-          "periodEnd": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "bill": {
-            "$ref": "#/components/schemas/Bill"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
-          "id",
-          "billId",
-          "category",
-          "name",
-          "amount",
-          "periodStart",
-          "periodEnd",
-          "bill",
-          "createdAt"
+          "items",
+          "total"
+        ]
+      },
+      "OverdueByTenantDto": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "tenantId",
+          "tenantName",
+          "count",
+          "amount"
+        ]
+      },
+      "OverdueByApartmentDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "apartmentId",
+          "apartmentName",
+          "count",
+          "amount"
+        ]
+      },
+      "OverdueSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "totalCount": {
+            "type": "number"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "byTenant": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueByTenantDto"
+            }
+          },
+          "byApartment": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OverdueByApartmentDto"
+            }
+          }
+        },
+        "required": [
+          "totalCount",
+          "totalAmount",
+          "byTenant",
+          "byApartment"
+        ]
+      },
+      "GenerateBillsDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "today": {
+            "type": "string"
+          }
+        }
+      },
+      "GenerateBillsResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseCount": {
+            "type": "number",
+            "description": "参与生成的租约数"
+          },
+          "billIds": {
+            "description": "新生成的账单 id 列表",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "leaseCount",
+          "billIds"
         ]
       },
       "VoidBillResponseDto": {
@@ -5143,6 +5323,24 @@
           "createdAt"
         ]
       },
+      "PaginatedMeterReading": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeterReading"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
       "MeterReadingRoomDto": {
         "type": "object",
         "properties": {
@@ -5310,123 +5508,40 @@
           "completedBillIds"
         ]
       },
-      "LeaseListItemResponseDto": {
+      "PaginatedPayment": {
         "type": "object",
         "properties": {
-          "room": {
-            "$ref": "#/components/schemas/Room"
-          },
-          "tenant": {
-            "$ref": "#/components/schemas/Tenant"
-          },
-          "fees": {
+          "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/LeaseFee"
+              "$ref": "#/components/schemas/Payment"
             }
           },
-          "id": {
-            "type": "string"
-          },
-          "roomId": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "startDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "起租日期（UTC 零点的日期）"
-          },
-          "endDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "结束日期（UTC 零点的日期）"
-          },
-          "rentAmount": {
-            "type": "number",
-            "description": "每期租金"
-          },
-          "rentCycle": {
-            "type": "string",
-            "description": "付款周期",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
-          },
-          "depositAmount": {
-            "type": "number",
-            "description": "房租押金"
-          },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金"
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "description": "水费单价（元/吨）"
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "description": "电费单价（元/度）"
-          },
-          "status": {
-            "type": "string",
-            "description": "租约状态",
-            "enum": [
-              "DRAFT",
-              "ACTIVE",
-              "TERMINATED",
-              "EXPIRED",
-              "RENEWED"
-            ]
-          },
-          "terminatedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "退租时间"
-          },
-          "hasExpired": {
-            "type": "boolean",
-            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
+          "total": {
+            "type": "number"
           }
         },
         "required": [
-          "room",
-          "tenant",
-          "fees",
-          "id",
-          "roomId",
-          "tenantId",
-          "startDate",
-          "endDate",
-          "rentAmount",
-          "rentCycle",
-          "depositAmount",
-          "keyDepositAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "status",
-          "hasExpired",
-          "createdAt",
-          "updatedAt"
+          "items",
+          "total"
+        ]
+      },
+      "PaginatedLease": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Lease"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ]
       },
       "LeaseFeeItemDto": {
@@ -5547,6 +5662,12 @@
       "LeaseDetailResponseDto": {
         "type": "object",
         "properties": {
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -5640,15 +5761,10 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "deposits": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Deposit"
-            }
           }
         },
         "required": [
+          "deposits",
           "room",
           "tenant",
           "fees",
@@ -5666,8 +5782,7 @@
           "status",
           "hasExpired",
           "createdAt",
-          "updatedAt",
-          "deposits"
+          "updatedAt"
         ]
       },
       "UpdateLeaseDto": {
@@ -6293,6 +6408,24 @@
           "updatedAt"
         ]
       },
+      "PaginatedCheckout": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Checkout"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
+      },
       "VoidCheckoutDto": {
         "type": "object",
         "properties": {
@@ -6302,6 +6435,24 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "PaginatedLandlord": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Landlord"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ]
       },
       "CreateLandlordDto": {
@@ -6355,6 +6506,24 @@
             "type": "string"
           }
         }
+      },
+      "PaginatedMasterLease": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasterLease"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ]
       },
       "EscalationStepDto": {
         "type": "object",
@@ -7105,6 +7274,68 @@
           "recoverTransaction"
         ]
       },
+      "ExpenseItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expenseId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "RENT",
+              "UTILITY",
+              "OTHER"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「整租租金」「水费」"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属周期"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "expense": {
+            "$ref": "#/components/schemas/Expense"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "expenseId",
+          "category",
+          "name",
+          "amount",
+          "periodStart",
+          "periodEnd",
+          "expense",
+          "createdAt"
+        ]
+      },
       "Disbursement": {
         "type": "object",
         "properties": {
@@ -7246,66 +7477,22 @@
           "updatedAt"
         ]
       },
-      "ExpenseItem": {
+      "PaginatedExpense": {
         "type": "object",
         "properties": {
-          "id": {
-            "type": "string"
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Expense"
+            }
           },
-          "expenseId": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": [
-              "RENT",
-              "UTILITY",
-              "OTHER"
-            ]
-          },
-          "name": {
-            "type": "string",
-            "description": "展示名称，如「整租租金」「水费」"
-          },
-          "amount": {
+          "total": {
             "type": "number"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属周期"
-          },
-          "periodEnd": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "expense": {
-            "$ref": "#/components/schemas/Expense"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
-          "id",
-          "expenseId",
-          "category",
-          "name",
-          "amount",
-          "periodStart",
-          "periodEnd",
-          "expense",
-          "createdAt"
+          "items",
+          "total"
         ]
       },
       "GenerateExpensesDto": {

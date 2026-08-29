@@ -25,7 +25,6 @@ import {
 } from '@rental-hub/api-client';
 import type {
   ApartmentPeriodResultDto,
-  Bill,
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
 import { formatAmount, formatPercent } from '../lib/format';
@@ -79,8 +78,8 @@ export default function DashboardPage() {
   const overdueSummary = overdueQuery.data?.data ?? null;
 
   // 全量账单：用于「最早逾期」与「今日到期」待办
-  const billsQuery = useBillsControllerList();
-  const bills = (billsQuery.data?.data ?? []) as unknown as Bill[];
+  const billsQuery = useBillsControllerList({ pageSize: 1000 });
+  const bills = billsQuery.data?.data?.items ?? [];
 
   const today = dayjs().format('YYYY-MM-DD');
 
@@ -123,12 +122,13 @@ export default function DashboardPage() {
   // 待验收退房（待办）
   const pendingCheckoutQuery = useCheckoutsControllerList({
     status: 'PENDING',
+    pageSize: 1000,
   });
-  const pendingCheckouts = pendingCheckoutQuery.data?.data ?? [];
+  const pendingCheckouts = pendingCheckoutQuery.data?.data?.items ?? [];
 
   // 本月待抄表：以生效租约数作为需抄表房间数近似
   const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
-  const meterTodoCount = leasesQuery.data?.data?.length ?? 0;
+  const meterTodoCount = leasesQuery.data?.data?.total ?? 0;
 
   // 即将出账摘要：3 天内出账房间的读数齐备情况
   // 接口需 bill:view 权限，失败（如 403）时静默降级，不渲染该待办
@@ -150,11 +150,11 @@ export default function DashboardPage() {
   }, [meterRoomsQuery.data, meterRoomsQuery.isSuccess]);
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
-  const paymentsQuery = usePaymentsControllerList();
+  const paymentsQuery = usePaymentsControllerList({ pageSize: 1000 });
   const monthCollected = useMemo(() => {
     const start = month.startOf('month');
     const end = month.endOf('month');
-    return (paymentsQuery.data?.data ?? []).reduce((sum, payment) => {
+    return (paymentsQuery.data?.data?.items ?? []).reduce((sum, payment) => {
       const paidAt = payment.paidAt ? dayjs(payment.paidAt) : null;
       return paidAt && !paidAt.isBefore(start) && !paidAt.isAfter(end, 'day')
         ? sum + (payment.amount ?? 0)

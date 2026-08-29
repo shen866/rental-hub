@@ -101,9 +101,10 @@ export default function ApartmentDetailPage() {
 
   const { data: masterLeaseData } = useMasterLeasesControllerList({
     apartmentId: id,
+    pageSize: 1000,
   });
   const currentMasterLease = (() => {
-    const leases = masterLeaseData?.data ?? [];
+    const leases = masterLeaseData?.data?.items ?? [];
     return (
       leases.find((lease) => lease.status === 'ACTIVE') ??
       leases.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ??

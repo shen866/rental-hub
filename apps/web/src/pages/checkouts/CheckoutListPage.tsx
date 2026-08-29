@@ -63,12 +63,17 @@ export default function CheckoutListPage() {
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
-  // 一次性拉全量，分段计数与筛选均在客户端完成（保证计数一致）
-  const { data, isLoading } = useCheckoutsControllerList();
+  // 服务端分页 + 状态筛选，其他筛选在客户端完成（当前页）
+  const { data, isLoading } = useCheckoutsControllerList({
+    status: segment === 'all' ? undefined : segment,
+    page,
+    pageSize,
+  });
   const checkouts = useMemo(
-    () => (data?.data ?? []) as unknown as CheckoutRow[],
+    () => (data?.data?.items ?? []) as unknown as CheckoutRow[],
     [data],
   );
+  const total = data?.data?.total ?? 0;
 
   // 派生提前退租标记
   const rows = useMemo(
@@ -92,21 +97,20 @@ export default function CheckoutListPage() {
     return [...map.entries()].map(([value, label]) => ({ value, label }));
   }, [rows]);
 
-  // 分段计数
+  // 分段计数：仅"全部"显示服务端总数，其他状态不显示计数（服务端筛选）
   const counts = useMemo(() => {
     return {
-      all: rows.length,
-      PENDING: rows.filter((c) => c.status === 'PENDING').length,
-      INSPECTED: rows.filter((c) => c.status === 'INSPECTED').length,
-      SETTLED: rows.filter((c) => c.status === 'SETTLED').length,
-      VOID: rows.filter((c) => c.status === 'VOID').length,
+      all: total,
+      PENDING: 0,
+      INSPECTED: 0,
+      SETTLED: 0,
+      VOID: 0,
     };
-  }, [rows]);
+  }, [total]);
 
   // 客户端过滤 + 排序（待验收置顶、提前退租次之；同优先级按退租日期降序）
   const filtered = useMemo(() => {
     let list = rows;
-    if (segment !== 'all') list = list.filter((c) => c.status === segment);
     if (earlyOnly) list = list.filter((c) => c.isEarlyTermination);
     if (apartmentId) {
       list = list.filter(
@@ -138,7 +142,7 @@ export default function CheckoutListPage() {
         dayjs(b.terminateDate).valueOf() - dayjs(a.terminateDate).valueOf()
       );
     });
-  }, [rows, segment, earlyOnly, apartmentId, keyword]);
+  }, [rows, earlyOnly, apartmentId, keyword]);
 
   const columns: UxColumn[] = [
     { key: 'room', title: '房间 · 租客', width: 200 },
@@ -166,7 +170,10 @@ export default function CheckoutListPage() {
               count: counts[s],
             }))}
             value={segment}
-            onChange={(key) => setSegment(key as Segment)}
+            onChange={(key) => {
+              setSegment(key as Segment);
+              setPage(1);
+            }}
           />
           <div className="ux-select">
             <Select
@@ -175,7 +182,10 @@ export default function CheckoutListPage() {
               style={{ width: 160 }}
               options={apartmentOptions}
               value={apartmentId}
-              onChange={(v) => setApartmentId(v)}
+              onChange={(v) => {
+                setApartmentId(v);
+                setPage(1);
+              }}
             />
           </div>
           <SearchInput
@@ -189,7 +199,10 @@ export default function CheckoutListPage() {
               id="co-early-only"
               type="checkbox"
               checked={earlyOnly}
-              onChange={(e) => setEarlyOnly(e.target.checked)}
+              onChange={(e) => {
+                setEarlyOnly(e.target.checked);
+                setPage(1);
+              }}
             />
             <span className="track"></span>
             <span>仅看提前退租</span>
@@ -265,6 +278,7 @@ export default function CheckoutListPage() {
           page={page}
           pageSize={pageSize}
           onPageChange={setPage}
+          total={total}
         />
       </div>
     </div>

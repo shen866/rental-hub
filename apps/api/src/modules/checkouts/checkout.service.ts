@@ -6,6 +6,7 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, In, LessThanOrEqual, Not } from 'typeorm';
+import { paginate } from '../../common/utils/paginate';
 import { addMoney, mulMoney } from '../../common/utils/money.util';
 import { MetersService } from '../apartments/meters.service';
 import { MeterType } from '../apartments/entities/meter.entity';
@@ -65,15 +66,20 @@ export class CheckoutService {
   ) {}
 
   /** 验收单列表（可按状态筛选，双侧共用） */
-  async list(status?: CheckoutStatus) {
-    return this.dataSource.getRepository(Checkout).find({
-      where: { ...(status ? { status } : {}) },
-      relations: {
-        lease: { room: true, tenant: true },
-        masterLease: { apartment: true, landlord: true },
+  async list(status?: CheckoutStatus, page?: number, pageSize?: number) {
+    return paginate(
+      this.dataSource.getRepository(Checkout),
+      {
+        where: { ...(status ? { status } : {}) },
+        relations: {
+          lease: { room: true, tenant: true },
+          masterLease: { apartment: true, landlord: true },
+        },
+        order: { createdAt: 'DESC' },
       },
-      order: { createdAt: 'DESC' },
-    });
+      page,
+      pageSize,
+    );
   }
 
   /** 验收单详情（含结算单快照与双侧关联） */
