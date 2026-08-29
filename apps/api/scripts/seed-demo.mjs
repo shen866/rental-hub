@@ -12,8 +12,8 @@
  */
 
 const API_BASE = process.env.API_BASE ?? 'http://localhost:3006';
-const PHONE = process.env.SEED_PHONE ?? '19900000000';
-const PASSWORD = process.env.SEED_PASSWORD ?? 'REDACTED';
+const PHONE = process.env.SEED_PHONE ?? process.env.INITIAL_ADMIN_PHONE ?? '19900000000';
+const PASSWORD = process.env.SEED_PASSWORD ?? process.env.INITIAL_ADMIN_PASSWORD ?? 'REDACTED';
 
 let token = '';
 

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 export interface PaymentFormValues {
   amount: number;
+  discountAmount?: number;
   method: string;
   paidAt?: Dayjs;
   note?: string;
@@ -32,6 +33,8 @@ interface PaymentModalProps {
   initialMethod?: string;
   /** 金额最小值，默认 0 */
   amountMin?: number;
+  /** 减免上限，默认 10 元；仅收款方向显示 */
+  maxDiscount?: number;
   confirmLoading?: boolean;
   /** 底部提示文案 */
   hint?: ReactNode;
@@ -50,6 +53,7 @@ export default function PaymentModal({
   initialAmount,
   initialMethod,
   amountMin = 0,
+  maxDiscount = 10,
   confirmLoading,
   hint,
   onCancel,
@@ -62,6 +66,7 @@ export default function PaymentModal({
     if (open) {
       form.setFieldsValue({
         amount: initialAmount ?? 0,
+        discountAmount: undefined,
         method: initialMethod ?? methods[0]?.value,
         paidAt: undefined,
         note: undefined,
@@ -171,6 +176,27 @@ export default function PaymentModal({
             </Form.Item>
           </div>
         </div>
+
+        {isCollect && (
+          <div className="ux-form-item">
+            <label className="ux-form-label">
+              减免 <span className="hint">选填，最多 {maxDiscount} 元</span>
+            </label>
+            <div className="ux-field-with-suffix">
+              <Form.Item name="discountAmount" noStyle>
+                <InputNumber
+                  min={0}
+                  max={maxDiscount}
+                  precision={2}
+                  placeholder="0"
+                  style={{ width: '100%' }}
+                  className="ux-input mono"
+                />
+              </Form.Item>
+              <span className="suffix">元</span>
+            </div>
+          </div>
+        )}
 
         <div className="ux-form-item">
           <label className="ux-form-label">

@@ -366,41 +366,6 @@
         ]
       }
     },
-    "/api/v1/staff/auth/register": {
-      "post": {
-        "operationId": "AuthController_register",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RegisterDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AuthResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "该手机号已注册"
-          }
-        },
-        "summary": "注册账号",
-        "tags": [
-          "Auth"
-        ]
-      }
-    },
     "/api/v1/staff/auth/login": {
       "post": {
         "operationId": "AuthController_login",
@@ -3615,16 +3580,12 @@
           }
         }
       },
-      "RegisterDto": {
+      "LoginDto": {
         "type": "object",
         "properties": {
           "phone": {
             "type": "string",
             "format": "mobile-phone"
-          },
-          "username": {
-            "type": "string",
-            "minLength": 2
           },
           "password": {
             "type": "string",
@@ -3633,7 +3594,6 @@
         },
         "required": [
           "phone",
-          "username",
           "password"
         ]
       },
@@ -3726,23 +3686,6 @@
         "required": [
           "accessToken",
           "user"
-        ]
-      },
-      "LoginDto": {
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string",
-            "format": "mobile-phone"
-          },
-          "password": {
-            "type": "string",
-            "minLength": 6
-          }
-        },
-        "required": [
-          "phone",
-          "password"
         ]
       },
       "ProfileResponseDto": {
@@ -4705,9 +4648,9 @@
             "type": "number",
             "description": "实收金额"
           },
-          "waiverAmount": {
+          "discountAmount": {
             "type": "number",
-            "description": "抹零减免金额（0~1 元）"
+            "description": "减免金额（0~10 元，含抹零与小额优惠）"
           },
           "method": {
             "enum": [
@@ -4744,7 +4687,7 @@
           "billId",
           "recordedById",
           "amount",
-          "waiverAmount",
+          "discountAmount",
           "method",
           "paidAt",
           "bill",
@@ -5114,10 +5057,10 @@
             "type": "number",
             "minimum": 1
           },
-          "waiverAmount": {
+          "discountAmount": {
             "type": "number",
             "minimum": 0,
-            "maximum": 1
+            "maximum": 10
           },
           "method": {
             "enum": [

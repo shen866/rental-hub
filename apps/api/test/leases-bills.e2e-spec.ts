@@ -212,12 +212,12 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bill.totalAmount).toBe(RENT + FEE + 150 + 60);
     });
 
-    it('收款含抹零：账单结清为 PAID', async () => {
+    it('收款含减免：账单结清为 PAID', async () => {
       const total = RENT + FEE + 150 + 60; // 2310
       await http()
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
-        .send({ amount: total - 0.5, waiverAmount: 0.5, method: 'WECHAT' })
+        .send({ amount: total - 0.5, discountAmount: 0.5, method: 'WECHAT' })
         .expect(201);
 
       const bill = await getBill(secondBillId);
@@ -225,15 +225,16 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bill.paidAmount).toBe(total);
     });
 
-    it('抹零后实收+抹零不等于剩余应收时拒绝（400）', async () => {
+    it('收款加减免超过剩余应收时拒绝（400）', async () => {
       const bills = await listBills('UNPAID');
       const rentBill = bills.find((b) =>
         b.items.some((i: any) => i.category === 'RENT'),
       );
+      const remaining = rentBill.totalAmount - rentBill.paidAmount;
       await http()
         .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
         .set(account.headers)
-        .send({ amount: 100, waiverAmount: 0.5, method: 'CASH' })
+        .send({ amount: remaining + 1, discountAmount: 0.5, method: 'CASH' })
         .expect(400);
     });
   });

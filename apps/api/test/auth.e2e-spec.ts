@@ -13,49 +13,6 @@ describe('Auth (e2e)', () => {
     await app.close();
   });
 
-  describe('POST /api/auth/register', () => {
-    it('注册成功返回 accessToken 与用户信息', async () => {
-      const phone = randomPhone();
-      const res = await request(app.getHttpServer())
-        .post('/api/v1/staff/auth/register')
-        .send({ phone, username: '张三', password: 'secret123' })
-        .expect(201);
-
-      expect(res.body.data.accessToken).toEqual(expect.any(String));
-      expect(res.body.data.user.phone).toBe(phone);
-      expect(res.body.data.user.username).toBe('张三');
-      expect(res.body.data.user.passwordHash).toBeUndefined();
-    });
-
-    it('重复手机号注册返回 409', async () => {
-      const phone = randomPhone();
-      const http = request(app.getHttpServer());
-      await http
-        .post('/api/v1/staff/auth/register')
-        .send({ phone, username: '张三', password: 'secret123' })
-        .expect(201);
-
-      const res = await http
-        .post('/api/v1/staff/auth/register')
-        .send({ phone, username: '李四', password: 'secret123' })
-        .expect(409);
-      expect(res.body.statusCode).toBe(409);
-      expect(res.body.message).toContain('已注册');
-    });
-
-    it('非法手机号 / 过短密码返回 400', async () => {
-      const http = request(app.getHttpServer());
-      await http
-        .post('/api/v1/staff/auth/register')
-        .send({ phone: '123', username: '张三', password: 'secret123' })
-        .expect(400);
-      await http
-        .post('/api/v1/staff/auth/register')
-        .send({ phone: randomPhone(), username: '张三', password: '123' })
-        .expect(400);
-    });
-  });
-
   describe('POST /api/auth/login', () => {
     it('登录成功返回令牌', async () => {
       const { phone } = await createUser(app);
@@ -92,7 +49,6 @@ describe('Auth (e2e)', () => {
         .expect(200);
       expect(res.body.data.id).toBe(userId);
       expect(res.body.data.phone).toBe(phone);
-      // 独立部署：非首位注册用户默认无角色（role 可为 null）
       expect(res.body.data).toHaveProperty('role');
     });
 
@@ -115,13 +71,11 @@ describe('Auth (e2e)', () => {
         })
         .expect(200);
 
-      // 旧令牌立即失效
       await http
         .get('/api/v1/staff/auth/profile')
         .set('Authorization', `Bearer ${token}`)
         .expect(401);
 
-      // 旧密码登录失败、新密码登录成功
       await http
         .post('/api/v1/staff/auth/login')
         .send({ phone, password: 'e2e-pass-123456' })
