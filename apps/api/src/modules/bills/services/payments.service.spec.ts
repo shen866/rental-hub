@@ -321,7 +321,10 @@ describe('PaymentsService', () => {
         Array<{ amount: number; discountAmount: number }>
       > = {};
       paymentsRepo.save.mockImplementation((data) => {
-        const entry = { amount: data.amount, discountAmount: data.discountAmount };
+        const entry = {
+          amount: data.amount,
+          discountAmount: data.discountAmount,
+        };
         paymentsByBill[data.billId] = [
           ...(paymentsByBill[data.billId] ?? []),
           entry,

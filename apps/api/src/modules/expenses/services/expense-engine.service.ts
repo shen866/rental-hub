@@ -415,9 +415,10 @@ export class ExpenseEngineService {
   }
 
   /** 生成应付入口：指定拿房合同或全部生效合同 */
-  async generateExpenses(
-    options?: { masterLeaseId?: string; today?: Date },
-  ): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
+  async generateExpenses(options?: {
+    masterLeaseId?: string;
+    today?: Date;
+  }): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
     if (options?.masterLeaseId) {
       const masterLease = await this.masterLeaseQueries.findById(
         options.masterLeaseId,

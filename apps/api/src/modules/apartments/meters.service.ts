@@ -47,10 +47,7 @@ export class MetersService {
   }
 
   /** 创建表计：scope=APARTMENT 挂到路径公寓，scope=ROOM 挂到该公寓内的房间 */
-  async create(
-    apartmentId: string,
-    dto: CreateMeterDto,
-  ): Promise<Meter> {
+  async create(apartmentId: string, dto: CreateMeterDto): Promise<Meter> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id: apartmentId },
     });

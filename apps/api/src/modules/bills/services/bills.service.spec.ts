@@ -64,7 +64,13 @@ describe('BillsService', () => {
   describe('list', () => {
     it('返回账单列表（含房间、租客、条目、收款，附派生 isOverdue）', async () => {
       billsRepo.find.mockResolvedValue([
-        { id: 'b1', dueDate: '2099-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 0 },
+        {
+          id: 'b1',
+          dueDate: '2099-01-01',
+          status: BillStatus.UNPAID,
+          totalAmount: 100,
+          paidAmount: 0,
+        },
       ]);
       const result = await service.list();
       expect(billsRepo.find).toHaveBeenCalledWith(
@@ -93,10 +99,34 @@ describe('BillsService', () => {
 
     it('逾期筛选：仅返回 dueDate 早于今天且未结清的账单', async () => {
       billsRepo.find.mockResolvedValue([
-        { id: 'b1', dueDate: '2000-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 30 },
-        { id: 'b2', dueDate: '2000-01-01', status: BillStatus.PAID, totalAmount: 100, paidAmount: 100 },
-        { id: 'b3', dueDate: '2099-01-01', status: BillStatus.UNPAID, totalAmount: 100, paidAmount: 0 },
-        { id: 'b4', dueDate: '2000-01-01', status: BillStatus.WRITTEN_OFF, totalAmount: 100, paidAmount: 0 },
+        {
+          id: 'b1',
+          dueDate: '2000-01-01',
+          status: BillStatus.UNPAID,
+          totalAmount: 100,
+          paidAmount: 30,
+        },
+        {
+          id: 'b2',
+          dueDate: '2000-01-01',
+          status: BillStatus.PAID,
+          totalAmount: 100,
+          paidAmount: 100,
+        },
+        {
+          id: 'b3',
+          dueDate: '2099-01-01',
+          status: BillStatus.UNPAID,
+          totalAmount: 100,
+          paidAmount: 0,
+        },
+        {
+          id: 'b4',
+          dueDate: '2000-01-01',
+          status: BillStatus.WRITTEN_OFF,
+          totalAmount: 100,
+          paidAmount: 0,
+        },
       ]);
       const result = await service.list(undefined, true);
       expect(result.map((bill: { id: string }) => bill.id)).toEqual(['b1']);
@@ -151,9 +181,7 @@ describe('BillsService', () => {
   describe('getById', () => {
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
-      await expect(service.getById('b9')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getById('b9')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -202,18 +230,14 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.void('b1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.void('b1')).rejects.toThrow(BadRequestException);
       billsRepo.findOne.mockResolvedValue({
         id: 'b2',
         status: BillStatus.PAID,
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.void('b2')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.void('b2')).rejects.toThrow(BadRequestException);
     });
 
     it('零金额的已结清账单允许作废', async () => {
@@ -242,18 +266,14 @@ describe('BillsService', () => {
         totalAmount: 0,
         paidAmount: 0,
       });
-      await expect(service.remove('b1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.remove('b1')).rejects.toThrow(BadRequestException);
       billsRepo.findOne.mockResolvedValue({
         id: 'b2',
         status: BillStatus.PAID,
         totalAmount: 100,
         paidAmount: 100,
       });
-      await expect(service.remove('b2')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.remove('b2')).rejects.toThrow(BadRequestException);
     });
 
     it('删除时同时删除收款记录', async () => {

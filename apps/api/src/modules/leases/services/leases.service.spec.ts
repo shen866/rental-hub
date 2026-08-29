@@ -143,9 +143,9 @@ describe('LeasesService', () => {
 
     it('租约不存在时抛出 404', async () => {
       leasesRepo.findOne.mockResolvedValue(null);
-      await expect(
-        service.update('l9', { rentAmount: 1200 }),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.update('l9', { rentAmount: 1200 })).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it.each([LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.EXPIRED])(
@@ -198,9 +198,7 @@ describe('LeasesService', () => {
 
     it('租约不存在时抛出 404', async () => {
       leasesRepo.findOne.mockResolvedValue(null);
-      await expect(service.terminate('l9')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.terminate('l9')).rejects.toThrow(NotFoundException);
     });
 
     it.each([LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.EXPIRED])(

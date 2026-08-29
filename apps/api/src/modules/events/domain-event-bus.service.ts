@@ -37,9 +37,12 @@ export class DomainEventBus {
     eventType: string,
     handler: DomainEventHandler<T>,
   ): () => void {
-    this.emitter.on(eventType, handler);
+    const listener = (...args: unknown[]) => {
+      void handler(args[0] as T, args[1] as DomainEventMeta);
+    };
+    this.emitter.on(eventType, listener);
     return () => {
-      this.emitter.off(eventType, handler);
+      this.emitter.off(eventType, listener);
     };
   }
 
@@ -49,9 +52,9 @@ export class DomainEventBus {
     payload: T,
     meta: DomainEventMeta,
   ): Promise<void> {
-    const handlers = this.emitter.listeners(
-      eventType,
-    ) as Array<DomainEventHandler<T>>;
+    const handlers = this.emitter.listeners(eventType) as Array<
+      DomainEventHandler<T>
+    >;
     for (const handler of handlers) {
       try {
         await handler(payload, meta);
@@ -67,9 +70,9 @@ export class DomainEventBus {
 
   /** 宽松发布（应用事件用）：订阅者异常仅记录，不向触发方抛出 */
   async publish<T>(eventType: string, payload: T): Promise<void> {
-    const handlers = this.emitter.listeners(
-      eventType,
-    ) as Array<DomainEventHandler<T>>;
+    const handlers = this.emitter.listeners(eventType) as Array<
+      DomainEventHandler<T>
+    >;
     for (const handler of handlers) {
       try {
         await handler(payload, {

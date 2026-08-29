@@ -48,7 +48,9 @@ export class BillsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）' })
+  @ApiOperation({
+    summary: '账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）',
+  })
   list(
     @Query() query: ListBillsQueryDto,
   ): Promise<Array<Bill & { isOverdue: boolean }>> {
@@ -57,7 +59,9 @@ export class BillsController {
 
   @Get('overdue-summary')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）' })
+  @ApiOperation({
+    summary: '逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）',
+  })
   @ApiOkResponse({ type: OverdueSummaryResponseDto })
   overdueSummary(): Promise<OverdueSummaryResponseDto> {
     return this.billsService.overdueSummary();
@@ -137,9 +141,7 @@ export class BillsController {
   @ApiBadRequestResponse({
     description: '仅包含水电项目的账单需要重新出账',
   })
-  async retryBilling(
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  async retryBilling(@Param('id', ParseUUIDPipe) id: string) {
     const bill = await this.billsService.getById(id);
     const hasUtilityItems =
       bill.items.some(

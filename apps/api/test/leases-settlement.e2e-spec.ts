@@ -30,7 +30,8 @@ describe('租约退租与续租结算（e2e）', () => {
 
   const http = () => request(app.getHttpServer());
 
-  const setupRoomAndLease = async (roomNoBase: string, deposit: number) => { const roomNo = roomNoBase + '-' + Math.floor(Math.random() * 1e6);
+  const setupRoomAndLease = async (roomNoBase: string, deposit: number) => {
+    const roomNo = roomNoBase + '-' + Math.floor(Math.random() * 1e6);
     const aptRes = await http()
       .post('/api/v1/staff/apartments')
       .set(account.headers)
@@ -81,7 +82,10 @@ describe('租约退租与续租结算（e2e）', () => {
   };
 
   const billsFor = async (leaseId: string): Promise<any[]> => {
-    const res = await http().get('/api/v1/staff/bills').set(account.headers).expect(200);
+    const res = await http()
+      .get('/api/v1/staff/bills')
+      .set(account.headers)
+      .expect(200);
     return res.body.data.filter((bill: any) => bill.leaseId === leaseId);
   };
 
@@ -214,7 +218,9 @@ describe('租约退租与续租结算（e2e）', () => {
       ['UNPAID', 'PENDING'].includes(b.status),
     );
     for (const bill of open) {
-      const remaining = round2(Number(bill.totalAmount) - Number(bill.paidAmount));
+      const remaining = round2(
+        Number(bill.totalAmount) - Number(bill.paidAmount),
+      );
       await http()
         .post(`/api/v1/staff/bills/${bill.id}/payments`)
         .set(account.headers)

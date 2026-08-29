@@ -116,9 +116,8 @@ describe('CheckoutService', () => {
     });
     const dataSource = {
       getRepository,
-      transaction: jest.fn(
-        (cb: (manager: EntityManager) => unknown) =>
-          cb({ getRepository } as never),
+      transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
+        cb({ getRepository } as never),
       ),
     };
 
@@ -204,10 +203,12 @@ describe('CheckoutService', () => {
     });
 
     it('非生效租约不可退租', async () => {
-      leaseRepo.findOne.mockResolvedValue(buildLease({ status: LeaseStatus.DRAFT }));
-      await expect(
-        service.terminateLease('l1', {}, 'u1'),
-      ).rejects.toThrow(BadRequestException);
+      leaseRepo.findOne.mockResolvedValue(
+        buildLease({ status: LeaseStatus.DRAFT }),
+      );
+      await expect(service.terminateLease('l1', {}, 'u1')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('缺省统一结算：结算后未完成账单批量核销 WRITTEN_OFF 并备注退租统一结算', async () => {
@@ -288,7 +289,10 @@ describe('CheckoutService', () => {
         status: SettlementStatus.SETTLED,
       });
       leaseRepo.findOne.mockResolvedValue(
-        buildLease({ status: LeaseStatus.TERMINATED, endDate: utc('2099-12-31') }),
+        buildLease({
+          status: LeaseStatus.TERMINATED,
+          endDate: utc('2099-12-31'),
+        }),
       );
 
       await service.void('c1', '结算金额算错');
@@ -332,7 +336,10 @@ describe('CheckoutService', () => {
         .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
       settlementRepo.findOne.mockResolvedValue(null);
       leaseRepo.findOne.mockResolvedValue(
-        buildLease({ status: LeaseStatus.TERMINATED, endDate: utc('2000-01-01') }),
+        buildLease({
+          status: LeaseStatus.TERMINATED,
+          endDate: utc('2000-01-01'),
+        }),
       );
 
       await service.void('c1', '重算');
@@ -363,9 +370,11 @@ describe('CheckoutService', () => {
       settlementRepo.findOne.mockResolvedValue(null);
       const masterLeaseRepoUpdate = jest.fn();
       // MasterLease repo 是独立 mock：通过 update 断言前先替换
-      const mlRepo = (service as unknown as {
-        dataSource: { getRepository: (e: unknown) => RepoMock };
-      }).dataSource.getRepository(MasterLease);
+      const mlRepo = (
+        service as unknown as {
+          dataSource: { getRepository: (e: unknown) => RepoMock };
+        }
+      ).dataSource.getRepository(MasterLease);
       mlRepo.findOne.mockResolvedValue({
         id: 'ml1',
         apartmentId: 'a1',

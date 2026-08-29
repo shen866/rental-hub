@@ -53,7 +53,9 @@ describe('Auth (e2e)', () => {
     });
 
     it('未携带令牌返回 401', async () => {
-      await request(app.getHttpServer()).get('/api/v1/staff/auth/profile').expect(401);
+      await request(app.getHttpServer())
+        .get('/api/v1/staff/auth/profile')
+        .expect(401);
     });
   });
 

@@ -16,10 +16,7 @@ import { User } from '../../users/entities/user.entity';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 /** 收款入参 */
@@ -243,15 +240,11 @@ export class PaymentsService {
         remainingPayment = subMoney(remainingPayment, applyAmount);
         const afterPayment = subMoney(billRemaining, applyAmount);
         if (remainingDiscount > 0 && afterPayment > 0) {
-          applyDiscount = roundMoney(
-            Math.min(remainingDiscount, afterPayment),
-          );
+          applyDiscount = roundMoney(Math.min(remainingDiscount, afterPayment));
           remainingDiscount = subMoney(remainingDiscount, applyDiscount);
         }
       } else {
-        applyDiscount = roundMoney(
-          Math.min(remainingDiscount, billRemaining),
-        );
+        applyDiscount = roundMoney(Math.min(remainingDiscount, billRemaining));
         remainingDiscount = subMoney(remainingDiscount, applyDiscount);
       }
       if (applyAmount > 0 || applyDiscount > 0) {

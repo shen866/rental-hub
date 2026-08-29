@@ -183,7 +183,10 @@ describe('ExpenseEngineService', () => {
       const masterLease = buildMasterLease({
         rentStartDate: utc('2025-02-01'),
       });
-      const dates = service.getBillingDatesThrough(masterLease, utc('2025-03-15'));
+      const dates = service.getBillingDatesThrough(
+        masterLease,
+        utc('2025-03-15'),
+      );
       expect(dates.map((date) => date.toISOString())).toEqual([
         utc('2025-02-01').toISOString(),
         utc('2025-03-01').toISOString(),

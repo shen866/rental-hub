@@ -73,9 +73,7 @@ describe('ActivateLeaseService', () => {
   it('激活：置 ACTIVE、建押金账单、无读数按 0 补齐、占房、生成首期账单', async () => {
     const result = await useCase.execute('lease1');
 
-    expect(leasesService.assertActivatable).toHaveBeenCalledWith(
-      'lease1',
-    );
+    expect(leasesService.assertActivatable).toHaveBeenCalledWith('lease1');
     expect(leasesService.activateLeaseRecord).toHaveBeenCalledWith(
       manager,
       draftLease,

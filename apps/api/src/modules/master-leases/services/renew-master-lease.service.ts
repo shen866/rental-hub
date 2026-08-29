@@ -31,10 +31,7 @@ export class RenewMasterLeaseService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
-  async execute(
-    id: string,
-    dto: RenewMasterLeaseDto,
-  ): Promise<MasterLease> {
+  async execute(id: string, dto: RenewMasterLeaseDto): Promise<MasterLease> {
     const oldLease = await this.masterLeasesService.getById(id);
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以续租');

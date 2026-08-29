@@ -53,9 +53,7 @@ export class LandlordDepositService {
   }
 
   /** 付房东押金台账：含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
-  list(
-    status?: LandlordDepositStatus,
-  ): Promise<LandlordDeposit[]> {
+  list(status?: LandlordDepositStatus): Promise<LandlordDeposit[]> {
     return this.deposits().find({
       where: { ...(status ? { status } : {}) },
       relations: {

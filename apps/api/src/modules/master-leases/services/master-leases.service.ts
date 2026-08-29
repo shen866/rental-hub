@@ -27,7 +27,8 @@ export const startOfMasterLeaseDay = (date: Date | string) =>
 export const computeRentStartDate = (
   startDate: Date | string,
   freeRentMonths: number,
-): Date => startOfMasterLeaseDay(startDate).add(freeRentMonths, 'month').toDate();
+): Date =>
+  startOfMasterLeaseDay(startDate).add(freeRentMonths, 'month').toDate();
 
 /**
  * 拿房合同域服务：只负责合同自身的规则——校验、状态机、公寓排他、CRUD。
@@ -44,13 +45,11 @@ export class MasterLeasesService {
   ) {}
 
   /** 按组织列出拿房合同（含公寓、房东） */
-  list(
-    filters?: {
-      status?: MasterLeaseStatus;
-      apartmentId?: string;
-      landlordId?: string;
-    },
-  ): Promise<MasterLease[]> {
+  list(filters?: {
+    status?: MasterLeaseStatus;
+    apartmentId?: string;
+    landlordId?: string;
+  }): Promise<MasterLease[]> {
     return this.masterLeasesRepository.find({
       where: {
         ...(filters?.status ? { status: filters.status } : {}),
@@ -73,9 +72,7 @@ export class MasterLeasesService {
   }
 
   /** 签约前置校验：公寓与房东属于本组织；直接生效时校验公寓排他 */
-  async assertSignable(
-    dto: SignMasterLeaseDto,
-  ): Promise<void> {
+  async assertSignable(dto: SignMasterLeaseDto): Promise<void> {
     await this.apartmentsService.getById(dto.apartmentId);
     await this.landlordsService.getById(dto.landlordId);
     if (dto.status === MasterLeaseStatus.ACTIVE) {
@@ -136,9 +133,7 @@ export class MasterLeasesService {
   }
 
   /** 激活前置校验：合同须为 DRAFT，公寓无其他生效拿房合同 */
-  async assertActivatable(
-    id: string,
-  ): Promise<{ masterLease: MasterLease }> {
+  async assertActivatable(id: string): Promise<{ masterLease: MasterLease }> {
     const masterLease = await this.masterLeasesRepository.findOne({
       where: { id },
     });

@@ -46,9 +46,7 @@ export class LeasesService {
     return this.lifecycle.withLeaseExpiredFlag(leases);
   }
 
-  async getById(
-    id: string,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
+  async getById(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
       relations: {
@@ -62,9 +60,7 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
-  async assertSignable(
-    dto: CreateLeaseDto,
-  ): Promise<{ room: Room }> {
+  async assertSignable(dto: CreateLeaseDto): Promise<{ room: Room }> {
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
       relations: { apartment: true },
@@ -145,9 +141,7 @@ export class LeasesService {
     return this.getById(id);
   }
 
-  async assertActivatable(
-    id: string,
-  ): Promise<{ lease: Lease }> {
+  async assertActivatable(id: string): Promise<{ lease: Lease }> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
       relations: { fees: true },
@@ -176,9 +170,7 @@ export class LeasesService {
     return { ...lease, status: LeaseStatus.ACTIVE };
   }
 
-  async terminate(
-    id: string,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
+  async terminate(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
     });

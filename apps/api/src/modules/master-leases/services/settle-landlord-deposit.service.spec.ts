@@ -58,9 +58,7 @@ describe('SettleLandlordDepositService', () => {
           provide: DataSource,
           useValue: {
             // 无外部事务时服务自包事务（ADR-002 同事务写 outbox）
-            transaction: jest.fn(
-              (cb: (manager: unknown) => unknown) => cb({}),
-            ),
+            transaction: jest.fn((cb: (manager: unknown) => unknown) => cb({})),
           },
         },
         { provide: MasterLeasesService, useValue: masterLeasesService },
@@ -73,9 +71,7 @@ describe('SettleLandlordDepositService', () => {
 
   it('押金记录不存在时抛出 404', async () => {
     landlordDepositService.findByMasterLease.mockResolvedValue(null);
-    await expect(service.execute('ml1', {})).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(service.execute('ml1', {})).rejects.toThrow(NotFoundException);
   });
 
   it('扣减加回收金额超过押金可用额时抛出 400', async () => {

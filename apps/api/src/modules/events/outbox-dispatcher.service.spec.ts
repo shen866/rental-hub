@@ -1,9 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { DomainEventBus } from './domain-event-bus.service';
-import {
-  OutboxDispatcher,
-} from './outbox-dispatcher.service';
+import { OutboxDispatcher } from './outbox-dispatcher.service';
 import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
 
 type RepoMock = {
@@ -59,9 +57,8 @@ describe('OutboxDispatcher', () => {
     bus = { deliver: jest.fn().mockResolvedValue(undefined) };
     // 关键：领取查询必须走 dataSource.transaction（FOR UPDATE 需事务内执行）
     dataSource = {
-      transaction: jest.fn(
-        (cb: (manager: EntityManager) => unknown) =>
-          cb({ getRepository: () => repo } as never),
+      transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
+        cb({ getRepository: () => repo } as never),
       ),
       getRepository: jest.fn().mockReturnValue(repo),
     };
@@ -81,10 +78,9 @@ describe('OutboxDispatcher', () => {
     await dispatcher.dispatchPending();
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
     expect(repo.createQueryBuilder).toHaveBeenCalledWith('event');
-    expect(qb.where).toHaveBeenCalledWith(
-      'event.status IN (:...statuses)',
-      { statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED] },
-    );
+    expect(qb.where).toHaveBeenCalledWith('event.status IN (:...statuses)', {
+      statuses: [OutboxStatus.PENDING, OutboxStatus.FAILED],
+    });
     expect(qb.andWhere).toHaveBeenCalledWith('event.attempts < :max', {
       max: OutboxDispatcher.MAX_ATTEMPTS,
     });

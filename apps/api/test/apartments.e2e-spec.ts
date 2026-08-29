@@ -1,6 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { createTestApp, createUserAndOrg, randomPhone, TestAccount } from './helpers';
+import {
+  createTestApp,
+  createUserAndOrg,
+  randomPhone,
+  TestAccount,
+} from './helpers';
 
 describe('Apartments & Rooms (e2e)', () => {
   let app: INestApplication;

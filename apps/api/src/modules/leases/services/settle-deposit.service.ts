@@ -11,10 +11,7 @@ import {
 } from '../entities/deposit-transaction.entity';
 import { Deposit, DepositStatus } from '../entities/deposit.entity';
 import { depositAvailable, DepositService } from './deposit.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 export type SettleDepositInput = {

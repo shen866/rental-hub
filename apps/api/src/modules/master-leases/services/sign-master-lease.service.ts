@@ -9,10 +9,7 @@ import {
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 /**
@@ -30,17 +27,12 @@ export class SignMasterLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  async execute(
-    dto: SignMasterLeaseDto,
-  ): Promise<MasterLease> {
+  async execute(dto: SignMasterLeaseDto): Promise<MasterLease> {
     await this.masterLeasesService.assertSignable(dto);
 
     const masterLeaseId = await this.dataSource.transaction(async (manager) => {
       const masterLease =
-        await this.masterLeasesService.createMasterLeaseRecord(
-          manager,
-          dto,
-        );
+        await this.masterLeasesService.createMasterLeaseRecord(manager, dto);
       // 草稿只落合同，不产生任何押金/应付联动
       if (masterLease.status !== MasterLeaseStatus.ACTIVE) {
         return masterLease.id;

@@ -297,9 +297,9 @@ describe('MeterReadingsService', () => {
       ]);
       meterReadingsRepo.find.mockResolvedValue([]);
       const soon = dayjs.utc().add(2, 'day').startOf('day').toDate();
-      billingEngine.getNextBillingDate.mockImplementation((lease: {
-        id: string;
-      }) => (lease.id === 'l1' ? soon : null));
+      billingEngine.getNextBillingDate.mockImplementation(
+        (lease: { id: string }) => (lease.id === 'l1' ? soon : null),
+      );
       billingEngine.hasCompleteReadingsForBillingDate.mockResolvedValue(true);
 
       const result = await service.listRooms();

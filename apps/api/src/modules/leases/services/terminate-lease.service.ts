@@ -10,11 +10,7 @@ import { CheckoutService } from '../../checkouts/checkout.service';
 export class TerminateLeaseService {
   constructor(private readonly checkoutService: CheckoutService) {}
 
-  async execute(
-    leaseId: string,
-    dto: TerminateLeaseDto,
-    operatorId: string,
-  ) {
+  async execute(leaseId: string, dto: TerminateLeaseDto, operatorId: string) {
     return this.checkoutService.terminateLease(leaseId, dto, operatorId);
   }
 }

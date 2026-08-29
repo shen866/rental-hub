@@ -34,10 +34,7 @@ export default function PaymentListPage() {
   }, [data, range]);
 
   const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
-  const totalDiscount = payments.reduce(
-    (sum, p) => sum + p.discountAmount,
-    0,
-  );
+  const totalDiscount = payments.reduce((sum, p) => sum + p.discountAmount, 0);
 
   const columns: ColumnsType<Payment> = [
     {

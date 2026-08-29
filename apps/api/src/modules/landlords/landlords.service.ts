@@ -16,10 +16,7 @@ export class LandlordsService {
 
   async list(keyword?: string): Promise<Landlord[]> {
     const where = keyword
-      ? [
-          { name: ILike(`%${keyword}%`) },
-          { phone: ILike(`%${keyword}%`) },
-        ]
+      ? [{ name: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
       : {};
     return this.landlordsRepository.find({
       where,
@@ -27,16 +24,14 @@ export class LandlordsService {
     });
   }
 
-  async create(
-    data: {
-      name: string;
-      phone: string;
-      idNumber?: string;
-      bankAccount?: string;
-      bankName?: string;
-      note?: string;
-    },
-  ): Promise<Landlord> {
+  async create(data: {
+    name: string;
+    phone: string;
+    idNumber?: string;
+    bankAccount?: string;
+    bankName?: string;
+    note?: string;
+  }): Promise<Landlord> {
     const existing = await this.landlordsRepository.findOne({
       where: { phone: data.phone },
     });

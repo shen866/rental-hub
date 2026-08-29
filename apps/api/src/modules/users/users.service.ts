@@ -87,8 +87,7 @@ export class UsersService {
     if (existing) throw new ConflictException('该手机号已注册');
     const role = await this.rolesService.findById(data.roleId);
     if (!role) throw new NotFoundException('角色不存在');
-    const rounds =
-      this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
+    const rounds = this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
     const passwordHash = await bcrypt.hash(data.password, rounds);
     return this.createUser({
       phone: data.phone,

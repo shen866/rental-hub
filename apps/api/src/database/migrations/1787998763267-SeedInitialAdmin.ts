@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
 import * as bcrypt from 'bcryptjs';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
@@ -41,7 +42,10 @@ export class SeedInitialAdmin1787998763267 implements MigrationInterface {
       return;
     }
 
-    const passwordHash = await bcrypt.hash(getInitialPassword(), BCRYPT_SALT_ROUNDS);
+    const passwordHash = await bcrypt.hash(
+      getInitialPassword(),
+      BCRYPT_SALT_ROUNDS,
+    );
     await queryRunner.query(
       `INSERT INTO users (phone, username, "passwordHash", "roleId")
        VALUES ($1, $2, $3, $4)`,
@@ -50,9 +54,8 @@ export class SeedInitialAdmin1787998763267 implements MigrationInterface {
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `DELETE FROM users WHERE phone = $1`,
-      [getInitialPhone()],
-    );
+    await queryRunner.query(`DELETE FROM users WHERE phone = $1`, [
+      getInitialPhone(),
+    ]);
   }
 }

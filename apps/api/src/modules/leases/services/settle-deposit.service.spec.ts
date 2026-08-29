@@ -83,8 +83,8 @@ describe('SettleDepositService（押金抵扣 / 多退少补 / 倒欠）', () =>
     manager = { getRepository } as never;
     const dataSource = {
       getRepository,
-      transaction: jest.fn(
-        (cb: (manager: EntityManager) => unknown) => cb(manager),
+      transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
+        cb(manager),
       ),
     };
 

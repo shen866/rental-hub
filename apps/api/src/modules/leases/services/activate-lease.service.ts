@@ -5,10 +5,7 @@ import { DepositType } from '../entities/deposit.entity';
 import { Lease } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 @Injectable()
@@ -20,12 +17,8 @@ export class ActivateLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  async execute(
-    id: string,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
-    const { lease } = await this.leasesService.assertActivatable(
-      id,
-    );
+  async execute(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
+    const { lease } = await this.leasesService.assertActivatable(id);
 
     await this.dataSource.transaction(async (manager) => {
       const activeLease = await this.leasesService.activateLeaseRecord(

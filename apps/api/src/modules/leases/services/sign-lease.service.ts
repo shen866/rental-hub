@@ -6,10 +6,7 @@ import { DepositType } from '../entities/deposit.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 @Injectable()
@@ -21,12 +18,8 @@ export class SignLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  async execute(
-    dto: CreateLeaseDto,
-  ): Promise<LeaseWithExpiredFlag<Lease>> {
-    const { room } = await this.leasesService.assertSignable(
-      dto,
-    );
+  async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
+    const { room } = await this.leasesService.assertSignable(dto);
 
     const leaseId = await this.dataSource.transaction(async (manager) => {
       const { lease, fees } = await this.leasesService.createLeaseRecord(

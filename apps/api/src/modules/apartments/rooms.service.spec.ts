@@ -64,9 +64,7 @@ describe('RoomsService', () => {
   describe('getById', () => {
     it('房间不存在时抛出 404', async () => {
       roomsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('r9')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getById('r9')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -134,9 +132,9 @@ describe('RoomsService', () => {
         status: RoomStatus.VACANT,
       });
       roomsRepository.count.mockResolvedValue(1);
-      await expect(
-        service.update('r1', { roomNo: '102' }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.update('r1', { roomNo: '102' })).rejects.toThrow(
+        ConflictException,
+      );
     });
   });
 
@@ -151,9 +149,7 @@ describe('RoomsService', () => {
     it('存在生效租约时拒绝删除', async () => {
       roomsRepository.findOne.mockResolvedValue({ id: 'r1' });
       leasesRepository.count.mockResolvedValue(1);
-      await expect(service.remove('r1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.remove('r1')).rejects.toThrow(BadRequestException);
       expect(leasesRepository.count).toHaveBeenCalledWith({
         where: { roomId: 'r1', status: LeaseStatus.ACTIVE },
       });

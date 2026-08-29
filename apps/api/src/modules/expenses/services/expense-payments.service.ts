@@ -150,9 +150,7 @@ export class ExpensePaymentsService {
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement[]> {
-    const masterLease = await this.masterLeaseQueries.findById(
-      masterLeaseId,
-    );
+    const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
 
     const expenses = await this.expenses(manager).find({
