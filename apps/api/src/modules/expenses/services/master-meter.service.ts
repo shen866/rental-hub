@@ -39,13 +39,8 @@ export class MasterMeterService {
   }
 
   /** 录入总表读数（归属拿房合同），并自动重试该合同水电金额为 0 的未结清应付 */
-  async record(
-    masterLeaseId: string,
-    input: RecordMasterMeterReadingInput,
-  ) {
-    const masterLease = await this.masterLeaseQueries.findById(
-      masterLeaseId,
-    );
+  async record(masterLeaseId: string, input: RecordMasterMeterReadingInput) {
+    const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
 
     const readingDate = dayjs.utc(input.readingDate).startOf('day').toDate();
@@ -89,9 +84,7 @@ export class MasterMeterService {
     });
     const retried = await Promise.all(
       pendingExpenses.map((expense) =>
-        this.expenseEngine
-          .retryExpenseBilling(expense.id)
-          .catch(() => null),
+        this.expenseEngine.retryExpenseBilling(expense.id).catch(() => null),
       ),
     );
 

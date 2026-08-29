@@ -37,10 +37,7 @@ export class LedgerService {
   constructor(private readonly dataSource: DataSource) {}
 
   /** 单公寓账期对账 */
-  async apartmentPeriod(
-    apartmentId: string,
-    period: string,
-  ) {
+  async apartmentPeriod(apartmentId: string, period: string) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({
       where: { id: apartmentId },
       relations: { rooms: true },
@@ -106,11 +103,7 @@ export class LedgerService {
     );
 
     // 水电差价（收益口径：Σ分表费用 − 总表费用）
-    const utilityDiff = await this.utilityDiff(
-      apartmentId,
-      start,
-      end,
-    );
+    const utilityDiff = await this.utilityDiff(apartmentId, start, end);
 
     // 空置成本（分解指标）：整租租金 × 空置房间数 / 可租房间数
     const vacancyCost =
@@ -179,9 +172,7 @@ export class LedgerService {
     const rows: Array<Awaited<ReturnType<LedgerService['apartmentPeriod']>>> =
       [];
     for (const apartment of apartments) {
-      rows.push(
-        await this.apartmentPeriod(apartment.id, period),
-      );
+      rows.push(await this.apartmentPeriod(apartment.id, period));
     }
     return {
       period,

@@ -23,7 +23,10 @@ export const isBillOverdue = (
   today: Date = new Date(),
 ): boolean =>
   OPEN_BILL_STATUSES.includes(bill.status) &&
-  dayjs.utc(bill.dueDate).startOf('day').isBefore(dayjs.utc(today).startOf('day')) &&
+  dayjs
+    .utc(bill.dueDate)
+    .startOf('day')
+    .isBefore(dayjs.utc(today).startOf('day')) &&
   subMoney(bill.totalAmount, bill.paidAmount) > 0;
 
 /** 账单逾期未收金额 */
@@ -46,11 +49,17 @@ export class BillsService {
   async list(status?: BillStatus, overdue?: boolean) {
     const bills = await this.bills().find({
       where: { ...(status ? { status } : {}) },
-      relations: { lease: { room: true, tenant: true }, items: true, payments: true },
+      relations: {
+        lease: { room: true, tenant: true },
+        items: true,
+        payments: true,
+      },
       order: { dueDate: 'ASC' },
     });
     return bills
-      .filter((bill) => (overdue === undefined ? true : isBillOverdue(bill) === overdue))
+      .filter((bill) =>
+        overdue === undefined ? true : isBillOverdue(bill) === overdue,
+      )
       .map((bill) => ({ ...bill, isOverdue: isBillOverdue(bill) }));
   }
 
@@ -58,7 +67,11 @@ export class BillsService {
   async getById(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
-      relations: { lease: { room: true, tenant: true }, items: true, payments: true },
+      relations: {
+        lease: { room: true, tenant: true },
+        items: true,
+        payments: true,
+      },
     });
     if (!bill) throw new NotFoundException('账单不存在');
     return { ...bill, isOverdue: isBillOverdue(bill) };

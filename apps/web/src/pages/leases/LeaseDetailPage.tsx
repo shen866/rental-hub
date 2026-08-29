@@ -55,8 +55,7 @@ import {
   RENT_CYCLE,
 } from '../../constants/enums';
 
-type ActionModal =
-  'update' | 'renew' | 'terminate' | null;
+type ActionModal = 'update' | 'renew' | 'terminate' | null;
 
 interface UpdateForm {
   rentAmount: number;
@@ -606,7 +605,12 @@ export default function LeaseDetailPage() {
         <Typography.Paragraph type="secondary">
           续租将生成一条 RENEWED 关联的新租约，原租约押金自动结转到新租约。
         </Typography.Paragraph>
-        <Form<RenewForm> form={renewForm} layout="vertical" preserve={false} onFinish={onRenew}>
+        <Form<RenewForm>
+          form={renewForm}
+          layout="vertical"
+          preserve={false}
+          onFinish={onRenew}
+        >
           <Form.Item
             name="endDate"
             label="新租约结束日期"

@@ -1,8 +1,5 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import {
-  DomainEventBus,
-  DomainEventMeta,
-} from './domain-event-bus.service';
+import { DomainEventBus, DomainEventMeta } from './domain-event-bus.service';
 import { DomainEventType } from './domain-event';
 
 /**

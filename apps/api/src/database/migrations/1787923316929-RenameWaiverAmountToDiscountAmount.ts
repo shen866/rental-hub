@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class RenameWaiverAmountToDiscountAmount1787923316929
-  implements MigrationInterface
-{
+export class RenameWaiverAmountToDiscountAmount1787923316929 implements MigrationInterface {
   name = 'RenameWaiverAmountToDiscountAmount1787923316929';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

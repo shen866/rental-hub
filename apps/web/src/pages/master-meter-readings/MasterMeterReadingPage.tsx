@@ -236,7 +236,11 @@ export default function MasterMeterReadingPage() {
       title: '操作',
       key: 'action',
       render: (_, record) => (
-        <Button type="link" size="small" onClick={() => setHistoryLease(record)}>
+        <Button
+          type="link"
+          size="small"
+          onClick={() => setHistoryLease(record)}
+        >
           查看历史
         </Button>
       ),

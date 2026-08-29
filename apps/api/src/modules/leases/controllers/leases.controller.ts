@@ -85,10 +85,7 @@ export class LeasesController {
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
   @ApiBadRequestResponse({ description: '仅生效租约可以变更' })
-  update(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateLeaseDto,
-  ) {
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLeaseDto) {
     return this.leasesService.update(id, dto);
   }
 

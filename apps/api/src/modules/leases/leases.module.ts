@@ -59,4 +59,3 @@ import { DepositsController } from './controllers/deposits.controller';
   exports: [LeasesService, LeaseLifecycleService, TerminateLeaseService],
 })
 export class LeasesModule {}
-

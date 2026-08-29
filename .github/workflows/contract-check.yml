@@ -1,4 +1,4 @@
-name: Contract Check
+name: CI
 
 on:
   push:
@@ -42,6 +42,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Generate OpenAPI & API client
         env:
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/rental_hub
@@ -56,3 +59,11 @@ jobs:
 
       - name: Build web to verify generated client
         run: pnpm --filter @rental-hub/web build
+
+      - name: Run unit tests
+        run: pnpm --filter @rental-hub/api test
+
+      - name: Run e2e tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/rental_hub_test
+        run: pnpm --filter @rental-hub/api test:e2e

@@ -17,10 +17,7 @@ import {
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
@@ -175,9 +172,7 @@ export class BillingEngineService {
     lease: Lease,
     billingDate: Date,
   ): Promise<boolean> {
-    if (
-      startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day')
-    )
+    if (startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day'))
       return true;
     const periods = this.calculateBillingPeriods(lease, billingDate);
     const readings = await this.findUtilityReadingsForPeriod(
@@ -424,9 +419,10 @@ export class BillingEngineService {
   }
 
   /** 生成账单入口：指定租约或全部生效（ACTIVE + EXPIRED）租约 */
-  async generateBills(
-    options?: { leaseId?: string; today?: Date },
-  ): Promise<{ leaseCount: number; billIds: string[] }> {
+  async generateBills(options?: {
+    leaseId?: string;
+    today?: Date;
+  }): Promise<{ leaseCount: number; billIds: string[] }> {
     if (!options?.leaseId) {
       return this.generateCurrentBills(options?.today);
     }

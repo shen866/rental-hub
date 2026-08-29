@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Patch, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -24,6 +25,7 @@ export class AuthController {
 
   @Public()
   @Post('login')
+  @Throttle({ default: { ttl: 60, limit: 5 } })
   @ApiOperation({ summary: '登录并获取 JWT' })
   @ApiCreatedResponse({ type: AuthResponseDto })
   @ApiUnauthorizedResponse({ description: '手机号或密码错误' })

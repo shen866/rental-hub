@@ -132,11 +132,7 @@ export class MasterLeasesController {
     @CurrentUser() user: User,
     @Body() dto: TerminateMasterLeaseDto,
   ) {
-    return this.forceTerminateMasterLeaseService.execute(
-      id,
-      dto,
-      user.id,
-    );
+    return this.forceTerminateMasterLeaseService.execute(id, dto, user.id);
   }
 
   @Get(':id/deposit')
@@ -144,9 +140,7 @@ export class MasterLeasesController {
   @ApiOperation({ summary: '付房东押金详情（含流水）' })
   @ApiOkResponse({ type: LandlordDepositDetailDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在或没有押金记录' })
-  async getDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-  ) {
+  async getDeposit(@Param('id', ParseUUIDPipe) id: string) {
     await this.masterLeasesService.getById(id);
     return this.landlordDepositService.getWithTransactions(id);
   }

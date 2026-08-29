@@ -18,10 +18,7 @@ export class TenantsService {
   /** 列出租客，keyword 匹配姓名或手机号 */
   async list(keyword?: string): Promise<Tenant[]> {
     const where = keyword
-      ? [
-          { name: ILike(`%${keyword}%`) },
-          { phone: ILike(`%${keyword}%`) },
-        ]
+      ? [{ name: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
       : {};
     return this.tenantsRepository.find({
       where,
@@ -30,9 +27,12 @@ export class TenantsService {
   }
 
   /** 创建租客；同手机号视为同一租客，重复创建报错 */
-  async create(
-    data: { name: string; phone: string; idNumber?: string; note?: string },
-  ): Promise<Tenant> {
+  async create(data: {
+    name: string;
+    phone: string;
+    idNumber?: string;
+    note?: string;
+  }): Promise<Tenant> {
     const existing = await this.tenantsRepository.findOne({
       where: { phone: data.phone },
     });

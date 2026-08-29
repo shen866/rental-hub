@@ -1,13 +1,36 @@
 import { registerAs } from '@nestjs/config';
 
+const DEV_SECRET = 'dev-only-secret-change-me';
+
+function parseCorsOrigins(): string[] {
+  const raw = process.env.CORS_ORIGINS;
+  if (raw) {
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173'];
+}
+
 /** 应用级配置（独立部署模式） */
-export default registerAs('app', () => ({
-  /** 服务监听端口 */
-  port: parseInt(process.env.PORT ?? '3006', 10),
-  /** JWT 签名密钥，部署时必须修改为强随机字符串 */
-  jwtSecret: process.env.JWT_SECRET ?? 'dev-only-secret-change-me',
-  /** JWT 过期时间，格式同 jsonwebtoken expiresIn */
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '30d',
-  /** bcrypt 密码散列强度 */
-  bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10),
-}));
+export default registerAs('app', () => {
+  const jwtSecret = process.env.JWT_SECRET ?? DEV_SECRET;
+  if (process.env.NODE_ENV === 'production' && jwtSecret === DEV_SECRET) {
+    throw new Error(
+      'JWT_SECRET 未配置或仍为开发默认值，生产环境必须设置强随机密钥（如：openssl rand -hex 32）',
+    );
+  }
+  return {
+    /** 服务监听端口 */
+    port: parseInt(process.env.PORT ?? '3006', 10),
+    /** JWT 签名密钥 */
+    jwtSecret,
+    /** JWT 过期时间，格式同 jsonwebtoken expiresIn */
+    jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '30d',
+    /** bcrypt 密码散列强度 */
+    bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10),
+    /** CORS 允许的来源列表 */
+    corsOrigins: parseCorsOrigins(),
+  };
+});

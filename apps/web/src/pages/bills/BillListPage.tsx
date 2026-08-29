@@ -29,17 +29,8 @@ import {
   useLeasesControllerList,
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
-import type {
-  Bill,
-  MeterReading,
-  RecordPaymentDtoMethod,
-} from '@rental-hub/api-client';
-import {
-  BILL_CATEGORY,
-  BILL_SOURCE,
-  BILL_STATUS,
-  enumLabel,
-} from '../../constants/enums';
+import type { Bill, RecordPaymentDtoMethod } from '@rental-hub/api-client';
+import { BILL_SOURCE, BILL_STATUS, enumLabel } from '../../constants/enums';
 import {
   ConfirmButton,
   EnumStatusTag,
@@ -208,7 +199,7 @@ export default function BillListPage() {
   // 按表类型各取最新一条（列表已 DESC）作为上期读数，仅填空字段、不覆盖用户手填
   useEffect(() => {
     if (!readingBill || !readingsData) return;
-    const readings = (readingsData.data ?? []) as MeterReading[];
+    const readings = readingsData.data ?? [];
     const latest = (type: 'WATER' | 'POWER') =>
       readings.find(
         (r) =>
@@ -1216,21 +1207,21 @@ export default function BillListPage() {
             {waterAmount !== null && (
               <div
                 style={{
-                  color: waterUsage! < 0 ? 'var(--danger)' : undefined,
+                  color: waterUsage < 0 ? 'var(--danger)' : undefined,
                 }}
               >
-                水费：{formatAmount(waterUsage! < 0 ? 0 : waterAmount)}
-                {waterUsage! < 0 && '（本期读数小于上期）'}
+                水费：{formatAmount(waterUsage < 0 ? 0 : waterAmount)}
+                {waterUsage < 0 && '（本期读数小于上期）'}
               </div>
             )}
             {powerAmount !== null && (
               <div
                 style={{
-                  color: powerUsage! < 0 ? 'var(--danger)' : undefined,
+                  color: powerUsage < 0 ? 'var(--danger)' : undefined,
                 }}
               >
-                电费：{formatAmount(powerUsage! < 0 ? 0 : powerAmount)}
-                {powerUsage! < 0 && '（本期读数小于上期）'}
+                电费：{formatAmount(powerUsage < 0 ? 0 : powerAmount)}
+                {powerUsage < 0 && '（本期读数小于上期）'}
               </div>
             )}
           </div>

@@ -21,9 +21,8 @@ export class ActivateMasterLeaseService {
   ) {}
 
   async execute(id: string): Promise<MasterLease> {
-    const { masterLease } = await this.masterLeasesService.assertActivatable(
-      id,
-    );
+    const { masterLease } =
+      await this.masterLeasesService.assertActivatable(id);
 
     await this.dataSource.transaction(async (manager) => {
       const activeLease =

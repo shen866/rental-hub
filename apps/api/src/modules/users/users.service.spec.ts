@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/unbound-method */
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -47,7 +48,10 @@ describe('UsersService', () => {
         UsersService,
         { provide: getRepositoryToken(User), useValue: repository },
         { provide: RolesService, useValue: rolesService },
-        { provide: ConfigService, useValue: { get: jest.fn().mockReturnValue(4) } },
+        {
+          provide: ConfigService,
+          useValue: { get: jest.fn().mockReturnValue(4) },
+        },
       ],
     }).compile();
 

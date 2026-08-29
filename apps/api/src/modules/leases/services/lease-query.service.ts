@@ -25,9 +25,7 @@ export class LeaseQueryService {
     });
   }
 
-  findActive(
-    relations?: FindOptionsRelations<Lease>,
-  ): Promise<Lease[]> {
+  findActive(relations?: FindOptionsRelations<Lease>): Promise<Lease[]> {
     return this.leasesRepository.find({
       where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
         status,
@@ -37,9 +35,7 @@ export class LeaseQueryService {
     });
   }
 
-  findEffectiveByApartment(
-    apartmentId: string,
-  ): Promise<Lease[]> {
+  findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {
     return this.leasesRepository.find({
       where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
         status,
@@ -50,10 +46,7 @@ export class LeaseQueryService {
     });
   }
 
-  findByRoomOnDate(
-    roomId: string,
-    date: Date,
-  ): Promise<Lease | null> {
+  findByRoomOnDate(roomId: string, date: Date): Promise<Lease | null> {
     return this.leasesRepository.findOne({
       where: {
         roomId,

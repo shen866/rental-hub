@@ -181,9 +181,7 @@ describe('TerminateMasterLeaseService', () => {
         endDate: utc('2025-06-30'),
       },
     ]);
-    const error = await service
-      .execute('ml1', dto, 'u1')
-      .catch((e) => e);
+    const error = await service.execute('ml1', dto, 'u1').catch((e) => e);
     expect(error).toBeInstanceOf(ConflictException);
     expect(error.getResponse()).toEqual(
       expect.objectContaining({

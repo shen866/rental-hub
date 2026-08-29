@@ -181,9 +181,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       .get('/api/v1/staff/checkouts')
       .set(account.headers)
       .expect(200);
-    const mine = list.body.data.filter(
-      (c: any) => c.leaseId === leaseId,
-    );
+    const mine = list.body.data.filter((c: any) => c.leaseId === leaseId);
     expect(mine.map((c: any) => c.status).sort()).toEqual(['SETTLED', 'VOID']);
   });
 
@@ -226,20 +224,14 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     await scheduler.generateDaily();
     const billsAfterFirst = (
       await (
-        await http()
-          .get('/api/v1/staff/bills')
-          .set(account.headers)
-          .expect(200)
+        await http().get('/api/v1/staff/bills').set(account.headers).expect(200)
       ).body.data.filter((b: any) => b.leaseId === leaseId)
     ).length;
 
     await scheduler.generateDaily();
     const billsAfterSecond = (
       await (
-        await http()
-          .get('/api/v1/staff/bills')
-          .set(account.headers)
-          .expect(200)
+        await http().get('/api/v1/staff/bills').set(account.headers).expect(200)
       ).body.data.filter((b: any) => b.leaseId === leaseId)
     ).length;
 

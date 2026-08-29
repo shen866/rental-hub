@@ -6,10 +6,7 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { subMoney } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   LandlordDepositTransaction,

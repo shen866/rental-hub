@@ -1,9 +1,4 @@
-import {
-  ArrayNotEmpty,
-  IsArray,
-  IsOptional,
-  IsString,
-} from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsOptional, IsString } from 'class-validator';
 
 /** 从模板克隆角色请求（均可选，缺省继承模板） */
 export class CloneRoleTemplateDto {

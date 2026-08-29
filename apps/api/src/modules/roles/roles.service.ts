@@ -160,7 +160,11 @@ export class RolesService implements OnApplicationBootstrap {
       });
       if (!existing) {
         await this.rolesRepository.save(
-          this.rolesRepository.create({ ...template, system: true, isTemplate: true }),
+          this.rolesRepository.create({
+            ...template,
+            system: true,
+            isTemplate: true,
+          }),
         );
       }
     }
@@ -211,8 +215,7 @@ export class RolesService implements OnApplicationBootstrap {
       this.rolesRepository.create({
         code: `custom_${Date.now()}`,
         name: overrides?.name ?? `${template.name}（克隆）`,
-        description:
-          overrides?.description ?? `从模板「${template.name}」克隆`,
+        description: overrides?.description ?? `从模板「${template.name}」克隆`,
         permissions: overrides?.permissions ?? [...template.permissions],
         system: false,
       }),
@@ -241,10 +244,7 @@ export class RolesService implements OnApplicationBootstrap {
   }
 
   /** 校验角色存在、非系统角色 */
-  private async assertCustomRole(
-    id: string,
-    action: string,
-  ): Promise<Role> {
+  private async assertCustomRole(id: string, action: string): Promise<Role> {
     const role = await this.rolesRepository.findOneBy({ id });
     if (!role) throw new NotFoundException('角色不存在');
     if (role.system) {

@@ -66,18 +66,14 @@ describe('TenantsService', () => {
 
     it('同手机号已存在时抛出 409', async () => {
       tenantsRepository.findOne.mockResolvedValue({ id: 't9' });
-      await expect(service.create(dto)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(ConflictException);
     });
   });
 
   describe('getById', () => {
     it('不存在时抛出 404', async () => {
       tenantsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('t9')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getById('t9')).rejects.toThrow(NotFoundException);
     });
   });
 

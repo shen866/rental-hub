@@ -108,11 +108,10 @@ describe('ExpensePaymentsService', () => {
         items: [{ amount: 1000 }],
         disbursements: [],
       });
-      const disbursement = await service.recordExpensePayment(
-        'e1',
-        'u1',
-        { amount: 600, method: PaymentMethod.BANK_TRANSFER },
-      );
+      const disbursement = await service.recordExpensePayment('e1', 'u1', {
+        amount: 600,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
       expect(disbursementsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           expenseId: 'e1',

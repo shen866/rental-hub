@@ -73,7 +73,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
     });
 
     it('签约拿房合同（直接生效）：写入当前合同指针 + 建押金 + 出首期应付', async () => {
-      ({ apartmentId } = await createApartmentWithRoom('闭环公寓A-' + Date.now()));
+      ({ apartmentId } = await createApartmentWithRoom(
+        '闭环公寓A-' + Date.now(),
+      ));
       const res = await http()
         .post('/api/v1/staff/master-leases')
         .set(account.headers)
@@ -256,7 +258,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('两个月前起租的合同签约生效：当期应付出账，总表读数缺失置 PENDING', async () => {
       const landlordId = await createLandlord('李四');
-      const { apartmentId } = await createApartmentWithRoom('闭环公寓B-' + Date.now());
+      const { apartmentId } = await createApartmentWithRoom(
+        '闭环公寓B-' + Date.now(),
+      );
       const res = await http()
         .post('/api/v1/staff/master-leases')
         .set(account.headers)
@@ -330,7 +334,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
 
     it('签约并付清押金', async () => {
       const landlordId = await createLandlord('王五');
-      const { apartmentId } = await createApartmentWithRoom('闭环公寓C-' + Date.now());
+      const { apartmentId } = await createApartmentWithRoom(
+        '闭环公寓C-' + Date.now(),
+      );
       const res = await http()
         .post('/api/v1/staff/master-leases')
         .set(account.headers)

@@ -429,9 +429,9 @@ describe('BillingEngineService', () => {
   describe('generateBills / generateCurrentBills', () => {
     it('指定租约不存在时抛出 404', async () => {
       leaseQueryService.findById.mockResolvedValue(null);
-      await expect(
-        service.generateBills({ leaseId: 'l9' }),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.generateBills({ leaseId: 'l9' })).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('指定租约时只为该租约生成', async () => {

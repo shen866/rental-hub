@@ -21,10 +21,7 @@ import {
   useMeterReadingsControllerRecord,
   useTenantsControllerList,
 } from '@rental-hub/api-client';
-import type {
-  MeterReading,
-  MeterReadingRoomDto,
-} from '@rental-hub/api-client';
+import type { MeterReading, MeterReadingRoomDto } from '@rental-hub/api-client';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { PageCard, PageHeader } from '../../components';
@@ -132,9 +129,7 @@ export default function MeterReadingPage() {
 
   /** 距出账天数文案：0 天显示「今天出账」 */
   const upcomingDaysText = (date: string | null): string => {
-    const days = dayjs(date)
-      .startOf('day')
-      .diff(dayjs().startOf('day'), 'day');
+    const days = dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day');
     return days <= 0 ? '今天出账' : `${days} 天后`;
   };
 

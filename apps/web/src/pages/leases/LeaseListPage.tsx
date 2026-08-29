@@ -74,7 +74,11 @@ interface NewTenantForm {
 }
 
 /** 收款方式四宫格 */
-const PAY_METHODS: { value: RecordPaymentDtoMethod; label: string; emoji: string }[] = [
+const PAY_METHODS: {
+  value: RecordPaymentDtoMethod;
+  label: string;
+  emoji: string;
+}[] = [
   { value: 'WECHAT', label: '微信', emoji: '💚' },
   { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
   { value: 'CASH', label: '现金', emoji: '💵' },

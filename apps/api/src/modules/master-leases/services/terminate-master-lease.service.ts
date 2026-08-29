@@ -28,10 +28,7 @@ import {
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   landlordDepositAvailable,
@@ -126,10 +123,7 @@ export class TerminateMasterLeaseService {
             manager,
           );
         }
-        const outstanding = await this.sumOutstanding(
-          id,
-          manager,
-        );
+        const outstanding = await this.sumOutstanding(id, manager);
         const utilityOutstanding = await this.sumUtilityOutstanding(
           id,
           manager,

@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import appConfig from './config/app.config';
 import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
@@ -28,6 +30,7 @@ import { DatabaseModule } from './shared/database/database.module';
       load: [appConfig, databaseConfig],
     }),
     ScheduleModule.forRoot(),
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60, limit: 120 }] }),
     DatabaseModule,
     EventsModule,
     UsersModule,
@@ -44,5 +47,6 @@ import { DatabaseModule } from './shared/database/database.module';
     LedgerModule,
     BillingScheduleModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

@@ -14,10 +14,7 @@ import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { depositAvailable, DepositService } from './deposit.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../../events/domain-event';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 dayjs.extend(utc);
@@ -30,11 +27,7 @@ export class RenewLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  async execute(
-    leaseId: string,
-    dto: RenewLeaseDto,
-    operatorId: string,
-  ) {
+  async execute(leaseId: string, dto: RenewLeaseDto, operatorId: string) {
     const oldLease = await this.dataSource.getRepository(Lease).findOne({
       where: { id: leaseId },
     });

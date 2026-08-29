@@ -24,9 +24,7 @@ export class ExpensesService {
   }
 
   /** 应付列表（可按状态/合同过滤，含条目、付款） */
-  list(
-    filters?: { status?: ExpenseStatus; masterLeaseId?: string },
-  ) {
+  list(filters?: { status?: ExpenseStatus; masterLeaseId?: string }) {
     return this.expenses().find({
       where: {
         ...(filters?.status ? { status: filters.status } : {}),
@@ -50,10 +48,7 @@ export class ExpensesService {
   }
 
   /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */
-  async recordUtilityBill(
-    id: string,
-    dto: RecordUtilityBillDto,
-  ) {
+  async recordUtilityBill(id: string, dto: RecordUtilityBillDto) {
     const expense = await this.expenses().findOne({
       where: { id },
       relations: { items: true, masterLease: true },

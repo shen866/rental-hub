@@ -15,18 +15,14 @@ import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Bill, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills/services/payments.service';
-import {
-  AggregateType,
-  DomainEventType,
-} from '../events/domain-event';
+import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
-import {
-  Lease,
-  LeaseStatus,
-  RentCycle,
-} from '../leases/entities/lease.entity';
+import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
 import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
-import { TerminateLeaseDto, UnfinishedBillHandling } from '../leases/dto/terminate-lease.dto';
+import {
+  TerminateLeaseDto,
+  UnfinishedBillHandling,
+} from '../leases/dto/terminate-lease.dto';
 import { SettleDepositService } from '../leases/services/settle-deposit.service';
 import {
   MasterLease,
@@ -90,12 +86,10 @@ export class CheckoutService {
       },
     });
     if (!checkout) throw new NotFoundException('验收单不存在');
-    const settlement = await this.dataSource
-      .getRepository(Settlement)
-      .findOne({
-        where: { checkoutId: id },
-        order: { createdAt: 'DESC' },
-      });
+    const settlement = await this.dataSource.getRepository(Settlement).findOne({
+      where: { checkoutId: id },
+      order: { createdAt: 'DESC' },
+    });
     return { ...checkout, settlement: settlement ?? null };
   }
 
@@ -105,7 +99,11 @@ export class CheckoutService {
    * 押金清算 → 结算单快照 SETTLED → 验收单 SETTLED、房间 VACANT、租约 TERMINATED。
    * 返回 isEarly（提前退租判定，B-6）供前端提示。
    */
-  async terminateLease(leaseId: string, dto: TerminateLeaseDto, operatorId: string) {
+  async terminateLease(
+    leaseId: string,
+    dto: TerminateLeaseDto,
+    operatorId: string,
+  ) {
     const lease = await this.dataSource.getRepository(Lease).findOne({
       where: { id: leaseId },
       relations: { fees: true, room: true },
@@ -327,18 +325,21 @@ export class CheckoutService {
       where: { id: checkout.leaseId! },
     });
     if (!lease || lease.status !== LeaseStatus.TERMINATED) return;
-    const restored =
-      dayjs.utc(lease.endDate).isBefore(dayjs.utc().startOf('day'), 'day')
-        ? LeaseStatus.EXPIRED
-        : LeaseStatus.ACTIVE;
+    const restored = dayjs
+      .utc(lease.endDate)
+      .isBefore(dayjs.utc().startOf('day'), 'day')
+      ? LeaseStatus.EXPIRED
+      : LeaseStatus.ACTIVE;
     await manager.getRepository(Lease).update(lease.id, {
       status: restored,
       terminatedAt: null,
     });
-    await manager.getRepository(Room).update(
-      { id: lease.roomId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED },
-    );
+    await manager
+      .getRepository(Room)
+      .update(
+        { id: lease.roomId, status: RoomStatus.VACANT },
+        { status: RoomStatus.OCCUPIED },
+      );
   }
 
   /** 房东侧回退：合同回退生效、恢复当前合同指针、房间回退占用 */
@@ -351,10 +352,11 @@ export class CheckoutService {
       .findOne({ where: { id: checkout.masterLeaseId! } });
     if (!masterLease || masterLease.status !== MasterLeaseStatus.TERMINATED)
       return;
-    const restored =
-      dayjs.utc(masterLease.endDate).isBefore(dayjs.utc().startOf('day'), 'day')
-        ? MasterLeaseStatus.EXPIRED
-        : MasterLeaseStatus.ACTIVE;
+    const restored = dayjs
+      .utc(masterLease.endDate)
+      .isBefore(dayjs.utc().startOf('day'), 'day')
+      ? MasterLeaseStatus.EXPIRED
+      : MasterLeaseStatus.ACTIVE;
     await manager.getRepository(MasterLease).update(masterLease.id, {
       status: restored,
       terminatedAt: null,
@@ -365,10 +367,12 @@ export class CheckoutService {
       manager,
     );
     // 房态防御性回退（仅仍为 VACANT 的房间；避免误伤已入住/维护中房间）
-    await manager.getRepository(Room).update(
-      { apartmentId: masterLease.apartmentId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED },
-    );
+    await manager
+      .getRepository(Room)
+      .update(
+        { apartmentId: masterLease.apartmentId, status: RoomStatus.VACANT },
+        { status: RoomStatus.OCCUPIED },
+      );
   }
 
   private async resolveTailPeriodStart(

@@ -76,9 +76,7 @@ describe('SignMasterLeaseService', () => {
 
     const result = await service.execute(dto);
 
-    expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(
-      dto,
-    );
+    expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(dto);
     expect(apartmentsService.setCurrentMasterLease).not.toHaveBeenCalled();
     expect(landlordDepositService.create).not.toHaveBeenCalled();
     expect(expenseEngine.generateMasterLeaseExpenses).not.toHaveBeenCalled();

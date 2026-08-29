@@ -301,7 +301,9 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     let draftRoomId: string;
 
     it('创建 DRAFT 租约：不出账、房间保持空置', async () => {
-      const rooms = await http().get('/api/v1/staff/rooms').set(account.headers);
+      const rooms = await http()
+        .get('/api/v1/staff/rooms')
+        .set(account.headers);
       draftRoomId = rooms.body.data.find((r: any) => r.roomNo === '202').id;
 
       const res = await http()

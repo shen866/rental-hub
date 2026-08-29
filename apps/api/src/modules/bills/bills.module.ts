@@ -41,6 +41,11 @@ import { PaymentsController } from './controllers/payments.controller';
     MeterReadingsService,
     BillingEventListener,
   ],
-  exports: [BillingEngineService, PaymentsService, BillsService, MeterReadingsService],
+  exports: [
+    BillingEngineService,
+    PaymentsService,
+    BillsService,
+    MeterReadingsService,
+  ],
 })
 export class BillsModule {}

@@ -18,14 +18,11 @@ export class ExpenseEventListener implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.bus.subscribe(
-      ApplicationEventType.MonthlyBillingDue,
-      async () => {
-        const result = await this.expenseEngine.generateExpenses();
-        this.logger.log(
-          `应付出账完成：${result.expenseIds.length} 笔（${result.masterLeaseCount} 份合同）`,
-        );
-      },
-    );
+    this.bus.subscribe(ApplicationEventType.MonthlyBillingDue, async () => {
+      const result = await this.expenseEngine.generateExpenses();
+      this.logger.log(
+        `应付出账完成：${result.expenseIds.length} 笔（${result.masterLeaseCount} 份合同）`,
+      );
+    });
   }
 }

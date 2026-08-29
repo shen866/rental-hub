@@ -75,9 +75,7 @@ describe('ApartmentsService', () => {
 
     it('名称重复（忽略大小写）时抛出 409', async () => {
       apartmentsRepository.count.mockResolvedValue(1);
-      await expect(service.create(dto)).rejects.toThrow(
-        ConflictException,
-      );
+      await expect(service.create(dto)).rejects.toThrow(ConflictException);
       expect(apartmentsRepository.count).toHaveBeenCalledWith({
         where: { name: ILike(dto.name) },
       });
@@ -93,9 +91,7 @@ describe('ApartmentsService', () => {
 
     it('不存在时抛出 404', async () => {
       apartmentsRepository.findOne.mockResolvedValue(null);
-      await expect(service.getById('a9')).rejects.toThrow(
-        NotFoundException,
-      );
+      await expect(service.getById('a9')).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -117,9 +113,9 @@ describe('ApartmentsService', () => {
         name: '旧名称',
       });
       apartmentsRepository.count.mockResolvedValue(1);
-      await expect(
-        service.update('a1', { name: '新名称' }),
-      ).rejects.toThrow(ConflictException);
+      await expect(service.update('a1', { name: '新名称' })).rejects.toThrow(
+        ConflictException,
+      );
       expect(apartmentsRepository.count).toHaveBeenCalledWith({
         where: {
           name: ILike('新名称'),
@@ -149,9 +145,7 @@ describe('ApartmentsService', () => {
     it('存在生效租约时拒绝删除', async () => {
       apartmentsRepository.findOne.mockResolvedValue({ id: 'a1' });
       leasesRepository.count.mockResolvedValue(2);
-      await expect(service.remove('a1')).rejects.toThrow(
-        BadRequestException,
-      );
+      await expect(service.remove('a1')).rejects.toThrow(BadRequestException);
       expect(leasesRepository.count).toHaveBeenCalledWith({
         where: {
           room: { apartmentId: 'a1' },

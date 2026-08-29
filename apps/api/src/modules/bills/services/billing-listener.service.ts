@@ -18,14 +18,11 @@ export class BillingEventListener implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.bus.subscribe(
-      ApplicationEventType.MonthlyBillingDue,
-      async () => {
-        const result = await this.billingEngine.generateCurrentBills();
-        this.logger.log(
-          `应收出账完成：${result.billIds.length} 笔（${result.leaseCount} 份租约）`,
-        );
-      },
-    );
+    this.bus.subscribe(ApplicationEventType.MonthlyBillingDue, async () => {
+      const result = await this.billingEngine.generateCurrentBills();
+      this.logger.log(
+        `应收出账完成：${result.billIds.length} 笔（${result.leaseCount} 份租约）`,
+      );
+    });
   }
 }
