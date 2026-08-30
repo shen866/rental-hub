@@ -26,7 +26,6 @@ export class RolesService implements OnApplicationBootstrap {
   /** 应用启动时确保预置角色存在 */
   async onApplicationBootstrap(): Promise<void> {
     await this.ensureSystemRoles();
-    await this.ensureRoleTemplates();
   }
 
   /** 创建 owner、manager、readonly 三个系统预置角色（仅缺失时插入） */
@@ -84,92 +83,6 @@ export class RolesService implements OnApplicationBootstrap {
     this.logger.log('系统预置角色已就绪');
   }
 
-  /** 创建角色分工模板（F-22：仅缺失时插入；权限组合按合理分工预设） */
-  async ensureRoleTemplates(): Promise<void> {
-    const templates: Array<
-      Pick<Role, 'code' | 'name' | 'description' | 'permissions'>
-    > = [
-      {
-        code: 'tpl_rent_collector',
-        name: '收租专员',
-        description: '账单查看与收款登记',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.BILL_VIEW,
-          PERMISSIONS.BILL_MANAGE,
-        ],
-      },
-      {
-        code: 'tpl_lease_agent',
-        name: '签约管家',
-        description: '公寓/房间/租约签约管理',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.APARTMENT_MANAGE,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.ROOM_MANAGE,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.LEASE_MANAGE,
-          PERMISSIONS.DEPOSIT_VIEW,
-          PERMISSIONS.DEPOSIT_MANAGE,
-          PERMISSIONS.LANDLORD_VIEW,
-          PERMISSIONS.MASTER_LEASE_VIEW,
-        ],
-      },
-      {
-        code: 'tpl_finance',
-        name: '财务',
-        description: '账单/押金/应付/台账',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.BILL_VIEW,
-          PERMISSIONS.BILL_MANAGE,
-          PERMISSIONS.DEPOSIT_VIEW,
-          PERMISSIONS.DEPOSIT_MANAGE,
-          PERMISSIONS.LANDLORD_VIEW,
-          PERMISSIONS.MASTER_LEASE_VIEW,
-          PERMISSIONS.EXPENSE_VIEW,
-          PERMISSIONS.EXPENSE_MANAGE,
-          PERMISSIONS.LEDGER_VIEW,
-        ],
-      },
-      {
-        code: 'tpl_readonly',
-        name: '只读',
-        description: '全部业务数据只读',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.BILL_VIEW,
-          PERMISSIONS.DEPOSIT_VIEW,
-          PERMISSIONS.LANDLORD_VIEW,
-          PERMISSIONS.MASTER_LEASE_VIEW,
-          PERMISSIONS.EXPENSE_VIEW,
-          PERMISSIONS.LEDGER_VIEW,
-        ],
-      },
-    ];
-    for (const template of templates) {
-      const existing = await this.rolesRepository.findOneBy({
-        code: template.code,
-      });
-      if (!existing) {
-        await this.rolesRepository.save(
-          this.rolesRepository.create({
-            ...template,
-            system: true,
-            isTemplate: true,
-          }),
-        );
-      }
-    }
-  }
-
   /** 列出全部角色（系统预置 + 自定义） */
   async listRoles(): Promise<Role[]> {
     return this.rolesRepository.find({ order: { createdAt: 'ASC' } });
@@ -197,26 +110,6 @@ export class RolesService implements OnApplicationBootstrap {
         name: data.name,
         description: data.description ?? null,
         permissions: data.permissions,
-        system: false,
-      }),
-    );
-  }
-
-  /** 从分工模板克隆创建自定义角色（F-22）：可覆盖名称/描述/增删权限 */
-  async cloneTemplate(
-    code: string,
-    overrides?: { name?: string; description?: string; permissions?: string[] },
-  ): Promise<Role> {
-    const template = await this.rolesRepository.findOneBy({ code });
-    if (!template || !template.isTemplate) {
-      throw new NotFoundException('角色模板不存在');
-    }
-    return this.rolesRepository.save(
-      this.rolesRepository.create({
-        code: `custom_${Date.now()}`,
-        name: overrides?.name ?? `${template.name}（克隆）`,
-        description: overrides?.description ?? `从模板「${template.name}」克隆`,
-        permissions: overrides?.permissions ?? [...template.permissions],
         system: false,
       }),
     );

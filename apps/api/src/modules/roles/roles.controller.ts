@@ -18,7 +18,6 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { CloneRoleTemplateDto } from './dto/clone-role-template.dto';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
 import { PERMISSIONS } from './permissions.constants';
@@ -42,17 +41,6 @@ export class RolesController {
   @ApiOperation({ summary: '创建自定义角色' })
   createRole(@Body() dto: CreateRoleDto) {
     return this.rolesService.createRole(dto);
-  }
-
-  @Post('templates/:code/clone')
-  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
-  @ApiOperation({ summary: '从角色分工模板克隆创建自定义角色' })
-  @ApiNotFoundResponse({ description: '角色模板不存在' })
-  cloneTemplate(
-    @Param('code') code: string,
-    @Body() dto: CloneRoleTemplateDto,
-  ) {
-    return this.rolesService.cloneTemplate(code, dto);
   }
 
   @Patch(':id')

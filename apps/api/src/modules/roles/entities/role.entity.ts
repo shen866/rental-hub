@@ -30,7 +30,7 @@ export class Role {
   @Column({ default: false })
   system: boolean;
 
-  /** 是否为分工模板（模板仅用于克隆创建自定义角色，不可直接分配） */
+  /** @deprecated 分工模板功能已移除，该字段保留仅用于兼容历史数据 */
   @Column({ default: false })
   isTemplate: boolean;
 

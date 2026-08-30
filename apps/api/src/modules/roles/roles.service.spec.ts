@@ -37,24 +37,6 @@ describe('RolesService', () => {
     updatedAt: new Date(),
   };
 
-  const templateRole: Role = {
-    id: 'role-tpl',
-    code: 'tpl_rent_collector',
-    name: '收租专员',
-    description: '账单查看与收款登记',
-    permissions: [
-      PERMISSIONS.APARTMENT_VIEW,
-      PERMISSIONS.ROOM_VIEW,
-      PERMISSIONS.LEASE_VIEW,
-      PERMISSIONS.BILL_VIEW,
-      PERMISSIONS.BILL_MANAGE,
-    ],
-    system: true,
-    isTemplate: true,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  };
-
   beforeEach(async () => {
     rolesRepo = {
       create: jest.fn((data) => data) as never,
@@ -118,39 +100,14 @@ describe('RolesService', () => {
     });
   });
 
-  describe('ensureRoleTemplates', () => {
-    it('缺失时插入四个角色模板', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(null);
-
-      await service.ensureRoleTemplates();
-
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
-      for (const call of rolesRepo.save.mock.calls) {
-        const entity = call[0] as Role;
-        expect(entity.system).toBe(true);
-        expect(entity.isTemplate).toBe(true);
-      }
-    });
-
-    it('已存在时跳过插入', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(templateRole);
-
-      await service.ensureRoleTemplates();
-
-      expect(rolesRepo.save).not.toHaveBeenCalled();
-    });
-  });
-
   describe('onApplicationBootstrap', () => {
-    it('依次确保系统角色和模板就绪', async () => {
+    it('确保系统角色就绪', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
 
       await service.onApplicationBootstrap();
 
-      // 3 系统角色 + 4 模板 = 7 次 findOneBy
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(7);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(7);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
     });
   });
 
@@ -230,60 +187,6 @@ describe('RolesService', () => {
 
       expect(rolesRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ description: null }),
-      );
-    });
-  });
-
-  // ── 克隆模板 ──────────────────────────────────────────
-
-  describe('cloneTemplate', () => {
-    it('从模板克隆自定义角色（使用默认名称和描述）', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(templateRole);
-
-      const result = await service.cloneTemplate('tpl_rent_collector');
-
-      expect(rolesRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: '收租专员（克隆）',
-          description: '从模板「收租专员」克隆',
-          permissions: templateRole.permissions,
-          system: false,
-        }),
-      );
-      expect(result.id).toBe('generated-id');
-    });
-
-    it('支持覆盖名称、描述和权限', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(templateRole);
-
-      await service.cloneTemplate('tpl_rent_collector', {
-        name: '自定义收租',
-        description: '调整后的权限',
-        permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.BILL_MANAGE],
-      });
-
-      expect(rolesRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          name: '自定义收租',
-          description: '调整后的权限',
-          permissions: [PERMISSIONS.BILL_VIEW, PERMISSIONS.BILL_MANAGE],
-        }),
-      );
-    });
-
-    it('模板不存在时抛出 NotFoundException', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(null);
-
-      await expect(service.cloneTemplate('tpl_nonexistent')).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it('非模板角色不可克隆', async () => {
-      rolesRepo.findOneBy.mockResolvedValue(customRole);
-
-      await expect(service.cloneTemplate('custom_1000')).rejects.toThrow(
-        NotFoundException,
       );
     });
   });
