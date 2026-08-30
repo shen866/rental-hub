@@ -274,17 +274,17 @@ describe('RolesService', () => {
     it('模板不存在时抛出 NotFoundException', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
 
-      await expect(
-        service.cloneTemplate('tpl_nonexistent'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.cloneTemplate('tpl_nonexistent')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('非模板角色不可克隆', async () => {
       rolesRepo.findOneBy.mockResolvedValue(customRole);
 
-      await expect(
-        service.cloneTemplate('custom_1000'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.cloneTemplate('custom_1000')).rejects.toThrow(
+        NotFoundException,
+      );
     });
   });
 
@@ -333,26 +333,26 @@ describe('RolesService', () => {
     it('角色不存在时抛出 NotFoundException', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
 
-      await expect(
-        service.deleteRole('nonexistent'),
-      ).rejects.toThrow(NotFoundException);
+      await expect(service.deleteRole('nonexistent')).rejects.toThrow(
+        NotFoundException,
+      );
     });
 
     it('系统预置角色不可删除', async () => {
       rolesRepo.findOneBy.mockResolvedValue(systemRole);
 
-      await expect(
-        service.deleteRole('role-owner'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.deleteRole('role-owner')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('仍有活跃用户时抛出 BadRequestException', async () => {
       rolesRepo.findOneBy.mockResolvedValue(customRole);
       usersRepo.count.mockResolvedValue(3);
 
-      await expect(
-        service.deleteRole('role-custom'),
-      ).rejects.toThrow(BadRequestException);
+      await expect(service.deleteRole('role-custom')).rejects.toThrow(
+        BadRequestException,
+      );
 
       expect(rolesRepo.delete).not.toHaveBeenCalled();
     });

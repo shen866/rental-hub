@@ -1,0 +1,129 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderWithProviders } from '../test/utils';
+import PaymentModal from './PaymentModal';
+
+const METHODS = [
+  { value: 'WECHAT', label: '微信', emoji: '💚' },
+  { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
+  { value: 'CASH', label: '现金', emoji: '💵' },
+  { value: 'BANK_TRANSFER', label: '转账', emoji: '🏦' },
+];
+
+function setupModal(props: Partial<Parameters<typeof PaymentModal>[0]> = {}) {
+  const onSubmit = vi.fn();
+  const onCancel = vi.fn();
+  // 显式 mock 放在展开之后，避免与 Partial 里的可选函数类型组成联合类型
+  renderModal({ ...props, onSubmit, onCancel });
+  return { onSubmit, onCancel };
+}
+
+function renderModal(props: Partial<Parameters<typeof PaymentModal>[0]> = {}) {
+  return renderWithProviders(
+    <PaymentModal
+      open
+      direction="collect"
+      title="收款登记"
+      methods={METHODS}
+      initialAmount={1500}
+      initialMethod="WECHAT"
+      onCancel={() => undefined}
+      onSubmit={() => undefined}
+      {...props}
+    />,
+  );
+}
+
+function amountInput() {
+  // 金额输入框是第一个 spinbutton（减免字段是第二个）
+  return screen.getAllByRole('spinbutton')[0];
+}
+
+async function changeAmount(value: string) {
+  const input = amountInput();
+  await userEvent.clear(input);
+  if (value) await userEvent.type(input, value);
+}
+
+async function confirm() {
+  await userEvent.click(screen.getByRole('button', { name: /确认收款/ }));
+}
+
+describe('PaymentModal', () => {
+  it('打开时回填默认金额与默认收款方式', async () => {
+    setupModal();
+    expect(amountInput()).toHaveDisplayValue('1500.00');
+    await waitFor(() =>
+      expect(screen.getByText('微信').closest('.ux-pay-method')).toHaveClass(
+        'active',
+      ),
+    );
+  });
+
+  it('四宫格点击切换收款方式', async () => {
+    const { onSubmit } = setupModal();
+    await userEvent.click(screen.getByText('支付宝'));
+    expect(screen.getByText('支付宝').closest('.ux-pay-method')).toHaveClass(
+      'active',
+    );
+    await confirm();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ method: 'ALIPAY' }),
+      ),
+    );
+  });
+
+  it('金额清空后确认不提交（noStyle 校验静默拦截）', async () => {
+    const { onSubmit } = setupModal();
+    await changeAmount('');
+    await confirm();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('修改金额后确认，onSubmit 收到表单值', async () => {
+    const { onSubmit } = setupModal();
+    await changeAmount('800');
+    await confirm();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 800, method: 'WECHAT' }),
+      ),
+    );
+  });
+
+  it('收款方向显示减免字段与金额文案', () => {
+    setupModal();
+    expect(screen.getByText('收款金额（元）')).toBeInTheDocument();
+    expect(screen.getByText(/减免/)).toBeInTheDocument();
+    expect(screen.getByText(/最多 10 元/)).toBeInTheDocument();
+  });
+
+  it('付款方向不显示减免，金额文案切换', () => {
+    setupModal({ direction: 'pay', title: '付款登记' });
+    expect(screen.getByText('付款金额（元）')).toBeInTheDocument();
+    expect(screen.getByText('付款日期')).toBeInTheDocument();
+    expect(screen.queryByText(/减免/)).not.toBeInTheDocument();
+  });
+
+  it('方式无 emoji 时渲染下拉而非四宫格', () => {
+    renderModal({
+      methods: [
+        { value: 'BANK_TRANSFER', label: '银行转账' },
+        { value: 'CASH', label: '现金' },
+      ],
+    });
+    // Modal 渲染在 body portal，需查 document 而非 render container
+    expect(document.querySelector('.ux-pay-methods')).not.toBeInTheDocument();
+    expect(document.querySelector('.ant-select')).toBeInTheDocument();
+  });
+
+  it('底部提示与顶部摘要透传渲染', () => {
+    renderModal({
+      summary: <div>待收金额 1,500.00</div>,
+      hint: <span>支持部分收款</span>,
+    });
+    expect(screen.getByText('待收金额 1,500.00')).toBeInTheDocument();
+    expect(screen.getByText('支持部分收款')).toBeInTheDocument();
+  });
+});

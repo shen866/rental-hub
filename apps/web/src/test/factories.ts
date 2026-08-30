@@ -1,0 +1,96 @@
+import dayjs from 'dayjs';
+import type { Bill, Lease, Payment } from '@rental-hub/api-client';
+
+/** N 天前的 YYYY-MM-DD（逾期 fixture 用，相对今天保证稳定） */
+export function daysAgo(n: number): string {
+  return dayjs().subtract(n, 'day').format('YYYY-MM-DD');
+}
+
+/** N 天后的 YYYY-MM-DD */
+export function daysFromNow(n: number): string {
+  return dayjs().add(n, 'day').format('YYYY-MM-DD');
+}
+
+export function today(): string {
+  return dayjs().format('YYYY-MM-DD');
+}
+
+/** 基础租约（含房间/公寓/租客嵌套），可浅覆盖 */
+export function makeLease(overrides: Partial<Lease> = {}): Lease {
+  return {
+    id: 'lease-1',
+    roomId: 'room-1',
+    tenantId: 'tenant-1',
+    startDate: daysAgo(180),
+    endDate: daysFromNow(180),
+    rentAmount: 2000,
+    rentCycle: 'MONTHLY',
+    depositAmount: 2000,
+    keyDepositAmount: 100,
+    waterUnitPrice: 4,
+    powerUnitPrice: 1.2,
+    status: 'ACTIVE',
+    room: {
+      id: 'room-1',
+      roomNo: '101',
+      apartmentId: 'apt-1',
+      status: 'OCCUPIED',
+      apartment: { id: 'apt-1', name: '幸福公寓' },
+    } as Lease['room'],
+    tenant: { id: 'tenant-1', name: '张三' } as Lease['tenant'],
+    fees: [],
+    deposits: [],
+    createdAt: daysAgo(200),
+    updatedAt: daysAgo(10),
+    ...overrides,
+  };
+}
+
+/** 基础账单 fixture：UNPAID、租金条目、下月截止 */
+export function makeBill(overrides: Partial<Bill> = {}): Bill {
+  return {
+    id: 'bill-1',
+    leaseId: 'lease-1',
+    billingDate: daysAgo(10),
+    dueDate: daysFromNow(5),
+    status: 'UNPAID',
+    source: 'PERIODIC',
+    totalAmount: 2000,
+    paidAmount: 0,
+    note: null,
+    lease: makeLease(),
+    items: [
+      {
+        id: 'item-1',
+        billId: 'bill-1',
+        category: 'RENT',
+        name: '月租金',
+        amount: 2000,
+        periodStart: daysAgo(10),
+        periodEnd: daysFromNow(20),
+      } as Bill['items'][number],
+    ],
+    payments: [],
+    createdAt: daysAgo(10),
+    updatedAt: daysAgo(10),
+    ...overrides,
+  };
+}
+
+/** 基础收款流水 fixture */
+export function makePayment(overrides: Partial<Payment> = {}): Payment {
+  return {
+    id: 'pay-1',
+    billId: 'bill-1',
+    recordedById: 'user-1',
+    amount: 1000,
+    discountAmount: 0,
+    method: 'WECHAT',
+    paidAt: daysAgo(1),
+    note: null,
+    bill: makeBill(),
+    recordedBy: { id: 'user-1', username: 'admin' } as Payment['recordedBy'],
+    createdAt: daysAgo(1),
+    ...overrides,
+  };
+}

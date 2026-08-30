@@ -58,7 +58,12 @@ export default tseslint.config(
   },
   {
     // 测试文件大量使用 any mock 与 supertest 响应体，放宽类型安全规则
-    files: ['**/*.spec.ts', '**/*.e2e-spec.ts', '**/test/**/*.ts'],
+    files: [
+      '**/*.spec.ts',
+      '**/*.e2e-spec.ts',
+      '**/test/**/*.{ts,tsx}',
+      '**/*.test.{ts,tsx}',
+    ],
     rules: {
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
@@ -66,6 +71,8 @@ export default tseslint.config(
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-return': 'off',
       '@typescript-eslint/no-floating-promises': 'off',
+      // 项目未开 strictNullChecks，tsc 需要的 as HTMLElement 断言会被此规则自动删除
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
     },
   },
 );
