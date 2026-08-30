@@ -225,55 +225,6 @@
         ]
       }
     },
-    "/api/v1/staff/roles/templates/{code}/clone": {
-      "post": {
-        "operationId": "RolesController_cloneTemplate",
-        "parameters": [
-          {
-            "name": "code",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CloneRoleTemplateDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Role"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "角色模板不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "从角色分工模板克隆创建自定义角色",
-        "tags": [
-          "Roles"
-        ]
-      }
-    },
     "/api/v1/staff/roles/{id}": {
       "patch": {
         "operationId": "RolesController_updateRole",
@@ -3685,27 +3636,6 @@
           "name",
           "permissions"
         ]
-      },
-      "CloneRoleTemplateDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "新角色名称（缺省「模板名（克隆）」）"
-          },
-          "description": {
-            "type": "string",
-            "description": "新角色描述"
-          },
-          "permissions": {
-            "description": "权限串数组（缺省继承模板权限组合）",
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        }
       },
       "UpdateRoleDto": {
         "type": "object",
