@@ -47,6 +47,11 @@ export default async function globalSetup(): Promise<void> {
   await dataSource.initialize();
   try {
     await dataSource.runMigrations();
+    // 测试库直接视为已完成初始化，使全部业务 e2e 不受 SystemReadyGuard 的 503 影响；
+    // setup 自身的 e2e 用例（setup.e2e-spec.ts）会在用例内显式重置该状态
+    await dataSource.query(
+      `UPDATE "system_state" SET "initialized" = true WHERE "key" = 'default'`,
+    );
   } finally {
     await dataSource.destroy();
   }

@@ -1,19 +1,16 @@
 /**
  * 演示数据种子脚本（需 API 服务运行中，默认 http://localhost:3006）。
- *
- * 用法：
- *   node scripts/seed-demo.mjs
- * 可用环境变量：API_BASE / SEED_PHONE / SEED_PASSWORD
- *
- * 覆盖场景：
- * - 2 个房东、3 栋公寓（含 16 个房间）、2 份生效拿房合同 + 1 份草稿
- * - 6 个租客、6 份租约：逾期未付（押金+房租）、部分收款、付清、草稿、退房结算（含验收单）
- * - 收款记录、分表/总表抄表读数、支出侧（应付/水电账单/打款）与押金台账
+ * 用法：SEED_PHONE=<管理员手机号> SEED_PASSWORD=<密码> node scripts/seed-demo.mjs
  */
 
 const API_BASE = process.env.API_BASE ?? 'http://localhost:3006';
-const PHONE = process.env.SEED_PHONE ?? process.env.INITIAL_ADMIN_PHONE ?? '19900000000';
-const PASSWORD = process.env.SEED_PASSWORD ?? process.env.INITIAL_ADMIN_PASSWORD ?? 'REDACTED';
+const PHONE = process.env.SEED_PHONE;
+const PASSWORD = process.env.SEED_PASSWORD;
+
+if (!PHONE || !PASSWORD) {
+  console.error('请提供 SEED_PHONE / SEED_PASSWORD（初始化向导创建的管理员账号）');
+  process.exit(1);
+}
 
 let token = '';
 

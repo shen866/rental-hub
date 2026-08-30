@@ -32,5 +32,9 @@ export default registerAs('app', () => {
     bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10),
     /** CORS 允许的来源列表 */
     corsOrigins: parseCorsOrigins(),
+    /** 首次初始化令牌：配置后 /setup 必须提交该令牌；未配置或为空则不启用校验 */
+    setupToken: process.env.SETUP_TOKEN?.trim()
+      ? process.env.SETUP_TOKEN
+      : null,
   };
 });

@@ -4,6 +4,7 @@ import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import appConfig from './config/app.config';
+import { SystemReadyGuard } from './common/guards/system-ready.guard';
 import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
@@ -17,6 +18,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { BillingScheduleModule } from './modules/scheduling/billing-schedule.module';
+import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { UsersModule } from './modules/users/users.module';
 import { DatabaseModule } from './shared/database/database.module';
@@ -36,6 +38,7 @@ import { DatabaseModule } from './shared/database/database.module';
     UsersModule,
     AuthModule,
     RolesModule,
+    SetupModule,
     ApartmentsModule,
     TenantsModule,
     BillsModule,
@@ -47,6 +50,9 @@ import { DatabaseModule } from './shared/database/database.module';
     LedgerModule,
     BillingScheduleModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: SystemReadyGuard },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+  ],
 })
 export class AppModule {}

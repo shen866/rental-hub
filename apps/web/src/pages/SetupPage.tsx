@@ -1,0 +1,179 @@
+import {
+  HomeOutlined,
+  LockOutlined,
+  MobileOutlined,
+  SafetyCertificateOutlined,
+  UserOutlined,
+} from '@ant-design/icons';
+import { App, Alert, Button, Card, Form, Input } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import {
+  ApiError,
+  getSetupControllerGetStatusQueryKey,
+  useSetupControllerGetStatus,
+  useSetupControllerInitialize,
+} from '@rental-hub/api-client';
+import { getErrorMessage } from '../lib/http';
+
+interface SetupForm {
+  organizationName: string;
+  username: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+  setupToken?: string;
+}
+
+export default function SetupPage() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { message } = App.useApp();
+  const [form] = Form.useForm<SetupForm>();
+
+  const { data: status } = useSetupControllerGetStatus();
+  const setupTokenRequired = status?.data.setupTokenRequired ?? false;
+
+  const finishSetup = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: getSetupControllerGetStatusQueryKey(),
+    });
+    void navigate('/login', { replace: true });
+  };
+
+  const initialize = useSetupControllerInitialize<ApiError>({
+    mutation: {
+      onSuccess: async () => {
+        message.success('初始化完成，请使用管理员账号登录');
+        await finishSetup();
+      },
+      onError: async (err) => {
+        if (err instanceof ApiError && err.status === 409) {
+          message.info('系统已完成初始化，请直接登录');
+          await finishSetup();
+          return;
+        }
+        message.error(getErrorMessage(err));
+      },
+    },
+  });
+
+  return (
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: '#f0f2f5',
+      }}
+    >
+      <Card style={{ width: 440 }} title="欢迎使用 rental-hub 公寓租赁管理">
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 24 }}
+          message="首次使用请完成初始化"
+          description="创建组织信息与首个管理员账号，初始化仅可执行一次。"
+        />
+        <Form<SetupForm>
+          form={form}
+          layout="vertical"
+          onFinish={(values) => initialize.mutate({ data: values })}
+        >
+          <Form.Item
+            name="organizationName"
+            label="组织名称"
+            rules={[
+              { required: true, message: '请输入组织名称' },
+              { max: 100, message: '组织名称不超过 100 字' },
+            ]}
+          >
+            <Input
+              prefix={<HomeOutlined />}
+              placeholder="例如：深圳南山公寓运营部"
+            />
+          </Form.Item>
+          <Form.Item
+            name="username"
+            label="管理员姓名"
+            rules={[
+              { required: true, message: '请输入管理员姓名' },
+              { max: 50, message: '姓名不超过 50 字' },
+            ]}
+          >
+            <Input prefix={<UserOutlined />} placeholder="姓名" />
+          </Form.Item>
+          <Form.Item
+            name="phone"
+            label="管理员手机号"
+            rules={[
+              { required: true, message: '请输入手机号' },
+              { pattern: /^1\d{10}$/, message: '请输入正确的手机号' },
+            ]}
+          >
+            <Input prefix={<MobileOutlined />} placeholder="作为登录账号" />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="登录密码"
+            rules={[
+              { required: true, message: '请输入密码' },
+              { min: 8, message: '密码至少 8 位' },
+              {
+                pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
+                message: '密码须同时包含字母和数字',
+              },
+            ]}
+          >
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="至少 8 位，包含字母和数字"
+            />
+          </Form.Item>
+          <Form.Item
+            name="confirmPassword"
+            label="确认密码"
+            dependencies={['password']}
+            rules={[
+              { required: true, message: '请再次输入密码' },
+              ({ getFieldValue }) => ({
+                validator(_, value: string) {
+                  if (!value || getFieldValue('password') === value) {
+                    return Promise.resolve();
+                  }
+                  return Promise.reject(new Error('两次输入的密码不一致'));
+                },
+              }),
+            ]}
+          >
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="再次输入密码"
+            />
+          </Form.Item>
+          {setupTokenRequired && (
+            <Form.Item
+              name="setupToken"
+              label="初始化令牌"
+              rules={[{ required: true, message: '请输入初始化令牌' }]}
+            >
+              <Input
+                prefix={<SafetyCertificateOutlined />}
+                placeholder="部署方提供的 SETUP_TOKEN"
+              />
+            </Form.Item>
+          )}
+          <Button
+            type="primary"
+            htmlType="submit"
+            block
+            loading={initialize.isPending}
+          >
+            完成初始化
+          </Button>
+        </Form>
+      </Card>
+    </div>
+  );
+}

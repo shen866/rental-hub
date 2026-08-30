@@ -1,0 +1,116 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import * as bcrypt from 'bcryptjs';
+import { DataSource, Repository } from 'typeorm';
+import { Role } from '../roles/entities/role.entity';
+import { User } from '../users/entities/user.entity';
+import { InitializeResultDto } from './dto/initialize-result.dto';
+import { InitializeSystemDto } from './dto/initialize-system.dto';
+import { SetupStatusDto } from './dto/setup-status.dto';
+import { SystemState } from './entities/system-state.entity';
+
+const STATE_KEY = 'default';
+
+/** 系统首次初始化：创建组织与首个 owner 账号 */
+@Injectable()
+export class SetupService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(SetupService.name);
+
+  constructor(
+    @InjectRepository(SystemState)
+    private readonly stateRepository: Repository<SystemState>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+    private readonly configService: ConfigService,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      !this.configService.get<string | null>('app.setupToken')
+    ) {
+      this.logger.warn('生产环境建议配置 SETUP_TOKEN');
+    }
+  }
+
+  async getStatus(): Promise<SetupStatusDto> {
+    const initialized = await this.isInitialized();
+    return {
+      initialized,
+      setupRequired: !initialized,
+      setupTokenRequired:
+        this.configService.get<string | null>('app.setupToken') !== null,
+    };
+  }
+
+  async isInitialized(): Promise<boolean> {
+    const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
+    return state?.initialized ?? false;
+  }
+
+  async initialize(dto: InitializeSystemDto): Promise<InitializeResultDto> {
+    const expectedToken = this.configService.get<string | null>(
+      'app.setupToken',
+    );
+    if (expectedToken !== null && dto.setupToken !== expectedToken) {
+      throw new BadRequestException('初始化令牌错误');
+    }
+    if (dto.password !== dto.confirmPassword) {
+      throw new BadRequestException('两次输入的密码不一致');
+    }
+
+    const rounds = this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
+    const passwordHash = await bcrypt.hash(dto.password, rounds);
+
+    return this.dataSource.transaction(async (manager) => {
+      const state = await manager.findOne(SystemState, {
+        where: { key: STATE_KEY },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (state?.initialized) {
+        throw new ConflictException('系统已完成初始化');
+      }
+
+      const ownerRole = await manager.findOneBy(Role, { code: 'owner' });
+      if (!ownerRole) {
+        throw new InternalServerErrorException('系统预置角色缺失');
+      }
+
+      const existing = await manager.findOneBy(User, { phone: dto.phone });
+      if (existing) {
+        throw new ConflictException('该手机号已注册');
+      }
+
+      const user = await manager.save(
+        manager.create(User, {
+          phone: dto.phone,
+          username: dto.username,
+          passwordHash,
+          roleId: ownerRole.id,
+        }),
+      );
+
+      await manager.update(
+        SystemState,
+        { key: STATE_KEY },
+        {
+          initialized: true,
+          organizationName: dto.organizationName,
+          initializedAt: new Date(),
+          initializedBy: user.id,
+        },
+      );
+
+      this.logger.log(`系统初始化完成：${dto.organizationName}`);
+      return { userId: user.id };
+    });
+  }
+}
