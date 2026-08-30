@@ -1,0 +1,340 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import {
+  useApartmentsControllerList,
+  useBillsControllerList,
+  useBillsControllerOverdueSummary,
+  useCheckoutsControllerList,
+  useLedgerControllerApartmentPeriod,
+  useLedgerControllerOverview,
+  useLeasesControllerList,
+  useMeterReadingsControllerListRooms,
+  usePaymentsControllerList,
+} from '@rental-hub/api-client';
+import {
+  daysAgo,
+  makeBill,
+  makeLease,
+  makePayment,
+  today,
+} from '../test/factories';
+import { createQueryMock, mockHook, renderWithProviders } from '../test/utils';
+import DashboardPage from './DashboardPage';
+
+vi.mock('@rental-hub/api-client', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@rental-hub/api-client')>();
+  return {
+    ...actual,
+    useLedgerControllerOverview: vi.fn(),
+    useLedgerControllerApartmentPeriod: vi.fn(),
+    useApartmentsControllerList: vi.fn(),
+    useBillsControllerOverdueSummary: vi.fn(),
+    useBillsControllerList: vi.fn(),
+    useCheckoutsControllerList: vi.fn(),
+    useLeasesControllerList: vi.fn(),
+    useMeterReadingsControllerListRooms: vi.fn(),
+    usePaymentsControllerList: vi.fn(),
+  };
+});
+
+function makeApartmentRow(overrides: Record<string, unknown> = {}) {
+  return {
+    apartmentId: 'apt-1',
+    period: '2026-08',
+    receivable: 2000,
+    payable: 1500,
+    grossProfit: 500,
+    utilityDiff: 100,
+    vacancyCost: 100,
+    occupancy: 0.8,
+    rentCoverage: 0.9,
+    tenantDepositNet: 4000,
+    landlordDepositNet: 1000,
+    depositNetPosition: 3000,
+    totalRoomCount: 5,
+    occupiedRoomCount: 4,
+    effectiveLeaseCount: 3,
+    ...overrides,
+  };
+}
+
+/** 默认台账概览：2 公寓 / 应收 5000 / 毛利 800 / 10 间出租 8 */
+function makeOverview(overrides: Record<string, unknown> = {}) {
+  return {
+    period: '2026-08',
+    apartmentCount: 2,
+    receivable: 5000,
+    payable: 3500,
+    grossProfit: 800,
+    utilityDiff: 200,
+    vacancyCost: 300,
+    depositNetPosition: 3000,
+    totalRoomCount: 10,
+    occupiedRoomCount: 8,
+    rows: [
+      makeApartmentRow(),
+      makeApartmentRow({
+        apartmentId: 'apt-2',
+        receivable: 3000,
+        payable: 2200,
+        grossProfit: 800,
+        occupancy: 0.75,
+        vacancyCost: 150,
+        effectiveLeaseCount: 2,
+        occupiedRoomCount: 3,
+        tenantReceivableRemaining: 500,
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+/** 账单 fixture：逾期 1500 + 今日到期 800 + 已结清 600 */
+function buildBills() {
+  return [
+    makeBill({
+      id: 'bill-overdue',
+      dueDate: daysAgo(5),
+      totalAmount: 2000,
+      paidAmount: 500,
+    }),
+    makeBill({ id: 'bill-today', dueDate: today(), totalAmount: 800 }),
+    makeBill({
+      id: 'bill-paid',
+      status: 'PAID',
+      dueDate: daysAgo(2),
+      totalAmount: 600,
+      paidAmount: 600,
+    }),
+  ];
+}
+
+function makeMeterRoom(overrides: Record<string, unknown> = {}) {
+  return {
+    leaseId: 'lease-1',
+    tenantId: 'tenant-1',
+    roomId: 'room-1',
+    roomNo: '101',
+    apartmentId: 'apt-1',
+    upcoming: true,
+    readingsReady: true,
+    ...overrides,
+  };
+}
+
+const overviewQuery = createQueryMock(makeOverview());
+const detailQuery = createQueryMock(makeApartmentRow({ receivable: 3210 }));
+const apartmentsQuery = createQueryMock([
+  { id: 'apt-1', name: '幸福公寓' },
+  { id: 'apt-2', name: '阳光公寓' },
+]);
+const overdueQuery = createQueryMock({
+  totalCount: 3,
+  totalAmount: 4500,
+  byTenant: [],
+  byApartment: [],
+});
+const billsQuery = createQueryMock({ items: [], total: 0 });
+const checkoutsQuery = createQueryMock({ items: [], total: 0 });
+const leasesQuery = createQueryMock({ items: [], total: 5 });
+const meterRoomsQuery = createQueryMock([
+  makeMeterRoom(),
+  makeMeterRoom({ roomNo: '202', readingsReady: false }),
+  makeMeterRoom({ roomNo: '303' }),
+  makeMeterRoom({ roomNo: '404', upcoming: false }),
+]);
+const paymentsQuery = createQueryMock({ items: [], total: 0 });
+
+/** 路由探测：渲染「探测:路径+查询串」验证待办跳转 */
+function RouteProbe() {
+  const location = useLocation();
+  return <div>{`探测:${location.pathname}${location.search}`}</div>;
+}
+
+function setupDashboard() {
+  billsQuery.hook.mockImplementation(() => ({
+    data: { data: { items: buildBills(), total: 3 } },
+    isLoading: false,
+    isSuccess: true,
+    refetch: billsQuery.refetch,
+  }));
+  checkoutsQuery.hook.mockImplementation(() => ({
+    data: {
+      data: {
+        items: [{ id: 'co-1', status: 'PENDING', lease: makeLease() }],
+        total: 1,
+      },
+    },
+    isLoading: false,
+    isSuccess: true,
+    refetch: checkoutsQuery.refetch,
+  }));
+  paymentsQuery.hook.mockImplementation(() => ({
+    data: {
+      data: {
+        items: [makePayment({ amount: 1500, paidAt: today() })],
+        total: 1,
+      },
+    },
+    isLoading: false,
+    isSuccess: true,
+    refetch: paymentsQuery.refetch,
+  }));
+  renderWithProviders(
+    <Routes>
+      <Route path="/" element={<DashboardPage />} />
+      <Route path="/bills" element={<RouteProbe />} />
+      <Route path="/checkouts" element={<RouteProbe />} />
+      <Route path="/meter-readings" element={<RouteProbe />} />
+    </Routes>,
+  );
+}
+
+beforeEach(() => {
+  mockHook(useLedgerControllerOverview, overviewQuery.hook);
+  mockHook(useLedgerControllerApartmentPeriod, detailQuery.hook);
+  mockHook(useApartmentsControllerList, apartmentsQuery.hook);
+  mockHook(useBillsControllerOverdueSummary, overdueQuery.hook);
+  mockHook(useBillsControllerList, billsQuery.hook);
+  mockHook(useCheckoutsControllerList, checkoutsQuery.hook);
+  mockHook(useLeasesControllerList, leasesQuery.hook);
+  mockHook(useMeterReadingsControllerListRooms, meterRoomsQuery.hook);
+  mockHook(usePaymentsControllerList, paymentsQuery.hook);
+});
+
+/** 按标题取 KPI 卡片（标题可能与表格列头同名，仅匹配 k-label） */
+function kpi(title: string) {
+  const label = screen
+    .getAllByText(title)
+    .find((el) => el.classList.contains('k-label'));
+  return label?.closest('.ux-kpi') as HTMLElement;
+}
+
+describe('DashboardPage KPI 指标卡', () => {
+  it('渲染六项核心指标与说明', () => {
+    setupDashboard();
+
+    expect(within(kpi('本月应收')).getByText('5,000.00')).toBeInTheDocument();
+    expect(
+      within(kpi('本月应收')).getByText('覆盖 5 个生效租约'),
+    ).toBeInTheDocument();
+    expect(within(kpi('本月已收')).getByText('1,500.00')).toBeInTheDocument();
+    expect(
+      within(kpi('本月已收')).getByText('收款率 30.0%'),
+    ).toBeInTheDocument();
+    expect(within(kpi('本月待收')).getByText('2,300.00')).toBeInTheDocument();
+    expect(
+      within(kpi('本月待收')).getByText('含逾期 4,500.00'),
+    ).toBeInTheDocument();
+    expect(within(kpi('本月毛利')).getByText('800.00')).toBeInTheDocument();
+    expect(within(kpi('出租率')).getByText('80.0%')).toBeInTheDocument();
+    expect(
+      within(kpi('出租率')).getByText('空置 2 / 共 10 间'),
+    ).toBeInTheDocument();
+    expect(within(kpi('押金净头寸')).getByText('3,000.00')).toBeInTheDocument();
+  });
+
+  it('毛利为负时红色警示', () => {
+    overviewQuery.hook.mockImplementation(() => ({
+      data: { data: makeOverview({ grossProfit: -500 }) },
+      isLoading: false,
+      isSuccess: true,
+      refetch: overviewQuery.refetch,
+    }));
+    setupDashboard();
+
+    expect(within(kpi('本月毛利')).getByText('-500.00')).toHaveClass('red');
+  });
+});
+
+describe('DashboardPage 逾期提醒与待办', () => {
+  it('逾期提醒条展示汇总与最早逾期，点击跳转账单页', async () => {
+    setupDashboard();
+
+    const alert = screen
+      .getByText('3 笔账单逾期，合计 4,500.00')
+      .closest('.ux-alert') as HTMLElement;
+    // 租客与逾期天数在提醒条内拼成整句，用正则匹配
+    expect(within(alert).getByText(/张三（幸福公寓 101/)).toBeInTheDocument();
+    expect(within(alert).getByText(/已逾期 5 天/)).toBeInTheDocument();
+
+    await userEvent.click(within(alert).getByText('去催收 →'));
+    expect(
+      await screen.findByText('探测:/bills?overdue=1'),
+    ).toBeInTheDocument();
+  });
+
+  it('退房待验收待办展示租客并跳转验收列表', async () => {
+    setupDashboard();
+
+    const item = screen
+      .getByText('1 单退房待验收')
+      .closest('.ux-todo-item') as HTMLElement;
+    expect(within(item).getByText(/张三（101）/)).toBeInTheDocument();
+
+    await userEvent.click(within(item).getByText('1 单退房待验收'));
+    expect(
+      await screen.findByText('探测:/checkouts?status=PENDING'),
+    ).toBeInTheDocument();
+  });
+
+  it('今日到期待办跳转带 due 参数', async () => {
+    setupDashboard();
+
+    await userEvent.click(screen.getByText('1 笔应收今日到期，合计 800.00'));
+    expect(
+      await screen.findByText('探测:/bills?due=today'),
+    ).toBeInTheDocument();
+  });
+
+  it('本月待抄表与即将出账待办', () => {
+    setupDashboard();
+
+    expect(screen.getByText('5 间房本月待抄表')).toBeInTheDocument();
+    expect(
+      screen.getByText('3 天内 3 间房即将出账，2 间已录 / 1 间待抄表'),
+    ).toBeInTheDocument();
+  });
+
+  it('抄表接口无权限时静默隐藏出账待办', () => {
+    mockHook(useMeterReadingsControllerListRooms, () => ({
+      data: undefined,
+      isSuccess: false,
+      isLoading: false,
+    }));
+    setupDashboard();
+
+    expect(screen.queryByText(/间房即将出账/)).not.toBeInTheDocument();
+  });
+});
+
+describe('DashboardPage 公寓经营明细', () => {
+  it('展示各公寓经营数据', () => {
+    setupDashboard();
+
+    const row = screen.getByText('阳光公寓').closest('tr') as HTMLElement;
+    expect(within(row).getByText('2 间 · 已租 3')).toBeInTheDocument();
+    expect(within(row).getByText('500.00')).toBeInTheDocument();
+    expect(within(row).getByText('75.0%')).toBeInTheDocument();
+  });
+
+  it('点对账打开该公寓账期明细抽屉', async () => {
+    setupDashboard();
+
+    await userEvent.click(
+      within(
+        screen.getByText('阳光公寓').closest('tr') as HTMLElement,
+      ).getByRole('button', { name: '对账' }),
+    );
+
+    expect(await screen.findByText(/对账：阳光公寓/)).toBeInTheDocument();
+    const drawer = screen
+      .getByText(/对账：阳光公寓/)
+      .closest('.ant-drawer') as HTMLElement;
+    expect(within(drawer).getByText('应收')).toBeInTheDocument();
+    expect(within(drawer).getByText('3,210.00')).toBeInTheDocument();
+    expect(within(drawer).getByText('生效租约数')).toBeInTheDocument();
+  });
+});

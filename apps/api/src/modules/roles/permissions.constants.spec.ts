@@ -13,7 +13,9 @@ describe('hasPermission', () => {
   });
 
   it('缺少所需权限时返回 false', () => {
-    expect(hasPermission([PERMISSIONS.APARTMENT_VIEW], PERMISSIONS.BILL_MANAGE)).toBe(false);
+    expect(
+      hasPermission([PERMISSIONS.APARTMENT_VIEW], PERMISSIONS.BILL_MANAGE),
+    ).toBe(false);
   });
 
   it('空权限集合不满足任何要求', () => {

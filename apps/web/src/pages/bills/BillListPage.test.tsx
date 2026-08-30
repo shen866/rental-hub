@@ -1,0 +1,478 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import {
+  useBillsControllerApplyUtilityReading,
+  useBillsControllerGenerate,
+  useBillsControllerList,
+  useBillsControllerRecordPayment,
+  useBillsControllerRemove,
+  useBillsControllerRetryBilling,
+  useBillsControllerVoid,
+  useBillsControllerWriteOff,
+  useLeasePaymentsControllerRecordLeasePayment,
+  useLeasesControllerList,
+  useMeterReadingsControllerList,
+} from '@rental-hub/api-client';
+import {
+  daysAgo,
+  daysFromNow,
+  makeBill,
+  makeLease,
+} from '../../test/factories';
+import {
+  createMutationMock,
+  createQueryMock,
+  mockHook,
+  renderWithProviders,
+} from '../../test/utils';
+import BillListPage from './BillListPage';
+
+vi.mock('@rental-hub/api-client', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@rental-hub/api-client')>();
+  return {
+    ...actual,
+    useBillsControllerList: vi.fn(),
+    useLeasesControllerList: vi.fn(),
+    useMeterReadingsControllerList: vi.fn(),
+    useBillsControllerGenerate: vi.fn(),
+    useBillsControllerRecordPayment: vi.fn(),
+    useLeasePaymentsControllerRecordLeasePayment: vi.fn(),
+    useBillsControllerApplyUtilityReading: vi.fn(),
+    useBillsControllerRetryBilling: vi.fn(),
+    useBillsControllerWriteOff: vi.fn(),
+    useBillsControllerVoid: vi.fn(),
+    useBillsControllerRemove: vi.fn(),
+  };
+});
+
+/** 账单 fixture 组合：
+ *  billA  l1/101/张三 UNPAID 2000-500，截止 5 天前 → 逾期 5 天
+ *  billB  l1/101/张三 PENDING 100，截止 10 天后 → 待抄表
+ *  billC  l2/202/李四 UNPAID 800，截止 3 天后 → 正常待收
+ *  billD  l3/303/王五 PAID 600-600 → 已结清
+ *  billE  l4/404/赵六 PENDING 120，截止 10 天后 → 全待抄表分组
+ */
+function buildBills() {
+  const lease1 = makeLease();
+  const lease2 = makeLease({
+    id: 'lease-2',
+    roomId: 'room-2',
+    tenantId: 'tenant-2',
+    room: {
+      id: 'room-2',
+      roomNo: '202',
+      apartmentId: 'apt-1',
+      status: 'OCCUPIED',
+      apartment: { id: 'apt-1', name: '幸福公寓' },
+    } as never,
+    tenant: { id: 'tenant-2', name: '李四' } as never,
+  });
+  const lease3 = makeLease({
+    id: 'lease-3',
+    roomId: 'room-3',
+    tenantId: 'tenant-3',
+    room: {
+      id: 'room-3',
+      roomNo: '303',
+      apartmentId: 'apt-1',
+      status: 'OCCUPIED',
+      apartment: { id: 'apt-1', name: '幸福公寓' },
+    } as never,
+    tenant: { id: 'tenant-3', name: '王五' } as never,
+  });
+  const lease4 = makeLease({
+    id: 'lease-4',
+    roomId: 'room-4',
+    tenantId: 'tenant-4',
+    room: {
+      id: 'room-4',
+      roomNo: '404',
+      apartmentId: 'apt-1',
+      status: 'OCCUPIED',
+      apartment: { id: 'apt-1', name: '幸福公寓' },
+    } as never,
+    tenant: { id: 'tenant-4', name: '赵六' } as never,
+  });
+
+  const billA = makeBill({
+    id: 'bill-a',
+    leaseId: 'lease-1',
+    dueDate: daysAgo(5),
+    totalAmount: 2000,
+    paidAmount: 500,
+    lease: lease1,
+  });
+  const billB = makeBill({
+    id: 'bill-b',
+    leaseId: 'lease-1',
+    status: 'PENDING',
+    totalAmount: 100,
+    paidAmount: 0,
+    dueDate: daysFromNow(10),
+    billingDate: daysAgo(3),
+    lease: lease1,
+  });
+  const billC = makeBill({
+    id: 'bill-c',
+    leaseId: 'lease-2',
+    totalAmount: 800,
+    paidAmount: 0,
+    dueDate: daysFromNow(3),
+    lease: lease2,
+  });
+  const billD = makeBill({
+    id: 'bill-d',
+    leaseId: 'lease-3',
+    status: 'PAID',
+    totalAmount: 600,
+    paidAmount: 600,
+    lease: lease3,
+  });
+  const billE = makeBill({
+    id: 'bill-e',
+    leaseId: 'lease-4',
+    status: 'PENDING',
+    totalAmount: 120,
+    paidAmount: 0,
+    dueDate: daysFromNow(10),
+    lease: lease4,
+  });
+  return { billA, billB, billC, billD, billE, lease1 };
+}
+
+const paymentMock = createMutationMock();
+const leasePaymentMock = createMutationMock();
+const generateMock = createMutationMock();
+const readingMock = createMutationMock();
+const retryMock = createMutationMock();
+const writeOffMock = createMutationMock();
+const voidMock = createMutationMock();
+const removeMock = createMutationMock();
+
+const billsQuery = createQueryMock<{ items: unknown[]; total: number }>({
+  items: [],
+  total: 0,
+});
+const leasesQuery = createQueryMock({ items: [] });
+const readingsQuery = createQueryMock({ items: [] });
+
+function setupPage(bills: unknown[], route = '/bills') {
+  billsQuery.hook.mockImplementation(() => ({
+    data: { data: { items: bills, total: bills.length } },
+    isLoading: false,
+    isSuccess: true,
+    refetch: billsQuery.refetch,
+  }));
+  renderWithProviders(<BillListPage />, { route });
+}
+
+beforeEach(() => {
+  mockHook(useBillsControllerList, billsQuery.hook);
+  mockHook(useLeasesControllerList, leasesQuery.hook);
+  mockHook(useMeterReadingsControllerList, readingsQuery.hook);
+  mockHook(useBillsControllerGenerate, generateMock.hook);
+  mockHook(useBillsControllerRecordPayment, paymentMock.hook);
+  mockHook(useLeasePaymentsControllerRecordLeasePayment, leasePaymentMock.hook);
+  mockHook(useBillsControllerApplyUtilityReading, readingMock.hook);
+  mockHook(useBillsControllerRetryBilling, retryMock.hook);
+  mockHook(useBillsControllerWriteOff, writeOffMock.hook);
+  mockHook(useBillsControllerVoid, voidMock.hook);
+  mockHook(useBillsControllerRemove, removeMock.hook);
+});
+
+/** 找到包含指定文本的表格行（文本需在当前视图内唯一） */
+function rowOf(marker: string | RegExp) {
+  const cell = screen.getByText(marker);
+  return cell.closest('tr') as HTMLElement;
+}
+
+/** 表格主体行（按 DOM 顺序） */
+function tableRows(): HTMLElement[] {
+  return Array.from(document.querySelectorAll('.ux-tbody tr'));
+}
+
+describe('BillListPage 按房间视图（默认）', () => {
+  it('按租约聚合未结账单，展示笔数与合计待收', () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+
+    // l1 分组：2 笔未结（含 1 笔待抄表），合计 1500 + 100 = 1600
+    expect(within(rowOf('101')).getByText('2 笔未结')).toBeInTheDocument();
+    expect(within(rowOf('101')).getByText(/含 1 笔待抄表/)).toBeInTheDocument();
+    expect(within(rowOf('101')).getByText('1,600.00')).toBeInTheDocument();
+    expect(within(rowOf('202')).getByText('1 笔未结')).toBeInTheDocument();
+    expect(within(rowOf('202')).getByText('800.00')).toBeInTheDocument();
+  });
+
+  it('逾期分组置顶并标注逾期天数', () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+
+    const overdueRow = rowOf('101');
+    expect(within(overdueRow).getByText(/逾期 5 天/)).toBeInTheDocument();
+    expect(overdueRow).toHaveClass('row-overdue');
+    // 逾期分组（101）在正常分组（202）之前
+    const rows = tableRows();
+    expect(rows[0].textContent).toContain('101');
+    expect(rows[1].textContent).toContain('202');
+  });
+
+  it('已结清账单不进入按房间分组', () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    expect(screen.queryByText('303')).not.toBeInTheDocument();
+  });
+
+  it('全部账单待抄表的分组：一键收款禁用并提示', () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+
+    const btn = within(rowOf('404')).getByRole('button', {
+      name: '一键收款',
+    });
+    expect(btn).toBeDisabled();
+    expect(btn).toHaveAttribute('title', '账单均待抄表，补录读数后才能收款');
+    expect(within(rowOf('404')).getByText('待抄表')).toBeInTheDocument();
+  });
+
+  it('分段计数：全部 5 / 逾期 1 / 待收 4 / 已结清 1', () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+
+    expect(screen.getByRole('button', { name: /全部.*5/ })).toHaveTextContent(
+      '全部5',
+    );
+    expect(
+      screen.getByRole('button', { name: /仅看逾期.*1/ }),
+    ).toHaveTextContent('仅看逾期1');
+    expect(screen.getByRole('button', { name: /待收.*4/ })).toHaveTextContent(
+      '待收4',
+    );
+    expect(screen.getByRole('button', { name: /已结清.*1/ })).toHaveTextContent(
+      '已结清1',
+    );
+  });
+});
+
+describe('BillListPage 按账单视图', () => {
+  async function switchToBillView() {
+    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+  }
+
+  it('UNPAID 显示收款、PENDING 显示补读数、PAID 仅明细', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await switchToBillView();
+
+    // billA（101，逾期）与 billC（202）为 UNPAID
+    expect(within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }));
+    expect(within(rowOf('202')).getByRole('button', { name: '收款' }));
+    // billB（101，PENDING）与 billE（404）为待抄表
+    expect(screen.getAllByRole('button', { name: '补读数' })).toHaveLength(2);
+    // billD（303，PAID）无收款/补读数，仅明细
+    expect(
+      within(rowOf('303')).queryByRole('button', { name: '收款' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(rowOf('303')).queryByRole('button', { name: '补读数' }),
+    ).not.toBeInTheDocument();
+    expect(within(rowOf('303')).getByRole('button', { name: '明细' }));
+  });
+
+  it('逾期账单行显示已逾期天数', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await switchToBillView();
+    expect(within(rowOf(/已逾期 5 天/)).getByText(/已逾期 5 天/));
+    expect(rowOf(/已逾期 5 天/)).toHaveClass('row-overdue');
+  });
+
+  it('切换待收分段只保留未结账单', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await switchToBillView();
+    await userEvent.click(screen.getByRole('button', { name: /待收/ }));
+    expect(screen.queryByText('303')).not.toBeInTheDocument(); // billD 已结清
+    expect(screen.getByText(/已逾期 5 天/)).toBeInTheDocument();
+    expect(screen.getByText('202')).toBeInTheDocument();
+    expect(screen.getByText('404')).toBeInTheDocument();
+  });
+
+  it('关键词过滤匹配房间号', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await switchToBillView();
+    await userEvent.type(
+      screen.getByPlaceholderText('房间号 / 租客姓名'),
+      '202',
+    );
+    expect(screen.queryByText('101')).not.toBeInTheDocument();
+    expect(screen.getByText('202')).toBeInTheDocument();
+  });
+});
+
+describe('BillListPage 单笔收款流', () => {
+  // 按账单视图切到 billA（101 逾期 UNPAID）行
+  async function openPaymentModal() {
+    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await userEvent.click(
+      within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
+    );
+    await screen.findByText('收款登记');
+  }
+
+  it('点收款打开弹窗，默认金额为待收余额', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await openPaymentModal();
+
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('待收金额')).toBeInTheDocument();
+    expect(within(dialog).getByText('1,500.00')).toBeInTheDocument();
+    expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1500.00');
+  });
+
+  it('部分收款：修改金额后确认携带正确 payload', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await openPaymentModal();
+
+    const amountInput = screen.getAllByRole('spinbutton')[0];
+    await userEvent.clear(amountInput);
+    await userEvent.type(amountInput, '800');
+    await userEvent.click(screen.getByRole('button', { name: /确认收款/ }));
+
+    await waitFor(() =>
+      expect(paymentMock.mutate).toHaveBeenCalledWith({
+        id: 'bill-a',
+        data: {
+          amount: 800,
+          discountAmount: 0,
+          method: 'WECHAT',
+          note: undefined,
+          paidAt: undefined,
+        },
+      }),
+    );
+  });
+
+  it('收款成功提示并关闭弹窗、刷新列表', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await openPaymentModal();
+
+    paymentMock.triggerSuccess({ data: {} });
+    expect(await screen.findByText('收款成功')).toBeInTheDocument();
+    expect(billsQuery.refetch).toHaveBeenCalled();
+    // jsdom 不触发 transitionend，关闭后 DOM 停留在 leave 态：以 leave 类判定弹窗已关闭
+    await waitFor(() =>
+      expect(document.querySelector('.ant-modal')?.className).toContain(
+        'ant-zoom-leave',
+      ),
+    );
+  });
+});
+
+describe('BillListPage 合并收款流（按房间一次收齐）', () => {
+  it('一键收款默认金额排除待抄表账单', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+    await userEvent.click(
+      within(rowOf('101')).getByRole('button', { name: '一键收款' }),
+    );
+
+    expect(await screen.findByText('一次收齐')).toBeInTheDocument();
+    // 可收 = 1500（待抄表的 100 不计入）
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/本次可收（待抄表不计入）/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/含 1 笔待抄表，本次不收/),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1500.00');
+  });
+
+  it('确认后按租约发起合并收款', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+    await userEvent.click(
+      within(rowOf('101')).getByRole('button', { name: '一键收款' }),
+    );
+    await screen.findByText('一次收齐');
+
+    await userEvent.click(screen.getByRole('button', { name: /确认收款/ }));
+    await waitFor(() => expect(leasePaymentMock.mutate).toHaveBeenCalled());
+    const call = leasePaymentMock.mutate.mock.calls.at(-1)?.[0] as {
+      id: string;
+      data: { amount: number; method: string };
+    };
+    expect(call.id).toBe('lease-1');
+    expect(call.data).toMatchObject({ amount: 1500, method: 'WECHAT' });
+  });
+
+  it('合并收款成功提示自动分摊', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE]);
+    await userEvent.click(
+      within(rowOf('101')).getByRole('button', { name: '一键收款' }),
+    );
+    await screen.findByText('一次收齐');
+
+    leasePaymentMock.triggerSuccess({ data: {} });
+    expect(
+      await screen.findByText('收款成功，已按账期自动分摊销账'),
+    ).toBeInTheDocument();
+    expect(billsQuery.refetch).toHaveBeenCalled();
+  });
+});
+
+describe('BillListPage URL 参数', () => {
+  it('?overdue=1 进入逾期分段，仅展示逾期账单', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE], '/bills?overdue=1');
+    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    expect(screen.getByText('101')).toBeInTheDocument();
+    expect(screen.queryByText('202')).not.toBeInTheDocument();
+    expect(screen.queryByText('303')).not.toBeInTheDocument();
+  });
+
+  it('?collect=1 进入待收分段并提示引导', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE], '/bills?collect=1');
+    expect(
+      await screen.findByText('请选择一笔待收账单后点击「收款」'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('BillListPage 明细抽屉', () => {
+  it('明细展示账单详情，未结账单提供核销/作废入口', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await userEvent.click(
+      within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '明细' }),
+    );
+
+    expect(await screen.findByText('账单明细')).toBeInTheDocument();
+    const drawer = screen.getByRole('dialog');
+    expect(within(drawer).getByText('张三')).toBeInTheDocument();
+    expect(within(drawer).getByText('应收金额')).toBeInTheDocument();
+    // 无水电条目 → 不提供读数补录/重新出账
+    expect(
+      within(drawer).queryByRole('button', { name: '读数补录' }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole('button', { name: '重新出账' }),
+    ).not.toBeInTheDocument();
+    // 未结且有余额 → 提供核销与作废
+    expect(
+      within(drawer).getByRole('button', { name: '核销' }),
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole('button', { name: '作废' }),
+    ).toBeInTheDocument();
+  });
+});
