@@ -10,8 +10,8 @@ interface ConfirmButtonProps {
   onConfirm: () => void;
   /** 危险操作样式（红色） */
   danger?: boolean;
-  /** 按钮形态：ux 原型按钮（默认）/ antd link 小按钮 */
-  variant?: 'ux' | 'link';
+  /** 按钮形态：默认小按钮 / antd link 小按钮 */
+  variant?: 'default' | 'link';
   /** 确认按钮文案，默认「确认」 */
   okText?: string;
   /** 取消按钮文案，默认「取消」 */
@@ -25,7 +25,7 @@ export default function ConfirmButton({
   description,
   onConfirm,
   danger = false,
-  variant = 'ux',
+  variant = 'default',
   okText = '确认',
   cancelText = '取消',
   children,
@@ -43,9 +43,9 @@ export default function ConfirmButton({
           {children}
         </Button>
       ) : (
-        <button type="button" className={`ux-btn sm${danger ? ' danger' : ''}`}>
+        <Button size="small" danger={danger}>
           {children}
-        </button>
+        </Button>
       )}
     </Popconfirm>
   );

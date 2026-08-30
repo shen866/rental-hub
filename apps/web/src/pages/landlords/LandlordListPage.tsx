@@ -1,3 +1,4 @@
+import { PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import {
   App,
@@ -186,8 +187,8 @@ export default function LandlordListPage() {
                 setPage(1);
               }}
             />
-            <Button type="primary" onClick={openCreate}>
-              ＋ 新建房东
+            <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
+              新建房东
             </Button>
           </>
         }

@@ -6,7 +6,7 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { DatePicker, Descriptions, Drawer, Spin, Table } from 'antd';
+import { Button, DatePicker, Descriptions, Drawer, Spin, Table } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
@@ -312,13 +312,9 @@ export default function DashboardPage() {
       key: 'actions',
       align: 'right',
       render: (_: unknown, record: ApartmentPeriodResultDto) => (
-        <button
-          type="button"
-          className="ux-btn sm"
-          onClick={() => setSelected(record)}
-        >
+        <Button size="small" onClick={() => setSelected(record)}>
           对账
-        </button>
+        </Button>
       ),
     },
   ];
@@ -368,13 +364,12 @@ export default function DashboardPage() {
               allowClear={false}
               onChange={(value) => value && setMonth(value)}
             />
-            <button
-              type="button"
-              className="ux-btn"
+            <Button
+              icon={<ReloadOutlined />}
               onClick={() => void overviewQuery.refetch()}
             >
-              <ReloadOutlined /> 刷新
-            </button>
+              刷新
+            </Button>
           </>
         }
       />
@@ -523,7 +518,7 @@ export default function DashboardPage() {
           dataSource={rows}
           loading={overviewQuery.isLoading}
           pagination={false}
-          className="ux-apartment-table"
+          className="ux-list-table"
         />
       </PageCard>
 

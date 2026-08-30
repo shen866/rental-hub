@@ -20,7 +20,7 @@ export function renderWithProviders(
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ConfigProvider locale={zhCN}>
+      <ConfigProvider locale={zhCN} button={{ autoInsertSpace: false }}>
         <AntdApp>
           <MemoryRouter initialEntries={[route]}>
             <AuthProvider>{ui}</AuthProvider>

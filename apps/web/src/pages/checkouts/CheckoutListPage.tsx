@@ -1,12 +1,14 @@
-import { useMemo, useState } from 'react';
-import { Select } from 'antd';
-import { Link } from 'react-router-dom';
+import { Button, Select, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useCheckoutsControllerList } from '@rental-hub/api-client';
 import type { Checkout } from '@rental-hub/api-client';
 import { CHECKOUT_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageHeader,
@@ -14,9 +16,7 @@ import {
   SearchInput,
   SegmentedFilter,
   StatusTag,
-  UxTable,
 } from '../../components';
-import type { UxColumn } from '../../components';
 
 type Segment = 'all' | 'PENDING' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
@@ -144,14 +144,97 @@ export default function CheckoutListPage() {
     });
   }, [rows, earlyOnly, apartmentId, keyword]);
 
-  const columns: UxColumn[] = [
-    { key: 'room', title: '房间 · 租客', width: 200 },
-    { key: 'terminateDate', title: '退租日期', width: 120, num: true },
-    { key: 'progress', title: '流程进度', width: 210, align: 'center' },
-    { key: 'early', title: '提前退租', width: 100, align: 'center' },
-    { key: 'deduction', title: '损坏扣款', width: 110, num: true },
-    { key: 'status', title: '状态', width: 90, align: 'center' },
-    { key: 'actions', title: '操作', width: 140, align: 'right' },
+  const columns: ColumnsType<CheckoutRow> = [
+    {
+      title: '房间 · 租客',
+      key: 'room',
+      width: 200,
+      render: (_, record) =>
+        record.lease ? (
+          <RoomTenantCell
+            title={
+              record.lease.room?.roomNo ?? `租约 ${record.leaseId?.slice(0, 8)}`
+            }
+            tenant={record.lease.tenant?.name ?? ''}
+            sub={record.lease.room?.apartment?.name ?? ''}
+          />
+        ) : record.masterLease ? (
+          <RoomTenantCell
+            title={
+              record.masterLease.apartment?.name ??
+              `合同 ${record.masterLeaseId?.slice(0, 8)}`
+            }
+            sub={<>房东：{record.masterLease.landlord?.name ?? ''}</>}
+          />
+        ) : (
+          '-'
+        ),
+    },
+    {
+      title: '退租日期',
+      key: 'terminateDate',
+      width: 120,
+      align: 'right',
+      render: (_, record) => formatDate(record.terminateDate),
+    },
+    {
+      title: '流程进度',
+      key: 'progress',
+      width: 210,
+      align: 'center',
+      render: (_, record) => renderProgress(record),
+    },
+    {
+      title: '提前退租',
+      key: 'early',
+      width: 100,
+      align: 'center',
+      render: (_, record) =>
+        record.isEarlyTermination ? (
+          <StatusTag tone="red">提前退租</StatusTag>
+        ) : (
+          <span className="ux-note">—</span>
+        ),
+    },
+    {
+      title: '损坏扣款',
+      key: 'deduction',
+      width: 110,
+      align: 'right',
+      render: (_, record) => <MoneyText value={record.damageDeduction ?? 0} />,
+    },
+    {
+      title: '状态',
+      key: 'status',
+      width: 90,
+      align: 'center',
+      render: (_, record) => (
+        <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 140,
+      align: 'right',
+      render: (_, record) => (
+        <Link to={`/checkouts/${record.id}`}>
+          {record.status === 'PENDING' ? (
+            <Button type="primary" size="small">
+              去验收 →
+            </Button>
+          ) : record.status === 'INSPECTED' ? (
+            <Button type="primary" size="small">
+              去结算 →
+            </Button>
+          ) : (
+            <Button size="small">
+              {record.status === 'SETTLED' ? '查看结算单' : '查看'}
+            </Button>
+          )}
+        </Link>
+      ),
+    },
   ];
 
   return (
@@ -191,7 +274,10 @@ export default function CheckoutListPage() {
           <SearchInput
             placeholder="房间号 / 租客 / 房东"
             value={keyword}
-            onChange={setKeyword}
+            onChange={(value) => {
+              setKeyword(value);
+              setPage(1);
+            }}
           />
           {/* 原型风格自定义 switch：仅看提前退租 */}
           <label className="ux-switch" htmlFor="co-early-only">
@@ -209,76 +295,25 @@ export default function CheckoutListPage() {
           </label>
         </div>
 
-        {/* 自定义 HTML table */}
-        <UxTable
+        <Table<CheckoutRow>
+          rowKey="id"
           columns={columns}
-          rows={filtered}
-          renderRow={(record) => (
-            <tr
-              key={record.id}
-              className={record.status === 'PENDING' ? 'row-overdue' : ''}
-            >
-              {record.lease ? (
-                <RoomTenantCell
-                  title={
-                    record.lease.room?.roomNo ??
-                    `租约 ${record.leaseId?.slice(0, 8)}`
-                  }
-                  tenant={record.lease.tenant?.name ?? ''}
-                  sub={record.lease.room?.apartment?.name ?? ''}
-                />
-              ) : record.masterLease ? (
-                <RoomTenantCell
-                  title={
-                    record.masterLease.apartment?.name ??
-                    `合同 ${record.masterLeaseId?.slice(0, 8)}`
-                  }
-                  sub={<>房东：{record.masterLease.landlord?.name ?? ''}</>}
-                />
-              ) : (
-                <td>-</td>
-              )}
-              <td className="num">{formatDate(record.terminateDate)}</td>
-              <td style={{ textAlign: 'center' }}>{renderProgress(record)}</td>
-              <td style={{ textAlign: 'center' }}>
-                {record.isEarlyTermination ? (
-                  <StatusTag tone="red">提前退租</StatusTag>
-                ) : (
-                  <span className="ux-note">—</span>
-                )}
-              </td>
-              <td className="num">
-                <MoneyText value={record.damageDeduction ?? 0} />
-              </td>
-              <td style={{ textAlign: 'center' }}>
-                <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />
-              </td>
-              <td style={{ textAlign: 'right' }}>
-                <Link to={`/checkouts/${record.id}`}>
-                  {record.status === 'PENDING' ? (
-                    <button type="button" className="ux-btn sm primary">
-                      去验收 →
-                    </button>
-                  ) : record.status === 'INSPECTED' ? (
-                    <button type="button" className="ux-btn sm primary">
-                      去结算 →
-                    </button>
-                  ) : (
-                    <button type="button" className="ux-btn sm">
-                      {record.status === 'SETTLED' ? '查看结算单' : '查看'}
-                    </button>
-                  )}
-                </Link>
-              </td>
-            </tr>
-          )}
+          dataSource={filtered}
           loading={isLoading}
-          loadingText="加载退房中"
-          emptyText="没有符合条件的退房"
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
-          total={total}
+          className="ux-list-table"
+          rowClassName={(record) =>
+            record.status === 'PENDING' ? 'row-overdue' : ''
+          }
+          locale={{
+            emptyText: <EmptyState text="没有符合条件的退房" />,
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </div>
     </div>

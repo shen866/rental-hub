@@ -102,7 +102,9 @@ beforeEach(() => {
 
 /** 表格主体行（按 DOM 顺序） */
 function tableRows(): HTMLElement[] {
-  return Array.from(document.querySelectorAll('.ux-tbody tr'));
+  return Array.from(
+    document.querySelectorAll('.ant-table-tbody tr.ant-table-row'),
+  );
 }
 
 describe('CheckoutListPage 列表渲染', () => {
