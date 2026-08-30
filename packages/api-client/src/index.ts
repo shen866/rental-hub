@@ -17,6 +17,7 @@ export * from './generated/meters/meters';
 export * from './generated/payments/payments';
 export * from './generated/roles/roles';
 export * from './generated/rooms/rooms';
+export * from './generated/setup/setup';
 export * from './generated/tenants/tenants';
 export * from './generated/users/users';
 export * from './generated/models';

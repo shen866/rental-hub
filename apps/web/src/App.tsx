@@ -10,9 +10,11 @@ import zhCN from 'antd/locale/zh_CN';
 import dayjs from 'dayjs';
 import 'dayjs/locale/zh-cn';
 import { AuthProvider, RequireAuth } from './auth/AuthContext';
+import { SetupGate } from './auth/SetupGate';
 import { notifyError, setMessageInstance } from './lib/http';
 import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
+import SetupPage from './pages/SetupPage';
 import DashboardPage from './pages/DashboardPage';
 import ApartmentListPage from './pages/apartments/ApartmentListPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
@@ -200,57 +202,63 @@ export default function App() {
           <GlobalMessageBridge />
           <BrowserRouter>
             <AuthProvider>
-              <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route element={<RequireAuth />}>
-                  <Route element={<AdminLayout />}>
-                    <Route path="/" element={<DashboardPage />} />
-                    <Route path="/apartments" element={<ApartmentListPage />} />
-                    <Route
-                      path="/apartments/:id"
-                      element={<ApartmentDetailPage />}
-                    />
-                    <Route path="/landlords" element={<LandlordListPage />} />
-                    <Route
-                      path="/master-leases"
-                      element={<MasterLeaseListPage />}
-                    />
-                    <Route
-                      path="/master-leases/:id"
-                      element={<MasterLeaseDetailPage />}
-                    />
-                    <Route path="/tenants" element={<TenantListPage />} />
-                    <Route path="/leases" element={<LeaseListPage />} />
-                    <Route path="/leases/:id" element={<LeaseDetailPage />} />
-                    <Route path="/checkouts" element={<CheckoutListPage />} />
-                    <Route
-                      path="/checkouts/:id"
-                      element={<CheckoutDetailPage />}
-                    />
-                    <Route path="/bills" element={<BillListPage />} />
-                    <Route path="/payments" element={<PaymentListPage />} />
-                    <Route
-                      path="/meter-readings"
-                      element={<MeterReadingPage />}
-                    />
-                    <Route path="/expenses" element={<ExpenseListPage />} />
-                    <Route
-                      path="/disbursements"
-                      element={<DisbursementListPage />}
-                    />
-                    <Route
-                      path="/master-meter-readings"
-                      element={<MasterMeterReadingPage />}
-                    />
-                    <Route path="/deposits" element={<DepositLedgerPage />} />
-                    <Route
-                      path="/organization"
-                      element={<OrganizationPage />}
-                    />
-                    <Route path="*" element={<Navigate to="/" replace />} />
+              <SetupGate>
+                <Routes>
+                  <Route path="/setup" element={<SetupPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route element={<RequireAuth />}>
+                    <Route element={<AdminLayout />}>
+                      <Route path="/" element={<DashboardPage />} />
+                      <Route
+                        path="/apartments"
+                        element={<ApartmentListPage />}
+                      />
+                      <Route
+                        path="/apartments/:id"
+                        element={<ApartmentDetailPage />}
+                      />
+                      <Route path="/landlords" element={<LandlordListPage />} />
+                      <Route
+                        path="/master-leases"
+                        element={<MasterLeaseListPage />}
+                      />
+                      <Route
+                        path="/master-leases/:id"
+                        element={<MasterLeaseDetailPage />}
+                      />
+                      <Route path="/tenants" element={<TenantListPage />} />
+                      <Route path="/leases" element={<LeaseListPage />} />
+                      <Route path="/leases/:id" element={<LeaseDetailPage />} />
+                      <Route path="/checkouts" element={<CheckoutListPage />} />
+                      <Route
+                        path="/checkouts/:id"
+                        element={<CheckoutDetailPage />}
+                      />
+                      <Route path="/bills" element={<BillListPage />} />
+                      <Route path="/payments" element={<PaymentListPage />} />
+                      <Route
+                        path="/meter-readings"
+                        element={<MeterReadingPage />}
+                      />
+                      <Route path="/expenses" element={<ExpenseListPage />} />
+                      <Route
+                        path="/disbursements"
+                        element={<DisbursementListPage />}
+                      />
+                      <Route
+                        path="/master-meter-readings"
+                        element={<MasterMeterReadingPage />}
+                      />
+                      <Route path="/deposits" element={<DepositLedgerPage />} />
+                      <Route
+                        path="/organization"
+                        element={<OrganizationPage />}
+                      />
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Route>
                   </Route>
-                </Route>
-              </Routes>
+                </Routes>
+              </SetupGate>
             </AuthProvider>
           </BrowserRouter>
         </AntdApp>

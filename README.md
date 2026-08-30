@@ -62,10 +62,12 @@ pnpm dev                    # 并行启动 api(3006) 与 web(5178)
 cp .env.example .env
 # 必须修改：
 #   JWT_SECRET=$(openssl rand -hex 32)
-#   INITIAL_ADMIN_PASSWORD=...
 # 可选修改：
-#   DB_PASSWORD、DB_NAME、API_PORT、WEB_PORT、CORS_ORIGINS
+#   DB_PASSWORD、DB_NAME、API_PORT、WEB_PORT、CORS_ORIGINS、SETUP_TOKEN
 ```
+
+> 首次部署启动后访问 Web 会自动进入初始化向导，创建组织与首个管理员（owner）账号。
+> 初始化仅可执行一次；若实例暴露在公网，建议配置 `SETUP_TOKEN` 防止他人抢注。
 
 ### 2. 启动服务
 
