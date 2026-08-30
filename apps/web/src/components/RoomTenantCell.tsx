@@ -16,10 +16,10 @@ export default function RoomTenantCell({
   sub,
 }: RoomTenantCellProps) {
   return (
-    <td>
+    <div>
       <b>{title}</b>
       {tenant ? <> {tenant}</> : null}
       {sub != null && <div className="ux-note">{sub}</div>}
-    </td>
+    </div>
   );
 }

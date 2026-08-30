@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   App,
+  Button,
   DatePicker,
   Form,
   Input,
@@ -8,7 +9,9 @@ import {
   Modal,
   Radio,
   Select,
+  Table,
 } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -38,6 +41,7 @@ import {
   RENT_CYCLE,
 } from '../../constants/enums';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageHeader,
@@ -46,9 +50,7 @@ import {
   SearchInput,
   SegmentedFilter,
   StatusTag,
-  UxTable,
 } from '../../components';
-import type { UxColumn } from '../../components';
 
 interface CreateLeaseForm {
   roomId: string;
@@ -397,14 +399,128 @@ export default function LeaseListPage() {
     return list;
   }, [leases, segment, keyword]);
 
-  const columns: UxColumn[] = [
-    { key: 'room', title: '房间 · 租客', width: 200 },
-    { key: 'period', title: '租期', width: 210 },
-    { key: 'rent', title: '每期租金', width: 110, num: true },
-    { key: 'deposit', title: '押金', width: 110, num: true },
-    { key: 'pending', title: '待收', width: 130, num: true },
-    { key: 'status', title: '状态', width: 120, align: 'center' },
-    { key: 'actions', title: '操作', width: 160, align: 'right' },
+  const columns: ColumnsType<Lease> = [
+    {
+      title: '房间 · 租客',
+      key: 'room',
+      width: 200,
+      render: (_, record) => (
+        <RoomTenantCell
+          title={record.room?.roomNo ?? record.roomId}
+          tenant={record.tenant?.name ?? ''}
+          sub={
+            <>
+              {record.room?.apartment?.name ?? ''}
+              {isExpiring(record) && ` · ${formatDate(record.endDate)} 到期`}
+            </>
+          }
+        />
+      ),
+    },
+    {
+      title: '租期',
+      key: 'period',
+      width: 210,
+      render: (_, record) => (
+        <span className="num-mono" style={{ fontSize: 12.5 }}>
+          {formatDate(record.startDate)} ~ {formatDate(record.endDate)}
+        </span>
+      ),
+    },
+    {
+      title: '每期租金',
+      key: 'rent',
+      width: 110,
+      align: 'right',
+      render: (_, record) => <MoneyText value={record.rentAmount} />,
+    },
+    {
+      title: '押金',
+      key: 'deposit',
+      width: 110,
+      align: 'right',
+      render: (_, record) => <MoneyText value={record.depositAmount} />,
+    },
+    {
+      title: '待收',
+      key: 'pending',
+      width: 130,
+      align: 'right',
+      render: (_, record) => {
+        const pending = pendingMap.get(record.id);
+        if (!pending || pending.pending <= 0) {
+          return <span className="ux-note">—</span>;
+        }
+        return (
+          <div>
+            <MoneyText
+              value={pending.pending}
+              tone={pending.hasOverdue ? 'red' : 'plain'}
+            />
+            {pending.hasOverdue && (
+              <div style={{ fontSize: 12, color: 'var(--danger)' }}>
+                含逾期 {pending.overdueDays} 天
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: '状态',
+      key: 'status',
+      width: 120,
+      align: 'center',
+      render: (_, record) => (
+        <div
+          style={{
+            display: 'inline-flex',
+            flexDirection: 'column',
+            gap: 3,
+            alignItems: 'center',
+          }}
+        >
+          {isExpiring(record) ? (
+            <StatusTag tone="amber">即将到期</StatusTag>
+          ) : isExpired(record) ? (
+            <StatusTag tone="amber">已到期</StatusTag>
+          ) : isTerminated(record) ? (
+            <StatusTag tone="red">已终止</StatusTag>
+          ) : (
+            <EnumStatusTag map={LEASE_STATUS} value={record.status} />
+          )}
+          {pendingMap.get(record.id)?.hasOverdue && (
+            <StatusTag tone="red">逾期</StatusTag>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 160,
+      align: 'right',
+      render: (_, record) => (
+        <div style={{ display: 'inline-flex', gap: 6 }}>
+          {(record.status === 'ACTIVE' ||
+            record.status === 'EXPIRED' ||
+            record.status === 'TERMINATED') && (
+            <Button
+              type="primary"
+              size="small"
+              disabled={!collectibleLeaseIds.has(record.id)}
+              title="一键收款该租约全部未结费用"
+              onClick={() => openPayment(record.id)}
+            >
+              一键收款
+            </Button>
+          )}
+          <Link to={`/leases/${record.id}`}>
+            <Button size="small">详情</Button>
+          </Link>
+        </div>
+      ),
+    },
   ];
 
   // 押金默认计算与提示
@@ -470,16 +586,16 @@ export default function LeaseListPage() {
         title="租约管理"
         sub="押金默认自动带出「两个月房租」，可直接改。续租 / 换房时押金自动结转。"
         actions={
-          <button
-            type="button"
-            className="ux-btn primary"
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
             onClick={() => {
               setSelectedApartmentId(null);
               setCreateOpen(true);
             }}
           >
-            ＋ 新建租约
-          </button>
+            新建租约
+          </Button>
         }
       />
 
@@ -492,115 +608,40 @@ export default function LeaseListPage() {
               count: counts[s],
             }))}
             value={segment}
-            onChange={(key) => setSegment(key as Segment)}
+            onChange={(key) => {
+              setSegment(key as Segment);
+              setPage(1);
+            }}
           />
           <SearchInput
             placeholder="房间号 / 租客姓名"
             value={keyword}
-            onChange={setKeyword}
+            onChange={(value) => {
+              setKeyword(value);
+              setPage(1);
+            }}
           />
         </div>
 
-        {/* 自定义 HTML table */}
-        <UxTable
+        <Table<Lease>
+          rowKey="id"
           columns={columns}
-          rows={filtered}
-          renderRow={(record) => {
-            const pending = pendingMap.get(record.id);
-            const rowClass = pending?.hasOverdue ? 'row-overdue' : '';
-            return (
-              <tr key={record.id} className={rowClass}>
-                <RoomTenantCell
-                  title={record.room?.roomNo ?? record.roomId}
-                  tenant={record.tenant?.name ?? ''}
-                  sub={
-                    <>
-                      {record.room?.apartment?.name ?? ''}
-                      {isExpiring(record) &&
-                        ` · ${formatDate(record.endDate)} 到期`}
-                    </>
-                  }
-                />
-                <td className="num-mono" style={{ fontSize: 12.5 }}>
-                  {formatDate(record.startDate)} ~ {formatDate(record.endDate)}
-                </td>
-                <td className="num">
-                  <MoneyText value={record.rentAmount} />
-                </td>
-                <td className="num">
-                  <MoneyText value={record.depositAmount} />
-                </td>
-                <td className="num">
-                  {!pending || pending.pending <= 0 ? (
-                    <span className="ux-note">—</span>
-                  ) : (
-                    <div>
-                      <MoneyText
-                        value={pending.pending}
-                        tone={pending.hasOverdue ? 'red' : 'plain'}
-                      />
-                      {pending.hasOverdue && (
-                        <div style={{ fontSize: 12, color: 'var(--danger)' }}>
-                          含逾期 {pending.overdueDays} 天
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </td>
-                <td style={{ textAlign: 'center' }}>
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      flexDirection: 'column',
-                      gap: 3,
-                      alignItems: 'center',
-                    }}
-                  >
-                    {isExpiring(record) ? (
-                      <StatusTag tone="amber">即将到期</StatusTag>
-                    ) : isExpired(record) ? (
-                      <StatusTag tone="amber">已到期</StatusTag>
-                    ) : isTerminated(record) ? (
-                      <StatusTag tone="red">已终止</StatusTag>
-                    ) : (
-                      <EnumStatusTag map={LEASE_STATUS} value={record.status} />
-                    )}
-                    {pending?.hasOverdue && (
-                      <StatusTag tone="red">逾期</StatusTag>
-                    )}
-                  </div>
-                </td>
-                <td style={{ textAlign: 'right' }}>
-                  <div style={{ display: 'inline-flex', gap: 6 }}>
-                    {(record.status === 'ACTIVE' ||
-                      record.status === 'EXPIRED' ||
-                      record.status === 'TERMINATED') && (
-                      <button
-                        type="button"
-                        className="ux-btn sm primary"
-                        onClick={() => openPayment(record.id)}
-                        disabled={!collectibleLeaseIds.has(record.id)}
-                        title="一键收款该租约全部未结费用"
-                      >
-                        一键收款
-                      </button>
-                    )}
-                    <Link to={`/leases/${record.id}`}>
-                      <button type="button" className="ux-btn sm">
-                        详情
-                      </button>
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            );
-          }}
+          dataSource={filtered}
           loading={isLoading}
-          loadingText="加载租约中"
-          emptyText="没有符合条件的租约"
-          page={page}
-          pageSize={pageSize}
-          onPageChange={setPage}
+          className="ux-list-table"
+          rowClassName={(record) =>
+            pendingMap.get(record.id)?.hasOverdue ? 'row-overdue' : ''
+          }
+          locale={{
+            emptyText: <EmptyState text="没有符合条件的租约" />,
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: filtered.length,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
         />
       </div>
 
@@ -843,21 +884,19 @@ export default function LeaseListPage() {
             />
           </Form.Item>
           {!newTenantOpen && (
-            <button
-              type="button"
-              className="ux-btn sm"
+            <Button
+              type="link"
+              size="small"
               style={{
                 marginBottom: 14,
                 marginTop: -4,
                 padding: '0 6px',
-                border: 'none',
                 height: 26,
-                color: 'var(--primary)',
               }}
               onClick={() => setNewTenantOpen(true)}
             >
               没有该租客？点击新建租客
-            </button>
+            </Button>
           )}
           {newTenantOpen && (
             <div
@@ -911,21 +950,17 @@ export default function LeaseListPage() {
                   </Form.Item>
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <button
-                    type="button"
-                    className="ux-btn sm primary"
-                    disabled={createTenantMutation.isPending}
+                  <Button
+                    type="primary"
+                    size="small"
+                    loading={createTenantMutation.isPending}
                     onClick={() => tenantForm.submit()}
                   >
                     创建并选中
-                  </button>
-                  <button
-                    type="button"
-                    className="ux-btn sm"
-                    onClick={() => setNewTenantOpen(false)}
-                  >
+                  </Button>
+                  <Button size="small" onClick={() => setNewTenantOpen(false)}>
                     取消
-                  </button>
+                  </Button>
                 </div>
               </Form>
             </div>
@@ -1210,37 +1245,27 @@ export default function LeaseListPage() {
                         placeholder={idx === 0 ? '每期金额' : ''}
                       />
                     </Form.Item>
-                    <button
-                      type="button"
-                      style={{
-                        border: 'none',
-                        background: 'transparent',
-                        color: '#9ca3af',
-                        cursor: 'pointer',
-                        fontSize: 16,
-                        padding: '6px 10px',
-                      }}
+                    <Button
+                      type="text"
+                      icon={<MinusCircleOutlined />}
+                      style={{ color: '#9ca3af' }}
                       onClick={() => remove(field.name)}
-                    >
-                      <MinusCircleOutlined />
-                    </button>
+                    />
                   </div>
                 ))}
                 <div style={{ marginTop: 4 }}>
-                  <button
-                    type="button"
-                    className="ux-btn"
+                  <Button
+                    type="dashed"
+                    block
+                    icon={<PlusOutlined />}
                     onClick={() => add()}
                     style={{
-                      width: '100%',
-                      borderStyle: 'dashed',
                       color: 'var(--primary)',
                       borderColor: '#bfdbfe',
-                      background: '#fff',
                     }}
                   >
-                    <PlusOutlined style={{ fontSize: 13 }} /> 添加附加费
-                  </button>
+                    添加附加费
+                  </Button>
                 </div>
               </>
             )}

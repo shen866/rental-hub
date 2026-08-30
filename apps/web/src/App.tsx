@@ -107,6 +107,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <ConfigProvider
         locale={zhCN}
+        button={{ autoInsertSpace: false }}
         theme={{
           algorithm: theme.defaultAlgorithm,
           token: UX_TOKENS,

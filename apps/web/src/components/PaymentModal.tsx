@@ -97,8 +97,6 @@ export default function PaymentModal({
       confirmLoading={confirmLoading}
       destroyOnHidden
       width={520}
-      okButtonProps={{ className: 'ux-btn primary lg' }}
-      cancelButtonProps={{ className: 'ux-btn' }}
       okText={okText ?? (isCollect ? '✓ 确认收款' : '✓ 确认付款')}
       cancelText="取消"
     >

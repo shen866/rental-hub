@@ -1,3 +1,4 @@
+import { PlusOutlined } from '@ant-design/icons';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -359,8 +360,12 @@ export default function ExpenseListPage() {
         title="应付管理"
         sub="按拿房合同自动生成应付账单，支持生成、付款、作废与房东直缴水电录入。"
         actions={
-          <Button type="primary" onClick={() => setGenerateOpen(true)}>
-            ＋ 生成应付
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => setGenerateOpen(true)}
+          >
+            生成应付
           </Button>
         }
       />

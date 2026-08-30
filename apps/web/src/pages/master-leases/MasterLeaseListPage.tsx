@@ -1,3 +1,4 @@
+import { PlusOutlined } from '@ant-design/icons';
 import { useState } from 'react';
 import {
   App,
@@ -257,6 +258,7 @@ export default function MasterLeaseListPage() {
         actions={
           <Button
             type="primary"
+            icon={<PlusOutlined />}
             onClick={() => {
               setSignOpen(true);
               setNewLandlordOpen(false);
@@ -265,7 +267,7 @@ export default function MasterLeaseListPage() {
               apartmentForm.resetFields();
             }}
           >
-            ＋ 签约
+            签约
           </Button>
         }
       />
@@ -363,8 +365,12 @@ export default function MasterLeaseListPage() {
                   placeholder="请选择公寓"
                 />
               </Form.Item>
-              <Button type="dashed" onClick={() => setNewApartmentOpen(true)}>
-                ＋ 创建公寓
+              <Button
+                type="dashed"
+                icon={<PlusOutlined />}
+                onClick={() => setNewApartmentOpen(true)}
+              >
+                创建公寓
               </Button>
             </Flex>
           </Form.Item>
@@ -382,8 +388,12 @@ export default function MasterLeaseListPage() {
                   placeholder="请选择房东"
                 />
               </Form.Item>
-              <Button type="dashed" onClick={() => setNewLandlordOpen(true)}>
-                ＋ 添加新房东
+              <Button
+                type="dashed"
+                icon={<PlusOutlined />}
+                onClick={() => setNewLandlordOpen(true)}
+              >
+                添加新房东
               </Button>
             </Flex>
           </Form.Item>

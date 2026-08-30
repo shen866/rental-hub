@@ -15,7 +15,7 @@ import {
   TransactionOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { App, Dropdown, Form, Input, Layout, Modal } from 'antd';
+import { App, Button, Dropdown, Form, Input, Layout, Modal } from 'antd';
 import type { ReactNode } from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import type { MenuProps } from 'antd';
@@ -362,20 +362,19 @@ export default function AdminLayout() {
             </div>
             <div className="tools">
               <GlobalSearch />
-              <button
-                type="button"
-                className="ux-btn"
+              <Button
+                icon={<ProfileOutlined />}
                 onClick={() => void navigate('/leases?new=1')}
               >
-                <ProfileOutlined /> 新建租约
-              </button>
-              <button
-                type="button"
-                className="ux-btn primary"
+                新建租约
+              </Button>
+              <Button
+                type="primary"
+                icon={<MoneyCollectOutlined />}
                 onClick={() => void navigate('/bills?collect=1')}
               >
-                <MoneyCollectOutlined /> 记一笔收款
-              </button>
+                记一笔收款
+              </Button>
               <Dropdown menu={userMenu} placement="bottomRight">
                 <div className="ux-tb-user">
                   <div className="ux-avatar">
