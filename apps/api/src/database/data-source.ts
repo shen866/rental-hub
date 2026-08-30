@@ -17,8 +17,15 @@ import { DataSource } from 'typeorm';
  *
  * schema 变更一律走迁移文件，任何环境都不依赖 synchronize。
  */
-const entities = [resolve(__dirname, '../**/*.entity.ts')];
-const migrations = [resolve(__dirname, './migrations/*.ts')];
+/**
+ * 根据运行文件扩展名自动切换 glob：
+ * - 本地 / CLI（TS 源码）匹配 *.ts
+ * - 生产镜像（编译后的 JS）匹配 *.js
+ * 保证 typeorm CLI 在两种环境下都能正确找到实体与迁移文件。
+ */
+const ext = __filename.endsWith('.ts') ? 'ts' : 'js';
+const entities = [resolve(__dirname, `../**/*.entity.${ext}`)];
+const migrations = [resolve(__dirname, `./migrations/*.${ext}`)];
 
 export function createDataSource(url: string, synchronize = false): DataSource {
   return new DataSource({

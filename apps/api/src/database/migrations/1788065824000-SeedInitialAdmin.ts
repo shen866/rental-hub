@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access */
+/* eslint-disable @typescript-eslint/unsafe-assignment, @typescript-eslint/unsafe-member-access */
 import * as bcrypt from 'bcryptjs';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
@@ -13,8 +13,8 @@ function getInitialPassword(): string {
   return process.env.INITIAL_ADMIN_PASSWORD ?? (() => { throw new Error("INITIAL_ADMIN_PASSWORD is required"); })();
 }
 
-export class SeedInitialAdmin1787998763267 implements MigrationInterface {
-  name = 'SeedInitialAdmin1787998763267';
+export class SeedInitialAdmin1788065824000 implements MigrationInterface {
+  name = 'SeedInitialAdmin1788065824000';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     const existingOwnerRole = await queryRunner.query(
