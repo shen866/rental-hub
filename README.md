@@ -14,23 +14,28 @@ rental-hub/
 │   ├── api/                # 后端（NestJS）
 │   │   ├── src/            # modules / common / config / shared
 │   │   ├── test/           # e2e 测试（真实 PostgreSQL）
-│   │   ├── scripts/        # generate-openapi.ts
+│   │   ├── scripts/        # generate-openapi.ts / docker-entrypoint.sh
 │   │   └── openapi.json    # 由脚本导出，供前端 codegen 使用
 │   └── web/                # 前端（React + Vite）
+│       ├── nginx.conf      # 生产 Nginx 配置
 │       └── src/
-└── packages/
-    └── api-client/         # OpenAPI 生成的客户端 + 类型（src/generated 为产物）
+├── packages/
+│   └── api-client/         # OpenAPI 生成的客户端 + 类型（src/generated 为产物）
+├── docker-compose.yml      # 生产全 Docker 部署
+├── docker-compose.dev.yml  # 开发数据库（仅 PostgreSQL）
+└── .env.example            # 环境变量模板
 ```
 
-## 快速开始
+## 快速开始（开发模式）
 
-需要一个可用的 PostgreSQL（项目不含数据库编排，只负责连接）。
+开发模式下，**数据库使用 Docker**，前后端在本地运行。
 
 ```bash
 pnpm install
-cp .env.example .env.local  # 修改 DATABASE_URL 指向你的 PostgreSQL，并设置 TEST_DATABASE_URL
-pnpm codegen   # 导出 OpenAPI 并生成前端客户端（需要可连接的 PostgreSQL）
-pnpm dev       # 并行启动 api(3006) 与 web(5178)，启动前会自动清理本仓库残留的 dev 进程
+cp .env.example .env.local  # 按需修改，默认已适配 Docker 开发库
+pnpm db:dev                 # 启动 Docker 开发数据库
+pnpm migration:run          # 首次 / schema 更新后执行迁移
+pnpm dev                    # 并行启动 api(3006) 与 web(5178)
 ```
 
 - 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api/api-docs`
@@ -38,21 +43,67 @@ pnpm dev       # 并行启动 api(3006) 与 web(5178)，启动前会自动清理
 
 > **环境变量**：`.env.example` / `.env.local` 统一放在 monorepo 根目录，由 api（NestJS `ConfigModule`）与 web（Vite `envDir`）共享加载。前端可使用以 `VITE_` 开头的变量（如 `VITE_API_TARGET`）；后端则按 `process.env.*` 读取。
 
-非生产环境 TypeORM `synchronize` 自动建表；
-启动时自动预置 owner/manager/readonly 三个角色
+### 开发数据库常用命令
+
+| 命令                 | 说明                              |
+| -------------------- | --------------------------------- |
+| `pnpm db:dev`        | 启动 Docker 开发数据库            |
+| `pnpm db:dev:down`   | 停止并移除 Docker 开发数据库容器  |
+| `pnpm db:dev:logs`   | 查看开发数据库日志                |
+| `pnpm migration:run` | 执行后端 TypeORM 数据库迁移       |
+
+## 生产部署（全 Docker）
+
+生产环境使用 `docker-compose.yml` 统一部署 **PostgreSQL + API + Web（Nginx）**。
+
+### 1. 准备环境变量
+
+```bash
+cp .env.example .env
+# 必须修改：
+#   JWT_SECRET=$(openssl rand -hex 32)
+#   INITIAL_ADMIN_PASSWORD=...
+# 可选修改：
+#   DB_PASSWORD、DB_NAME、API_PORT、WEB_PORT、CORS_ORIGINS
+```
+
+### 2. 启动服务
+
+```bash
+pnpm prod:up
+# 或：docker compose up -d --build
+```
+
+### 3. 访问
+
+- Web 入口：`http://localhost`（默认 80 端口）
+- 后端 API：`http://localhost/api`
+- Swagger UI：`http://localhost/api/api-docs`
+
+### 4. 常用命令
+
+| 命令              | 说明                          |
+| ----------------- | ----------------------------- |
+| `pnpm prod:up`    | 构建并启动生产容器            |
+| `pnpm prod:down`  | 停止并移除生产容器            |
+| `pnpm prod:logs`  | 查看生产容器日志              |
+
+> 生产镜像中，API 容器启动前会自动执行 `migration:run`，无需手动迁移。
+> Web 容器使用 Nginx 托管 SPA 静态产物，并把 `/api/*` 反向代理到 API 容器。
 
 ## 常用命令（根目录）
 
-| 命令             | 说明                                             |
-| ---------------- | ------------------------------------------------ |
-| `pnpm dev`       | 并行启动 api 与 web（启动前自动清理残留进程；Ctrl+C / 关终端会杀干净整棵进程树） |
-| `pnpm dev:kill`  | 只清理本仓库残留的 dev 进程，不启动服务          |
-| `pnpm build`     | 构建所有包                                       |
-| `pnpm test`      | 运行所有测试（当前仅 api）                       |
-| `pnpm lint`      | lint 所有包                                      |
-| `pnpm format`    | prettier 格式化                                  |
-| `pnpm codegen`   | 导出 OpenAPI → 生成 `@rental-hub/api-client`     |
-| `pnpm codegen:check` | 重新生成并校验契约产物是否已同步（CI 同款） |
+| 命令                  | 说明                                                   |
+| --------------------- | ------------------------------------------------------ |
+| `pnpm dev`            | 并行启动 api 与 web（启动前自动清理残留进程）          |
+| `pnpm dev:kill`       | 只清理本仓库残留的 dev 进程，不启动服务                |
+| `pnpm build`          | 构建所有包                                             |
+| `pnpm test`           | 运行所有测试（当前仅 api）                             |
+| `pnpm lint`           | lint 所有包                                            |
+| `pnpm format`         | prettier 格式化                                        |
+| `pnpm codegen`        | 导出 OpenAPI → 生成 `@rental-hub/api-client`           |
+| `pnpm codegen:check`  | 重新生成并校验契约产物是否已同步（CI 同款）            |
+| `pnpm migration:run`  | 执行后端数据库迁移                                       |
 
 针对单个包可用 `pnpm --filter <包名> <script>`，例如：
 
@@ -64,7 +115,7 @@ pnpm --filter @rental-hub/api-client codegen
 
 ## 接口约定
 
-- 全局前缀 `/api`（仅业务接口）；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
+- 全局前缀 `/api/v1`（业务接口）；成功响应信封 `{ data: ... }`；错误响应 `{ statusCode, message }`
 - 认证：`Authorization: Bearer <jwt>`
 - 权限：按资源 `view`/`manage`（如 `apartment:manage`），`*` 通配；系统管理员放行
 - API 文档：Swagger UI `/api/api-docs`，OpenAPI JSON `/api/api-docs-json`
