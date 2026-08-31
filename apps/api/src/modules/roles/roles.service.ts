@@ -55,6 +55,7 @@ export class RolesService implements OnApplicationBootstrap {
           PERMISSIONS.BILL_MANAGE,
           PERMISSIONS.DEPOSIT_VIEW,
           PERMISSIONS.DEPOSIT_MANAGE,
+          PERMISSIONS.IMPORT_MANAGE,
         ],
         system: true,
       },

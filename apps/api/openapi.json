@@ -3580,6 +3580,116 @@
           "Ledger"
         ]
       }
+    },
+    "/api/v1/staff/imports/history/template": {
+      "get": {
+        "operationId": "ImportsController_downloadTemplate",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "下载历史数据导入模板",
+        "tags": [
+          "history-imports"
+        ]
+      }
+    },
+    "/api/v1/staff/imports/history/preview": {
+      "post": {
+        "operationId": "ImportsController_preview",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Excel 文件（.xlsx）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportHistoryPreviewResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "上传并预览校验历史数据",
+        "tags": [
+          "history-imports"
+        ]
+      }
+    },
+    "/api/v1/staff/imports/history/confirm": {
+      "post": {
+        "operationId": "ImportsController_confirm",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportHistoryConfirmDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportHistoryConfirmResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "确认导入历史数据",
+        "tags": [
+          "history-imports"
+        ]
+      }
+    },
+    "/api/v1/staff/imports/history/errors/{batchId}": {
+      "get": {
+        "operationId": "ImportsController_downloadErrors",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "下载导入失败明细",
+        "tags": [
+          "history-imports"
+        ]
+      }
     }
   },
   "info": {
@@ -8066,6 +8176,119 @@
           "totalRoomCount",
           "occupiedRoomCount",
           "rows"
+        ]
+      },
+      "ImportHistoryErrorDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "Excel 行号（从 1 开始，含标题行）"
+          },
+          "column": {
+            "type": "string",
+            "description": "出错列名"
+          },
+          "message": {
+            "type": "string",
+            "description": "错误说明"
+          }
+        },
+        "required": [
+          "row",
+          "message"
+        ]
+      },
+      "ImportHistoryPreviewResultDto": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "description": "批次 ID，确认导入时回传"
+          },
+          "totalRows": {
+            "type": "number",
+            "description": "总行数"
+          },
+          "validRows": {
+            "type": "number",
+            "description": "有效行数"
+          },
+          "invalidRows": {
+            "type": "number",
+            "description": "错误行数"
+          },
+          "errors": {
+            "description": "错误明细",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportHistoryErrorDto"
+            }
+          },
+          "preview": {
+            "description": "前 N 行映射预览",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "batchId",
+          "totalRows",
+          "validRows",
+          "invalidRows",
+          "errors"
+        ]
+      },
+      "ImportHistoryConfirmDto": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "预览接口返回的批次 ID"
+          }
+        },
+        "required": [
+          "batchId"
+        ]
+      },
+      "ImportHistoryConfirmResultDto": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string",
+            "description": "批次 ID"
+          },
+          "successRows": {
+            "type": "number",
+            "description": "成功行数"
+          },
+          "failedRows": {
+            "type": "number",
+            "description": "失败行数"
+          },
+          "stats": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "创建实体统计"
+          },
+          "errors": {
+            "description": "错误明细",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportHistoryErrorDto"
+            }
+          }
+        },
+        "required": [
+          "batchId",
+          "successRows",
+          "failedRows",
+          "stats"
         ]
       }
     }

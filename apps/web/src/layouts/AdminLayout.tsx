@@ -6,6 +6,7 @@ import {
   ExportOutlined,
   FileTextOutlined,
   HomeOutlined,
+  ImportOutlined,
   MoneyCollectOutlined,
   PayCircleOutlined,
   ProfileOutlined,
@@ -48,6 +49,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/disbursements': '付款记录',
   '/deposits': '押金台账',
   '/organization': '组织管理',
+  '/imports/history': '历史数据导入',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -67,6 +69,7 @@ const MENU_KEYS = [
   '/disbursements',
   '/deposits',
   '/organization',
+  '/imports/history',
 ];
 
 function matchedMenuKey(pathname: string): string {
@@ -274,6 +277,12 @@ export default function AdminLayout() {
             icon: <SettingOutlined />,
             label: '组织管理',
             path: '/organization',
+          },
+          {
+            key: '/imports/history',
+            icon: <ImportOutlined />,
+            label: '历史数据导入',
+            path: '/imports/history',
           },
         ],
       },
