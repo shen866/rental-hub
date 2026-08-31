@@ -456,7 +456,7 @@ export default function CheckoutDetailPage() {
           >
             <Input.TextArea
               rows={3}
-              placeholder="如：定损金额录入错误"
+              placeholder="请输入作废原因"
               className="ux-textarea"
             />
           </Form.Item>

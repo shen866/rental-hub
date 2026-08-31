@@ -95,7 +95,7 @@ export default function DisbursementListPage() {
           <>
             <Select
               allowClear
-              placeholder="按付款方式筛选"
+              placeholder="请选择付款方式"
               style={{ width: 160 }}
               options={enumOptions(PAYMENT_METHOD)}
               value={method}

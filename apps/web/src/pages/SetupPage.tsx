@@ -89,10 +89,7 @@ export default function SetupPage() {
               { max: 100, message: '组织名称不超过 100 字' },
             ]}
           >
-            <Input
-              prefix={<HomeOutlined />}
-              placeholder="例如：深圳南山公寓运营部"
-            />
+            <Input prefix={<HomeOutlined />} placeholder="请输入组织名称" />
           </Form.Item>
           <Form.Item
             name="username"
@@ -102,7 +99,7 @@ export default function SetupPage() {
               { max: 50, message: '姓名不超过 50 字' },
             ]}
           >
-            <Input prefix={<UserOutlined />} placeholder="姓名" />
+            <Input prefix={<UserOutlined />} placeholder="请输入姓名" />
           </Form.Item>
           <Form.Item
             name="phone"

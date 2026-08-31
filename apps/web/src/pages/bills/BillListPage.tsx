@@ -726,7 +726,7 @@ export default function BillListPage() {
           <div className="ux-select">
             <Select
               allowClear
-              placeholder="2026-08 账期"
+              placeholder="请选择账期"
               style={{ width: 160 }}
               options={[
                 { value: '2026-08', label: '2026-08 账期' },
@@ -770,7 +770,7 @@ export default function BillListPage() {
           <div className="ux-select">
             <Select
               allowClear
-              placeholder="全部公寓"
+              placeholder="请选择公寓"
               style={{ width: 160 }}
               options={apartmentOptions}
               value={apartmentId}
@@ -781,7 +781,7 @@ export default function BillListPage() {
             />
           </div>
           <SearchInput
-            placeholder="房间号 / 租客姓名"
+            placeholder="请输入房间号或租客姓名"
             value={keyword}
             onChange={(value) => {
               setKeyword(value);

@@ -280,7 +280,7 @@ export default function DepositLedgerPage() {
                   <Space style={{ marginBottom: 16 }}>
                     <Select
                       allowClear
-                      placeholder="按状态筛选"
+                      placeholder="请选择状态"
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={tenantStatus}
@@ -319,7 +319,7 @@ export default function DepositLedgerPage() {
                   <Space style={{ marginBottom: 16 }}>
                     <Select
                       allowClear
-                      placeholder="按状态筛选"
+                      placeholder="请选择状态"
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={landlordStatus}

@@ -57,14 +57,17 @@ export default function LoginPage() {
             label="手机号"
             rules={[{ required: true, message: '请输入手机号' }]}
           >
-            <Input prefix={<MobileOutlined />} placeholder="手机号" />
+            <Input prefix={<MobileOutlined />} placeholder="请输入手机号" />
           </Form.Item>
           <Form.Item
             name="password"
             label="密码"
             rules={[{ required: true, message: '请输入密码' }]}
           >
-            <Input.Password prefix={<LockOutlined />} placeholder="密码" />
+            <Input.Password
+              prefix={<LockOutlined />}
+              placeholder="请输入密码"
+            />
           </Form.Item>
           <Button
             type="primary"

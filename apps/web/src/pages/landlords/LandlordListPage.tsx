@@ -181,7 +181,7 @@ export default function LandlordListPage() {
           <>
             <Input.Search
               id={searchId}
-              placeholder="按姓名/手机号搜索"
+              placeholder="请输入姓名或手机号"
               allowClear
               style={{ width: 240 }}
               onSearch={(value) => {
@@ -227,7 +227,7 @@ export default function LandlordListPage() {
             label="姓名"
             rules={[{ required: true, message: '请输入姓名' }]}
           >
-            <Input placeholder="房东姓名/公司名" />
+            <Input placeholder="请输入房东姓名或公司名" />
           </Form.Item>
           <Form.Item
             name="phone"
@@ -237,7 +237,7 @@ export default function LandlordListPage() {
               { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
             ]}
           >
-            <Input placeholder="11 位手机号" maxLength={11} />
+            <Input placeholder="请输入手机号" maxLength={11} />
           </Form.Item>
           <Form.Item name="idNumber" label="身份证号">
             <Input placeholder="选填" />

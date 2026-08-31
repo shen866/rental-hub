@@ -110,7 +110,7 @@ export default function PaymentListPage() {
           <>
             <Select
               allowClear
-              placeholder="按收款方式筛选"
+              placeholder="请选择收款方式"
               style={{ width: 160 }}
               options={enumOptions(PAYMENT_METHOD)}
               value={method}

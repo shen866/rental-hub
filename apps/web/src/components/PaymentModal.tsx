@@ -79,9 +79,7 @@ export default function PaymentModal({
   const methodLabel = isCollect ? '收款方式' : '付款方式';
   const amountLabel = isCollect ? '收款金额（元）' : '付款金额（元）';
   const dateLabel = isCollect ? '收款日期' : '付款日期';
-  const notePlaceholder = isCollect
-    ? '如：微信转账尾号 8026'
-    : '如：银行转账备注';
+  const notePlaceholder = isCollect ? '请输入收款备注' : '请输入付款备注';
 
   return (
     <Modal
@@ -136,7 +134,7 @@ export default function PaymentModal({
             >
               <Select
                 style={{ width: '100%' }}
-                placeholder="请选择"
+                placeholder={`请选择${methodLabel}`}
                 options={methods.map((m) => ({
                   value: m.value,
                   label: m.label,
