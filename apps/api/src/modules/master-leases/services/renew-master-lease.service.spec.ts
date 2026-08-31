@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { ApartmentsService } from '../../apartments/apartments.service';
 import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
@@ -35,6 +36,7 @@ describe('RenewMasterLeaseService', () => {
     create: jest.Mock;
   };
   let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
+  let apartmentsService: { updateStatusFromMasterLease: jest.Mock };
 
   const oldLease = {
     id: 'ml1',
@@ -91,12 +93,14 @@ describe('RenewMasterLeaseService', () => {
       create: jest.fn().mockResolvedValue({ id: 'd2', masterLeaseId: 'ml2' }),
     };
     expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
+    apartmentsService = { updateStatusFromMasterLease: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RenewMasterLeaseService,
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeasesService, useValue: masterLeasesService },
+        { provide: ApartmentsService, useValue: apartmentsService },
         { provide: LandlordDepositService, useValue: landlordDepositService },
         { provide: ExpenseEngineService, useValue: expenseEngine },
       ],
@@ -130,6 +134,9 @@ describe('RenewMasterLeaseService', () => {
         // 递增/免租不自动续接，缺省重置
         freeRentDays: 0,
         escalations: [],
+        // 续租默认从衔接日起已交付
+        deliveryDate: utc('2026-01-01'),
+        deliveredAt: expect.any(Date),
         status: MasterLeaseStatus.DRAFT,
       }),
     );

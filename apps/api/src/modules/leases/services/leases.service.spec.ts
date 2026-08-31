@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
+import { ApartmentsService } from '../../apartments/apartments.service';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { FeeType, LeaseFee } from '../entities/lease-fee.entity';
@@ -39,6 +40,7 @@ describe('LeasesService', () => {
   let txRoomRepo: RepoMock;
   let dataSource: { transaction: jest.Mock };
   let manager: { getRepository: jest.Mock };
+  let apartmentsService: { assertApartmentRentable: jest.Mock };
 
   beforeEach(async () => {
     leasesRepo = createRepoMock();
@@ -57,11 +59,13 @@ describe('LeasesService', () => {
     dataSource = {
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
     };
+    apartmentsService = { assertApartmentRentable: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         LeasesService,
         LeaseLifecycleService,
+        { provide: ApartmentsService, useValue: apartmentsService },
         { provide: getRepositoryToken(Lease), useValue: leasesRepo },
         { provide: getRepositoryToken(Room), useValue: roomsRepo },
         { provide: getRepositoryToken(Tenant), useValue: tenantsRepo },

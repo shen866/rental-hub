@@ -93,6 +93,15 @@ export class SignMasterLeaseDto {
   @IsDateString()
   rentStartDate?: string;
 
+  /** 约定交付日（YYYY-MM-DD）；签约即生效时根据该日期决定公寓进入待交付/交付逾期/已交付） */
+  @IsOptional()
+  @IsDateString()
+  deliveryDate?: string;
+
+  /** 签约时是否已完成实际交付（true 则公寓直接进入 DELIVERED） */
+  @IsOptional()
+  isDelivered?: boolean;
+
   /** 递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用） */
   @IsOptional()
   @IsArray()

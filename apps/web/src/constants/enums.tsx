@@ -27,6 +27,19 @@ export const LEASE_STATUS: Record<string, EnumMeta> = {
   TERMINATED: meta('已终止', 'red'),
 };
 
+export const APARTMENT_STATUS: Record<string, EnumMeta> = {
+  DRAFT: meta('草稿', 'default'),
+  PENDING_DELIVERY: meta('待交付', 'processing'),
+  DELIVERY_OVERDUE: meta('交付逾期', 'error'),
+  DELIVERED: meta('已交付', 'success'),
+  TERMINATED: meta('已解约', 'default'),
+};
+
+export const APARTMENT_OPERATION_STATUS: Record<string, EnumMeta> = {
+  NORMAL: meta('正常', 'green'),
+  RENOVATING: meta('装修中', 'orange'),
+};
+
 export const BILL_STATUS: Record<string, EnumMeta> = {
   UNPAID: meta('未收', 'red'),
   PENDING: meta('待确认', 'gold'),

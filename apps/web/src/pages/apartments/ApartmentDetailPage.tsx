@@ -25,7 +25,9 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useApartmentsControllerBatchCreateRooms,
+  useApartmentsControllerDeliver,
   useApartmentsControllerGetById,
+  useApartmentsControllerUpdateOperationStatus,
   useMasterLeasesControllerList,
   useMetersControllerCreate,
   useMetersControllerList,
@@ -41,6 +43,8 @@ import type {
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag } from '../../components';
 import {
+  APARTMENT_OPERATION_STATUS,
+  APARTMENT_STATUS,
   enumOptions,
   LEASE_STATUS,
   METER_TYPE,
@@ -181,6 +185,37 @@ export default function ApartmentDetailPage() {
     },
   });
 
+  const deliverMutation = useApartmentsControllerDeliver({
+    mutation: {
+      onSuccess: () => {
+        message.success('交付确认成功');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const operationStatusMutation = useApartmentsControllerUpdateOperationStatus({
+    mutation: {
+      onSuccess: () => {
+        message.success('经营状态更新成功');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const canEditRooms = apartment
+    ? ['DRAFT', 'PENDING_DELIVERY', 'DELIVERY_OVERDUE', 'DELIVERED'].includes(
+        apartment.status,
+      )
+    : false;
+  const canDeliver =
+    apartment?.status === 'PENDING_DELIVERY' ||
+    apartment?.status === 'DELIVERY_OVERDUE';
+  const canToggleRenovating = apartment?.status === 'DELIVERED';
+  const isRenovating = apartment?.operationStatus === 'RENOVATING';
+
   const openEditRoom = (record: Room) => {
     setEditingRoom(record);
     roomForm.setFieldsValue({
@@ -274,6 +309,7 @@ export default function ApartmentDetailPage() {
             type="link"
             size="small"
             icon={<EditOutlined />}
+            disabled={!canEditRooms}
             onClick={() => openEditRoom(record)}
           >
             编辑
@@ -282,9 +318,16 @@ export default function ApartmentDetailPage() {
             title="确认删除该房间？"
             okText="删除"
             cancelText="取消"
+            disabled={!canEditRooms}
             onConfirm={() => removeRoomMutation.mutate({ id: record.id })}
           >
-            <Button type="link" size="small" danger icon={<DeleteOutlined />}>
+            <Button
+              type="link"
+              size="small"
+              danger
+              disabled={!canEditRooms}
+              icon={<DeleteOutlined />}
+            >
               删除
             </Button>
           </Popconfirm>
@@ -370,6 +413,45 @@ export default function ApartmentDetailPage() {
             {rooms.filter((room) => room.status === 'VACANT').length} 间）
           </>
         }
+        tags={
+          <>
+            <EnumStatusTag map={APARTMENT_STATUS} value={apartment.status} />
+            <EnumStatusTag
+              map={APARTMENT_OPERATION_STATUS}
+              value={apartment.operationStatus}
+            />
+          </>
+        }
+        actions={
+          <Space>
+            {canDeliver && (
+              <Button
+                type="primary"
+                size="small"
+                loading={deliverMutation.isPending}
+                onClick={() => deliverMutation.mutate({ id })}
+              >
+                确认交付
+              </Button>
+            )}
+            {canToggleRenovating && (
+              <Button
+                size="small"
+                loading={operationStatusMutation.isPending}
+                onClick={() =>
+                  operationStatusMutation.mutate({
+                    id,
+                    data: {
+                      operationStatus: isRenovating ? 'NORMAL' : 'RENOVATING',
+                    },
+                  })
+                }
+              >
+                {isRenovating ? '恢复经营' : '标记装修中'}
+              </Button>
+            )}
+          </Space>
+        }
         onBack={() => void navigate(-1)}
       />
 
@@ -425,6 +507,7 @@ export default function ApartmentDetailPage() {
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
+                    disabled={!canEditRooms}
                     onClick={() => setBatchOpen(true)}
                   >
                     批量建房
@@ -448,6 +531,7 @@ export default function ApartmentDetailPage() {
                   <Button
                     type="primary"
                     icon={<PlusOutlined />}
+                    disabled={!canEditRooms}
                     onClick={() => setMeterModalOpen(true)}
                   >
                     新增表计

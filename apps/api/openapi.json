@@ -698,6 +698,84 @@
         ]
       }
     },
+    "/api/v1/staff/apartments/{id}/deliver": {
+      "post": {
+        "operationId": "ApartmentsController_deliver",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "当前公寓状态不允许确认交付"
+          }
+        },
+        "summary": "确认公寓实际交付",
+        "tags": [
+          "Apartments"
+        ]
+      }
+    },
+    "/api/v1/staff/apartments/{id}/operation-status": {
+      "patch": {
+        "operationId": "ApartmentsController_updateOperationStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateApartmentOperationStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "当前公寓状态不允许切换经营状态"
+          }
+        },
+        "summary": "更新公寓物业经营状态",
+        "tags": [
+          "Apartments"
+        ]
+      }
+    },
     "/api/v1/staff/rooms": {
       "get": {
         "operationId": "RoomsController_list",
@@ -3985,6 +4063,23 @@
             "type": "number",
             "nullable": true
           },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PENDING_DELIVERY",
+              "DELIVERY_OVERDUE",
+              "DELIVERED",
+              "TERMINATED"
+            ],
+            "type": "string"
+          },
+          "operationStatus": {
+            "enum": [
+              "NORMAL",
+              "RENOVATING"
+            ],
+            "type": "string"
+          },
           "rooms": {
             "type": "array",
             "items": {
@@ -4009,6 +4104,8 @@
           "id",
           "name",
           "address",
+          "status",
+          "operationStatus",
           "rooms",
           "createdAt",
           "updatedAt"
@@ -4165,6 +4262,21 @@
         },
         "required": [
           "rooms"
+        ]
+      },
+      "UpdateApartmentOperationStatusDto": {
+        "type": "object",
+        "properties": {
+          "operationStatus": {
+            "type": "string",
+            "enum": [
+              "NORMAL",
+              "RENOVATING"
+            ]
+          }
+        },
+        "required": [
+          "operationStatus"
         ]
       },
       "UpdateRoomDto": {
@@ -6326,6 +6438,18 @@
             "format": "date-time",
             "type": "string"
           },
+          "deliveryDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "约定交付日（YYYY-MM-DD 的 date）"
+          },
+          "deliveredAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "实际交付时间"
+          },
           "status": {
             "enum": [
               "DRAFT",
@@ -6684,6 +6808,14 @@
           "rentStartDate": {
             "type": "string",
             "description": "起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付）"
+          },
+          "deliveryDate": {
+            "type": "string",
+            "description": "约定交付日（YYYY-MM-DD）；签约即生效时根据该日期决定公寓进入待交付/交付逾期/已交付）"
+          },
+          "isDelivered": {
+            "type": "boolean",
+            "description": "签约时是否已完成实际交付（true 则公寓直接进入 DELIVERED）"
           },
           "escalations": {
             "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",

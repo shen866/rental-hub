@@ -42,6 +42,10 @@ export class SignMasterLeaseService {
         masterLease.id,
         manager,
       );
+      await this.apartmentsService.updateStatusFromMasterLease(
+        masterLease,
+        manager,
+      );
       await this.activateSideEffects(masterLease, manager);
       await this.outbox.record(
         {

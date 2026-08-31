@@ -137,6 +137,14 @@ export class MasterLease {
   @Column({ type: 'date' })
   endDate: Date;
 
+  /** 约定交付日（YYYY-MM-DD 的 date） */
+  @Column({ type: 'date', nullable: true })
+  deliveryDate?: Date | null;
+
+  /** 实际交付时间 */
+  @Column({ type: 'timestamptz', nullable: true })
+  deliveredAt?: Date | null;
+
   @Column({
     type: 'enum',
     enum: MasterLeaseStatus,

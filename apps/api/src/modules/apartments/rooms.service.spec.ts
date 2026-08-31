@@ -8,6 +8,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { In } from 'typeorm';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
+import { ApartmentStatus } from './entities/apartment.entity';
 import { Room, RoomStatus } from './entities/room.entity';
 import { RoomsService } from './rooms.service';
 
@@ -22,7 +23,10 @@ describe('RoomsService', () => {
     update: jest.Mock;
     softDelete: jest.Mock;
   };
-  let apartmentsService: { getById: jest.Mock };
+  let apartmentsService: {
+    getById: jest.Mock;
+    assertApartmentEditable: jest.Mock;
+  };
   let leasesRepository: { count: jest.Mock };
 
   beforeEach(async () => {
@@ -35,7 +39,13 @@ describe('RoomsService', () => {
       update: jest.fn(),
       softDelete: jest.fn(),
     };
-    apartmentsService = { getById: jest.fn() };
+    apartmentsService = {
+      getById: jest.fn(),
+      assertApartmentEditable: jest.fn().mockResolvedValue({
+        id: 'a1',
+        status: ApartmentStatus.DELIVERED,
+      }),
+    };
     leasesRepository = { count: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -91,7 +101,7 @@ describe('RoomsService', () => {
     });
 
     it('公寓不存在时抛出 404', async () => {
-      apartmentsService.getById.mockRejectedValue(
+      apartmentsService.assertApartmentEditable.mockRejectedValue(
         new NotFoundException('公寓不存在'),
       );
       await expect(service.batchCreate('a9', rooms)).rejects.toThrow(

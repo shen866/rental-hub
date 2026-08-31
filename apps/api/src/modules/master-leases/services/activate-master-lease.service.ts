@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { ApartmentsService } from '../../apartments/apartments.service';
 import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
 import { MasterLease } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
@@ -15,6 +16,7 @@ export class ActivateMasterLeaseService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
+    private readonly apartmentsService: ApartmentsService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly expenseEngine: ExpenseEngineService,
     private readonly signMasterLeaseService: SignMasterLeaseService,
@@ -30,6 +32,10 @@ export class ActivateMasterLeaseService {
           manager,
           masterLease,
         );
+      await this.apartmentsService.updateStatusFromMasterLease(
+        activeLease,
+        manager,
+      );
       await this.signMasterLeaseService.activateSideEffects(
         activeLease,
         manager,

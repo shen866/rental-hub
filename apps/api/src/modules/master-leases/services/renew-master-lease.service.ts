@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { ApartmentsService } from '../../apartments/apartments.service';
 import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
@@ -27,6 +28,7 @@ export class RenewMasterLeaseService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
+    private readonly apartmentsService: ApartmentsService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
@@ -39,13 +41,14 @@ export class RenewMasterLeaseService {
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
       // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为空）
+      const newLeaseStart = startOfMasterLeaseDay(oldLease.endDate)
+        .add(1, 'day')
+        .toDate();
       const newLease = await manager.getRepository(MasterLease).save(
         manager.getRepository(MasterLease).create({
           apartmentId: oldLease.apartmentId,
           landlordId: oldLease.landlordId,
-          startDate: startOfMasterLeaseDay(oldLease.endDate)
-            .add(1, 'day')
-            .toDate(),
+          startDate: newLeaseStart,
           endDate: startOfMasterLeaseDay(dto.endDate).toDate(),
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
           rentAmount: dto.rentAmount,
@@ -57,6 +60,9 @@ export class RenewMasterLeaseService {
           powerUnitPrice: dto.powerUnitPrice ?? 0,
           freeRentDays: dto.freeRentDays ?? 0,
           escalations: dto.escalations ?? [],
+          // 续租默认从衔接日起已交付（继承原物业交付状态）
+          deliveryDate: newLeaseStart,
+          deliveredAt: oldLease.deliveredAt ?? new Date(),
           status: MasterLeaseStatus.DRAFT,
         }),
       );
@@ -72,6 +78,10 @@ export class RenewMasterLeaseService {
           manager,
           newLease,
         );
+      await this.apartmentsService.updateStatusFromMasterLease(
+        activeLease,
+        manager,
+      );
 
       // 4. 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id）
       const oldDeposit = await this.landlordDepositService.findByMasterLease(

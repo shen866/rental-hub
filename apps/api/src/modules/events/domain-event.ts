@@ -24,6 +24,8 @@ export const DomainEventType = {
   DepositSettled: 'deposit.settled',
   /** 拿房合同终止（含强制清退） */
   MasterLeaseTerminated: 'master-lease.terminated',
+  /** 公寓交付逾期（定时任务检测到约定交付日到期） */
+  ApartmentDeliveryOverdue: 'apartment.delivery-overdue',
 } as const;
 
 export type DomainEventType =
@@ -33,6 +35,7 @@ export type DomainEventType =
 export const AggregateType = {
   Lease: 'lease',
   MasterLease: 'master-lease',
+  Apartment: 'apartment',
   Bill: 'bill',
   Payment: 'payment',
   Checkout: 'checkout',
@@ -45,6 +48,7 @@ export type AggregateType = (typeof AggregateType)[keyof typeof AggregateType];
 export type DomainEventPayload =
   | { leaseId: string }
   | { masterLeaseId: string }
+  | { apartmentId: string; masterLeaseId: string }
   | { billId: string; leaseId: string }
   | { paymentId: string; billId: string }
   | {

@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { CreateMeterDto } from './dto/create-meter.dto';
+import { ApartmentsService } from './apartments.service';
 import { Apartment } from './entities/apartment.entity';
 import { Meter, MeterScope, MeterType } from './entities/meter.entity';
 import { Room } from './entities/room.entity';
@@ -23,6 +24,7 @@ export class MetersService {
     private readonly roomsRepository: Repository<Room>,
     @InjectRepository(Apartment)
     private readonly apartmentsRepository: Repository<Apartment>,
+    private readonly apartmentsService: ApartmentsService,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -52,6 +54,7 @@ export class MetersService {
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
+    await this.apartmentsService.assertApartmentEditable(apartmentId);
 
     let roomId: string | null = null;
     if (dto.scope === MeterScope.ROOM) {
@@ -85,6 +88,7 @@ export class MetersService {
       ],
     });
     if (!meter) throw new NotFoundException('表计不存在');
+    await this.apartmentsService.assertApartmentEditable(apartmentId);
     await this.metersRepository.softDelete(meter.id);
   }
 

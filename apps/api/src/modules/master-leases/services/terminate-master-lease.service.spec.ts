@@ -2,6 +2,11 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { ApartmentsService } from '../../apartments/apartments.service';
+import {
+  Apartment,
+  ApartmentOperationStatus,
+  ApartmentStatus,
+} from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import {
   Checkout,
@@ -52,6 +57,7 @@ describe('TerminateMasterLeaseService', () => {
   let settlementRepo: RepoMock;
   let masterLeaseRepo: RepoMock;
   let expenseRepo: RepoMock;
+  let apartmentRepo: RepoMock;
   let roomRepo: RepoMock;
   let masterLeasesService: { getById: jest.Mock };
   let apartmentsService: { setCurrentMasterLease: jest.Mock };
@@ -110,11 +116,13 @@ describe('TerminateMasterLeaseService', () => {
       },
     ]);
 
+    apartmentRepo = createRepoMock();
     const repoMap = new Map<unknown, RepoMock>([
       [Checkout, checkoutRepo],
       [Settlement, settlementRepo],
       [MasterLease, masterLeaseRepo],
       [Expense, expenseRepo],
+      [Apartment, apartmentRepo],
       [Room, roomRepo],
     ]);
     const manager = { getRepository: (entity: unknown) => repoMap.get(entity) };
@@ -272,6 +280,10 @@ describe('TerminateMasterLeaseService', () => {
       null,
       expect.anything(),
     );
+    expect(apartmentRepo.update).toHaveBeenCalledWith('a1', {
+      status: ApartmentStatus.TERMINATED,
+      operationStatus: ApartmentOperationStatus.NORMAL,
+    });
     expect(roomRepo.update).toHaveBeenCalledWith(
       { apartmentId: 'a1', status: RoomStatus.OCCUPIED },
       { status: RoomStatus.VACANT },
