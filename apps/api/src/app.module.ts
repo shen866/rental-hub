@@ -7,6 +7,7 @@ import appConfig from './config/app.config';
 import { SystemReadyGuard } from './common/guards/system-ready.guard';
 import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
+import { validateEnv } from './config/env.validation';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
@@ -30,6 +31,7 @@ import { DatabaseModule } from './shared/database/database.module';
       envFilePath: ['../../.env.local', '../../.env'],
       isGlobal: true,
       load: [appConfig, databaseConfig],
+      validate: validateEnv,
     }),
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60, limit: 120 }] }),

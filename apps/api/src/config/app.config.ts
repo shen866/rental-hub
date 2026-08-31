@@ -23,7 +23,7 @@ export default registerAs('app', () => {
   }
   return {
     /** 服务监听端口 */
-    port: parseInt(process.env.PORT ?? '3006', 10),
+    port: parseInt(process.env.API_PORT ?? '3006', 10),
     /** JWT 签名密钥 */
     jwtSecret,
     /** JWT 过期时间，格式同 jsonwebtoken expiresIn */
