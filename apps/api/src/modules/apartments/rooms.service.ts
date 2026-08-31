@@ -44,7 +44,7 @@ export class RoomsService {
     apartmentId: string,
     rooms: Array<Partial<Room>>,
   ): Promise<Room[]> {
-    await this.apartmentsService.getById(apartmentId);
+    await this.apartmentsService.assertApartmentEditable(apartmentId);
 
     const deduped = rooms.filter(
       (room, index) =>
@@ -72,6 +72,7 @@ export class RoomsService {
   /** 更新房间；已租房间不能直接改为空置（需走退租流程） */
   async update(roomId: string, data: Partial<Room>): Promise<void> {
     const room = await this.getById(roomId);
+    await this.apartmentsService.assertApartmentEditable(room.apartmentId);
     if (
       room.status === RoomStatus.OCCUPIED &&
       data.status === RoomStatus.VACANT
@@ -89,7 +90,8 @@ export class RoomsService {
 
   /** 删除房间（软删）；存在生效租约时拒绝 */
   async remove(roomId: string): Promise<void> {
-    await this.getById(roomId);
+    const room = await this.getById(roomId);
+    await this.apartmentsService.assertApartmentEditable(room.apartmentId);
     const activeLeases = await this.leasesRepository.count({
       where: { roomId, status: LeaseStatus.ACTIVE },
     });

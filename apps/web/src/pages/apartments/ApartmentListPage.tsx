@@ -27,7 +27,10 @@ import {
 } from '@rental-hub/api-client';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
 import { EnumStatusTag, PageCard, PageHeader } from '../../components';
-import { LEASE_STATUS } from '../../constants/enums';
+import {
+  APARTMENT_OPERATION_STATUS,
+  APARTMENT_STATUS,
+} from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -161,20 +164,28 @@ export default function ApartmentListPage() {
         record.rooms?.filter((room) => room.status === 'VACANT').length ?? 0,
     },
     {
-      title: '拿房合同',
-      key: 'masterLease',
-      width: 160,
+      title: '合同状态',
+      dataIndex: 'status',
+      width: 120,
+      render: (value: string) => (
+        <EnumStatusTag map={APARTMENT_STATUS} value={value} />
+      ),
+    },
+    {
+      title: '经营状态',
+      dataIndex: 'operationStatus',
+      width: 100,
+      render: (value: string) => (
+        <EnumStatusTag map={APARTMENT_OPERATION_STATUS} value={value} />
+      ),
+    },
+    {
+      title: '房东',
+      key: 'landlord',
+      width: 120,
       render: (_, record) => {
         const lease = currentMasterLeaseMap.get(record.id);
-        if (!lease) {
-          return '未签约';
-        }
-        return (
-          <Space size={4}>
-            <span>{lease.landlord?.name ?? '-'}</span>
-            <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
-          </Space>
-        );
+        return lease?.landlord?.name ?? '未签约';
       },
     },
     {

@@ -8,6 +8,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
+import { ApartmentsService } from '../../apartments/apartments.service';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
@@ -31,6 +32,7 @@ export class LeasesService {
     @InjectRepository(Tenant)
     private readonly tenantsRepository: Repository<Tenant>,
     private readonly dataSource: DataSource,
+    private readonly apartmentsService: ApartmentsService,
     private readonly lifecycle: LeaseLifecycleService,
   ) {}
 
@@ -79,6 +81,7 @@ export class LeasesService {
     if (room.status !== RoomStatus.VACANT) {
       throw new BadRequestException('仅空置房间可以签约');
     }
+    await this.apartmentsService.assertApartmentRentable(room.apartmentId);
     const tenant = await this.tenantsRepository.findOne({
       where: { id: dto.tenantId },
     });
@@ -167,6 +170,7 @@ export class LeasesService {
     if (room.status !== RoomStatus.VACANT) {
       throw new BadRequestException('房间非空置，无法激活租约');
     }
+    await this.apartmentsService.assertApartmentRentable(room.apartmentId);
     return { lease };
   }
 

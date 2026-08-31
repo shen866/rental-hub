@@ -45,7 +45,10 @@ describe('SignMasterLeaseService', () => {
       createMasterLeaseRecord: jest.fn(),
       getById: jest.fn(),
     };
-    apartmentsService = { setCurrentMasterLease: jest.fn() };
+    apartmentsService = {
+      setCurrentMasterLease: jest.fn(),
+      updateStatusFromMasterLease: jest.fn(),
+    };
     landlordDepositService = { create: jest.fn() };
     expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
 
@@ -98,6 +101,10 @@ describe('SignMasterLeaseService', () => {
     expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
       'a1',
       'ml1',
+      manager,
+    );
+    expect(apartmentsService.updateStatusFromMasterLease).toHaveBeenCalledWith(
+      activeLease,
       manager,
     );
     expect(landlordDepositService.create).toHaveBeenCalledWith(

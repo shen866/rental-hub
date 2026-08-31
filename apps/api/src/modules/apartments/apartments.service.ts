@@ -4,12 +4,52 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, ILike, Not, Repository } from 'typeorm';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../master-leases/entities/master-lease.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
-import { Apartment } from './entities/apartment.entity';
+import {
+  Apartment,
+  ApartmentOperationStatus,
+  ApartmentStatus,
+  EDITABLE_APARTMENT_STATUSES,
+  RENTABLE_APARTMENT_STATUSES,
+} from './entities/apartment.entity';
+
+dayjs.extend(utc);
+
+/** 根据拿房合同与交付信息计算公寓应处生命周期状态 */
+export function computeApartmentStatus(
+  masterLeaseStatus: MasterLeaseStatus,
+  deliveryDate: Date | null | undefined,
+  deliveredAt: Date | null | undefined,
+  now: Date,
+): ApartmentStatus {
+  if (masterLeaseStatus === MasterLeaseStatus.TERMINATED) {
+    return ApartmentStatus.TERMINATED;
+  }
+  if (masterLeaseStatus === MasterLeaseStatus.DRAFT) {
+    return ApartmentStatus.DRAFT;
+  }
+  if (deliveredAt) {
+    return ApartmentStatus.DELIVERED;
+  }
+  const today = dayjs.utc(now).format('YYYY-MM-DD');
+  const delivery = deliveryDate
+    ? dayjs.utc(deliveryDate).format('YYYY-MM-DD')
+    : null;
+  if (!delivery || delivery <= today) {
+    return ApartmentStatus.DELIVERY_OVERDUE;
+  }
+  return ApartmentStatus.PENDING_DELIVERY;
+}
 
 /** 公寓管理 */
 @Injectable()
@@ -59,15 +99,126 @@ export class ApartmentsService {
     await this.apartmentsRepository.update(id, data);
   }
 
+  private apartmentRepo(manager?: EntityManager) {
+    return manager
+      ? manager.getRepository(Apartment)
+      : this.apartmentsRepository;
+  }
+
   /** 由拿房合同编排写入/清空当前生效拿房合同 */
   async setCurrentMasterLease(
     apartmentId: string,
     masterLeaseId: string | null,
     manager?: EntityManager,
   ): Promise<void> {
-    await (manager ?? this.dataSource)
-      .getRepository(Apartment)
-      .update(apartmentId, { currentMasterLeaseId: masterLeaseId });
+    await this.apartmentRepo(manager).update(apartmentId, {
+      currentMasterLeaseId: masterLeaseId,
+    });
+  }
+
+  /** 更新公寓合同/交付生命周期状态 */
+  async updateStatus(
+    apartmentId: string,
+    status: ApartmentStatus,
+    manager?: EntityManager,
+  ): Promise<void> {
+    await this.apartmentRepo(manager).update(apartmentId, { status });
+  }
+
+  /** 根据当前拿房合同重新计算并更新公寓状态 */
+  async updateStatusFromMasterLease(
+    masterLease: MasterLease,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const status = computeApartmentStatus(
+      masterLease.status,
+      masterLease.deliveryDate,
+      masterLease.deliveredAt,
+      new Date(),
+    );
+    await this.updateStatus(masterLease.apartmentId, status, manager);
+  }
+
+  /** 确认实际交付：写入当前拿房合同 deliveredAt 并把公寓置为已交付 */
+  async deliver(apartmentId: string, manager?: EntityManager): Promise<void> {
+    const apartment = await this.apartmentRepo(manager).findOne({
+      where: { id: apartmentId },
+    });
+    if (!apartment) throw new NotFoundException('公寓不存在');
+    if (
+      apartment.status !== ApartmentStatus.PENDING_DELIVERY &&
+      apartment.status !== ApartmentStatus.DELIVERY_OVERDUE
+    ) {
+      throw new BadRequestException('仅待交付或交付逾期公寓可以确认交付');
+    }
+    if (!apartment.currentMasterLeaseId) {
+      throw new BadRequestException('公寓无生效拿房合同，无法确认交付');
+    }
+
+    const masterLease = await (manager ?? this.dataSource)
+      .getRepository(MasterLease)
+      .findOne({ where: { id: apartment.currentMasterLeaseId } });
+    if (!masterLease) {
+      throw new BadRequestException('当前拿房合同不存在');
+    }
+
+    await (manager ?? this.dataSource).transaction(async (tx) => {
+      const m = manager ?? tx;
+      await m
+        .getRepository(MasterLease)
+        .update(masterLease.id, { deliveredAt: new Date() });
+      await this.apartmentRepo(m).update(apartmentId, {
+        status: ApartmentStatus.DELIVERED,
+      });
+    });
+  }
+
+  /** 更新物业经营状态 */
+  async updateOperationStatus(
+    id: string,
+    operationStatus: ApartmentOperationStatus,
+  ): Promise<void> {
+    const apartment = await this.getById(id);
+    if (
+      operationStatus === ApartmentOperationStatus.RENOVATING &&
+      apartment.status !== ApartmentStatus.DELIVERED
+    ) {
+      throw new BadRequestException('仅已交付公寓可标记为装修中');
+    }
+    await this.apartmentsRepository.update(id, { operationStatus });
+  }
+
+  /** 校验公寓当前是否允许维护房间 */
+  async assertApartmentEditable(
+    apartmentId: string,
+    manager?: EntityManager,
+  ): Promise<Apartment> {
+    const apartment = await this.apartmentRepo(manager).findOne({
+      where: { id: apartmentId },
+    });
+    if (!apartment) throw new NotFoundException('公寓不存在');
+    if (!EDITABLE_APARTMENT_STATUSES.includes(apartment.status)) {
+      throw new BadRequestException('当前公寓状态不允许维护房间');
+    }
+    return apartment;
+  }
+
+  /** 校验公寓当前是否允许出租 */
+  async assertApartmentRentable(
+    apartmentId: string,
+    manager?: EntityManager,
+  ): Promise<Apartment> {
+    const apartment = await this.apartmentRepo(manager).findOne({
+      where: { id: apartmentId },
+    });
+    if (!apartment) throw new NotFoundException('公寓不存在');
+    if (!RENTABLE_APARTMENT_STATUSES.includes(apartment.status)) {
+      throw new BadRequestException('当前公寓尚未交付，无法出租');
+    }
+    if (apartment.operationStatus === ApartmentOperationStatus.RENOVATING) {
+      throw new BadRequestException('公寓装修中，无法出租');
+    }
+    return apartment;
   }
 
   /** 删除公寓（软删）；存在生效租约时拒绝 */

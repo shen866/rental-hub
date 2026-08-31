@@ -137,6 +137,15 @@ export class MasterLeasesService {
           : dto.freeRentMonths
             ? computeRentStartDate(dto.startDate, dto.freeRentMonths)
             : startOfMasterLeaseDay(dto.startDate).toDate(),
+        // 约定交付日：缺省回退 startDate（即合同生效日即为约定交付日）
+        deliveryDate: dto.deliveryDate
+          ? startOfMasterLeaseDay(dto.deliveryDate).toDate()
+          : startOfMasterLeaseDay(dto.startDate).toDate(),
+        // 签约即交付场景，仅在合同直接生效时写入实际交付时间
+        deliveredAt:
+          status === MasterLeaseStatus.ACTIVE && dto.isDelivered
+            ? new Date()
+            : null,
         escalations: dto.escalations ?? [],
         status,
       }),

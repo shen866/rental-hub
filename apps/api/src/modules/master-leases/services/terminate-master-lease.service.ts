@@ -6,6 +6,11 @@ import {
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments/apartments.service';
+import {
+  Apartment,
+  ApartmentOperationStatus,
+  ApartmentStatus,
+} from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import {
   Checkout,
@@ -181,6 +186,10 @@ export class TerminateMasterLeaseService {
           null,
           manager,
         );
+        await manager.getRepository(Apartment).update(masterLease.apartmentId, {
+          status: ApartmentStatus.TERMINATED,
+          operationStatus: ApartmentOperationStatus.NORMAL,
+        });
 
         // 6. 房态仅防御性清 OCCUPIED（MAINTENANCE/SELF_USE 不动）
         await manager.getRepository(Room).update(

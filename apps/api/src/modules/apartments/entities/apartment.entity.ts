@@ -9,6 +9,39 @@ import {
 } from 'typeorm';
 import { Room } from './room.entity';
 
+/** 公寓合同/交付生命周期状态 */
+export enum ApartmentStatus {
+  /** 草稿：仍在与房东协商，可维护房间评估收益，不能实际出租 */
+  DRAFT = 'DRAFT',
+  /** 待交付：拿房合同已生效，未到约定交付日 */
+  PENDING_DELIVERY = 'PENDING_DELIVERY',
+  /** 交付逾期：已到约定交付日但未完成交付 */
+  DELIVERY_OVERDUE = 'DELIVERY_OVERDUE',
+  /** 已交付：物业已完成交付，可正常出租/退租 */
+  DELIVERED = 'DELIVERED',
+  /** 已解约：拿房合同已终止并完成清算 */
+  TERMINATED = 'TERMINATED',
+}
+
+/** 公寓物业经营状态 */
+export enum ApartmentOperationStatus {
+  /** 正常经营 */
+  NORMAL = 'NORMAL',
+  /** 装修中：影响居住，禁止新签租约 */
+  RENOVATING = 'RENOVATING',
+}
+
+/** 允许维护房间（增删改）的公寓状态 */
+export const EDITABLE_APARTMENT_STATUSES = [
+  ApartmentStatus.DRAFT,
+  ApartmentStatus.PENDING_DELIVERY,
+  ApartmentStatus.DELIVERY_OVERDUE,
+  ApartmentStatus.DELIVERED,
+];
+
+/** 允许出租的公寓状态 */
+export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
+
 /** 公寓：组织下管理的一栋/一处物业 */
 @Entity('apartments')
 export class Apartment {
@@ -27,6 +60,20 @@ export class Apartment {
 
   @Column({ type: 'int', nullable: true })
   floors?: number | null;
+
+  @Column({
+    type: 'enum',
+    enum: ApartmentStatus,
+    default: ApartmentStatus.DRAFT,
+  })
+  status: ApartmentStatus;
+
+  @Column({
+    type: 'enum',
+    enum: ApartmentOperationStatus,
+    default: ApartmentOperationStatus.NORMAL,
+  })
+  operationStatus: ApartmentOperationStatus;
 
   @OneToMany(() => Room, (room) => room.apartment)
   rooms: Room[];

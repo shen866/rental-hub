@@ -23,6 +23,7 @@ import { ApartmentsService } from './apartments.service';
 import { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
+import { UpdateApartmentOperationStatusDto } from './dto/update-apartment-operation-status.dto';
 import { RoomsService } from './rooms.service';
 
 /** 公寓管理接口 */
@@ -92,5 +93,30 @@ export class ApartmentsController {
     @Body() dto: BatchCreateRoomsDto,
   ) {
     return this.roomsService.batchCreate(id, dto.rooms);
+  }
+
+  /** 确认公寓实际交付 */
+  @Post(':id/deliver')
+  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @ApiOperation({ summary: '确认公寓实际交付' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiBadRequestResponse({ description: '当前公寓状态不允许确认交付' })
+  async deliver(@Param('id', ParseUUIDPipe) id: string) {
+    await this.apartmentsService.deliver(id);
+    return { success: true };
+  }
+
+  /** 切换公寓物业经营状态（正常 / 装修中） */
+  @Patch(':id/operation-status')
+  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
+  @ApiOperation({ summary: '更新公寓物业经营状态' })
+  @ApiOkResponse({ type: SuccessResponseDto })
+  @ApiBadRequestResponse({ description: '当前公寓状态不允许切换经营状态' })
+  async updateOperationStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateApartmentOperationStatusDto,
+  ) {
+    await this.apartmentsService.updateOperationStatus(id, dto.operationStatus);
+    return { success: true };
   }
 }
