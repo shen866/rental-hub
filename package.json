@@ -6,8 +6,8 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:kill": "node scripts/dev.mjs --kill-only",
+    "dev:api": "pnpm --filter @rental-hub/api dev",
+    "dev:web": "pnpm --filter @rental-hub/web dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
