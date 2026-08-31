@@ -5,6 +5,7 @@ export * from './generated/checkouts/checkouts';
 export * from './generated/deposits/deposits';
 export * from './generated/disbursements/disbursements';
 export * from './generated/expenses/expenses';
+export * from './generated/history-imports/history-imports';
 export * from './generated/landlord-deposits/landlord-deposits';
 export * from './generated/landlords/landlords';
 export * from './generated/lease-payments/lease-payments';
