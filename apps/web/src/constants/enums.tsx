@@ -178,6 +178,33 @@ export const METER_TYPE: Record<string, EnumMeta> = {
   POWER: meta('电表', 'gold'),
 };
 
+export const ROOM_LAYOUT: Record<string, EnumMeta> = {
+  单间: meta('单间'),
+  一室一厅: meta('一室一厅'),
+  两室一厅: meta('两室一厅'),
+  三室一厅: meta('三室一厅'),
+  一居室: meta('一居室'),
+  两居室: meta('两居室'),
+  三居室: meta('三居室'),
+  其他: meta('其他'),
+};
+
+export const ROOM_FURNISHING: Record<string, EnumMeta> = {
+  床: meta('床'),
+  衣柜: meta('衣柜'),
+  书桌: meta('书桌'),
+  空调: meta('空调'),
+  冰箱: meta('冰箱'),
+  洗衣机: meta('洗衣机'),
+  热水器: meta('热水器'),
+  沙发: meta('沙发'),
+  电视: meta('电视'),
+  油烟机: meta('油烟机'),
+  燃气灶: meta('燃气灶'),
+  宽带: meta('宽带'),
+  暖气: meta('暖气'),
+};
+
 /** 退房验收单状态 */
 export const CHECKOUT_STATUS: Record<string, EnumMeta> = {
   PENDING: meta('待验收', 'gold'),
