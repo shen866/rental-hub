@@ -15,7 +15,7 @@ import { notifyError, setMessageInstance } from './lib/http';
 import AdminLayout from './layouts/AdminLayout';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
-import DashboardPage from './pages/DashboardPage';
+import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentListPage from './pages/apartments/ApartmentListPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
 import LandlordListPage from './pages/landlords/LandlordListPage';

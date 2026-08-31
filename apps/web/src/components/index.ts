@@ -19,5 +19,3 @@ export { default as PaymentModal } from './PaymentModal';
 export type { PaymentFormValues, PaymentMethodOption } from './PaymentModal';
 export { default as StatCard } from './StatCard';
 export type { StatTone } from './StatCard';
-export { default as TodoItem } from './TodoItem';
-export type { TodoTone } from './TodoItem';

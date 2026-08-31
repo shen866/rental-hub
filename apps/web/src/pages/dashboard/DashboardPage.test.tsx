@@ -18,8 +18,12 @@ import {
   makeLease,
   makePayment,
   today,
-} from '../test/factories';
-import { createQueryMock, mockHook, renderWithProviders } from '../test/utils';
+} from '../../test/factories';
+import {
+  createQueryMock,
+  mockHook,
+  renderWithProviders,
+} from '../../test/utils';
 import DashboardPage from './DashboardPage';
 
 vi.mock('@rental-hub/api-client', async (importOriginal) => {

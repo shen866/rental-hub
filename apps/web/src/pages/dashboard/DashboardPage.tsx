@@ -27,15 +27,15 @@ import type {
   ApartmentPeriodResultDto,
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
-import { formatAmount, formatPercent } from '../lib/format';
+import { formatAmount, formatPercent } from '../../lib/format';
 import {
   MoneyText,
   PageCard,
   PageHeader,
   StatCard,
-  TodoItem,
-} from '../components';
-import type { StatTone } from '../components';
+  type StatTone,
+} from '../../components';
+import TodoItem from './components/TodoItem';
 
 /** 毛利为负时红色 */
 function profitTone(value: number | undefined): StatTone {
