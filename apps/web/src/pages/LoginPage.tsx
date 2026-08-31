@@ -30,7 +30,10 @@ export default function LoginPage() {
         signIn(payload.accessToken, payload.user);
         void navigate(from, { replace: true });
       },
-      onError: (err) => message.error(getErrorMessage(err)),
+      onError: (err) => {
+        // message.error 返回 PromiseLike，若作为 onError 返回值会被 react-query 等待，导致登录按钮在错误提示关闭前一直处于 loading。
+        message.error(getErrorMessage(err));
+      },
     },
   });
 
