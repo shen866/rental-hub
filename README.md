@@ -35,7 +35,8 @@ pnpm install
 cp .env.example .env.local  # 按需修改，默认已适配 Docker 开发库
 pnpm db:dev                 # 启动 Docker 开发数据库
 pnpm migration:run          # 首次 / schema 更新后执行迁移
-pnpm dev                    # 并行启动 api(3006) 与 web(5178)
+pnpm dev:api                # 启动后端服务
+pnpm dev:web                # 启动前端服务
 ```
 
 - 后端：`http://localhost:3006/api`，Swagger UI 在 `http://localhost:3006/api/api-docs`
