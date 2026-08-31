@@ -291,7 +291,7 @@ export default function LeaseDetailPage() {
                 <Select
                   style={{ width: 130 }}
                   options={enumOptions(FEE_TYPE)}
-                  placeholder="类型"
+                  placeholder="请选择类型"
                 />
               </Form.Item>
               <Form.Item
@@ -299,7 +299,7 @@ export default function LeaseDetailPage() {
                 label={field.name === 0 ? '名称' : ''}
                 rules={[{ required: true, message: '名称' }]}
               >
-                <Input placeholder="如：管理费" style={{ width: 160 }} />
+                <Input placeholder="请输入费用名称" style={{ width: 160 }} />
               </Form.Item>
               <Form.Item
                 name={[field.name, 'amount']}
@@ -679,7 +679,7 @@ export default function LeaseDetailPage() {
             <DatePicker style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="inspectionNote" label="验收说明">
-            <Input.TextArea rows={2} placeholder="房屋验收情况（可选）" />
+            <Input.TextArea rows={2} placeholder="请输入房屋验收情况" />
           </Form.Item>
           <Space size={16} wrap>
             <Form.Item name="damageDeduction" label="损坏扣款（元，可选）">

@@ -274,7 +274,7 @@ export default function MasterLeaseListPage() {
       <PageCard>
         <Space style={{ marginBottom: 16 }} wrap>
           <Select
-            placeholder="状态"
+            placeholder="请选择状态"
             allowClear
             style={{ width: 140 }}
             options={enumOptions(LEASE_STATUS)}
@@ -285,7 +285,7 @@ export default function MasterLeaseListPage() {
             }}
           />
           <Select
-            placeholder="公寓"
+            placeholder="请选择公寓"
             allowClear
             showSearch
             optionFilterProp="label"
@@ -298,7 +298,7 @@ export default function MasterLeaseListPage() {
             }}
           />
           <Select
-            placeholder="房东"
+            placeholder="请选择房东"
             allowClear
             showSearch
             optionFilterProp="label"
@@ -546,7 +546,7 @@ export default function MasterLeaseListPage() {
             label="姓名"
             rules={[{ required: true, message: '请输入姓名' }]}
           >
-            <Input placeholder="房东姓名/公司名" />
+            <Input placeholder="请输入房东姓名或公司名" />
           </Form.Item>
           <Form.Item
             name="phone"
@@ -556,7 +556,7 @@ export default function MasterLeaseListPage() {
               { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
             ]}
           >
-            <Input placeholder="11 位手机号" maxLength={11} />
+            <Input placeholder="请输入手机号" maxLength={11} />
           </Form.Item>
           <Form.Item name="idNumber" label="身份证号">
             <Input placeholder="选填" />
@@ -595,14 +595,14 @@ export default function MasterLeaseListPage() {
             label="公寓名称"
             rules={[{ required: true, message: '请输入公寓名称' }]}
           >
-            <Input placeholder="公寓名称" />
+            <Input placeholder="请输入公寓名称" />
           </Form.Item>
           <Form.Item
             name="address"
             label="地址"
             rules={[{ required: true, message: '请输入地址' }]}
           >
-            <Input placeholder="公寓地址" />
+            <Input placeholder="请输入公寓地址" />
           </Form.Item>
           <Form.Item name="floors" label="楼层数">
             <InputNumber

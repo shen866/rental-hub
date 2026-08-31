@@ -82,7 +82,7 @@ function GlobalSearch() {
   return (
     <SearchInput
       width={220}
-      placeholder="搜索房间 / 租客 / 房东"
+      placeholder="请输入房间号、租客或房东"
       onSearch={(kw) => void navigate(`/bills?q=${encodeURIComponent(kw)}`)}
     />
   );

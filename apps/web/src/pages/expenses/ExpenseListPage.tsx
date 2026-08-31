@@ -373,7 +373,7 @@ export default function ExpenseListPage() {
         <Space style={{ marginBottom: 16 }} wrap>
           <Select
             allowClear
-            placeholder="状态筛选"
+            placeholder="请选择状态"
             style={{ width: 160 }}
             options={enumOptions(EXPENSE_STATUS)}
             value={status}
@@ -386,7 +386,7 @@ export default function ExpenseListPage() {
             allowClear
             showSearch
             optionFilterProp="label"
-            placeholder="拿房合同筛选"
+            placeholder="请选择拿房合同"
             style={{ width: 280 }}
             options={masterLeaseOptions}
             value={masterLeaseId}
@@ -433,7 +433,7 @@ export default function ExpenseListPage() {
               allowClear
               showSearch
               optionFilterProp="label"
-              placeholder="全部生效合同"
+              placeholder="请选择拿房合同"
               options={masterLeaseOptions}
             />
           </Form.Item>

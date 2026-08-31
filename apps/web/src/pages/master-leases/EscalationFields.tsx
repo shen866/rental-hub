@@ -22,7 +22,7 @@ export function EscalationFields() {
                   <InputNumber
                     min={1}
                     precision={0}
-                    placeholder="起始周期"
+                    placeholder="请输入起始周期"
                     style={{ width: 110 }}
                   />
                 </Form.Item>
@@ -33,7 +33,7 @@ export function EscalationFields() {
                 >
                   <Select
                     options={enumOptions(ESCALATION_TYPE)}
-                    placeholder="类型"
+                    placeholder="请选择类型"
                     style={{ width: 100 }}
                   />
                 </Form.Item>
@@ -56,11 +56,11 @@ export function EscalationFields() {
                           min={0}
                           style={{ flex: 1, width: '100%' }}
                           {...(isAmount
-                            ? { precision: 2, placeholder: '金额（元）' }
+                            ? { precision: 2, placeholder: '请输入金额' }
                             : {
                                 max: 1,
                                 step: 0.01,
-                                placeholder: '比例（如 0.05）',
+                                placeholder: '请输入比例',
                               })}
                         />
                       </Form.Item>

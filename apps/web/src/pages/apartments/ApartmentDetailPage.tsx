@@ -497,26 +497,26 @@ export default function ApartmentDetailPage() {
                       name={[field.name, 'roomNo']}
                       rules={[{ required: true, message: '请输入房号' }]}
                     >
-                      <Input placeholder="房号 *" style={{ width: 110 }} />
+                      <Input placeholder="请输入房号" style={{ width: 110 }} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'layout']}
                       rules={[{ required: true, message: '请输入户型' }]}
                     >
-                      <Input placeholder="户型 *" style={{ width: 130 }} />
+                      <Input placeholder="请输入户型" style={{ width: 130 }} />
                     </Form.Item>
                     <Form.Item name={[field.name, 'area']}>
                       <InputNumber
                         min={0}
                         precision={2}
-                        placeholder="面积(㎡)"
+                        placeholder="请输入面积"
                         style={{ width: 110 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'floor']}>
                       <InputNumber
                         precision={0}
-                        placeholder="楼层"
+                        placeholder="请输入楼层"
                         style={{ width: 90 }}
                       />
                     </Form.Item>
@@ -524,14 +524,14 @@ export default function ApartmentDetailPage() {
                       <InputNumber
                         min={0}
                         precision={2}
-                        placeholder="目标租金"
+                        placeholder="请输入目标租金"
                         style={{ width: 120 }}
                       />
                     </Form.Item>
                     <Form.Item name={[field.name, 'furnishings']}>
                       <Select
                         mode="tags"
-                        placeholder="配置"
+                        placeholder="请输入配置"
                         style={{ width: 160 }}
                         open={false}
                       />
@@ -584,7 +584,7 @@ export default function ApartmentDetailPage() {
             label="户型"
             rules={[{ required: true, message: '请输入户型' }]}
           >
-            <Input placeholder="如：一室一厅" />
+            <Input placeholder="请输入户型" />
           </Form.Item>
           <Space style={{ display: 'flex' }} size={16}>
             <Form.Item name="area" label="面积(㎡)">
@@ -598,10 +598,7 @@ export default function ApartmentDetailPage() {
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="furnishings" label="配置">
-            <Select
-              mode="tags"
-              placeholder="输入后回车添加，如：空调、洗衣机"
-            />
+            <Select mode="tags" placeholder="请输入房间配置" />
           </Form.Item>
           <Form.Item name="status" label="状态">
             <Select options={enumOptions(ROOM_STATUS)} />

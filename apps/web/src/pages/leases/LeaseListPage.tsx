@@ -614,7 +614,7 @@ export default function LeaseListPage() {
             }}
           />
           <SearchInput
-            placeholder="房间号 / 租客姓名"
+            placeholder="请输入房间号或租客姓名"
             value={keyword}
             onChange={(value) => {
               setKeyword(value);
@@ -875,7 +875,7 @@ export default function LeaseListPage() {
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="选择已有租客"
+              placeholder="请选择租客"
               options={tenants.map((t) => ({
                 label: `${t.name}（${t.phone}）`,
                 value: t.id,
@@ -927,7 +927,7 @@ export default function LeaseListPage() {
                     rules={[{ required: true, message: '请输入姓名' }]}
                     style={{ marginBottom: 0 }}
                   >
-                    <Input placeholder="姓名" className="ux-input" />
+                    <Input placeholder="请输入姓名" className="ux-input" />
                   </Form.Item>
                   <Form.Item
                     name="phone"
@@ -937,16 +937,13 @@ export default function LeaseListPage() {
                     ]}
                     style={{ marginBottom: 0 }}
                   >
-                    <Input placeholder="手机号" className="ux-input" />
+                    <Input placeholder="请输入手机号" className="ux-input" />
                   </Form.Item>
                   <Form.Item
                     name="idNumber"
                     style={{ marginBottom: 0, gridColumn: '1 / -1' }}
                   >
-                    <Input
-                      placeholder="身份证号（可选）"
-                      className="ux-input"
-                    />
+                    <Input placeholder="请输入身份证号" className="ux-input" />
                   </Form.Item>
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -1228,7 +1225,7 @@ export default function LeaseListPage() {
                       rules={[{ required: true, message: '名称' }]}
                     >
                       <Input
-                        placeholder={idx === 0 ? '如：管理费' : ''}
+                        placeholder={idx === 0 ? '请输入费用名称' : ''}
                         className="ux-input"
                       />
                     </Form.Item>

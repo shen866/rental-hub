@@ -266,14 +266,14 @@ export default function ApartmentListPage() {
             label="名称"
             rules={[{ required: true, message: '请输入公寓名称' }]}
           >
-            <Input placeholder="如：阳光公寓" />
+            <Input placeholder="请输入公寓名称" />
           </Form.Item>
           <Form.Item
             name="address"
             label="地址"
             rules={[{ required: true, message: '请输入地址' }]}
           >
-            <Input placeholder="如：XX 市 XX 区 XX 路 1 号" />
+            <Input placeholder="请输入公寓地址" />
           </Form.Item>
           <Form.Item name="floors" label="楼层数">
             <InputNumber

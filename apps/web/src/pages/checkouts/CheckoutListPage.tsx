@@ -261,7 +261,7 @@ export default function CheckoutListPage() {
           <div className="ux-select">
             <Select
               allowClear
-              placeholder="全部公寓"
+              placeholder="请选择公寓"
               style={{ width: 160 }}
               options={apartmentOptions}
               value={apartmentId}
@@ -272,7 +272,7 @@ export default function CheckoutListPage() {
             />
           </div>
           <SearchInput
-            placeholder="房间号 / 租客 / 房东"
+            placeholder="请输入房间号、租客或房东"
             value={keyword}
             onChange={(value) => {
               setKeyword(value);
