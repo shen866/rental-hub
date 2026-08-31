@@ -22,7 +22,7 @@ const TONE_CLASS: Record<StatTone, string> = {
   plain: '',
 };
 
-/** 指标卡（KPI）：标题 + 大数字 + 着色 + 说明，用于工作台统计 */
+/** 指标卡（KPI）：标题 + 大数字 + 着色 + 说明，用于工作台统计、押金台账等 */
 export default function StatCard({
   title,
   value,
