@@ -27,6 +27,7 @@ export class OutboxDispatcher
   private readonly logger = new Logger(OutboxDispatcher.name);
   private timer: ReturnType<typeof setInterval> | null = null;
   private delivering = false;
+  private inFlight: Promise<unknown> | null = null;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -35,21 +36,36 @@ export class OutboxDispatcher
 
   onApplicationBootstrap(): void {
     // 崩溃恢复：启动即清扫一次遗留事件（不阻塞启动，失败仅记录）
-    void this.dispatchPending().catch((error) =>
-      this.logger.error('Outbox 启动清扫失败', error as Error),
+    this.scheduleDispatch();
+    this.timer = setInterval(
+      () => this.scheduleDispatch(),
+      OutboxDispatcher.POLL_INTERVAL_MS,
     );
-    this.timer = setInterval(() => {
-      void this.dispatchPending().catch((error) =>
-        this.logger.error('Outbox 轮询派发失败', error as Error),
-      );
-    }, OutboxDispatcher.POLL_INTERVAL_MS);
     this.timer.unref?.();
   }
 
-  onApplicationShutdown(): void {
+  private scheduleDispatch(): void {
+    const dispatch = this.dispatchPending().catch((error) =>
+      this.logger.error('Outbox 轮询派发失败', error as Error),
+    );
+    this.inFlight = this.inFlight
+      ? Promise.all([this.inFlight, dispatch]).then(() => undefined)
+      : dispatch;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = null;
+    }
+    // 等待正在进行的投递完成，避免应用关闭后仍访问已销毁的 DataSource
+    if (this.inFlight) {
+      try {
+        await this.inFlight;
+      } catch {
+        // 错误已在 dispatchPending 内部记录
+      }
+      this.inFlight = null;
     }
   }
 

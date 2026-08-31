@@ -83,10 +83,10 @@ describe('租约退租与续租结算（e2e）', () => {
 
   const billsFor = async (leaseId: string): Promise<any[]> => {
     const res = await http()
-      .get('/api/v1/staff/bills')
+      .get('/api/v1/staff/bills?pageSize=1000')
       .set(account.headers)
       .expect(200);
-    return res.body.data.filter((bill: any) => bill.leaseId === leaseId);
+    return res.body.data.items.filter((bill: any) => bill.leaseId === leaseId);
   };
 
   it('退租押金足额：押金抵扣结清尾期账单并退还余款', async () => {

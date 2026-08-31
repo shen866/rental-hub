@@ -74,10 +74,12 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   const listBills = async (status?: string, byLeaseId: string = leaseId) => {
     const res = await http()
       .get('/api/v1/staff/bills')
-      .query(status ? { status } : {})
+      .query(status ? { status, pageSize: 1000 } : { pageSize: 1000 })
       .set(account.headers)
       .expect(200);
-    return (res.body.data as any[]).filter((b) => b.leaseId === byLeaseId);
+    return (res.body.data.items as any[]).filter(
+      (b) => b.leaseId === byLeaseId,
+    );
   };
   const getBill = async (id: string) => {
     const res = await http()

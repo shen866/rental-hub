@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 
 /** 事件投递元信息（Outbox 行派生） */
@@ -24,12 +24,21 @@ export type DomainEventHandler<T> = (
  * 订阅者必须幂等：Outbox 重试可能造成重复投递。
  */
 @Injectable()
-export class DomainEventBus {
+export class DomainEventBus implements OnApplicationShutdown {
   private readonly logger = new Logger(DomainEventBus.name);
   private readonly emitter = new EventEmitter();
+  private readonly inFlight = new Set<Promise<unknown>>();
 
   constructor() {
     this.emitter.setMaxListeners(200);
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    // 等待所有已启动的事件处理器完成，避免应用关闭后仍访问已销毁的 DataSource
+    if (this.inFlight.size > 0) {
+      await Promise.allSettled(Array.from(this.inFlight));
+      this.inFlight.clear();
+    }
   }
 
   /** 订阅事件，返回退订函数（组件销毁时调用，避免内存泄漏） */
@@ -38,7 +47,11 @@ export class DomainEventBus {
     handler: DomainEventHandler<T>,
   ): () => void {
     const listener = (...args: unknown[]) => {
-      void handler(args[0] as T, args[1] as DomainEventMeta);
+      const promise = Promise.resolve(
+        handler(args[0] as T, args[1] as DomainEventMeta),
+      );
+      this.inFlight.add(promise);
+      void promise.finally(() => this.inFlight.delete(promise));
     };
     this.emitter.on(eventType, listener);
     return () => {

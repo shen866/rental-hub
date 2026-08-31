@@ -1,5 +1,5 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   App,
   Button,
@@ -40,6 +40,7 @@ export default function LandlordListPage() {
 
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
+  const searchId = useId();
   const pageSize = 20;
   const { data, isLoading, refetch } = useLandlordsControllerList({
     keyword: keyword || undefined,
@@ -179,6 +180,7 @@ export default function LandlordListPage() {
         actions={
           <>
             <Input.Search
+              id={searchId}
               placeholder="按姓名/手机号搜索"
               allowClear
               style={{ width: 240 }}

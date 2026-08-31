@@ -10,7 +10,7 @@ import { Button, DatePicker, Descriptions, Drawer, Spin, Table } from 'antd';
 import type { TableProps } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerList,
@@ -50,6 +50,7 @@ export default function DashboardPage() {
   const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
     null,
   );
+  const monthPickerId = useId();
 
   const overviewQuery = useLedgerControllerOverview({ period });
   const overview: LedgerOverviewResponseDto | null =
@@ -359,6 +360,7 @@ export default function DashboardPage() {
         actions={
           <>
             <DatePicker
+              id={monthPickerId}
               picker="month"
               value={month}
               allowClear={false}
@@ -526,7 +528,7 @@ export default function DashboardPage() {
         title={`对账：${selectedName}（${period}）`}
         open={selected !== null}
         onClose={() => setSelected(null)}
-        width={480}
+        styles={{ wrapper: { width: 480 } }}
       >
         <Spin spinning={detailQuery.isLoading}>
           <Descriptions

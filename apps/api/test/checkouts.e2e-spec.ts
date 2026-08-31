@@ -81,8 +81,11 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     // 先付清押金账单，退租时押金可用额参与抵扣
     const bills = (
       await (
-        await http().get('/api/v1/staff/bills').set(account.headers).expect(200)
-      ).body.data
+        await http()
+          .get('/api/v1/staff/bills?pageSize=1000')
+          .set(account.headers)
+          .expect(200)
+      ).body.data.items
     ).filter((b: any) => b.leaseId === leaseId);
     const depositBill = bills.find((b: any) =>
       b.items.every((i: any) => i.category === 'DEPOSIT'),
@@ -108,7 +111,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       .query({ status: 'SETTLED' })
       .set(account.headers)
       .expect(200);
-    const item = list.body.data.find((c: any) => c.id === checkoutId);
+    const item = list.body.data.items.find((c: any) => c.id === checkoutId);
     expect(item).toBeDefined();
     expect(item.leaseId).toBe(leaseId);
 
@@ -181,7 +184,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       .get('/api/v1/staff/checkouts')
       .set(account.headers)
       .expect(200);
-    const mine = list.body.data.filter((c: any) => c.leaseId === leaseId);
+    const mine = list.body.data.items.filter((c: any) => c.leaseId === leaseId);
     expect(mine.map((c: any) => c.status).sort()).toEqual(['SETTLED', 'VOID']);
   });
 
@@ -200,7 +203,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       .query({ overdue: true })
       .set(account.headers)
       .expect(200);
-    const overdueBill = overdue.body.data.find(
+    const overdueBill = overdue.body.data.items.find(
       (b: any) => b.leaseId === leaseId,
     );
     expect(overdueBill).toBeDefined();
@@ -224,15 +227,21 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     await scheduler.generateDaily();
     const billsAfterFirst = (
       await (
-        await http().get('/api/v1/staff/bills').set(account.headers).expect(200)
-      ).body.data.filter((b: any) => b.leaseId === leaseId)
+        await http()
+          .get('/api/v1/staff/bills?pageSize=1000')
+          .set(account.headers)
+          .expect(200)
+      ).body.data.items.filter((b: any) => b.leaseId === leaseId)
     ).length;
 
     await scheduler.generateDaily();
     const billsAfterSecond = (
       await (
-        await http().get('/api/v1/staff/bills').set(account.headers).expect(200)
-      ).body.data.filter((b: any) => b.leaseId === leaseId)
+        await http()
+          .get('/api/v1/staff/bills?pageSize=1000')
+          .set(account.headers)
+          .expect(200)
+      ).body.data.items.filter((b: any) => b.leaseId === leaseId)
     ).length;
 
     expect(billsAfterFirst).toBeGreaterThan(0);

@@ -69,7 +69,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .get('/api/v1/staff/landlords')
         .set(account.headers)
         .expect(200);
-      expect(list.body.data.some((l: any) => l.id === landlordId)).toBe(true);
+      expect(list.body.data.items.some((l: any) => l.id === landlordId)).toBe(
+        true,
+      );
     });
 
     it('签约拿房合同（直接生效）：写入当前合同指针 + 建押金 + 出首期应付', async () => {
@@ -108,8 +110,8 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
-      expect(list.body.data).toHaveLength(1);
-      const expense = list.body.data[0];
+      expect(list.body.data.items).toHaveLength(1);
+      const expense = list.body.data.items[0];
       firstExpenseId = expense.id;
       expect(expense.status).toBe('UNPAID');
 
@@ -147,7 +149,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .get(`/api/v1/staff/expenses?masterLeaseId=${res.body.data.id}`)
         .set(account.headers)
         .expect(200);
-      expect(expenses.body.data).toHaveLength(0);
+      expect(expenses.body.data.items).toHaveLength(0);
     });
 
     it('expense.generate 幂等：同出账日不重复出账', async () => {
@@ -199,7 +201,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
-      expect(expenses.body.data).toHaveLength(1);
+      expect(expenses.body.data.items).toHaveLength(1);
     });
 
     it('应付付款：全额付款后置 PAID', async () => {
@@ -284,7 +286,9 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .set(account.headers)
         .expect(200);
       // 当期账期含上期总表水电条目，读数不齐 → PENDING
-      const current = expenses.body.data.find((e: any) => e.items.length > 1);
+      const current = expenses.body.data.items.find(
+        (e: any) => e.items.length > 1,
+      );
       expect(current).toBeDefined();
       expect(current.status).toBe('PENDING');
       const utilityItems = current.items.filter(
@@ -318,7 +322,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
-      const completed = expenses.body.data.find(
+      const completed = expenses.body.data.items.find(
         (e: any) => e.items.length > 1 && e.status === 'UNPAID',
       );
       expect(completed).toBeDefined();

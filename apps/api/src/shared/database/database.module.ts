@@ -18,6 +18,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
         // 迁移执行由部署脚本显式调用 `migration:run`，此处不自动运行。
         migrations: ['dist/database/migrations/*.js'],
         migrationsTableName: 'migrations',
+        // 测试环境每个用例独立创建 App/连接池，限制池大小避免触及 PostgreSQL max_connections
+        extra: process.env.NODE_ENV === 'test' ? { max: 3 } : undefined,
       }),
     }),
   ],
