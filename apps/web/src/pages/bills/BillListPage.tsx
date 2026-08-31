@@ -1097,7 +1097,7 @@ export default function BillListPage() {
         title="账单明细"
         open={detailBill !== null}
         onClose={() => setDetailBill(null)}
-        width={460}
+        styles={{ wrapper: { width: 460 } }}
         extra={
           detailBill && (
             <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>

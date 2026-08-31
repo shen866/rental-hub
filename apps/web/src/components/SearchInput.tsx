@@ -1,5 +1,6 @@
 import { SearchOutlined } from '@ant-design/icons';
 import { Input } from 'antd';
+import { useId } from 'react';
 
 interface SearchInputProps {
   /** 占位文案 */
@@ -27,9 +28,11 @@ export default function SearchInput({
   onChange,
   onSearch,
 }: SearchInputProps) {
+  const id = useId();
   return (
     <div className="ux-search-input" style={{ width }}>
       <Input
+        id={id}
         allowClear
         prefix={<SearchOutlined style={{ color: '#9ca3af', fontSize: 13 }} />}
         placeholder={placeholder}

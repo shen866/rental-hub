@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { DatePicker, Select, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
@@ -20,6 +20,7 @@ export default function PaymentListPage() {
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [page, setPage] = useState(1);
+  const rangeId = useId();
   const pageSize = 20;
 
   const { data, isLoading } = usePaymentsControllerList({
@@ -119,6 +120,7 @@ export default function PaymentListPage() {
               }}
             />
             <DatePicker.RangePicker
+              id={rangeId}
               value={range}
               onChange={(value) => setRange(value)}
               placeholder={['收款开始日', '收款结束日']}

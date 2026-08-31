@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { App as AntdApp, ConfigProvider } from 'antd';
@@ -63,8 +63,14 @@ export function createMutationMock<TData = unknown>() {
   return {
     hook,
     mutate,
-    triggerSuccess: (data: TData) => onSuccess?.(data, undefined),
-    triggerError: (error: unknown) => onError?.(error),
+    triggerSuccess: (data: TData) =>
+      act(() => {
+        onSuccess?.(data, undefined);
+      }),
+    triggerError: (error: unknown) =>
+      act(() => {
+        onError?.(error);
+      }),
   };
 }
 
