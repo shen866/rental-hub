@@ -241,7 +241,7 @@ describe('CheckoutListPage 筛选与分段', () => {
     ]);
 
     await userEvent.type(
-      screen.getByPlaceholderText('房间号 / 租客 / 房东'),
+      screen.getByPlaceholderText('请输入房间号、租客或房东'),
       '202',
     );
     const rows = tableRows();
