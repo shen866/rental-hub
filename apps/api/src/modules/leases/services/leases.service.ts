@@ -107,6 +107,7 @@ export class LeasesService {
         keyDepositAmount: dto.keyDepositAmount ?? 0,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
+        note: dto.note ?? null,
         status,
       }),
     );

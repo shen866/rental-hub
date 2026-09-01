@@ -1,316 +1,299 @@
-import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { BadRequestException, Injectable } from '@nestjs/common';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { subMoney } from '../../../common/utils/money.util';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import {
-  Meter,
-  MeterScope,
-  MeterType,
-} from '../../apartments/entities/meter.entity';
+import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
+import { MetersService } from '../../apartments/meters.service';
+import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { Payment } from '../../bills/entities/payment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { BillingEngineService } from '../../bills/services/billing-engine.service';
 import { PaymentsService } from '../../bills/services/payments.service';
+import { DepositType } from '../../leases/entities/deposit.entity';
+import { FeeType, LeaseFee } from '../../leases/entities/lease-fee.entity';
 import {
+  EFFECTIVE_LEASE_STATUSES,
   Lease,
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
-  HistoryImportCommand,
-  UtilityImportLine,
+  HistoryImportData,
+  HistoryLeaseCommand,
+  HistoryReadingCommand,
 } from '../types/history-row.type';
-import { HistoryRowValidator } from '../validators/history-row.validator';
+import { dateKeyOf } from '../validators/history-row.validator';
+
+dayjs.extend(utc);
 
 /** 实体创建统计 */
 export interface ImportStats {
   [key: string]: number;
-  apartments: number;
   rooms: number;
   tenants: number;
   leases: number;
+  deposits: number;
   meters: number;
   meterReadings: number;
   bills: number;
-  billItems: number;
   payments: number;
 }
 
-/** 历史数据导入器：在事务内完成 upsert */
+/** 租约条目：导入命令 + 落库租约（isNew=false 表示幂等命中、本次跳过建账） */
+interface LeaseEntry {
+  command: HistoryLeaseCommand;
+  lease: Lease;
+  isNew: boolean;
+}
+
+/** 导入上下文：预加载缓存 */
+interface ImportContext {
+  /** lower(公寓名) → 公寓 */
+  apartments: Map<string, Apartment>;
+  /** `${apartmentId}|${roomNo}` → 房间 */
+  rooms: Map<string, Room>;
+  /** roomId → 房间 */
+  roomById: Map<string, Room>;
+  /** 手机号 → 租客 */
+  tenants: Map<string, Tenant>;
+  /** roomId → 该房间全部租约（含本次新建） */
+  leasesByRoom: Map<string, Lease[]>;
+  /** `${roomId}|${type}` → 表计 */
+  meters: Map<string, Meter>;
+  /** 按文件顺序的租约条目 */
+  entries: LeaseEntry[];
+}
+
+/** 数据库 date 列读回后为本地零点，按本地日历还原为 YYYY-MM-DD */
+const dbDateKey = (date: Date): string => dayjs(date).format('YYYY-MM-DD');
+
+const emptyStats = (): ImportStats => ({
+  rooms: 0,
+  tenants: 0,
+  leases: 0,
+  deposits: 0,
+  meters: 0,
+  meterReadings: 0,
+  bills: 0,
+  payments: 0,
+});
+
+/**
+ * 历史数据导入器：单事务整批落库。
+ * 流程：预加载 → 房间/租客/租约（DRAFT）→ 表计/抄表 → 逐房间按 startDate 升序
+ * 激活租约 → 押金账单 → BillingEngine 出账 → 全额收款 → 状态翻转。
+ */
 @Injectable()
 export class HistoryImporter {
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,
-    private readonly validator: HistoryRowValidator,
+    private readonly billingEngine: BillingEngineService,
+    private readonly metersService: MetersService,
   ) {}
 
-  /** 执行导入，返回统计 */
+  /** 执行导入，返回统计；任何失败整体回滚 */
   async execute(
-    commands: HistoryImportCommand[],
+    data: HistoryImportData,
     operatorId: string,
   ): Promise<ImportStats> {
     return this.dataSource.transaction(async (manager) => {
-      const stats: ImportStats = {
-        apartments: 0,
-        rooms: 0,
-        tenants: 0,
-        leases: 0,
-        meters: 0,
-        meterReadings: 0,
-        bills: 0,
-        billItems: 0,
-        payments: 0,
-      };
-
-      // 预加载现有基础数据，减少重复查询
-      const apartments = await this.loadApartments(manager, commands);
-      const rooms = await this.loadRooms(manager, commands);
-      const tenants = await this.loadTenants(manager, commands);
-      const leases = await this.loadLeases(manager, commands);
-
-      for (const command of commands) {
-        const apartment = await this.findOrCreateApartment(
-          manager,
-          apartments,
-          command,
-          stats,
-        );
-        const room = await this.findOrCreateRoom(
-          manager,
-          rooms,
-          apartment.id,
-          command,
-          stats,
-        );
-        const tenant = await this.findOrCreateTenant(
-          manager,
-          tenants,
-          command,
-          stats,
-        );
-        const lease = await this.findOrCreateLease(
-          manager,
-          leases,
-          room.id,
-          tenant.id,
-          command,
-          stats,
-        );
-
-        // 确保房间处于占用状态
-        if (room.status === RoomStatus.VACANT) {
-          await manager.getRepository(Room).update(room.id, {
-            status: RoomStatus.OCCUPIED,
-          });
-        }
-
-        const waterMeter = await this.findOrCreateMeter(
-          manager,
-          room.apartmentId,
-          room.id,
-          MeterType.WATER,
-          stats,
-        );
-        const powerMeter = await this.findOrCreateMeter(
-          manager,
-          room.apartmentId,
-          room.id,
-          MeterType.POWER,
-          stats,
-        );
-
-        // 写入抄表记录
-        await this.upsertMeterReading(
-          manager,
-          waterMeter.id,
-          lease.id,
-          command.billingDate,
-          command.water,
-          stats,
-        );
-        await this.upsertMeterReading(
-          manager,
-          powerMeter.id,
-          lease.id,
-          command.billingDate,
-          command.power,
-          stats,
-        );
-
-        // 创建账单
-        const bill = await this.findOrCreateBill(
-          manager,
-          lease.id,
-          command,
-          stats,
-        );
-
-        // 创建收款
-        if (command.paidAmount > 0) {
-          await this.createPayment(
-            manager,
-            bill.id,
-            command,
-            operatorId,
-            stats,
-          );
-        }
-      }
-
+      const stats = emptyStats();
+      const context = await this.prepareContext(manager, data, stats);
+      await this.importReadings(manager, context, data.readings, stats);
+      await this.processRooms(manager, context, operatorId, stats);
       return stats;
     });
   }
 
+  /**
+   * 预加载缓存并创建房间/租客/租约（租约先建为 DRAFT，避免触发房间生效租约唯一索引）。
+   * 幂等：Lease 业务键 roomId+tenantId+startDate 命中则跳过（不再生成账单）。
+   */
+  private async prepareContext(
+    manager: EntityManager,
+    data: HistoryImportData,
+    stats: ImportStats,
+  ): Promise<ImportContext> {
+    const context: ImportContext = {
+      apartments: await this.loadApartments(manager, data),
+      rooms: new Map(),
+      roomById: new Map(),
+      tenants: await this.loadTenants(manager, data),
+      leasesByRoom: new Map(),
+      meters: new Map(),
+      entries: [],
+    };
+    await this.loadRooms(manager, data, context);
+    await this.loadLeases(manager, context);
+
+    for (const command of data.leases) {
+      const room = await this.findOrCreateRoom(
+        manager,
+        context,
+        command,
+        stats,
+      );
+      const tenant = await this.findOrCreateTenant(
+        manager,
+        context,
+        command,
+        stats,
+      );
+      const existing = this.findExistingLease(
+        context,
+        room.id,
+        tenant.id,
+        command,
+      );
+      if (existing) {
+        context.entries.push({ command, lease: existing, isNew: false });
+        continue;
+      }
+      const lease = await this.createLease(
+        manager,
+        context,
+        room,
+        tenant,
+        command,
+      );
+      await this.createLeaseFees(manager, lease.id, command);
+      context.leasesByRoom.get(room.id)!.push(lease);
+      context.entries.push({ command, lease, isNew: true });
+      stats.leases += 1;
+    }
+    this.assertNoForeignEffectiveLease(context);
+    return context;
+  }
+
+  /** 加载涉及公寓（必须已存在，缺失即拒绝整批） */
   private async loadApartments(
     manager: EntityManager,
-    commands: HistoryImportCommand[],
-  ): Promise<Apartment[]> {
+    data: HistoryImportData,
+  ): Promise<Map<string, Apartment>> {
     const names = [
-      ...new Set(commands.map((c) => c.apartmentName.toLowerCase())),
+      ...new Set(data.leases.map((l) => l.apartmentName.toLowerCase())),
     ];
-    if (names.length === 0) return [];
-    return manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) IN (:...names)', { names })
-      .getMany();
+    const apartments = names.length
+      ? await manager
+          .getRepository(Apartment)
+          .createQueryBuilder('a')
+          .where('LOWER(a.name) IN (:...names)', { names })
+          .getMany()
+      : [];
+    const map = new Map(apartments.map((a) => [a.name.toLowerCase(), a]));
+    for (const name of names) {
+      if (!map.has(name)) {
+        throw new BadRequestException(
+          `公寓「${name}」不存在，请先在系统中创建`,
+        );
+      }
+    }
+    return map;
   }
 
-  private async loadRooms(
-    manager: EntityManager,
-    commands: HistoryImportCommand[],
-  ): Promise<Room[]> {
-    const apartmentNames = [
-      ...new Set(commands.map((c) => c.apartmentName.toLowerCase())),
-    ];
-    const roomNos = [...new Set(commands.map((c) => c.roomNo))];
-    if (apartmentNames.length === 0 || roomNos.length === 0) return [];
-
-    const apartments = await manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) IN (:...names)', { names: apartmentNames })
-      .getMany();
-    const apartmentIds = apartments.map((a) => a.id);
-
-    if (apartmentIds.length === 0) return [];
-    return manager.getRepository(Room).find({
-      where: {
-        apartmentId: In(apartmentIds),
-        roomNo: In(roomNos),
-      },
-    });
-  }
-
+  /** 加载涉及租客；已存在但姓名不一致则拒绝整批 */
   private async loadTenants(
     manager: EntityManager,
-    commands: HistoryImportCommand[],
-  ): Promise<Tenant[]> {
-    const phones = [...new Set(commands.map((c) => c.tenantPhone))];
-    if (phones.length === 0) return [];
-    return manager.getRepository(Tenant).find({
-      where: { phone: In(phones) },
-    });
+    data: HistoryImportData,
+  ): Promise<Map<string, Tenant>> {
+    const phones = [...new Set(data.leases.map((l) => l.tenantPhone))];
+    const tenants = phones.length
+      ? await manager
+          .getRepository(Tenant)
+          .find({ where: { phone: In(phones) } })
+      : [];
+    const map = new Map(tenants.map((t) => [t.phone, t]));
+    const nameByPhone = new Map(
+      data.leases.map((l) => [l.tenantPhone, l.tenantName] as const),
+    );
+    for (const tenant of tenants) {
+      const expected = nameByPhone.get(tenant.phone);
+      if (expected && expected !== tenant.name) {
+        throw new BadRequestException(
+          `手机号 ${tenant.phone} 已存在租客「${tenant.name}」，与导入姓名「${expected}」不一致`,
+        );
+      }
+    }
+    return map;
   }
 
-  private async loadLeases(
+  /** 加载涉及公寓下的已有房间 */
+  private async loadRooms(
     manager: EntityManager,
-    commands: HistoryImportCommand[],
-  ): Promise<Lease[]> {
-    const phones = [...new Set(commands.map((c) => c.tenantPhone))];
-    const roomNos = [...new Set(commands.map((c) => c.roomNo))];
-    if (phones.length === 0 || roomNos.length === 0) return [];
-
-    const tenants = await manager.getRepository(Tenant).find({
-      where: { phone: In(phones) },
-      select: { id: true, phone: true },
-    });
-    const tenantIds = tenants.map((t) => t.id);
-    if (tenantIds.length === 0) return [];
-
-    const apartments = await manager
-      .getRepository(Apartment)
-      .createQueryBuilder('a')
-      .where('LOWER(a.name) IN (:...names)', {
-        names: [...new Set(commands.map((c) => c.apartmentName.toLowerCase()))],
-      })
-      .getMany();
-    const apartmentIds = apartments.map((a) => a.id);
-    if (apartmentIds.length === 0) return [];
-
+    data: HistoryImportData,
+    context: ImportContext,
+  ): Promise<void> {
+    const apartmentIds = [...context.apartments.values()].map((a) => a.id);
+    const roomNos = [...new Set(data.leases.map((l) => l.roomNo))];
+    if (apartmentIds.length === 0 || roomNos.length === 0) return;
     const rooms = await manager.getRepository(Room).find({
       where: { apartmentId: In(apartmentIds), roomNo: In(roomNos) },
-      select: { id: true },
     });
-    const roomIds = rooms.map((r) => r.id);
-    if (roomIds.length === 0) return [];
-
-    return manager.getRepository(Lease).find({
-      where: {
-        roomId: In(roomIds),
-        tenantId: In(tenantIds),
-        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
-      },
-    });
-  }
-
-  private async findOrCreateApartment(
-    manager: EntityManager,
-    cache: Apartment[],
-    command: HistoryImportCommand,
-    stats: ImportStats,
-  ): Promise<Apartment> {
-    const name = command.apartmentName.toLowerCase();
-    let apartment = cache.find((a) => a.name.toLowerCase() === name);
-    if (!apartment) {
-      apartment = await manager.getRepository(Apartment).save(
-        manager.getRepository(Apartment).create({
-          name: command.apartmentName,
-          address: '',
-        }),
-      );
-      cache.push(apartment);
-      stats.apartments += 1;
+    for (const room of rooms) {
+      context.rooms.set(`${room.apartmentId}|${room.roomNo}`, room);
+      context.roomById.set(room.id, room);
     }
-    return apartment;
   }
 
+  /** 加载涉及房间的已有租约（任意状态，供幂等键匹配与生效冲突检查） */
+  private async loadLeases(
+    manager: EntityManager,
+    context: ImportContext,
+  ): Promise<void> {
+    const roomIds = [...context.roomById.keys()];
+    if (roomIds.length === 0) return;
+    const leases = await manager.getRepository(Lease).find({
+      where: { roomId: In(roomIds) },
+    });
+    for (const lease of leases) {
+      const group = context.leasesByRoom.get(lease.roomId) ?? [];
+      group.push(lease);
+      context.leasesByRoom.set(lease.roomId, group);
+    }
+  }
+
+  /** 房间 upsert：不存在则创建（空置） */
   private async findOrCreateRoom(
     manager: EntityManager,
-    cache: Room[],
-    apartmentId: string,
-    command: HistoryImportCommand,
+    context: ImportContext,
+    command: HistoryLeaseCommand,
     stats: ImportStats,
   ): Promise<Room> {
-    let room = cache.find(
-      (r) => r.apartmentId === apartmentId && r.roomNo === command.roomNo,
-    );
+    const apartment = context.apartments.get(
+      command.apartmentName.toLowerCase(),
+    )!;
+    const key = `${apartment.id}|${command.roomNo}`;
+    let room = context.rooms.get(key);
     if (!room) {
       room = await manager.getRepository(Room).save(
         manager.getRepository(Room).create({
-          apartmentId,
+          apartmentId: apartment.id,
           roomNo: command.roomNo,
           layout: '未知',
           status: RoomStatus.VACANT,
         }),
       );
-      cache.push(room);
+      context.rooms.set(key, room);
+      context.roomById.set(room.id, room);
+      context.leasesByRoom.set(room.id, []);
       stats.rooms += 1;
     }
     return room;
   }
 
+  /** 租客 upsert：按手机号复用或创建 */
   private async findOrCreateTenant(
     manager: EntityManager,
-    cache: Tenant[],
-    command: HistoryImportCommand,
+    context: ImportContext,
+    command: HistoryLeaseCommand,
     stats: ImportStats,
   ): Promise<Tenant> {
-    let tenant = cache.find((t) => t.phone === command.tenantPhone);
+    let tenant = context.tenants.get(command.tenantPhone);
     if (!tenant) {
       tenant = await manager.getRepository(Tenant).save(
         manager.getRepository(Tenant).create({
@@ -318,250 +301,405 @@ export class HistoryImporter {
           phone: command.tenantPhone,
         }),
       );
-      cache.push(tenant);
+      context.tenants.set(tenant.phone, tenant);
       stats.tenants += 1;
     }
     return tenant;
   }
 
-  private async findOrCreateLease(
-    manager: EntityManager,
-    cache: Lease[],
+  /** 幂等键匹配：roomId + tenantId + startDate（日历日） */
+  private findExistingLease(
+    context: ImportContext,
     roomId: string,
     tenantId: string,
-    command: HistoryImportCommand,
-    stats: ImportStats,
-  ): Promise<Lease> {
-    let lease = cache.find(
-      (l) => l.roomId === roomId && l.tenantId === tenantId,
+    command: HistoryLeaseCommand,
+  ): Lease | undefined {
+    return (context.leasesByRoom.get(roomId) ?? []).find(
+      (lease) =>
+        lease.tenantId === tenantId &&
+        dbDateKey(lease.startDate) === dateKeyOf(command.startDate),
     );
-    if (!lease) {
-      lease = await manager.getRepository(Lease).save(
-        manager.getRepository(Lease).create({
-          roomId,
-          tenantId,
-          startDate: command.leaseStartDate,
-          endDate: command.leaseEndDate,
-          rentAmount: command.rentAmount,
-          rentCycle: RentCycle.MONTHLY,
-          depositAmount: command.rentAmount * 2,
-          keyDepositAmount: 0,
-          waterUnitPrice: command.water.unitPrice ?? 1,
-          powerUnitPrice: command.power.unitPrice ?? 1,
-          status: LeaseStatus.ACTIVE,
-        }),
-      );
-      cache.push(lease);
-      stats.leases += 1;
-    }
-    return lease;
   }
 
-  private async findOrCreateMeter(
+  /** 创建租约（先 DRAFT，账单生成阶段再置生效） */
+  private async createLease(
     manager: EntityManager,
-    apartmentId: string,
+    context: ImportContext,
+    room: Room,
+    tenant: Tenant,
+    command: HistoryLeaseCommand,
+  ): Promise<Lease> {
+    return manager.getRepository(Lease).save(
+      manager.getRepository(Lease).create({
+        roomId: room.id,
+        tenantId: tenant.id,
+        startDate: command.startDate,
+        endDate: command.endDate,
+        rentAmount: command.rentAmount,
+        rentCycle: RentCycle.MONTHLY,
+        depositAmount: command.depositAmount,
+        keyDepositAmount: command.keyDepositAmount,
+        waterUnitPrice: command.waterUnitPrice,
+        powerUnitPrice: command.powerUnitPrice,
+        note: command.note ?? null,
+        status: LeaseStatus.DRAFT,
+      }),
+    );
+  }
+
+  /** 写租约附加费用（金额 > 0 才写，name 用中文列名） */
+  private async createLeaseFees(
+    manager: EntityManager,
+    leaseId: string,
+    command: HistoryLeaseCommand,
+  ): Promise<void> {
+    const fees: Array<[FeeType, string, number]> = [
+      [FeeType.MANAGEMENT, '管理费', command.managementFee],
+      [FeeType.SANITATION, '卫生费', command.sanitationFee],
+      [FeeType.NETWORK, '网费', command.networkFee],
+    ];
+    const rows = fees
+      .filter(([, , amount]) => amount > 0)
+      .map(([type, name, amount]) =>
+        manager.getRepository(LeaseFee).create({ leaseId, type, name, amount }),
+      );
+    if (rows.length > 0) {
+      await manager.getRepository(LeaseFee).save(rows);
+    }
+  }
+
+  /** 房间存在导入之外的生效租约时拒绝（避免违反唯一部分索引 / 误覆盖线上租约） */
+  private assertNoForeignEffectiveLease(context: ImportContext): void {
+    const importedLeaseIds = new Set(context.entries.map((e) => e.lease.id));
+    for (const [roomId, leases] of context.leasesByRoom) {
+      const foreign = leases.find(
+        (lease) =>
+          EFFECTIVE_LEASE_STATUSES.includes(lease.status) &&
+          !importedLeaseIds.has(lease.id),
+      );
+      if (foreign) {
+        const room = context.roomById.get(roomId);
+        throw new BadRequestException(
+          `房间「${room?.roomNo ?? roomId}」已存在生效租约，请先处理后再导入`,
+        );
+      }
+    }
+  }
+
+  /** 逐条写入抄表记录：分表按需创建，meterId+readingDate 幂等（存在则更新读数/备注） */
+  private async importReadings(
+    manager: EntityManager,
+    context: ImportContext,
+    readings: HistoryReadingCommand[],
+    stats: ImportStats,
+  ): Promise<void> {
+    for (const reading of readings) {
+      const room = this.resolveRoom(context, reading);
+      const leaseId = this.findLeaseIdAt(context, room.id, reading.readingDate);
+      if (reading.waterValue !== undefined) {
+        const meter = await this.resolveMeter(
+          manager,
+          context,
+          room.id,
+          MeterType.WATER,
+          stats,
+        );
+        await this.upsertReading(
+          manager,
+          meter.id,
+          leaseId,
+          reading.readingDate,
+          reading.waterValue,
+          reading.note,
+          stats,
+        );
+      }
+      if (reading.powerValue !== undefined) {
+        const meter = await this.resolveMeter(
+          manager,
+          context,
+          room.id,
+          MeterType.POWER,
+          stats,
+        );
+        await this.upsertReading(
+          manager,
+          meter.id,
+          leaseId,
+          reading.readingDate,
+          reading.powerValue,
+          reading.note,
+          stats,
+        );
+      }
+    }
+  }
+
+  /** 定位抄表行对应房间（租约阶段已创建，必存在） */
+  private resolveRoom(
+    context: ImportContext,
+    reading: HistoryReadingCommand,
+  ): Room {
+    const apartment = context.apartments.get(
+      reading.apartmentName.toLowerCase(),
+    )!;
+    const room = context.rooms.get(`${apartment.id}|${reading.roomNo}`);
+    if (!room) {
+      throw new BadRequestException(
+        `房间「${reading.apartmentName}/${reading.roomNo}」未在租约台账中出现`,
+      );
+    }
+    return room;
+  }
+
+  /** 抄表日期落入的裁剪后租约（同房间按日期匹配），无则 null */
+  private findLeaseIdAt(
+    context: ImportContext,
+    roomId: string,
+    readingDate: Date,
+  ): string | null {
+    const dateKey = dateKeyOf(readingDate);
+    const entry = context.entries.find(
+      (e) =>
+        e.lease.roomId === roomId &&
+        dateKeyOf(e.command.startDate) <= dateKey &&
+        dateKey <= dateKeyOf(e.command.endDate),
+    );
+    return entry?.lease.id ?? null;
+  }
+
+  /** 解析房间分表，不存在则按需创建 */
+  private async resolveMeter(
+    manager: EntityManager,
+    context: ImportContext,
     roomId: string,
     type: MeterType,
     stats: ImportStats,
   ): Promise<Meter> {
-    const repo = manager.getRepository(Meter);
-    let meter = await repo.findOne({
-      where: { roomId, type },
-    });
-    if (!meter) {
-      meter = await repo.save(
-        repo.create({
-          scope: MeterScope.ROOM,
-          type,
-          roomId,
-          apartmentId,
-          code: `${type === MeterType.WATER ? 'W' : 'P'}-${roomId.slice(0, 8)}`,
-          multiplier: 1,
-          initialValue: 0,
-        }),
-      );
-      stats.meters += 1;
-    }
+    const key = `${roomId}|${type}`;
+    const cached = context.meters.get(key);
+    if (cached) return cached;
+    const existing = await this.metersService.findRoomMeter(
+      roomId,
+      type,
+      manager,
+    );
+    const meter =
+      existing ??
+      (await this.metersService.findOrCreateRoomMeter(roomId, type, manager));
+    if (!existing) stats.meters += 1;
+    context.meters.set(key, meter);
     return meter;
   }
 
-  private async upsertMeterReading(
+  /** 抄表记录 upsert：同表计同日期存在则更新读数与备注 */
+  private async upsertReading(
     manager: EntityManager,
     meterId: string,
-    leaseId: string,
+    leaseId: string | null,
     readingDate: Date,
-    line: UtilityImportLine,
+    value: number,
+    note: string | undefined,
     stats: ImportStats,
   ): Promise<void> {
-    if (line.currentReading === undefined) return;
-
     const repo = manager.getRepository(MeterReading);
-    const existing = await repo.findOne({
-      where: { meterId, readingDate },
-    });
+    const existing = await repo.findOne({ where: { meterId, readingDate } });
     if (existing) {
-      existing.value = line.currentReading;
-      await repo.save(existing);
-    } else {
-      await repo.save(
-        repo.create({
-          meterId,
-          leaseId,
-          readingDate,
-          value: line.currentReading,
-        }),
-      );
-      stats.meterReadings += 1;
+      await repo.update(existing.id, { value, note: note ?? null });
+      return;
     }
-  }
-
-  private async findOrCreateBill(
-    manager: EntityManager,
-    leaseId: string,
-    command: HistoryImportCommand,
-    stats: ImportStats,
-  ): Promise<Bill> {
-    const repo = manager.getRepository(Bill);
-    let bill = await repo.findOne({
-      where: { leaseId, billingDate: command.billingDate },
-    });
-    if (bill) {
-      return bill;
-    }
-
-    const dueDate = new Date(command.billingDate);
-    dueDate.setDate(dueDate.getDate() + 7);
-
-    bill = repo.create({
-      leaseId,
-      billingDate: command.billingDate,
-      dueDate,
-      status: BillStatus.UNPAID,
-      source: BillSource.PERIODIC,
-      note: command.note,
-    });
-    bill = await repo.save(bill);
-    stats.bills += 1;
-
-    const items: BillItem[] = [];
-    items.push(
-      manager.getRepository(BillItem).create({
-        billId: bill.id,
-        category: BillCategory.RENT,
-        name: '租金',
-        amount: command.rentAmount,
-        periodStart: command.billingDate,
-        periodEnd: this.endOfMonth(command.billingDate),
-      }),
+    await repo.save(
+      repo.create({ meterId, leaseId, readingDate, value, note: note ?? null }),
     );
-
-    const waterAmount = this.calculateUtilityAmount(command.water);
-    if (waterAmount > 0) {
-      items.push(
-        manager.getRepository(BillItem).create({
-          billId: bill.id,
-          category: BillCategory.UTILITY,
-          name: '水费',
-          amount: waterAmount,
-          periodStart: command.billingDate,
-          periodEnd: this.endOfMonth(command.billingDate),
-        }),
-      );
-    }
-
-    const powerAmount = this.calculateUtilityAmount(command.power);
-    if (powerAmount > 0) {
-      items.push(
-        manager.getRepository(BillItem).create({
-          billId: bill.id,
-          category: BillCategory.UTILITY,
-          name: '电费',
-          amount: powerAmount,
-          periodStart: command.billingDate,
-          periodEnd: this.endOfMonth(command.billingDate),
-        }),
-      );
-    }
-
-    for (const fee of command.otherFees) {
-      items.push(
-        manager.getRepository(BillItem).create({
-          billId: bill.id,
-          category: BillCategory.FEE,
-          name: fee.name,
-          amount: fee.amount,
-          periodStart: command.billingDate,
-          periodEnd: this.endOfMonth(command.billingDate),
-        }),
-      );
-    }
-
-    if (items.length > 0) {
-      await manager.getRepository(BillItem).save(items);
-      stats.billItems += items.length;
-    }
-
-    // 回写账单总额
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-
-    return bill;
+    stats.meterReadings += 1;
   }
 
-  private async createPayment(
+  /**
+   * 逐房间出账与状态翻转：按 startDate 升序，逐段激活 → 押金账单 → 引擎出账 → 全额收款，
+   * 非最新段随即置 TERMINATED，保证同房间任意时刻最多一份生效租约（唯一部分索引）。
+   */
+  private async processRooms(
     manager: EntityManager,
-    billId: string,
-    command: HistoryImportCommand,
+    context: ImportContext,
     operatorId: string,
     stats: ImportStats,
   ): Promise<void> {
-    const repo = manager.getRepository(Payment);
-    const method = command.paymentMethod
-      ? this.validator.mapPaymentMethod(command.paymentMethod)
-      : PaymentMethod.CASH;
-
-    // 幂等：同一账单同一天同金额视为重复
-    const existing = await repo.findOne({
-      where: {
-        billId,
-        amount: command.paidAmount,
-        paidAt: command.paidAt,
-      },
-    });
-    if (existing) return;
-
-    await repo.save(
-      repo.create({
-        billId,
-        recordedById: operatorId,
-        amount: command.paidAmount,
-        discountAmount: 0,
-        method: method ?? PaymentMethod.CASH,
-        paidAt: command.paidAt,
-      }),
-    );
-    stats.payments += 1;
-
-    await this.paymentsService.refreshBillTotals(billId, manager);
+    const todayKey = dayjs.utc().format('YYYY-MM-DD');
+    const entriesByRoom = new Map<string, LeaseEntry[]>();
+    for (const entry of context.entries) {
+      const group = entriesByRoom.get(entry.lease.roomId) ?? [];
+      group.push(entry);
+      entriesByRoom.set(entry.lease.roomId, group);
+    }
+    for (const [roomId, entries] of entriesByRoom) {
+      const sorted = [...entries].sort(
+        (a, b) => a.command.startDate.getTime() - b.command.startDate.getTime(),
+      );
+      const keeper = sorted[sorted.length - 1];
+      for (const entry of sorted) {
+        if (entry.isNew) {
+          await this.billAndPay(manager, context, entry, operatorId, stats);
+        }
+        const keepEffective =
+          entry === keeper && dateKeyOf(entry.command.endDate) >= todayKey;
+        await this.flipLeaseStatus(manager, entry, keepEffective);
+      }
+      await this.flipRoomStatus(manager, context, roomId, keeper, todayKey);
+    }
   }
 
-  private calculateUtilityAmount(line: UtilityImportLine): number {
-    if (line.amount !== undefined) return line.amount;
-    if (
-      line.currentReading !== undefined &&
-      line.previousReading !== undefined &&
-      line.unitPrice !== undefined
-    ) {
-      return (
-        Math.max(0, line.currentReading - line.previousReading) * line.unitPrice
+  /** 激活租约并生成押金账单 + 历史周期账单，随后逐单全额收款 */
+  private async billAndPay(
+    manager: EntityManager,
+    context: ImportContext,
+    entry: LeaseEntry,
+    operatorId: string,
+    stats: ImportStats,
+  ): Promise<void> {
+    await manager
+      .getRepository(Lease)
+      .update(entry.lease.id, { status: LeaseStatus.ACTIVE });
+    const lease = await manager.getRepository(Lease).findOneOrFail({
+      where: { id: entry.lease.id },
+      relations: { fees: true },
+    });
+    // 引擎按 dayjs.utc 解析日期；用命令日期覆盖 DB 回读值，保证日历日不受会话时区影响
+    lease.startDate = entry.command.startDate;
+    lease.endDate = entry.command.endDate;
+
+    const depositBills = await this.createDepositBills(
+      manager,
+      lease,
+      entry.command,
+    );
+    stats.deposits += depositBills;
+    stats.bills += depositBills;
+    const generated = await this.billingEngine.generateLeaseBills(
+      lease,
+      {},
+      manager,
+    );
+    stats.bills += generated.length;
+    this.assertNoPendingBills(entry, generated);
+    stats.payments += await this.payAllBills(manager, lease.id, operatorId);
+  }
+
+  /** 创建房间/钥匙押金账单（金额 > 0 才创建），返回押金账单数 */
+  private async createDepositBills(
+    manager: EntityManager,
+    lease: Lease,
+    command: HistoryLeaseCommand,
+  ): Promise<number> {
+    let count = 0;
+    if (command.depositAmount > 0) {
+      await this.billingEngine.createDepositBill(
+        lease,
+        DepositType.ROOM,
+        command.depositAmount,
+        manager,
+      );
+      count += 1;
+    }
+    if (command.keyDepositAmount > 0) {
+      await this.billingEngine.createDepositBill(
+        lease,
+        DepositType.KEY,
+        command.keyDepositAmount,
+        manager,
+      );
+      count += 1;
+    }
+    return count;
+  }
+
+  /** 防御性断言：预览已保证读数覆盖，生成结果不应存在 PENDING 账单 */
+  private assertNoPendingBills(entry: LeaseEntry, bills: Bill[]): void {
+    const pending = bills.filter((bill) => bill.status === BillStatus.PENDING);
+    if (pending.length > 0) {
+      throw new BadRequestException(
+        `房间「${entry.command.apartmentName}/${entry.command.roomNo}」生成了 ${pending.length} 张待抄表账单，读数覆盖不足，整批回滚`,
       );
     }
-    return 0;
   }
 
-  private endOfMonth(date: Date): Date {
-    const d = new Date(date);
-    d.setMonth(d.getMonth() + 1);
-    d.setDate(d.getDate() - 1);
-    return d;
+  /** 对租约全部未结清账单按剩余应收全额收款（方式：其他，收款日 = 出账日） */
+  private async payAllBills(
+    manager: EntityManager,
+    leaseId: string,
+    operatorId: string,
+  ): Promise<number> {
+    const bills = await manager.getRepository(Bill).find({
+      where: {
+        leaseId,
+        status: Not(In([BillStatus.VOID, BillStatus.PAID])),
+      },
+      order: { billingDate: 'ASC' },
+    });
+    let count = 0;
+    for (const bill of bills) {
+      const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+      if (remaining <= 0) continue;
+      if (bill.status === BillStatus.PENDING) {
+        throw new BadRequestException('存在待抄表账单，不能收款');
+      }
+      await this.paymentsService.recordBillPayment(
+        bill.id,
+        operatorId,
+        {
+          amount: remaining,
+          method: PaymentMethod.OTHER,
+          paidAt: bill.billingDate,
+          note: '历史数据导入',
+        },
+        manager,
+      );
+      count += 1;
+    }
+    return count;
+  }
+
+  /** 租约状态翻转：最新一段且未到期保持 ACTIVE，其余置 TERMINATED */
+  private async flipLeaseStatus(
+    manager: EntityManager,
+    entry: LeaseEntry,
+    keepEffective: boolean,
+  ): Promise<void> {
+    if (keepEffective) {
+      if (entry.lease.status !== LeaseStatus.ACTIVE) {
+        await manager
+          .getRepository(Lease)
+          .update(entry.lease.id, { status: LeaseStatus.ACTIVE });
+      }
+      return;
+    }
+    const isEffective = EFFECTIVE_LEASE_STATUSES.includes(entry.lease.status);
+    if (entry.isNew || isEffective) {
+      await manager.getRepository(Lease).update(entry.lease.id, {
+        status: LeaseStatus.TERMINATED,
+        terminatedAt: new Date(),
+      });
+    }
+  }
+
+  /** 房间状态翻转：有生效租约则占用，无则恢复空置 */
+  private async flipRoomStatus(
+    manager: EntityManager,
+    context: ImportContext,
+    roomId: string,
+    keeper: LeaseEntry,
+    todayKey: string,
+  ): Promise<void> {
+    const room = context.roomById.get(roomId);
+    if (!room) return;
+    const hasEffective = dateKeyOf(keeper.command.endDate) >= todayKey;
+    if (hasEffective && room.status === RoomStatus.VACANT) {
+      await manager
+        .getRepository(Room)
+        .update(roomId, { status: RoomStatus.OCCUPIED });
+    } else if (!hasEffective && room.status === RoomStatus.OCCUPIED) {
+      await manager
+        .getRepository(Room)
+        .update(roomId, { status: RoomStatus.VACANT });
+    }
   }
 }

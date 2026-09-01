@@ -42,6 +42,9 @@ export class LeaseResponseDto {
   /** 退租时间 */
   terminatedAt?: Date | null;
 
+  /** 备注 */
+  note?: string | null;
+
   /** ACTIVE 且结束日早于今天（UTC）时为 true */
   hasExpired: boolean;
 

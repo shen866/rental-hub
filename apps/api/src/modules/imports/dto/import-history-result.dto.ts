@@ -2,8 +2,10 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** 单条导入错误 */
 export class ImportHistoryErrorDto {
-  @ApiProperty({ description: 'Excel 行号（从 1 开始，含标题行）' })
-  row: number;
+  @ApiProperty({
+    description: '带 Sheet 名前缀的行定位（如「抄表记录 第5行」）',
+  })
+  row: string;
 
   @ApiPropertyOptional({ description: '出错列名' })
   column?: string;
@@ -12,12 +14,21 @@ export class ImportHistoryErrorDto {
   message: string;
 }
 
+/** 双 Sheet 数据预览（中文键，供前端直接展示） */
+export class ImportHistoryPreviewRowsDto {
+  @ApiProperty({ description: '前 10 行租约预览', type: [Object] })
+  leases: Record<string, unknown>[];
+
+  @ApiProperty({ description: '前 10 行抄表预览', type: [Object] })
+  readings: Record<string, unknown>[];
+}
+
 /** 预览结果 */
 export class ImportHistoryPreviewResultDto {
   @ApiProperty({ description: '批次 ID，确认导入时回传' })
   batchId: string;
 
-  @ApiProperty({ description: '总行数' })
+  @ApiProperty({ description: '总行数（租约 + 抄表）' })
   totalRows: number;
 
   @ApiProperty({ description: '有效行数' })
@@ -29,8 +40,18 @@ export class ImportHistoryPreviewResultDto {
   @ApiProperty({ type: [ImportHistoryErrorDto], description: '错误明细' })
   errors: ImportHistoryErrorDto[];
 
-  @ApiPropertyOptional({ description: '前 N 行映射预览', type: [Object] })
-  preview?: Record<string, unknown>[];
+  @ApiProperty({
+    description:
+      '预览统计（rooms/tenants/leases/deposits/meterReadings/estimatedBills）',
+    type: Object,
+  })
+  stats: Record<string, number>;
+
+  @ApiPropertyOptional({
+    description: '双 Sheet 数据预览（各前 10 行）',
+    type: ImportHistoryPreviewRowsDto,
+  })
+  previewRows?: ImportHistoryPreviewRowsDto;
 }
 
 /** 确认导入结果 */

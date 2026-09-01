@@ -66,6 +66,7 @@ interface CreateLeaseForm {
   initialWaterReading?: number;
   initialPowerReading?: number;
   status: 'DRAFT' | 'ACTIVE';
+  note?: string;
   fees?: { type: string; name: string; amount: number }[];
 }
 
@@ -312,6 +313,7 @@ export default function LeaseListPage() {
       waterUnitPrice: values.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice,
       status: values.status,
+      ...(values.note?.trim() ? { note: values.note.trim() } : {}),
       ...(values.roomDepositAmount !== undefined &&
       values.roomDepositAmount !== null
         ? { roomDepositAmount: values.roomDepositAmount }
@@ -1166,6 +1168,18 @@ export default function LeaseListPage() {
                   { label: '草稿（不占用房间）', value: 'DRAFT' },
                   { label: '立即生效（占用房间）', value: 'ACTIVE' },
                 ]}
+              />
+            </Form.Item>
+          </div>
+
+          <div className="ux-form-item" style={{ marginTop: 8 }}>
+            <label className="ux-form-label">备注（可选）</label>
+            <Form.Item name="note" noStyle>
+              <Input.TextArea
+                rows={2}
+                maxLength={200}
+                placeholder="如：朋友介绍、特殊约定等"
+                className="ux-input"
               />
             </Form.Item>
           </div>

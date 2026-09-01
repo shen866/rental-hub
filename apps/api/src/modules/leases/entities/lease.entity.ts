@@ -115,6 +115,10 @@ export class Lease {
   @Column({ type: 'timestamptz', nullable: true })
   terminatedAt?: Date | null;
 
+  /** 备注 */
+  @Column({ type: 'varchar', nullable: true })
+  note?: string | null;
+
   @ManyToOne(() => Room)
   @JoinColumn({ name: 'roomId' })
   room: Room;

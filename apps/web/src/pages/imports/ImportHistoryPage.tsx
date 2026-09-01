@@ -6,8 +6,8 @@ import {
   Button,
   Card,
   Space,
-  Statistic,
   Table,
+  Tabs,
   Typography,
   Upload,
 } from 'antd';
@@ -16,20 +16,22 @@ import { useMemo, useState } from 'react';
 import {
   useImportsControllerConfirm,
   useImportsControllerPreview,
+  type ImportHistoryPreviewResultDto,
 } from '@rental-hub/api-client';
-import { PageHeader } from '../../components';
+import { PageHeader, StatCard } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 
-type PreviewState = {
-  batchId: string;
-  totalRows: number;
-  validRows: number;
-  invalidRows: number;
-  errors: Array<{ row: number; column?: string; message: string }>;
-  preview: Record<string, unknown>[];
-};
-
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
+
+/** 预览统计口径（与后端 preview stats 键一致） */
+const PREVIEW_STATS = [
+  { key: 'rooms', title: '房间' },
+  { key: 'tenants', title: '租客' },
+  { key: 'leases', title: '租约' },
+  { key: 'deposits', title: '押金' },
+  { key: 'meterReadings', title: '抄表记录' },
+  { key: 'estimatedBills', title: '估算账单' },
+];
 
 /** 从错误响应中提取可读消息 */
 async function extractErrorMessage(response: Response): Promise<string> {
@@ -68,27 +70,43 @@ async function downloadFile(url: string, filename: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(objectUrl), 100);
 }
 
+/** 单个 Sheet 的预览表：列由首行的中文键动态生成 */
+function PreviewSheetTable({ rows }: { rows: Record<string, unknown>[] }) {
+  const columns = useMemo(() => {
+    const first = rows[0];
+    if (!first) return [];
+    return Object.keys(first).map((title) => ({
+      title,
+      dataIndex: title,
+      key: title,
+    }));
+  }, [rows]);
+
+  return (
+    <Table
+      size="small"
+      rowKey={(_, index) => String(index)}
+      columns={columns}
+      dataSource={rows}
+      pagination={false}
+      scroll={{ x: 'max-content' }}
+    />
+  );
+}
+
 export default function ImportHistoryPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
   const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [preview, setPreview] = useState<PreviewState | null>(null);
+  const [preview, setPreview] = useState<ImportHistoryPreviewResultDto | null>(
+    null,
+  );
 
   const previewMutation = useImportsControllerPreview({
     mutation: {
       onSuccess: (res) => {
-        const data = res.data as PreviewState & {
-          preview?: Record<string, unknown>[];
-        };
-        setPreview({
-          batchId: data.batchId,
-          totalRows: data.totalRows,
-          validRows: data.validRows,
-          invalidRows: data.invalidRows,
-          errors: data.errors,
-          preview: data.preview ?? [],
-        });
+        setPreview(res.data);
         message.success('预览完成，请检查数据');
       },
       onError: showError,
@@ -117,7 +135,9 @@ export default function ImportHistoryPage() {
         'history-import-template.xlsx',
       );
     },
-    onSuccess: () => message.success('模板下载成功'),
+    onSuccess: () => {
+      message.success('模板下载成功');
+    },
     onError: showError,
   });
 
@@ -128,29 +148,15 @@ export default function ImportHistoryPage() {
         `import-errors-${batchId}.xlsx`,
       );
     },
-    onSuccess: () => message.success('失败明细下载成功'),
+    onSuccess: () => {
+      message.success('失败明细下载成功');
+    },
     onError: showError,
   });
 
-  const previewColumns = useMemo(
-    () => [
-      { title: '公寓', dataIndex: '公寓名称', key: 'apartment' },
-      { title: '房间', dataIndex: '房间号', key: 'room' },
-      { title: '租客', dataIndex: '租客姓名', key: 'tenant' },
-      { title: '年月', dataIndex: '账单年月', key: 'month' },
-      { title: '租金', dataIndex: '租金', key: 'rent' },
-      { title: '水费', dataIndex: '水费', key: 'water' },
-      { title: '电费', dataIndex: '电费', key: 'power' },
-      { title: '其他费用', dataIndex: '其他费用', key: 'fees' },
-      { title: '应收合计', dataIndex: '应收合计', key: 'total' },
-      { title: '实收', dataIndex: '实收金额', key: 'paid' },
-    ],
-    [],
-  );
-
   const errorColumns = useMemo(
     () => [
-      { title: '行号', dataIndex: 'row', key: 'row' },
+      { title: '位置', dataIndex: 'row', key: 'row' },
       { title: '列名', dataIndex: 'column', key: 'column' },
       { title: '错误原因', dataIndex: 'message', key: 'message' },
     ],
@@ -182,7 +188,8 @@ export default function ImportHistoryPage() {
               下载导入模板
             </Button>
             <Typography.Text type="secondary">
-              请按模板格式填写后上传，支持 .xlsx
+              模板包含「租约台账」与「抄表记录」两个
+              Sheet，请按模板格式填写后上传，支持 .xlsx
             </Typography.Text>
           </Space>
         </Card>
@@ -206,11 +213,22 @@ export default function ImportHistoryPage() {
 
         {preview && (
           <Card title="预览结果">
-            <Space size="large" style={{ marginBottom: 16 }}>
-              <Statistic title="总行数" value={preview.totalRows} />
-              <Statistic title="有效行" value={preview.validRows} />
-              <Statistic title="错误行" value={preview.invalidRows} />
-            </Space>
+            <div className="ux-kpi-grid" style={{ marginBottom: 16 }}>
+              {PREVIEW_STATS.map(({ key, title }) => (
+                <StatCard
+                  key={key}
+                  title={title}
+                  value={preview.stats[key] ?? 0}
+                />
+              ))}
+            </div>
+            <Typography.Text
+              type="secondary"
+              style={{ display: 'block', marginBottom: 16 }}
+            >
+              共 {preview.totalRows} 行（租约 + 抄表），有效 {preview.validRows}{' '}
+              行，错误 {preview.invalidRows} 行
+            </Typography.Text>
 
             {preview.invalidRows > 0 && (
               <Alert
@@ -243,14 +261,30 @@ export default function ImportHistoryPage() {
               />
             )}
 
-            <Typography.Title level={5}>数据预览（前 10 行）</Typography.Title>
-            <Table
-              size="small"
-              rowKey={(row, index) => String(index)}
-              columns={previewColumns}
-              dataSource={preview.preview}
-              pagination={false}
-              scroll={{ x: 'max-content' }}
+            <Typography.Title level={5}>
+              数据预览（各前 10 行）
+            </Typography.Title>
+            <Tabs
+              items={[
+                {
+                  key: 'leases',
+                  label: '租约台账',
+                  children: (
+                    <PreviewSheetTable
+                      rows={preview.previewRows?.leases ?? []}
+                    />
+                  ),
+                },
+                {
+                  key: 'readings',
+                  label: '抄表记录',
+                  children: (
+                    <PreviewSheetTable
+                      rows={preview.previewRows?.readings ?? []}
+                    />
+                  ),
+                },
+              ]}
             />
 
             <Button

@@ -1,90 +1,74 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
-import { HistoryRow } from '../types/history-row.type';
+import {
+  HistoryLeaseRow,
+  HistoryParseResult,
+  HistoryReadingRow,
+  LEASE_SHEET_NAME,
+  READING_SHEET_NAME,
+} from '../types/history-row.type';
 
-/** Excel 列名到字段的映射 */
-const COLUMN_MAP: Record<string, string> = {
-  公寓名称: 'apartmentName',
-  房间号: 'roomNo',
-  租客姓名: 'tenantName',
-  租客手机号: 'tenantPhone',
-  账单年月: 'billingMonth',
-  租约开始日期: 'leaseStartDate',
-  租约结束日期: 'leaseEndDate',
-  租金: 'rentAmount',
-  水费_上期读数: 'waterPreviousReading',
-  水费_本期读数: 'waterCurrentReading',
-  水费_单价: 'waterUnitPrice',
-  水费_金额: 'waterAmount',
-  电费_上期读数: 'powerPreviousReading',
-  电费_本期读数: 'powerCurrentReading',
-  电费_单价: 'powerUnitPrice',
-  电费_金额: 'powerAmount',
-  其他费用1_名称: 'otherFee_1_name',
-  其他费用1_金额: 'otherFee_1_amount',
-  其他费用2_名称: 'otherFee_2_name',
-  其他费用2_金额: 'otherFee_2_amount',
-  其他费用3_名称: 'otherFee_3_name',
-  其他费用3_金额: 'otherFee_3_amount',
-  实收金额: 'paidAmount',
-  收款日期: 'paidAt',
-  收款方式: 'paymentMethod',
-  备注: 'note',
-};
+/** 列描述：Excel 表头 → 行字段 */
+export interface ColumnDescriptor {
+  header: string;
+  field: string;
+  numeric?: boolean;
+  required?: boolean;
+}
 
-const REQUIRED_COLUMNS = [
-  '公寓名称',
-  '房间号',
-  '租客姓名',
-  '租客手机号',
-  '账单年月',
-  '租金',
+/** 「租约台账」列定义（顺序即模板列顺序） */
+export const LEASE_COLUMNS: ColumnDescriptor[] = [
+  { header: '公寓名称', field: 'apartmentName', required: true },
+  { header: '房间号', field: 'roomNo', required: true },
+  { header: '租客姓名', field: 'tenantName', required: true },
+  { header: '租客手机号', field: 'tenantPhone', required: true },
+  { header: '租约开始日期', field: 'startDate', required: true },
+  { header: '租约结束日期', field: 'endDate' },
+  { header: '租金', field: 'rentAmount', numeric: true, required: true },
+  { header: '管理费', field: 'managementFee', numeric: true },
+  { header: '网费', field: 'networkFee', numeric: true },
+  { header: '卫生费', field: 'sanitationFee', numeric: true },
+  { header: '押金', field: 'depositAmount', numeric: true },
+  { header: '钥匙押金', field: 'keyDepositAmount', numeric: true },
+  { header: '水费单价', field: 'waterUnitPrice', numeric: true },
+  { header: '电费单价', field: 'powerUnitPrice', numeric: true },
+  { header: '备注', field: 'note' },
 ];
 
-/** 月度台账 Excel 解析器 */
+/** 「抄表记录」列定义（顺序即模板列顺序） */
+export const READING_COLUMNS: ColumnDescriptor[] = [
+  { header: '公寓名称', field: 'apartmentName', required: true },
+  { header: '房间号', field: 'roomNo', required: true },
+  { header: '抄表日期', field: 'readingDate', required: true },
+  { header: '水表读数', field: 'waterValue', numeric: true },
+  { header: '电表读数', field: 'powerValue', numeric: true },
+  { header: '备注', field: 'note' },
+];
+
+/** 双 Sheet 历史数据 Excel 解析器（租约台账 + 抄表记录） */
 @Injectable()
 export class HistoryExcelParser {
-  /** 解析上传的 Excel buffer，返回原始行数据 */
-  parse(buffer: Buffer): HistoryRow[] {
+  /** 解析上传的 Excel buffer，返回两个 Sheet 的原始行数据 */
+  parse(buffer: Buffer): HistoryParseResult {
     const workbook = this.readWorkbook(buffer);
-    const sheetName = this.resolveSheetName(workbook);
-    const worksheet = workbook.Sheets[sheetName];
+    const leaseSheet = this.resolveSheet(workbook, LEASE_SHEET_NAME);
+    const readingSheet = this.resolveSheet(workbook, READING_SHEET_NAME);
 
-    const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
-      header: 1,
-      blankrows: true,
-    });
-
-    if (rows.length < 2) {
-      throw new BadRequestException('Excel 内容为空或缺少标题行');
-    }
-
-    const headerRow = rows[0].map((cell) =>
-      typeof cell === 'string' ? cell.trim() : '',
+    const leases = this.parseSheet<HistoryLeaseRow>(
+      workbook.Sheets[leaseSheet],
+      LEASE_COLUMNS,
+      LEASE_SHEET_NAME,
     );
-    const columnIndexMap = this.buildColumnIndexMap(headerRow);
-
-    const missingColumns = REQUIRED_COLUMNS.filter(
-      (col) => columnIndexMap[col] === undefined,
+    const readings = this.parseSheet<HistoryReadingRow>(
+      workbook.Sheets[readingSheet],
+      READING_COLUMNS,
+      READING_SHEET_NAME,
     );
-    if (missingColumns.length > 0) {
-      throw new BadRequestException(
-        `Excel 缺少必填列：${missingColumns.join('、')}`,
-      );
-    }
 
-    const result: HistoryRow[] = [];
-    for (let i = 1; i < rows.length; i++) {
-      const raw = rows[i];
-      if (this.isEmptyRow(raw, columnIndexMap)) continue;
-      result.push(this.mapRow(i + 1, raw, columnIndexMap));
+    if (leases.length === 0) {
+      throw new BadRequestException(`「${LEASE_SHEET_NAME}」中没有有效数据行`);
     }
-
-    if (result.length === 0) {
-      throw new BadRequestException('Excel 中没有有效数据行');
-    }
-
-    return result;
+    return { leases, readings };
   }
 
   /** 解析工作簿对象 */
@@ -96,33 +80,77 @@ export class HistoryExcelParser {
     }
   }
 
-  private resolveSheetName(workbook: XLSX.WorkBook): string {
+  /** 按名称定位 Sheet（忽略首尾空格），缺失则报错 */
+  private resolveSheet(workbook: XLSX.WorkBook, sheetName: string): string {
     const target = workbook.SheetNames.find(
-      (name) => name.trim() === '月度台账',
+      (name) => name.trim() === sheetName,
     );
-    if (target) return target;
-    if (workbook.SheetNames.length === 1) return workbook.SheetNames[0];
-    throw new BadRequestException('Excel 中未找到「月度台账」工作表');
+    if (!target) {
+      throw new BadRequestException(`Excel 中未找到「${sheetName}」工作表`);
+    }
+    return target;
   }
 
-  private buildColumnIndexMap(headerRow: string[]): Record<string, number> {
-    const map: Record<string, number> = {};
-    headerRow.forEach((name, index) => {
-      if (COLUMN_MAP[name]) {
-        map[name] = index;
-      }
+  /** 解析单个 Sheet：校验必填列、跳过空行，按列定义映射字段 */
+  private parseSheet<TRow extends { rowNumber: number }>(
+    worksheet: XLSX.WorkSheet,
+    columns: ColumnDescriptor[],
+    sheetName: string,
+  ): TRow[] {
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+      header: 1,
+      blankrows: true,
     });
+    if (rows.length < 2) {
+      return [];
+    }
+
+    const headerRow = rows[0].map((cell) =>
+      typeof cell === 'string' ? cell.trim() : '',
+    );
+    const columnIndexMap = this.buildColumnIndexMap(headerRow, columns);
+
+    const missingColumns = columns
+      .filter((col) => col.required && columnIndexMap[col.field] === undefined)
+      .map((col) => col.header);
+    if (missingColumns.length > 0) {
+      throw new BadRequestException(
+        `「${sheetName}」缺少必填列：${missingColumns.join('、')}`,
+      );
+    }
+
+    const result: TRow[] = [];
+    for (let i = 1; i < rows.length; i++) {
+      const raw = rows[i];
+      if (this.isEmptyRow(raw, columnIndexMap)) continue;
+      result.push(this.mapRow<TRow>(i + 1, raw, columns, columnIndexMap));
+    }
+    return result;
+  }
+
+  /** 表头字段 → 列下标 */
+  private buildColumnIndexMap(
+    headerRow: string[],
+    columns: ColumnDescriptor[],
+  ): Record<string, number> {
+    const indexByHeader: Record<string, number> = {};
+    headerRow.forEach((name, index) => {
+      indexByHeader[name] = index;
+    });
+    const map: Record<string, number> = {};
+    for (const col of columns) {
+      const index = indexByHeader[col.header];
+      if (index !== undefined) map[col.field] = index;
+    }
     return map;
   }
 
+  /** 所有映射列均为空视为空行 */
   private isEmptyRow(
     raw: unknown[],
     columnIndexMap: Record<string, number>,
   ): boolean {
-    const keyColumns = ['公寓名称', '房间号', '租客手机号', '账单年月'];
-    return keyColumns.every((col) => {
-      const index = columnIndexMap[col];
-      if (index === undefined) return true;
+    return Object.values(columnIndexMap).every((index) => {
       const value = raw[index];
       if (value === undefined || value === null) return true;
       if (typeof value !== 'string' && typeof value !== 'number') return false;
@@ -130,65 +158,30 @@ export class HistoryExcelParser {
     });
   }
 
-  private mapRow(
+  /** 按列定义把原始行映射为字段对象（字符串去空格，数字转 number） */
+  private mapRow<TRow extends { rowNumber: number }>(
     rowNumber: number,
     raw: unknown[],
+    columns: ColumnDescriptor[],
     columnIndexMap: Record<string, number>,
-  ): HistoryRow {
-    const getString = (col: string): string | undefined => {
-      const index = columnIndexMap[col];
-      if (index === undefined) return undefined;
+  ): TRow {
+    const row: Record<string, unknown> = { rowNumber };
+    for (const col of columns) {
+      const index = columnIndexMap[col.field];
+      if (index === undefined) continue;
       const value = raw[index];
-      if (value === undefined || value === null) return undefined;
-      if (typeof value !== 'string' && typeof value !== 'number')
-        return undefined;
-      return String(value).trim();
-    };
-
-    const getNumber = (col: string): number | undefined => {
-      const index = columnIndexMap[col];
-      if (index === undefined) return undefined;
-      const value = raw[index];
-      if (value === undefined || value === null) return undefined;
-      if (typeof value !== 'string' && typeof value !== 'number')
-        return undefined;
-      const num =
-        typeof value === 'number' ? value : Number(String(value).trim());
-      return Number.isNaN(num) ? undefined : num;
-    };
-
-    const otherFees: Array<{ name?: string; amount?: number }> = [];
-    for (let i = 1; i <= 3; i++) {
-      const name = getString(`其他费用${i}_名称`);
-      const amount = getNumber(`其他费用${i}_金额`);
-      if (name !== undefined || amount !== undefined) {
-        otherFees.push({ name, amount });
-      }
+      if (value === undefined || value === null) continue;
+      if (typeof value !== 'string' && typeof value !== 'number') continue;
+      row[col.field] = col.numeric
+        ? this.toNumber(value)
+        : String(value).trim();
     }
+    return row as unknown as TRow;
+  }
 
-    return {
-      rowNumber,
-      apartmentName: getString('公寓名称'),
-      roomNo: getString('房间号'),
-      tenantName: getString('租客姓名'),
-      tenantPhone: getString('租客手机号'),
-      billingMonth: getString('账单年月'),
-      leaseStartDate: getString('租约开始日期'),
-      leaseEndDate: getString('租约结束日期'),
-      rentAmount: getNumber('租金'),
-      waterPreviousReading: getNumber('水费_上期读数'),
-      waterCurrentReading: getNumber('水费_本期读数'),
-      waterUnitPrice: getNumber('水费_单价'),
-      waterAmount: getNumber('水费_金额'),
-      powerPreviousReading: getNumber('电费_上期读数'),
-      powerCurrentReading: getNumber('电费_本期读数'),
-      powerUnitPrice: getNumber('电费_单价'),
-      powerAmount: getNumber('电费_金额'),
-      otherFees,
-      paidAmount: getNumber('实收金额'),
-      paidAt: getString('收款日期'),
-      paymentMethod: getString('收款方式'),
-      note: getString('备注'),
-    };
+  /** 数字单元格归一化：无法解析时返回 undefined，交由行校验报错 */
+  private toNumber(value: string | number): number | undefined {
+    const num = typeof value === 'number' ? value : Number(value.trim());
+    return Number.isNaN(num) ? undefined : num;
   }
 }
