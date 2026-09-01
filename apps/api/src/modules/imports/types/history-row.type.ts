@@ -1,6 +1,12 @@
-/** 月度台账 Excel 行原始数据 */
-export interface HistoryRow {
-  /** 行号（从 1 开始，含标题行） */
+/** 租约台账 Sheet 名 */
+export const LEASE_SHEET_NAME = '租约台账';
+
+/** 抄表记录 Sheet 名 */
+export const READING_SHEET_NAME = '抄表记录';
+
+/** 租约台账 Excel 行原始数据 */
+export interface HistoryLeaseRow {
+  /** 行号（Sheet 内，从 1 开始，含标题行） */
   rowNumber: number;
 
   /** 公寓名称 */
@@ -15,83 +21,103 @@ export interface HistoryRow {
   /** 租客手机号 */
   tenantPhone?: string;
 
-  /** 账单年月（YYYY-MM） */
-  billingMonth?: string;
-
   /** 租约开始日期（YYYY-MM-DD） */
-  leaseStartDate?: string;
+  startDate?: string;
 
-  /** 租约结束日期（YYYY-MM-DD） */
-  leaseEndDate?: string;
+  /** 租约结束日期（YYYY-MM-DD，可空，默认开始日期 + 6 个月） */
+  endDate?: string;
 
-  /** 租金 */
+  /** 租金（每期） */
   rentAmount?: number;
 
-  /** 水费上期读数 */
-  waterPreviousReading?: number;
+  /** 管理费（每期） */
+  managementFee?: number;
 
-  /** 水费本期读数 */
-  waterCurrentReading?: number;
+  /** 网费（每期） */
+  networkFee?: number;
 
-  /** 水费单价 */
+  /** 卫生费（每期） */
+  sanitationFee?: number;
+
+  /** 押金 */
+  depositAmount?: number;
+
+  /** 钥匙押金 */
+  keyDepositAmount?: number;
+
+  /** 水费单价（默认 1） */
   waterUnitPrice?: number;
 
-  /** 水费金额 */
-  waterAmount?: number;
-
-  /** 电费上期读数 */
-  powerPreviousReading?: number;
-
-  /** 电费本期读数 */
-  powerCurrentReading?: number;
-
-  /** 电费单价 */
+  /** 电费单价（默认 1） */
   powerUnitPrice?: number;
-
-  /** 电费金额 */
-  powerAmount?: number;
-
-  /** 其他费用 */
-  otherFees: Array<{ name?: string; amount?: number }>;
-
-  /** 实收金额 */
-  paidAmount?: number;
-
-  /** 收款日期（YYYY-MM-DD） */
-  paidAt?: string;
-
-  /** 收款方式 */
-  paymentMethod?: string;
 
   /** 备注 */
   note?: string;
 }
 
-/** 校验后的领域命令（由 mapper 输出） */
-export interface HistoryImportCommand {
+/** 抄表记录 Excel 行原始数据 */
+export interface HistoryReadingRow {
+  /** 行号（Sheet 内，从 1 开始，含标题行） */
+  rowNumber: number;
+
+  /** 公寓名称 */
+  apartmentName?: string;
+
+  /** 房间号 */
+  roomNo?: string;
+
+  /** 抄表日期（YYYY-MM-DD） */
+  readingDate?: string;
+
+  /** 水表读数 */
+  waterValue?: number;
+
+  /** 电表读数 */
+  powerValue?: number;
+
+  /** 备注 */
+  note?: string;
+}
+
+/** 双 Sheet 解析结果 */
+export interface HistoryParseResult {
+  leases: HistoryLeaseRow[];
+  readings: HistoryReadingRow[];
+}
+
+/** 校验后的租约命令（日期已解析为 UTC 零点，同房间重叠区间已按提前退租裁剪） */
+export interface HistoryLeaseCommand {
   rowNumber: number;
   apartmentName: string;
   roomNo: string;
   tenantName: string;
   tenantPhone: string;
-  billingMonth: string;
-  billingDate: Date;
-  leaseStartDate: Date;
-  leaseEndDate: Date;
+  startDate: Date;
+  endDate: Date;
   rentAmount: number;
-  water: UtilityImportLine;
-  power: UtilityImportLine;
-  otherFees: Array<{ name: string; amount: number }>;
-  paidAmount: number;
-  paidAt: Date;
-  paymentMethod?: string;
+  managementFee: number;
+  networkFee: number;
+  sanitationFee: number;
+  depositAmount: number;
+  keyDepositAmount: number;
+  waterUnitPrice: number;
+  powerUnitPrice: number;
   note?: string;
 }
 
-/** 水电导入行 */
-export interface UtilityImportLine {
-  previousReading?: number;
-  currentReading?: number;
-  unitPrice?: number;
-  amount?: number;
+/** 校验后的抄表命令 */
+export interface HistoryReadingCommand {
+  rowNumber: number;
+  apartmentName: string;
+  roomNo: string;
+  readingDate: Date;
+  waterValue?: number;
+  powerValue?: number;
+  note?: string;
+}
+
+/** 校验通过后的完整导入数据 */
+export interface HistoryImportData {
+  leases: HistoryLeaseCommand[];
+  readings: HistoryReadingCommand[];
 }

@@ -407,6 +407,9 @@ export default function LeaseDetailPage() {
                     {formatDate(lease.terminatedAt)}
                   </Descriptions.Item>
                 )}
+                <Descriptions.Item label="备注">
+                  {lease.note ?? '—'}
+                </Descriptions.Item>
               </Descriptions>
             ),
           },

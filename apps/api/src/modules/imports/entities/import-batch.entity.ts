@@ -51,9 +51,9 @@ export class ImportBatch {
   @Column({ type: 'jsonb', nullable: true })
   stats?: Record<string, number> | null;
 
-  /** 错误明细（JSON：[{ row: 3, column: '租金', message: '...' }]） */
+  /** 错误明细（JSON：[{ row: '抄表记录 第5行', column: '租金', message: '...' }]） */
   @Column({ type: 'jsonb', nullable: true })
-  errors?: Array<{ row: number; column?: string; message: string }> | null;
+  errors?: Array<{ row: string; column?: string; message: string }> | null;
 
   /** 操作人 ID */
   @Column({ type: 'varchar', nullable: true })

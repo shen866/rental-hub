@@ -4918,6 +4918,11 @@
             "nullable": true,
             "description": "退租时间"
           },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "备注"
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -5928,6 +5933,10 @@
               "ACTIVE"
             ]
           },
+          "note": {
+            "type": "string",
+            "description": "备注"
+          },
           "fees": {
             "type": "array",
             "items": {
@@ -6031,6 +6040,11 @@
             "type": "string",
             "nullable": true,
             "description": "退租时间"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "备注"
           },
           "hasExpired": {
             "type": "boolean",
@@ -8182,8 +8196,8 @@
         "type": "object",
         "properties": {
           "row": {
-            "type": "number",
-            "description": "Excel 行号（从 1 开始，含标题行）"
+            "type": "string",
+            "description": "带 Sheet 名前缀的行定位（如「抄表记录 第5行」）"
           },
           "column": {
             "type": "string",
@@ -8199,6 +8213,29 @@
           "message"
         ]
       },
+      "ImportHistoryPreviewRowsDto": {
+        "type": "object",
+        "properties": {
+          "leases": {
+            "description": "前 10 行租约预览",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "readings": {
+            "description": "前 10 行抄表预览",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "leases",
+          "readings"
+        ]
+      },
       "ImportHistoryPreviewResultDto": {
         "type": "object",
         "properties": {
@@ -8208,7 +8245,7 @@
           },
           "totalRows": {
             "type": "number",
-            "description": "总行数"
+            "description": "总行数（租约 + 抄表）"
           },
           "validRows": {
             "type": "number",
@@ -8225,12 +8262,20 @@
               "$ref": "#/components/schemas/ImportHistoryErrorDto"
             }
           },
-          "preview": {
-            "description": "前 N 行映射预览",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
+          "stats": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "预览统计（rooms/tenants/leases/deposits/meterReadings/estimatedBills）"
+          },
+          "previewRows": {
+            "description": "双 Sheet 数据预览（各前 10 行）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportHistoryPreviewRowsDto"
+              }
+            ]
           }
         },
         "required": [
@@ -8238,7 +8283,8 @@
           "totalRows",
           "validRows",
           "invalidRows",
-          "errors"
+          "errors",
+          "stats"
         ]
       },
       "ImportHistoryConfirmDto": {

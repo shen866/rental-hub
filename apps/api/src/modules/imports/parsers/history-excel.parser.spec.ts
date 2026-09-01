@@ -3,6 +3,53 @@ import { Test } from '@nestjs/testing';
 import * as XLSX from 'xlsx';
 import { HistoryExcelParser } from './history-excel.parser';
 
+const LEASE_HEADERS = [
+  '公寓名称',
+  '房间号',
+  '租客姓名',
+  '租客手机号',
+  '租约开始日期',
+  '租约结束日期',
+  '租金',
+  '管理费',
+  '网费',
+  '卫生费',
+  '押金',
+  '钥匙押金',
+  '水费单价',
+  '电费单价',
+  '备注',
+];
+
+const READING_HEADERS = [
+  '公寓名称',
+  '房间号',
+  '抄表日期',
+  '水表读数',
+  '电表读数',
+  '备注',
+];
+
+const LEASE_ROW = [
+  '阳光花园',
+  '101',
+  '张三',
+  '13800138000',
+  '2024-01-01',
+  '2024-06-30',
+  1500,
+  50,
+  30,
+  20,
+  1500,
+  100,
+  5,
+  1.5,
+  '示例租约',
+];
+
+const READING_ROW = ['阳光花园', '101', '2024-01-31', 110, 560, '1 月底抄表'];
+
 describe('HistoryExcelParser', () => {
   let parser: HistoryExcelParser;
 
@@ -13,55 +60,117 @@ describe('HistoryExcelParser', () => {
     parser = module.get(HistoryExcelParser);
   });
 
-  function buildBuffer(rows: unknown[][]): Buffer {
+  function buildBuffer(sheets: Record<string, unknown[][]>): Buffer {
     const workbook = XLSX.utils.book_new();
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
-    XLSX.utils.book_append_sheet(workbook, sheet, '月度台账');
+    for (const [name, rows] of Object.entries(sheets)) {
+      XLSX.utils.book_append_sheet(
+        workbook,
+        XLSX.utils.aoa_to_sheet(rows),
+        name,
+      );
+    }
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' });
   }
 
-  it('应解析有效月度台账', () => {
-    const buffer = buildBuffer([
-      ['公寓名称', '房间号', '租客姓名', '租客手机号', '账单年月', '租金'],
-      ['阳光花园', '101', '张三', '13800138000', '2024-03', 1500],
-    ]);
+  function buildValidBuffer(): Buffer {
+    return buildBuffer({
+      租约台账: [LEASE_HEADERS, LEASE_ROW],
+      抄表记录: [READING_HEADERS, READING_ROW],
+    });
+  }
 
-    const rows = parser.parse(buffer);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].apartmentName).toBe('阳光花园');
-    expect(rows[0].roomNo).toBe('101');
-    expect(rows[0].tenantPhone).toBe('13800138000');
-    expect(rows[0].rentAmount).toBe(1500);
+  it('应解析双 Sheet 并完成列映射', () => {
+    const { leases, readings } = parser.parse(buildValidBuffer());
+
+    expect(leases).toHaveLength(1);
+    expect(leases[0]).toMatchObject({
+      rowNumber: 2,
+      apartmentName: '阳光花园',
+      roomNo: '101',
+      tenantName: '张三',
+      tenantPhone: '13800138000',
+      startDate: '2024-01-01',
+      endDate: '2024-06-30',
+      rentAmount: 1500,
+      managementFee: 50,
+      networkFee: 30,
+      sanitationFee: 20,
+      depositAmount: 1500,
+      keyDepositAmount: 100,
+      waterUnitPrice: 5,
+      powerUnitPrice: 1.5,
+      note: '示例租约',
+    });
+
+    expect(readings).toHaveLength(1);
+    expect(readings[0]).toMatchObject({
+      rowNumber: 2,
+      apartmentName: '阳光花园',
+      roomNo: '101',
+      readingDate: '2024-01-31',
+      waterValue: 110,
+      powerValue: 560,
+      note: '1 月底抄表',
+    });
   });
 
-  it('缺少必填列时应抛出异常', () => {
-    const buffer = buildBuffer([
-      ['公寓名称', '房间号'],
-      ['阳光花园', '101'],
-    ]);
-
+  it('缺少「抄表记录」Sheet 应报错', () => {
+    const buffer = buildBuffer({ 租约台账: [LEASE_HEADERS, LEASE_ROW] });
     expect(() => parser.parse(buffer)).toThrow(BadRequestException);
+    expect(() => parser.parse(buffer)).toThrow('抄表记录');
   });
 
-  it('空数据时应抛出异常', () => {
-    const buffer = buildBuffer([
-      ['公寓名称', '房间号', '租客姓名', '租客手机号', '账单年月', '租金'],
-    ]);
-
+  it('缺少「租约台账」Sheet 应报错', () => {
+    const buffer = buildBuffer({ 抄表记录: [READING_HEADERS, READING_ROW] });
     expect(() => parser.parse(buffer)).toThrow(BadRequestException);
+    expect(() => parser.parse(buffer)).toThrow('租约台账');
   });
 
   it('应跳过空行', () => {
-    const buffer = buildBuffer([
-      ['公寓名称', '房间号', '租客姓名', '租客手机号', '账单年月', '租金'],
-      ['阳光花园', '101', '张三', '13800138000', '2024-03', 1500],
-      ['', '', '', '', '', ''],
-      ['康桥丽景', '202', '李四', '13900139000', '2024-04', 2000],
-    ]);
+    const buffer = buildBuffer({
+      租约台账: [
+        LEASE_HEADERS,
+        LEASE_ROW,
+        ['', '', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+        [...LEASE_ROW.slice(0, 1), '202', ...LEASE_ROW.slice(2)],
+      ],
+      抄表记录: [READING_HEADERS, [], READING_ROW],
+    });
 
-    const rows = parser.parse(buffer);
-    expect(rows).toHaveLength(2);
-    expect(rows[1].apartmentName).toBe('康桥丽景');
+    const { leases, readings } = parser.parse(buffer);
+    expect(leases).toHaveLength(2);
+    expect(leases[1].roomNo).toBe('202');
+    expect(readings).toHaveLength(1);
+  });
+
+  it('租约台账缺少必填列应报错', () => {
+    const headers = LEASE_HEADERS.filter((h) => h !== '租金');
+    const buffer = buildBuffer({
+      租约台账: [
+        headers,
+        LEASE_ROW.filter((_, i) => LEASE_HEADERS[i] !== '租金'),
+      ],
+      抄表记录: [READING_HEADERS, READING_ROW],
+    });
+    expect(() => parser.parse(buffer)).toThrow('租金');
+  });
+
+  it('租约台账没有有效数据行应报错', () => {
+    const buffer = buildBuffer({
+      租约台账: [LEASE_HEADERS],
+      抄表记录: [READING_HEADERS, READING_ROW],
+    });
+    expect(() => parser.parse(buffer)).toThrow(BadRequestException);
+  });
+
+  it('抄表记录可以为空', () => {
+    const buffer = buildBuffer({
+      租约台账: [LEASE_HEADERS, LEASE_ROW],
+      抄表记录: [READING_HEADERS],
+    });
+    const { leases, readings } = parser.parse(buffer);
+    expect(leases).toHaveLength(1);
+    expect(readings).toHaveLength(0);
   });
 
   it('非法 Excel 文件时应抛出异常', () => {

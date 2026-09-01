@@ -92,6 +92,11 @@ export class CreateLeaseDto {
   @IsIn([LeaseStatus.DRAFT, LeaseStatus.ACTIVE])
   status?: LeaseStatus.DRAFT | LeaseStatus.ACTIVE;
 
+  /** 备注 */
+  @IsOptional()
+  @IsString()
+  note?: string;
+
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })

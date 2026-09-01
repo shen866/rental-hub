@@ -1,62 +1,95 @@
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import {
+  HistoryImportData,
+  HistoryLeaseCommand,
+  HistoryLeaseRow,
+  HistoryParseResult,
+  HistoryReadingCommand,
+  HistoryReadingRow,
+  LEASE_SHEET_NAME,
+  READING_SHEET_NAME,
+} from '../types/history-row.type';
 
 dayjs.extend(utc);
-import {
-  HistoryImportCommand,
-  HistoryRow,
-  UtilityImportLine,
-} from '../types/history-row.type';
 
 /** 单条校验错误 */
 export interface HistoryValidationError {
-  row: number;
+  /** 带 Sheet 名前缀的行定位（如「抄表记录 第5行」） */
+  row: string;
   column?: string;
   message: string;
 }
 
-/** 月度台账行级校验器 */
+/** 抄表日期允许偏离租约期间的天数（兼容入住前初始读数） */
+const READING_DATE_TOLERANCE_DAYS = 31;
+
+/** 租约结束日期默认值：开始日期 + 6 个月 */
+const DEFAULT_LEASE_MONTHS = 6;
+
+/** 租约行号标签 */
+export const leaseRowLabel = (rowNumber: number): string =>
+  `${LEASE_SHEET_NAME} 第${rowNumber}行`;
+
+/** 抄表行号标签 */
+export const readingRowLabel = (rowNumber: number): string =>
+  `${READING_SHEET_NAME} 第${rowNumber}行`;
+
+/** 房间分组键（公寓名忽略大小写） */
+export const roomKeyOf = (apartmentName: string, roomNo: string): string =>
+  `${apartmentName.toLowerCase()}|${roomNo}`;
+
+/** 日历日字符串（命令日期统一为 UTC 零点） */
+export const dateKeyOf = (date: Date): string =>
+  dayjs.utc(date).format('YYYY-MM-DD');
+
+/** 双 Sheet 行级校验器：纯行校验 + 文件内跨行/跨 Sheet 校验，不查库 */
 @Injectable()
 export class HistoryRowValidator {
-  private readonly paymentMethodMap: Record<string, PaymentMethod> = {
-    现金: PaymentMethod.CASH,
-    微信: PaymentMethod.WECHAT,
-    支付宝: PaymentMethod.ALIPAY,
-    转账: PaymentMethod.BANK_TRANSFER,
-    其他: PaymentMethod.OTHER,
-  };
-
-  /** 校验所有行，返回有效命令和错误列表 */
-  validate(rows: HistoryRow[]): {
-    commands: HistoryImportCommand[];
+  /**
+   * 校验解析结果，返回有效命令与错误列表。
+   * 行级校验 → 同手机号姓名一致 → 同房间租约重叠裁剪 → 跨 Sheet 关联 → 读数非递减 → 抄表日期邻近期。
+   */
+  validate(result: HistoryParseResult): {
+    data: HistoryImportData;
     errors: HistoryValidationError[];
   } {
-    const commands: HistoryImportCommand[] = [];
     const errors: HistoryValidationError[] = [];
-
-    for (const row of rows) {
-      const rowErrors = this.validateRow(row);
-      if (rowErrors.length > 0) {
-        errors.push(...rowErrors);
-        continue;
-      }
-
-      const command = this.mapToCommand(row);
-      if (command) {
-        commands.push(command);
-      }
+    const leases: HistoryLeaseCommand[] = [];
+    for (const row of result.leases) {
+      const command = this.validateLeaseRow(row, errors);
+      if (command) leases.push(command);
+    }
+    const readings: HistoryReadingCommand[] = [];
+    for (const row of result.readings) {
+      const command = this.validateReadingRow(row, errors);
+      if (command) readings.push(command);
     }
 
-    return { commands, errors };
+    this.assertTenantNameConsistent(leases, errors);
+    const clippedOut = this.clipOverlappingLeases(leases, errors);
+    this.assertReadingsLinked(readings, leases, errors);
+    this.assertReadingsNonDecreasing(readings, errors);
+    this.assertReadingDatesNearLease(readings, leases, errors);
+
+    return {
+      data: {
+        leases: leases.filter((l) => !clippedOut.has(l.rowNumber)),
+        readings,
+      },
+      errors,
+    };
   }
 
-  private validateRow(row: HistoryRow): HistoryValidationError[] {
-    const errors: HistoryValidationError[] = [];
-    const addError = (column: string, message: string) => {
-      errors.push({ row: row.rowNumber, column, message });
-    };
+  /** 校验单行租约并映射为命令；失败返回 null 并记录错误 */
+  private validateLeaseRow(
+    row: HistoryLeaseRow,
+    errors: HistoryValidationError[],
+  ): HistoryLeaseCommand | null {
+    const before = errors.length;
+    const addError = (column: string, message: string) =>
+      errors.push({ row: leaseRowLabel(row.rowNumber), column, message });
 
     if (!row.apartmentName) addError('公寓名称', '公寓名称不能为空');
     if (!row.roomNo) addError('房间号', '房间号不能为空');
@@ -66,200 +99,290 @@ export class HistoryRowValidator {
     } else if (!/^1\d{10}$/.test(row.tenantPhone)) {
       addError('租客手机号', '手机号格式不正确');
     }
-
-    if (!row.billingMonth) {
-      addError('账单年月', '账单年月不能为空');
-    } else if (!/^\d{4}-\d{2}$/.test(row.billingMonth)) {
-      addError('账单年月', '账单年月格式应为 YYYY-MM');
-    } else if (!dayjs(row.billingMonth, 'YYYY-MM', true).isValid()) {
-      addError('账单年月', '账单年月不是有效日期');
+    if (!row.startDate) {
+      addError('租约开始日期', '租约开始日期不能为空');
+    } else if (!this.isValidDate(row.startDate)) {
+      addError('租约开始日期', '日期格式应为 YYYY-MM-DD');
     }
-
+    if (row.endDate && !this.isValidDate(row.endDate)) {
+      addError('租约结束日期', '日期格式应为 YYYY-MM-DD');
+    }
     if (row.rentAmount === undefined || row.rentAmount === null) {
       addError('租金', '租金不能为空');
     } else if (row.rentAmount < 0) {
       addError('租金', '租金不能小于 0');
     }
+    this.assertNonNegative(addError, [
+      ['管理费', row.managementFee],
+      ['网费', row.networkFee],
+      ['卫生费', row.sanitationFee],
+      ['押金', row.depositAmount],
+      ['钥匙押金', row.keyDepositAmount],
+    ]);
+    this.assertPositive(addError, [
+      ['水费单价', row.waterUnitPrice],
+      ['电费单价', row.powerUnitPrice],
+    ]);
+    if (errors.length > before) return null;
 
-    if (row.leaseStartDate && !this.isValidDate(row.leaseStartDate)) {
-      addError('租约开始日期', '日期格式应为 YYYY-MM-DD');
-    }
-    if (row.leaseEndDate && !this.isValidDate(row.leaseEndDate)) {
-      addError('租约结束日期', '日期格式应为 YYYY-MM-DD');
-    }
-
-    this.validateUtilityLine(
-      errors,
-      addError,
-      row,
-      '水费',
-      row.waterPreviousReading,
-      row.waterCurrentReading,
-      row.waterUnitPrice,
-      row.waterAmount,
-    );
-    this.validateUtilityLine(
-      errors,
-      addError,
-      row,
-      '电费',
-      row.powerPreviousReading,
-      row.powerCurrentReading,
-      row.powerUnitPrice,
-      row.powerAmount,
-    );
-
-    // 其他费用校验
-    row.otherFees.forEach((fee, index) => {
-      const prefix = `其他费用${index + 1}`;
-      if (fee.name && !fee.amount && fee.amount !== 0) {
-        addError(`${prefix}_金额`, '填写了费用名称时必须填写金额');
-      }
-      if (fee.amount !== undefined && fee.amount < 0) {
-        addError(`${prefix}_金额`, '费用金额不能小于 0');
-      }
-    });
-
-    if (row.paidAmount !== undefined && row.paidAmount < 0) {
-      addError('实收金额', '实收金额不能小于 0');
-    }
-    if (row.paidAt && !this.isValidDate(row.paidAt)) {
-      addError('收款日期', '日期格式应为 YYYY-MM-DD');
-    }
-    if (row.paymentMethod && !this.paymentMethodMap[row.paymentMethod]) {
-      addError('收款方式', '收款方式应为：现金、微信、支付宝、转账、其他');
-    }
-
-    return errors;
-  }
-
-  private validateUtilityLine(
-    errors: HistoryValidationError[],
-    addError: (column: string, message: string) => void,
-    row: HistoryRow,
-    label: string,
-    previous?: number,
-    current?: number,
-    unitPrice?: number,
-    amount?: number,
-  ): void {
-    const hasReading = previous !== undefined || current !== undefined;
-    if (hasReading && current === undefined) {
-      addError(`${label}_本期读数`, '填写了上期读数时必须填写本期读数');
-    }
-    if (current !== undefined && previous !== undefined && current < previous) {
-      addError(`${label}_本期读数`, '本期读数不能小于上期读数');
-    }
-    if (unitPrice !== undefined && unitPrice < 0) {
-      addError(`${label}_单价`, '单价不能小于 0');
-    }
-    if (amount !== undefined && amount < 0) {
-      addError(`${label}_金额`, '金额不能小于 0');
-    }
-
-    // 如果提供了读数和单价，校验金额一致性
-    if (
-      current !== undefined &&
-      previous !== undefined &&
-      unitPrice !== undefined &&
-      amount !== undefined
-    ) {
-      const calculated = Math.max(0, current - previous) * unitPrice;
-      if (Math.abs(calculated - amount) > 0.01) {
-        addError(
-          `${label}_金额`,
-          `金额与读数*单价不一致，计算值应为 ${calculated.toFixed(2)}`,
-        );
-      }
-    }
-  }
-
-  private mapToCommand(row: HistoryRow): HistoryImportCommand | null {
-    if (
-      !row.apartmentName ||
-      !row.roomNo ||
-      !row.tenantName ||
-      !row.tenantPhone ||
-      !row.billingMonth
-    ) {
+    const startDate = dayjs.utc(row.startDate).startOf('day');
+    const endDate = row.endDate
+      ? dayjs.utc(row.endDate).startOf('day')
+      : startDate.add(DEFAULT_LEASE_MONTHS, 'month');
+    if (!endDate.isAfter(startDate, 'day')) {
+      addError('租约结束日期', '租约结束日期必须晚于开始日期');
       return null;
     }
-    if (row.rentAmount === undefined || row.rentAmount === null) {
-      return null;
-    }
-
-    const billingDate = dayjs
-      .utc(`${row.billingMonth}-01`)
-      .startOf('day')
-      .toDate();
-    const leaseStartDate = row.leaseStartDate
-      ? dayjs.utc(row.leaseStartDate).startOf('day').toDate()
-      : dayjs.utc(billingDate).startOf('day').toDate();
-    const leaseEndDate = row.leaseEndDate
-      ? dayjs.utc(row.leaseEndDate).startOf('day').toDate()
-      : dayjs
-          .utc(leaseStartDate)
-          .add(1, 'year')
-          .subtract(1, 'day')
-          .startOf('day')
-          .toDate();
 
     return {
       rowNumber: row.rowNumber,
-      apartmentName: row.apartmentName,
-      roomNo: row.roomNo,
-      tenantName: row.tenantName,
-      tenantPhone: row.tenantPhone,
-      billingMonth: row.billingMonth,
-      billingDate,
-      leaseStartDate,
-      leaseEndDate,
-      rentAmount: row.rentAmount,
-      water: this.buildUtilityLine(
-        row.waterPreviousReading,
-        row.waterCurrentReading,
-        row.waterUnitPrice,
-        row.waterAmount,
-      ),
-      power: this.buildUtilityLine(
-        row.powerPreviousReading,
-        row.powerCurrentReading,
-        row.powerUnitPrice,
-        row.powerAmount,
-      ),
-      otherFees: row.otherFees
-        .filter((fee) => fee.name && fee.amount !== undefined)
-        .map((fee) => ({ name: fee.name!, amount: fee.amount! })),
-      paidAmount: row.paidAmount ?? 0,
-      paidAt: row.paidAt
-        ? dayjs.utc(row.paidAt).startOf('day').toDate()
-        : billingDate,
-      paymentMethod: row.paymentMethod,
+      apartmentName: row.apartmentName!,
+      roomNo: row.roomNo!,
+      tenantName: row.tenantName!,
+      tenantPhone: row.tenantPhone!,
+      startDate: startDate.toDate(),
+      endDate: endDate.toDate(),
+      rentAmount: row.rentAmount!,
+      managementFee: row.managementFee ?? 0,
+      networkFee: row.networkFee ?? 0,
+      sanitationFee: row.sanitationFee ?? 0,
+      depositAmount: row.depositAmount ?? 0,
+      keyDepositAmount: row.keyDepositAmount ?? 0,
+      waterUnitPrice: row.waterUnitPrice ?? 1,
+      powerUnitPrice: row.powerUnitPrice ?? 1,
       note: row.note,
     };
   }
 
-  private buildUtilityLine(
-    previous?: number,
-    current?: number,
-    unitPrice?: number,
-    amount?: number,
-  ): UtilityImportLine {
+  /** 校验单行抄表并映射为命令；失败返回 null 并记录错误 */
+  private validateReadingRow(
+    row: HistoryReadingRow,
+    errors: HistoryValidationError[],
+  ): HistoryReadingCommand | null {
+    const before = errors.length;
+    const addError = (column: string, message: string) =>
+      errors.push({ row: readingRowLabel(row.rowNumber), column, message });
+
+    if (!row.apartmentName) addError('公寓名称', '公寓名称不能为空');
+    if (!row.roomNo) addError('房间号', '房间号不能为空');
+    if (!row.readingDate) {
+      addError('抄表日期', '抄表日期不能为空');
+    } else if (!this.isValidDate(row.readingDate)) {
+      addError('抄表日期', '日期格式应为 YYYY-MM-DD');
+    }
+    this.assertNonNegative(addError, [
+      ['水表读数', row.waterValue],
+      ['电表读数', row.powerValue],
+    ]);
+    if (row.waterValue === undefined && row.powerValue === undefined) {
+      addError('水表读数', '水表读数与电表读数至少填写一项');
+    }
+    if (errors.length > before) return null;
+
     return {
-      previousReading: previous,
-      currentReading: current,
-      unitPrice,
-      amount,
+      rowNumber: row.rowNumber,
+      apartmentName: row.apartmentName!,
+      roomNo: row.roomNo!,
+      readingDate: dayjs.utc(row.readingDate).startOf('day').toDate(),
+      waterValue: row.waterValue,
+      powerValue: row.powerValue,
+      note: row.note,
     };
   }
 
-  private isValidDate(value: string): boolean {
-    return dayjs(value, 'YYYY-MM-DD', true).isValid();
+  /** 同一手机号的租客姓名必须一致 */
+  private assertTenantNameConsistent(
+    leases: HistoryLeaseCommand[],
+    errors: HistoryValidationError[],
+  ): void {
+    const nameByPhone = new Map<string, string>();
+    for (const lease of leases) {
+      const existing = nameByPhone.get(lease.tenantPhone);
+      if (existing === undefined) {
+        nameByPhone.set(lease.tenantPhone, lease.tenantName);
+      } else if (existing !== lease.tenantName) {
+        errors.push({
+          row: leaseRowLabel(lease.rowNumber),
+          column: '租客姓名',
+          message: `手机号 ${lease.tenantPhone} 已对应租客「${existing}」，与「${lease.tenantName}」不一致`,
+        });
+      }
+    }
   }
 
-  /** 将字符串收款方式映射为枚举 */
-  mapPaymentMethod(method?: string): PaymentMethod | undefined {
-    if (!method) return undefined;
-    return this.paymentMethodMap[method];
+  /**
+   * 同房间租约按开始日期排序，前段结束日期裁剪到后段开始前一天（重叠视为提前退租）；
+   * 裁剪后结束日期早于开始日期则报错并剔除，返回被剔除的行号集合。
+   */
+  private clipOverlappingLeases(
+    leases: HistoryLeaseCommand[],
+    errors: HistoryValidationError[],
+  ): Set<number> {
+    const clippedOut = new Set<number>();
+    const byRoom = new Map<string, HistoryLeaseCommand[]>();
+    for (const lease of leases) {
+      const key = roomKeyOf(lease.apartmentName, lease.roomNo);
+      byRoom.set(key, [...(byRoom.get(key) ?? []), lease]);
+    }
+    for (const group of byRoom.values()) {
+      const sorted = [...group].sort(
+        (a, b) => a.startDate.getTime() - b.startDate.getTime(),
+      );
+      for (let i = 0; i < sorted.length - 1; i++) {
+        const current = sorted[i];
+        const clipped = dayjs.utc(sorted[i + 1].startDate).subtract(1, 'day');
+        if (clipped.isBefore(dayjs.utc(current.endDate), 'day')) {
+          current.endDate = clipped.startOf('day').toDate();
+        }
+        if (
+          dayjs
+            .utc(current.endDate)
+            .isBefore(dayjs.utc(current.startDate), 'day')
+        ) {
+          clippedOut.add(current.rowNumber);
+          errors.push({
+            row: leaseRowLabel(current.rowNumber),
+            column: '租约结束日期',
+            message: '与后一段租约重叠，裁剪后结束日期早于开始日期',
+          });
+        }
+      }
+    }
+    return clippedOut;
+  }
+
+  /** 抄表行的 公寓名称+房间号 必须出现在租约台账中 */
+  private assertReadingsLinked(
+    readings: HistoryReadingCommand[],
+    leases: HistoryLeaseCommand[],
+    errors: HistoryValidationError[],
+  ): void {
+    const roomKeys = new Set(
+      leases.map((l) => roomKeyOf(l.apartmentName, l.roomNo)),
+    );
+    for (const reading of readings) {
+      if (!roomKeys.has(roomKeyOf(reading.apartmentName, reading.roomNo))) {
+        errors.push({
+          row: readingRowLabel(reading.rowNumber),
+          column: '房间号',
+          message: `房间「${reading.apartmentName}/${reading.roomNo}」未在租约台账中出现`,
+        });
+      }
+    }
+  }
+
+  /** 同房间同类型读数按日期必须非递减 */
+  private assertReadingsNonDecreasing(
+    readings: HistoryReadingCommand[],
+    errors: HistoryValidationError[],
+  ): void {
+    const groups = new Map<string, HistoryReadingCommand[]>();
+    for (const reading of readings) {
+      const key = roomKeyOf(reading.apartmentName, reading.roomNo);
+      groups.set(key, [...(groups.get(key) ?? []), reading]);
+    }
+    for (const [key, group] of groups) {
+      const sorted = [...group].sort(
+        (a, b) => a.readingDate.getTime() - b.readingDate.getTime(),
+      );
+      this.assertSeriesNonDecreasing(key, sorted, 'water', errors);
+      this.assertSeriesNonDecreasing(key, sorted, 'power', errors);
+    }
+  }
+
+  /** 校验单条读数序列（水/电）非递减 */
+  private assertSeriesNonDecreasing(
+    roomKey: string,
+    sorted: HistoryReadingCommand[],
+    type: 'water' | 'power',
+    errors: HistoryValidationError[],
+  ): void {
+    const column = type === 'water' ? '水表读数' : '电表读数';
+    const valueOf = (r: HistoryReadingCommand) =>
+      type === 'water' ? r.waterValue : r.powerValue;
+    let previous: HistoryReadingCommand | null = null;
+    for (const reading of sorted) {
+      if (valueOf(reading) === undefined) continue;
+      if (
+        previous &&
+        valueOf(previous) !== undefined &&
+        valueOf(reading)! < valueOf(previous)!
+      ) {
+        errors.push({
+          row: readingRowLabel(reading.rowNumber),
+          column,
+          message: `房间「${roomKey}」${column}不能小于之前日期的读数`,
+        });
+      }
+      previous = reading;
+    }
+  }
+
+  /** 抄表日期须落在某段裁剪后租约期间内，或紧邻前后 31 天内（兼容入住前初始读数） */
+  private assertReadingDatesNearLease(
+    readings: HistoryReadingCommand[],
+    leases: HistoryLeaseCommand[],
+    errors: HistoryValidationError[],
+  ): void {
+    const leasesByRoom = new Map<string, HistoryLeaseCommand[]>();
+    for (const lease of leases) {
+      const key = roomKeyOf(lease.apartmentName, lease.roomNo);
+      leasesByRoom.set(key, [...(leasesByRoom.get(key) ?? []), lease]);
+    }
+    for (const reading of readings) {
+      const group =
+        leasesByRoom.get(roomKeyOf(reading.apartmentName, reading.roomNo)) ??
+        [];
+      if (group.length === 0) continue;
+      const readingDay = dayjs.utc(reading.readingDate);
+      const covered = group.some((lease) => {
+        const lower = dayjs
+          .utc(lease.startDate)
+          .subtract(READING_DATE_TOLERANCE_DAYS, 'day');
+        const upper = dayjs
+          .utc(lease.endDate)
+          .add(READING_DATE_TOLERANCE_DAYS, 'day');
+        return (
+          !readingDay.isBefore(lower, 'day') &&
+          !readingDay.isAfter(upper, 'day')
+        );
+      });
+      if (!covered) {
+        errors.push({
+          row: readingRowLabel(reading.rowNumber),
+          column: '抄表日期',
+          message: `抄表日期不在房间「${reading.apartmentName}/${reading.roomNo}」任何租约期间内（允许前后 ${READING_DATE_TOLERANCE_DAYS} 天）`,
+        });
+      }
+    }
+  }
+
+  /** 数值列非负校验 */
+  private assertNonNegative(
+    addError: (column: string, message: string) => void,
+    entries: Array<[string, number | undefined]>,
+  ): void {
+    for (const [column, value] of entries) {
+      if (value !== undefined && value < 0) {
+        addError(column, `${column}不能小于 0`);
+      }
+    }
+  }
+
+  /** 单价列必须大于 0 */
+  private assertPositive(
+    addError: (column: string, message: string) => void,
+    entries: Array<[string, number | undefined]>,
+  ): void {
+    for (const [column, value] of entries) {
+      if (value !== undefined && value <= 0) {
+        addError(column, `${column}必须大于 0`);
+      }
+    }
+  }
+
+  /** 严格 YYYY-MM-DD 日期校验（正则限格式 + dayjs 验合法性） */
+  private isValidDate(value: string): boolean {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid();
   }
 }
