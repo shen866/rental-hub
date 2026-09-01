@@ -306,7 +306,7 @@ describe('BillListPage 按账单视图', () => {
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
     await userEvent.type(
-      screen.getByPlaceholderText('房间号 / 租客姓名'),
+      screen.getByPlaceholderText('请输入房间号或租客姓名'),
       '202',
     );
     expect(screen.queryByText('101')).not.toBeInTheDocument();
