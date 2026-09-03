@@ -43,15 +43,6 @@ export class UsersService {
     });
   }
 
-  /** 设置用户的角色 */
-  async setRole(id: string, roleId: string): Promise<void> {
-    const user = await this.findById(id);
-    if (!user) throw new NotFoundException('用户不存在');
-    const role = await this.rolesService.findById(roleId);
-    if (!role) throw new NotFoundException('角色不存在');
-    await this.usersRepository.update(id, { roleId });
-  }
-
   /** 按手机号查找用户，不存在返回 null */
   async findByPhone(phone: string): Promise<User | null> {
     return this.usersRepository.findOne({

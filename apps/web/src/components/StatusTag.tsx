@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { enumLabel } from '../constants/enums';
 
 /** 语义色调：与设计方案 07 节状态色一一对应 */
 export type StatusTone = 'green' | 'red' | 'amber' | 'blue' | 'indigo' | 'gray';
@@ -17,7 +16,7 @@ const TONE_CLASS: Record<StatusTone, string> = {
  * 将 antd 预置 Tag color 映射为语义色调。
  * green→成功 / red→错误 / gold|orange|warning→预警 / blue|cyan|geekblue|processing→进行中 / purple→indigo / default→灰
  */
-export function toneFromAntdColor(color?: string): StatusTone {
+function toneFromAntdColor(color?: string): StatusTone {
   switch (color) {
     case 'green':
       return 'green';
@@ -82,6 +81,3 @@ export function EnumStatusTag({ map, value, dot }: EnumStatusTagProps) {
     </StatusTag>
   );
 }
-
-/** 便捷：仅取枚举 label（避免页面重复 import enumLabel） */
-export const enumLabelText = enumLabel;

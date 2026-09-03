@@ -20,7 +20,7 @@
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
-    "types": ["node", "jest", "mocha", "multer"]
+    "types": ["node", "jest", "multer"]
   },
   "include": ["src", "test", "scripts"],
   "exclude": ["node_modules", "dist"]

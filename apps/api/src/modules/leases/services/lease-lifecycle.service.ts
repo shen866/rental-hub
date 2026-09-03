@@ -3,21 +3,12 @@ import { InjectRepository } from '@nestjs/typeorm';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { LessThan, Repository } from 'typeorm';
-import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { Lease, LeaseStatus } from '../entities/lease.entity';
 
 dayjs.extend(utc);
 
 export const startOfLeaseDay = (date: Date | string) =>
   dayjs.utc(date).startOf('day');
-
-const CYCLE_MONTHS: Record<RentCycle, number> = {
-  [RentCycle.MONTHLY]: 1,
-  [RentCycle.QUARTERLY]: 3,
-  [RentCycle.YEARLY]: 12,
-};
-
-export const cycleMonths = (rentCycle: RentCycle): number =>
-  CYCLE_MONTHS[rentCycle];
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date };
 

@@ -38,6 +38,5 @@ packages/api-client/src/generated
 # CI / docs / misc
 .github
 assets
-scripts/dev.mjs
 README.md
 *.md
