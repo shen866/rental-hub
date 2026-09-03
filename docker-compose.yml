@@ -1,10 +1,11 @@
-# 生产环境部署（自建服务器 + Docker Compose）
+# 生产部署（Coolify 在服务器上从源码构建并运行；亦可 docker compose up 本地验证）
 #
-# 镜像来源二选一：
-#   1) CI/CD 部署：设置 IMAGE_TAG 从镜像仓库拉取已构建产物（推荐，服务器不参与构建）
-#   2) 本地构建：不设置 IMAGE_TAG，使用 docker compose build 就地构建
+# Coolify 适配要点：
+#   - 不使用 container_name / 宿主机端口映射（Coolify Traefik 经内部网络路由，域名在 UI 绑定）
+#   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
+#   - 环境变量在 Coolify UI 配置（JWT_SECRET / DB_PASSWORD 等），compose 仅声明引用
 #
-# 配套运维脚本见 deploy/：deploy.sh 发布、rollback.sh 回滚、backup.sh 备份。
+# 配套指南见 docs/Coolify部署指南.md（备份、回滚、健康检查配置）。
 
 x-logging: &default-logging
   driver: json-file
@@ -18,7 +19,6 @@ x-database-url: &database-url
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: rental-hub-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
@@ -26,9 +26,9 @@ services:
       POSTGRES_DB: ${DB_NAME:-rental_hub}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-    # 仅监听回环地址：数据库不应对公网暴露，运维通过 docker exec 访问
-    ports:
-      - '127.0.0.1:${DB_PORT:-5432}:5432'
+      # 数据库备份目录（宿主机路径）；Coolify 定时任务 pg_dump 写入此目录
+      - ${BACKUP_DIR:-/opt/rental-hub-backups}:/backups
+    # 不映射任何宿主机端口：数据库不应对外暴露，运维通过 docker exec 访问
     healthcheck:
       test:
         [
@@ -41,49 +41,22 @@ services:
       start_period: 20s
     logging: *default-logging
 
-  # 一次性迁移任务：由 deploy.sh 显式调用（docker compose run --rm migrate）
-  # 迁移失败即中止发布，避免新版本带着未迁移的 schema 启动；
-  # 应用容器默认关闭自动迁移（RUN_MIGRATIONS=false），确保迁移只发生在一处。
-  migrate:
-    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-api:${IMAGE_TAG:-latest}
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    container_name: rental-hub-migrate
-    restart: 'no'
-    command: ['migrate']
-    environment:
-      <<: *database-url
-      NODE_ENV: production
-      RUN_MIGRATIONS: 'false'
-    depends_on:
-      postgres:
-        condition: service_healthy
-    logging: *default-logging
-
   api:
-    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-api:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
-    container_name: rental-hub-api
     restart: unless-stopped
     environment:
       <<: *database-url
       NODE_ENV: production
       API_PORT: 3006
-      # 迁移已由 migrate 服务在发布流程中单独执行，此处关闭自动迁移
-      RUN_MIGRATIONS: 'false'
-      # 构建期注入，供 /api/health 回显，便于核对线上实际运行版本
-      APP_VERSION: ${APP_VERSION:-unknown}
-      GIT_SHA: ${GIT_SHA:-unknown}
+      # 单实例部署：启动时自动执行迁移（迁移失败进程即退出，容器不健康）
+      RUN_MIGRATIONS: 'true'
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
-    ports:
-      - '${API_PORT:-3006}:3006'
     depends_on:
       postgres:
         condition: service_healthy
@@ -101,14 +74,10 @@ services:
     logging: *default-logging
 
   web:
-    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-web:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
-    container_name: rental-hub-web
     restart: unless-stopped
-    ports:
-      - '${WEB_PORT:-80}:80'
     depends_on:
       api:
         condition: service_healthy

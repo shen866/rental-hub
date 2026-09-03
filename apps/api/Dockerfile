@@ -23,13 +23,6 @@ RUN pnpm --filter @rental-hub/api build
 # --- production runner ---
 FROM node:22-alpine AS runner
 
-# 构建期注入的版本信息，固化进镜像后由 /api/health 回显，
-# 用于核对线上实际运行的版本与提交（部署流水线传入）
-ARG APP_VERSION=unknown
-ARG GIT_SHA=unknown
-ENV APP_VERSION=$APP_VERSION
-ENV GIT_SHA=$GIT_SHA
-
 WORKDIR /app
 ENV NODE_ENV=production
 

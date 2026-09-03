@@ -4,11 +4,11 @@ set -e
 # 容器内工作目录为 /app/apps/api
 #
 # 用法：
-#   ./docker-entrypoint.sh            # 启动应用（是否先迁移由 RUN_MIGRATIONS 决定，默认 true）
-#   ./docker-entrypoint.sh migrate    # 仅执行迁移后退出，供部署流水线单独调用
+#   ./docker-entrypoint.sh            # 启动应用（启动前先执行迁移）
+#   ./docker-entrypoint.sh migrate    # 仅执行迁移后退出，供手工运维调用
 #
-# CI/CD 场景由 deploy.sh 先跑一次 migrate 服务，再启动应用容器，
-# 并把应用容器的 RUN_MIGRATIONS 设为 false，避免多个副本重复迁移。
+# 生产 compose 默认 RUN_MIGRATIONS=true：单实例部署，启动时自动迁移，
+# 迁移失败进程即退出，容器保持 unhealthy。
 
 RUN_MIGRATIONS="${RUN_MIGRATIONS:-true}"
 
