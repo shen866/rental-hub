@@ -5,6 +5,7 @@ import request from 'supertest';
 import {
   createTestApp,
   createUserAndOrg,
+  deliverApartment,
   randomPhone,
   TestAccount,
 } from './helpers';
@@ -44,6 +45,8 @@ describe('租约退租与续租结算（e2e）', () => {
       .send({ rooms: [{ roomNo, layout: '一室一厅' }] })
       .expect(201);
     const roomId = roomRes.body.data[0].id as string;
+    // 公寓须先完成拿房交付（DELIVERED）才可签约
+    await deliverApartment(app, account.headers, apartmentId);
 
     const tenantRes = await http()
       .post('/api/v1/staff/tenants')

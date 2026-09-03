@@ -6,6 +6,7 @@ import {
   createTestApp,
   createUser,
   createUserAndOrg,
+  deliverApartment,
   randomPhone,
   TestAccount,
 } from './helpers';
@@ -58,6 +59,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       })
       .expect(201);
     roomId = rooms.body.data.find((r: any) => r.roomNo === '201').id;
+    // 公寓须先完成拿房交付（DELIVERED）才可签约
+    await deliverApartment(app, account.headers, apt.body.data.id);
     const tenant = await req
       .post('/api/v1/staff/tenants')
       .set(account.headers)

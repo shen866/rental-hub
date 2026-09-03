@@ -1,12 +1,17 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { JwtService } from '@nestjs/jwt';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import request from 'supertest';
 import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
 import { Role } from '../src/modules/roles/entities/role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
+
+dayjs.extend(utc);
 
 /** 已应用全局配置（前缀/管道/过滤器/拦截器）的测试应用 */
 export async function createTestApp(): Promise<INestApplication> {
@@ -22,6 +27,45 @@ export async function createTestApp(): Promise<INestApplication> {
 /** 生成随机中国大陆手机号（13 开头 + 9 位随机数字） */
 export function randomPhone(): string {
   return `13${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+}
+
+/**
+ * 把公寓推进到可出租状态（DELIVERED）。
+ *
+ * 公寓默认处于 DRAFT（不可签约租户租约），需先签一份生效拿房合同
+ * （此处用「签约即交付」方式）才会进入 DELIVERED。
+ * 返回拿房合同 ID，供需要关联断言的用例使用。
+ */
+export async function deliverApartment(
+  app: INestApplication,
+  headers: Record<string, string>,
+  apartmentId: string,
+): Promise<string> {
+  const req = request(app.getHttpServer());
+  const landlord = await req
+    .post('/api/v1/staff/landlords')
+    .set(headers)
+    .send({ name: '交付测试房东', phone: randomPhone() })
+    .expect(201);
+  const startDate = dayjs.utc().format('YYYY-MM-DD');
+  const res = await req
+    .post('/api/v1/staff/master-leases')
+    .set(headers)
+    .send({
+      apartmentId,
+      landlordId: landlord.body.data.id,
+      startDate,
+      endDate: dayjs.utc(startDate).add(1, 'year').format('YYYY-MM-DD'),
+      rentCycle: 'MONTHLY',
+      rentAmount: 3000,
+      depositAmount: 0,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      isDelivered: true,
+      status: 'ACTIVE',
+    })
+    .expect(201);
+  return res.body.data.id as string;
 }
 
 function signToken(userId: string): Promise<string> {

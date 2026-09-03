@@ -3,6 +3,7 @@ import request from 'supertest';
 import {
   createTestApp,
   createUserAndOrg,
+  deliverApartment,
   randomPhone,
   TestAccount,
 } from './helpers';
@@ -119,7 +120,10 @@ describe('Apartments & Rooms (e2e)', () => {
   describe('删除与状态保护（需要生效租约）', () => {
     let leaseId: string;
 
-    it('前置：创建租客并对 101 签约 ACTIVE 租约', async () => {
+    it('前置：公寓交付后创建租客并对 101 签约 ACTIVE 租约', async () => {
+      // 公寓需处于 DELIVERED 才能签约租户租约
+      await deliverApartment(app, account.headers, apartmentId);
+
       const tenantRes = await http()
         .post('/api/v1/staff/tenants')
         .set(account.headers)
