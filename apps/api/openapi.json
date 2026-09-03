@@ -1,6 +1,46 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "HealthController_liveness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "存活探针：进程能响应即视为存活。\n\n不查库，避免数据库抖动导致容器被误重启。",
+        "tags": ["Health"]
+      }
+    },
+    "/api/health/ready": {
+      "get": {
+        "operationId": "HealthController_readiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "summary": "就绪探针：数据库连通时才视为可对外服务。\n\n容器 healthcheck（Coolify 健康检查）调用此端点确认新版本可用，\n数据库不可用返回 503，容器保持 unhealthy。",
+        "tags": ["Health"]
+      }
+    },
     "/api/v1/staff/users": {
       "get": {
         "operationId": "UsersController_listUsers",
@@ -26,9 +66,7 @@
           }
         ],
         "summary": "用户列表（含角色）",
-        "tags": [
-          "Users"
-        ]
+        "tags": ["Users"]
       }
     },
     "/api/v1/staff/users/members": {
@@ -69,9 +107,7 @@
           }
         ],
         "summary": "添加成员（创建账号并设置角色）",
-        "tags": [
-          "Users"
-        ]
+        "tags": ["Users"]
       }
     },
     "/api/v1/staff/users/members/{id}": {
@@ -118,9 +154,7 @@
           }
         ],
         "summary": "更新成员（用户名/角色）",
-        "tags": [
-          "Users"
-        ]
+        "tags": ["Users"]
       },
       "delete": {
         "operationId": "UsersController_removeMember",
@@ -155,9 +189,7 @@
           }
         ],
         "summary": "移除成员（删除账号）",
-        "tags": [
-          "Users"
-        ]
+        "tags": ["Users"]
       }
     },
     "/api/v1/staff/roles": {
@@ -185,9 +217,7 @@
           }
         ],
         "summary": "角色列表（系统预置 + 自定义）",
-        "tags": [
-          "Roles"
-        ]
+        "tags": ["Roles"]
       },
       "post": {
         "operationId": "RolesController_createRole",
@@ -220,9 +250,7 @@
           }
         ],
         "summary": "创建自定义角色",
-        "tags": [
-          "Roles"
-        ]
+        "tags": ["Roles"]
       }
     },
     "/api/v1/staff/roles/{id}": {
@@ -272,9 +300,7 @@
           }
         ],
         "summary": "更新角色",
-        "tags": [
-          "Roles"
-        ]
+        "tags": ["Roles"]
       },
       "delete": {
         "operationId": "RolesController_deleteRole",
@@ -312,9 +338,7 @@
           }
         ],
         "summary": "删除角色",
-        "tags": [
-          "Roles"
-        ]
+        "tags": ["Roles"]
       }
     },
     "/api/v1/staff/auth/login": {
@@ -347,9 +371,7 @@
           }
         },
         "summary": "登录并获取 JWT",
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/api/v1/staff/auth/profile": {
@@ -377,9 +399,7 @@
           }
         ],
         "summary": "获取当前用户信息",
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/api/v1/staff/auth/password": {
@@ -417,9 +437,7 @@
           }
         ],
         "summary": "修改密码",
-        "tags": [
-          "Auth"
-        ]
+        "tags": ["Auth"]
       }
     },
     "/api/v1/setup/status": {
@@ -439,9 +457,7 @@
           }
         },
         "summary": "查询系统初始化状态",
-        "tags": [
-          "Setup"
-        ]
+        "tags": ["Setup"]
       }
     },
     "/api/v1/setup": {
@@ -474,9 +490,7 @@
           }
         },
         "summary": "首次初始化：创建组织与管理员账号",
-        "tags": [
-          "Setup"
-        ]
+        "tags": ["Setup"]
       }
     },
     "/api/v1/staff/apartments": {
@@ -499,9 +513,7 @@
           }
         },
         "summary": "公寓列表",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       },
       "post": {
         "operationId": "ApartmentsController_create",
@@ -532,9 +544,7 @@
           }
         },
         "summary": "创建公寓",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/apartments/{id}": {
@@ -566,9 +576,7 @@
           }
         },
         "summary": "公寓详情",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       },
       "patch": {
         "operationId": "ApartmentsController_update",
@@ -611,9 +619,7 @@
           }
         },
         "summary": "更新公寓",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       },
       "delete": {
         "operationId": "ApartmentsController_remove",
@@ -646,9 +652,7 @@
           }
         },
         "summary": "删除公寓",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/apartments/{id}/rooms/batch": {
@@ -693,9 +697,7 @@
           }
         },
         "summary": "批量创建房间（重复房间号自动跳过）",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/apartments/{id}/deliver": {
@@ -727,9 +729,7 @@
           }
         },
         "summary": "确认公寓实际交付",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/apartments/{id}/operation-status": {
@@ -771,9 +771,7 @@
           }
         },
         "summary": "更新公寓物业经营状态",
-        "tags": [
-          "Apartments"
-        ]
+        "tags": ["Apartments"]
       }
     },
     "/api/v1/staff/rooms": {
@@ -796,9 +794,7 @@
           }
         },
         "summary": "房间列表",
-        "tags": [
-          "Rooms"
-        ]
+        "tags": ["Rooms"]
       }
     },
     "/api/v1/staff/rooms/{id}": {
@@ -830,9 +826,7 @@
           }
         },
         "summary": "房间详情",
-        "tags": [
-          "Rooms"
-        ]
+        "tags": ["Rooms"]
       },
       "patch": {
         "operationId": "RoomsController_update",
@@ -878,9 +872,7 @@
           }
         },
         "summary": "更新房间",
-        "tags": [
-          "Rooms"
-        ]
+        "tags": ["Rooms"]
       },
       "delete": {
         "operationId": "RoomsController_remove",
@@ -913,9 +905,7 @@
           }
         },
         "summary": "删除房间",
-        "tags": [
-          "Rooms"
-        ]
+        "tags": ["Rooms"]
       }
     },
     "/api/v1/staff/apartments/{apartmentId}/meters": {
@@ -947,9 +937,7 @@
           }
         },
         "summary": "公寓表计列表（总表 + 各房间分表）",
-        "tags": [
-          "Meters"
-        ]
+        "tags": ["Meters"]
       },
       "post": {
         "operationId": "MetersController_create",
@@ -992,9 +980,7 @@
           }
         },
         "summary": "创建表计",
-        "tags": [
-          "Meters"
-        ]
+        "tags": ["Meters"]
       }
     },
     "/api/v1/staff/apartments/{apartmentId}/meters/{meterId}": {
@@ -1034,9 +1020,7 @@
           }
         },
         "summary": "删除表计",
-        "tags": [
-          "Meters"
-        ]
+        "tags": ["Meters"]
       }
     },
     "/api/v1/staff/tenants": {
@@ -1084,9 +1068,7 @@
           }
         },
         "summary": "租客列表（keyword 按姓名/手机号模糊搜索）",
-        "tags": [
-          "Tenants"
-        ]
+        "tags": ["Tenants"]
       },
       "post": {
         "operationId": "TenantsController_create",
@@ -1117,9 +1099,7 @@
           }
         },
         "summary": "创建租客",
-        "tags": [
-          "Tenants"
-        ]
+        "tags": ["Tenants"]
       }
     },
     "/api/v1/staff/tenants/{id}": {
@@ -1151,9 +1131,7 @@
           }
         },
         "summary": "租客详情",
-        "tags": [
-          "Tenants"
-        ]
+        "tags": ["Tenants"]
       },
       "patch": {
         "operationId": "TenantsController_update",
@@ -1196,9 +1174,7 @@
           }
         },
         "summary": "更新租客",
-        "tags": [
-          "Tenants"
-        ]
+        "tags": ["Tenants"]
       },
       "delete": {
         "operationId": "TenantsController_remove",
@@ -1228,9 +1204,7 @@
           }
         },
         "summary": "删除租客",
-        "tags": [
-          "Tenants"
-        ]
+        "tags": ["Tenants"]
       }
     },
     "/api/v1/staff/bills": {
@@ -1243,13 +1217,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "UNPAID",
-                "PENDING",
-                "PAID",
-                "VOID",
-                "WRITTEN_OFF"
-              ]
+              "enum": ["UNPAID", "PENDING", "PAID", "VOID", "WRITTEN_OFF"]
             }
           },
           {
@@ -1294,9 +1262,7 @@
           }
         },
         "summary": "账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/overdue-summary": {
@@ -1316,9 +1282,7 @@
           }
         },
         "summary": "逾期汇总（逾期单数 + 金额合计，支持按租客/公寓分组）",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/generate": {
@@ -1348,9 +1312,7 @@
           }
         },
         "summary": "按租约生成到期账单",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}": {
@@ -1382,9 +1344,7 @@
           }
         },
         "summary": "账单详情（附派生 isOverdue）",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       },
       "delete": {
         "operationId": "BillsController_remove",
@@ -1417,9 +1377,7 @@
           }
         },
         "summary": "删除账单",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}/void": {
@@ -1454,9 +1412,7 @@
           }
         },
         "summary": "作废账单",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}/write-off": {
@@ -1501,9 +1457,7 @@
           }
         },
         "summary": "核销账单（确认收不回的尾账转 WRITTEN_OFF）",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}/utility-reading": {
@@ -1548,9 +1502,7 @@
           }
         },
         "summary": "录入水电读数并计入账单",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}/retry-billing": {
@@ -1585,9 +1537,7 @@
           }
         },
         "summary": "水电账单重新出账",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/bills/{id}/payments": {
@@ -1632,9 +1582,7 @@
           }
         },
         "summary": "账单收款",
-        "tags": [
-          "Bills"
-        ]
+        "tags": ["Bills"]
       }
     },
     "/api/v1/staff/meter-readings": {
@@ -1665,10 +1613,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "WATER",
-                "POWER"
-              ]
+              "enum": ["WATER", "POWER"]
             }
           },
           {
@@ -1720,9 +1665,7 @@
           }
         },
         "summary": "抄表记录列表",
-        "tags": [
-          "MeterReadings"
-        ]
+        "tags": ["MeterReadings"]
       },
       "post": {
         "operationId": "MeterReadingsController_record",
@@ -1756,9 +1699,7 @@
           }
         },
         "summary": "录入抄表读数",
-        "tags": [
-          "MeterReadings"
-        ]
+        "tags": ["MeterReadings"]
       }
     },
     "/api/v1/staff/meter-readings/rooms": {
@@ -1781,9 +1722,7 @@
           }
         },
         "summary": "可抄表房间列表",
-        "tags": [
-          "MeterReadings"
-        ]
+        "tags": ["MeterReadings"]
       }
     },
     "/api/v1/staff/leases/{id}/payments": {
@@ -1831,9 +1770,7 @@
           }
         },
         "summary": "租约收款（按账期从旧到新自动分摊销账）",
-        "tags": [
-          "LeasePayments"
-        ]
+        "tags": ["LeasePayments"]
       }
     },
     "/api/v1/staff/payments": {
@@ -1889,9 +1826,7 @@
           }
         },
         "summary": "收款记录列表（可按收款方式筛选）",
-        "tags": [
-          "Payments"
-        ]
+        "tags": ["Payments"]
       }
     },
     "/api/v1/staff/leases": {
@@ -1904,13 +1839,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DRAFT",
-                "ACTIVE",
-                "TERMINATED",
-                "EXPIRED",
-                "RENEWED"
-              ]
+              "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
             }
           },
           {
@@ -1955,9 +1884,7 @@
           }
         },
         "summary": "租约列表（可按状态/关键字筛选）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       },
       "post": {
         "operationId": "LeasesController_create",
@@ -1991,9 +1918,7 @@
           }
         },
         "summary": "创建租约（仅空置房间可以签约）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}": {
@@ -2025,9 +1950,7 @@
           }
         },
         "summary": "租约详情",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       },
       "patch": {
         "operationId": "LeasesController_update",
@@ -2070,9 +1993,7 @@
           }
         },
         "summary": "变更租约",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/activate": {
@@ -2107,9 +2028,7 @@
           }
         },
         "summary": "激活租约（草稿 → 生效，占用房间）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/renew": {
@@ -2154,9 +2073,7 @@
           }
         },
         "summary": "续租（lease.renew，RENEWED 接替 + 押金结转）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/terminate": {
@@ -2201,9 +2118,7 @@
           }
         },
         "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/leases/{id}/deposit/settle": {
@@ -2248,9 +2163,7 @@
           }
         },
         "summary": "押金清算（deposit.settle：抵扣未结 → 退款/尾账）",
-        "tags": [
-          "Leases"
-        ]
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/deposits": {
@@ -2263,13 +2176,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "UNPAID",
-                "PARTIAL",
-                "PAID",
-                "REFUNDED",
-                "DEDUCTED"
-              ]
+              "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
             }
           }
         ],
@@ -2289,9 +2196,7 @@
           }
         },
         "summary": "收租客押金台账（含流水，可按状态筛选）",
-        "tags": [
-          "Deposits"
-        ]
+        "tags": ["Deposits"]
       }
     },
     "/api/v1/staff/checkouts": {
@@ -2304,12 +2209,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "PENDING",
-                "INSPECTED",
-                "SETTLED",
-                "VOID"
-              ]
+              "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
             }
           },
           {
@@ -2350,9 +2250,7 @@
           }
         ],
         "summary": "验收单列表（可按状态筛选，双侧共用）",
-        "tags": [
-          "Checkouts"
-        ]
+        "tags": ["Checkouts"]
       }
     },
     "/api/v1/staff/checkouts/{id}": {
@@ -2389,9 +2287,7 @@
           }
         ],
         "summary": "验收单详情（含结算单快照）",
-        "tags": [
-          "Checkouts"
-        ]
+        "tags": ["Checkouts"]
       }
     },
     "/api/v1/staff/checkouts/{id}/void": {
@@ -2434,9 +2330,7 @@
           }
         ],
         "summary": "作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）",
-        "tags": [
-          "Checkouts"
-        ]
+        "tags": ["Checkouts"]
       }
     },
     "/api/v1/staff/landlords": {
@@ -2484,9 +2378,7 @@
           }
         },
         "summary": "房东列表（keyword 按姓名/手机号模糊搜索）",
-        "tags": [
-          "Landlords"
-        ]
+        "tags": ["Landlords"]
       },
       "post": {
         "operationId": "LandlordsController_create",
@@ -2517,9 +2409,7 @@
           }
         },
         "summary": "创建房东",
-        "tags": [
-          "Landlords"
-        ]
+        "tags": ["Landlords"]
       }
     },
     "/api/v1/staff/landlords/{id}": {
@@ -2551,9 +2441,7 @@
           }
         },
         "summary": "房东详情",
-        "tags": [
-          "Landlords"
-        ]
+        "tags": ["Landlords"]
       },
       "patch": {
         "operationId": "LandlordsController_update",
@@ -2596,9 +2484,7 @@
           }
         },
         "summary": "更新房东",
-        "tags": [
-          "Landlords"
-        ]
+        "tags": ["Landlords"]
       },
       "delete": {
         "operationId": "LandlordsController_remove",
@@ -2628,9 +2514,7 @@
           }
         },
         "summary": "删除房东",
-        "tags": [
-          "Landlords"
-        ]
+        "tags": ["Landlords"]
       }
     },
     "/api/v1/staff/master-leases": {
@@ -2643,13 +2527,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DRAFT",
-                "ACTIVE",
-                "EXPIRED",
-                "RENEWED",
-                "TERMINATED"
-              ]
+              "enum": ["DRAFT", "ACTIVE", "EXPIRED", "RENEWED", "TERMINATED"]
             }
           },
           {
@@ -2703,9 +2581,7 @@
           }
         },
         "summary": "拿房合同列表",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       },
       "post": {
         "operationId": "MasterLeasesController_sign",
@@ -2739,9 +2615,7 @@
           }
         },
         "summary": "签约拿房合同（masterLease.sign）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}": {
@@ -2773,9 +2647,7 @@
           }
         },
         "summary": "拿房合同详情",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/activate": {
@@ -2810,9 +2682,7 @@
           }
         },
         "summary": "激活拿房合同（masterLease.activate）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/renew": {
@@ -2857,9 +2727,7 @@
           }
         },
         "summary": "续租（masterLease.renew，RENEWED 接替 + 押金结转）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/terminate": {
@@ -2907,9 +2775,7 @@
           }
         },
         "summary": "退房（masterLease.terminate，§5.4 全流程）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/force-terminate": {
@@ -2954,9 +2820,7 @@
           }
         },
         "summary": "强制清退（masterLease.forceTerminate）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/deposit": {
@@ -2988,9 +2852,7 @@
           }
         },
         "summary": "付房东押金详情（含流水）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/deposit/pay": {
@@ -3035,9 +2897,7 @@
           }
         },
         "summary": "支付付房东押金（只落 PAY 流水，不经应付）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases/{id}/deposit/settle": {
@@ -3082,9 +2942,7 @@
           }
         },
         "summary": "房东押金清算（landlordDeposit.settle：被扣 + 回收）",
-        "tags": [
-          "MasterLeases"
-        ]
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/landlord-deposits": {
@@ -3097,13 +2955,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "UNPAID",
-                "PARTIAL",
-                "PAID",
-                "REFUNDED",
-                "DEDUCTED"
-              ]
+              "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
             }
           }
         ],
@@ -3123,9 +2975,7 @@
           }
         },
         "summary": "付房东押金台账（含流水，可按状态筛选）",
-        "tags": [
-          "LandlordDeposits"
-        ]
+        "tags": ["LandlordDeposits"]
       }
     },
     "/api/v1/staff/expenses": {
@@ -3138,12 +2988,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "UNPAID",
-                "PENDING",
-                "PAID",
-                "VOID"
-              ]
+              "enum": ["UNPAID", "PENDING", "PAID", "VOID"]
             }
           },
           {
@@ -3188,9 +3033,7 @@
           }
         },
         "summary": "应付列表（可按状态/拿房合同筛选）",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses/generate": {
@@ -3220,9 +3063,7 @@
           }
         },
         "summary": "生成到期应付（幂等；作用域为生效拿房合同）",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses/{id}": {
@@ -3254,9 +3095,7 @@
           }
         },
         "summary": "应付详情",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       },
       "delete": {
         "operationId": "ExpensesController_remove",
@@ -3289,9 +3128,7 @@
           }
         },
         "summary": "删除应付",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses/{id}/utility-bill": {
@@ -3336,9 +3173,7 @@
           }
         },
         "summary": "录入房东水电账单（房东直缴合同，PENDING→UNPAID）",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses/{id}/pay": {
@@ -3383,9 +3218,7 @@
           }
         },
         "summary": "应付付款",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/expenses/{id}/void": {
@@ -3420,9 +3253,7 @@
           }
         },
         "summary": "作废应付",
-        "tags": [
-          "Expenses"
-        ]
+        "tags": ["Expenses"]
       }
     },
     "/api/v1/staff/master-leases/{id}/meter-readings": {
@@ -3464,9 +3295,7 @@
           }
         },
         "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
-        "tags": [
-          "MasterMeterReadings"
-        ]
+        "tags": ["MasterMeterReadings"]
       }
     },
     "/api/v1/staff/disbursements": {
@@ -3506,9 +3335,7 @@
           }
         },
         "summary": "付款记录列表（可按付款方式筛选）",
-        "tags": [
-          "Disbursements"
-        ]
+        "tags": ["Disbursements"]
       }
     },
     "/api/v1/staff/ledger/overview": {
@@ -3537,9 +3364,7 @@
           }
         },
         "summary": "经营概览（账期 YYYY-MM）",
-        "tags": [
-          "Ledger"
-        ]
+        "tags": ["Ledger"]
       }
     },
     "/api/v1/staff/ledger/apartments/{id}": {
@@ -3576,9 +3401,7 @@
           }
         },
         "summary": "单公寓账期对账（毛利/水电差价/空置成本）",
-        "tags": [
-          "Ledger"
-        ]
+        "tags": ["Ledger"]
       }
     },
     "/api/v1/staff/imports/history/template": {
@@ -3591,9 +3414,7 @@
           }
         },
         "summary": "下载历史数据导入模板",
-        "tags": [
-          "history-imports"
-        ]
+        "tags": ["history-imports"]
       }
     },
     "/api/v1/staff/imports/history/preview": {
@@ -3630,9 +3451,7 @@
           }
         },
         "summary": "上传并预览校验历史数据",
-        "tags": [
-          "history-imports"
-        ]
+        "tags": ["history-imports"]
       }
     },
     "/api/v1/staff/imports/history/confirm": {
@@ -3662,9 +3481,7 @@
           }
         },
         "summary": "确认导入历史数据",
-        "tags": [
-          "history-imports"
-        ]
+        "tags": ["history-imports"]
       }
     },
     "/api/v1/staff/imports/history/errors/{batchId}": {
@@ -3686,9 +3503,7 @@
           }
         },
         "summary": "下载导入失败明细",
-        "tags": [
-          "history-imports"
-        ]
+        "tags": ["history-imports"]
       }
     }
   },
@@ -3725,12 +3540,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "phone",
-          "username",
-          "password",
-          "roleId"
-        ]
+        "required": ["phone", "username", "password", "roleId"]
       },
       "Role": {
         "type": "object",
@@ -3857,9 +3667,7 @@
             "description": "操作是否成功"
           }
         },
-        "required": [
-          "success"
-        ]
+        "required": ["success"]
       },
       "CreateRoleDto": {
         "type": "object",
@@ -3877,10 +3685,7 @@
             }
           }
         },
-        "required": [
-          "name",
-          "permissions"
-        ]
+        "required": ["name", "permissions"]
       },
       "UpdateRoleDto": {
         "type": "object",
@@ -3911,10 +3716,7 @@
             "minLength": 6
           }
         },
-        "required": [
-          "phone",
-          "password"
-        ]
+        "required": ["phone", "password"]
       },
       "AuthUserDto": {
         "type": "object",
@@ -3960,13 +3762,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "id",
-              "code",
-              "name",
-              "permissions",
-              "system"
-            ]
+            "required": ["id", "code", "name", "permissions", "system"]
           },
           "passwordChangedAt": {
             "format": "date-time",
@@ -3983,13 +3779,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "id",
-          "phone",
-          "username",
-          "createdAt",
-          "updatedAt"
-        ]
+        "required": ["id", "phone", "username", "createdAt", "updatedAt"]
       },
       "AuthResponseDto": {
         "type": "object",
@@ -4002,10 +3792,7 @@
             "$ref": "#/components/schemas/AuthUserDto"
           }
         },
-        "required": [
-          "accessToken",
-          "user"
-        ]
+        "required": ["accessToken", "user"]
       },
       "ProfileResponseDto": {
         "type": "object",
@@ -4044,19 +3831,10 @@
                 }
               }
             },
-            "required": [
-              "id",
-              "code",
-              "name",
-              "permissions"
-            ]
+            "required": ["id", "code", "name", "permissions"]
           }
         },
-        "required": [
-          "id",
-          "phone",
-          "username"
-        ]
+        "required": ["id", "phone", "username"]
       },
       "ChangePasswordDto": {
         "type": "object",
@@ -4069,10 +3847,7 @@
             "minLength": 6
           }
         },
-        "required": [
-          "oldPassword",
-          "newPassword"
-        ]
+        "required": ["oldPassword", "newPassword"]
       },
       "SetupStatusDto": {
         "type": "object",
@@ -4090,11 +3865,7 @@
             "description": "初始化是否需要提交 SETUP_TOKEN 令牌"
           }
         },
-        "required": [
-          "initialized",
-          "setupRequired",
-          "setupTokenRequired"
-        ]
+        "required": ["initialized", "setupRequired", "setupTokenRequired"]
       },
       "InitializeSystemDto": {
         "type": "object",
@@ -4148,9 +3919,7 @@
             "description": "创建的管理员用户 ID"
           }
         },
-        "required": [
-          "userId"
-        ]
+        "required": ["userId"]
       },
       "Apartment": {
         "type": "object",
@@ -4184,10 +3953,7 @@
             "type": "string"
           },
           "operationStatus": {
-            "enum": [
-              "NORMAL",
-              "RENOVATING"
-            ],
+            "enum": ["NORMAL", "RENOVATING"],
             "type": "string"
           },
           "rooms": {
@@ -4254,12 +4020,7 @@
             }
           },
           "status": {
-            "enum": [
-              "VACANT",
-              "OCCUPIED",
-              "MAINTENANCE",
-              "SELF_USE"
-            ],
+            "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"],
             "type": "string"
           },
           "targetRent": {
@@ -4309,10 +4070,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "name",
-          "address"
-        ]
+        "required": ["name", "address"]
       },
       "UpdateApartmentDto": {
         "type": "object",
@@ -4354,10 +4112,7 @@
             "description": "挂牌目标价"
           }
         },
-        "required": [
-          "roomNo",
-          "layout"
-        ]
+        "required": ["roomNo", "layout"]
       },
       "BatchCreateRoomsDto": {
         "type": "object",
@@ -4370,24 +4125,17 @@
             }
           }
         },
-        "required": [
-          "rooms"
-        ]
+        "required": ["rooms"]
       },
       "UpdateApartmentOperationStatusDto": {
         "type": "object",
         "properties": {
           "operationStatus": {
             "type": "string",
-            "enum": [
-              "NORMAL",
-              "RENOVATING"
-            ]
+            "enum": ["NORMAL", "RENOVATING"]
           }
         },
-        "required": [
-          "operationStatus"
-        ]
+        "required": ["operationStatus"]
       },
       "UpdateRoomDto": {
         "type": "object",
@@ -4416,12 +4164,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "VACANT",
-              "OCCUPIED",
-              "MAINTENANCE",
-              "SELF_USE"
-            ]
+            "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"]
           }
         }
       },
@@ -4432,17 +4175,11 @@
             "type": "string"
           },
           "scope": {
-            "enum": [
-              "ROOM",
-              "APARTMENT"
-            ],
+            "enum": ["ROOM", "APARTMENT"],
             "type": "string"
           },
           "type": {
-            "enum": [
-              "WATER",
-              "POWER"
-            ],
+            "enum": ["WATER", "POWER"],
             "type": "string"
           },
           "roomId": {
@@ -4515,17 +4252,11 @@
         "properties": {
           "scope": {
             "type": "string",
-            "enum": [
-              "ROOM",
-              "APARTMENT"
-            ]
+            "enum": ["ROOM", "APARTMENT"]
           },
           "type": {
             "type": "string",
-            "enum": [
-              "WATER",
-              "POWER"
-            ]
+            "enum": ["WATER", "POWER"]
           },
           "roomId": {
             "type": "string",
@@ -4547,10 +4278,7 @@
             "minimum": 0
           }
         },
-        "required": [
-          "scope",
-          "type"
-        ]
+        "required": ["scope", "type"]
       },
       "Tenant": {
         "type": "object",
@@ -4587,13 +4315,7 @@
             "nullable": true
           }
         },
-        "required": [
-          "id",
-          "name",
-          "phone",
-          "createdAt",
-          "updatedAt"
-        ]
+        "required": ["id", "name", "phone", "createdAt", "updatedAt"]
       },
       "PaginatedTenant": {
         "type": "object",
@@ -4608,10 +4330,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "CreateTenantDto": {
         "type": "object",
@@ -4630,10 +4349,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "name",
-          "phone"
-        ]
+        "required": ["name", "phone"]
       },
       "UpdateTenantDto": {
         "type": "object",
@@ -4715,11 +4431,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "CHARGE",
-              "REFUND",
-              "DEDUCT"
-            ]
+            "enum": ["CHARGE", "REFUND", "DEDUCT"]
           },
           "amount": {
             "type": "number"
@@ -4783,10 +4495,7 @@
             "description": "关联的押金账单"
           },
           "type": {
-            "enum": [
-              "ROOM",
-              "KEY"
-            ],
+            "enum": ["ROOM", "KEY"],
             "type": "string"
           },
           "amount": {
@@ -4802,13 +4511,7 @@
             "type": "number"
           },
           "status": {
-            "enum": [
-              "UNPAID",
-              "PARTIAL",
-              "PAID",
-              "REFUNDED",
-              "DEDUCTED"
-            ],
+            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"],
             "type": "string"
           },
           "note": {
@@ -4880,11 +4583,7 @@
           },
           "rentCycle": {
             "type": "string",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -4904,13 +4603,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "DRAFT",
-              "ACTIVE",
-              "TERMINATED",
-              "EXPIRED",
-              "RENEWED"
-            ]
+            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
           },
           "terminatedAt": {
             "format": "date-time",
@@ -4987,13 +4680,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "RENT",
-              "UTILITY",
-              "FEE",
-              "DEPOSIT",
-              "OTHER"
-            ]
+            "enum": ["RENT", "UTILITY", "FEE", "DEPOSIT", "OTHER"]
           },
           "name": {
             "type": "string",
@@ -5124,22 +4811,12 @@
             "description": "应收截止日期"
           },
           "status": {
-            "enum": [
-              "UNPAID",
-              "PENDING",
-              "PAID",
-              "VOID",
-              "WRITTEN_OFF"
-            ],
+            "enum": ["UNPAID", "PENDING", "PAID", "VOID", "WRITTEN_OFF"],
             "type": "string"
           },
           "source": {
             "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
-            "enum": [
-              "PERIODIC",
-              "SETTLEMENT",
-              "DEPOSIT"
-            ],
+            "enum": ["PERIODIC", "SETTLEMENT", "DEPOSIT"],
             "type": "string"
           },
           "totalAmount": {
@@ -5210,10 +4887,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "OverdueByTenantDto": {
         "type": "object",
@@ -5232,12 +4906,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "tenantId",
-          "tenantName",
-          "count",
-          "amount"
-        ]
+        "required": ["tenantId", "tenantName", "count", "amount"]
       },
       "OverdueByApartmentDto": {
         "type": "object",
@@ -5256,12 +4925,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "apartmentId",
-          "apartmentName",
-          "count",
-          "amount"
-        ]
+        "required": ["apartmentId", "apartmentName", "count", "amount"]
       },
       "OverdueSummaryResponseDto": {
         "type": "object",
@@ -5285,12 +4949,7 @@
             }
           }
         },
-        "required": [
-          "totalCount",
-          "totalAmount",
-          "byTenant",
-          "byApartment"
-        ]
+        "required": ["totalCount", "totalAmount", "byTenant", "byApartment"]
       },
       "GenerateBillsDto": {
         "type": "object",
@@ -5319,10 +4978,7 @@
             }
           }
         },
-        "required": [
-          "leaseCount",
-          "billIds"
-        ]
+        "required": ["leaseCount", "billIds"]
       },
       "VoidBillResponseDto": {
         "type": "object",
@@ -5352,22 +5008,12 @@
           "status": {
             "type": "string",
             "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
-            "enum": [
-              "UNPAID",
-              "PENDING",
-              "PAID",
-              "VOID",
-              "WRITTEN_OFF"
-            ]
+            "enum": ["UNPAID", "PENDING", "PAID", "VOID", "WRITTEN_OFF"]
           },
           "source": {
             "type": "string",
             "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
-            "enum": [
-              "PERIODIC",
-              "SETTLEMENT",
-              "DEPOSIT"
-            ]
+            "enum": ["PERIODIC", "SETTLEMENT", "DEPOSIT"]
           },
           "totalAmount": {
             "type": "number"
@@ -5415,9 +5061,7 @@
             "description": "核销原因（审计 note，必填）"
           }
         },
-        "required": [
-          "note"
-        ]
+        "required": ["note"]
       },
       "BillResponseDto": {
         "type": "object",
@@ -5441,22 +5085,12 @@
           "status": {
             "type": "string",
             "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
-            "enum": [
-              "UNPAID",
-              "PENDING",
-              "PAID",
-              "VOID",
-              "WRITTEN_OFF"
-            ]
+            "enum": ["UNPAID", "PENDING", "PAID", "VOID", "WRITTEN_OFF"]
           },
           "source": {
             "type": "string",
             "description": "账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单）",
-            "enum": [
-              "PERIODIC",
-              "SETTLEMENT",
-              "DEPOSIT"
-            ]
+            "enum": ["PERIODIC", "SETTLEMENT", "DEPOSIT"]
           },
           "totalAmount": {
             "type": "number"
@@ -5552,10 +5186,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "amount",
-          "method"
-        ]
+        "required": ["amount", "method"]
       },
       "MeterReading": {
         "type": "object",
@@ -5628,10 +5259,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "MeterReadingRoomDto": {
         "type": "object",
@@ -5735,12 +5363,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "roomId",
-          "readingDate",
-          "waterValue",
-          "powerValue"
-        ]
+        "required": ["roomId", "readingDate", "waterValue", "powerValue"]
       },
       "RecordMeterReadingResultDto": {
         "type": "object",
@@ -5813,10 +5436,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "PaginatedLease": {
         "type": "object",
@@ -5831,10 +5451,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "LeaseFeeItemDto": {
         "type": "object",
@@ -5859,11 +5476,7 @@
             "minimum": 1
           }
         },
-        "required": [
-          "type",
-          "name",
-          "amount"
-        ]
+        "required": ["type", "name", "amount"]
       },
       "CreateLeaseDto": {
         "type": "object",
@@ -5884,11 +5497,7 @@
           },
           "rentCycle": {
             "type": "string",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "rentAmount": {
             "type": "number",
@@ -5928,10 +5537,7 @@
           "status": {
             "type": "string",
             "description": "初始状态，缺省为 DRAFT",
-            "enum": [
-              "DRAFT",
-              "ACTIVE"
-            ]
+            "enum": ["DRAFT", "ACTIVE"]
           },
           "note": {
             "type": "string",
@@ -6001,11 +5607,7 @@
           },
           "rentCycle": {
             "description": "付款周期",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ],
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
             "type": "string"
           },
           "depositAmount": {
@@ -6026,13 +5628,7 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": [
-              "DRAFT",
-              "ACTIVE",
-              "TERMINATED",
-              "EXPIRED",
-              "RENEWED"
-            ],
+            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"],
             "type": "string"
           },
           "terminatedAt": {
@@ -6118,11 +5714,7 @@
           },
           "rentCycle": {
             "type": "string",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "rentAmount": {
             "type": "number",
@@ -6150,9 +5742,7 @@
             "minimum": 0
           }
         },
-        "required": [
-          "endDate"
-        ]
+        "required": ["endDate"]
       },
       "RenewLeaseCarriedDepositDto": {
         "type": "object",
@@ -6160,20 +5750,14 @@
           "type": {
             "type": "string",
             "description": "押金类型",
-            "enum": [
-              "ROOM",
-              "KEY"
-            ]
+            "enum": ["ROOM", "KEY"]
           },
           "amount": {
             "type": "number",
             "description": "结转金额（旧押金可用额）"
           }
         },
-        "required": [
-          "type",
-          "amount"
-        ]
+        "required": ["type", "amount"]
       },
       "RenewLeaseResultDto": {
         "type": "object",
@@ -6190,10 +5774,7 @@
             }
           }
         },
-        "required": [
-          "leaseId",
-          "carried"
-        ]
+        "required": ["leaseId", "carried"]
       },
       "TerminateLeaseDto": {
         "type": "object",
@@ -6236,10 +5817,7 @@
           "unfinishedBillHandling": {
             "type": "string",
             "description": "结算时未完成账单处理方式（缺省 UNIFIED）：\n- INDIVIDUAL：逐个结算——用户已对未完成账单逐笔收款，结算时校验无未完成账单，否则 400；\n- UNIFIED：统一结算——结算时所有未完成账单核销 WRITTEN_OFF，备注「退租统一结算」。",
-            "enum": [
-              "INDIVIDUAL",
-              "UNIFIED"
-            ]
+            "enum": ["INDIVIDUAL", "UNIFIED"]
           }
         }
       },
@@ -6422,21 +6000,14 @@
           "type": {
             "type": "string",
             "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
-            "enum": [
-              "RATE",
-              "AMOUNT"
-            ]
+            "enum": ["RATE", "AMOUNT"]
           },
           "value": {
             "type": "number",
             "description": "RATE=比例（如 0.05），AMOUNT=金额（元）"
           }
         },
-        "required": [
-          "startCycle",
-          "type",
-          "value"
-        ]
+        "required": ["startCycle", "type", "value"]
       },
       "Landlord": {
         "type": "object",
@@ -6483,13 +6054,7 @@
             "nullable": true
           }
         },
-        "required": [
-          "id",
-          "name",
-          "phone",
-          "createdAt",
-          "updatedAt"
-        ]
+        "required": ["id", "name", "phone", "createdAt", "updatedAt"]
       },
       "MasterLease": {
         "type": "object",
@@ -6510,11 +6075,7 @@
             "description": "整租租金（递增基数）"
           },
           "rentCycle": {
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ],
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
             "type": "string"
           },
           "depositAmount": {
@@ -6531,10 +6092,7 @@
           },
           "utilityBillingMode": {
             "description": "房东侧水电结算方式（房东直缴时单价仅作参考，应付按账单实报实销）",
-            "enum": [
-              "METERED",
-              "LANDLORD_BILL"
-            ],
+            "enum": ["METERED", "LANDLORD_BILL"],
             "type": "string"
           },
           "freeRentDays": {
@@ -6575,13 +6133,7 @@
             "description": "实际交付时间"
           },
           "status": {
-            "enum": [
-              "DRAFT",
-              "ACTIVE",
-              "EXPIRED",
-              "RENEWED",
-              "TERMINATED"
-            ],
+            "enum": ["DRAFT", "ACTIVE", "EXPIRED", "RENEWED", "TERMINATED"],
             "type": "string"
           },
           "terminatedAt": {
@@ -6649,12 +6201,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "PENDING",
-              "INSPECTED",
-              "SETTLED",
-              "VOID"
-            ]
+            "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
           },
           "inspectionNote": {
             "type": "string",
@@ -6734,10 +6281,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "VoidCheckoutDto": {
         "type": "object",
@@ -6746,9 +6290,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "reason"
-        ]
+        "required": ["reason"]
       },
       "PaginatedLandlord": {
         "type": "object",
@@ -6763,10 +6305,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "CreateLandlordDto": {
         "type": "object",
@@ -6791,10 +6330,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "name",
-          "phone"
-        ]
+        "required": ["name", "phone"]
       },
       "UpdateLandlordDto": {
         "type": "object",
@@ -6833,10 +6369,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "EscalationStepDto": {
         "type": "object",
@@ -6849,10 +6382,7 @@
           "type": {
             "type": "string",
             "description": "RATE=按比例，AMOUNT=按金额（元/周期）",
-            "enum": [
-              "RATE",
-              "AMOUNT"
-            ]
+            "enum": ["RATE", "AMOUNT"]
           },
           "value": {
             "type": "number",
@@ -6860,11 +6390,7 @@
             "minimum": 0
           }
         },
-        "required": [
-          "startCycle",
-          "type",
-          "value"
-        ]
+        "required": ["startCycle", "type", "value"]
       },
       "SignMasterLeaseDto": {
         "type": "object",
@@ -6885,11 +6411,7 @@
           },
           "rentCycle": {
             "type": "string",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "rentAmount": {
             "type": "number",
@@ -6904,10 +6426,7 @@
           "utilityBillingMode": {
             "type": "string",
             "description": "水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
-            "enum": [
-              "METERED",
-              "LANDLORD_BILL"
-            ]
+            "enum": ["METERED", "LANDLORD_BILL"]
           },
           "waterUnitPrice": {
             "type": "number",
@@ -6951,10 +6470,7 @@
           "status": {
             "type": "string",
             "description": "初始状态，缺省为 DRAFT",
-            "enum": [
-              "DRAFT",
-              "ACTIVE"
-            ]
+            "enum": ["DRAFT", "ACTIVE"]
           }
         },
         "required": [
@@ -6979,11 +6495,7 @@
           },
           "rentCycle": {
             "type": "string",
-            "enum": [
-              "MONTHLY",
-              "QUARTERLY",
-              "YEARLY"
-            ]
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -6993,10 +6505,7 @@
           "utilityBillingMode": {
             "type": "string",
             "description": "新合同水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
-            "enum": [
-              "METERED",
-              "LANDLORD_BILL"
-            ]
+            "enum": ["METERED", "LANDLORD_BILL"]
           },
           "waterUnitPrice": {
             "type": "number",
@@ -7020,10 +6529,7 @@
             }
           }
         },
-        "required": [
-          "endDate",
-          "rentAmount"
-        ]
+        "required": ["endDate", "rentAmount"]
       },
       "TerminateMasterLeaseDto": {
         "type": "object",
@@ -7111,11 +6617,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "PENDING",
-              "SETTLED",
-              "VOID"
-            ]
+            "enum": ["PENDING", "SETTLED", "VOID"]
           },
           "voidedAt": {
             "format": "date-time",
@@ -7183,11 +6685,7 @@
             ]
           }
         },
-        "required": [
-          "masterLease",
-          "checkout",
-          "settlement"
-        ]
+        "required": ["masterLease", "checkout", "settlement"]
       },
       "ForceTerminateMasterLeaseDto": {
         "type": "object",
@@ -7249,9 +6747,7 @@
             "description": "已退租的租约 id"
           }
         },
-        "required": [
-          "leaseId"
-        ]
+        "required": ["leaseId"]
       },
       "ForceTerminateMasterLeaseResultDto": {
         "type": "object",
@@ -7320,13 +6816,7 @@
             "description": "退房时从房东处回收"
           },
           "status": {
-            "enum": [
-              "UNPAID",
-              "PARTIAL",
-              "PAID",
-              "REFUNDED",
-              "DEDUCTED"
-            ],
+            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"],
             "type": "string"
           },
           "note": {
@@ -7375,11 +6865,7 @@
             "type": "string"
           },
           "type": {
-            "enum": [
-              "PAY",
-              "DEDUCT",
-              "RECOVER"
-            ],
+            "enum": ["PAY", "DEDUCT", "RECOVER"],
             "type": "string"
           },
           "amount": {
@@ -7456,13 +6942,7 @@
           "status": {
             "type": "string",
             "description": "押金状态",
-            "enum": [
-              "UNPAID",
-              "PARTIAL",
-              "PAID",
-              "REFUNDED",
-              "DEDUCTED"
-            ]
+            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
           },
           "note": {
             "type": "string",
@@ -7522,10 +7002,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "amount",
-          "method"
-        ]
+        "required": ["amount", "method"]
       },
       "SettleLandlordDepositDto": {
         "type": "object",
@@ -7589,11 +7066,7 @@
             ]
           }
         },
-        "required": [
-          "deposit",
-          "deductTransaction",
-          "recoverTransaction"
-        ]
+        "required": ["deposit", "deductTransaction", "recoverTransaction"]
       },
       "ExpenseItem": {
         "type": "object",
@@ -7606,11 +7079,7 @@
           },
           "category": {
             "type": "string",
-            "enum": [
-              "RENT",
-              "UTILITY",
-              "OTHER"
-            ]
+            "enum": ["RENT", "UTILITY", "OTHER"]
           },
           "name": {
             "type": "string",
@@ -7736,12 +7205,7 @@
             "description": "应付截止日期"
           },
           "status": {
-            "enum": [
-              "UNPAID",
-              "PENDING",
-              "PAID",
-              "VOID"
-            ],
+            "enum": ["UNPAID", "PENDING", "PAID", "VOID"],
             "type": "string"
           },
           "totalAmount": {
@@ -7811,10 +7275,7 @@
             "type": "number"
           }
         },
-        "required": [
-          "items",
-          "total"
-        ]
+        "required": ["items", "total"]
       },
       "GenerateExpensesDto": {
         "type": "object",
@@ -7843,10 +7304,7 @@
             }
           }
         },
-        "required": [
-          "masterLeaseCount",
-          "expenseIds"
-        ]
+        "required": ["masterLeaseCount", "expenseIds"]
       },
       "RecordUtilityBillDto": {
         "type": "object",
@@ -7866,10 +7324,7 @@
             "description": "备注（写入水电条目）"
           }
         },
-        "required": [
-          "waterAmount",
-          "powerAmount"
-        ]
+        "required": ["waterAmount", "powerAmount"]
       },
       "RecordDisbursementDto": {
         "type": "object",
@@ -7896,10 +7351,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "amount",
-          "method"
-        ]
+        "required": ["amount", "method"]
       },
       "VoidExpenseResponseDto": {
         "type": "object",
@@ -7923,12 +7375,7 @@
           "status": {
             "type": "string",
             "description": "应付状态：待付 / 待总表读数 / 已结清 / 已作废",
-            "enum": [
-              "UNPAID",
-              "PENDING",
-              "PAID",
-              "VOID"
-            ]
+            "enum": ["UNPAID", "PENDING", "PAID", "VOID"]
           },
           "totalAmount": {
             "type": "number"
@@ -7991,11 +7438,7 @@
             "type": "string"
           }
         },
-        "required": [
-          "readingDate",
-          "waterValue",
-          "powerValue"
-        ]
+        "required": ["readingDate", "waterValue", "powerValue"]
       },
       "RecordMasterMeterReadingResultDto": {
         "type": "object",
@@ -8208,10 +7651,7 @@
             "description": "错误说明"
           }
         },
-        "required": [
-          "row",
-          "message"
-        ]
+        "required": ["row", "message"]
       },
       "ImportHistoryPreviewRowsDto": {
         "type": "object",
@@ -8231,10 +7671,7 @@
             }
           }
         },
-        "required": [
-          "leases",
-          "readings"
-        ]
+        "required": ["leases", "readings"]
       },
       "ImportHistoryPreviewResultDto": {
         "type": "object",
@@ -8296,9 +7733,7 @@
             "description": "预览接口返回的批次 ID"
           }
         },
-        "required": [
-          "batchId"
-        ]
+        "required": ["batchId"]
       },
       "ImportHistoryConfirmResultDto": {
         "type": "object",
@@ -8330,12 +7765,7 @@
             }
           }
         },
-        "required": [
-          "batchId",
-          "successRows",
-          "failedRows",
-          "stats"
-        ]
+        "required": ["batchId", "successRows", "failedRows", "stats"]
       }
     }
   }
