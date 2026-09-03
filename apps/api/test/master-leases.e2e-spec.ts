@@ -429,6 +429,8 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
           depositAmount: 0,
           waterUnitPrice: 4,
           powerUnitPrice: 0.8,
+          // 签约即交付：公寓进入 DELIVERED，才能对房间签租户租约
+          isDelivered: true,
           status: 'ACTIVE',
         })
         .expect(201);

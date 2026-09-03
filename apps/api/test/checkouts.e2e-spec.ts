@@ -3,7 +3,12 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
 import { BillingScheduleService } from '../src/modules/scheduling/billing-schedule.service';
-import { createTestApp, createUserAndOrg, randomPhone } from './helpers';
+import {
+  createTestApp,
+  createUserAndOrg,
+  deliverApartment,
+  randomPhone,
+} from './helpers';
 
 dayjs.extend(utc);
 
@@ -45,6 +50,8 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       .set(account.headers)
       .send({ rooms: [{ roomNo, layout: '一室一厅' }] })
       .expect(201);
+    // 公寓须先完成拿房交付（DELIVERED）才可签约
+    await deliverApartment(app, account.headers, aptRes.body.data.id);
     const tenantRes = await http()
       .post('/api/v1/staff/tenants')
       .set(account.headers)
