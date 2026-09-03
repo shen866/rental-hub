@@ -21,5 +21,7 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "types": ["node", "jest", "mocha", "multer"]
-  }
+  },
+  "include": ["src", "test", "scripts"],
+  "exclude": ["node_modules", "dist"]
 }

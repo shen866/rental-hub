@@ -21,8 +21,10 @@ rental-hub/
 │       └── src/
 ├── packages/
 │   └── api-client/         # OpenAPI 生成的客户端 + 类型（src/generated 为产物）
+├── deploy/                 # 部署运维脚本（backup / deploy / rollback / healthcheck）
 ├── docker-compose.yml      # 生产全 Docker 部署
 ├── docker-compose.dev.yml  # 开发数据库（仅 PostgreSQL）
+├── .github/workflows/      # CI / CD / 安全扫描流水线
 └── .env.example            # 环境变量模板
 ```
 
@@ -46,16 +48,53 @@ pnpm dev:web                # 启动前端服务
 
 ### 开发数据库常用命令
 
-| 命令                 | 说明                              |
-| -------------------- | --------------------------------- |
-| `pnpm db:dev`        | 启动 Docker 开发数据库            |
-| `pnpm db:dev:down`   | 停止并移除 Docker 开发数据库容器  |
-| `pnpm db:dev:logs`   | 查看开发数据库日志                |
-| `pnpm migration:run` | 执行后端 TypeORM 数据库迁移       |
+| 命令                 | 说明                             |
+| -------------------- | -------------------------------- |
+| `pnpm db:dev`        | 启动 Docker 开发数据库           |
+| `pnpm db:dev:down`   | 停止并移除 Docker 开发数据库容器 |
+| `pnpm db:dev:logs`   | 查看开发数据库日志               |
+| `pnpm migration:run` | 执行后端 TypeORM 数据库迁移      |
+
+## CI/CD
+
+流水线基于 GitHub Actions，详细设计见 `docs/CICD体系设计.md`。
+
+| 流水线                 | 触发                      | 内容                                                                    |
+| ---------------------- | ------------------------- | ----------------------------------------------------------------------- |
+| `ci.yml`（质量门禁）   | PR / push main            | 静态检查、OpenAPI 契约、API/Web 单测、e2e、迁移守卫、镜像构建、依赖审计 |
+| `cd.yml`（部署）       | CI 在 main 通过后自动触发 | 拉取 GHCR 镜像 → 备份数据库 → 独立迁移 → 探活 → 失败自动回滚            |
+| `security.yml`（安全） | PR / push main / 每周定时 | CodeQL 静态分析、gitleaks 密钥扫描、pnpm audit、Dependabot              |
+
+本地提交门禁：husky + lint-staged 会在 `git commit` 前对暂存文件执行 ESLint 修复与 Prettier 格式化。
+
+常用工程命令：
+
+| 命令                 | 说明                                      |
+| -------------------- | ----------------------------------------- |
+| `pnpm lint:ci`       | 全仓库 ESLint 检查（不带 --fix，CI 同款） |
+| `pnpm typecheck`     | 全仓库 TypeScript 类型检查                |
+| `pnpm format:check`  | Prettier 格式检查                         |
+| `pnpm codegen:check` | 校验 OpenAPI 契约与生成产物是否最新       |
 
 ## 生产部署（全 Docker）
 
 生产环境使用 `docker-compose.yml` 统一部署 **PostgreSQL + API + Web（Nginx）**。
+
+### 方式一：CI/CD 自动部署（推荐）
+
+CI 通过后镜像自动推送 GHCR 并部署。服务器初始化一次性配置见 `deploy/README.md`，
+所需 GitHub Secrets：`SSH_PRIVATE_KEY`、`SSH_HOST`、`SSH_USER`、`SSH_PORT`、`DEPLOY_PATH`。
+
+日常运维脚本（在服务器 `DEPLOY_PATH` 下执行）：
+
+| 脚本                             | 说明                                  |
+| -------------------------------- | ------------------------------------- |
+| `./deploy/deploy.sh <tag> <sha>` | 部署指定镜像版本（CD 流水线自动调用） |
+| `./deploy/rollback.sh <tag>`     | 回滚到指定镜像版本                    |
+| `./deploy/backup.sh`             | 手动触发数据库备份（发布前自动执行）  |
+| `./deploy/healthcheck.sh`        | 探活检查（存活 + 就绪）               |
+
+### 方式二：手工部署
 
 ### 1. 准备环境变量
 
@@ -85,11 +124,13 @@ pnpm prod:up
 
 ### 4. 常用命令
 
-| 命令              | 说明                          |
-| ----------------- | ----------------------------- |
-| `pnpm prod:up`    | 构建并启动生产容器            |
-| `pnpm prod:down`  | 停止并移除生产容器            |
-| `pnpm prod:logs`  | 查看生产容器日志              |
+| 命令             | 说明               |
+| ---------------- | ------------------ |
+| `pnpm prod:up`   | 构建并启动生产容器 |
+| `pnpm prod:down` | 停止并移除生产容器 |
+| `pnpm prod:logs` | 查看生产容器日志   |
 
-> 生产镜像中，API 容器启动前会自动执行 `migration:run`，无需手动迁移。
+> 手工部署时 API 容器启动前会自动执行 `migration:run`（`RUN_MIGRATIONS=true`，默认）。
+> CI/CD 部署时由 `deploy.sh` 先以一次性容器显式执行迁移（失败即中止发布），应用容器
+> `RUN_MIGRATIONS=false`，避免迁移与启动耦合导致 crash loop。
 > Web 容器使用 Nginx 托管 SPA 静态产物，并把 `/api/*` 反向代理到 API 容器。

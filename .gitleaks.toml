@@ -1,0 +1,24 @@
+title = "rental-hub 密钥扫描配置"
+
+[extend]
+useDefault = true
+
+# 排除示例配置、测试代码与占位凭证，避免占位符触发误报阻断流水线
+[allowlist]
+description = "示例配置与测试凭证白名单"
+paths = '''
+(
+  \.env\.example$|
+  deploy/env\.production\.example$|
+  apps/api/test/|
+  .*\.spec\.ts$|
+  .*\.test\.tsx?$|
+  pnpm-lock\.yaml$
+)
+'''
+regexes = [
+  '''rental-hub-example-signing-key-for-development-only''',
+  '''rental-hub-example-signing-key-for-development-only-''',
+  '''e2e-test-secret''',
+  '''JWT_SECRET=\$\{''',
+]

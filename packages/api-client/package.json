@@ -8,7 +8,9 @@
   "types": "./src/index.ts",
   "scripts": {
     "codegen": "orval --config orval.config.ts && node scripts/generate-index.mjs",
-    "lint": "eslint \"src/**/*.ts\" --fix"
+    "lint": "eslint \"src/**/*.ts\" --fix",
+    "lint:ci": "eslint \"src/**/*.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.0.0",

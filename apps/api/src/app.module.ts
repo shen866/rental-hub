@@ -24,6 +24,7 @@ import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { UsersModule } from './modules/users/users.module';
 import { DatabaseModule } from './shared/database/database.module';
+import { HealthModule } from './health/health.module';
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { DatabaseModule } from './shared/database/database.module';
     ThrottlerModule.forRoot({ throttlers: [{ ttl: 60, limit: 120 }] }),
     DatabaseModule,
     EventsModule,
+    HealthModule,
     UsersModule,
     AuthModule,
     RolesModule,

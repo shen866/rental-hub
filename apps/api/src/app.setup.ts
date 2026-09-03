@@ -1,7 +1,22 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  INestApplication,
+  RequestMethod,
+  ValidationPipe,
+} from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+
+/**
+ * 基础设施端点：不参与业务版本演进，从 `api/v1` 全局前缀中排除。
+ *
+ * 健康检查被容器 healthcheck 与部署流水线高频调用，固定路径可避免
+ * 版本号升级导致探针失效；限流在控制器层通过 @SkipThrottle() 关闭。
+ */
+const INFRASTRUCTURE_ROUTES = [
+  { path: 'api/health', method: RequestMethod.GET },
+  { path: 'api/health/ready', method: RequestMethod.GET },
+];
 
 /**
  * 应用全局配置：全局前缀、校验管道、异常过滤器、响应包装拦截器。
@@ -10,7 +25,7 @@ import { TransformInterceptor } from './common/interceptors/transform.intercepto
 export function applyAppConfig(app: INestApplication): void {
   // ADR-003：业务端点统一挂 /api/v1/<身份域>/...（运营端由 controller 加 staff/ 前缀实现，
   // 租客端 tenant/ 前缀于 Phase 1 落地）；/api 前缀保留给基础设施（Swagger 文档、健康检查）。
-  app.setGlobalPrefix('api/v1');
+  app.setGlobalPrefix('api/v1', { exclude: INFRASTRUCTURE_ROUTES });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
   app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new TransformInterceptor());

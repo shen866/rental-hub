@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1
 FROM node:22-alpine AS base
 
-# Enable pnpm via corepack
+# Enable pnpm via corepack（版本与 CI 的 PNPM_VERSION 保持一致，改版本需两处同步）
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 
 WORKDIR /app
 

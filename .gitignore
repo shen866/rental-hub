@@ -19,6 +19,10 @@ lerna-debug.log*
 coverage/
 .nyc_output/
 
+# 部署产物：数据库备份与发布状态（含环境相关信息，不入库）
+backups/
+deploy/.state/
+
 # OpenAPI generated client
 packages/api-client/src/generated
 
@@ -58,3 +62,5 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+docs
