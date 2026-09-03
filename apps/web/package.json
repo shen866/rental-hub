@@ -20,7 +20,7 @@
     "@rental-hub/api-client": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
     "antd": "^6.6.0",
-    "dayjs": "^1.11.21",
+    "dayjs": "^1.11.23",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"
