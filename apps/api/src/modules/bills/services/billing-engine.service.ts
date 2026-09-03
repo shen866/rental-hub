@@ -665,58 +665,6 @@ export class BillingEngineService {
     return bill;
   }
 
-  /** 写入租约的终表读数（readingDate 为退租日 UTC 零点，同表计同日期 upsert）；未提供的读数跳过 */
-  async saveFinalReadings(
-    lease: Lease,
-    readingDate: Date,
-    waterValue?: number,
-    powerValue?: number,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const base = {
-      leaseId: lease.id,
-      readingDate: startOfDay(readingDate).toDate(),
-    };
-    if (waterValue !== undefined) {
-      const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.roomId,
-        MeterType.WATER,
-        manager,
-      );
-      await this.upsertMeterReading(
-        { ...base, meterId: meter.id, value: waterValue },
-        manager,
-      );
-    }
-    if (powerValue !== undefined) {
-      const meter = await this.metersService.findOrCreateRoomMeter(
-        lease.roomId,
-        MeterType.POWER,
-        manager,
-      );
-      await this.upsertMeterReading(
-        { ...base, meterId: meter.id, value: powerValue },
-        manager,
-      );
-    }
-  }
-
-  /** 房间分表在指定日期或之前最近的一条读数（向后对齐，供退租尾期水电实算） */
-  async findRoomReadingAtOrBefore(
-    roomId: string,
-    meterType: MeterType,
-    date: Date,
-    manager?: EntityManager,
-  ): Promise<MeterReading | null> {
-    const meter = await this.metersService.findRoomMeter(
-      roomId,
-      meterType,
-      manager,
-    );
-    if (!meter) return null;
-    return this.findReadingAtOrBefore(meter.id, date, manager);
-  }
-
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */
   async retryBillBilling(
     billId: string,

@@ -9,7 +9,6 @@ description = "示例配置与测试凭证白名单"
 paths = '''
 (
   \.env\.example$|
-  deploy/env\.production\.example$|
   apps/api/test/|
   .*\.spec\.ts$|
   .*\.test\.tsx?$|

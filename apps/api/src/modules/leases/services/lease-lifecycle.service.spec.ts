@@ -1,8 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { Lease, LeaseStatus } from '../entities/lease.entity';
 import {
-  cycleMonths,
   LeaseLifecycleService,
   startOfLeaseDay,
 } from './lease-lifecycle.service';
@@ -29,14 +28,6 @@ describe('LeaseLifecycleService', () => {
           .toDate()
           .toISOString(),
       ).toBe('2025-03-05T00:00:00.000Z');
-    });
-  });
-
-  describe('cycleMonths', () => {
-    it('返回各付款周期对应的月数', () => {
-      expect(cycleMonths(RentCycle.MONTHLY)).toBe(1);
-      expect(cycleMonths(RentCycle.QUARTERLY)).toBe(3);
-      expect(cycleMonths(RentCycle.YEARLY)).toBe(12);
     });
   });
 

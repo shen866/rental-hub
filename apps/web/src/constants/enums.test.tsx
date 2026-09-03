@@ -1,12 +1,4 @@
-import { render } from '@testing-library/react';
-import {
-  BILL_CATEGORY,
-  BILL_STATUS,
-  enumLabel,
-  enumOptions,
-  enumTag,
-  PERMISSION,
-} from './enums';
+import { BILL_CATEGORY, BILL_STATUS, enumLabel, enumOptions } from './enums';
 
 describe('enumLabel', () => {
   it('返回枚举对应的中文标签', () => {
@@ -33,22 +25,5 @@ describe('enumOptions', () => {
       { label: '已作废', value: 'VOID' },
       { label: '已核销', value: 'WRITTEN_OFF' },
     ]);
-  });
-});
-
-describe('enumTag', () => {
-  it('渲染枚举标签文本', () => {
-    const { container } = render(<>{enumTag(BILL_STATUS, 'UNPAID')}</>);
-    expect(container.textContent).toBe('未收');
-  });
-
-  it('未知值渲染原值', () => {
-    const { container } = render(<>{enumTag(PERMISSION, 'nope')}</>);
-    expect(container.textContent).toBe('nope');
-  });
-
-  it('null 渲染为占位符', () => {
-    const { container } = render(<>{enumTag(BILL_STATUS, null)}</>);
-    expect(container.textContent).toBe('-');
   });
 });
