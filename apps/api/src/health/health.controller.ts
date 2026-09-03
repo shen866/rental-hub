@@ -7,17 +7,13 @@ import { Public } from '../common/decorators/public.decorator';
  * 健康检查结果。
  *
  * status 为 'ok' 之外的值时 HTTP 状态码非 2xx，供容器 healthcheck
- * 与部署流水线探活判定。
+ * 与 Coolify 健康检查判定。
  */
 export interface HealthStatus {
   /** 检查结果：ok 正常 / error 异常 */
   status: 'ok' | 'error';
   /** 进程已运行秒数 */
   uptime: number;
-  /** 应用版本（构建时由 APP_VERSION 注入，缺省 unknown） */
-  version: string;
-  /** 构建对应的 git commit（构建时由 GIT_SHA 注入，缺省 unknown） */
-  commit: string;
   /** 响应生成时间（ISO 8601） */
   timestamp: string;
 }
@@ -34,8 +30,6 @@ function buildHealth(status: HealthStatus['status']): HealthStatus {
   return {
     status,
     uptime: Math.floor((Date.now() - STARTED_AT) / 1000),
-    version: process.env.APP_VERSION ?? 'unknown',
-    commit: process.env.GIT_SHA ?? 'unknown',
     timestamp: new Date().toISOString(),
   };
 }
@@ -69,8 +63,8 @@ export class HealthController {
   /**
    * 就绪探针：数据库连通时才视为可对外服务。
    *
-   * 部署流水线在滚动更新后调用此端点确认新版本可用，
-   * 数据库不可用返回 503，触发自动回滚。
+   * 容器 healthcheck（Coolify 健康检查）调用此端点确认新版本可用，
+   * 数据库不可用返回 503，容器保持 unhealthy。
    */
   @Get('ready')
   async readiness(): Promise<HealthStatus> {

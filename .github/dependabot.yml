@@ -1,11 +1,11 @@
 version: 2
 
 updates:
-  # 依赖按生态分组聚合，避免每周收到几十个零散 PR
+  # 依赖按生态分组聚合，避免收到几十个零散 PR；单人项目按月度节奏维护即可
   - package-ecosystem: npm
     directory: '/'
     schedule:
-      interval: weekly
+      interval: monthly
       time: '03:00'
       timezone: Asia/Shanghai
     open-pull-requests-limit: 5
