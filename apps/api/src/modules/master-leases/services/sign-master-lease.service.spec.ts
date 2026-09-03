@@ -19,7 +19,10 @@ describe('SignMasterLeaseService', () => {
     createMasterLeaseRecord: jest.Mock;
     getById: jest.Mock;
   };
-  let apartmentsService: { setCurrentMasterLease: jest.Mock };
+  let apartmentsService: {
+    setCurrentMasterLease: jest.Mock;
+    updateStatusFromMasterLease: jest.Mock;
+  };
   let landlordDepositService: { create: jest.Mock };
   let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
 

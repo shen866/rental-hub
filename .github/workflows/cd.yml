@@ -1,0 +1,105 @@
+name: CD
+
+# 由 CI 在 main 分支成功完成后触发：确保部署的一定是通过质量门禁的提交。
+# 也支持手工触发用于重新部署或回滚。
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 操作类型
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      image_tag:
+        description: '镜像 tag（如 sha-1a2b3c4）；回滚必填，部署留空则用 latest'
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+# 部署任务串行执行：并发部署会造成迁移冲突与版本错乱
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 部署生产环境
+    runs-on: ubuntu-latest
+    # 手工触发时不校验 CI 结论（回滚场景需要绕过门禁）
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success'
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+
+    steps:
+      - name: 解析部署参数
+        id: version
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            SHA="${{ github.sha }}"
+            TAG="${{ inputs.image_tag }}"
+            [ -n "$TAG" ] || TAG="latest"
+          else
+            SHA="${{ github.event.workflow_run.head_sha }}"
+            TAG="sha-${SHA:0:7}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "部署目标：$TAG（commit $SHA）"
+
+      - name: 配置 SSH 私钥
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -p "${{ secrets.SSH_PORT || 22 }}" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts
+
+      - name: 执行远程部署
+        id: remote
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT || 22 }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          TARGET_TAG: ${{ steps.version.outputs.tag }}
+          TARGET_SHA: ${{ steps.version.outputs.sha }}
+          ACTION: ${{ inputs.action || 'deploy' }}
+        run: |
+          if [ "$ACTION" = "rollback" ]; then
+            REMOTE_CMD="./deploy/rollback.sh $TARGET_TAG"
+          else
+            REMOTE_CMD="./deploy/deploy.sh $TARGET_TAG $TARGET_SHA"
+          fi
+          ssh -i ~/.ssh/deploy_key \
+              -p "$SSH_PORT" \
+              -o StrictHostKeyChecking=yes \
+              -o ServerAliveInterval=30 \
+              "$SSH_USER@$SSH_HOST" \
+              "cd $DEPLOY_PATH && $REMOTE_CMD" 2>&1 | tee deploy.log
+
+      - name: 清理 SSH 私钥
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
+
+      - name: 写入部署摘要
+        if: always()
+        run: |
+          {
+            echo "## 部署结果"
+            echo ""
+            echo "| 项目 | 值 |"
+            echo "| --- | --- |"
+            echo "| 操作 | ${{ inputs.action || 'deploy' }} |"
+            echo "| 镜像 tag | \`${{ steps.version.outputs.tag }}\` |"
+            echo "| Commit | \`${{ steps.version.outputs.sha }}\` |"
+            echo "| 触发方式 | ${{ github.event_name }} |"
+            echo "| 执行人 | ${{ github.actor }} |"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -16,7 +16,7 @@ describe('ApartmentDeliveryOverdueJob', () => {
     find: jest.Mock;
   };
   let outbox: { record: jest.Mock };
-  let dataSource: { getRepository: jest.Mock };
+  let dataSource: { getRepository: jest.Mock; transaction: jest.Mock };
 
   beforeEach(async () => {
     apartmentRepo = { find: jest.fn(), update: jest.fn() };

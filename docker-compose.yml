@@ -1,5 +1,20 @@
-# 生产环境全 Docker 部署
-# 用法：docker compose up -d --build
+# 生产环境部署（自建服务器 + Docker Compose）
+#
+# 镜像来源二选一：
+#   1) CI/CD 部署：设置 IMAGE_TAG 从镜像仓库拉取已构建产物（推荐，服务器不参与构建）
+#   2) 本地构建：不设置 IMAGE_TAG，使用 docker compose build 就地构建
+#
+# 配套运维脚本见 deploy/：deploy.sh 发布、rollback.sh 回滚、backup.sh 备份。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
+x-database-url: &database-url
+  DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -11,49 +26,100 @@ services:
       POSTGRES_DB: ${DB_NAME:-rental_hub}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    # 仅监听回环地址：数据库不应对公网暴露，运维通过 docker exec 访问
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-rental_hub}",
+          'CMD-SHELL',
+          'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-rental_hub}',
         ]
       interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 20s
+    logging: *default-logging
+
+  # 一次性迁移任务：由 deploy.sh 显式调用（docker compose run --rm migrate）
+  # 迁移失败即中止发布，避免新版本带着未迁移的 schema 启动；
+  # 应用容器默认关闭自动迁移（RUN_MIGRATIONS=false），确保迁移只发生在一处。
+  migrate:
+    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-api:${IMAGE_TAG:-latest}
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: rental-hub-migrate
+    restart: 'no'
+    command: ['migrate']
+    environment:
+      <<: *database-url
+      NODE_ENV: production
+      RUN_MIGRATIONS: 'false'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *default-logging
 
   api:
+    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-api:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     container_name: rental-hub-api
     restart: unless-stopped
     environment:
+      <<: *database-url
       NODE_ENV: production
       API_PORT: 3006
-      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+      # 迁移已由 migrate 服务在发布流程中单独执行，此处关闭自动迁移
+      RUN_MIGRATIONS: 'false'
+      # 构建期注入，供 /api/health 回显，便于核对线上实际运行版本
+      APP_VERSION: ${APP_VERSION:-unknown}
+      GIT_SHA: ${GIT_SHA:-unknown}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
     ports:
-      - "${API_PORT:-3006}:3006"
+      - '${API_PORT:-3006}:3006'
     depends_on:
       postgres:
         condition: service_healthy
+    healthcheck:
+      # 存活探针：进程可响应即健康，数据库抖动不应触发容器重启
+      test:
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1:3006/api/health >/dev/null 2>&1 || exit 1',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    logging: *default-logging
 
   web:
+    image: ${REGISTRY:-ghcr.io/shen866/rental-hub}-web:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: apps/web/Dockerfile
     container_name: rental-hub-web
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-80}:80"
+      - '${WEB_PORT:-80}:80'
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1']
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging: *default-logging
 
 volumes:
   postgres_data:

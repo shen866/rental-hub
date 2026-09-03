@@ -1,0 +1,2 @@
+# 提交前：对暂存文件执行 lint 修复与格式化
+pnpm exec lint-staged

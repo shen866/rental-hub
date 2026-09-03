@@ -11,7 +11,10 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
+    "lint:ci": "pnpm -r lint:ci",
+    "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/web typecheck",
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
     "codegen:check": "pnpm codegen && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/index.ts",
     "migration:run": "pnpm --filter @rental-hub/api migration:run",
@@ -20,7 +23,17 @@
     "db:dev:logs": "docker compose -f docker-compose.dev.yml logs -f",
     "prod:up": "docker compose up -d --build",
     "prod:down": "docker compose down",
-    "prod:logs": "docker compose logs -f"
+    "prod:logs": "docker compose logs -f",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.{ts,tsx}": [
+      "eslint --fix",
+      "prettier --write"
+    ],
+    "*.{json,yaml,yml,md}": [
+      "prettier --write"
+    ]
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
@@ -29,6 +42,8 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "globals": "^17.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.4.1",
     "prettier": "^3.4.2",
     "typescript-eslint": "^8.20.0"
   }
