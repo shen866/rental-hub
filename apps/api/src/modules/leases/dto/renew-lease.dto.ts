@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNumber,
@@ -50,4 +51,9 @@ export class RenewLeaseDto {
   @IsNumber()
   @Min(0)
   keyDepositAmount?: number;
+
+  /** 新租约到期是否自动续租（F-21，缺省沿用旧租约设置） */
+  @IsOptional()
+  @IsBoolean()
+  autoRenew?: boolean;
 }

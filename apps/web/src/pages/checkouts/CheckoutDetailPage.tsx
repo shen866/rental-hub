@@ -34,7 +34,8 @@ type CheckoutDetail = {
   lease?: {
     id: string;
     startDate: string;
-    endDate: string;
+    /** null = 自动续租中的不定期租约 */
+    endDate: string | null;
     rentAmount: number;
     depositAmount: number;
     keyDepositAmount: number;
@@ -143,7 +144,7 @@ export default function CheckoutDetailPage() {
     : `${checkout.masterLease?.apartment?.name ?? ''}（房东：${checkout.masterLease?.landlord?.name ?? ''}）`;
 
   const leasePeriod = isTenantSide
-    ? `${formatDate(checkout.lease?.startDate)} ~ ${formatDate(checkout.lease?.endDate)}`
+    ? `${formatDate(checkout.lease?.startDate)} ~ ${checkout.lease?.endDate ? formatDate(checkout.lease.endDate) : '不定期'}`
     : `${formatDate(checkout.masterLease?.startDate)} ~ ${formatDate(checkout.masterLease?.endDate)}`;
 
   // 押金情况（只读展示）

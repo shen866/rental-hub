@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsIn,
@@ -91,6 +92,14 @@ export class CreateLeaseDto {
   @IsOptional()
   @IsIn([LeaseStatus.DRAFT, LeaseStatus.ACTIVE])
   status?: LeaseStatus.DRAFT | LeaseStatus.ACTIVE;
+
+  /**
+   * 到期是否自动续租（F-21，缺省 true）：
+   * 到期双方均未提出退租时自动转入「不定期」（无固定结束日），关闭则到期转为已到期等待退租。
+   */
+  @IsOptional()
+  @IsBoolean()
+  autoRenew?: boolean;
 
   /** 备注 */
   @IsOptional()

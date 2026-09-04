@@ -12,6 +12,8 @@ export const DomainEventType = {
   LeaseSigned: 'lease.signed',
   /** 租约激活（草稿 → 生效，含续租新约生效） */
   LeaseActivated: 'lease.activated',
+  /** 租约到期自动续租（固定期限 → 不定期，无固定结束日） */
+  LeaseAutoRenewed: 'lease.auto-renewed',
   /** 拿房合同签约（创建即生效） */
   MasterLeaseSigned: 'master-lease.signed',
   /** 账单生成（周期/押金/尾期/续租补差） */

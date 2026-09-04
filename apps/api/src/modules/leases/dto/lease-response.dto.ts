@@ -15,8 +15,20 @@ export class LeaseResponseDto {
   /** 起租日期（UTC 零点的日期） */
   startDate: Date;
 
-  /** 结束日期（UTC 零点的日期） */
-  endDate: Date;
+  /**
+   * 结束日期（UTC 零点的日期）。
+   * null = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。
+   */
+  endDate: Date | null;
+
+  /** 自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空） */
+  originalEndDate: Date | null;
+
+  /** 到期是否自动续租（true：到期未提出退租则自动转入不定期） */
+  autoRenew: boolean;
+
+  /** 最近一次到期自动续租（转入不定期）的时间 */
+  autoRenewedAt?: Date | null;
 
   /** 每期租金 */
   rentAmount: number;

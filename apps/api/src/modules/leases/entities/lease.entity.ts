@@ -39,6 +39,13 @@ export enum LeaseStatus {
   RENEWED = 'RENEWED',
 }
 
+/**
+ * 「不定期租约」= 无固定结束日（F-21 自动续租后的形态）：
+ * 到期双方均未提出退租时自动转入，持续出账占用，退租不构成违约。
+ */
+export const isOpenEndedLease = (lease: { endDate: Date | null }): boolean =>
+  lease.endDate === null;
+
 /** 「生效」= ACTIVE/EXPIRED：占用房间、参与排他（§4.1） */
 export const EFFECTIVE_LEASE_STATUSES = [
   LeaseStatus.ACTIVE,
@@ -63,12 +70,28 @@ export class Lease {
   @Column()
   tenantId: string;
 
-  /** 起止日期（UTC 零点的日期） */
+  /** 起租日期（UTC 零点的日期） */
   @Column({ type: 'date' })
   startDate: Date;
 
-  @Column({ type: 'date' })
-  endDate: Date;
+  /**
+   * 结束日期（UTC 零点的日期）。
+   * null = 自动续租后的「不定期」形态：无固定到期日，持续占用并出账，退租不构成违约。
+   */
+  @Column({ type: 'date', nullable: true })
+  endDate: Date | null;
+
+  /** 自动续租前的原结束日（留痕；重新设定结束日时清空） */
+  @Column({ type: 'date', nullable: true })
+  originalEndDate: Date | null;
+
+  /** 到期是否自动续租（默认开启；关闭后到期转为 EXPIRED 等待退租） */
+  @Column({ default: true })
+  autoRenew: boolean;
+
+  /** 最近一次自动续租（转入不定期）的时间 */
+  @Column({ type: 'timestamptz', nullable: true })
+  autoRenewedAt?: Date | null;
 
   /** 每期租金 */
   @Column('decimal', {

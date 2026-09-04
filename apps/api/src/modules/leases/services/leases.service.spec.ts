@@ -9,6 +9,7 @@ import { FeeType, LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -70,6 +71,7 @@ describe('LeasesService', () => {
         { provide: getRepositoryToken(Room), useValue: roomsRepo },
         { provide: getRepositoryToken(Tenant), useValue: tenantsRepo },
         { provide: DataSource, useValue: dataSource },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
     service = module.get(LeasesService);

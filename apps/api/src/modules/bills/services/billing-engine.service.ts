@@ -102,24 +102,30 @@ export class BillingEngineService {
     return (manager ?? this.dataSource).getRepository(MeterReading);
   }
 
-  /** 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电）；EXPIRED 占用中的租约不再钳到结束日 */
+  /**
+   * 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电）。
+   * 仅固定期限租约把预付周期钳到结束日；EXPIRED 占用中与自动续租的不定期租约
+   * 账期按正常周期延续（占用费），不钳结束日。
+   */
   calculateBillingPeriods(lease: Lease, billingDate: Date) {
     const months = CYCLE_MONTHS[lease.rentCycle];
     const billingDay = startOfDay(billingDate);
-    const leaseEnd = startOfDay(lease.endDate);
+    const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const leaseStart = startOfDay(lease.startDate);
     const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
     const postpaidStart = billingDay.subtract(months, 'month');
-    // 到期未退继续占用：账期按正常周期延续（占用费），不再钳到 endDate
-    const clampToLeaseEnd = lease.status !== LeaseStatus.EXPIRED;
+    // 无固定结束日 / 到期未退仍占用：账期不收窄，按完整周期出账
+    const prepaidEndClamped =
+      lease.status !== LeaseStatus.EXPIRED &&
+      leaseEnd !== null &&
+      prepaidEnd.isAfter(leaseEnd, 'day')
+        ? leaseEnd
+        : prepaidEnd;
 
     return {
       prepaid: {
         start: billingDay.toDate(),
-        end: (clampToLeaseEnd && prepaidEnd.isAfter(leaseEnd, 'day')
-          ? leaseEnd
-          : prepaidEnd
-        ).toDate(),
+        end: prepaidEndClamped.toDate(),
       },
       postpaid: {
         start: (postpaidStart.isBefore(leaseStart, 'day')
@@ -131,14 +137,20 @@ export class BillingEngineService {
     };
   }
 
-  /** 租约开始日至出账上界之间的全部出账日；EXPIRED 占用中的租约上界为 today（不钳 endDate，出账到退租为止） */
+  /**
+   * 租约开始日至出账上界之间的全部出账日。
+   * 上界取「结束日 / 今天」中较早者；EXPIRED 占用中与自动续租的不定期租约
+   * 无结束日可钳，一律出账到今天为止（持续占用则持续出账）。
+   */
   getBillingDatesThrough(lease: Lease, today: Date = new Date()): Date[] {
     const months = CYCLE_MONTHS[lease.rentCycle];
+    const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const end =
       lease.status === LeaseStatus.EXPIRED ||
-      startOfDay(today).isBefore(startOfDay(lease.endDate), 'day')
+      leaseEnd === null ||
+      startOfDay(today).isBefore(leaseEnd, 'day')
         ? startOfDay(today)
-        : startOfDay(lease.endDate);
+        : leaseEnd;
     const dates: Date[] = [];
     let cursor = startOfDay(lease.startDate);
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
@@ -484,7 +496,10 @@ export class BillingEngineService {
       );
     }
     const periodStart = startOfDay(lease.startDate).toDate();
-    const periodEnd = startOfDay(lease.endDate).toDate();
+    // 押金账期：固定期限取整个租期，不定期租约（无结束日）取起租日当天
+    const periodEnd = lease.endDate
+      ? startOfDay(lease.endDate).toDate()
+      : periodStart;
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
         leaseId: lease.id,

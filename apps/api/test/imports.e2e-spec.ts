@@ -289,7 +289,7 @@ describe('History Imports (e2e)', () => {
     expect(lease.status).toBe(LeaseStatus.ACTIVE);
     expect(lease.tenantId).toBe(tenant.id);
     expect(dbDateKey(lease.startDate)).toBe(start.format('YYYY-MM-DD'));
-    expect(dbDateKey(lease.endDate)).toBe(endDate.format('YYYY-MM-DD'));
+    expect(dbDateKey(lease.endDate!)).toBe(endDate.format('YYYY-MM-DD'));
     expect(Number(lease.rentAmount)).toBe(1500);
     expect(Number(lease.waterUnitPrice)).toBe(5);
 
@@ -440,7 +440,7 @@ describe('History Imports (e2e)', () => {
     });
     expect(leases).toHaveLength(2);
     // 前段：裁剪到后段开始前一天，且早于今天 → TERMINATED
-    expect(dbDateKey(leases[0].endDate)).toBe(
+    expect(dbDateKey(leases[0].endDate!)).toBe(
       clippedFirstEnd.format('YYYY-MM-DD'),
     );
     expect(leases[0].status).toBe(LeaseStatus.TERMINATED);

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsRelations,
+  IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
   Repository,
@@ -46,13 +47,24 @@ export class LeaseQueryService {
     });
   }
 
+  /**
+   * 查找抄表日期内房间归属的租约（可能为空，如入住前初始读数）。
+   * 自动续租的不定期租约无固定结束日，视为在其后的任意日期仍生效。
+   */
   findByRoomOnDate(roomId: string, date: Date): Promise<Lease | null> {
     return this.leasesRepository.findOne({
-      where: {
-        roomId,
-        startDate: LessThanOrEqual(date),
-        endDate: MoreThanOrEqual(date),
-      },
+      where: [
+        {
+          roomId,
+          startDate: LessThanOrEqual(date),
+          endDate: MoreThanOrEqual(date),
+        },
+        {
+          roomId,
+          startDate: LessThanOrEqual(date),
+          endDate: IsNull(),
+        },
+      ],
       order: { startDate: 'DESC' },
     });
   }
