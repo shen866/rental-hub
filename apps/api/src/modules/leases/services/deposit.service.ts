@@ -29,14 +29,6 @@ export type RecordDepositTransactionInput = {
   note?: string | null;
 };
 
-export const depositAvailable = (
-  deposit: Pick<Deposit, 'paidAmount' | 'deductedAmount' | 'refundedAmount'>,
-): number =>
-  subMoney(
-    subMoney(deposit.paidAmount, deposit.deductedAmount),
-    deposit.refundedAmount,
-  );
-
 @Injectable()
 export class DepositService {
   constructor(private readonly dataSource: DataSource) {}

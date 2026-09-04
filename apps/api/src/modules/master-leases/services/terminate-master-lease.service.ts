@@ -4,7 +4,11 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  addMoney,
+  depositAvailable,
+  subMoney,
+} from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments/apartments.service';
 import {
   Apartment,
@@ -35,10 +39,7 @@ import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import {
-  landlordDepositAvailable,
-  SettleLandlordDepositService,
-} from './settle-landlord-deposit.service';
+import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 
 /** 退房结果 */
 export type TerminateMasterLeaseResult = {
@@ -142,7 +143,7 @@ export class TerminateMasterLeaseService {
         let depositApplied = 0;
         let depositReturned = 0;
         if (deposit) {
-          const available = landlordDepositAvailable(deposit);
+          const available = depositAvailable(deposit);
           depositApplied = Math.min(dto.damageDeduction ?? 0, available);
           depositReturned = subMoney(available, depositApplied);
           await this.settleDeposit.execute(

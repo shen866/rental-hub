@@ -16,7 +16,7 @@ import {
   LEASE_COLUMNS,
   READING_COLUMNS,
 } from './parsers/history-excel.parser';
-import { HistoryImporter, ImportStats } from './importers/history-importer';
+import { emptyStats, HistoryImporter } from './importers/history-importer';
 import { HistoryContextValidator } from './validators/history-context.validator';
 import {
   HistoryRowValidator,
@@ -194,7 +194,7 @@ export class ImportsService {
         batchId,
         successRows: 0,
         failedRows: errors.length,
-        stats: this.emptyStats(),
+        stats: emptyStats(),
         errors,
       };
     }
@@ -335,19 +335,6 @@ export class ImportsService {
       水表读数: reading.waterValue ?? '',
       电表读数: reading.powerValue ?? '',
       备注: reading.note ?? '',
-    };
-  }
-
-  private emptyStats(): ImportStats {
-    return {
-      rooms: 0,
-      tenants: 0,
-      leases: 0,
-      deposits: 0,
-      meters: 0,
-      meterReadings: 0,
-      bills: 0,
-      payments: 0,
     };
   }
 }

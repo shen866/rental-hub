@@ -48,7 +48,12 @@ import {
   StatusTag,
 } from '../../components';
 import { formatAmount, formatDate } from '../../lib/format';
-import { depositBillName, renderBillContent } from '../../lib/bill';
+import {
+  depositBillName,
+  isOverdueBill,
+  isUnsettled,
+  renderBillContent,
+} from '../../lib/bill';
 import { useErrorMessage } from '../../lib/http';
 
 /** 列表项：账单 + 后端派生的逾期标记 */
@@ -66,29 +71,6 @@ interface ReadingFormValues {
 interface GenerateFormValues {
   leaseId?: string;
   today?: Dayjs;
-}
-
-/** 收款方式四宫格（覆盖 99% 场景，比下拉少一次点击） */
-const PAY_METHODS: {
-  value: RecordPaymentDtoMethod;
-  label: string;
-  emoji: string;
-}[] = [
-  { value: 'WECHAT', label: '微信', emoji: '💚' },
-  { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
-  { value: 'CASH', label: '现金', emoji: '💵' },
-  { value: 'BANK_TRANSFER', label: '转账', emoji: '🏦' },
-];
-
-function isUnsettled(bill: Bill): boolean {
-  return (
-    bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
-  );
-}
-
-/** 账单是否逾期（派生：截止日已过且未结清） */
-function isOverdueBill(bill: Bill): boolean {
-  return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
 }
 
 function overdueDays(bill: Bill): number {
@@ -859,7 +841,6 @@ export default function BillListPage() {
         direction="collect"
         title="收款登记"
         okText="✓ 确认收款"
-        methods={PAY_METHODS}
         initialAmount={
           paymentBill
             ? paymentBill.totalAmount - paymentBill.paidAmount
@@ -958,7 +939,6 @@ export default function BillListPage() {
         direction="collect"
         title="一次收齐"
         okText="✓ 确认收款"
-        methods={PAY_METHODS}
         initialAmount={
           paymentGroup ? paymentGroup.collectibleRemaining : undefined
         }

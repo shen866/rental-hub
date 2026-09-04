@@ -18,7 +18,11 @@ import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills/services/payments.service';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
-import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
+import {
+  CYCLE_MONTHS,
+  Lease,
+  LeaseStatus,
+} from '../leases/entities/lease.entity';
 import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
 import {
   TerminateLeaseDto,
@@ -33,12 +37,6 @@ import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { Settlement, SettlementStatus } from './entities/settlement.entity';
 
 dayjs.extend(utc);
-
-const CYCLE_MONTHS: Record<RentCycle, number> = {
-  MONTHLY: 1,
-  QUARTERLY: 3,
-  YEARLY: 12,
-};
 
 type TailBillInput = {
   lease: Lease & { fees?: LeaseFee[] };

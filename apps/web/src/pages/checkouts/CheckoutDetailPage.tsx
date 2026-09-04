@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { App, Button, Descriptions, Form, Input, Modal, Spin } from 'antd';
-import dayjs from 'dayjs';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useCheckoutsControllerGetById,
@@ -15,6 +14,7 @@ import {
 } from '../../components';
 import { CHECKOUT_STATUS, SETTLEMENT_STATUS } from '../../constants/enums';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
+import { isEarlyTermination } from '../../lib/checkout';
 import { useErrorMessage } from '../../lib/http';
 
 type CheckoutDetail = {
@@ -52,13 +52,6 @@ type CheckoutDetail = {
     landlord?: { name?: string } | null;
   } | null;
 };
-
-/** 检测是否提前退租：退租日期早于租约/合同结束日 */
-function isEarlyTermination(checkout: CheckoutDetail): boolean {
-  const end = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
-  if (!end || !checkout.terminateDate) return false;
-  return dayjs(checkout.terminateDate).isBefore(dayjs(end), 'day');
-}
 
 /** 根据状态为每一步生成状态 class */
 function stepClass(status: string, stepIdx: 1 | 2 | 3 | 4): string {

@@ -13,7 +13,7 @@ import {
 } from '../../../common/utils/money.util';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
-import { RentCycle } from '../../leases/entities/lease.entity';
+import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import {
   EscalationType,
   MasterLease,
@@ -30,13 +30,6 @@ dayjs.extend(utc);
 
 /** 账期日对齐 UTC 零点 */
 const startOfDay = (date: Date | string) => dayjs.utc(date).startOf('day');
-
-/** 付款周期对应的月数 */
-const CYCLE_MONTHS: Record<RentCycle, number> = {
-  [RentCycle.MONTHLY]: 1,
-  [RentCycle.QUARTERLY]: 3,
-  [RentCycle.YEARLY]: 12,
-};
 
 type MasterUtilityReadings = {
   previousWater: MeterReading | null;

@@ -28,8 +28,6 @@ import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease
 import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
 import { PayLandlordDepositDto } from './dto/pay-landlord-deposit.dto';
 import { RenewMasterLeaseDto } from './dto/renew-master-lease.dto';
-import { SettleLandlordDepositResultDto } from './dto/settle-landlord-deposit-result.dto';
-import { SettleLandlordDepositDto } from './dto/settle-landlord-deposit.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
 import { TerminateMasterLeaseResultDto } from './dto/terminate-master-lease-result.dto';
@@ -39,7 +37,6 @@ import { ForceTerminateMasterLeaseService } from './services/force-terminate-mas
 import { LandlordDepositService } from './services/landlord-deposit.service';
 import { MasterLeasesService } from './services/master-leases.service';
 import { RenewMasterLeaseService } from './services/renew-master-lease.service';
-import { SettleLandlordDepositService } from './services/settle-landlord-deposit.service';
 import { SignMasterLeaseService } from './services/sign-master-lease.service';
 import { TerminateMasterLeaseService } from './services/terminate-master-lease.service';
 
@@ -54,7 +51,6 @@ export class MasterLeasesController {
     private readonly renewMasterLeaseService: RenewMasterLeaseService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
     private readonly forceTerminateMasterLeaseService: ForceTerminateMasterLeaseService,
-    private readonly settleLandlordDepositService: SettleLandlordDepositService,
     private readonly landlordDepositService: LandlordDepositService,
   ) {}
 
@@ -165,25 +161,6 @@ export class MasterLeasesController {
       paidAt: dto.paidAt ? new Date(dto.paidAt) : undefined,
       operatorId: user.id,
       note: dto.note,
-    });
-  }
-
-  @Post(':id/deposit/settle')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
-  @ApiOperation({
-    summary: '房东押金清算（landlordDeposit.settle：被扣 + 回收）',
-  })
-  @ApiCreatedResponse({ type: SettleLandlordDepositResultDto })
-  @ApiNotFoundResponse({ description: '拿房合同不存在或没有押金记录' })
-  @ApiBadRequestResponse({ description: '扣减加回收金额超过押金可用额' })
-  settleDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-    @Body() dto: SettleLandlordDepositDto,
-  ) {
-    return this.settleLandlordDepositService.execute(id, {
-      ...dto,
-      operatorId: user.id,
     });
   }
 }

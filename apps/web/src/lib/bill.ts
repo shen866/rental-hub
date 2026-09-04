@@ -1,7 +1,24 @@
-import { BillItemCategory, type Bill } from '@rental-hub/api-client';
+import dayjs from 'dayjs';
+import {
+  BillItemCategory,
+  BillStatus,
+  type Bill,
+} from '@rental-hub/api-client';
 import { createElement, type ReactNode } from 'react';
 import { BILL_CATEGORY, BILL_SOURCE, enumLabel } from '../constants/enums';
 import { formatAmount } from './format';
+
+/** 账单是否未结清（UNPAID / PENDING 待抄表） */
+export function isUnsettled(bill: Bill): boolean {
+  return (
+    bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
+  );
+}
+
+/** 账单是否逾期（派生：截止日已过且未结清） */
+export function isOverdueBill(bill: Bill): boolean {
+  return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
+}
 
 /** 押金账单的押金条目名称（房间押金 / 钥匙押金）；非押金账单返回 undefined */
 export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {

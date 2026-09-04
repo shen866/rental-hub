@@ -53,7 +53,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "type": "object"
+                    "$ref": "#/components/schemas/User"
                   }
                 }
               }
@@ -2121,51 +2121,6 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/leases/{id}/deposit/settle": {
-      "post": {
-        "operationId": "LeasesController_settleDeposit",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleDepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettleDepositResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "押金或账单状态不合法"
-          },
-          "404": {
-            "description": "租约不存在"
-          }
-        },
-        "summary": "押金清算（deposit.settle：抵扣未结 → 退款/尾账）",
-        "tags": ["Leases"]
-      }
-    },
     "/api/v1/staff/deposits": {
       "get": {
         "operationId": "DepositsController_list",
@@ -2900,51 +2855,6 @@
         "tags": ["MasterLeases"]
       }
     },
-    "/api/v1/staff/master-leases/{id}/deposit/settle": {
-      "post": {
-        "operationId": "MasterLeasesController_settleDeposit",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SettleLandlordDepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SettleLandlordDepositResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "扣减加回收金额超过押金可用额"
-          },
-          "404": {
-            "description": "拿房合同不存在或没有押金记录"
-          }
-        },
-        "summary": "房东押金清算（landlordDeposit.settle：被扣 + 回收）",
-        "tags": ["MasterLeases"]
-      }
-    },
     "/api/v1/staff/landlord-deposits": {
       "get": {
         "operationId": "LandlordDepositsController_list",
@@ -3524,24 +3434,6 @@
       }
     },
     "schemas": {
-      "AddMemberDto": {
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string"
-          },
-          "username": {
-            "type": "string"
-          },
-          "password": {
-            "type": "string"
-          },
-          "roleId": {
-            "type": "string"
-          }
-        },
-        "required": ["phone", "username", "password", "roleId"]
-      },
       "Role": {
         "type": "object",
         "properties": {
@@ -3647,6 +3539,24 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "AddMemberDto": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          }
+        },
+        "required": ["phone", "username", "password", "roleId"]
       },
       "UpdateMemberDto": {
         "type": "object",
@@ -5910,86 +5820,6 @@
           "settlementBillIds"
         ]
       },
-      "SettleDepositDto": {
-        "type": "object",
-        "properties": {
-          "refundMethod": {
-            "type": "string",
-            "description": "押金余款退回方式（缺省 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
-          },
-          "note": {
-            "type": "string",
-            "description": "清算备注"
-          }
-        }
-      },
-      "SettleDepositResultDto": {
-        "type": "object",
-        "properties": {
-          "deposits": {
-            "description": "清算后的押金记录",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Deposit"
-            }
-          },
-          "deductTransactions": {
-            "description": "抵扣流水（DEDUCT）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DepositTransaction"
-            }
-          },
-          "refundTransactions": {
-            "description": "退款流水（REFUND）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DepositTransaction"
-            }
-          },
-          "unpaidBeforeAmount": {
-            "type": "number",
-            "description": "清算前未结账单余额合计（含尾期账单）"
-          },
-          "deductedAmount": {
-            "type": "number",
-            "description": "押金抵扣额 = ΣDEDUCT 流水"
-          },
-          "refundedAmount": {
-            "type": "number",
-            "description": "押金退回额 = ΣREFUND 流水"
-          },
-          "outstandingAmount": {
-            "type": "number",
-            "description": "尾账差额：押金不足时租客倒欠（Σ尾账未收）"
-          },
-          "settlementBillIds": {
-            "description": "改标 SETTLEMENT 的尾账账单 id",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "deposits",
-          "deductTransactions",
-          "refundTransactions",
-          "unpaidBeforeAmount",
-          "deductedAmount",
-          "refundedAmount",
-          "outstandingAmount",
-          "settlementBillIds"
-        ]
-      },
       "MasterLeaseEscalation": {
         "type": "object",
         "properties": {
@@ -7003,70 +6833,6 @@
           }
         },
         "required": ["amount", "method"]
-      },
-      "SettleLandlordDepositDto": {
-        "type": "object",
-        "properties": {
-          "deductAmount": {
-            "type": "number",
-            "description": "被房东扣减金额（欠费/损坏）",
-            "minimum": 0
-          },
-          "recoverAmount": {
-            "type": "number",
-            "description": "从房东处回收金额",
-            "minimum": 0
-          },
-          "recoverMethod": {
-            "type": "string",
-            "description": "回收方式（recoveredAmount > 0 时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
-          },
-          "note": {
-            "type": "string"
-          }
-        }
-      },
-      "SettleLandlordDepositResultDto": {
-        "type": "object",
-        "properties": {
-          "deposit": {
-            "description": "清算后的押金记录",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LandlordDeposit"
-              }
-            ]
-          },
-          "deductTransaction": {
-            "nullable": true,
-            "description": "被扣流水（DEDUCT，未扣减时为 null）",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LandlordDepositTransaction"
-              }
-            ]
-          },
-          "recoverTransaction": {
-            "nullable": true,
-            "description": "回收流水（RECOVER，未回收时为 null）",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/LandlordDepositTransaction"
-              }
-            ]
-          }
-        },
-        "required": ["deposit", "deductTransaction", "recoverTransaction"]
       },
       "ExpenseItem": {
         "type": "object",

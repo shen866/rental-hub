@@ -15,7 +15,7 @@ import {
   MasterLeasesService,
   startOfMasterLeaseDay,
 } from './master-leases.service';
-import { landlordDepositAvailable } from './settle-landlord-deposit.service';
+import { depositAvailable } from '../../../common/utils/money.util';
 
 /**
  * 续租编排（masterLease.renew），同一事务内：
@@ -88,7 +88,7 @@ export class RenewMasterLeaseService {
         oldLease.id,
         manager,
       );
-      const available = oldDeposit ? landlordDepositAvailable(oldDeposit) : 0;
+      const available = oldDeposit ? depositAvailable(oldDeposit) : 0;
       if (oldDeposit && available > 0) {
         await this.landlordDepositService.recordTransaction(
           {

@@ -9,12 +9,11 @@ import {
   randomPhone,
   TestAccount,
 } from './helpers';
+import { roundMoney } from '../src/common/utils/money.util';
 
 dayjs.extend(utc);
 
 const today = () => dayjs.utc().startOf('day');
-const round2 = (value: number) =>
-  Math.round((value + Number.EPSILON) * 100) / 100;
 
 describe('租约退租与续租结算（e2e）', () => {
   let app: INestApplication;
@@ -134,10 +133,9 @@ describe('租约退租与续租结算（e2e）', () => {
     ).toBe(true);
 
     const deposit = term.body.data.deposits.find((d: any) => d.type === 'ROOM');
-    expect(round2(deposit.deductedAmount + deposit.refundedAmount)).toBeCloseTo(
-      deposit.paidAmount,
-      2,
-    );
+    expect(
+      roundMoney(deposit.deductedAmount + deposit.refundedAmount),
+    ).toBeCloseTo(deposit.paidAmount, 2);
   });
 
   it('统一结算（缺省）：结算后未完成账单自动核销 WRITTEN_OFF 并备注退租统一结算', async () => {
@@ -179,7 +177,7 @@ describe('租约退租与续租结算（e2e）', () => {
       expect(Number(bill.totalAmount)).toBeGreaterThan(0);
     }
     // 倒欠金额只沉淀在结算单快照，与核销账单未收余额合计一致
-    const writtenOffRemaining = round2(
+    const writtenOffRemaining = roundMoney(
       writtenOff.reduce(
         (sum: number, b: any) =>
           sum + Number(b.totalAmount) - Number(b.paidAmount),
@@ -221,7 +219,7 @@ describe('租约退租与续租结算（e2e）', () => {
       ['UNPAID', 'PENDING'].includes(b.status),
     );
     for (const bill of open) {
-      const remaining = round2(
+      const remaining = roundMoney(
         Number(bill.totalAmount) - Number(bill.paidAmount),
       );
       await http()

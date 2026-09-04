@@ -23,19 +23,16 @@ import { PERMISSIONS } from '../../roles/permissions.constants';
 import { User } from '../../users/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import { LeaseDetailResponseDto } from '../dto/lease-response.dto';
-import { SettleDepositResultDto } from '../dto/settle-deposit-result.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseResultDto } from '../dto/renew-lease-result.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
-import { SettleDepositDto } from '../dto/settle-deposit.dto';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
 import { Lease } from '../entities/lease.entity';
 import { LeasesService } from '../services/leases.service';
 import { ActivateLeaseService } from '../services/activate-lease.service';
 import { RenewLeaseService } from '../services/renew-lease.service';
-import { SettleDepositService } from '../services/settle-deposit.service';
 import { SignLeaseService } from '../services/sign-lease.service';
 import { TerminateLeaseService } from '../services/terminate-lease.service';
 
@@ -48,7 +45,6 @@ export class LeasesController {
     private readonly activateLeaseService: ActivateLeaseService,
     private readonly terminateLeaseService: TerminateLeaseService,
     private readonly renewLeaseService: RenewLeaseService,
-    private readonly settleDepositService: SettleDepositService,
   ) {}
 
   @Get()
@@ -128,23 +124,5 @@ export class LeasesController {
     @Body() dto: TerminateLeaseDto,
   ) {
     return this.terminateLeaseService.execute(id, dto, user.id);
-  }
-
-  @Post(':id/deposit/settle')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({ summary: '押金清算（deposit.settle：抵扣未结 → 退款/尾账）' })
-  @ApiCreatedResponse({ type: SettleDepositResultDto })
-  @ApiNotFoundResponse({ description: '租约不存在' })
-  @ApiBadRequestResponse({ description: '押金或账单状态不合法' })
-  settleDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-    @Body() dto: SettleDepositDto,
-  ) {
-    return this.settleDepositService.execute(id, {
-      operatorId: user.id,
-      refundMethod: dto.refundMethod,
-      note: dto.note,
-    });
   }
 }

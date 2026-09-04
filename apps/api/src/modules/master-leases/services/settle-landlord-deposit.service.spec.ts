@@ -6,15 +6,13 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
-import {
-  landlordDepositAvailable,
-  SettleLandlordDepositService,
-} from './settle-landlord-deposit.service';
+import { depositAvailable } from '../../../common/utils/money.util';
+import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 
-describe('landlordDepositAvailable', () => {
+describe('depositAvailable（押金可用额，租客/房东共用）', () => {
   it('押金可用额 = 实收 − 已扣 − 已回收', () => {
     expect(
-      landlordDepositAvailable({
+      depositAvailable({
         paidAmount: 3000,
         deductedAmount: 500,
         refundedAmount: 1000,
