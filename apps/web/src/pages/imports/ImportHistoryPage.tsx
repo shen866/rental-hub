@@ -102,14 +102,21 @@ export default function ImportHistoryPage() {
   const [preview, setPreview] = useState<ImportHistoryPreviewResultDto | null>(
     null,
   );
+  const [uploadKey, setUploadKey] = useState(0);
 
   const previewMutation = useImportsControllerPreview({
     mutation: {
       onSuccess: (res) => {
         setPreview(res.data);
+        setFileList([]);
+        setUploadKey((k) => k + 1);
         message.success('预览完成，请检查数据');
       },
-      onError: showError,
+      onError: (err) => {
+        showError(err);
+        setFileList([]);
+        setUploadKey((k) => k + 1);
+      },
     },
   });
 
@@ -164,6 +171,7 @@ export default function ImportHistoryPage() {
   );
 
   const handleUpload = (file: File) => {
+    setPreview(null);
     previewMutation.mutate({ data: { file } });
     return false;
   };
@@ -196,6 +204,7 @@ export default function ImportHistoryPage() {
 
         <Card title="上传 Excel">
           <Upload
+            key={uploadKey}
             accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
             fileList={fileList}
             beforeUpload={handleUpload}

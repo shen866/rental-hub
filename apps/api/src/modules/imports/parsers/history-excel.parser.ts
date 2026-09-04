@@ -13,6 +13,7 @@ export interface ColumnDescriptor {
   header: string;
   field: string;
   numeric?: boolean;
+  date?: boolean;
   required?: boolean;
 }
 
@@ -22,8 +23,8 @@ export const LEASE_COLUMNS: ColumnDescriptor[] = [
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },
-  { header: '租约开始日期', field: 'startDate', required: true },
-  { header: '租约结束日期', field: 'endDate' },
+  { header: '租约开始日期', field: 'startDate', date: true, required: true },
+  { header: '租约结束日期', field: 'endDate', date: true },
   { header: '租金', field: 'rentAmount', numeric: true, required: true },
   { header: '管理费', field: 'managementFee', numeric: true },
   { header: '网费', field: 'networkFee', numeric: true },
@@ -39,7 +40,7 @@ export const LEASE_COLUMNS: ColumnDescriptor[] = [
 export const READING_COLUMNS: ColumnDescriptor[] = [
   { header: '公寓名称', field: 'apartmentName', required: true },
   { header: '房间号', field: 'roomNo', required: true },
-  { header: '抄表日期', field: 'readingDate', required: true },
+  { header: '抄表日期', field: 'readingDate', date: true, required: true },
   { header: '水表读数', field: 'waterValue', numeric: true },
   { header: '电表读数', field: 'powerValue', numeric: true },
   { header: '备注', field: 'note' },
@@ -71,10 +72,10 @@ export class HistoryExcelParser {
     return { leases, readings };
   }
 
-  /** 解析工作簿对象 */
+  /** 解析工作簿对象（日期单元格解析为 Date，避免拿到 Excel 序列号） */
   readWorkbook(buffer: Buffer): XLSX.WorkBook {
     try {
-      return XLSX.read(buffer, { type: 'buffer' });
+      return XLSX.read(buffer, { type: 'buffer', cellDates: true });
     } catch {
       throw new BadRequestException('无法解析 Excel 文件，请检查文件格式');
     }
@@ -158,7 +159,7 @@ export class HistoryExcelParser {
     });
   }
 
-  /** 按列定义把原始行映射为字段对象（字符串去空格，数字转 number） */
+  /** 按列定义把原始行映射为字段对象（字符串去空格，数字转 number，日期归一化为 YYYY-MM-DD） */
   private mapRow<TRow extends { rowNumber: number }>(
     rowNumber: number,
     raw: unknown[],
@@ -171,17 +172,60 @@ export class HistoryExcelParser {
       if (index === undefined) continue;
       const value = raw[index];
       if (value === undefined || value === null) continue;
-      if (typeof value !== 'string' && typeof value !== 'number') continue;
-      row[col.field] = col.numeric
-        ? this.toNumber(value)
-        : String(value).trim();
+      if (col.numeric) {
+        row[col.field] = this.toNumber(value);
+      } else if (col.date) {
+        row[col.field] = this.toDateString(value);
+      } else if (typeof value === 'string' || typeof value === 'number') {
+        row[col.field] = String(value).trim();
+      }
     }
     return row as unknown as TRow;
   }
 
   /** 数字单元格归一化：无法解析时返回 undefined，交由行校验报错 */
-  private toNumber(value: string | number): number | undefined {
-    const num = typeof value === 'number' ? value : Number(value.trim());
+  private toNumber(value: unknown): number | undefined {
+    if (typeof value === 'number') return value;
+    if (typeof value !== 'string') return undefined;
+    const num = Number(value.trim());
     return Number.isNaN(num) ? undefined : num;
+  }
+
+  /** 日期单元格归一化为 YYYY-MM-DD 字符串；无法解析时返回 undefined，交由行校验报错 */
+  private toDateString(value: unknown): string | undefined {
+    if (value instanceof Date) {
+      return this.formatDate(value);
+    }
+    if (typeof value === 'number') {
+      const date = this.excelSerialToDate(value);
+      return date ? this.formatDate(date) : undefined;
+    }
+    if (typeof value === 'string') {
+      return value.trim();
+    }
+    return undefined;
+  }
+
+  /** Excel 序列号 → Date（xlsx SSF 内部已处理 1900 闰年 bug） */
+  private excelSerialToDate(serial: number): Date | undefined {
+    interface SsfDateParts {
+      y: number;
+      m: number;
+      d: number;
+    }
+    const ssf = XLSX.SSF as {
+      parse_date_code?: (code: number) => SsfDateParts | undefined;
+    };
+    const parsed = ssf.parse_date_code?.(serial);
+    if (!parsed) return undefined;
+    return new Date(parsed.y, parsed.m - 1, parsed.d);
+  }
+
+  /** 格式化为 YYYY-MM-DD（xlsx 读回的 Date 对象按本地日历日解释） */
+  private formatDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   }
 }

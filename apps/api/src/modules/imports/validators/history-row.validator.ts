@@ -106,10 +106,16 @@ export class HistoryRowValidator {
     if (!row.startDate) {
       addError('租约开始日期', '租约开始日期不能为空');
     } else if (!this.isValidDate(row.startDate)) {
-      addError('租约开始日期', '日期格式应为 YYYY-MM-DD');
+      addError(
+        '租约开始日期',
+        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
+      );
     }
     if (row.endDate && !this.isValidDate(row.endDate)) {
-      addError('租约结束日期', '日期格式应为 YYYY-MM-DD');
+      addError(
+        '租约结束日期',
+        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
+      );
     }
     if (row.rentAmount === undefined || row.rentAmount === null) {
       addError('租金', '租金不能为空');
@@ -129,9 +135,9 @@ export class HistoryRowValidator {
     ]);
     if (errors.length > before) return null;
 
-    const startDate = dayjs.utc(row.startDate).startOf('day');
+    const startDate = this.parseDate(row.startDate);
     const endDate = row.endDate
-      ? dayjs.utc(row.endDate).startOf('day')
+      ? this.parseDate(row.endDate)
       : startDate.add(DEFAULT_LEASE_MONTHS, 'month');
     if (!endDate.isAfter(startDate, 'day')) {
       addError('租约结束日期', '租约结束日期必须晚于开始日期');
@@ -172,7 +178,10 @@ export class HistoryRowValidator {
     if (!row.readingDate) {
       addError('抄表日期', '抄表日期不能为空');
     } else if (!this.isValidDate(row.readingDate)) {
-      addError('抄表日期', '日期格式应为 YYYY-MM-DD');
+      addError(
+        '抄表日期',
+        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
+      );
     }
     this.assertNonNegative(addError, [
       ['水表读数', row.waterValue],
@@ -187,7 +196,7 @@ export class HistoryRowValidator {
       rowNumber: row.rowNumber,
       apartmentName: row.apartmentName!,
       roomNo: row.roomNo!,
-      readingDate: dayjs.utc(row.readingDate).startOf('day').toDate(),
+      readingDate: this.parseDate(row.readingDate).toDate(),
       waterValue: row.waterValue,
       powerValue: row.powerValue,
       note: row.note,
@@ -386,8 +395,48 @@ export class HistoryRowValidator {
     }
   }
 
-  /** 严格 YYYY-MM-DD 日期校验（正则限格式 + dayjs 验合法性） */
+  /** 把支持的日期字符串解析为 dayjs UTC 零点对象 */
+  private parseDate(value: string | undefined): dayjs.Dayjs {
+    if (!value) {
+      throw new Error('日期格式不正确');
+    }
+    const parts = this.tryParseDateParts(value);
+    if (!parts) {
+      throw new Error('日期格式不正确');
+    }
+    const { year, month, day } = parts;
+    return dayjs
+      .utc(
+        `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      )
+      .startOf('day');
+  }
+
+  /** 支持的日期格式：YYYY-MM-DD / YYYY/MM/DD / YYYY年M月D日 */
+  private tryParseDateParts(
+    value: string,
+  ): { year: number; month: number; day: number } | null {
+    const match =
+      /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(value) ||
+      /^(\d{4})年(\d{1,2})月(\d{1,2})日$/.exec(value);
+    if (!match) return null;
+    return {
+      year: Number(match[1]),
+      month: Number(match[2]),
+      day: Number(match[3]),
+    };
+  }
+
+  /** 日期格式与合法性校验（如 2024-02-30 视为非法） */
   private isValidDate(value: string): boolean {
-    return /^\d{4}-\d{2}-\d{2}$/.test(value) && dayjs(value).isValid();
+    const parts = this.tryParseDateParts(value);
+    if (!parts) return false;
+    const { year, month, day } = parts;
+    const date = new Date(year, month - 1, day);
+    return (
+      date.getFullYear() === year &&
+      date.getMonth() === month - 1 &&
+      date.getDate() === day
+    );
   }
 }

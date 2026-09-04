@@ -102,9 +102,32 @@ describe('HistoryRowValidator', () => {
     expect(errors.some((e) => e.column === '租客手机号')).toBe(true);
   });
 
-  it('日期格式错误应报错（严格 YYYY-MM-DD）', () => {
-    const { errors } = validate([buildLeaseRow({ startDate: '2024/01/01' })]);
+  it('日期格式错误应报错', () => {
+    const { errors } = validate([buildLeaseRow({ startDate: '2024-13-01' })]);
     expect(errors.some((e) => e.column === '租约开始日期')).toBe(true);
+  });
+
+  it('应支持 YYYY/MM/DD 日期格式', () => {
+    const { data, errors } = validate([
+      buildLeaseRow({ startDate: '2024/01/01' }),
+    ]);
+    expect(errors).toHaveLength(0);
+    expect(dayjs.utc(data.leases[0].startDate).format('YYYY-MM-DD')).toBe(
+      '2024-01-01',
+    );
+  });
+
+  it('应支持 YYYY年M月D日 日期格式', () => {
+    const { data, errors } = validate([
+      buildLeaseRow({ startDate: '2024年1月1日', endDate: '2024年6月30日' }),
+    ]);
+    expect(errors).toHaveLength(0);
+    expect(dayjs.utc(data.leases[0].startDate).format('YYYY-MM-DD')).toBe(
+      '2024-01-01',
+    );
+    expect(dayjs.utc(data.leases[0].endDate).format('YYYY-MM-DD')).toBe(
+      '2024-06-30',
+    );
   });
 
   it('结束日期不晚于开始日期应报错', () => {

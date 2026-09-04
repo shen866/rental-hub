@@ -178,4 +178,51 @@ describe('HistoryExcelParser', () => {
       BadRequestException,
     );
   });
+
+  it('应把 Excel 日期单元格解析为 YYYY-MM-DD 字符串', () => {
+    const workbook = XLSX.utils.book_new();
+    const leaseSheet = XLSX.utils.aoa_to_sheet([
+      LEASE_HEADERS,
+      [
+        '阳光花园',
+        '101',
+        '张三',
+        '13800138000',
+        new Date(Date.UTC(2024, 0, 1)),
+        new Date(Date.UTC(2024, 5, 30)),
+        1500,
+        50,
+        30,
+        20,
+        1500,
+        100,
+        5,
+        1.5,
+        '示例租约',
+      ],
+    ]);
+    const readingSheet = XLSX.utils.aoa_to_sheet([
+      READING_HEADERS,
+      [
+        '阳光花园',
+        '101',
+        new Date(Date.UTC(2024, 0, 31)),
+        110,
+        560,
+        '1 月底抄表',
+      ],
+    ]);
+    XLSX.utils.book_append_sheet(workbook, leaseSheet, '租约台账');
+    XLSX.utils.book_append_sheet(workbook, readingSheet, '抄表记录');
+    const buffer = XLSX.write(workbook, {
+      type: 'buffer',
+      bookType: 'xlsx',
+    });
+
+    const { leases, readings } = parser.parse(buffer);
+
+    expect(leases[0].startDate).toBe('2024-01-01');
+    expect(leases[0].endDate).toBe('2024-06-30');
+    expect(readings[0].readingDate).toBe('2024-01-31');
+  });
 });
