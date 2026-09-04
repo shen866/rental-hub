@@ -22,6 +22,7 @@ import {
 } from '../../constants/enums';
 import { formatDateTime } from '../../lib/format';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageCard,
@@ -40,11 +41,13 @@ const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
   {
     title: '时间',
     dataIndex: 'createdAt',
+    width: 160,
     render: (value: string) => formatDateTime(value),
   },
   {
     title: '类型',
     dataIndex: 'type',
+    width: 100,
     render: (value: string) => (
       <EnumStatusTag map={DEPOSIT_TRANSACTION_TYPE} value={value} />
     ),
@@ -52,17 +55,20 @@ const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
   {
     title: '金额',
     dataIndex: 'amount',
+    width: 110,
     align: 'right',
     render: (value: number) => <MoneyText value={value} />,
   },
   {
     title: '方式',
     dataIndex: 'method',
+    width: 100,
     render: (value: string | null) => enumLabel(PAYMENT_METHOD, value),
   },
   {
     title: '备注',
     dataIndex: 'note',
+    ellipsis: true,
     render: (value: string | null) => value || '-',
   },
 ];
@@ -71,11 +77,13 @@ const landlordTransactionColumns: ColumnsType<LandlordDepositTransaction> = [
   {
     title: '时间',
     dataIndex: 'paidAt',
+    width: 160,
     render: (value: string) => formatDateTime(value),
   },
   {
     title: '类型',
     dataIndex: 'type',
+    width: 100,
     render: (value: string) => (
       <EnumStatusTag map={LANDLORD_DEPOSIT_TRANSACTION_TYPE} value={value} />
     ),
@@ -83,17 +91,20 @@ const landlordTransactionColumns: ColumnsType<LandlordDepositTransaction> = [
   {
     title: '金额',
     dataIndex: 'amount',
+    width: 110,
     align: 'right',
     render: (value: number) => <MoneyText value={value} />,
   },
   {
     title: '方式',
     dataIndex: 'method',
+    width: 100,
     render: (value: string | null) => enumLabel(PAYMENT_METHOD, value),
   },
   {
     title: '备注',
     dataIndex: 'note',
+    ellipsis: true,
     render: (value: string | null) => value || '-',
   },
 ];
@@ -144,23 +155,27 @@ export default function DepositLedgerPage() {
     {
       title: '类型',
       dataIndex: 'type',
+      width: 100,
       render: (value: string) => enumLabel(DEPOSIT_TYPE, value),
     },
     {
       title: '应收',
       dataIndex: 'amount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已收',
       dataIndex: 'paidAmount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="green" />,
     },
     {
       title: '已抵',
       dataIndex: 'deductedAmount',
+      width: 110,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -168,6 +183,7 @@ export default function DepositLedgerPage() {
     {
       title: '已退',
       dataIndex: 'refundedAmount',
+      width: 110,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -175,12 +191,14 @@ export default function DepositLedgerPage() {
     {
       title: '可用额',
       key: 'available',
+      width: 110,
       align: 'right',
       render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
     {
       title: '状态',
       dataIndex: 'status',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
       ),
@@ -202,18 +220,21 @@ export default function DepositLedgerPage() {
     {
       title: '应付',
       dataIndex: 'amount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已付',
       dataIndex: 'paidAmount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="red" />,
     },
     {
       title: '被扣',
       dataIndex: 'deductedAmount',
+      width: 110,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -221,6 +242,7 @@ export default function DepositLedgerPage() {
     {
       title: '已回收',
       dataIndex: 'refundedAmount',
+      width: 110,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -228,12 +250,14 @@ export default function DepositLedgerPage() {
     {
       title: '可用额',
       key: 'available',
+      width: 110,
       align: 'right',
       render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
     {
       title: '状态',
       dataIndex: 'status',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
       ),
@@ -295,6 +319,9 @@ export default function DepositLedgerPage() {
                     loading={tenantQuery.isLoading}
                     columns={tenantColumns}
                     dataSource={tenantDeposits}
+                    locale={{
+                      emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
+                    }}
                     pagination={{ pageSize: 20 }}
                     expandable={{
                       expandedRowRender: (record) => (
@@ -334,6 +361,9 @@ export default function DepositLedgerPage() {
                     loading={landlordQuery.isLoading}
                     columns={landlordColumns}
                     dataSource={landlordDeposits}
+                    locale={{
+                      emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
+                    }}
                     pagination={{ pageSize: 20 }}
                     expandable={{
                       expandedRowRender: (record) => (

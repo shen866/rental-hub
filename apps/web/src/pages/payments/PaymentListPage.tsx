@@ -10,6 +10,7 @@ import {
 import { PAYMENT_METHOD, enumOptions } from '../../constants/enums';
 import { formatDate, formatDateTime } from '../../lib/format';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageCard,
@@ -47,6 +48,7 @@ export default function PaymentListPage() {
       title: '收款时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
+      width: 160,
       render: (value: string) => formatDateTime(value),
     },
     {
@@ -63,12 +65,14 @@ export default function PaymentListPage() {
     {
       title: '账单出账日',
       key: 'billingDate',
+      width: 115,
       render: (_, record) => formatDate(record.bill?.billingDate),
     },
     {
       title: '实收金额',
       dataIndex: 'amount',
       key: 'amount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="green" />,
     },
@@ -76,6 +80,7 @@ export default function PaymentListPage() {
       title: '减免',
       dataIndex: 'discountAmount',
       key: 'discountAmount',
+      width: 110,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -84,6 +89,7 @@ export default function PaymentListPage() {
       title: '收款方式',
       dataIndex: 'method',
       key: 'method',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={PAYMENT_METHOD} value={value} />
       ),
@@ -92,6 +98,7 @@ export default function PaymentListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
@@ -134,6 +141,17 @@ export default function PaymentListPage() {
           loading={isLoading}
           dataSource={payments}
           columns={columns}
+          locale={{
+            emptyText:
+              method || range ? (
+                <EmptyState text="没有符合条件的收款记录" />
+              ) : (
+                <EmptyState
+                  icon="💰"
+                  text="还没有收款记录，收到租金后会显示在这里"
+                />
+              ),
+          }}
           pagination={{
             current: page,
             pageSize,

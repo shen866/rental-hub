@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 
 interface DetailHeaderProps {
@@ -32,13 +32,15 @@ export default function DetailHeader({
   return (
     <div className="ux-page-head ux-detail-head">
       {onBack && (
-        <Button
-          icon={<ArrowLeftOutlined />}
-          type="text"
-          onClick={onBack}
-          aria-label="返回"
-          style={{ marginTop: 2 }}
-        />
+        <Tooltip title="返回">
+          <Button
+            icon={<ArrowLeftOutlined />}
+            type="text"
+            onClick={onBack}
+            aria-label="返回"
+            style={{ marginTop: 2 }}
+          />
+        </Tooltip>
       )}
       {avatarText && <div className="ux-detail-avatar">{avatarText}</div>}
       <div style={{ minWidth: 0, flex: 1 }}>

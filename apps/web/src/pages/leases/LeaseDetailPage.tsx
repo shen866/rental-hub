@@ -10,7 +10,6 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Radio,
   Select,
   Space,
   Spin,
@@ -29,17 +28,15 @@ import {
   useLeasesControllerActivate,
   useLeasesControllerGetById,
   useLeasesControllerRenew,
-  useLeasesControllerTerminate,
   useLeasesControllerUpdate,
   type Bill,
   type Deposit,
   type LeaseFee,
   type RenewLeaseDto,
-  type TerminateLeaseDto,
-  type TerminateLeaseResultDto,
   type UpdateLeaseDto,
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
+import TerminateLeaseButton from './TerminateLeaseButton';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import { depositBillName } from '../../lib/bill';
@@ -53,11 +50,10 @@ import {
   enumOptions,
   FEE_TYPE,
   LEASE_STATUS,
-  PAYMENT_METHOD,
   RENT_CYCLE,
 } from '../../constants/enums';
 
-type ActionModal = 'update' | 'renew' | 'terminate' | null;
+type ActionModal = 'update' | 'renew' | null;
 
 interface UpdateForm {
   rentAmount: number;
@@ -81,16 +77,6 @@ interface RenewForm {
   autoRenew?: boolean;
 }
 
-interface TerminateForm {
-  inspectionNote?: string;
-  damageDeduction?: number;
-  terminateDate?: Dayjs;
-  finalWaterReading?: number;
-  finalPowerReading?: number;
-  refundMethod?: string;
-  unfinishedBillHandling?: string;
-}
-
 /** 租期展示文本：无结束日（自动续租的不定期租约）显示「不定期」 */
 function periodText(
   start: string | null | undefined,
@@ -108,9 +94,6 @@ export default function LeaseDetailPage() {
   const [activeModal, setActiveModal] = useState<ActionModal>(null);
   const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
-  const [terminateForm] = Form.useForm<TerminateForm>();
-  // 退租日期实时监听：早于租约结束日时提示「提前退租，默认押金不退」（仅提示，F-20）
-  const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
 
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
@@ -119,10 +102,6 @@ export default function LeaseDetailPage() {
   const bills = (billsQuery.data?.data?.items ?? []).filter(
     (b) => b.leaseId === id,
   );
-
-  const unpaidBillsTotal = bills
-    .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
-    .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0);
 
   const onSuccess = (text: string) => () => {
     message.success(text);
@@ -143,26 +122,6 @@ export default function LeaseDetailPage() {
       onError: showError,
     },
   });
-  const terminateMutation = useLeasesControllerTerminate({
-    mutation: {
-      onSuccess: (resp) => {
-        const result = resp.data as TerminateLeaseResultDto;
-        setActiveModal(null);
-        if (result.isEarly) {
-          message.warning('该租约为提前退租，默认押金不退');
-        } else {
-          message.success('退租完成');
-        }
-        void refetch();
-        void billsQuery.refetch();
-        // F-6：跳转验收单详情，查看完整结算（尾期账单 / 押金清算 / 结算单）
-        if (result.checkoutId) {
-          void navigate(`/checkouts/${result.checkoutId}`);
-        }
-      },
-      onError: showError,
-    },
-  });
 
   if (isLoading || !lease) {
     return (
@@ -180,11 +139,6 @@ export default function LeaseDetailPage() {
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease.endDate === null || lease.endDate === undefined;
-
-  const depositAvailable = lease.deposits.reduce(
-    (sum, d) => sum + (d.paidAmount - d.refundedAmount - d.deductedAmount),
-    0,
-  );
 
   const openUpdate = () => {
     updateForm.setFieldsValue({
@@ -265,42 +219,6 @@ export default function LeaseDetailPage() {
     renewMutation.mutate({ id, data: dto });
   };
 
-  const onTerminate = (values: TerminateForm) => {
-    const dto: TerminateLeaseDto = {
-      ...(values.inspectionNote
-        ? { inspectionNote: values.inspectionNote }
-        : {}),
-      ...(values.damageDeduction !== undefined &&
-      values.damageDeduction !== null
-        ? { damageDeduction: values.damageDeduction }
-        : {}),
-      ...(values.terminateDate
-        ? { terminateDate: values.terminateDate.format('YYYY-MM-DD') }
-        : {}),
-      ...(values.finalWaterReading !== undefined &&
-      values.finalWaterReading !== null
-        ? { finalWaterReading: values.finalWaterReading }
-        : {}),
-      ...(values.finalPowerReading !== undefined &&
-      values.finalPowerReading !== null
-        ? { finalPowerReading: values.finalPowerReading }
-        : {}),
-      ...(values.refundMethod
-        ? {
-            refundMethod:
-              values.refundMethod as TerminateLeaseDto['refundMethod'],
-          }
-        : {}),
-      ...(values.unfinishedBillHandling
-        ? {
-            unfinishedBillHandling:
-              values.unfinishedBillHandling as TerminateLeaseDto['unfinishedBillHandling'],
-          }
-        : {}),
-    };
-    terminateMutation.mutate({ id, data: dto });
-  };
-
   const feesFormList = (
     <Form.List name="fees">
       {(fields, { add, remove }) => (
@@ -337,7 +255,9 @@ export default function LeaseDetailPage() {
               >
                 <InputNumber min={1} precision={2} style={{ width: 130 }} />
               </Form.Item>
-              <MinusCircleOutlined onClick={() => remove(field.name)} />
+              <Tooltip title="删除此行">
+                <MinusCircleOutlined onClick={() => remove(field.name)} />
+              </Tooltip>
             </Space>
           ))}
           <Form.Item>
@@ -392,9 +312,13 @@ export default function LeaseDetailPage() {
                 <Button onClick={openRenew}>续租</Button>
               ))}
             {canRenewOrTerminate && (
-              <Button danger onClick={() => setActiveModal('terminate')}>
-                退租
-              </Button>
+              <TerminateLeaseButton
+                leaseId={id}
+                onSuccess={() => {
+                  void refetch();
+                  void billsQuery.refetch();
+                }}
+              />
             )}
           </Space>
         }
@@ -475,12 +399,14 @@ export default function LeaseDetailPage() {
                   {
                     title: '类型',
                     dataIndex: 'type',
+                    width: 100,
                     render: (v: string) => enumLabel(FEE_TYPE, v),
                   },
                   { title: '名称', dataIndex: 'name' },
                   {
                     title: '每期金额',
                     dataIndex: 'amount',
+                    width: 110,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -500,23 +426,27 @@ export default function LeaseDetailPage() {
                   {
                     title: '类型',
                     dataIndex: 'type',
+                    width: 100,
                     render: (v: string) => enumLabel(DEPOSIT_TYPE, v),
                   },
                   {
                     title: '金额',
                     dataIndex: 'amount',
+                    width: 110,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
                   {
                     title: '已收',
                     dataIndex: 'paidAmount',
+                    width: 110,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
                   {
                     title: '已退/已抵',
                     key: 'refunded',
+                    width: 140,
                     align: 'right',
                     render: (_, record) =>
                       `${formatAmount(record.refundedAmount)} / ${formatAmount(record.deductedAmount)}`,
@@ -524,6 +454,7 @@ export default function LeaseDetailPage() {
                   {
                     title: '状态',
                     dataIndex: 'status',
+                    width: 100,
                     render: (v: string) => (
                       <EnumStatusTag map={DEPOSIT_STATUS} value={v} />
                     ),
@@ -551,6 +482,7 @@ export default function LeaseDetailPage() {
                   {
                     title: '账期',
                     key: 'period',
+                    width: 210,
                     render: (_, record) =>
                       `${formatDate(record.billingDate)} ~ ${formatDate(record.dueDate)}`,
                   },
@@ -579,18 +511,21 @@ export default function LeaseDetailPage() {
                   {
                     title: '金额',
                     dataIndex: 'totalAmount',
+                    width: 110,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
                   {
                     title: '已收',
                     dataIndex: 'paidAmount',
+                    width: 110,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
                   {
                     title: '状态',
                     dataIndex: 'status',
+                    width: 100,
                     render: (v: string) => (
                       <EnumStatusTag map={BILL_STATUS} value={v} />
                     ),
@@ -729,86 +664,6 @@ export default function LeaseDetailPage() {
             extra="开启：新租约到期未退自动转入不定期；关闭：到期转为已到期（缺省沿用旧租约）"
           >
             <Switch />
-          </Form.Item>
-        </Form>
-      </Modal>
-
-      <Modal
-        title="退租"
-        open={activeModal === 'terminate'}
-        onCancel={() => setActiveModal(null)}
-        onOk={() => terminateForm.submit()}
-        confirmLoading={terminateMutation.isPending}
-        destroyOnHidden
-      >
-        <Typography.Paragraph type="secondary">
-          退租将完成验收、录入终表读数、生成尾账、执行押金抵扣并释放房间，操作后租约状态变为已终止。
-        </Typography.Paragraph>
-        {isOpenEnded ? (
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            message="自动续租期退租"
-            description="该租约为自动续租中的不定期租约，无固定结束日，任何时点退租均不构成违约，押金按正常结算流程处理。"
-          />
-        ) : (
-          watchedTerminateDate &&
-          dayjs(watchedTerminateDate).isBefore(dayjs(lease.endDate), 'day') && (
-            <Alert
-              type="warning"
-              showIcon
-              style={{ marginBottom: 16 }}
-              message="提前退租"
-              description="退租日期早于租约结束日，默认押金不退。请与租客确认后再提交（仅提示，不强制）。"
-            />
-          )
-        )}
-        <Typography.Paragraph type="secondary">
-          未结账单合计：{formatAmount(unpaidBillsTotal)} 元；押金可用额：
-          {formatAmount(depositAvailable)}{' '}
-          元。押金将按未结账单余额自动抵扣，余款按所选方式退回。
-        </Typography.Paragraph>
-        <Form<TerminateForm>
-          form={terminateForm}
-          layout="vertical"
-          preserve={false}
-          onFinish={onTerminate}
-        >
-          <Form.Item name="terminateDate" label="退租日期（缺省今天）">
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="inspectionNote" label="验收说明">
-            <Input.TextArea rows={2} placeholder="请输入房屋验收情况" />
-          </Form.Item>
-          <Space size={16} wrap>
-            <Form.Item name="damageDeduction" label="损坏扣款（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="finalWaterReading" label="终表水表读数（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="finalPowerReading" label="终表电表读数（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-          </Space>
-          <Form.Item name="refundMethod" label="押金余款退回方式">
-            <Select
-              allowClear
-              options={enumOptions(PAYMENT_METHOD)}
-              placeholder="缺省银行转账"
-            />
-          </Form.Item>
-          <Form.Item
-            name="unfinishedBillHandling"
-            label="未完成账单处理"
-            initialValue="UNIFIED"
-            extra="统一结算：所有未完成账单核销（备注退租统一结算）；逐个结算：需先对每笔未完成账单收款后再结算。"
-          >
-            <Radio.Group>
-              <Radio.Button value="UNIFIED">统一结算（自动核销）</Radio.Button>
-              <Radio.Button value="INDIVIDUAL">逐个结算（先收款）</Radio.Button>
-            </Radio.Group>
           </Form.Item>
         </Form>
       </Modal>

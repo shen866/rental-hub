@@ -140,12 +140,12 @@ export default function ApartmentRoomsTab({
   };
 
   const roomColumns: ColumnsType<Room> = [
-    { title: '房号', dataIndex: 'roomNo', width: 100 },
-    { title: '户型', dataIndex: 'layout', width: 120 },
+    { title: '房号', dataIndex: 'roomNo', width: 90 },
+    { title: '户型', dataIndex: 'layout', width: 110 },
     {
       title: '面积(㎡)',
       dataIndex: 'area',
-      width: 100,
+      width: 90,
       render: (value: number | null | undefined) => value ?? '-',
     },
     {
@@ -171,6 +171,7 @@ export default function ApartmentRoomsTab({
     {
       title: '配置',
       dataIndex: 'furnishings',
+      ellipsis: true,
       render: (value: string[] | null | undefined) =>
         value?.length ? value.join('、') : '-',
     },
@@ -178,6 +179,7 @@ export default function ApartmentRoomsTab({
       title: '操作',
       key: 'actions',
       width: 140,
+      fixed: 'right',
       render: (_, record) => (
         <Space>
           <Button
@@ -227,6 +229,7 @@ export default function ApartmentRoomsTab({
         rowKey="id"
         dataSource={rooms}
         columns={roomColumns}
+        scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 20 }}
       />
 

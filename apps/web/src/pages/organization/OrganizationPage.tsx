@@ -162,10 +162,12 @@ export default function OrganizationPage() {
       title: '手机号',
       dataIndex: 'phone',
       key: 'phone',
+      width: 130,
     },
     {
       title: '角色',
       key: 'role',
+      width: 100,
       render: (_, record) =>
         record.role ? (
           <Tag color="blue">{record.role.name}</Tag>
@@ -177,11 +179,14 @@ export default function OrganizationPage() {
       title: '加入时间',
       dataIndex: 'createdAt',
       key: 'createdAt',
+      width: 160,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '操作',
       key: 'actions',
+      width: 230,
+      fixed: 'right',
       render: (_, record) =>
         currentUser?.id === record.id ? (
           <Typography.Text type="secondary">当前用户</Typography.Text>
@@ -215,11 +220,12 @@ export default function OrganizationPage() {
 
   const roleColumns: ColumnsType<Role> = [
     { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '编码', dataIndex: 'code', key: 'code' },
+    { title: '编码', dataIndex: 'code', key: 'code', width: 140 },
     {
       title: '描述',
       dataIndex: 'description',
       key: 'description',
+      ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
@@ -239,12 +245,15 @@ export default function OrganizationPage() {
     {
       title: '类型',
       key: 'system',
+      width: 100,
       render: (_, record) =>
         record.system ? <Tag>系统预置</Tag> : <Tag color="cyan">自定义</Tag>,
     },
     {
       title: '操作',
       key: 'actions',
+      width: 140,
+      fixed: 'right',
       render: (_, record) =>
         record.system ? (
           '-'
@@ -330,6 +339,7 @@ export default function OrganizationPage() {
                     loading={usersQuery.isLoading}
                     columns={memberColumns}
                     dataSource={users}
+                    scroll={{ x: 'max-content' }}
                     pagination={{ pageSize: 20 }}
                   />
                 </>
@@ -356,6 +366,7 @@ export default function OrganizationPage() {
                     loading={rolesQuery.isLoading}
                     columns={roleColumns}
                     dataSource={roles}
+                    scroll={{ x: 'max-content' }}
                     pagination={{ pageSize: 20 }}
                   />
                 </>

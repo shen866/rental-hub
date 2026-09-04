@@ -1,9 +1,7 @@
-import { App, Button, Space, Spin, Tabs } from 'antd';
+import { Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  useApartmentsControllerDeliver,
   useApartmentsControllerGetById,
-  useApartmentsControllerUpdateOperationStatus,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag } from '../../components';
@@ -11,7 +9,6 @@ import {
   APARTMENT_OPERATION_STATUS,
   APARTMENT_STATUS,
 } from '../../constants/enums';
-import { useErrorMessage } from '../../lib/http';
 import ApartmentMetersTab from './ApartmentMetersTab';
 import ApartmentOverviewTab from './ApartmentOverviewTab';
 import ApartmentRoomsTab from './ApartmentRoomsTab';
@@ -31,8 +28,6 @@ const ROOM_EDITABLE_STATUSES = [
 export default function ApartmentDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const showError = useErrorMessage();
 
   const {
     data: apartmentResp,
@@ -55,34 +50,9 @@ export default function ApartmentDetailPage() {
     );
   })();
 
-  const deliverMutation = useApartmentsControllerDeliver({
-    mutation: {
-      onSuccess: () => {
-        message.success('交付确认成功');
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
-  const operationStatusMutation = useApartmentsControllerUpdateOperationStatus({
-    mutation: {
-      onSuccess: () => {
-        message.success('经营状态更新成功');
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
   const canEditRooms = apartment
     ? ROOM_EDITABLE_STATUSES.includes(apartment.status)
     : false;
-  const canDeliver =
-    apartment?.status === 'PENDING_DELIVERY' ||
-    apartment?.status === 'DELIVERY_OVERDUE';
-  const canToggleRenovating = apartment?.status === 'DELIVERED';
-  const isRenovating = apartment?.operationStatus === 'RENOVATING';
 
   if (isLoading && !apartment) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;
@@ -117,36 +87,6 @@ export default function ApartmentDetailPage() {
               value={apartment.operationStatus}
             />
           </>
-        }
-        actions={
-          <Space>
-            {canDeliver && (
-              <Button
-                type="primary"
-                size="small"
-                loading={deliverMutation.isPending}
-                onClick={() => deliverMutation.mutate({ id })}
-              >
-                确认交付
-              </Button>
-            )}
-            {canToggleRenovating && (
-              <Button
-                size="small"
-                loading={operationStatusMutation.isPending}
-                onClick={() =>
-                  operationStatusMutation.mutate({
-                    id,
-                    data: {
-                      operationStatus: isRenovating ? 'NORMAL' : 'RENOVATING',
-                    },
-                  })
-                }
-              >
-                {isRenovating ? '恢复经营' : '标记装修中'}
-              </Button>
-            )}
-          </Space>
         }
         onBack={() => void navigate(-1)}
       />

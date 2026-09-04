@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMeterReadingsControllerListRoomsQueryKey,
@@ -24,7 +25,7 @@ import {
 import type { MeterReading, MeterReadingRoomDto } from '@rental-hub/api-client';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-import { PageCard, PageHeader } from '../../components';
+import { EmptyState, PageCard, PageHeader } from '../../components';
 
 interface RecordFormValues {
   readingDate: Dayjs;
@@ -65,6 +66,7 @@ function mergeReadings(readings: MeterReading[]): HistoryRow[] {
 export default function MeterReadingPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<RecordFormValues>();
   const [recording, setRecording] = useState<MeterReadingRoomDto | null>(null);
@@ -142,33 +144,40 @@ export default function MeterReadingPage() {
     {
       title: '租客',
       dataIndex: 'tenantId',
+      width: 100,
       render: (tenantId: string) => tenantNames.get(tenantId) ?? '-',
     },
     {
       title: '预计出账日',
       dataIndex: 'nextBillingDate',
+      width: 115,
       render: formatDate,
     },
     {
       title: '距今',
       key: 'days',
+      width: 90,
       render: (_, row) => upcomingDaysText(row.nextBillingDate),
     },
     {
       title: '上期水表读数',
       dataIndex: 'lastWaterValue',
+      width: 110,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '上期电表读数',
       dataIndex: 'lastPowerValue',
+      width: 110,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '操作',
       key: 'action',
+      width: 100,
+      fixed: 'right',
       render: (_, row) => (
         <Button type="link" size="small" onClick={() => setRecording(row)}>
           录入读数
@@ -186,11 +195,13 @@ export default function MeterReadingPage() {
     {
       title: '租客',
       dataIndex: 'tenantId',
+      width: 100,
       render: (tenantId: string) => tenantNames.get(tenantId) ?? '-',
     },
     {
       title: '最近抄表日',
       key: 'lastReadingDate',
+      width: 115,
       render: (_, row) => {
         const dates = [row.lastWaterReadingDate, row.lastPowerReadingDate]
           .filter((d): d is string => !!d)
@@ -201,18 +212,22 @@ export default function MeterReadingPage() {
     {
       title: '最近水表读数',
       dataIndex: 'lastWaterValue',
+      width: 110,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '最近电表读数',
       dataIndex: 'lastPowerValue',
+      width: 110,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '操作',
       key: 'action',
+      width: 100,
+      fixed: 'right',
       render: (_, row) => (
         <Button type="link" size="small" onClick={() => setHistoryRoom(row)}>
           查看历史
@@ -225,23 +240,27 @@ export default function MeterReadingPage() {
     {
       title: '抄表日期',
       dataIndex: 'readingDate',
+      width: 115,
       render: formatDate,
     },
     {
       title: '水表读数',
       dataIndex: 'waterValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
     {
       title: '电表读数',
       dataIndex: 'powerValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
     {
       title: '备注',
       dataIndex: 'note',
+      ellipsis: true,
       render: (v: string | null | undefined) => v || '-',
     },
   ];
@@ -252,6 +271,10 @@ export default function MeterReadingPage() {
       loading={pendingQuery.isLoading}
       columns={pendingColumns}
       dataSource={upcomingRooms}
+      scroll={{ x: 'max-content' }}
+      locale={{
+        emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
+      }}
       pagination={{ pageSize: 20 }}
     />
   );
@@ -262,6 +285,23 @@ export default function MeterReadingPage() {
       loading={pendingQuery.isLoading}
       columns={allRoomsColumns}
       dataSource={pendingRooms}
+      scroll={{ x: 'max-content' }}
+      locale={{
+        emptyText: (
+          <EmptyState
+            icon="🏠"
+            text="还没有房间，先创建公寓和房间"
+            action={
+              <Button
+                type="primary"
+                onClick={() => void navigate('/apartments')}
+              >
+                去创建
+              </Button>
+            }
+          />
+        ),
+      }}
       pagination={{ pageSize: 20 }}
     />
   );

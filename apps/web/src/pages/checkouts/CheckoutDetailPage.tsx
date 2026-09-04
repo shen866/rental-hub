@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { App, Button, Descriptions, Form, Input, Modal, Spin } from 'antd';
+import {
+  App,
+  Button,
+  Descriptions,
+  Form,
+  Input,
+  Modal,
+  Spin,
+  Tooltip,
+} from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useCheckoutsControllerGetById,
@@ -177,9 +186,11 @@ export default function CheckoutDetailPage() {
         }
         actions={
           canVoid ? (
-            <Button danger onClick={() => setVoidOpen(true)}>
-              作废重算
-            </Button>
+            <Tooltip title="结算有误时作废这张验收单，退回重新结算">
+              <Button danger onClick={() => setVoidOpen(true)}>
+                作废重算
+              </Button>
+            </Tooltip>
           ) : undefined
         }
         onBack={() => void navigate('/checkouts')}

@@ -258,8 +258,18 @@ describe('CheckoutListPage 跳转与空态', () => {
     expect(await screen.findByText('验收详情探测')).toBeInTheDocument();
   });
 
-  it('空态展示没有符合条件的退房', () => {
+  it('无筛选时空态展示新手引导', () => {
     setupPage([], 0);
+    expect(
+      screen.getByText(
+        '还没有退房记录；在租约详情页点「退租」即可发起退房结算',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('有筛选时空态展示没有符合条件的退房', async () => {
+    setupPage([], 0);
+    await userEvent.click(screen.getByRole('button', { name: /待验收/ }));
     expect(screen.getByText('没有符合条件的退房')).toBeInTheDocument();
   });
 });

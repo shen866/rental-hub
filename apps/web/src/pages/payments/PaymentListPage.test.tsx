@@ -123,10 +123,11 @@ describe('PaymentListPage 收款流水', () => {
     );
   });
 
-  it('空态展示暂无数据', () => {
+  it('空态展示收款引导文案', () => {
     setupPage([], 0);
 
-    // antd Empty 的 svg title 与描述文案各出现一次
-    expect(screen.getAllByText('暂无数据').length).toBeGreaterThan(0);
+    expect(
+      screen.getByText('还没有收款记录，收到租金后会显示在这里'),
+    ).toBeInTheDocument();
   });
 });

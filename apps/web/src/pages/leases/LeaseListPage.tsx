@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   App,
   Button,
@@ -11,10 +11,11 @@ import {
   Select,
   Switch,
   Table,
+  Tooltip,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   useBillsControllerList,
@@ -150,6 +151,7 @@ export default function LeaseListPage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [segment, setSegment] = useState<Segment>('ACTIVE');
   const [keyword, setKeyword] = useState('');
@@ -340,6 +342,23 @@ export default function LeaseListPage() {
     setPaymentLeaseId(leaseId);
   };
 
+  /** 打开新建租约弹窗（重置公寓选择，让二级选择回到默认第一个公寓） */
+  const openCreateModal = () => {
+    setSelectedApartmentId(null);
+    setCreateOpen(true);
+  };
+
+  // 消费顶栏「新建租约」跳转携带的 ?new=1：自动打开弹窗后清除参数，避免刷新重复弹出
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      openCreateModal();
+      const next = new URLSearchParams(searchParams);
+      next.delete('new');
+      setSearchParams(next, { replace: true });
+    }
+    // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
+  }, []);
+
   // 分段计数
   const counts = useMemo(() => {
     return {
@@ -496,8 +515,9 @@ export default function LeaseListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 160,
+      width: 150,
       align: 'right',
+      fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
           {(record.status === 'ACTIVE' ||
@@ -587,10 +607,7 @@ export default function LeaseListPage() {
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => {
-              setSelectedApartmentId(null);
-              setCreateOpen(true);
-            }}
+            onClick={openCreateModal}
           >
             新建租约
           </Button>
@@ -627,11 +644,28 @@ export default function LeaseListPage() {
           dataSource={filtered}
           loading={isLoading}
           className="ux-list-table"
+          scroll={{ x: 'max-content' }}
           rowClassName={(record) =>
             pendingMap.get(record.id)?.hasOverdue ? 'row-overdue' : ''
           }
           locale={{
-            emptyText: <EmptyState text="没有符合条件的租约" />,
+            emptyText:
+              leases.length === 0 && !keyword.trim() ? (
+                <EmptyState
+                  text="还没有租约，创建第一个租约开始收租"
+                  action={
+                    <Button
+                      type="primary"
+                      icon={<PlusOutlined />}
+                      onClick={openCreateModal}
+                    >
+                      新建租约
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState text="没有符合条件的租约" />
+              ),
           }}
           pagination={{
             current: page,
@@ -1278,12 +1312,14 @@ export default function LeaseListPage() {
                         placeholder={idx === 0 ? '每期金额' : ''}
                       />
                     </Form.Item>
-                    <Button
-                      type="text"
-                      icon={<MinusCircleOutlined />}
-                      style={{ color: '#9ca3af' }}
-                      onClick={() => remove(field.name)}
-                    />
+                    <Tooltip title="删除此行">
+                      <Button
+                        type="text"
+                        icon={<MinusCircleOutlined />}
+                        style={{ color: '#9ca3af' }}
+                        onClick={() => remove(field.name)}
+                      />
+                    </Tooltip>
                   </div>
                 ))}
                 <div style={{ marginTop: 4 }}>

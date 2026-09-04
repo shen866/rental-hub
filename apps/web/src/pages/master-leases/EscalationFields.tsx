@@ -1,4 +1,4 @@
-import { Button, Flex, Form, InputNumber, Select } from 'antd';
+import { Button, Flex, Form, InputNumber, Select, Tooltip } from 'antd';
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { ESCALATION_TYPE, enumOptions } from '../../constants/enums';
 
@@ -67,11 +67,13 @@ export function EscalationFields() {
                     );
                   }}
                 </Form.Item>
-                <Button
-                  type="text"
-                  icon={<DeleteOutlined />}
-                  onClick={() => remove(field.name)}
-                />
+                <Tooltip title="删除这档递增">
+                  <Button
+                    type="text"
+                    icon={<DeleteOutlined />}
+                    onClick={() => remove(field.name)}
+                  />
+                </Tooltip>
               </Flex>
             ))}
             <Button

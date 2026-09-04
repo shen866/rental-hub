@@ -166,9 +166,14 @@ export default function ImportHistoryPage() {
 
   const errorColumns = useMemo(
     () => [
-      { title: '位置', dataIndex: 'row', key: 'row' },
-      { title: '列名', dataIndex: 'column', key: 'column' },
-      { title: '错误原因', dataIndex: 'message', key: 'message' },
+      { title: '位置', dataIndex: 'row', key: 'row', width: 80 },
+      { title: '列名', dataIndex: 'column', key: 'column', width: 140 },
+      {
+        title: '错误原因',
+        dataIndex: 'message',
+        key: 'message',
+        ellipsis: true,
+      },
     ],
     [],
   );
