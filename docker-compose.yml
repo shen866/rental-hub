@@ -1,9 +1,10 @@
 # 生产部署（Coolify 在服务器上从源码构建并运行；亦可 docker compose up 本地验证）
 #
 # Coolify 适配要点：
-#   - 不使用 container_name / 宿主机端口映射（Coolify Traefik 经内部网络路由，域名在 UI 绑定）
+#   - 不使用 container_name（Coolify Traefik 经内部网络路由，域名在 UI 绑定）
+#   - 宿主机端口仅通过 WEB_HTTP_PORT 映射 web（默认 51789；80/443 由 Traefik 占用，勿映射）
 #   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
-#   - 环境变量在 Coolify UI 配置（JWT_SECRET / DB_PASSWORD 等），compose 仅声明引用
+#   - 环境变量在 Coolify UI 配置（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 仅声明引用
 #
 # 配套指南见 docs/Coolify部署指南.md（备份、回滚、健康检查配置）。
 
@@ -81,6 +82,9 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    # 宿主机端口 -> web 容器 80：多环境时用 WEB_HTTP_PORT 区分（如 staging=51789、prod=51790）
+    ports:
+      - '${WEB_HTTP_PORT:-51789}:80'
     healthcheck:
       test:
         ['CMD-SHELL', 'wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1']
