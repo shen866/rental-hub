@@ -16,6 +16,7 @@ import {
   Spin,
   Table,
   Tabs,
+  Tooltip,
   Typography,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -427,9 +428,11 @@ export default function MasterLeaseDetailPage() {
               title="确认强制清退？该操作不可撤销"
               onConfirm={() => setForceTerminateOpen(true)}
             >
-              <Button danger disabled={!isActive}>
-                强制清退
-              </Button>
+              <Tooltip title="租客还在住也强制终止合同，损失计入应付，慎用">
+                <Button danger disabled={!isActive}>
+                  强制清退
+                </Button>
+              </Tooltip>
             </Popconfirm>
           </Space>
         }
@@ -724,12 +727,14 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       title: '类型',
       dataIndex: 'type',
       key: 'type',
+      width: 100,
       render: (v: string) => DEPOSIT_TXN_TYPE[v] ?? v,
     },
     {
       title: '金额',
       dataIndex: 'amount',
       key: 'amount',
+      width: 110,
       align: 'right',
       render: (v: number) => formatAmount(v),
     },
@@ -737,18 +742,21 @@ function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       title: '方式',
       dataIndex: 'method',
       key: 'method',
+      width: 100,
       render: (v: string | null) => enumLabel(PAYMENT_METHOD, v),
     },
     {
       title: '时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
+      width: 115,
       render: (v: string) => formatDate(v),
     },
     {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      ellipsis: true,
       render: (v: string | null) => v ?? '-',
     },
   ];
@@ -935,12 +943,14 @@ function MeterReadingTab({
       title: '抄表日期',
       dataIndex: 'readingDate',
       key: 'readingDate',
+      width: 115,
       render: (v: string) => formatDate(v),
     },
     {
       title: '水表读数',
       dataIndex: 'waterValue',
       key: 'waterValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
@@ -948,6 +958,7 @@ function MeterReadingTab({
       title: '电表读数',
       dataIndex: 'powerValue',
       key: 'powerValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
@@ -955,6 +966,7 @@ function MeterReadingTab({
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      ellipsis: true,
       render: (v: string | undefined) => v ?? '-',
     },
   ];
@@ -1078,6 +1090,7 @@ function ExpensesTab({
       title: '账期',
       dataIndex: 'billingDate',
       key: 'billingDate',
+      width: 115,
       render: (v: string) => formatDate(v),
     },
     {
@@ -1096,6 +1109,7 @@ function ExpensesTab({
       title: '金额',
       dataIndex: 'totalAmount',
       key: 'totalAmount',
+      width: 110,
       align: 'right',
       render: (v: number) => formatAmount(v),
     },
@@ -1103,17 +1117,22 @@ function ExpensesTab({
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       render: (v: string) => <EnumStatusTag map={EXPENSE_STATUS} value={v} />,
     },
     {
       title: '应付日期',
       dataIndex: 'dueDate',
       key: 'dueDate',
+      width: 115,
       render: (v: string) => formatDate(v),
     },
     {
       title: '操作',
       key: 'action',
+      width: 140,
+      align: 'right',
+      fixed: 'right',
       render: (_, r) =>
         // 房东直缴的待录账应付，按房东账单录入水电金额
         r.status === 'PENDING' && utilityBillingMode === 'LANDLORD_BILL' ? (
@@ -1137,6 +1156,7 @@ function ExpensesTab({
         loading={expensesQuery.isLoading}
         columns={columns}
         dataSource={expensesQuery.data?.data?.items ?? []}
+        scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 20 }}
       />
 

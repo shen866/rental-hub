@@ -138,6 +138,10 @@ export default function CheckoutListPage() {
     });
   }, [rows, earlyOnly, apartmentId, keyword]);
 
+  // 是否带筛选：无筛选的空态给新手指引，有筛选则提示无匹配结果
+  const hasFilter =
+    segment !== 'all' || !!apartmentId || !!keyword.trim() || earlyOnly;
+
   const columns: ColumnsType<CheckoutRow> = [
     {
       title: '房间 · 租客',
@@ -167,7 +171,7 @@ export default function CheckoutListPage() {
     {
       title: '退租日期',
       key: 'terminateDate',
-      width: 120,
+      width: 115,
       align: 'right',
       render: (_, record) => formatDate(record.terminateDate),
     },
@@ -200,7 +204,7 @@ export default function CheckoutListPage() {
     {
       title: '状态',
       key: 'status',
-      width: 90,
+      width: 100,
       align: 'center',
       render: (_, record) => (
         <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />
@@ -211,6 +215,7 @@ export default function CheckoutListPage() {
       key: 'actions',
       width: 140,
       align: 'right',
+      fixed: 'right',
       render: (_, record) => (
         <Link to={`/checkouts/${record.id}`}>
           {record.status === 'PENDING' ? (
@@ -295,11 +300,16 @@ export default function CheckoutListPage() {
           dataSource={filtered}
           loading={isLoading}
           className="ux-list-table"
+          scroll={{ x: 'max-content' }}
           rowClassName={(record) =>
             record.status === 'PENDING' ? 'row-overdue' : ''
           }
           locale={{
-            emptyText: <EmptyState text="没有符合条件的退房" />,
+            emptyText: hasFilter ? (
+              <EmptyState text="没有符合条件的退房" />
+            ) : (
+              <EmptyState text="还没有退房记录；在租约详情页点「退租」即可发起退房结算" />
+            ),
           }}
           pagination={{
             current: page,

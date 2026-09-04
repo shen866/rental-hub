@@ -1034,6 +1034,11 @@ body {
   font-size: 12.5px;
 }
 
+/* 表头文本统一左对齐：列的 align 只作用于数据单元格（antd 以内联样式输出对齐，需 !important 覆盖表头） */
+.ant-table-thead > tr > th {
+  text-align: left !important;
+}
+
 /* Dashboard / 列表页 AntD Table 样式贴合原型 ux-table */
 .ux-list-table .ant-table {
   background: transparent;

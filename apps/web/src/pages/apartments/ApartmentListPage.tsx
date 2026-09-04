@@ -1,9 +1,4 @@
-import {
-  DeleteOutlined,
-  EditOutlined,
-  FileTextOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
+import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   App,
   Button,
@@ -11,22 +6,32 @@ import {
   Input,
   InputNumber,
   Modal,
-  Popconfirm,
   Space,
   Table,
+  Tooltip,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerCreate,
+  useApartmentsControllerDeliver,
   useApartmentsControllerList,
   useApartmentsControllerRemove,
   useApartmentsControllerUpdate,
+  useApartmentsControllerUpdateOperationStatus,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
-import { EnumStatusTag, PageCard, PageHeader } from '../../components';
+import {
+  ActionMenu,
+  ConfirmButton,
+  EmptyState,
+  EnumStatusTag,
+  PageCard,
+  PageHeader,
+} from '../../components';
+import type { ActionMenuItem } from '../../components';
 import {
   APARTMENT_OPERATION_STATUS,
   APARTMENT_STATUS,
@@ -105,6 +110,26 @@ export default function ApartmentListPage() {
     },
   });
 
+  const deliverMutation = useApartmentsControllerDeliver({
+    mutation: {
+      onSuccess: () => {
+        message.success('操作成功');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const operationStatusMutation = useApartmentsControllerUpdateOperationStatus({
+    mutation: {
+      onSuccess: () => {
+        message.success('操作成功');
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
+
   const closeModal = () => {
     setModalOpen(false);
     setEditing(null);
@@ -135,6 +160,90 @@ export default function ApartmentListPage() {
     }
   };
 
+  /** 渲染「交付」操作：仅待交付/交付逾期的公寓可确认交付 */
+  const renderDeliverAction = (record: Apartment) => {
+    const canDeliver =
+      record.status === 'PENDING_DELIVERY' ||
+      record.status === 'DELIVERY_OVERDUE';
+    if (!canDeliver) {
+      return null;
+    }
+    return (
+      <Tooltip title="房东把房子交给你之后点这里">
+        <ConfirmButton
+          variant="link"
+          title="确认房东已交房？"
+          description="确认后公寓进入已交付状态，可以开始出租"
+          onConfirm={() => deliverMutation.mutate({ id: record.id })}
+        >
+          交付
+        </ConfirmButton>
+      </Tooltip>
+    );
+  };
+
+  /** 渲染「装修/恢复」操作：仅已交付的公寓可切换装修状态 */
+  const renderRenovationAction = (record: Apartment) => {
+    if (record.status !== 'DELIVERED') {
+      return null;
+    }
+    const isRenovating = record.operationStatus === 'RENOVATING';
+    return (
+      <Tooltip
+        title={isRenovating ? '装修完成，恢复出租' : '房子装修期间暂停出租'}
+      >
+        <ConfirmButton
+          variant="link"
+          title={isRenovating ? '恢复经营？' : '标记为装修中？'}
+          description={
+            isRenovating
+              ? '装修完成，公寓恢复出租'
+              : '装修期间该公寓暂停出租，装修完点「恢复」即可'
+          }
+          onConfirm={() =>
+            operationStatusMutation.mutate({
+              id: record.id,
+              data: {
+                operationStatus: isRenovating ? 'NORMAL' : 'RENOVATING',
+              },
+            })
+          }
+        >
+          {isRenovating ? '恢复' : '装修'}
+        </ConfirmButton>
+      </Tooltip>
+    );
+  };
+
+  /** 构建操作列「更多」菜单项：拿房合同跳转 + 删除（Modal 二次确认） */
+  const buildActionMenuItems = (record: Apartment): ActionMenuItem[] => {
+    const lease = currentMasterLeaseMap.get(record.id);
+    return [
+      {
+        key: 'master-lease',
+        label: '拿房合同',
+        onClick: () => {
+          if (lease) {
+            void navigate(`/master-leases/${lease.id}`);
+          } else {
+            void navigate('/master-leases');
+          }
+        },
+      },
+      {
+        key: 'delete',
+        label: '删除',
+        danger: true,
+        confirm: {
+          title: '确认删除该公寓？',
+          description: '删除后不可恢复',
+          okText: '删除',
+        },
+        onClick: () => removeMutation.mutate({ id: record.id }),
+      },
+    ];
+  };
+
   const columns: ColumnsType<Apartment> = [
     {
       title: '名称',
@@ -143,7 +252,7 @@ export default function ApartmentListPage() {
         <Link to={`/apartments/${record.id}`}>{name}</Link>
       ),
     },
-    { title: '地址', dataIndex: 'address' },
+    { title: '地址', dataIndex: 'address', ellipsis: true },
     {
       title: '楼层数',
       dataIndex: 'floors',
@@ -198,46 +307,22 @@ export default function ApartmentListPage() {
       title: '操作',
       key: 'actions',
       width: 200,
-      render: (_, record) => {
-        const lease = currentMasterLeaseMap.get(record.id);
-        return (
-          <Space>
-            <Button
-              type="link"
-              size="small"
-              icon={<FileTextOutlined />}
-              onClick={() => {
-                if (lease) {
-                  void navigate(`/master-leases/${lease.id}`);
-                } else {
-                  void navigate('/master-leases');
-                }
-              }}
-            >
-              拿房合同
-            </Button>
-            <Button
-              type="link"
-              size="small"
-              icon={<EditOutlined />}
-              onClick={() => openEdit(record)}
-            >
-              编辑
-            </Button>
-            <Popconfirm
-              title="确认删除该公寓？"
-              description="删除后不可恢复"
-              okText="删除"
-              cancelText="取消"
-              onConfirm={() => removeMutation.mutate({ id: record.id })}
-            >
-              <Button type="link" size="small" danger icon={<DeleteOutlined />}>
-                删除
-              </Button>
-            </Popconfirm>
-          </Space>
-        );
-      },
+      fixed: 'right',
+      render: (_, record) => (
+        <Space>
+          {renderDeliverAction(record)}
+          {renderRenovationAction(record)}
+          <Button
+            type="link"
+            size="small"
+            icon={<EditOutlined />}
+            onClick={() => openEdit(record)}
+          >
+            编辑
+          </Button>
+          <ActionMenu items={buildActionMenuItems(record)} />
+        </Space>
+      ),
     },
   ];
 
@@ -258,6 +343,20 @@ export default function ApartmentListPage() {
           loading={isLoading}
           dataSource={apartments}
           columns={columns}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: (
+              <EmptyState
+                icon="🏠"
+                text="还没有公寓，点击按钮创建第一个吧"
+                action={
+                  <Button type="primary" onClick={openCreate}>
+                    新建公寓
+                  </Button>
+                }
+              />
+            ),
+          }}
           pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
         />
       </PageCard>

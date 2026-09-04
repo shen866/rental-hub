@@ -43,6 +43,7 @@ import {
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageCard,
@@ -182,18 +183,21 @@ export default function MasterLeaseListPage() {
     {
       title: '起止日期',
       key: 'period',
+      width: 210,
       render: (_, r) => `${formatDate(r.startDate)} ~ ${formatDate(r.endDate)}`,
     },
     {
       title: '账期',
       dataIndex: 'rentCycle',
       key: 'rentCycle',
+      width: 100,
       render: (v: string) => enumLabel(RENT_CYCLE, v),
     },
     {
       title: '租金',
       dataIndex: 'rentAmount',
       key: 'rentAmount',
+      width: 110,
       align: 'right',
       render: (v: number) => <MoneyText value={v} />,
     },
@@ -201,11 +205,14 @@ export default function MasterLeaseListPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       render: (v: string) => <EnumStatusTag map={LEASE_STATUS} value={v} />,
     },
     {
       title: '操作',
       key: 'action',
+      width: 100,
+      fixed: 'right',
       render: (_, r) => <Link to={`/master-leases/${r.id}`}>详情</Link>,
     },
   ];
@@ -218,6 +225,15 @@ export default function MasterLeaseListPage() {
   const onCreateApartment = async () => {
     const values = await apartmentForm.validateFields();
     createApartmentMutation.mutate({ data: values });
+  };
+
+  /** 打开签约弹窗（重置内嵌的新房东/新公寓子表单） */
+  const openSignModal = () => {
+    setSignOpen(true);
+    setNewLandlordOpen(false);
+    landlordForm.resetFields();
+    setNewApartmentOpen(false);
+    apartmentForm.resetFields();
   };
 
   const onSign = async () => {
@@ -259,13 +275,7 @@ export default function MasterLeaseListPage() {
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => {
-              setSignOpen(true);
-              setNewLandlordOpen(false);
-              landlordForm.resetFields();
-              setNewApartmentOpen(false);
-              apartmentForm.resetFields();
-            }}
+            onClick={openSignModal}
           >
             签约
           </Button>
@@ -317,6 +327,23 @@ export default function MasterLeaseListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={data?.data?.items ?? []}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText:
+              status || apartmentId || landlordId ? (
+                <EmptyState text="没有符合条件的拿房合同" />
+              ) : (
+                <EmptyState
+                  icon="📄"
+                  text="还没有拿房合同；如果是自有房产，可直接到「公寓房间」创建公寓"
+                  action={
+                    <Button type="primary" onClick={openSignModal}>
+                      去签约
+                    </Button>
+                  }
+                />
+              ),
+          }}
           pagination={{
             current: page,
             pageSize,

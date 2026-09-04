@@ -129,13 +129,14 @@ export default function ApartmentMetersTab({
         );
       },
     },
-    { title: '表号', dataIndex: 'code' },
+    { title: '表号', dataIndex: 'code', ellipsis: true },
     { title: '倍率', dataIndex: 'multiplier', width: 80 },
     { title: '初始读数', dataIndex: 'initialValue', width: 100 },
     {
       title: '操作',
       key: 'actions',
-      width: 100,
+      width: 120,
+      fixed: 'right',
       render: (_, record) => (
         <Popconfirm
           title="确认删除该表计？"
@@ -173,6 +174,7 @@ export default function ApartmentMetersTab({
         loading={metersLoading}
         dataSource={meters}
         columns={meterColumns}
+        scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 20 }}
       />
 

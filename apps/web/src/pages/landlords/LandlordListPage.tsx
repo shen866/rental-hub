@@ -22,7 +22,7 @@ import type {
   CreateLandlordDto,
   UpdateLandlordDto,
 } from '@rental-hub/api-client';
-import { PageCard, PageHeader } from '../../components';
+import { EmptyState, PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 
 type LandlordFormValues = {
@@ -122,23 +122,28 @@ export default function LandlordListPage() {
 
   const columns: ColumnsType<Landlord> = [
     { title: '姓名', dataIndex: 'name', key: 'name' },
-    { title: '电话', dataIndex: 'phone', key: 'phone' },
+    { title: '电话', dataIndex: 'phone', key: 'phone', width: 130 },
     {
       title: '身份证号',
       dataIndex: 'idNumber',
       key: 'idNumber',
+      width: 180,
+      ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
     {
       title: '开户行',
       dataIndex: 'bankName',
       key: 'bankName',
+      ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
     {
       title: '银行账号',
       dataIndex: 'bankAccount',
       key: 'bankAccount',
+      width: 180,
+      ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
     {
@@ -152,6 +157,7 @@ export default function LandlordListPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      fixed: 'right',
       render: (_, record) => (
         <Space>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
@@ -201,6 +207,22 @@ export default function LandlordListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={landlords}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: keyword ? (
+              <EmptyState text="没有匹配的房东，换个关键词试试" />
+            ) : (
+              <EmptyState
+                icon="🏘️"
+                text="还没有房东，二房东模式下先录入房东"
+                action={
+                  <Button type="primary" onClick={openCreate}>
+                    新建房东
+                  </Button>
+                }
+              />
+            ),
+          }}
           pagination={{
             current: page,
             pageSize,

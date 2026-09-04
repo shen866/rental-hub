@@ -1,4 +1,4 @@
-import { Button, Form, Input, InputNumber, Select, Space } from 'antd';
+import { Button, Form, Input, InputNumber, Select, Space, Tooltip } from 'antd';
 import type { FormInstance } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import type { BatchRoomItemDto } from '@rental-hub/api-client';
@@ -88,7 +88,9 @@ export default function BatchRoomsForm({
                     maxTagCount="responsive"
                   />
                 </Form.Item>
-                <MinusCircleOutlined onClick={() => remove(field.name)} />
+                <Tooltip title="删除此行">
+                  <MinusCircleOutlined onClick={() => remove(field.name)} />
+                </Tooltip>
               </Space>
             ))}
             <Button

@@ -37,6 +37,7 @@ import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   ConfirmButton,
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageCard,
@@ -228,6 +229,7 @@ export default function ExpenseListPage() {
     {
       title: '账期期间',
       key: 'period',
+      width: 200,
       render: (_, record) => renderPeriod(record),
     },
     {
@@ -248,12 +250,14 @@ export default function ExpenseListPage() {
       title: '金额',
       dataIndex: 'totalAmount',
       key: 'totalAmount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
     {
       title: '已付 / 待付',
       key: 'paid',
+      width: 170,
       align: 'right',
       render: (_, record) => (
         <span>
@@ -269,6 +273,7 @@ export default function ExpenseListPage() {
       title: '应付日期',
       dataIndex: 'dueDate',
       key: 'dueDate',
+      width: 115,
       render: (_, record) => (
         <span>
           {formatDate(record.dueDate)}
@@ -283,6 +288,7 @@ export default function ExpenseListPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={EXPENSE_STATUS} value={value} />
       ),
@@ -290,6 +296,8 @@ export default function ExpenseListPage() {
     {
       title: '操作',
       key: 'actions',
+      width: 220,
+      fixed: 'right',
       render: (_, record) => {
         const canPay =
           record.status === 'UNPAID' || record.status === 'PENDING';
@@ -402,6 +410,26 @@ export default function ExpenseListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={expenses}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText:
+              status || masterLeaseId ? (
+                <EmptyState text="没有符合条件的应付记录" />
+              ) : (
+                <EmptyState
+                  icon="💸"
+                  text="还没有应付记录，应付会按拿房合同到期自动生成"
+                  action={
+                    <Button
+                      type="primary"
+                      onClick={() => setGenerateOpen(true)}
+                    >
+                      生成应付
+                    </Button>
+                  }
+                />
+              ),
+          }}
           pagination={{
             current: page,
             pageSize,

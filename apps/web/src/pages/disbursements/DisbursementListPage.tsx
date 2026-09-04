@@ -10,6 +10,7 @@ import {
 import { PAYMENT_METHOD, enumOptions } from '../../constants/enums';
 import { formatDate, formatDateTime } from '../../lib/format';
 import {
+  EmptyState,
   EnumStatusTag,
   MoneyText,
   PageCard,
@@ -40,6 +41,7 @@ export default function DisbursementListPage() {
       title: '付款时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
+      width: 160,
       render: (value: string) => formatDateTime(value),
     },
     {
@@ -56,12 +58,14 @@ export default function DisbursementListPage() {
     {
       title: '应付截止日',
       key: 'dueDate',
+      width: 115,
       render: (_, record) => formatDate(record.expense?.dueDate),
     },
     {
       title: '实付金额',
       dataIndex: 'amount',
       key: 'amount',
+      width: 110,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="red" />,
     },
@@ -69,6 +73,7 @@ export default function DisbursementListPage() {
       title: '付款方式',
       dataIndex: 'method',
       key: 'method',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={PAYMENT_METHOD} value={value} />
       ),
@@ -77,6 +82,7 @@ export default function DisbursementListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
@@ -115,6 +121,17 @@ export default function DisbursementListPage() {
           loading={isLoading}
           dataSource={disbursements}
           columns={columns}
+          locale={{
+            emptyText:
+              method || range ? (
+                <EmptyState text="没有符合条件的付款记录" />
+              ) : (
+                <EmptyState
+                  icon="💳"
+                  text="还没有付款记录，向房东付款后会显示在这里"
+                />
+              ),
+          }}
           pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
           summary={() => (
             <Table.Summary.Row>

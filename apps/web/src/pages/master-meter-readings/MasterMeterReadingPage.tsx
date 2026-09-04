@@ -13,6 +13,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import {
   useMasterLeasesControllerList,
   useMasterMeterReadingsControllerRecord,
@@ -23,7 +24,12 @@ import {
 import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-import { EnumStatusTag, PageCard, PageHeader } from '../../components';
+import {
+  EmptyState,
+  EnumStatusTag,
+  PageCard,
+  PageHeader,
+} from '../../components';
 
 interface RecordFormValues {
   readingDate: Dayjs;
@@ -58,6 +64,7 @@ function masterLeaseLabel(masterLease: MasterLease): string {
 export default function MasterMeterReadingPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const navigate = useNavigate();
   const [form] = Form.useForm<RecordFormValues>();
   const [recording, setRecording] = useState<MasterLease | null>(null);
   const [historyLease, setHistoryLease] = useState<MasterLease | null>(null);
@@ -167,6 +174,7 @@ export default function MasterMeterReadingPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={LEASE_STATUS} value={value} />
       ),
@@ -174,24 +182,29 @@ export default function MasterMeterReadingPage() {
     {
       title: '最近抄表日',
       key: 'lastDate',
+      width: 115,
       render: (_, record) =>
         formatDate(lastReadingsMap.get(record.id)?.lastDate),
     },
     {
       title: '最近水表读数',
       key: 'lastWater',
+      width: 110,
       align: 'right',
       render: (_, record) => lastReadingsMap.get(record.id)?.waterValue ?? '-',
     },
     {
       title: '最近电表读数',
       key: 'lastPower',
+      width: 110,
       align: 'right',
       render: (_, record) => lastReadingsMap.get(record.id)?.powerValue ?? '-',
     },
     {
       title: '操作',
       key: 'action',
+      width: 100,
+      fixed: 'right',
       render: (_, record) => (
         <Button type="link" size="small" onClick={() => setRecording(record)}>
           录入读数
@@ -210,6 +223,7 @@ export default function MasterMeterReadingPage() {
       title: '状态',
       dataIndex: 'status',
       key: 'status',
+      width: 100,
       render: (value: string) => (
         <EnumStatusTag map={LEASE_STATUS} value={value} />
       ),
@@ -217,24 +231,29 @@ export default function MasterMeterReadingPage() {
     {
       title: '最近抄表日',
       key: 'lastDate',
+      width: 115,
       render: (_, record) =>
         formatDate(lastReadingsMap.get(record.id)?.lastDate),
     },
     {
       title: '最近水表读数',
       key: 'lastWater',
+      width: 110,
       align: 'right',
       render: (_, record) => lastReadingsMap.get(record.id)?.waterValue ?? '-',
     },
     {
       title: '最近电表读数',
       key: 'lastPower',
+      width: 110,
       align: 'right',
       render: (_, record) => lastReadingsMap.get(record.id)?.powerValue ?? '-',
     },
     {
       title: '操作',
       key: 'action',
+      width: 100,
+      fixed: 'right',
       render: (_, record) => (
         <Button
           type="link"
@@ -251,23 +270,27 @@ export default function MasterMeterReadingPage() {
     {
       title: '抄表日期',
       dataIndex: 'readingDate',
+      width: 115,
       render: formatDate,
     },
     {
       title: '水表读数',
       dataIndex: 'waterValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
     {
       title: '电表读数',
       dataIndex: 'powerValue',
+      width: 110,
       align: 'right',
       render: (v: number | undefined) => v ?? '-',
     },
     {
       title: '备注',
       dataIndex: 'note',
+      ellipsis: true,
       render: (v: string | null | undefined) => v || '-',
     },
   ];
@@ -275,6 +298,19 @@ export default function MasterMeterReadingPage() {
   const recordingLast = recording
     ? lastReadingsMap.get(recording.id)
     : undefined;
+
+  // 两个 Tab 数据源相同，共用同一份空态引导
+  const emptyState = (
+    <EmptyState
+      icon="⚡"
+      text="暂无总表；总表在拿房合同签约后配置"
+      action={
+        <Button type="primary" onClick={() => void navigate('/master-leases')}>
+          查看拿房合同
+        </Button>
+      }
+    />
+  );
 
   return (
     <>
@@ -294,6 +330,8 @@ export default function MasterMeterReadingPage() {
                   loading={masterLeasesQuery.isLoading}
                   columns={pendingColumns}
                   dataSource={activeMasterLeases}
+                  scroll={{ x: 'max-content' }}
+                  locale={{ emptyText: emptyState }}
                   pagination={{ pageSize: 20 }}
                 />
               ),
@@ -307,6 +345,8 @@ export default function MasterMeterReadingPage() {
                   loading={masterLeasesQuery.isLoading}
                   columns={allLeasesColumns}
                   dataSource={activeMasterLeases}
+                  scroll={{ x: 'max-content' }}
+                  locale={{ emptyText: emptyState }}
                   pagination={{ pageSize: 20 }}
                 />
               ),

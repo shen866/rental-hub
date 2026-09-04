@@ -11,6 +11,7 @@ import {
   Modal,
   Select,
   Table,
+  Tooltip,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
@@ -483,11 +484,17 @@ export default function BillListPage() {
       detailBill.totalAmount === 0
     : false;
 
+  // 按账单空态区分：无任何筛选时的空列表可引导生成账单；有筛选时仅提示无匹配
+  const hasActiveFilter =
+    segment !== 'all' ||
+    overdueOnly ||
+    apartmentId !== undefined ||
+    keyword.trim() !== '';
+
   const roomColumns: ColumnsType<LeaseGroup> = [
     {
       title: '房间 · 租客',
       key: 'room',
-      width: 170,
       render: (_, group) => (
         <RoomTenantCell
           title={group.roomNo}
@@ -532,14 +539,14 @@ export default function BillListPage() {
     {
       title: '最早截止日',
       key: 'due',
-      width: 110,
+      width: 115,
       align: 'right',
       render: (_, group) => formatDate(group.earliestDueDate),
     },
     {
       title: '合计待收',
       key: 'remaining',
-      width: 130,
+      width: 110,
       align: 'right',
       render: (_, group) => (
         <MoneyText
@@ -563,6 +570,7 @@ export default function BillListPage() {
       key: 'actions',
       width: 120,
       align: 'right',
+      fixed: 'right',
       render: (_, group) => (
         <Button
           type="primary"
@@ -585,7 +593,6 @@ export default function BillListPage() {
     {
       title: '房间 · 租客',
       key: 'room',
-      width: 160,
       render: (_, record) => (
         <RoomTenantCell
           title={
@@ -616,21 +623,21 @@ export default function BillListPage() {
     {
       title: '账期',
       key: 'period',
-      width: 110,
+      width: 100,
       align: 'right',
       render: (_, record) => dayjs(record.billingDate).format('YYYY-MM'),
     },
     {
       title: '截止日',
       key: 'due',
-      width: 110,
+      width: 115,
       align: 'right',
       render: (_, record) => formatDate(record.dueDate),
     },
     {
       title: '待收金额',
       key: 'remaining',
-      width: 130,
+      width: 110,
       align: 'right',
       render: (_, record) => {
         const overdue = isOverdueBill(record);
@@ -671,16 +678,19 @@ export default function BillListPage() {
       key: 'actions',
       width: 150,
       align: 'right',
+      fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
           {record.status === BillStatus.PENDING ? (
-            <Button
-              type="primary"
-              size="small"
-              onClick={() => setReadingBill(record)}
-            >
-              补读数
-            </Button>
+            <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => setReadingBill(record)}
+              >
+                补读数
+              </Button>
+            </Tooltip>
           ) : record.status === BillStatus.UNPAID ? (
             <Button
               type="primary"
@@ -705,18 +715,11 @@ export default function BillListPage() {
         title="账单 · 收款"
         sub="按房间查看应收账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额。"
         actions={
-          <div className="ux-select">
-            <Select
-              allowClear
-              placeholder="请选择账期"
-              style={{ width: 160 }}
-              options={[
-                { value: '2026-08', label: '2026-08 账期' },
-                { value: '2026-07', label: '2026-07 账期' },
-                { value: 'all', label: '全部账期' },
-              ]}
-            />
-          </div>
+          <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
+            <Button type="primary" onClick={() => setGenerateOpen(true)}>
+              生成账单
+            </Button>
+          </Tooltip>
         }
       />
 
@@ -724,17 +727,21 @@ export default function BillListPage() {
         {/* 筛选栏：视图切换 + 分段状态 + 公寓 + 关键词 + 仅看逾期 */}
         <div className="ux-filterbar">
           {/* 视图切换：按账单逐张 / 按房间一次收齐 */}
-          <SegmentedFilter
-            items={[
-              { key: 'room', label: '按房间' },
-              { key: 'bill', label: '按账单' },
-            ]}
-            value={viewMode}
-            onChange={(key) => {
-              setViewMode(key as ViewMode);
-              setPage(1);
-            }}
-          />
+          <Tooltip title="按房间：每个房间合并显示；按账单：每张账单逐条列出">
+            <span>
+              <SegmentedFilter
+                items={[
+                  { key: 'room', label: '按房间' },
+                  { key: 'bill', label: '按账单' },
+                ]}
+                value={viewMode}
+                onChange={(key) => {
+                  setViewMode(key as ViewMode);
+                  setPage(1);
+                }}
+              />
+            </span>
+          </Tooltip>
           <SegmentedFilter
             items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
               key: s,
@@ -797,6 +804,7 @@ export default function BillListPage() {
             dataSource={roomGroups}
             loading={isLoading}
             className="ux-list-table"
+            scroll={{ x: 'max-content' }}
             rowClassName={(group) => (group.overdue ? 'row-overdue' : '')}
             locale={{
               emptyText: (
@@ -818,11 +826,26 @@ export default function BillListPage() {
             dataSource={filtered}
             loading={isLoading}
             className="ux-list-table"
+            scroll={{ x: 'max-content' }}
             rowClassName={(record) =>
               isOverdueBill(record) ? 'row-overdue' : ''
             }
             locale={{
-              emptyText: <EmptyState text="没有符合条件的账单" />,
+              emptyText: hasActiveFilter ? (
+                <EmptyState text="没有符合条件的账单" />
+              ) : (
+                <EmptyState
+                  text="还没有账单"
+                  action={
+                    <Button
+                      type="primary"
+                      onClick={() => setGenerateOpen(true)}
+                    >
+                      生成账单
+                    </Button>
+                  }
+                />
+              ),
             }}
             pagination={{
               current: page,
@@ -1083,35 +1106,43 @@ export default function BillListPage() {
             <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
               {detailUtility && isUnsettled(detailBill) && (
                 <>
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      setReadingBill(detailBill);
-                      setDetailBill(null);
-                    }}
-                  >
-                    读数补录
-                  </Button>
-                  <ConfirmButton
-                    title="按已有抄表读数重新计算水电金额？"
-                    onConfirm={() =>
-                      retryMutation.mutate({ id: detailBill.id })
-                    }
-                  >
-                    重新出账
-                  </ConfirmButton>
+                  <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        setReadingBill(detailBill);
+                        setDetailBill(null);
+                      }}
+                    >
+                      读数补录
+                    </Button>
+                  </Tooltip>
+                  <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">
+                    <span>
+                      <ConfirmButton
+                        title="按已有抄表读数重新计算水电金额？"
+                        onConfirm={() =>
+                          retryMutation.mutate({ id: detailBill.id })
+                        }
+                      >
+                        重新出账
+                      </ConfirmButton>
+                    </span>
+                  </Tooltip>
                 </>
               )}
               {isUnsettled(detailBill) && detailRemaining > 0 && (
-                <Button
-                  size="small"
-                  onClick={() => {
-                    setWriteOffBill(detailBill);
-                    setDetailBill(null);
-                  }}
-                >
-                  核销
-                </Button>
+                <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      setWriteOffBill(detailBill);
+                      setDetailBill(null);
+                    }}
+                  >
+                    核销
+                  </Button>
+                </Tooltip>
               )}
               {detailCanVoid && (
                 <ConfirmButton

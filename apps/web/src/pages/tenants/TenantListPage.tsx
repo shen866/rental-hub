@@ -23,7 +23,7 @@ import type {
   CreateTenantDto,
   UpdateTenantDto,
 } from '@rental-hub/api-client';
-import { PageCard, PageHeader } from '../../components';
+import { EmptyState, PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 
 type TenantFormValues = {
@@ -129,11 +129,13 @@ export default function TenantListPage() {
         </Space>
       ),
     },
-    { title: '电话', dataIndex: 'phone', key: 'phone' },
+    { title: '电话', dataIndex: 'phone', key: 'phone', width: 130 },
     {
       title: '身份证号',
       dataIndex: 'idNumber',
       key: 'idNumber',
+      width: 180,
+      ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
     {
@@ -147,6 +149,7 @@ export default function TenantListPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      fixed: 'right',
       render: (_, record) => (
         <Space>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
@@ -196,6 +199,22 @@ export default function TenantListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={tenants}
+          scroll={{ x: 'max-content' }}
+          locale={{
+            emptyText: keyword ? (
+              <EmptyState text="没有匹配的租客，换个关键词试试" />
+            ) : (
+              <EmptyState
+                icon="🙋"
+                text="还没有租客，录入租客信息后会显示在这里"
+                action={
+                  <Button type="primary" onClick={openCreate}>
+                    新建租客
+                  </Button>
+                }
+              />
+            ),
+          }}
           pagination={{
             current: page,
             pageSize,

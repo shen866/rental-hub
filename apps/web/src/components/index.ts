@@ -7,6 +7,8 @@ export { default as SegmentedFilter } from './SegmentedFilter';
 export { default as EmptyState } from './EmptyState';
 export { default as SearchInput } from './SearchInput';
 export { default as ConfirmButton } from './ConfirmButton';
+export { default as ActionMenu } from './ActionMenu';
+export type { ActionMenuItem } from './ActionMenu';
 export { default as RoomTenantCell } from './RoomTenantCell';
 export { default as PaymentModal } from './PaymentModal';
 export { default as StatCard } from './StatCard';
