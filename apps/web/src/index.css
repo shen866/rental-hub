@@ -647,7 +647,6 @@ body {
   grid-column: 1 / -1;
 }
 
-.ux-input,
 .ux-textarea,
 .ux-select2 {
   width: 100%;
@@ -661,16 +660,11 @@ body {
   background: var(--card);
   color: var(--text-1);
 }
-.ux-input:focus,
+
 .ux-textarea:focus,
 .ux-select2:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-weak);
-}
-.ux-input:disabled {
-  background: #f9fafb;
-  color: var(--text-3);
-  cursor: not-allowed;
 }
 
 /* 金额/数量带单位后缀 */

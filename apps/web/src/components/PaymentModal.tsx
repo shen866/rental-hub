@@ -168,7 +168,7 @@ export default function PaymentModal({
                   min={amountMin}
                   precision={2}
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
               <span className="suffix">元</span>
@@ -195,7 +195,7 @@ export default function PaymentModal({
                   precision={2}
                   placeholder="0"
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
               <span className="suffix">元</span>
@@ -208,7 +208,7 @@ export default function PaymentModal({
             备注 <span className="hint">选填</span>
           </label>
           <Form.Item name="note" noStyle>
-            <Input placeholder={notePlaceholder} className="ux-input" />
+            <Input placeholder={notePlaceholder} />
           </Form.Item>
         </div>
       </Form>

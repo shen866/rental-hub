@@ -916,7 +916,6 @@ export default function LeaseListPage() {
                 label: `${t.name}（${t.phone}）`,
                 value: t.id,
               }))}
-              className="ux-select"
             />
           </Form.Item>
           {!newTenantOpen && (
@@ -963,7 +962,7 @@ export default function LeaseListPage() {
                     rules={[{ required: true, message: '请输入姓名' }]}
                     style={{ marginBottom: 0 }}
                   >
-                    <Input placeholder="请输入姓名" className="ux-input" />
+                    <Input placeholder="请输入姓名" />
                   </Form.Item>
                   <Form.Item
                     name="phone"
@@ -973,13 +972,13 @@ export default function LeaseListPage() {
                     ]}
                     style={{ marginBottom: 0 }}
                   >
-                    <Input placeholder="请输入手机号" className="ux-input" />
+                    <Input placeholder="请输入手机号" />
                   </Form.Item>
                   <Form.Item
                     name="idNumber"
                     style={{ marginBottom: 0, gridColumn: '1 / -1' }}
                   >
-                    <Input placeholder="请输入身份证号" className="ux-input" />
+                    <Input placeholder="请输入身份证号" />
                   </Form.Item>
                 </div>
                 <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
@@ -1028,7 +1027,7 @@ export default function LeaseListPage() {
                     min={1}
                     precision={2}
                     style={{ width: '100%' }}
-                    className="ux-input mono"
+                    className="mono"
                     onChange={(v) => {
                       if (v != null && v > 0) {
                         const auto = Math.round(v * 2 * 100) / 100;
@@ -1048,7 +1047,7 @@ export default function LeaseListPage() {
                     min={0}
                     precision={2}
                     style={{ width: '100%' }}
-                    className="ux-input mono"
+                    className="mono"
                   />
                 </Form.Item>
                 <span className="suffix">元</span>
@@ -1074,7 +1073,7 @@ export default function LeaseListPage() {
                     min={0}
                     precision={2}
                     style={{ width: '100%' }}
-                    className="ux-input mono"
+                    className="mono"
                   />
                 </Form.Item>
                 <span className="suffix">元</span>
@@ -1149,7 +1148,7 @@ export default function LeaseListPage() {
                   min={1}
                   precision={2}
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
             </div>
@@ -1166,7 +1165,7 @@ export default function LeaseListPage() {
                   min={1}
                   precision={2}
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
             </div>
@@ -1177,7 +1176,7 @@ export default function LeaseListPage() {
                   min={0}
                   precision={2}
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
             </div>
@@ -1188,7 +1187,7 @@ export default function LeaseListPage() {
                   min={0}
                   precision={2}
                   style={{ width: '100%' }}
-                  className="ux-input mono"
+                  className="mono"
                 />
               </Form.Item>
             </div>
@@ -1235,7 +1234,6 @@ export default function LeaseListPage() {
                 rows={2}
                 maxLength={200}
                 placeholder="如：朋友介绍、特殊约定等"
-                className="ux-input"
               />
             </Form.Item>
           </div>
@@ -1294,10 +1292,7 @@ export default function LeaseListPage() {
                       noStyle
                       rules={[{ required: true, message: '名称' }]}
                     >
-                      <Input
-                        placeholder={idx === 0 ? '请输入费用名称' : ''}
-                        className="ux-input"
-                      />
+                      <Input placeholder={idx === 0 ? '请输入费用名称' : ''} />
                     </Form.Item>
                     <Form.Item
                       name={[field.name, 'amount']}
@@ -1308,7 +1303,7 @@ export default function LeaseListPage() {
                         min={1}
                         precision={2}
                         style={{ width: '100%' }}
-                        className="ux-input mono"
+                        className="mono"
                         placeholder={idx === 0 ? '每期金额' : ''}
                       />
                     </Form.Item>
