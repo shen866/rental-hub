@@ -202,6 +202,18 @@ describe('CheckoutService', () => {
       expect(result.isEarly).toBe(false);
     });
 
+    it('自动续租的不定期租约（endDate 为 null）退租不构成违约 isEarly=false', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease({ endDate: null }));
+      billRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.terminateLease(
+        'l1',
+        { terminateDate: '2026-03-01' },
+        'u1',
+      );
+      expect(result.isEarly).toBe(false);
+    });
+
     it('非生效租约不可退租', async () => {
       leaseRepo.findOne.mockResolvedValue(
         buildLease({ status: LeaseStatus.DRAFT }),

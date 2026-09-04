@@ -19,6 +19,7 @@ import { LedgerModule } from './modules/ledger/ledger.module';
 import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
 import { RolesModule } from './modules/roles/roles.module';
 import { BillingScheduleModule } from './modules/scheduling/billing-schedule.module';
+import { LeaseLifecycleScheduleModule } from './modules/scheduling/lease-lifecycle-schedule.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
@@ -54,6 +55,7 @@ import { HealthModule } from './health/health.module';
     ExpensesModule,
     LedgerModule,
     BillingScheduleModule,
+    LeaseLifecycleScheduleModule,
     ImportsModule,
   ],
   providers: [

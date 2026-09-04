@@ -4492,11 +4492,29 @@
           "startDate": {
             "format": "date-time",
             "type": "string",
-            "description": "起止日期（UTC 零点的日期）"
+            "description": "起租日期（UTC 零点的日期）"
           },
           "endDate": {
             "format": "date-time",
-            "type": "string"
+            "type": "string",
+            "nullable": true,
+            "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租后的「不定期」形态：无固定到期日，持续占用并出账，退租不构成违约。"
+          },
+          "originalEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "自动续租前的原结束日（留痕；重新设定结束日时清空）"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（默认开启；关闭后到期转为 EXPIRED 等待退租）"
+          },
+          "autoRenewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次自动续租（转入不定期）的时间"
           },
           "rentAmount": {
             "type": "number",
@@ -4575,6 +4593,8 @@
           "tenantId",
           "startDate",
           "endDate",
+          "originalEndDate",
+          "autoRenew",
           "rentAmount",
           "rentCycle",
           "depositAmount",
@@ -5460,6 +5480,10 @@
             "description": "初始状态，缺省为 DRAFT",
             "enum": ["DRAFT", "ACTIVE"]
           },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（F-21，缺省 true）：\n到期双方均未提出退租时自动转入「不定期」（无固定结束日），关闭则到期转为已到期等待退租。"
+          },
           "note": {
             "type": "string",
             "description": "备注"
@@ -5520,7 +5544,24 @@
           "endDate": {
             "format": "date-time",
             "type": "string",
-            "description": "结束日期（UTC 零点的日期）"
+            "nullable": true,
+            "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。"
+          },
+          "originalEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空）"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（true：到期未提出退租则自动转入不定期）"
+          },
+          "autoRenewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次到期自动续租（转入不定期）的时间"
           },
           "rentAmount": {
             "type": "number",
@@ -5591,6 +5632,8 @@
           "tenantId",
           "startDate",
           "endDate",
+          "originalEndDate",
+          "autoRenew",
           "rentAmount",
           "rentCycle",
           "depositAmount",
@@ -5606,6 +5649,14 @@
       "UpdateLeaseDto": {
         "type": "object",
         "properties": {
+          "endDate": {
+            "type": "string",
+            "description": "结束日期（可选）：为自动续租中的不定期租约补定结束日（转回固定期限），\n或延长固定期限租约的结束日；必须晚于起租日且不早于今天。"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（F-21；true 时到期自动转入不定期，false 时到期转为已到期）"
+          },
           "rentAmount": {
             "type": "number",
             "minimum": 1
@@ -5661,6 +5712,10 @@
             "type": "number",
             "description": "钥匙押金（缺省沿用旧租约；低于结转额时以结转额为准）",
             "minimum": 0
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "新租约到期是否自动续租（F-21，缺省沿用旧租约设置）"
           }
         },
         "required": ["endDate"]

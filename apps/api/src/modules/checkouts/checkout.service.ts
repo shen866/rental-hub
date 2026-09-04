@@ -123,10 +123,13 @@ export class CheckoutService {
     const terminateDate = dto.terminateDate
       ? dayjs.utc(dto.terminateDate).startOf('day').toDate()
       : dayjs.utc().startOf('day').toDate();
-    // 提前退租判定（B-6 / F-20）：退租日早于租约结束日
-    const isEarly = dayjs
-      .utc(terminateDate)
-      .isBefore(dayjs.utc(lease.endDate).startOf('day'), 'day');
+    // 提前退租判定（B-6 / F-20）：退租日早于租约结束日。
+    // 自动续租的不定期租约（F-21）无固定结束日，任何时点退租都不构成违约，恒为 false。
+    const isEarly =
+      lease.endDate !== null &&
+      dayjs
+        .utc(terminateDate)
+        .isBefore(dayjs.utc(lease.endDate).startOf('day'), 'day');
 
     return this.dataSource.transaction(async (manager) => {
       const checkout = await manager.getRepository(Checkout).save(
@@ -329,11 +332,12 @@ export class CheckoutService {
       where: { id: checkout.leaseId! },
     });
     if (!lease || lease.status !== LeaseStatus.TERMINATED) return;
-    const restored = dayjs
-      .utc(lease.endDate)
-      .isBefore(dayjs.utc().startOf('day'), 'day')
-      ? LeaseStatus.EXPIRED
-      : LeaseStatus.ACTIVE;
+    // 不定期租约（无结束日）回退为 ACTIVE；固定期限按结束日是否已过判定
+    const restored =
+      lease.endDate !== null &&
+      dayjs.utc(lease.endDate).isBefore(dayjs.utc().startOf('day'), 'day')
+        ? LeaseStatus.EXPIRED
+        : LeaseStatus.ACTIVE;
     await manager.getRepository(Lease).update(lease.id, {
       status: restored,
       terminatedAt: null,

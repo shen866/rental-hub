@@ -179,6 +179,17 @@ describe('BillingEngineService', () => {
         end: utc('2025-03-31'),
       });
     });
+
+    it('自动续租的不定期租约（endDate 为 null）不钳预付周期，按完整周期出账', () => {
+      const periods = service.calculateBillingPeriods(
+        buildLease({ endDate: null }),
+        utc('2026-01-01'),
+      );
+      expect(periods.prepaid).toEqual({
+        start: utc('2026-01-01'),
+        end: utc('2026-01-31'),
+      });
+    });
   });
 
   describe('getBillingDatesThrough', () => {
@@ -203,6 +214,18 @@ describe('BillingEngineService', () => {
         utc('2025-12-15'),
       );
       expect(dates).toEqual([utc('2025-11-01')]);
+    });
+
+    it('自动续租的不定期租约（endDate 为 null）出账到今天为止', () => {
+      const dates = service.getBillingDatesThrough(
+        buildLease({ startDate: utc('2025-10-01'), endDate: null }),
+        utc('2025-12-15'),
+      );
+      expect(dates).toEqual([
+        utc('2025-10-01'),
+        utc('2025-11-01'),
+        utc('2025-12-01'),
+      ]);
     });
   });
 

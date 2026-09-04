@@ -38,6 +38,12 @@ export class RenewLeaseService {
     ) {
       throw new BadRequestException('仅生效租约可以续租');
     }
+    // 自动续租中的不定期租约（F-21）没有结束日作为衔接点，需先补定结束日再续租
+    if (oldLease.endDate === null) {
+      throw new BadRequestException(
+        '不定期租约（自动续租中）无结束日，请先在「变更」中补定结束日后再续租',
+      );
+    }
 
     const startDate = dayjs
       .utc(oldLease.endDate)
@@ -67,6 +73,8 @@ export class RenewLeaseService {
           depositAmount: dto.roomDepositAmount ?? oldLease.depositAmount,
           keyDepositAmount: dto.keyDepositAmount ?? oldLease.keyDepositAmount,
           status: LeaseStatus.ACTIVE,
+          // 到期自动续租设置缺省沿用旧租约（F-21）
+          autoRenew: dto.autoRenew ?? oldLease.autoRenew,
         }),
       );
       await this.outbox.record(

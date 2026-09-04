@@ -14,8 +14,10 @@ import {
   Select,
   Space,
   Spin,
+  Switch,
   Table,
   Tabs,
+  Tooltip,
   Typography,
 } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
@@ -61,6 +63,10 @@ interface UpdateForm {
   rentAmount: number;
   waterUnitPrice: number;
   powerUnitPrice: number;
+  /** 可选：补定/延长结束日（自动续租中的不定期租约可在此转回固定期限） */
+  endDate?: Dayjs;
+  /** 可选：到期是否自动续租 */
+  autoRenew?: boolean;
   fees?: { type: string; name: string; amount: number }[];
 }
 
@@ -72,6 +78,7 @@ interface RenewForm {
   powerUnitPrice?: number;
   roomDepositAmount?: number;
   keyDepositAmount?: number;
+  autoRenew?: boolean;
 }
 
 interface TerminateForm {
@@ -82,6 +89,14 @@ interface TerminateForm {
   finalPowerReading?: number;
   refundMethod?: string;
   unfinishedBillHandling?: string;
+}
+
+/** 租期展示文本：无结束日（自动续租的不定期租约）显示「不定期」 */
+function periodText(
+  start: string | null | undefined,
+  end: string | null | undefined,
+): string {
+  return `${formatDate(start)} ~ ${end ? formatDate(end) : '不定期'}`;
 }
 
 export default function LeaseDetailPage() {
@@ -163,6 +178,8 @@ export default function LeaseDetailPage() {
   const canActivate = status === 'DRAFT';
   const canUpdate = status === 'ACTIVE';
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
+  // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
+  const isOpenEnded = lease.endDate === null || lease.endDate === undefined;
 
   const depositAvailable = lease.deposits.reduce(
     (sum, d) => sum + (d.paidAmount - d.refundedAmount - d.deductedAmount),
@@ -174,6 +191,8 @@ export default function LeaseDetailPage() {
       rentAmount: lease.rentAmount,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
+      autoRenew: lease.autoRenew,
+      ...(lease.endDate ? { endDate: dayjs(lease.endDate) } : {}),
       fees: lease.fees.map((f) => ({
         type: f.type,
         name: f.name,
@@ -191,6 +210,7 @@ export default function LeaseDetailPage() {
       powerUnitPrice: lease.powerUnitPrice,
       roomDepositAmount: lease.depositAmount,
       keyDepositAmount: lease.keyDepositAmount,
+      autoRenew: lease.autoRenew,
     });
     setActiveModal('renew');
   };
@@ -200,6 +220,12 @@ export default function LeaseDetailPage() {
       rentAmount: values.rentAmount,
       waterUnitPrice: values.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice,
+      ...(values.endDate
+        ? { endDate: values.endDate.format('YYYY-MM-DD') }
+        : {}),
+      ...(values.autoRenew !== undefined
+        ? { autoRenew: values.autoRenew }
+        : {}),
       fees: (values.fees ?? []).map((f) => ({
         type: f.type as NonNullable<UpdateLeaseDto['fees']>[number]['type'],
         name: f.name,
@@ -231,6 +257,9 @@ export default function LeaseDetailPage() {
       ...(values.keyDepositAmount !== undefined &&
       values.keyDepositAmount !== null
         ? { keyDepositAmount: values.keyDepositAmount }
+        : {}),
+      ...(values.autoRenew !== undefined
+        ? { autoRenew: values.autoRenew }
         : {}),
     };
     renewMutation.mutate({ id, data: dto });
@@ -330,11 +359,12 @@ export default function LeaseDetailPage() {
           <>
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
             {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
+            {isOpenEnded && <StatusTag tone="blue">自动续租中</StatusTag>}
           </>
         }
         sub={
           <>
-            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
+            {periodText(lease.startDate, lease.endDate)} · 账期{' '}
             {enumLabel(RENT_CYCLE, lease.rentCycle)} · 每期租金{' '}
             {formatAmount(lease.rentAmount)}
           </>
@@ -353,7 +383,14 @@ export default function LeaseDetailPage() {
               </Popconfirm>
             )}
             {canUpdate && <Button onClick={openUpdate}>变更</Button>}
-            {canRenewOrTerminate && <Button onClick={openRenew}>续租</Button>}
+            {canRenewOrTerminate &&
+              (isOpenEnded ? (
+                <Tooltip title="自动续租中的不定期租约无结束日，请先在「变更」中补定结束日后再续租">
+                  <Button disabled>续租</Button>
+                </Tooltip>
+              ) : (
+                <Button onClick={openRenew}>续租</Button>
+              ))}
             {canRenewOrTerminate && (
               <Button danger onClick={() => setActiveModal('terminate')}>
                 退租
@@ -382,7 +419,20 @@ export default function LeaseDetailPage() {
                   {lease.tenant?.name}（{lease.tenant?.phone}）
                 </Descriptions.Item>
                 <Descriptions.Item label="起止日期">
-                  {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
+                  {periodText(lease.startDate, lease.endDate)}
+                </Descriptions.Item>
+                <Descriptions.Item label="到期自动续租">
+                  {isOpenEnded ? (
+                    <span style={{ color: 'var(--primary)' }}>
+                      自动续租中（不定期）
+                      {lease.originalEndDate &&
+                        ` · 原结束日 ${formatDate(lease.originalEndDate)}`}
+                    </span>
+                  ) : lease.autoRenew ? (
+                    '开启（到期未退自动转不定期）'
+                  ) : (
+                    '关闭（到期转为已到期）'
+                  )}
                 </Descriptions.Item>
                 <Descriptions.Item label="账期">
                   {enumLabel(RENT_CYCLE, lease.rentCycle)}
@@ -590,6 +640,35 @@ export default function LeaseDetailPage() {
               <InputNumber min={1} precision={2} style={{ width: 140 }} />
             </Form.Item>
           </Space>
+          {isOpenEnded && (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 12 }}
+              message="当前为自动续租中的不定期租约"
+              description="填写「结束日期」可将不定期租约转回固定期限（如谈妥退房日或准备续租）。"
+            />
+          )}
+          <Space size={16} wrap align="start">
+            <Form.Item
+              name="endDate"
+              label="结束日期（可选，补定/延长）"
+              extra="不填则维持现状；自动续租中的不定期租约填写后转回固定期限"
+            >
+              <DatePicker
+                style={{ width: 220 }}
+                disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="autoRenew"
+              label="到期自动续租"
+              valuePropName="checked"
+              extra="开启：到期未退自动转入不定期；关闭：到期转为已到期"
+            >
+              <Switch />
+            </Form.Item>
+          </Space>
           <Typography.Text type="secondary">
             附加费将整体替换为以下内容：
           </Typography.Text>
@@ -643,6 +722,14 @@ export default function LeaseDetailPage() {
               <InputNumber min={0} precision={2} style={{ width: 160 }} />
             </Form.Item>
           </Space>
+          <Form.Item
+            name="autoRenew"
+            label="到期自动续租"
+            valuePropName="checked"
+            extra="开启：新租约到期未退自动转入不定期；关闭：到期转为已到期（缺省沿用旧租约）"
+          >
+            <Switch />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -657,7 +744,16 @@ export default function LeaseDetailPage() {
         <Typography.Paragraph type="secondary">
           退租将完成验收、录入终表读数、生成尾账、执行押金抵扣并释放房间，操作后租约状态变为已终止。
         </Typography.Paragraph>
-        {watchedTerminateDate &&
+        {isOpenEnded ? (
+          <Alert
+            type="info"
+            showIcon
+            style={{ marginBottom: 16 }}
+            message="自动续租期退租"
+            description="该租约为自动续租中的不定期租约，无固定结束日，任何时点退租均不构成违约，押金按正常结算流程处理。"
+          />
+        ) : (
+          watchedTerminateDate &&
           dayjs(watchedTerminateDate).isBefore(dayjs(lease.endDate), 'day') && (
             <Alert
               type="warning"
@@ -666,7 +762,8 @@ export default function LeaseDetailPage() {
               message="提前退租"
               description="退租日期早于租约结束日，默认押金不退。请与租客确认后再提交（仅提示，不强制）。"
             />
-          )}
+          )
+        )}
         <Typography.Paragraph type="secondary">
           未结账单合计：{formatAmount(unpaidBillsTotal)} 元；押金可用额：
           {formatAmount(depositAvailable)}{' '}

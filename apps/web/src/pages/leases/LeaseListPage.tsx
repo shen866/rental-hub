@@ -9,6 +9,7 @@ import {
   Modal,
   Radio,
   Select,
+  Switch,
   Table,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
@@ -71,6 +72,8 @@ interface CreateLeaseForm {
   initialWaterReading?: number;
   initialPowerReading?: number;
   status: 'DRAFT' | 'ACTIVE';
+  /** 到期是否自动续租（缺省开启，到期自动转入不定期） */
+  autoRenew?: boolean;
   note?: string;
   fees?: { type: string; name: string; amount: number }[];
 }
@@ -84,10 +87,16 @@ interface NewTenantForm {
 type Segment = 'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
 type LeaseWithFlag = Lease & { hasExpired?: boolean };
 
-/** 判断租约是否即将到期（30 天内） */
+/** 判断租约是否即将到期（30 天内；自动续租中的不定期租约无结束日，恒不判为到期） */
 function isExpiring(record: LeaseWithFlag): boolean {
   if (record.status !== 'ACTIVE' || record.hasExpired) return false;
+  if (record.endDate === null || record.endDate === undefined) return false;
   return dayjs(record.endDate).diff(dayjs(), 'day') <= 30;
+}
+
+/** 自动续租中的「不定期」租约（无固定结束日） */
+function isOpenEnded(record: LeaseWithFlag): boolean {
+  return record.status === 'ACTIVE' && record.endDate === null;
 }
 
 /** 判断租约是否已到期（含 ACTIVE 但已过结束日） */
@@ -294,6 +303,7 @@ export default function LeaseListPage() {
       waterUnitPrice: values.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice,
       status: values.status,
+      autoRenew: values.autoRenew ?? true,
       ...(values.note?.trim() ? { note: values.note.trim() } : {}),
       ...(values.roomDepositAmount !== undefined &&
       values.roomDepositAmount !== null
@@ -406,7 +416,10 @@ export default function LeaseListPage() {
       width: 210,
       render: (_, record) => (
         <span className="num-mono" style={{ fontSize: 12.5 }}>
-          {formatDate(record.startDate)} ~ {formatDate(record.endDate)}
+          {formatDate(record.startDate)} ~{' '}
+          {record.endDate === null || record.endDate === undefined
+            ? '不定期'
+            : formatDate(record.endDate)}
         </span>
       ),
     },
@@ -469,6 +482,8 @@ export default function LeaseListPage() {
             <StatusTag tone="amber">已到期</StatusTag>
           ) : isTerminated(record) ? (
             <StatusTag tone="red">已终止</StatusTag>
+          ) : isOpenEnded(record) ? (
+            <StatusTag tone="blue">自动续租中</StatusTag>
           ) : (
             <EnumStatusTag map={LEASE_STATUS} value={record.status} />
           )}
@@ -653,7 +668,11 @@ export default function LeaseListPage() {
           layout="vertical"
           preserve={false}
           onFinish={onCreate}
-          initialValues={{ status: 'DRAFT', rentCycle: 'MONTHLY' }}
+          initialValues={{
+            status: 'DRAFT',
+            rentCycle: 'MONTHLY',
+            autoRenew: true,
+          }}
         >
           {/* ① 选择房间：公寓 → 房间 二级选择 */}
           <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 4 }}>
@@ -1151,6 +1170,28 @@ export default function LeaseListPage() {
                 ]}
               />
             </Form.Item>
+          </div>
+
+          <div
+            className="ux-form-item"
+            style={{
+              marginTop: 8,
+              display: 'flex',
+              gap: 10,
+              alignItems: 'center',
+            }}
+          >
+            <Form.Item
+              name="autoRenew"
+              noStyle
+              valuePropName="checked"
+              initialValue={true}
+            >
+              <Switch />
+            </Form.Item>
+            <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
+              到期自动续租（双方未提出退租时自动转入「不定期」，无固定结束日；关闭则到期转为已到期）
+            </span>
           </div>
 
           <div className="ux-form-item" style={{ marginTop: 8 }}>

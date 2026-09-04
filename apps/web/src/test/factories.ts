@@ -23,6 +23,8 @@ export function makeLease(overrides: Partial<Lease> = {}): Lease {
     tenantId: 'tenant-1',
     startDate: daysAgo(180),
     endDate: daysFromNow(180),
+    originalEndDate: null,
+    autoRenew: true,
     rentAmount: 2000,
     rentCycle: 'MONTHLY',
     depositAmount: 2000,

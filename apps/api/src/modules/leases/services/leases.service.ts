@@ -109,6 +109,8 @@ export class LeasesService {
         powerUnitPrice: dto.powerUnitPrice,
         note: dto.note ?? null,
         status,
+        // 到期自动续租默认开启（F-21），可由签约方逐份关闭
+        autoRenew: dto.autoRenew ?? true,
       }),
     );
     const fees = dto.fees?.length
@@ -133,8 +135,25 @@ export class LeasesService {
     if (lease.status !== LeaseStatus.ACTIVE) {
       throw new BadRequestException('仅生效租约可以变更');
     }
+    // 结束日校验（F-21）：补定/延长结束日须晚于起租日且不早于今天，避免变更即过期
+    const endDate = dto.endDate ? startOfLeaseDay(dto.endDate) : null;
+    if (endDate) {
+      if (!endDate.isAfter(startOfLeaseDay(lease.startDate), 'day')) {
+        throw new BadRequestException('结束日期必须晚于起租日期');
+      }
+      if (endDate.isBefore(startOfLeaseDay(new Date()), 'day')) {
+        throw new BadRequestException('结束日期不能早于今天');
+      }
+    }
     await this.dataSource.transaction(async (manager) => {
       const data: Partial<Lease> = {};
+      if (endDate) {
+        // 补定结束日 = 从「不定期」转回固定期限，清空自动续租留痕
+        data.endDate = endDate.toDate();
+        data.originalEndDate = null;
+        data.autoRenewedAt = null;
+      }
+      if (dto.autoRenew !== undefined) data.autoRenew = dto.autoRenew;
       if (dto.rentAmount !== undefined) data.rentAmount = dto.rentAmount;
       if (dto.waterUnitPrice !== undefined)
         data.waterUnitPrice = dto.waterUnitPrice;
