@@ -14,7 +14,7 @@ x-logging: &default-logging
     max-file: '3'
 
 x-database-url: &database-url
-  DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
 
 services:
   postgres:
