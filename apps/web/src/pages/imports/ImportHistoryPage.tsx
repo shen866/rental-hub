@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Space,
+  Switch,
   Table,
   Tabs,
   Typography,
@@ -103,6 +104,7 @@ export default function ImportHistoryPage() {
     null,
   );
   const [uploadKey, setUploadKey] = useState(0);
+  const [generateBills, setGenerateBills] = useState(true);
 
   const previewMutation = useImportsControllerPreview({
     mutation: {
@@ -129,6 +131,7 @@ export default function ImportHistoryPage() {
         );
         setPreview(null);
         setFileList([]);
+        setGenerateBills(true);
       },
       onError: showError,
     },
@@ -178,7 +181,9 @@ export default function ImportHistoryPage() {
 
   const handleConfirm = () => {
     if (!preview) return;
-    confirmMutation.mutate({ data: { batchId: preview.batchId } });
+    confirmMutation.mutate({
+      data: { batchId: preview.batchId, generateBills },
+    });
   };
 
   return (
@@ -296,16 +301,31 @@ export default function ImportHistoryPage() {
               ]}
             />
 
-            <Button
-              type="primary"
-              size="large"
-              style={{ marginTop: 16 }}
-              disabled={preview.invalidRows > 0 || preview.validRows === 0}
-              loading={confirmMutation.isPending}
-              onClick={handleConfirm}
+            <Space
+              direction="vertical"
+              style={{ width: '100%', marginTop: 16 }}
             >
-              确认导入
-            </Button>
+              <Switch
+                checked={generateBills}
+                onChange={setGenerateBills}
+                checkedChildren="生成历史账单"
+                unCheckedChildren="不生成历史账单"
+              />
+              <Typography.Text type="secondary">
+                {generateBills
+                  ? '导入后将根据水电读数生成完整账期账单并自动记为已收'
+                  : '仅导入房间、租客、租约、抄表等基础数据，押金直接记为已收，不生成任何账单'}
+              </Typography.Text>
+              <Button
+                type="primary"
+                size="large"
+                disabled={preview.invalidRows > 0 || preview.validRows === 0}
+                loading={confirmMutation.isPending}
+                onClick={handleConfirm}
+              >
+                确认导入
+              </Button>
+            </Space>
           </Card>
         )}
       </Space>

@@ -12,7 +12,9 @@ import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { BillingEngineService } from '../../bills/services/billing-engine.service';
 import { PaymentsService } from '../../bills/services/payments.service';
+import { DepositTransactionType } from '../../leases/entities/deposit-transaction.entity';
 import { DepositType } from '../../leases/entities/deposit.entity';
+import { DepositService } from '../../leases/services/deposit.service';
 import { FeeType, LeaseFee } from '../../leases/entities/lease-fee.entity';
 import {
   EFFECTIVE_LEASE_STATUSES,
@@ -97,18 +99,26 @@ export class HistoryImporter {
     private readonly paymentsService: PaymentsService,
     private readonly billingEngine: BillingEngineService,
     private readonly metersService: MetersService,
+    private readonly depositService: DepositService,
   ) {}
 
   /** 执行导入，返回统计；任何失败整体回滚 */
   async execute(
     data: HistoryImportData,
     operatorId: string,
+    options: { generateBills?: boolean } = {},
   ): Promise<ImportStats> {
     return this.dataSource.transaction(async (manager) => {
       const stats = emptyStats();
       const context = await this.prepareContext(manager, data, stats);
       await this.importReadings(manager, context, data.readings, stats);
-      await this.processRooms(manager, context, operatorId, stats);
+      await this.processRooms(
+        manager,
+        context,
+        operatorId,
+        stats,
+        options.generateBills ?? true,
+      );
       return stats;
     });
   }
@@ -597,7 +607,7 @@ export class HistoryImporter {
   }
 
   /**
-   * 逐房间出账与状态翻转：按 startDate 升序，逐段激活 → 押金账单 → 引擎出账 → 全额收款，
+   * 逐房间处理：按 startDate 升序，逐段激活租约 →（如需要）生成押金/周期账单并收款 →
    * 非最新段随即置 TERMINATED，保证同房间任意时刻最多一份生效租约（唯一部分索引）。
    */
   private async processRooms(
@@ -605,6 +615,7 @@ export class HistoryImporter {
     context: ImportContext,
     operatorId: string,
     stats: ImportStats,
+    generateBills: boolean,
   ): Promise<void> {
     const todayKey = dayjs.utc().format('YYYY-MM-DD');
     const entriesByRoom = new Map<string, LeaseEntry[]>();
@@ -620,7 +631,14 @@ export class HistoryImporter {
       const keeper = sorted[sorted.length - 1];
       for (const entry of sorted) {
         if (entry.isNew) {
-          await this.billAndPay(manager, context, entry, operatorId, stats);
+          await this.activateAndBill(
+            manager,
+            context,
+            entry,
+            operatorId,
+            stats,
+            generateBills,
+          );
         }
         const keepEffective =
           entry === keeper && dateKeyOf(entry.command.endDate) >= todayKey;
@@ -630,17 +648,22 @@ export class HistoryImporter {
     }
   }
 
-  /** 激活租约并生成押金账单 + 历史周期账单，随后逐单全额收款 */
-  private async billAndPay(
+  /**
+   * 激活租约；generateBills 为 true 时再生成押金账单 + 历史周期账单并全额收款，
+   * 为 false 时仅记录押金（不生成账单，收款情况未知保持 UNPAID）。
+   */
+  private async activateAndBill(
     manager: EntityManager,
     context: ImportContext,
     entry: LeaseEntry,
     operatorId: string,
     stats: ImportStats,
+    generateBills: boolean,
   ): Promise<void> {
     await manager
       .getRepository(Lease)
       .update(entry.lease.id, { status: LeaseStatus.ACTIVE });
+
     const lease = await manager.getRepository(Lease).findOneOrFail({
       where: { id: entry.lease.id },
       relations: { fees: true },
@@ -648,6 +671,16 @@ export class HistoryImporter {
     // 引擎按 dayjs.utc 解析日期；用命令日期覆盖 DB 回读值，保证日历日不受会话时区影响
     lease.startDate = entry.command.startDate;
     lease.endDate = entry.command.endDate;
+
+    if (!generateBills) {
+      stats.deposits += await this.recordDeposits(
+        manager,
+        lease,
+        entry.command,
+        operatorId,
+      );
+      return;
+    }
 
     const depositBills = await this.createDepositBills(
       manager,
@@ -658,12 +691,42 @@ export class HistoryImporter {
     stats.bills += depositBills;
     const generated = await this.billingEngine.generateLeaseBills(
       lease,
-      {},
+      { skipIncompleteBills: true },
       manager,
     );
     stats.bills += generated.length;
-    this.assertNoPendingBills(entry, generated);
     stats.payments += await this.payAllBills(manager, lease.id, operatorId);
+  }
+
+  /** 仅记录押金（不生成账单）：金额 > 0 才创建并写入已收流水（历史收款视为已收），返回押金记录数 */
+  private async recordDeposits(
+    manager: EntityManager,
+    lease: Lease,
+    command: HistoryLeaseCommand,
+    operatorId: string,
+  ): Promise<number> {
+    const entries: Array<[DepositType, number]> = [
+      [DepositType.ROOM, command.depositAmount],
+      [DepositType.KEY, command.keyDepositAmount],
+    ];
+    const rows = entries.filter(([, amount]) => amount > 0);
+    for (const [type, amount] of rows) {
+      const deposit = await this.depositService.create(
+        { leaseId: lease.id, type, amount },
+        manager,
+      );
+      await this.depositService.recordTransaction(
+        {
+          depositId: deposit.id,
+          type: DepositTransactionType.CHARGE,
+          amount,
+          operatorId,
+          note: '历史数据导入（视为已收）',
+        },
+        manager,
+      );
+    }
+    return rows.length;
   }
 
   /** 创建房间/钥匙押金账单（金额 > 0 才创建），返回押金账单数 */
@@ -692,16 +755,6 @@ export class HistoryImporter {
       count += 1;
     }
     return count;
-  }
-
-  /** 防御性断言：预览已保证读数覆盖，生成结果不应存在 PENDING 账单 */
-  private assertNoPendingBills(entry: LeaseEntry, bills: Bill[]): void {
-    const pending = bills.filter((bill) => bill.status === BillStatus.PENDING);
-    if (pending.length > 0) {
-      throw new BadRequestException(
-        `房间「${entry.command.apartmentName}/${entry.command.roomNo}」生成了 ${pending.length} 张待抄表账单，读数覆盖不足，整批回滚`,
-      );
-    }
   }
 
   /** 对租约全部未结清账单按剩余应收全额收款（方式：其他，收款日 = 出账日） */

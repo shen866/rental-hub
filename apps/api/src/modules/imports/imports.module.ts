@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { BillsModule } from '../bills/bills.module';
+import { LeaseDataModule } from '../leases/lease-data.module';
 import { ImportBatch } from './entities/import-batch.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
 import { HistoryImporter } from './importers/history-importer';
@@ -15,6 +16,7 @@ import { ImportsService } from './imports.service';
     TypeOrmModule.forFeature([ImportBatch]),
     BillsModule,
     ApartmentsModule,
+    LeaseDataModule,
   ],
   controllers: [ImportsController],
   providers: [

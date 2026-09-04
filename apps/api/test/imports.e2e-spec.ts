@@ -132,11 +132,11 @@ describe('History Imports (e2e)', () => {
       .attach('file', buffer, 'history.xlsx')
       .expect(200);
 
-  const confirmImport = (batchId: string) =>
+  const confirmImport = (batchId: string, generateBills?: boolean) =>
     http()
       .post('/api/v1/staff/imports/history/confirm')
       .set(account.headers)
-      .send({ batchId })
+      .send({ batchId, generateBills })
       .expect(201);
 
   it('下载导入模板（含三个 Sheet）', async () => {
@@ -466,7 +466,7 @@ describe('History Imports (e2e)', () => {
     }
   });
 
-  it('读数覆盖不齐时预览阻断且确认拒绝', async () => {
+  it('读数覆盖不齐时仅生成读数完整的账单，不阻断导入', async () => {
     const apartmentName = `缺读数公寓-${Date.now()}`;
     const apartmentId = await createDeliveredApartment(apartmentName);
     const phone = randomPhone();
@@ -498,31 +498,110 @@ describe('History Imports (e2e)', () => {
     const preview = await uploadPreview(
       buildImportBuffer([leaseRow], readingRows),
     );
-    expect(preview.body.data.invalidRows).toBeGreaterThan(0);
-    expect(
-      preview.body.data.errors.some((e: { message: string }) =>
-        e.message.includes('读数不齐'),
-      ),
-    ).toBe(true);
+    expect(preview.body.data.invalidRows).toBe(0);
 
     const batchId = preview.body.data.batchId;
     const confirm = await confirmImport(batchId);
-    expect(confirm.body.data.successRows).toBe(0);
-    expect(confirm.body.data.failedRows).toBeGreaterThan(0);
+    expect(confirm.body.data.successRows).toBe(1 + readingRows.length);
+    expect(confirm.body.data.failedRows).toBe(0);
+    expect(confirm.body.data.stats.bills).toBe(1);
+    expect(confirm.body.data.stats.payments).toBe(1);
 
-    // 整批未落库
-    const rooms = await dataSource.getRepository(Room).findBy({
+    // 房间与首期账单已落库
+    const room = await dataSource.getRepository(Room).findOneByOrFail({
       apartmentId,
       roomNo: '401',
     });
-    expect(rooms).toHaveLength(0);
+    expect(room.status).toBe(RoomStatus.OCCUPIED);
 
-    // 失败明细可下载
-    await http()
-      .get(`/api/v1/staff/imports/history/errors/${batchId}`)
-      .set(account.headers)
-      .expect(200)
-      .expect('Content-Type', /spreadsheet/);
+    const lease = await dataSource.getRepository(Lease).findOneOrFail({
+      where: { roomId: room.id },
+    });
+    const bills = await dataSource.getRepository(Bill).findBy({
+      leaseId: lease.id,
+    });
+    expect(bills).toHaveLength(1);
+    expect(bills[0].status).toBe(BillStatus.PAID);
+  });
+
+  it('generateBills=false 时仅导入基础数据，押金直接记为已收，不生成账单', async () => {
+    const apartmentName = `不生成账单公寓-${Date.now()}`;
+    const apartmentId = await createDeliveredApartment(apartmentName);
+    const phone = randomPhone();
+
+    const today = dayjs.utc();
+    const start = today.subtract(2, 'month').startOf('month');
+    const leaseRow = [
+      apartmentName,
+      '501',
+      '钱七',
+      phone,
+      start.format('YYYY-MM-DD'),
+      start.add(5, 'month').format('YYYY-MM-DD'),
+      1500,
+      50,
+      '',
+      '',
+      1500,
+      '',
+      5,
+      1,
+      '',
+    ];
+    const readingRows = [
+      [apartmentName, '501', start.format('YYYY-MM-DD'), 100, 500, ''],
+    ];
+
+    const preview = await uploadPreview(
+      buildImportBuffer([leaseRow], readingRows),
+    );
+    expect(preview.body.data.invalidRows).toBe(0);
+
+    const batchId = preview.body.data.batchId;
+    const confirm = await confirmImport(batchId, false);
+    expect(confirm.body.data.successRows).toBe(1 + readingRows.length);
+    expect(confirm.body.data.failedRows).toBe(0);
+    expect(confirm.body.data.stats).toMatchObject({
+      rooms: 1,
+      tenants: 1,
+      leases: 1,
+      deposits: 1,
+      bills: 0,
+      payments: 0,
+      meters: 2,
+      meterReadings: readingRows.length * 2,
+    });
+
+    // 基础数据已落库，租约激活、房间占用
+    const room = await dataSource.getRepository(Room).findOneByOrFail({
+      apartmentId,
+      roomNo: '501',
+    });
+    expect(room.status).toBe(RoomStatus.OCCUPIED);
+
+    const lease = await dataSource.getRepository(Lease).findOneOrFail({
+      where: { roomId: room.id },
+      relations: { fees: true },
+    });
+    expect(lease.status).toBe(LeaseStatus.ACTIVE);
+    expect(lease.fees).toHaveLength(1);
+
+    // 押金已记录并标记为已收（无账单关联），无账单、无收款
+    const deposits = await dataSource.getRepository(Deposit).findBy({
+      leaseId: lease.id,
+    });
+    expect(deposits).toHaveLength(1);
+    expect(deposits[0]).toMatchObject({
+      type: 'ROOM',
+      amount: 1500,
+      status: DepositStatus.PAID,
+      paidAmount: 1500,
+      billId: null,
+    });
+    const bills = await dataSource.getRepository(Bill).findBy({
+      leaseId: lease.id,
+    });
+    expect(bills).toHaveLength(0);
   });
 
   it('租客信息留空时自动生成占位租客并正常导入', async () => {

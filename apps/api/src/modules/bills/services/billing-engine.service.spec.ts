@@ -270,7 +270,7 @@ describe('BillingEngineService', () => {
         buildLease(),
         utc('2025-02-01'),
       );
-      expect(bill.id).toBe('b0');
+      expect(bill?.id).toBe('b0');
       expect(billsRepo.save).not.toHaveBeenCalled();
     });
 
@@ -283,7 +283,7 @@ describe('BillingEngineService', () => {
         utc('2025-01-01'),
       );
       expect(billsRepo.save).toHaveBeenCalled();
-      expect(bill.id).not.toBe('b0');
+      expect(bill?.id).not.toBe('b0');
     });
 
     it('首期账单只含房租与费用条目（无水电）', async () => {
@@ -382,6 +382,19 @@ describe('BillingEngineService', () => {
         expect.objectContaining({ status: BillStatus.PENDING }),
       );
     });
+
+    it('skipIfIncomplete 为 true 且读数不足时返回 null 且不出账', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const bill = await service.generateBillForBillingDate(
+        buildLease(),
+        utc('2025-02-01'),
+        undefined,
+        true,
+      );
+      expect(bill).toBeNull();
+      expect(billsRepo.save).not.toHaveBeenCalled();
+    });
   });
 
   describe('generateLeaseBills', () => {
@@ -423,6 +436,18 @@ describe('BillingEngineService', () => {
       );
       expect(bills).toHaveLength(1);
       expect(bills[0].billingDate).toEqual(utc('2025-12-01'));
+    });
+
+    it('skipIncompleteBills 为 true 时只生成首期与读数完整的账期', async () => {
+      billsRepo.find.mockResolvedValue([]);
+      // 2025-01-01 为首期（无水电），2025-02-01 后付周期 1/1~1/31 读数缺失
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const bills = await service.generateLeaseBills(buildLease(), {
+        today: utc('2025-02-01'),
+        skipIncompleteBills: true,
+      });
+      expect(bills).toHaveLength(1);
+      expect(bills[0].billingDate).toEqual(utc('2025-01-01'));
     });
   });
 

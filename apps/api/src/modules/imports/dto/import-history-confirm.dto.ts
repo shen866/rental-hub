@@ -1,5 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsNotEmpty, IsUUID } from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsBoolean, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
 
 /** 确认历史数据导入请求 */
 export class ImportHistoryConfirmDto {
@@ -7,4 +7,11 @@ export class ImportHistoryConfirmDto {
   @IsUUID()
   @IsNotEmpty()
   batchId: string;
+
+  @ApiPropertyOptional({
+    description: '是否生成历史账单并自动收款，默认 true',
+  })
+  @IsOptional()
+  @IsBoolean()
+  generateBills?: boolean;
 }

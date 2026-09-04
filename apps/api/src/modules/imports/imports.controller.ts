@@ -84,7 +84,11 @@ export class ImportsController {
     @Body() dto: ImportHistoryConfirmDto,
     @CurrentUser() user: User,
   ): Promise<ImportHistoryConfirmResultDto> {
-    return this.importsService.confirm(dto.batchId, user.id);
+    return this.importsService.confirm(
+      dto.batchId,
+      user.id,
+      dto.generateBills ?? true,
+    );
   }
 
   @Get('errors/:batchId')
