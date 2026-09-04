@@ -7,6 +7,7 @@ import { useCheckoutsControllerList } from '@rental-hub/api-client';
 import type { Checkout } from '@rental-hub/api-client';
 import { CHECKOUT_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
+import { isEarlyTermination } from '../../lib/checkout';
 import {
   EmptyState,
   EnumStatusTag,
@@ -22,13 +23,6 @@ type Segment = 'all' | 'PENDING' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
 /** 列表项扩展：派生的提前退租标记 */
 type CheckoutRow = Checkout & { isEarlyTermination?: boolean };
-
-/** 检测是否提前退租：退租日期早于租约/合同结束日 */
-function isEarlyTermination(record: Checkout): boolean {
-  const end = record.lease?.endDate ?? record.masterLease?.endDate;
-  if (!end || !record.terminateDate) return false;
-  return dayjs(record.terminateDate).isBefore(dayjs(end), 'day');
-}
 
 /** 流程进度展示：四步流程 + 结算状态 */
 function renderProgress(record: Checkout): React.ReactNode {

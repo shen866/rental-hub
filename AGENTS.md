@@ -114,7 +114,7 @@ pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api �
 
 ## 前端架构要点
 
-- 路由 react-router-dom 7，布局 `AdminLayout`，登录态在 `AuthContext`（token + 当前用户存 localStorage，含权限点 `hasPermission`）。
+- 路由 react-router-dom 7，布局 `AdminLayout`，登录态在 `AuthContext`（token + 当前用户存 localStorage）。
 - 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；mutation 错误提示用 `lib/http.ts` 的 `useErrorMessage()` / `getErrorMessage()`。
 - 全局错误提示：QueryClient 在 React 树外，antd message 实例由 `GlobalMessageBridge` 注入（`lib/http.ts` 的 `setMessageInstance` / `notifyError`）。
 - 样式规范见 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。

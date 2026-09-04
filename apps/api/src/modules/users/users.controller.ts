@@ -35,6 +35,7 @@ export class UsersController {
   @Get()
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
   @ApiOperation({ summary: '用户列表（含角色）' })
+  @ApiOkResponse({ type: [User] })
   listUsers() {
     return this.usersService.listUsers();
   }

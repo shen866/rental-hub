@@ -12,9 +12,9 @@
 rental-hub/
 ├── apps/
 │   ├── api/                # 后端（NestJS）
-│   │   ├── src/            # modules / common / config / shared
+│   │   ├── src/            # modules / common / config / shared / generate-openapi.ts
 │   │   ├── test/           # e2e 测试（真实 PostgreSQL）
-│   │   ├── scripts/        # generate-openapi.ts / docker-entrypoint.sh
+│   │   ├── scripts/        # docker-entrypoint.sh / seed-demo.mjs
 │   │   └── openapi.json    # 由脚本导出，供前端 codegen 使用
 │   └── web/                # 前端（React + Vite）
 │       ├── nginx.conf      # 生产 Nginx 配置

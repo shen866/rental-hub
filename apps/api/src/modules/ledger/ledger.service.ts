@@ -2,7 +2,12 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, LessThanOrEqual, Not, In } from 'typeorm';
-import { addMoney, mulMoney, subMoney } from '../../common/utils/money.util';
+import {
+  addMoney,
+  mulMoney,
+  roundMoney,
+  subMoney,
+} from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import {
   Meter,
@@ -117,7 +122,7 @@ export class LedgerService {
     );
     const coverage =
       masterLease && masterLease.rentAmount > 0
-        ? round2(totalRent / masterLease.rentAmount)
+        ? roundMoney(totalRent / masterLease.rentAmount)
         : null;
 
     // 押金净头寸：收租客押金（负债）− 付房东押金（资产）
@@ -154,7 +159,7 @@ export class LedgerService {
       vacancyCost,
       occupancy:
         rentableRooms > 0
-          ? round2((rentableRooms - vacantRooms) / rentableRooms)
+          ? roundMoney((rentableRooms - vacantRooms) / rentableRooms)
           : 0,
       rentCoverage: coverage,
       tenantDepositNet,
@@ -278,6 +283,3 @@ export class LedgerService {
     });
   }
 }
-
-const round2 = (value: number): number =>
-  Math.round((value + Number.EPSILON) * 100) / 100;

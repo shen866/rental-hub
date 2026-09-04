@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { subMoney } from '../../../common/utils/money.util';
+import { depositAvailable } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -24,18 +24,6 @@ export type SettleLandlordDepositInput = {
   note?: string;
   operatorId?: string;
 };
-
-/** 押金可用额 = 实收 − 已扣 − 已回收（处置基准是实收 paidAmount，§4.3） */
-export const landlordDepositAvailable = (
-  deposit: Pick<
-    LandlordDeposit,
-    'paidAmount' | 'deductedAmount' | 'refundedAmount'
-  >,
-): number =>
-  subMoney(
-    subMoney(deposit.paidAmount, deposit.deductedAmount),
-    deposit.refundedAmount,
-  );
 
 /**
  * 房东押金清算编排（landlordDeposit.settle）：按验收结果被扣（DEDUCT）+ 回收（RECOVER），
@@ -72,7 +60,7 @@ export class SettleLandlordDepositService {
     );
     if (!deposit) throw new NotFoundException('该拿房合同没有押金记录');
 
-    const available = landlordDepositAvailable(deposit);
+    const available = depositAvailable(deposit);
     const deductAmount = input.deductAmount ?? 0;
     const recoverAmount = input.recoverAmount ?? 0;
     if (deductAmount < 0 || recoverAmount < 0)

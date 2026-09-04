@@ -12,9 +12,9 @@ import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { FeeType } from '../../leases/entities/lease-fee.entity';
 import {
+  CYCLE_MONTHS,
   Lease,
   LeaseStatus,
-  RentCycle,
 } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
@@ -28,13 +28,6 @@ dayjs.extend(utc);
 
 /** 账期日对齐 UTC 零点 */
 const startOfDay = (date: Date | string) => dayjs.utc(date).startOf('day');
-
-/** 付款周期对应的月数 */
-const CYCLE_MONTHS: Record<RentCycle, number> = {
-  [RentCycle.MONTHLY]: 1,
-  [RentCycle.QUARTERLY]: 3,
-  [RentCycle.YEARLY]: 12,
-};
 
 /** 水电用量入参 */
 export type UtilityReadingInput = {

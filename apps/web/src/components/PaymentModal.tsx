@@ -18,6 +18,14 @@ export interface PaymentMethodOption {
   emoji?: string;
 }
 
+/** 默认收款方式四宫格（覆盖 99% 场景，比下拉少一次点击）；传入 methods 可覆盖 */
+const DEFAULT_METHODS: PaymentMethodOption[] = [
+  { value: 'WECHAT', label: '微信', emoji: '💚' },
+  { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
+  { value: 'CASH', label: '现金', emoji: '💵' },
+  { value: 'BANK_TRANSFER', label: '转账', emoji: '🏦' },
+];
+
 interface PaymentModalProps {
   open: boolean;
   /** 收款 / 付款方向，决定字段文案与默认按钮文案 */
@@ -26,7 +34,8 @@ interface PaymentModalProps {
   okText?: string;
   /** 顶部摘要块（可选） */
   summary?: ReactNode;
-  methods: PaymentMethodOption[];
+  /** 收/付款方式选项，缺省为 DEFAULT_METHODS 四宫格 */
+  methods?: PaymentMethodOption[];
   /** 打开时默认带出的金额 */
   initialAmount?: number;
   /** 打开时默认选中的方式 */
@@ -49,7 +58,7 @@ export default function PaymentModal({
   title,
   okText,
   summary,
-  methods,
+  methods = DEFAULT_METHODS,
   initialAmount,
   initialMethod,
   amountMin = 0,

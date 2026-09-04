@@ -14,70 +14,30 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getRolesControllerListRolesQueryKey,
+  getUsersControllerListUsersQueryKey,
+  useRolesControllerCreateRole,
+  useRolesControllerDeleteRole,
+  useRolesControllerListRoles,
+  useRolesControllerUpdateRole,
+  useUsersControllerAddMember,
+  useUsersControllerListUsers,
+  useUsersControllerRemoveMember,
+  useUsersControllerUpdateMember,
+} from '@rental-hub/api-client';
+import type {
+  AddMemberDto,
+  CreateRoleDto,
+  Role,
+  User,
+} from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageCard, PageHeader } from '../../components';
 import { PERMISSION, enumLabel, enumOptions } from '../../constants/enums';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-
-interface Role {
-  id: string;
-  code: string;
-  name: string;
-  description?: string | null;
-  permissions: string[];
-  system: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface MemberUser {
-  id: string;
-  phone: string;
-  username: string;
-  roleId?: string | null;
-  role?: Role | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-interface MemberFormValues {
-  phone: string;
-  username: string;
-  password: string;
-  roleId: string;
-}
-
-interface RoleFormValues {
-  name: string;
-  description?: string;
-  permissions: string[];
-}
-
-/** 简单封装带 auth 头的 fetch，解包 { data } 响应 */
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const token = localStorage.getItem('token');
-  const headers = new Headers(options.headers ?? {});
-  if (token) headers.set('Authorization', `Bearer ${token}`);
-  headers.set('Content-Type', 'application/json');
-  const response = await fetch(url, { ...options, headers });
-  const body: unknown = await response.json().catch(() => undefined);
-  if (!response.ok) {
-    const message =
-      (body &&
-      typeof body === 'object' &&
-      'message' in body &&
-      typeof body.message === 'string'
-        ? body.message
-        : null) ?? '请求失败，请稍后重试';
-    throw new Error(message);
-  }
-  if (body && typeof body === 'object' && 'data' in body) {
-    return (body as { data: T }).data;
-  }
-  return body as T;
-}
 
 export default function OrganizationPage() {
   const { message } = App.useApp();
@@ -85,17 +45,10 @@ export default function OrganizationPage() {
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
-  // 用户列表 & 角色列表（通过 REST API 直接调用，无需 organizations 控制器 hooks）
-  const usersQuery = useQuery({
-    queryKey: ['users'],
-    queryFn: () => apiFetch<MemberUser[]>('/api/v1/staff/users'),
-  });
-  const rolesQuery = useQuery({
-    queryKey: ['roles'],
-    queryFn: () => apiFetch<Role[]>('/api/v1/staff/roles'),
-  });
-  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-  const roles = useMemo(() => rolesQuery.data ?? [], [rolesQuery.data]);
+  const usersQuery = useUsersControllerListUsers();
+  const rolesQuery = useRolesControllerListRoles();
+  const users = useMemo(() => usersQuery.data?.data ?? [], [usersQuery.data]);
+  const roles = useMemo(() => rolesQuery.data?.data ?? [], [rolesQuery.data]);
 
   const roleOptions = useMemo(
     () => roles.map((role) => ({ label: role.name, value: role.id })),
@@ -105,117 +58,101 @@ export default function OrganizationPage() {
   const [memberOpen, setMemberOpen] = useState(false);
   const [roleTarget, setRoleTarget] = useState<Role | null>(null);
   const [roleOpen, setRoleOpen] = useState(false);
-  const [memberForm] = Form.useForm<MemberFormValues>();
-  const [roleForm] = Form.useForm<RoleFormValues>();
+  const [memberForm] = Form.useForm<AddMemberDto>();
+  const [roleForm] = Form.useForm<CreateRoleDto>();
 
   const invalidate = () => {
-    void queryClient.invalidateQueries({ queryKey: ['users'] });
-    void queryClient.invalidateQueries({ queryKey: ['roles'] });
+    void queryClient.invalidateQueries({
+      queryKey: getUsersControllerListUsersQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getRolesControllerListRolesQueryKey(),
+    });
   };
 
   // ===== Mutations =====
-  const addMemberMutation = useMutation({
-    mutationFn: (values: MemberFormValues) =>
-      apiFetch<MemberUser>('/api/v1/staff/users/members', {
-        method: 'POST',
-        body: JSON.stringify(values),
-      }),
-    onSuccess: () => {
-      message.success('成员已添加');
-      setMemberOpen(false);
-      memberForm.resetFields();
-      invalidate();
+  const addMemberMutation = useUsersControllerAddMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员已添加');
+        setMemberOpen(false);
+        memberForm.resetFields();
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
-  const updateMemberMutation = useMutation({
-    mutationFn: ({
-      id,
-      roleId,
-      username,
-    }: {
-      id: string;
-      roleId?: string;
-      username?: string;
-    }) =>
-      apiFetch('/api/v1/staff/users/members/' + id, {
-        method: 'PATCH',
-        body: JSON.stringify({ roleId, username }),
-      }),
-    onSuccess: () => {
-      message.success('成员信息已更新');
-      invalidate();
+  const updateMemberMutation = useUsersControllerUpdateMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员信息已更新');
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
-  const removeMemberMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiFetch('/api/v1/staff/users/members/' + id, { method: 'DELETE' }),
-    onSuccess: () => {
-      message.success('成员已移除');
-      invalidate();
+  const removeMemberMutation = useUsersControllerRemoveMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员已移除');
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
-  const saveRoleMutation = useMutation({
-    mutationFn: (values: RoleFormValues) =>
-      apiFetch<Role>('/api/v1/staff/roles', {
-        method: 'POST',
-        body: JSON.stringify(values),
-      }),
-    onSuccess: () => {
-      message.success('角色已创建');
-      setRoleOpen(false);
-      invalidate();
+  const saveRoleMutation = useRolesControllerCreateRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已创建');
+        setRoleOpen(false);
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
-  const updateRoleMutation = useMutation({
-    mutationFn: ({ id, values }: { id: string; values: RoleFormValues }) =>
-      apiFetch('/api/v1/staff/roles/' + id, {
-        method: 'PATCH',
-        body: JSON.stringify(values),
-      }),
-    onSuccess: () => {
-      message.success('角色已更新');
-      setRoleTarget(null);
-      invalidate();
+  const updateRoleMutation = useRolesControllerUpdateRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已更新');
+        setRoleTarget(null);
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
-  const deleteRoleMutation = useMutation({
-    mutationFn: (id: string) =>
-      apiFetch('/api/v1/staff/roles/' + id, { method: 'DELETE' }),
-    onSuccess: () => {
-      message.success('角色已删除');
-      invalidate();
+  const deleteRoleMutation = useRolesControllerDeleteRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已删除');
+        invalidate();
+      },
+      onError: showError,
     },
-    onError: showError,
   });
 
   const handleAddMember = async () => {
     const values = await memberForm.validateFields();
-    addMemberMutation.mutate(values);
+    addMemberMutation.mutate({ data: values });
   };
 
   const handleSaveRole = async () => {
     const values = await roleForm.validateFields();
-    saveRoleMutation.mutate(values);
+    saveRoleMutation.mutate({ data: values });
   };
 
   const handleUpdateRole = async () => {
     if (!roleTarget) return;
     const values = await roleForm.validateFields();
-    updateRoleMutation.mutate({ id: roleTarget.id, values });
+    updateRoleMutation.mutate({ id: roleTarget.id, data: values });
   };
 
   // ===== Table Columns =====
-  const memberColumns: ColumnsType<MemberUser> = [
+  const memberColumns: ColumnsType<User> = [
     {
       title: '用户名',
       dataIndex: 'username',
@@ -257,12 +194,15 @@ export default function OrganizationPage() {
               options={roleOptions}
               value={record.role?.id ?? undefined}
               onChange={(roleId) =>
-                updateMemberMutation.mutate({ id: record.id, roleId })
+                updateMemberMutation.mutate({
+                  id: record.id,
+                  data: { roleId },
+                })
               }
             />
             <Popconfirm
               title="确认移除该成员？"
-              onConfirm={() => removeMemberMutation.mutate(record.id)}
+              onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
             >
               <Button type="link" size="small" danger>
                 移除
@@ -327,7 +267,7 @@ export default function OrganizationPage() {
             <Popconfirm
               title="确认删除该角色？"
               description="角色下仍有活跃成员时不可删除。"
-              onConfirm={() => deleteRoleMutation.mutate(record.id)}
+              onConfirm={() => deleteRoleMutation.mutate({ id: record.id })}
             >
               <Button type="link" size="small" danger>
                 删除
@@ -385,7 +325,7 @@ export default function OrganizationPage() {
                       添加成员
                     </Button>
                   </Space>
-                  <Table<MemberUser>
+                  <Table<User>
                     rowKey="id"
                     loading={usersQuery.isLoading}
                     columns={memberColumns}

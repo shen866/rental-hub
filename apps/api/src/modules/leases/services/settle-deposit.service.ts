@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  addMoney,
+  depositAvailable,
+  roundMoney,
+  subMoney,
+} from '../../../common/utils/money.util';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { Payment } from '../../bills/entities/payment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
@@ -10,7 +15,7 @@ import {
   DepositTransactionType,
 } from '../entities/deposit-transaction.entity';
 import { Deposit, DepositStatus } from '../entities/deposit.entity';
-import { depositAvailable, DepositService } from './deposit.service';
+import { DepositService } from './deposit.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
@@ -117,7 +122,7 @@ export class SettleDepositService {
           (item) => (availableByDeposit.get(item.id) ?? 0) > 0,
         );
         if (!deposit) break;
-        const apply = round2(
+        const apply = roundMoney(
           Math.min(availableByDeposit.get(deposit.id) ?? 0, billRemaining),
         );
         const payment = await this.payments(manager).save(
@@ -234,6 +239,3 @@ export class SettleDepositService {
     };
   }
 }
-
-const round2 = (value: number): number =>
-  Math.round((value + Number.EPSILON) * 100) / 100;

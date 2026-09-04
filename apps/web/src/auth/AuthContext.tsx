@@ -23,11 +23,9 @@ export interface CurrentUser {
 interface AuthContextValue {
   token: string | null;
   user: CurrentUser | null;
-  grantedPermissions: string[];
   signIn: (token: string, user: CurrentUser) => void;
   signOut: () => void;
   setUser: (user: CurrentUser) => void;
-  hasPermission: (p: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -46,17 +44,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.getItem(TOKEN_KEY),
   );
   const [user, setUserState] = useState<CurrentUser | null>(readUser);
-
-  const grantedPermissions = useMemo(
-    () => user?.role?.permissions ?? [],
-    [user],
-  );
-
-  const hasPermission = useCallback(
-    (p: string) =>
-      grantedPermissions.includes('*') || grantedPermissions.includes(p),
-    [grantedPermissions],
-  );
 
   const signIn = useCallback((nextToken: string, nextUser: CurrentUser) => {
     localStorage.setItem(TOKEN_KEY, nextToken);
@@ -81,13 +68,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       token,
       user,
-      grantedPermissions,
-      hasPermission,
       signIn,
       signOut,
       setUser,
     }),
-    [token, user, grantedPermissions, hasPermission, signIn, signOut, setUser],
+    [token, user, signIn, signOut, setUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

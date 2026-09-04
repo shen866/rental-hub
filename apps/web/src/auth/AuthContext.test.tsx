@@ -24,7 +24,6 @@ describe('AuthProvider 初始状态', () => {
     });
     expect(result.current.token).toBeNull();
     expect(result.current.user).toBeNull();
-    expect(result.current.grantedPermissions).toEqual([]);
   });
 
   it('从 localStorage 恢复已登录用户', () => {
@@ -35,10 +34,6 @@ describe('AuthProvider 初始状态', () => {
     });
     expect(result.current.token).toBe('t-1');
     expect(result.current.user?.username).toBe('张三');
-    expect(result.current.grantedPermissions).toEqual([
-      'bill:view',
-      'lease:manage',
-    ]);
   });
 
   it('localStorage 中 user JSON 损坏时回退为未登录', () => {
@@ -100,39 +95,6 @@ describe('signIn / signOut / setUser', () => {
     expect(result.current.token).toBe('t-1');
     expect(result.current.user?.username).toBe('李四');
     expect(readStoredUser().username).toBe('李四');
-  });
-});
-
-describe('hasPermission', () => {
-  it('精确匹配已授权权限', () => {
-    localStorage.setItem('token', 't-1');
-    localStorage.setItem('user', JSON.stringify(user));
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: AuthProvider,
-    });
-    expect(result.current.hasPermission('bill:view')).toBe(true);
-    expect(result.current.hasPermission('lease:manage')).toBe(true);
-    expect(result.current.hasPermission('bill:manage')).toBe(false);
-  });
-
-  it('通配符 "*" 拥有全部权限', () => {
-    const owner: CurrentUser = {
-      ...user,
-      role: { id: 'r0', name: '所有者', permissions: ['*'] },
-    };
-    localStorage.setItem('token', 't');
-    localStorage.setItem('user', JSON.stringify(owner));
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: AuthProvider,
-    });
-    expect(result.current.hasPermission('anything:manage')).toBe(true);
-  });
-
-  it('未登录时无任何权限', () => {
-    const { result } = renderHook(() => useAuth(), {
-      wrapper: AuthProvider,
-    });
-    expect(result.current.hasPermission('bill:view')).toBe(false);
   });
 });
 

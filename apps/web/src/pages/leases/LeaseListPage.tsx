@@ -33,7 +33,12 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
-import { depositBillName, renderBillContent } from '../../lib/bill';
+import {
+  depositBillName,
+  isOverdueBill,
+  isUnsettled,
+  renderBillContent,
+} from '../../lib/bill';
 import {
   enumOptions,
   FEE_TYPE,
@@ -76,18 +81,6 @@ interface NewTenantForm {
   idNumber?: string;
 }
 
-/** 收款方式四宫格 */
-const PAY_METHODS: {
-  value: RecordPaymentDtoMethod;
-  label: string;
-  emoji: string;
-}[] = [
-  { value: 'WECHAT', label: '微信', emoji: '💚' },
-  { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
-  { value: 'CASH', label: '现金', emoji: '💵' },
-  { value: 'BANK_TRANSFER', label: '转账', emoji: '🏦' },
-];
-
 type Segment = 'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
 type LeaseWithFlag = Lease & { hasExpired?: boolean };
 
@@ -105,18 +98,6 @@ function isExpired(record: LeaseWithFlag): boolean {
 /** 判断租约是否已终止/续租 */
 function isTerminated(record: LeaseWithFlag): boolean {
   return record.status === 'TERMINATED' || record.status === 'RENEWED';
-}
-
-/** 判断账单是否未结清 */
-function isUnsettled(bill: Bill): boolean {
-  return (
-    bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
-  );
-}
-
-/** 判断账单是否逾期 */
-function isOverdueBill(bill: Bill): boolean {
-  return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
 }
 
 /** 按租约聚合待收金额与逾期标记 */
@@ -1289,7 +1270,6 @@ export default function LeaseListPage() {
         direction="collect"
         title="一次收齐"
         okText="✓ 确认收款"
-        methods={PAY_METHODS}
         initialAmount={paymentGroup?.collectibleRemaining}
         initialMethod="WECHAT"
         confirmLoading={paymentMutation.isPending}

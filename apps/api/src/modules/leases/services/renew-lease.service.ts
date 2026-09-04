@@ -6,14 +6,14 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
-import { subMoney } from '../../../common/utils/money.util';
+import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
-import { depositAvailable, DepositService } from './deposit.service';
+import { DepositService } from './deposit.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 

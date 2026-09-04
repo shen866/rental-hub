@@ -71,7 +71,8 @@ interface ImportContext {
 /** 数据库 date 列读回后为本地零点，按本地日历还原为 YYYY-MM-DD */
 const dbDateKey = (date: Date): string => dayjs(date).format('YYYY-MM-DD');
 
-const emptyStats = (): ImportStats => ({
+/** 空统计（全部计数为 0） */
+export const emptyStats = (): ImportStats => ({
   rooms: 0,
   tenants: 0,
   leases: 0,
