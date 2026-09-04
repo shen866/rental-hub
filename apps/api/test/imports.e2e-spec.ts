@@ -525,6 +525,58 @@ describe('History Imports (e2e)', () => {
       .expect('Content-Type', /spreadsheet/);
   });
 
+  it('租客信息留空时自动生成占位租客并正常导入', async () => {
+    const apartmentName = `占位租客公寓-${Date.now()}`;
+    await createDeliveredApartment(apartmentName);
+
+    const today = dayjs.utc();
+    const start = today.subtract(2, 'month').startOf('month');
+    const billingDates = billingDatesOf(start, today);
+    const leaseRow = [
+      apartmentName,
+      '101',
+      '',
+      '',
+      start.format('YYYY-MM-DD'),
+      start.add(5, 'month').format('YYYY-MM-DD'),
+      1500,
+      '',
+      '',
+      '',
+      '',
+      '',
+      1,
+      1,
+      '',
+    ];
+    const readingRows = billingDates.map((d, i) => [
+      apartmentName,
+      '101',
+      (i === 0 ? d : d.subtract(1, 'day')).format('YYYY-MM-DD'),
+      100 + i * 10,
+      500 + i * 50,
+      '',
+    ]);
+
+    const preview = await uploadPreview(
+      buildImportBuffer([leaseRow], readingRows),
+    );
+    expect(preview.body.data.invalidRows).toBe(0);
+    expect(preview.body.data.stats.tenants).toBe(1);
+
+    const confirm = await confirmImport(preview.body.data.batchId);
+    expect(confirm.body.data.successRows).toBe(1 + readingRows.length);
+
+    const leases = await dataSource.getRepository(Lease).find({
+      where: { room: { apartment: { name: apartmentName } } },
+      relations: { tenant: true, room: { apartment: true } },
+    });
+    expect(leases).toHaveLength(1);
+    expect(leases[0].tenant.isPlaceholder).toBe(true);
+    expect(leases[0].tenant.name).toContain('待补录');
+    expect(leases[0].tenant.phone).toMatch(/^1990000\d{4}$/);
+  });
+
   it('公寓不存在时预览报错', async () => {
     const today = dayjs.utc();
     const start = today.subtract(1, 'month').startOf('month');

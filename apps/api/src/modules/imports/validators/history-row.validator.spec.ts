@@ -72,11 +72,29 @@ describe('HistoryRowValidator', () => {
 
   it('缺少必填项应报错', () => {
     const { data, errors } = validate([
-      buildLeaseRow({ apartmentName: '', tenantPhone: '' }),
+      buildLeaseRow({ apartmentName: '', roomNo: '' }),
     ]);
     expect(data.leases).toHaveLength(0);
     expect(errors.some((e) => e.column === '公寓名称')).toBe(true);
-    expect(errors.some((e) => e.column === '租客手机号')).toBe(true);
+    expect(errors.some((e) => e.column === '房间号')).toBe(true);
+  });
+
+  it('租客姓名与手机号留空时应生成命令且不报错', () => {
+    const { data, errors } = validate([
+      buildLeaseRow({ tenantName: '', tenantPhone: '' }),
+    ]);
+    expect(errors).toHaveLength(0);
+    expect(data.leases).toHaveLength(1);
+    expect(data.leases[0].tenantName).toBeUndefined();
+    expect(data.leases[0].tenantPhone).toBeUndefined();
+  });
+
+  it('租客姓名与手机号仅填一项应报错', () => {
+    const onlyName = validate([buildLeaseRow({ tenantPhone: '' })]);
+    expect(onlyName.errors.some((e) => e.column === '租客信息')).toBe(true);
+
+    const onlyPhone = validate([buildLeaseRow({ tenantName: '' })]);
+    expect(onlyPhone.errors.some((e) => e.column === '租客信息')).toBe(true);
   });
 
   it('手机号格式错误应报错', () => {

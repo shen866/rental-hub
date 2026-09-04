@@ -93,10 +93,14 @@ export class HistoryRowValidator {
 
     if (!row.apartmentName) addError('公寓名称', '公寓名称不能为空');
     if (!row.roomNo) addError('房间号', '房间号不能为空');
-    if (!row.tenantName) addError('租客姓名', '租客姓名不能为空');
-    if (!row.tenantPhone) {
-      addError('租客手机号', '租客手机号不能为空');
-    } else if (!/^1\d{10}$/.test(row.tenantPhone)) {
+    const tenantName = row.tenantName?.trim() || undefined;
+    const tenantPhone = row.tenantPhone?.trim() || undefined;
+    const hasTenantName = !!tenantName;
+    const hasTenantPhone = !!tenantPhone;
+    if (hasTenantName !== hasTenantPhone) {
+      addError('租客信息', '租客姓名与手机号必须同时填写或同时留空');
+    }
+    if (tenantPhone && !/^1\d{10}$/.test(tenantPhone)) {
       addError('租客手机号', '手机号格式不正确');
     }
     if (!row.startDate) {
@@ -138,8 +142,8 @@ export class HistoryRowValidator {
       rowNumber: row.rowNumber,
       apartmentName: row.apartmentName!,
       roomNo: row.roomNo!,
-      tenantName: row.tenantName!,
-      tenantPhone: row.tenantPhone!,
+      tenantName,
+      tenantPhone,
       startDate: startDate.toDate(),
       endDate: endDate.toDate(),
       rentAmount: row.rentAmount!,
@@ -190,21 +194,22 @@ export class HistoryRowValidator {
     };
   }
 
-  /** 同一手机号的租客姓名必须一致 */
+  /** 同一手机号的租客姓名必须一致（空手机号跳过） */
   private assertTenantNameConsistent(
     leases: HistoryLeaseCommand[],
     errors: HistoryValidationError[],
   ): void {
     const nameByPhone = new Map<string, string>();
     for (const lease of leases) {
+      if (!lease.tenantPhone) continue;
       const existing = nameByPhone.get(lease.tenantPhone);
       if (existing === undefined) {
-        nameByPhone.set(lease.tenantPhone, lease.tenantName);
-      } else if (existing !== lease.tenantName) {
+        nameByPhone.set(lease.tenantPhone, lease.tenantName ?? '');
+      } else if (existing !== (lease.tenantName ?? '')) {
         errors.push({
           row: leaseRowLabel(lease.rowNumber),
           column: '租客姓名',
-          message: `手机号 ${lease.tenantPhone} 已对应租客「${existing}」，与「${lease.tenantName}」不一致`,
+          message: `手机号 ${lease.tenantPhone} 已对应租客「${existing}」，与「${lease.tenantName ?? ''}」不一致`,
         });
       }
     }

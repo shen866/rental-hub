@@ -9,6 +9,7 @@ import {
   Popconfirm,
   Space,
   Table,
+  Tag,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -117,7 +118,17 @@ export default function TenantListPage() {
   };
 
   const columns: ColumnsType<Tenant> = [
-    { title: '姓名', dataIndex: 'name', key: 'name' },
+    {
+      title: '姓名',
+      dataIndex: 'name',
+      key: 'name',
+      render: (name: string, record: Tenant) => (
+        <Space>
+          {name}
+          {record.isPlaceholder && <Tag color="orange">待补录</Tag>}
+        </Space>
+      ),
+    },
     { title: '电话', dataIndex: 'phone', key: 'phone' },
     {
       title: '身份证号',

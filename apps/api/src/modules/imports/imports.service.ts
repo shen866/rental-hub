@@ -101,7 +101,7 @@ export class ImportsService {
       ['公寓名称', '必须已存在且已交付、正常经营（不会自动创建公寓）'],
       [
         '房间号/租客',
-        '不存在则自动创建；租客按手机号识别，姓名须与已有租客一致',
+        '房间不存在则自动创建；租客姓名与手机号可选，留空时系统自动生成「待补录」占位租客，后续可在租客管理补全',
       ],
       ['租约开始日期', 'YYYY-MM-DD，必填'],
       ['租约结束日期', 'YYYY-MM-DD，可空，默认开始日期 + 6 个月'],
@@ -283,12 +283,25 @@ export class ImportsService {
       rooms: new Set(
         data.leases.map((l) => roomKeyOf(l.apartmentName, l.roomNo)),
       ).size,
-      tenants: new Set(data.leases.map((l) => l.tenantPhone)).size,
+      tenants: this.countEstimatedTenants(data),
       leases: data.leases.length,
       deposits,
       meterReadings: data.readings.length,
       estimatedBills: periodicBills + deposits,
     };
+  }
+
+  /** 预览统计：估算本次导入涉及的租客数（含将生成的占位租客） */
+  private countEstimatedTenants(data: HistoryImportData): number {
+    const realPhones = new Set(
+      data.leases.map((l) => l.tenantPhone).filter(Boolean),
+    );
+    const roomsWithPlaceholder = new Set(
+      data.leases
+        .filter((l) => !l.tenantPhone)
+        .map((l) => roomKeyOf(l.apartmentName, l.roomNo)),
+    );
+    return realPhones.size + roomsWithPlaceholder.size;
   }
 
   /** 复用引擎纯函数推算租约 ≤ 今天的出账日数量 */
@@ -308,8 +321,8 @@ export class ImportsService {
     return {
       公寓名称: lease.apartmentName,
       房间号: lease.roomNo,
-      租客姓名: lease.tenantName,
-      租客手机号: lease.tenantPhone,
+      租客姓名: lease.tenantName ?? '',
+      租客手机号: lease.tenantPhone ?? '',
       租约开始日期: dayjs.utc(lease.startDate).format('YYYY-MM-DD'),
       租约结束日期: dayjs.utc(lease.endDate).format('YYYY-MM-DD'),
       租金: lease.rentAmount,

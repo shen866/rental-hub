@@ -15,10 +15,10 @@ export interface HistoryLeaseRow {
   /** 房间号 */
   roomNo?: string;
 
-  /** 租客姓名 */
+  /** 租客姓名（可选，缺失时自动生成占位租客） */
   tenantName?: string;
 
-  /** 租客手机号 */
+  /** 租客手机号（可选，缺失时自动生成占位租客） */
   tenantPhone?: string;
 
   /** 租约开始日期（YYYY-MM-DD） */
@@ -90,8 +90,8 @@ export interface HistoryLeaseCommand {
   rowNumber: number;
   apartmentName: string;
   roomNo: string;
-  tenantName: string;
-  tenantPhone: string;
+  tenantName?: string;
+  tenantPhone?: string;
   startDate: Date;
   endDate: Date;
   rentAmount: number;
