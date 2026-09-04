@@ -803,7 +803,6 @@ export default function BillListPage() {
             columns={roomColumns}
             dataSource={roomGroups}
             loading={isLoading}
-            className="ux-list-table"
             scroll={{ x: 'max-content' }}
             rowClassName={(group) => (group.overdue ? 'row-overdue' : '')}
             locale={{
@@ -825,7 +824,6 @@ export default function BillListPage() {
             columns={billColumns}
             dataSource={filtered}
             loading={isLoading}
-            className="ux-list-table"
             scroll={{ x: 'max-content' }}
             rowClassName={(record) =>
               isOverdueBill(record) ? 'row-overdue' : ''
