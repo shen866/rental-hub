@@ -4207,6 +4207,10 @@
             "nullable": true,
             "description": "身份证号（可选）"
           },
+          "isPlaceholder": {
+            "type": "boolean",
+            "description": "是否为导入占位租客（待补录真实信息）"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -4225,7 +4229,14 @@
             "nullable": true
           }
         },
-        "required": ["id", "name", "phone", "createdAt", "updatedAt"]
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "isPlaceholder",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "PaginatedTenant": {
         "type": "object",

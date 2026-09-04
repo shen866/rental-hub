@@ -23,6 +23,10 @@ export class Tenant {
   @Column({ type: 'varchar', nullable: true })
   idNumber?: string | null;
 
+  /** 是否为导入占位租客（待补录真实信息） */
+  @Column({ default: false })
+  isPlaceholder: boolean;
+
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 

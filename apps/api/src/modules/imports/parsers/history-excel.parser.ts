@@ -20,8 +20,8 @@ export interface ColumnDescriptor {
 export const LEASE_COLUMNS: ColumnDescriptor[] = [
   { header: '公寓名称', field: 'apartmentName', required: true },
   { header: '房间号', field: 'roomNo', required: true },
-  { header: '租客姓名', field: 'tenantName', required: true },
-  { header: '租客手机号', field: 'tenantPhone', required: true },
+  { header: '租客姓名', field: 'tenantName' },
+  { header: '租客手机号', field: 'tenantPhone' },
   { header: '租约开始日期', field: 'startDate', required: true },
   { header: '租约结束日期', field: 'endDate' },
   { header: '租金', field: 'rentAmount', numeric: true, required: true },

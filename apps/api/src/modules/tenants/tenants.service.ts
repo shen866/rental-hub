@@ -40,13 +40,14 @@ export class TenantsService {
     phone: string;
     idNumber?: string;
     note?: string;
+    isPlaceholder?: boolean;
   }): Promise<Tenant> {
     const existing = await this.tenantsRepository.findOne({
       where: { phone: data.phone },
     });
     if (existing) throw new ConflictException('该手机号的租客已存在');
     return this.tenantsRepository.save(
-      this.tenantsRepository.create({ ...data }),
+      this.tenantsRepository.create({ isPlaceholder: false, ...data }),
     );
   }
 
@@ -71,7 +72,20 @@ export class TenantsService {
       });
       if (existing) throw new ConflictException('该手机号的租客已存在');
     }
-    await this.tenantsRepository.update(id, data);
+    const update: Partial<Tenant> = { ...data };
+    if (
+      tenant.isPlaceholder &&
+      data.phone &&
+      !this.isPlaceholderPhone(data.phone)
+    ) {
+      update.isPlaceholder = false;
+    }
+    await this.tenantsRepository.update(id, update);
+  }
+
+  /** 占位租客使用 1990000 + 4 位序列号，共 11 位 */
+  private isPlaceholderPhone(phone: string): boolean {
+    return /^1990000\d{4}$/.test(phone);
   }
 
   /** 删除租客（软删） */

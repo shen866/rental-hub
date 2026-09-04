@@ -138,12 +138,14 @@ export class HistoryContextValidator {
     }
   }
 
-  /** 已存在租客的姓名必须与导入一致 */
+  /** 已存在租客的姓名必须与导入一致（空手机号跳过） */
   private async assertTenantNames(
     leases: HistoryLeaseCommand[],
     errors: HistoryValidationError[],
   ): Promise<void> {
-    const phones = [...new Set(leases.map((lease) => lease.tenantPhone))];
+    const phones = [
+      ...new Set(leases.map((lease) => lease.tenantPhone).filter(Boolean)),
+    ];
     if (phones.length === 0) return;
     const tenants = await this.dataSource.getRepository(Tenant).find({
       where: { phone: In(phones) },
@@ -151,13 +153,13 @@ export class HistoryContextValidator {
     const tenantByPhone = new Map(tenants.map((t) => [t.phone, t]));
     const reported = new Set<string>();
     for (const lease of leases) {
-      if (reported.has(lease.tenantPhone)) continue;
+      if (!lease.tenantPhone || reported.has(lease.tenantPhone)) continue;
       const tenant = tenantByPhone.get(lease.tenantPhone);
-      if (tenant && tenant.name !== lease.tenantName) {
+      if (tenant && tenant.name !== (lease.tenantName ?? '')) {
         errors.push({
           row: leaseRowLabel(lease.rowNumber),
           column: '租客姓名',
-          message: `手机号 ${lease.tenantPhone} 已存在租客「${tenant.name}」，与导入姓名「${lease.tenantName}」不一致`,
+          message: `手机号 ${lease.tenantPhone} 已存在租客「${tenant.name}」，与导入姓名「${lease.tenantName ?? ''}」不一致`,
         });
       }
       reported.add(lease.tenantPhone);

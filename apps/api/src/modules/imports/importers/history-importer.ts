@@ -60,6 +60,8 @@ interface ImportContext {
   roomById: Map<string, Room>;
   /** 手机号 → 租客 */
   tenants: Map<string, Tenant>;
+  /** roomId → 占位租客（缺失租客信息时复用） */
+  placeholderTenants: Map<string, Tenant>;
   /** roomId → 该房间全部租约（含本次新建） */
   leasesByRoom: Map<string, Lease[]>;
   /** `${roomId}|${type}` → 表计 */
@@ -125,12 +127,14 @@ export class HistoryImporter {
       rooms: new Map(),
       roomById: new Map(),
       tenants: await this.loadTenants(manager, data),
+      placeholderTenants: new Map(),
       leasesByRoom: new Map(),
       meters: new Map(),
       entries: [],
     };
     await this.loadRooms(manager, data, context);
     await this.loadLeases(manager, context);
+    await this.loadPlaceholderTenants(manager, context);
 
     for (const command of data.leases) {
       const room = await this.findOrCreateRoom(
@@ -143,6 +147,7 @@ export class HistoryImporter {
         manager,
         context,
         command,
+        room,
         stats,
       );
       const existing = this.findExistingLease(
@@ -202,7 +207,9 @@ export class HistoryImporter {
     manager: EntityManager,
     data: HistoryImportData,
   ): Promise<Map<string, Tenant>> {
-    const phones = [...new Set(data.leases.map((l) => l.tenantPhone))];
+    const phones = [
+      ...new Set(data.leases.map((l) => l.tenantPhone).filter(Boolean)),
+    ];
     const tenants = phones.length
       ? await manager
           .getRepository(Tenant)
@@ -210,7 +217,9 @@ export class HistoryImporter {
       : [];
     const map = new Map(tenants.map((t) => [t.phone, t]));
     const nameByPhone = new Map(
-      data.leases.map((l) => [l.tenantPhone, l.tenantName] as const),
+      data.leases
+        .filter((l) => l.tenantPhone)
+        .map((l) => [l.tenantPhone!, l.tenantName ?? ''] as const),
     );
     for (const tenant of tenants) {
       const expected = nameByPhone.get(tenant.phone);
@@ -258,6 +267,36 @@ export class HistoryImporter {
     }
   }
 
+  /** 加载本次涉及房间已有租约的占位租客，供缺失租客信息时复用 */
+  private async loadPlaceholderTenants(
+    manager: EntityManager,
+    context: ImportContext,
+  ): Promise<void> {
+    const roomIds = [...context.roomById.keys()];
+    if (roomIds.length === 0) return;
+    const tenantIds = [
+      ...new Set(
+        [...context.leasesByRoom.values()]
+          .flat()
+          .map((lease) => lease.tenantId),
+      ),
+    ];
+    if (tenantIds.length === 0) return;
+    const tenants = await manager.getRepository(Tenant).find({
+      where: { id: In(tenantIds), isPlaceholder: true },
+    });
+    const tenantById = new Map(tenants.map((t) => [t.id, t]));
+    for (const leases of context.leasesByRoom.values()) {
+      for (const lease of leases) {
+        const tenant = tenantById.get(lease.tenantId);
+        if (tenant) {
+          context.placeholderTenants.set(lease.roomId, tenant);
+          break;
+        }
+      }
+    }
+  }
+
   /** 房间 upsert：不存在则创建（空置） */
   private async findOrCreateRoom(
     manager: EntityManager,
@@ -287,25 +326,67 @@ export class HistoryImporter {
     return room;
   }
 
-  /** 租客 upsert：按手机号复用或创建 */
+  /** 租客 upsert：按手机号复用或创建；缺失时按房间复用/创建占位租客 */
   private async findOrCreateTenant(
     manager: EntityManager,
     context: ImportContext,
     command: HistoryLeaseCommand,
+    room: Room,
     stats: ImportStats,
   ): Promise<Tenant> {
-    let tenant = context.tenants.get(command.tenantPhone);
+    if (command.tenantPhone && command.tenantName) {
+      let tenant = context.tenants.get(command.tenantPhone);
+      if (!tenant) {
+        tenant = await manager.getRepository(Tenant).save(
+          manager.getRepository(Tenant).create({
+            name: command.tenantName,
+            phone: command.tenantPhone,
+          }),
+        );
+        context.tenants.set(tenant.phone, tenant);
+        stats.tenants += 1;
+      }
+      return tenant;
+    }
+
+    let tenant = context.placeholderTenants.get(room.id);
     if (!tenant) {
+      const phone = await this.nextPlaceholderPhone(manager);
       tenant = await manager.getRepository(Tenant).save(
         manager.getRepository(Tenant).create({
-          name: command.tenantName,
-          phone: command.tenantPhone,
+          name: this.placeholderTenantName(context, room),
+          phone,
+          isPlaceholder: true,
         }),
       );
-      context.tenants.set(tenant.phone, tenant);
+      context.placeholderTenants.set(room.id, tenant);
       stats.tenants += 1;
     }
     return tenant;
+  }
+
+  /** 占位租客姓名 */
+  private placeholderTenantName(context: ImportContext, room: Room): string {
+    const apartment =
+      [...context.apartments.values()].find((a) => a.id === room.apartmentId)
+        ?.name ?? '';
+    return `待补录-${apartment}-${room.roomNo}`;
+  }
+
+  /** 生成下一个占位手机号：1990000 + 4 位自增序列 */
+  private async nextPlaceholderPhone(manager: EntityManager): Promise<string> {
+    const result = await manager
+      .getRepository(Tenant)
+      .createQueryBuilder('t')
+      .select('MAX(CAST(SUBSTRING(t.phone FROM 8) AS INTEGER))', 'max')
+      .where('t.phone LIKE :prefix', { prefix: '1990000%' })
+      .getRawOne<{ max: string | null }>();
+    const max = parseInt(result?.max ?? '0', 10) || 0;
+    const next = max + 1;
+    if (next > 9999) {
+      throw new BadRequestException('占位租客数量已达上限，请补充真实租客信息');
+    }
+    return `1990000${String(next).padStart(4, '0')}`;
   }
 
   /** 幂等键匹配：roomId + tenantId + startDate（日历日） */
