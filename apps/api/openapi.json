@@ -7508,6 +7508,10 @@
             "type": "string",
             "format": "uuid",
             "description": "预览接口返回的批次 ID"
+          },
+          "generateBills": {
+            "type": "boolean",
+            "description": "是否生成历史账单并自动收款，默认 true"
           }
         },
         "required": ["batchId"]

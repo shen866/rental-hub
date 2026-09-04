@@ -173,6 +173,7 @@ export class ImportsService {
   async confirm(
     batchId: string,
     operatorId: string,
+    generateBills = true,
   ): Promise<ImportHistoryConfirmResultDto> {
     const batch = await this.importBatchRepository.findOneBy({ id: batchId });
     if (!batch) throw new NotFoundException('导入批次不存在');
@@ -202,7 +203,9 @@ export class ImportsService {
       };
     }
 
-    const stats = await this.importer.execute(data, operatorId);
+    const stats = await this.importer.execute(data, operatorId, {
+      generateBills,
+    });
 
     await this.importBatchRepository.update(batchId, {
       status: ImportBatchStatus.COMPLETED,

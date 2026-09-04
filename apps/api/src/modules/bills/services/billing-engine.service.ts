@@ -244,16 +244,19 @@ export class BillingEngineService {
   /**
    * 为指定出账日生成账单（幂等）：同租约同出账日已有未作废且含非押金条目的账单则直接返回。
    * 首期只有预付条目；后续账期附加上期水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
+   * 当 skipIfIncomplete 为 true 时，读数不足的后续账期直接跳过（不生成 PENDING 账单）。
    */
   async generateBillForBillingDate(
     lease: Lease,
     billingDate: Date,
     manager?: EntityManager,
-  ): Promise<Bill> {
+    skipIfIncomplete = false,
+  ): Promise<Bill | null> {
     const { bill } = await this.createBillForBillingDate(
       lease,
       billingDate,
       manager,
+      skipIfIncomplete,
     );
     return bill;
   }
@@ -262,11 +265,17 @@ export class BillingEngineService {
     lease: Lease,
     billingDate: Date,
     manager?: EntityManager,
-  ): Promise<{ bill: Bill; created: boolean }> {
+    skipIfIncomplete = false,
+  ): Promise<{ bill: Bill | null; created: boolean }> {
     // 无外部事务时自包事务：账单 + Outbox 事件同事务提交（ADR-002「事件不丢」）
     if (!manager) {
       return this.dataSource.transaction((transaction) =>
-        this.createBillForBillingDate(lease, billingDate, transaction),
+        this.createBillForBillingDate(
+          lease,
+          billingDate,
+          transaction,
+          skipIfIncomplete,
+        ),
       );
     }
     const billingDay = startOfDay(billingDate).toDate();
@@ -285,6 +294,24 @@ export class BillingEngineService {
     if (existing) return { bill: existing, created: false };
 
     const periods = this.calculateBillingPeriods(lease, billingDate);
+
+    // 非首期且要求跳过读数不足账期时，提前检查读数覆盖
+    const isFirstPeriod = startOfDay(billingDate).isSame(
+      startOfDay(lease.startDate),
+      'day',
+    );
+    const hasPostpaid = !isFirstPeriod;
+    if (skipIfIncomplete && hasPostpaid) {
+      const readings = await this.findUtilityReadingsForPeriod(
+        lease.roomId,
+        periods.postpaid.start,
+        periods.postpaid.end,
+        manager,
+      );
+      if (!hasCompleteUtilityReadings(readings)) {
+        return { bill: null, created: false };
+      }
+    }
     const items: Array<Partial<BillItem>> = [
       {
         category: BillCategory.RENT,
@@ -303,11 +330,6 @@ export class BillingEngineService {
       })),
     ];
 
-    // 出账日晚于起租日才产生上期水电
-    const hasPostpaid = startOfDay(billingDate).isAfter(
-      startOfDay(lease.startDate),
-      'day',
-    );
     let status = BillStatus.UNPAID;
     if (hasPostpaid) {
       const waterItem: Partial<BillItem> = {
@@ -382,7 +404,11 @@ export class BillingEngineService {
   /** 为租约生成账单，返回本次新生成的账单列表 */
   async generateLeaseBills(
     lease: Lease,
-    options?: { today?: Date; onlyCurrentPeriod?: boolean },
+    options?: {
+      today?: Date;
+      onlyCurrentPeriod?: boolean;
+      skipIncompleteBills?: boolean;
+    },
     manager?: EntityManager,
   ): Promise<Bill[]> {
     // 生效租约（ACTIVE + EXPIRED 占用中）出账；DRAFT/TERMINATED/RENEWED 不出账
@@ -405,8 +431,9 @@ export class BillingEngineService {
         lease,
         billingDate,
         manager,
+        options?.skipIncompleteBills,
       );
-      if (created) generated.push(bill);
+      if (bill && created) generated.push(bill);
     }
     return generated;
   }
