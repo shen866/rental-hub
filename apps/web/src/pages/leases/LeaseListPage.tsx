@@ -51,6 +51,7 @@ import {
   EmptyState,
   EnumStatusTag,
   MoneyText,
+  PageCard,
   PageHeader,
   PaymentModal,
   RoomTenantCell,
@@ -614,7 +615,7 @@ export default function LeaseListPage() {
         }
       />
 
-      <div className="ux-card">
+      <PageCard>
         <div className="ux-filterbar">
           <SegmentedFilter
             items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
@@ -643,7 +644,6 @@ export default function LeaseListPage() {
           columns={columns}
           dataSource={filtered}
           loading={isLoading}
-          className="ux-list-table"
           scroll={{ x: 'max-content' }}
           rowClassName={(record) =>
             pendingMap.get(record.id)?.hasOverdue ? 'row-overdue' : ''
@@ -675,7 +675,7 @@ export default function LeaseListPage() {
             onChange: (p) => setPage(p),
           }}
         />
-      </div>
+      </PageCard>
 
       {/* 新建租约弹窗：720px · 公寓→房间 二级选择 */}
       <Modal

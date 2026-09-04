@@ -12,6 +12,7 @@ import {
   EmptyState,
   EnumStatusTag,
   MoneyText,
+  PageCard,
   PageHeader,
   RoomTenantCell,
   SearchInput,
@@ -243,7 +244,7 @@ export default function CheckoutListPage() {
         sub="按「退租申请 → 验收定损 → 尾期抄表 → 结算」四步办理，押金自动多退少补。"
       />
 
-      <div className="ux-card">
+      <PageCard>
         <div className="ux-filterbar">
           <SegmentedFilter
             items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
@@ -299,7 +300,6 @@ export default function CheckoutListPage() {
           columns={columns}
           dataSource={filtered}
           loading={isLoading}
-          className="ux-list-table"
           scroll={{ x: 'max-content' }}
           rowClassName={(record) =>
             record.status === 'PENDING' ? 'row-overdue' : ''
@@ -319,7 +319,7 @@ export default function CheckoutListPage() {
             onChange: (p) => setPage(p),
           }}
         />
-      </div>
+      </PageCard>
     </div>
   );
 }

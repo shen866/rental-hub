@@ -509,18 +509,13 @@ export default function DashboardPage() {
       </div>
 
       {/* 公寓本月经营明细：PageCard + Table */}
-      <PageCard
-        title="各公寓本月经营明细"
-        extra={<>{period} 账期</>}
-        bodyStyle={{ padding: 0 }}
-      >
+      <PageCard title="各公寓本月经营明细" extra={<>{period} 账期</>}>
         <Table<ApartmentPeriodResultDto>
           rowKey="apartmentId"
           columns={columns}
           dataSource={rows}
           loading={overviewQuery.isLoading}
           pagination={false}
-          className="ux-list-table"
         />
       </PageCard>
 
