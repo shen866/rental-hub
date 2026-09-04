@@ -3,6 +3,8 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { subMoney } from '../../../common/utils/money.util';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
@@ -100,6 +102,7 @@ export class HistoryImporter {
     private readonly billingEngine: BillingEngineService,
     private readonly metersService: MetersService,
     private readonly depositService: DepositService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   /** 执行导入，返回统计；任何失败整体回滚 */
@@ -435,6 +438,7 @@ export class HistoryImporter {
         powerUnitPrice: command.powerUnitPrice,
         note: command.note ?? null,
         status: LeaseStatus.DRAFT,
+        autoRenew: true,
       }),
     );
   }
@@ -544,20 +548,35 @@ export class HistoryImporter {
     return room;
   }
 
-  /** 抄表日期落入的裁剪后租约（同房间按日期匹配），无则 null */
+  /**
+   * 抄表日期落入的租约（同房间按日期匹配），无则 null。
+   * 结束日之后的读数：最新一段租约（keeper）到期自动续租转不定期，续租期读数归属 keeper。
+   */
   private findLeaseIdAt(
     context: ImportContext,
     roomId: string,
     readingDate: Date,
   ): string | null {
     const dateKey = dateKeyOf(readingDate);
-    const entry = context.entries.find(
+    const entries = context.entries.filter((e) => e.lease.roomId === roomId);
+    const within = entries.find(
       (e) =>
-        e.lease.roomId === roomId &&
         dateKeyOf(e.command.startDate) <= dateKey &&
         dateKey <= dateKeyOf(e.command.endDate),
     );
-    return entry?.lease.id ?? null;
+    if (within) return within.lease.id;
+
+    // 闭区间外：仅当读数落在最新一段（keeper）结束日之后，才归属续租后的 keeper
+    const keeper = [...entries].sort(
+      (a, b) => a.command.startDate.getTime() - b.command.startDate.getTime(),
+    )[entries.length - 1];
+    if (!keeper) return null;
+    const keeperEnd = dateKeyOf(keeper.command.endDate);
+    const keeperStart = dateKeyOf(keeper.command.startDate);
+    if (dateKey > keeperEnd && dateKey >= keeperStart) {
+      return keeper.lease.id;
+    }
+    return null;
   }
 
   /** 解析房间分表，不存在则按需创建 */
@@ -629,6 +648,11 @@ export class HistoryImporter {
         (a, b) => a.command.startDate.getTime() - b.command.startDate.getTime(),
       );
       const keeper = sorted[sorted.length - 1];
+      // 最新一段结束日已到且尚未续租 → 自动续租（转不定期）；结束日未到则保持固定期限生效
+      const keeperEnded = dateKeyOf(keeper.command.endDate) < todayKey;
+      const alreadyOpenEnded = keeper.lease.endDate === null;
+      const shouldAutoRenew = keeperEnded && !alreadyOpenEnded;
+
       for (const entry of sorted) {
         if (entry.isNew) {
           await this.activateAndBill(
@@ -640,11 +664,35 @@ export class HistoryImporter {
             generateBills,
           );
         }
-        const keepEffective =
-          entry === keeper && dateKeyOf(entry.command.endDate) >= todayKey;
-        await this.flipLeaseStatus(manager, entry, keepEffective);
+        if (entry === keeper) continue;
+        // 非最新段：视为提前退租，置 TERMINATED
+        await this.flipLeaseStatus(manager, entry, false);
       }
-      await this.flipRoomStatus(manager, context, roomId, keeper, todayKey);
+
+      if (shouldAutoRenew) {
+        await this.autoRenewImportedLease(
+          manager,
+          keeper,
+          operatorId,
+          stats,
+          generateBills,
+        );
+      } else {
+        // 未到期或已是不定期（续租后重导）→ 保持生效（ACTIVE）
+        await this.flipLeaseStatus(
+          manager,
+          keeper,
+          !keeperEnded || alreadyOpenEnded,
+        );
+      }
+
+      // 房间占用：最新一段未到期或已自动续租（不定期）→ 占用
+      await this.flipRoomStatus(
+        manager,
+        context,
+        roomId,
+        !keeperEnded || alreadyOpenEnded || shouldAutoRenew,
+      );
     }
   }
 
@@ -816,22 +864,68 @@ export class HistoryImporter {
     }
   }
 
+  /**
+   * 最新一段租约结束日已到 → 自动续租（转不定期）：
+   * 清空 endDate（原结束日落 originalEndDate 留痕）、保持 ACTIVE、记录域事件，
+   * 并补出续租期（结束日之后）的账单并记为已收（历史账期幂等跳过）。
+   */
+  private async autoRenewImportedLease(
+    manager: EntityManager,
+    keeper: LeaseEntry,
+    operatorId: string,
+    stats: ImportStats,
+    generateBills: boolean,
+  ): Promise<void> {
+    const leaseId = keeper.lease.id;
+    await manager.getRepository(Lease).update(leaseId, {
+      status: LeaseStatus.ACTIVE,
+      endDate: null,
+      originalEndDate: keeper.command.endDate,
+      autoRenewedAt: new Date(),
+      terminatedAt: null,
+    });
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.LeaseAutoRenewed,
+        aggregateType: AggregateType.Lease,
+        aggregateId: leaseId,
+        payload: { leaseId },
+      },
+      manager,
+    );
+
+    if (!generateBills) return;
+
+    // 补出续租期账单（endDate 已清空 → 出账到今天；历史账期幂等跳过）并记为已收
+    const lease = await manager.getRepository(Lease).findOneOrFail({
+      where: { id: leaseId },
+      relations: { fees: true },
+    });
+    lease.startDate = keeper.command.startDate;
+    lease.endDate = null;
+    const generated = await this.billingEngine.generateLeaseBills(
+      lease,
+      { skipIncompleteBills: true },
+      manager,
+    );
+    stats.bills += generated.length;
+    stats.payments += await this.payAllBills(manager, leaseId, operatorId);
+  }
+
   /** 房间状态翻转：有生效租约则占用，无则恢复空置 */
   private async flipRoomStatus(
     manager: EntityManager,
     context: ImportContext,
     roomId: string,
-    keeper: LeaseEntry,
-    todayKey: string,
+    occupies: boolean,
   ): Promise<void> {
     const room = context.roomById.get(roomId);
     if (!room) return;
-    const hasEffective = dateKeyOf(keeper.command.endDate) >= todayKey;
-    if (hasEffective && room.status === RoomStatus.VACANT) {
+    if (occupies && room.status === RoomStatus.VACANT) {
       await manager
         .getRepository(Room)
         .update(roomId, { status: RoomStatus.OCCUPIED });
-    } else if (!hasEffective && room.status === RoomStatus.OCCUPIED) {
+    } else if (!occupies && room.status === RoomStatus.OCCUPIED) {
       await manager
         .getRepository(Room)
         .update(roomId, { status: RoomStatus.VACANT });

@@ -466,6 +466,95 @@ describe('History Imports (e2e)', () => {
     }
   });
 
+  it('结束日期已到的租约自动续租为不定期，保持占用并持续出账到导入日', async () => {
+    const apartmentName = `到期续租公寓-${Date.now()}`;
+    const apartmentId = await createDeliveredApartment(apartmentName);
+    const phone = randomPhone();
+
+    const today = dayjs.utc();
+    const start = today.subtract(4, 'month').startOf('month');
+    const endDate = start.add(3, 'month').subtract(1, 'day'); // 已到期（早于今天）
+    const billingDates = billingDatesOf(start, today);
+
+    const leaseRow = [
+      apartmentName,
+      '601',
+      '周八',
+      phone,
+      start.format('YYYY-MM-DD'),
+      endDate.format('YYYY-MM-DD'),
+      1500,
+      '',
+      '',
+      '',
+      '',
+      '',
+      1,
+      1,
+      '',
+    ];
+    // 读数覆盖起租日到导入日（含续租期）
+    const readingRows = billingDates.map((d, i) => [
+      apartmentName,
+      '601',
+      (i === 0 ? d : d.subtract(1, 'day')).format('YYYY-MM-DD'),
+      100 + i * 10,
+      500 + i * 50,
+      '',
+    ]);
+
+    const preview = await uploadPreview(
+      buildImportBuffer([leaseRow], readingRows),
+    );
+    expect(preview.body.data.invalidRows).toBe(0);
+
+    const confirm = await confirmImport(preview.body.data.batchId);
+    expect(confirm.body.data.stats.leases).toBe(1);
+    // 出账延续到导入日：历史账期 + 续租期账期，全部记为已收
+    expect(confirm.body.data.stats.bills).toBe(billingDates.length);
+    expect(confirm.body.data.stats.payments).toBe(billingDates.length);
+
+    // 房间保持占用
+    const room = await dataSource.getRepository(Room).findOneByOrFail({
+      apartmentId,
+      roomNo: '601',
+    });
+    expect(room.status).toBe(RoomStatus.OCCUPIED);
+
+    // 租约转为不定期：endDate 清空，原结束日落 originalEndDate 留痕
+    const lease = await dataSource.getRepository(Lease).findOneOrFail({
+      where: { roomId: room.id },
+    });
+    expect(lease.status).toBe(LeaseStatus.ACTIVE);
+    expect(lease.endDate).toBeNull();
+    expect(dbDateKey(lease.originalEndDate!)).toBe(
+      endDate.format('YYYY-MM-DD'),
+    );
+    expect(lease.autoRenewedAt).not.toBeNull();
+
+    // 续租期（结束日之后）的读数也归属到续租后的租约，而非 leaseId 悬空
+    const readings = await dataSource.getRepository(MeterReading).find({
+      where: { leaseId: lease.id },
+    });
+    expect(readings).toHaveLength(readingRows.length * 2);
+    const renewalReadings = readings.filter(
+      (r) => dbDateKey(r.readingDate) > endDate.format('YYYY-MM-DD'),
+    );
+    expect(renewalReadings.length).toBeGreaterThan(0);
+    for (const r of renewalReadings) {
+      expect(r.leaseId).toBe(lease.id);
+    }
+
+    // 全部账期（历史 + 续租期）落库并结清
+    const bills = await dataSource.getRepository(Bill).find({
+      where: { leaseId: lease.id },
+    });
+    expect(bills).toHaveLength(billingDates.length);
+    for (const bill of bills) {
+      expect(bill.status).toBe(BillStatus.PAID);
+    }
+  });
+
   it('读数覆盖不齐时仅生成读数完整的账单，不阻断导入', async () => {
     const apartmentName = `缺读数公寓-${Date.now()}`;
     const apartmentId = await createDeliveredApartment(apartmentName);

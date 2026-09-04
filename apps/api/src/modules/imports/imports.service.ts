@@ -312,9 +312,13 @@ export class ImportsService {
 
   /** 复用引擎纯函数推算租约 ≤ 今天的出账日数量 */
   private countBillingDates(lease: HistoryLeaseCommand): number {
+    // 结束日已到 → 导入时会自动续租（转不定期），出账延续到今天（与导入执行口径一致）
+    const endDate = dayjs.utc(lease.endDate).isBefore(dayjs.utc(), 'day')
+      ? null
+      : lease.endDate;
     const leaseLike = {
       startDate: lease.startDate,
-      endDate: lease.endDate,
+      endDate,
       rentCycle: RentCycle.MONTHLY,
       status: LeaseStatus.ACTIVE,
     } as Lease;
