@@ -9,7 +9,6 @@ interface EmptyStateProps {
   action?: ReactNode;
   /** 加载中状态（渲染 ⏳ 加载文案） */
   loading?: boolean;
-  className?: string;
 }
 
 /** 空状态 / 加载占位：使用 antd 默认空状态与加载指示器。 */
@@ -18,13 +17,11 @@ export default function EmptyState({
   text,
   action,
   loading = false,
-  className,
 }: EmptyStateProps) {
   if (loading) return <Spin tip="加载中…" />;
 
   return (
     <Empty
-      className={className}
       image={icon ? <span aria-hidden>{icon}</span> : undefined}
       description={text}
       imageStyle={icon ? { height: 'auto' } : undefined}

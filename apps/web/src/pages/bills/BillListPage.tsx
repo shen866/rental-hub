@@ -848,7 +848,7 @@ export default function BillListPage() {
         )}
       </PageCard>
 
-      {/* 收款弹窗：顶部摘要卡 + 四宫格方式 + 金额默认全额（原型风格：520px） */}
+      {/* 收款弹窗：顶部摘要 + 方式按钮组 + 默认全额 */}
       <PaymentModal
         open={paymentBill !== null}
         direction="collect"

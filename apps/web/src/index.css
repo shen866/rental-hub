@@ -1,20 +1,14 @@
 /* ============ 应用布局与业务语义色 ============ */
 :root {
   --primary: #4f46e5;
-  --primary-weak: #eef2ff;
-  --primary-border: #c7d2fe;
   --danger: #dc2626;
   --danger-bg: #fef2f2;
-  --danger-border: #fecaca;
   --success: #16a34a;
   --success-bg: #f0fdf4;
-  --success-border: #bbf7d0;
   --warn: #d97706;
   --warn-bg: #fffbeb;
-  --warn-border: #fde68a;
   --info: #0369a1;
   --info-bg: #f0f9ff;
-  --info-border: #bae6fd;
   --text-1: #111827;
   --text-2: #4b5563;
   --text-3: #9ca3af;
@@ -26,7 +20,6 @@
   --sidebar-2: #1e293b;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
-  --shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.14);
 }
 
 * {
