@@ -1,10 +1,66 @@
 # 前端项目规范
 
-对`apps/web`中所有代码进行修改前需要了解此文档
+修改 `apps/web` 中的代码前必须阅读并遵守本文档。
 
-## 组件使用规范
+## DOM 与组件实现规范
 
-本项目使用`antd6.0`组建库, 实现页面时优先使用 `antd6.0` 中的组件。
+本项目使用 antd 6。页面和组件中的 DOM 实现必须优先使用 antd 已提供的组件，并尽量保留 antd 的默认结构、交互和视觉风格。
+
+### 组件选型顺序
+
+实现界面元素时按以下顺序选择：
+
+1. 直接使用 antd 组件。
+2. 组合多个 antd 组件实现业务组件。
+3. 仅在 antd 没有合适能力时使用原生语义化 HTML。
+4. 只有在以上方式都无法满足需求时，才允许实现自定义交互组件。
+
+常见映射包括但不限于：
+
+| 场景             | 应优先使用                                                           |
+| ---------------- | -------------------------------------------------------------------- |
+| 按钮、链接操作   | `Button`、`Typography.Link`                                          |
+| 输入与选择       | `Input`、`InputNumber`、`Select`、`DatePicker`、`Cascader`           |
+| 单选、多选、开关 | `Radio`、`Checkbox`、`Switch`、`Segmented`                           |
+| 表单布局与校验   | `Form`、`Form.Item`                                                  |
+| 数据展示         | `Table`、`Descriptions`、`List`、`Statistic`                         |
+| 容器与分区       | `Card`、`Collapse`、`Tabs`、`Divider`、`Space`、`Flex`、`Row`、`Col` |
+| 状态与反馈       | `Tag`、`Badge`、`Alert`、`Empty`、`Result`、`Spin`、`Skeleton`       |
+| 弹层与确认       | `Modal`、`Drawer`、`Popover`、`Popconfirm`、`Tooltip`                |
+| 导航与流程       | `Menu`、`Breadcrumb`、`Pagination`、`Steps`                          |
+
+### 禁止事项
+
+- 禁止用 `div`、`span` 或原生 `button` 重造 antd 已有的按钮、标签、卡片、提示条、开关、分段选择器、步骤条、空状态等组件。
+- 禁止复制 antd 的 DOM 结构或类名来模拟组件行为。
+- 禁止通过全局 `.ant-*` 选择器、`!important` 或依赖 antd 内部 DOM 层级覆盖组件样式。
+- 禁止仅为了改变圆角、高度、内边距、阴影、字号等外观而包装一套自定义组件。
+- 禁止在页面中重复实现已有的项目级业务组件；应优先复用 `src/components` 中的组件。
+
+### 样式边界
+
+- 布局相关样式可以按需设置，例如宽度、外边距、网格、定位、滚动区域和响应式布局。
+- 业务语义可以使用 antd 的 `type`、`status`、`color`、`variant`、`size` 等公开 props 表达。
+- 全局主题调整必须通过 `ConfigProvider` 的公开 token API 完成，并有明确的产品需求；不得为单个页面修改全局 token。
+- 页面级样式不得改变 antd 组件的内部结构和默认交互状态。
+- 确需自定义样式时，应作用于项目自己的容器类名，并在代码中说明 antd 无法满足的原因。
+
+### 允许使用原生 DOM 的场景
+
+以下场景可以使用原生语义化 HTML：
+
+- 页面结构和静态文本，如 `main`、`section`、`header`、`nav`、`article`、`div`、`span`。
+- antd 不提供对应能力，且原生元素语义更准确的场景。
+- 仅承担布局职责、不模拟交互控件的容器。
+
+原生交互元素仍需保证键盘操作、焦点状态、可访问名称和正确语义。
+
+### 提交前检查
+
+- 检查是否存在可由 antd 直接替代的自定义交互 DOM。
+- 检查是否新增 `.ant-*`、`!important` 或对 antd 内部结构的选择器。
+- 组件替换后同步删除无引用的 CSS、props、辅助函数和测试代码。
+- 测试应优先通过 role、label 和可见文本查询元素，不依赖 antd 内部类名或 DOM 层级。
 
 ## React Query 与 antd Message 使用规范
 
