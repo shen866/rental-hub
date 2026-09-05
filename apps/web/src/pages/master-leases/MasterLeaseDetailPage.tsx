@@ -1,3 +1,5 @@
+import { MeterTransitionFields } from '../../components/MeterTransitionFields';
+import type { MeterTransitionDto } from '@rental-hub/api-client';
 import { useState } from 'react';
 import {
   Alert,
@@ -42,7 +44,6 @@ import {
 import type {
   EscalationStepDto,
   Expense,
-  ForceTerminateMasterLeaseDto,
   LandlordDepositDetailDto,
   LandlordDepositTransaction,
   MasterLeaseEscalation,
@@ -128,8 +129,6 @@ interface TerminateFormValues {
   paymentAmount?: number;
   paymentMethod?: string;
   recoverMethod?: string;
-  evictionLoss?: number;
-  evictionLossNote?: string;
 }
 
 interface PayDepositFormValues {
@@ -143,6 +142,8 @@ interface MeterReadingFormValues {
   readingDate: Dayjs;
   waterValue: number;
   powerValue: number;
+  waterTransition?: MeterTransitionDto;
+  powerTransition?: MeterTransitionDto;
   note?: string;
 }
 
@@ -161,13 +162,15 @@ interface MeterReadingRow {
   note?: string;
 }
 
+/** 将已校验的退房表单转为请求。 */
 function toTerminateDto(values: TerminateFormValues): TerminateMasterLeaseDto {
   return {
     inspectionNote: values.inspectionNote,
     damageDeduction: values.damageDeduction,
     paymentAmount: values.paymentAmount,
-    paymentMethod:
-      values.paymentMethod as TerminateMasterLeaseDto['paymentMethod'],
+    paymentMethod: values.paymentAmount
+      ? (values.paymentMethod as TerminateMasterLeaseDto['paymentMethod'])
+      : undefined,
     recoverMethod:
       values.recoverMethod as TerminateMasterLeaseDto['recoverMethod'],
   };
@@ -332,21 +335,10 @@ export default function MasterLeaseDetailPage() {
 
   const onForceTerminate = async () => {
     const values = await forceTerminateForm.validateFields();
-    const data: ForceTerminateMasterLeaseDto = {
-      inspectionNote: values.inspectionNote,
-      damageDeduction: values.damageDeduction,
-      paymentAmount: values.paymentAmount,
-      paymentMethod:
-        values.paymentMethod as ForceTerminateMasterLeaseDto['paymentMethod'],
-      recoverMethod:
-        values.recoverMethod as ForceTerminateMasterLeaseDto['recoverMethod'],
-      evictionLoss: values.evictionLoss,
-      evictionLossNote: values.evictionLossNote,
-    };
-    forceTerminateMutation.mutate({ id, data });
+    forceTerminateMutation.mutate({ id, data: toTerminateDto(values) });
   };
 
-  const terminateFormItems = (form: 'terminate' | 'force') => (
+  const terminateFormItems = () => (
     <>
       <Form.Item name="inspectionNote" label="验收说明">
         <Input.TextArea rows={2} />
@@ -354,7 +346,18 @@ export default function MasterLeaseDetailPage() {
       <Form.Item name="damageDeduction" label="损坏扣款（从押金中扣减）">
         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
       </Form.Item>
-      <Form.Item name="paymentAmount" label="现场结清应付金额">
+      <Form.Item
+        name="paymentAmount"
+        label="现场结清应付金额"
+        rules={[
+          {
+            validator: (_, value: number | null | undefined) =>
+              value == null || value > 0
+                ? Promise.resolve()
+                : Promise.reject(new Error('付款金额必须大于 0')),
+          },
+        ]}
+      >
         <InputNumber min={0} precision={2} style={{ width: '100%' }} />
       </Form.Item>
       <Form.Item
@@ -374,16 +377,6 @@ export default function MasterLeaseDetailPage() {
       <Form.Item name="recoverMethod" label="押金回收方式">
         <Select allowClear options={enumOptions(PAYMENT_METHOD)} />
       </Form.Item>
-      {form === 'force' && (
-        <>
-          <Form.Item name="evictionLoss" label="清退损失金额">
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="evictionLossNote" label="清退损失说明">
-            <Input.TextArea rows={2} />
-          </Form.Item>
-        </>
-      )}
     </>
   );
 
@@ -646,7 +639,7 @@ export default function MasterLeaseDetailPage() {
           元。退房将结清未结应付，押金按房东验收结果扣减/回收。
         </Typography.Paragraph>
         <Form form={terminateForm} layout="vertical" preserve={false}>
-          {terminateFormItems('terminate')}
+          {terminateFormItems()}
         </Form>
       </Modal>
 
@@ -663,7 +656,7 @@ export default function MasterLeaseDetailPage() {
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="强制清退将无视在住租约直接终止合同，清退损失会记入该公寓应付。"
+          message="强制清退将逐个办理在住租约退租，再终止拿房合同。清退损失需另行人工补记。"
         />
         <Typography.Paragraph type="secondary">
           未结应付合计：{formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：
@@ -671,7 +664,7 @@ export default function MasterLeaseDetailPage() {
           元。将结清未结应付，押金按房东验收结果扣减/回收。
         </Typography.Paragraph>
         <Form form={forceTerminateForm} layout="vertical" preserve={false}>
-          {terminateFormItems('force')}
+          {terminateFormItems()}
         </Form>
       </Modal>
     </Space>
@@ -934,6 +927,12 @@ function MeterReadingTab({
         readingDate: values.readingDate.format('YYYY-MM-DD'),
         waterValue: values.waterValue,
         powerValue: values.powerValue,
+        waterTransition: values.waterTransition?.kind
+          ? values.waterTransition
+          : undefined,
+        powerTransition: values.powerTransition?.kind
+          ? values.powerTransition
+          : undefined,
         note: values.note,
       },
     });
@@ -1031,6 +1030,8 @@ function MeterReadingTab({
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
+          <MeterTransitionFields name="waterTransition" label="水表" />
+          <MeterTransitionFields name="powerTransition" label="电表" />
           <Form.Item name="note" label="备注">
             <Input.TextArea rows={2} />
           </Form.Item>

@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
+import { MeterTransitionDto } from '../dto/meter-transition.dto';
 import { Lease } from '../../leases/entities/lease.entity';
 
 // MeterType 统一定义在 Meter 实体（apartments 模块），此处再导出以兼容既有引用
@@ -43,6 +44,18 @@ export class MeterReading {
     transformer: decimalTransformer,
   })
   value: number;
+
+  /** 换表/回零累计衔接量（原始读数加此值用于计费） */
+  @Column('decimal', {
+    precision: 16,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  usageOffset: number;
+
+  @Column({ type: 'jsonb', nullable: true })
+  transition?: MeterTransitionDto | null;
 
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;

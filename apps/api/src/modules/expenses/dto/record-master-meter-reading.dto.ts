@@ -1,3 +1,6 @@
+import { Type } from 'class-transformer';
+import { ValidateNested } from 'class-validator';
+import { MeterTransitionDto } from '../../bills/dto/meter-transition.dto';
 import {
   IsDateString,
   IsNumber,
@@ -18,6 +21,16 @@ export class RecordMasterMeterReadingDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   powerValue: number;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MeterTransitionDto)
+  waterTransition?: MeterTransitionDto;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => MeterTransitionDto)
+  powerTransition?: MeterTransitionDto;
 
   @IsOptional()
   @IsString()

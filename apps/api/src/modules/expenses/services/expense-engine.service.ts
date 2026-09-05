@@ -1,16 +1,9 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { billingValue, utilityAmount } from '../../bills/utils/meter-usage';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
-import {
-  mulMoney,
-  roundMoney,
-  subMoney,
-} from '../../../common/utils/money.util';
+import { roundMoney } from '../../../common/utils/money.util';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
@@ -234,28 +227,24 @@ export class ExpenseEngineService {
     return { waterMeter, powerMeter, readings };
   }
 
-  /** 总表水电金额：用量 × 倍率 × 合同单价（读数倒退抛 400） */
+  /** 总表水电金额：衔接后的读数差 × 合同单价（读数倒退抛 400） */
   calculateMasterUtilityAmounts(
     masterLease: MasterLease,
-    waterMeter: Meter | null,
-    powerMeter: Meter | null,
+    _waterMeter: Meter | null,
+    _powerMeter: Meter | null,
     readings: MasterUtilityReadings,
   ): { waterAmount: number; powerAmount: number } {
-    const waterUsage = mulMoney(
-      subMoney(readings.currentWater!.value, readings.previousWater!.value),
-      waterMeter?.multiplier ?? 1,
-    );
-    if (waterUsage < 0)
-      throw new BadRequestException('总表水表本期读数不能小于上期读数');
-    const powerUsage = mulMoney(
-      subMoney(readings.currentPower!.value, readings.previousPower!.value),
-      powerMeter?.multiplier ?? 1,
-    );
-    if (powerUsage < 0)
-      throw new BadRequestException('总表电表本期读数不能小于上期读数');
     return {
-      waterAmount: mulMoney(waterUsage, masterLease.waterUnitPrice),
-      powerAmount: mulMoney(powerUsage, masterLease.powerUnitPrice),
+      waterAmount: utilityAmount(
+        billingValue(readings.previousWater!),
+        billingValue(readings.currentWater!),
+        masterLease.waterUnitPrice,
+      ),
+      powerAmount: utilityAmount(
+        billingValue(readings.previousPower!),
+        billingValue(readings.currentPower!),
+        masterLease.powerUnitPrice,
+      ),
     };
   }
 

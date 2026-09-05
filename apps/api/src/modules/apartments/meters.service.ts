@@ -73,7 +73,6 @@ export class MetersService {
         roomId,
         apartmentId: dto.scope === MeterScope.APARTMENT ? apartmentId : null,
         code: dto.code ?? this.autoCode(dto.scope, dto.type),
-        multiplier: dto.multiplier ?? 1,
         initialValue: dto.initialValue ?? 0,
       }),
     );
@@ -130,7 +129,6 @@ export class MetersService {
         roomId,
         apartmentId: null,
         code: this.autoCode(MeterScope.ROOM, type),
-        multiplier: 1,
         initialValue: 0,
       }),
     );
@@ -152,7 +150,6 @@ export class MetersService {
         roomId: null,
         apartmentId,
         code: this.autoCode(MeterScope.APARTMENT, type),
-        multiplier: 1,
         initialValue: 0,
       }),
     );

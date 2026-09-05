@@ -1,3 +1,5 @@
+import { MeterTransitionDto } from '../../bills/dto/meter-transition.dto';
+import { saveMeterReading } from '../../bills/utils/save-meter-reading';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -18,6 +20,8 @@ export type RecordMasterMeterReadingInput = {
   waterValue: number;
   powerValue: number;
   note?: string;
+  waterTransition?: MeterTransitionDto;
+  powerTransition?: MeterTransitionDto;
 };
 
 /** 总表抄表服务（masterMeter.record）：录入读数并回写应付水电（PENDING→UNPAID） */
@@ -59,19 +63,20 @@ export class MasterMeterService {
       readingDate,
       note: input.note ?? null,
     };
-    const waterReading = await this.meterReadings().save(
-      this.meterReadings().create({
-        ...baseReading,
-        meterId: waterMeter.id,
-        value: input.waterValue,
-      }),
-    );
-    const powerReading = await this.meterReadings().save(
-      this.meterReadings().create({
-        ...baseReading,
-        meterId: powerMeter.id,
-        value: input.powerValue,
-      }),
+    const { waterReading, powerReading } = await this.dataSource.transaction(
+      async (manager) => {
+        const waterReading = await saveMeterReading(
+          manager,
+          { ...baseReading, meterId: waterMeter.id, value: input.waterValue },
+          input.waterTransition,
+        );
+        const powerReading = await saveMeterReading(
+          manager,
+          { ...baseReading, meterId: powerMeter.id, value: input.powerValue },
+          input.powerTransition,
+        );
+        return { waterReading, powerReading };
+      },
     );
 
     // 重试该合同水电金额为 0 的未结清应付

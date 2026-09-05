@@ -129,7 +129,7 @@ export class MasterLeasesController {
   forceTerminate(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
-    @Body() dto: TerminateMasterLeaseDto,
+    @Body() dto: ForceTerminateMasterLeaseDto,
   ) {
     return this.forceTerminateMasterLeaseService.execute(id, dto, user.id);
   }

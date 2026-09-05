@@ -1,3 +1,4 @@
+import { saveMeterReading } from '../../bills/utils/save-meter-reading';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -603,7 +604,7 @@ export class HistoryImporter {
     return meter;
   }
 
-  /** 抄表记录 upsert：同表计同日期存在则更新读数与备注 */
+  /** 抄表记录幂等导入：相同读数复用，冲突拒绝覆盖 */
   private async upsertReading(
     manager: EntityManager,
     meterId: string,
@@ -615,14 +616,14 @@ export class HistoryImporter {
   ): Promise<void> {
     const repo = manager.getRepository(MeterReading);
     const existing = await repo.findOne({ where: { meterId, readingDate } });
-    if (existing) {
-      await repo.update(existing.id, { value, note: note ?? null });
-      return;
-    }
-    await repo.save(
-      repo.create({ meterId, leaseId, readingDate, value, note: note ?? null }),
-    );
-    stats.meterReadings += 1;
+    await saveMeterReading(manager, {
+      meterId,
+      leaseId,
+      readingDate,
+      value,
+      note: note ?? null,
+    });
+    if (!existing) stats.meterReadings += 1;
   }
 
   /**

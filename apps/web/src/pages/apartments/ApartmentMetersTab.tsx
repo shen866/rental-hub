@@ -33,7 +33,6 @@ interface MeterFormValues {
   type: 'WATER' | 'POWER';
   roomId?: string;
   code?: string;
-  multiplier?: number;
   initialValue?: number;
 }
 
@@ -93,7 +92,6 @@ export default function ApartmentMetersTab({
         type: values.type,
         roomId: values.scope === 'ROOM' ? values.roomId : undefined,
         code: values.code || undefined,
-        multiplier: values.multiplier,
         initialValue: values.initialValue,
       },
     });
@@ -130,7 +128,6 @@ export default function ApartmentMetersTab({
       },
     },
     { title: '表号', dataIndex: 'code', ellipsis: true },
-    { title: '倍率', dataIndex: 'multiplier', width: 80 },
     { title: '初始读数', dataIndex: 'initialValue', width: 100 },
     {
       title: '操作',
@@ -230,13 +227,6 @@ export default function ApartmentMetersTab({
           </Form.Item>
           <Form.Item name="code" label="表号">
             <Input placeholder="可选，缺省自动生成" />
-          </Form.Item>
-          <Form.Item name="multiplier" label="倍率">
-            <InputNumber
-              min={0}
-              style={{ width: '100%' }}
-              placeholder="可选，缺省 1"
-            />
           </Form.Item>
           <Form.Item name="initialValue" label="初始读数">
             <InputNumber

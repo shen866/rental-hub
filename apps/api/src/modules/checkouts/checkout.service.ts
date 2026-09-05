@@ -1,3 +1,5 @@
+import { billingValue, utilityAmount } from '../bills/utils/meter-usage';
+import { saveMeterReading } from '../bills/utils/save-meter-reading';
 import {
   BadRequestException,
   Injectable,
@@ -448,6 +450,7 @@ export class CheckoutService {
         MeterType.WATER,
         periodStart,
         input.finalWaterReading,
+        terminateDate,
         manager,
       );
       items.push({
@@ -464,6 +467,7 @@ export class CheckoutService {
         MeterType.POWER,
         periodStart,
         input.finalPowerReading,
+        terminateDate,
         manager,
       );
       items.push({
@@ -514,11 +518,13 @@ export class CheckoutService {
     return { ...bill, items: savedItems };
   }
 
+  /** 使用退租日终表读数与累计衔接量结算尾期水电。 */
   private async utilityAmount(
     lease: Lease,
     type: MeterType,
     periodStart: Date,
     finalValue: number,
+    terminateDate: Date,
     manager: EntityManager,
   ): Promise<number> {
     const meter = await this.metersService.findOrCreateRoomMeter(
@@ -530,19 +536,17 @@ export class CheckoutService {
       where: { meterId: meter.id, readingDate: LessThanOrEqual(periodStart) },
       order: { readingDate: 'DESC' },
     });
-    await manager.getRepository(MeterReading).save(
-      manager.getRepository(MeterReading).create({
-        meterId: meter.id,
-        leaseId: lease.id,
-        readingDate: dayjs.utc().startOf('day').toDate(),
-        value: finalValue,
-      }),
-    );
-    const previousValue = previous?.value ?? 0;
-    const usage =
-      Math.max(0, finalValue - previousValue) * Number(meter.multiplier ?? 1);
+    const current = await saveMeterReading(manager, {
+      meterId: meter.id,
+      leaseId: lease.id,
+      readingDate: dayjs.utc(terminateDate).startOf('day').toDate(),
+      value: finalValue,
+    });
+    const previousValue = previous
+      ? billingValue(previous)
+      : meter.initialValue;
     const unitPrice =
       type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
-    return mulMoney(usage, unitPrice);
+    return utilityAmount(previousValue, billingValue(current), unitPrice);
   }
 }

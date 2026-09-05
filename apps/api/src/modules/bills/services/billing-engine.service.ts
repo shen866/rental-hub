@@ -1,3 +1,5 @@
+import { billingValue, utilityAmount } from '../utils/meter-usage';
+import { saveMeterReading } from '../utils/save-meter-reading';
 import {
   BadRequestException,
   Injectable,
@@ -6,7 +8,6 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
-import { mulMoney, subMoney } from '../../../common/utils/money.util';
 import { MetersService } from '../../apartments/meters.service';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
@@ -44,15 +45,17 @@ type UtilityAmountInput = UtilityReadingInput & {
 
 /** 分别计算水费与电费（读数倒退时抛 400） */
 export const calculateUtilityLineAmounts = (input: UtilityAmountInput) => {
-  const waterUsage = subMoney(input.currentWater, input.previousWater);
-  if (waterUsage < 0)
-    throw new BadRequestException('水表本期读数不能小于上期读数');
-  const powerUsage = subMoney(input.currentPower, input.previousPower);
-  if (powerUsage < 0)
-    throw new BadRequestException('电表本期读数不能小于上期读数');
   return {
-    waterAmount: mulMoney(waterUsage, input.waterUnitPrice),
-    powerAmount: mulMoney(powerUsage, input.powerUnitPrice),
+    waterAmount: utilityAmount(
+      input.previousWater,
+      input.currentWater,
+      input.waterUnitPrice,
+    ),
+    powerAmount: utilityAmount(
+      input.previousPower,
+      input.currentPower,
+      input.powerUnitPrice,
+    ),
   };
 };
 
@@ -370,11 +373,11 @@ export class BillingEngineService {
       } else {
         try {
           const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
-            previousWater: readings.previousWater!.value,
-            currentWater: readings.currentWater!.value,
+            previousWater: billingValue(readings.previousWater!),
+            currentWater: billingValue(readings.currentWater!),
             waterUnitPrice: lease.waterUnitPrice,
-            previousPower: readings.previousPower!.value,
-            currentPower: readings.currentPower!.value,
+            previousPower: billingValue(readings.previousPower!),
+            currentPower: billingValue(readings.currentPower!),
             powerUnitPrice: lease.powerUnitPrice,
           });
           waterItem.amount = waterAmount;
@@ -548,7 +551,10 @@ export class BillingEngineService {
     powerValue?: number,
     manager?: EntityManager,
   ): Promise<void> {
-    const readings = this.meterReadings(manager);
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.saveInitialReadings(lease, waterValue, powerValue, transaction),
+      );
     const readingDate = startOfDay(lease.startDate).toDate();
     const base = {
       leaseId: lease.id,
@@ -560,9 +566,11 @@ export class BillingEngineService {
         MeterType.WATER,
         manager,
       );
-      await readings.save(
-        readings.create({ ...base, meterId: meter.id, value: waterValue }),
-      );
+      await saveMeterReading(manager, {
+        ...base,
+        meterId: meter.id,
+        value: waterValue,
+      });
     }
     if (powerValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
@@ -570,9 +578,11 @@ export class BillingEngineService {
         MeterType.POWER,
         manager,
       );
-      await readings.save(
-        readings.create({ ...base, meterId: meter.id, value: powerValue }),
-      );
+      await saveMeterReading(manager, {
+        ...base,
+        meterId: meter.id,
+        value: powerValue,
+      });
     }
   }
 
@@ -594,22 +604,11 @@ export class BillingEngineService {
     },
     manager?: EntityManager,
   ) {
-    const existing = await this.meterReadings(manager).findOne({
-      where: {
-        meterId: data.meterId,
-        readingDate: data.readingDate,
-      },
-      order: { createdAt: 'DESC' },
-    });
-    if (existing) {
-      await this.meterReadings(manager).update(existing.id, {
-        value: data.value,
-      });
-      return;
-    }
-    await this.meterReadings(manager).save(
-      this.meterReadings(manager).create(data),
-    );
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        saveMeterReading(transaction, data),
+      );
+    return saveMeterReading(manager, data);
   }
 
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
@@ -618,6 +617,10 @@ export class BillingEngineService {
     readings: UtilityReadingInput,
     manager?: EntityManager,
   ): Promise<Bill> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.applyUtilityReadingToBill(billId, readings, transaction),
+      );
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { items: true, lease: true },
@@ -632,20 +635,6 @@ export class BillingEngineService {
     if (!waterItem || !powerItem)
       throw new BadRequestException('账单缺少水电项目');
 
-    const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
-      ...readings,
-      waterUnitPrice: bill.lease.waterUnitPrice,
-      powerUnitPrice: bill.lease.powerUnitPrice,
-    });
-
-    await this.billItems(manager).update(waterItem.id, {
-      amount: waterAmount,
-    });
-    await this.billItems(manager).update(powerItem.id, {
-      amount: powerAmount,
-    });
-    await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
-
     const readingBase = {
       leaseId: bill.leaseId,
     };
@@ -659,7 +648,7 @@ export class BillingEngineService {
       MeterType.POWER,
       manager,
     );
-    await this.upsertMeterReading(
+    const previousWater = await this.upsertMeterReading(
       {
         ...readingBase,
         meterId: waterMeter.id,
@@ -668,7 +657,7 @@ export class BillingEngineService {
       },
       manager,
     );
-    await this.upsertMeterReading(
+    const currentWater = await this.upsertMeterReading(
       {
         ...readingBase,
         meterId: waterMeter.id,
@@ -677,7 +666,7 @@ export class BillingEngineService {
       },
       manager,
     );
-    await this.upsertMeterReading(
+    const previousPower = await this.upsertMeterReading(
       {
         ...readingBase,
         meterId: powerMeter.id,
@@ -686,7 +675,7 @@ export class BillingEngineService {
       },
       manager,
     );
-    await this.upsertMeterReading(
+    const currentPower = await this.upsertMeterReading(
       {
         ...readingBase,
         meterId: powerMeter.id,
@@ -696,6 +685,17 @@ export class BillingEngineService {
       manager,
     );
 
+    const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
+      previousWater: billingValue(previousWater),
+      currentWater: billingValue(currentWater),
+      previousPower: billingValue(previousPower),
+      currentPower: billingValue(currentPower),
+      waterUnitPrice: bill.lease.waterUnitPrice,
+      powerUnitPrice: bill.lease.powerUnitPrice,
+    });
+    await this.billItems(manager).update(waterItem.id, { amount: waterAmount });
+    await this.billItems(manager).update(powerItem.id, { amount: powerAmount });
+    await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     return bill;
   }
@@ -705,6 +705,10 @@ export class BillingEngineService {
     billId: string,
     manager?: EntityManager,
   ): Promise<Bill> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.retryBillBilling(billId, transaction),
+      );
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { items: true, lease: true },
@@ -729,11 +733,11 @@ export class BillingEngineService {
     let amounts: { waterAmount: number; powerAmount: number };
     try {
       amounts = calculateUtilityLineAmounts({
-        previousWater: readings.previousWater!.value,
-        currentWater: readings.currentWater!.value,
+        previousWater: billingValue(readings.previousWater!),
+        currentWater: billingValue(readings.currentWater!),
         waterUnitPrice: bill.lease.waterUnitPrice,
-        previousPower: readings.previousPower!.value,
-        currentPower: readings.currentPower!.value,
+        previousPower: billingValue(readings.previousPower!),
+        currentPower: billingValue(readings.currentPower!),
         powerUnitPrice: bill.lease.powerUnitPrice,
       });
     } catch {

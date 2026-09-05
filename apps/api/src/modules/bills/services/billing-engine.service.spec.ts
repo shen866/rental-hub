@@ -1,7 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { MeterType } from '../../apartments/entities/meter.entity';
+import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
@@ -22,6 +22,7 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 type RepoMock = {
   find: jest.Mock;
   findOne: jest.Mock;
+  findOneOrFail: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
   update: jest.Mock;
@@ -31,6 +32,7 @@ type RepoMock = {
 const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
   findOne: jest.fn(),
+  findOneOrFail: jest.fn().mockResolvedValue({ initialValue: 0 }),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
@@ -108,6 +110,7 @@ describe('BillingEngineService', () => {
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [MeterReading, meterReadingsRepo],
+      [Meter, createRepoMock()],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -623,7 +626,7 @@ describe('BillingEngineService', () => {
     it('按租约单价更新水电金额、账单置为 UNPAID 并 upsert 读数', async () => {
       billsRepo.findOne.mockResolvedValue(billWithUtilityItems());
       meterReadingsRepo.findOne
-        .mockResolvedValueOnce({ id: 'm1' })
+        .mockResolvedValueOnce({ id: 'm1', value: 100 })
         .mockResolvedValue(null);
       await service.applyUtilityReadingToBill('b1', readings);
       expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
@@ -631,10 +634,8 @@ describe('BillingEngineService', () => {
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.UNPAID,
       });
-      // 已存在的读数更新值，不存在的创建
-      expect(meterReadingsRepo.update).toHaveBeenCalledWith('m1', {
-        value: 100,
-      });
+      // 相同读数幂等复用，禁止覆盖历史
+      expect(meterReadingsRepo.update).not.toHaveBeenCalled();
       expect(meterReadingsRepo.save).toHaveBeenCalledTimes(3);
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -646,7 +647,7 @@ describe('BillingEngineService', () => {
       );
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
-        undefined,
+        expect.objectContaining({ getRepository: expect.any(Function) }),
       );
     });
   });
@@ -730,7 +731,7 @@ describe('BillingEngineService', () => {
       });
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
-        undefined,
+        expect.objectContaining({ getRepository: expect.any(Function) }),
       );
     });
   });

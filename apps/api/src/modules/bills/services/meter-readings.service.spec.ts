@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
-import { MeterType } from '../../apartments/entities/meter.entity';
+import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
@@ -19,6 +19,7 @@ type RepoMock = {
   find: jest.Mock;
   findAndCount: jest.Mock;
   findOne: jest.Mock;
+  findOneOrFail: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
   update: jest.Mock;
@@ -29,6 +30,7 @@ const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
   findAndCount: jest.fn(),
   findOne: jest.fn(),
+  findOneOrFail: jest.fn().mockResolvedValue({ initialValue: 0 }),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
@@ -83,6 +85,7 @@ describe('MeterReadingsService', () => {
 
     const repoMap = new Map<unknown, RepoMock>([
       [MeterReading, meterReadingsRepo],
+      [Meter, createRepoMock()],
       [Room, roomsRepo],
       [Bill, billsRepo],
     ]);
