@@ -1,3 +1,4 @@
+import { ApiHideProperty } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -48,11 +49,13 @@ export class Meter {
   @Column()
   code: string;
 
-  /** 倍率 */
+  /** 仅保留历史倍率供审计，不读取、不参与计费。 */
+  @ApiHideProperty()
   @Column('decimal', {
     precision: 10,
     scale: 3,
     default: 1,
+    select: false,
     transformer: decimalTransformer,
   })
   multiplier: number;

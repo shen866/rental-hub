@@ -26,12 +26,6 @@ export class CreateMeterDto {
   @IsString()
   code?: string;
 
-  /** 倍率，缺省 1 */
-  @IsOptional()
-  @IsNumber({ maxDecimalPlaces: 3 })
-  @Min(0)
-  multiplier?: number;
-
   /** 初始读数，缺省 0 */
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })

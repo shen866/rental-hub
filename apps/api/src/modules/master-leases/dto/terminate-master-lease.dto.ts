@@ -27,7 +27,7 @@ export class TerminateMasterLeaseDto {
   /** 现场结清应付的付款金额（按账期从旧到新分摊） */
   @IsOptional()
   @IsNumber()
-  @IsPositive()
+  @IsPositive({ message: '付款金额必须大于 0' })
   paymentAmount?: number;
 
   /** 付款方式（paymentAmount 必填） */

@@ -1,3 +1,5 @@
+import { MeterTransitionFields } from '../../components/MeterTransitionFields';
+import type { MeterTransitionDto } from '@rental-hub/api-client';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -31,6 +33,8 @@ interface RecordFormValues {
   readingDate: Dayjs;
   waterValue: number;
   powerValue: number;
+  waterTransition?: MeterTransitionDto;
+  powerTransition?: MeterTransitionDto;
   note?: string;
 }
 
@@ -57,7 +61,7 @@ function mergeReadings(readings: MeterReading[]): HistoryRow[] {
     } else if (reading.meter?.type === 'POWER') {
       row.powerValue = reading.value;
     }
-    row.note = row.note ?? reading.note;
+    row.note = [row.note, reading.note].filter(Boolean).join('；');
     rows.set(key, row);
   }
   return [...rows.values()];
@@ -124,6 +128,12 @@ export default function MeterReadingPage() {
         readingDate: values.readingDate.format('YYYY-MM-DD'),
         waterValue: values.waterValue,
         powerValue: values.powerValue,
+        waterTransition: values.waterTransition?.kind
+          ? values.waterTransition
+          : undefined,
+        powerTransition: values.powerTransition?.kind
+          ? values.powerTransition
+          : undefined,
         note: values.note || undefined,
       },
     });
@@ -229,9 +239,14 @@ export default function MeterReadingPage() {
       width: 100,
       fixed: 'right',
       render: (_, row) => (
-        <Button type="link" size="small" onClick={() => setHistoryRoom(row)}>
-          查看历史
-        </Button>
+        <>
+          <Button type="link" size="small" onClick={() => setRecording(row)}>
+            录入读数
+          </Button>
+          <Button type="link" size="small" onClick={() => setHistoryRoom(row)}>
+            查看历史
+          </Button>
+        </>
       ),
     },
   ];
@@ -393,6 +408,8 @@ export default function MeterReadingPage() {
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
+          <MeterTransitionFields name="waterTransition" label="水表" />
+          <MeterTransitionFields name="powerTransition" label="电表" />
           <Form.Item name="note" label="备注">
             <Input.TextArea rows={2} placeholder="选填" />
           </Form.Item>

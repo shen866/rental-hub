@@ -1,3 +1,4 @@
+import { billingValue } from '../bills/utils/meter-usage';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -233,8 +234,10 @@ export class LedgerService {
     for (const meter of meters) {
       const previous = await this.readingAtOrBefore(meter.id, start);
       const current = await this.readingAtOrBefore(meter.id, end);
-      const usage = (current?.value ?? 0) - (previous?.value ?? 0);
-      const units = Math.max(0, usage) * Number(meter.multiplier ?? 1);
+      const usage =
+        (current ? billingValue(current) : 0) -
+        (previous ? billingValue(previous) : 0);
+      const units = Math.max(0, usage);
 
       let unitPrice = 0;
       if (meter.scope === MeterScope.ROOM && meter.roomId) {

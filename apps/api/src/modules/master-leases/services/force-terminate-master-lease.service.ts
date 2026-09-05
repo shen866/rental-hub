@@ -6,7 +6,7 @@ import {
 import { DataSource } from 'typeorm';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { TerminateLeaseService } from '../../leases/services/terminate-lease.service';
-import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
+import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
 import { MasterLease } from '../entities/master-lease.entity';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
 
@@ -27,7 +27,7 @@ export class ForceTerminateMasterLeaseService {
 
   async execute(
     masterLeaseId: string,
-    dto: TerminateMasterLeaseDto,
+    dto: ForceTerminateMasterLeaseDto,
     operatorId: string,
   ) {
     const masterLease = await this.dataSource

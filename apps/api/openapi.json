@@ -4106,10 +4106,6 @@
             "type": "string",
             "description": "表号"
           },
-          "multiplier": {
-            "type": "number",
-            "description": "倍率"
-          },
           "initialValue": {
             "type": "number",
             "description": "初始读数"
@@ -4151,7 +4147,6 @@
           "scope",
           "type",
           "code",
-          "multiplier",
           "initialValue",
           "createdAt",
           "updatedAt"
@@ -4176,11 +4171,6 @@
           "code": {
             "type": "string",
             "description": "表号（缺省自动生成）"
-          },
-          "multiplier": {
-            "type": "number",
-            "description": "倍率，缺省 1",
-            "minimum": 0
           },
           "initialValue": {
             "type": "number",
@@ -5129,6 +5119,29 @@
         },
         "required": ["amount", "method"]
       },
+      "MeterTransitionDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["REPLACEMENT", "RESET"]
+          },
+          "oldFinalValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "newInitialValue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          }
+        },
+        "required": ["kind", "oldFinalValue", "newInitialValue", "reason"]
+      },
       "MeterReading": {
         "type": "object",
         "properties": {
@@ -5157,6 +5170,19 @@
           "value": {
             "type": "number"
           },
+          "usageOffset": {
+            "type": "number",
+            "description": "换表/回零累计衔接量（原始读数加此值用于计费）"
+          },
+          "transition": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -5183,6 +5209,7 @@
           "meterId",
           "readingDate",
           "value",
+          "usageOffset",
           "meter",
           "createdAt"
         ]
@@ -5299,6 +5326,12 @@
           "powerValue": {
             "type": "number",
             "minimum": 0
+          },
+          "waterTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          },
+          "powerTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
           },
           "note": {
             "type": "string"
@@ -6623,15 +6656,6 @@
               "DEPOSIT_DEDUCT"
             ],
             "type": "string"
-          },
-          "evictionLoss": {
-            "type": "number",
-            "description": "强制清退造成的损失金额（押金纠纷/空置损失等一次性成本）",
-            "minimum": 0
-          },
-          "evictionLossNote": {
-            "type": "string",
-            "description": "清退损失说明"
           }
         }
       },
@@ -7265,6 +7289,12 @@
           "powerValue": {
             "type": "number",
             "minimum": 0
+          },
+          "waterTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
+          },
+          "powerTransition": {
+            "$ref": "#/components/schemas/MeterTransitionDto"
           },
           "note": {
             "type": "string"

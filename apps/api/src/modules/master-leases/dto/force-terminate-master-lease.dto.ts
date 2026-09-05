@@ -1,19 +1,15 @@
-import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
+import { ApiHideProperty } from '@nestjs/swagger';
+import { IsEmpty } from 'class-validator';
 import { TerminateMasterLeaseDto } from './terminate-master-lease.dto';
 
-/**
- * 强制清退请求（masterLease.forceTerminate）：
- * 在退房入参基础上追加清退损失（以该公寓 ExpenseItem(OTHER) 入账）。
- */
+/** 强制清退请求；清退损失由人工另行补记，不在本接口入账。 */
 export class ForceTerminateMasterLeaseDto extends TerminateMasterLeaseDto {
-  /** 强制清退造成的损失金额（押金纠纷/空置损失等一次性成本） */
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  evictionLoss?: number;
+  /** 拒绝旧客户端提交损失，避免清退成功却未记录损失。 */
+  @ApiHideProperty()
+  @IsEmpty({ message: '清退损失请另行人工补记，本接口不支持损失入账' })
+  evictionLoss?: never;
 
-  /** 清退损失说明 */
-  @IsOptional()
-  @IsString()
-  evictionLossNote?: string;
+  @ApiHideProperty()
+  @IsEmpty({ message: '清退损失说明请在人工补记时填写' })
+  evictionLossNote?: never;
 }

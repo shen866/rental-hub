@@ -1,3 +1,5 @@
+import { MeterTransitionFields } from '../../components/MeterTransitionFields';
+import type { MeterTransitionDto } from '@rental-hub/api-client';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -35,6 +37,8 @@ interface RecordFormValues {
   readingDate: Dayjs;
   waterValue: number;
   powerValue: number;
+  waterTransition?: MeterTransitionDto;
+  powerTransition?: MeterTransitionDto;
   note?: string;
 }
 
@@ -126,7 +130,7 @@ export default function MasterMeterReadingPage() {
         } satisfies HistoryRow);
       if (reading.meter?.type === 'WATER') row.waterValue = reading.value;
       if (reading.meter?.type === 'POWER') row.powerValue = reading.value;
-      row.note = row.note ?? reading.note;
+      row.note = [row.note, reading.note].filter(Boolean).join('；');
       rows.set(key, row);
     }
     return [...rows.values()];
@@ -159,6 +163,12 @@ export default function MasterMeterReadingPage() {
         readingDate: values.readingDate.format('YYYY-MM-DD'),
         waterValue: values.waterValue,
         powerValue: values.powerValue,
+        waterTransition: values.waterTransition?.kind
+          ? values.waterTransition
+          : undefined,
+        powerTransition: values.powerTransition?.kind
+          ? values.powerTransition
+          : undefined,
         note: values.note || undefined,
       },
     });
@@ -429,6 +439,8 @@ export default function MasterMeterReadingPage() {
           >
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
+          <MeterTransitionFields name="waterTransition" label="水表" />
+          <MeterTransitionFields name="powerTransition" label="电表" />
           <Form.Item name="note" label="备注">
             <Input.TextArea rows={2} placeholder="选填" />
           </Form.Item>
