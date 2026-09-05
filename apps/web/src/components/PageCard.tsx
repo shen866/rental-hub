@@ -7,9 +7,7 @@ interface PageCardProps {
   /** 头部右侧扩展区 */
   extra?: ReactNode;
   children: ReactNode;
-  className?: string;
   bodyStyle?: CSSProperties;
-  style?: CSSProperties;
 }
 
 /**
@@ -19,17 +17,14 @@ export default function PageCard({
   title,
   extra,
   children,
-  className,
   bodyStyle,
-  style,
 }: PageCardProps) {
   return (
     <Card
       title={title}
       extra={extra}
-      className={className}
       styles={{ body: bodyStyle }}
-      style={{ marginBottom: 16, ...style }}
+      style={{ marginBottom: 16 }}
     >
       {children}
     </Card>

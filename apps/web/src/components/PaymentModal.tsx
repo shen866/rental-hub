@@ -91,7 +91,7 @@ export default function PaymentModal({
     }
   }, [open, initialAmount, initialMethod, methods, form]);
 
-  const isGrid = methods.some((m) => m.emoji);
+  const usesButtonGroup = methods.some((methodOption) => methodOption.emoji);
   const isCollect = direction === 'collect';
   const methodLabel = isCollect ? '收款方式' : '付款方式';
   const amountLabel = isCollect ? '收款金额（元）' : '付款金额（元）';
@@ -122,7 +122,7 @@ export default function PaymentModal({
           label={methodLabel}
           rules={[{ required: true, message: `请选择${methodLabel}` }]}
         >
-          {isGrid ? (
+          {usesButtonGroup ? (
             <Radio.Group
               optionType="button"
               buttonStyle="solid"

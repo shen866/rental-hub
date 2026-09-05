@@ -43,20 +43,11 @@ interface StatusTagProps {
   /** 语义色调（不传时按 gray 渲染） */
   tone?: StatusTone;
   children: ReactNode;
-  className?: string;
 }
 
 /** 状态标签：使用 antd Tag 的预置语义色，文字同时表达状态。 */
-export default function StatusTag({
-  tone = 'gray',
-  children,
-  className,
-}: StatusTagProps) {
-  return (
-    <Tag color={TONE_COLOR[tone]} className={className}>
-      {children}
-    </Tag>
-  );
+export default function StatusTag({ tone = 'gray', children }: StatusTagProps) {
+  return <Tag color={TONE_COLOR[tone]}>{children}</Tag>;
 }
 
 interface EnumStatusTagProps {

@@ -103,7 +103,7 @@ describe('PaymentModal', () => {
     expect(screen.queryByText(/减免/)).not.toBeInTheDocument();
   });
 
-  it('方式无 emoji 时渲染下拉而非四宫格', () => {
+  it('方式无 emoji 时渲染下拉而非按钮组', () => {
     renderModal({
       methods: [
         { value: 'BANK_TRANSFER', label: '银行转账' },
