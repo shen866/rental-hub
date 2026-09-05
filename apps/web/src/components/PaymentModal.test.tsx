@@ -54,18 +54,15 @@ describe('PaymentModal', () => {
     setupModal();
     expect(amountInput()).toHaveDisplayValue('1500.00');
     await waitFor(() =>
-      expect(screen.getByText('微信').closest('.ux-pay-method')).toHaveClass(
-        'active',
-      ),
+      expect(screen.getByRole('radio', { name: /微信/ })).toBeChecked(),
     );
   });
 
-  it('四宫格点击切换收款方式', async () => {
+  it('按钮组点击切换收款方式', async () => {
     const { onSubmit } = setupModal();
-    await userEvent.click(screen.getByText('支付宝'));
-    expect(screen.getByText('支付宝').closest('.ux-pay-method')).toHaveClass(
-      'active',
-    );
+    const alipay = screen.getByRole('radio', { name: /支付宝/ });
+    await userEvent.click(alipay.closest('label') as HTMLElement);
+    expect(screen.getByRole('radio', { name: /支付宝/ })).toBeChecked();
     await confirm();
     await waitFor(() =>
       expect(onSubmit).toHaveBeenCalledWith(
@@ -114,7 +111,7 @@ describe('PaymentModal', () => {
       ],
     });
     // Modal 渲染在 body portal，需查 document 而非 render container
-    expect(document.querySelector('.ux-pay-methods')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(document.querySelector('.ant-select')).toBeInTheDocument();
   });
 

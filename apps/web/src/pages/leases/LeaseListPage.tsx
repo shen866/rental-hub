@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Alert,
   App,
   Button,
+  Card,
   DatePicker,
+  Empty,
   Form,
   Input,
   InputNumber,
@@ -645,9 +648,6 @@ export default function LeaseListPage() {
           dataSource={filtered}
           loading={isLoading}
           scroll={{ x: 'max-content' }}
-          rowClassName={(record) =>
-            pendingMap.get(record.id)?.hasOverdue ? 'row-overdue' : ''
-          }
           locale={{
             emptyText:
               leases.length === 0 && !keyword.trim() ? (
@@ -689,13 +689,12 @@ export default function LeaseListPage() {
         okText="✓ 提交签约"
         cancelText="取消"
       >
-        <div className="ux-alert info" style={{ marginBottom: 16 }}>
-          <span>💡</span>
-          <span>
-            只需填 3 步：选房间 → 定租金押金 →
-            定租期。押金会自动按两个月房租计算，可直接改。
-          </span>
-        </div>
+        <Alert
+          type="info"
+          showIcon
+          message="只需填 3 步：选房间 → 定租金押金 → 定租期。押金会自动按两个月房租计算，可直接改。"
+          style={{ marginBottom: 16 }}
+        />
 
         <Form<CreateLeaseForm>
           form={form}
@@ -734,9 +733,10 @@ export default function LeaseListPage() {
                 marginBottom: 18,
               }}
             >
-              <div className="ux-empty" style={{ padding: 24 }}>
-                <div className="e-ic">🏠</div>暂无空置房间
-              </div>
+              <Empty
+                image={<span aria-hidden>🏠</span>}
+                description="暂无空置房间"
+              />
             </div>
           ) : (
             <div
@@ -802,9 +802,7 @@ export default function LeaseListPage() {
               </div>
               {/* 第二级：所选公寓的房间卡片网格 */}
               {activeApartmentRooms.length === 0 ? (
-                <div className="ux-empty" style={{ padding: 20, fontSize: 13 }}>
-                  该公寓暂无空置房间
-                </div>
+                <Empty description="该公寓暂无空置房间" />
               ) : (
                 <div
                   style={{
@@ -934,19 +932,7 @@ export default function LeaseListPage() {
             </Button>
           )}
           {newTenantOpen && (
-            <div
-              className="ux-card"
-              style={{
-                marginBottom: 16,
-                background: '#fafafa',
-                padding: 14,
-              }}
-            >
-              <div className="ux-card-head" style={{ marginTop: 0 }}>
-                <div className="ux-card-title" style={{ fontSize: 14 }}>
-                  新建租客
-                </div>
-              </div>
+            <Card title="新建租客" size="small" style={{ marginBottom: 16 }}>
               {/* component={false}：不渲染嵌套 <form>，避免原生 submit 冒泡触发外层租约表单 */}
               <Form<NewTenantForm>
                 form={tenantForm}
@@ -995,7 +981,7 @@ export default function LeaseListPage() {
                   </Button>
                 </div>
               </Form>
-            </div>
+            </Card>
           )}
 
           {/* ③ 定租金押金 */}
@@ -1376,9 +1362,9 @@ export default function LeaseListPage() {
                   </div>
                 </div>
                 {paymentGroup.hasOverdue && (
-                  <span className="ux-tag red">
+                  <StatusTag tone="red">
                     逾期 {paymentGroup.maxOverdueDays} 天
-                  </span>
+                  </StatusTag>
                 )}
               </div>
               <div style={{ marginTop: 10, display: 'grid', gap: 6 }}>
@@ -1402,12 +1388,7 @@ export default function LeaseListPage() {
                           : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
                         · {renderBillContent(b)}
                         {pending && (
-                          <span
-                            className="ux-tag"
-                            style={{ marginLeft: 6, fontSize: 12 }}
-                          >
-                            待抄表 · 本次不收
-                          </span>
+                          <StatusTag tone="gray">待抄表 · 本次不收</StatusTag>
                         )}
                       </span>
                       <span

@@ -1,4 +1,4 @@
-import { Button, Select, Table } from 'antd';
+import { Button, Select, Space, Switch, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
@@ -258,19 +258,17 @@ export default function CheckoutListPage() {
               setPage(1);
             }}
           />
-          <div className="ux-select">
-            <Select
-              allowClear
-              placeholder="请选择公寓"
-              style={{ width: 160 }}
-              options={apartmentOptions}
-              value={apartmentId}
-              onChange={(v) => {
-                setApartmentId(v);
-                setPage(1);
-              }}
-            />
-          </div>
+          <Select
+            allowClear
+            placeholder="请选择公寓"
+            style={{ width: 160 }}
+            options={apartmentOptions}
+            value={apartmentId}
+            onChange={(v) => {
+              setApartmentId(v);
+              setPage(1);
+            }}
+          />
           <SearchInput
             placeholder="请输入房间号、租客或房东"
             value={keyword}
@@ -279,20 +277,17 @@ export default function CheckoutListPage() {
               setPage(1);
             }}
           />
-          {/* 原型风格自定义 switch：仅看提前退租 */}
-          <label className="ux-switch" htmlFor="co-early-only">
-            <input
+          <Space style={{ marginLeft: 'auto' }}>
+            <Switch
               id="co-early-only"
-              type="checkbox"
               checked={earlyOnly}
-              onChange={(e) => {
-                setEarlyOnly(e.target.checked);
+              onChange={(checked) => {
+                setEarlyOnly(checked);
                 setPage(1);
               }}
             />
-            <span className="track"></span>
-            <span>仅看提前退租</span>
-          </label>
+            <label htmlFor="co-early-only">仅看提前退租</label>
+          </Space>
         </div>
 
         <Table<CheckoutRow>
@@ -301,9 +296,6 @@ export default function CheckoutListPage() {
           dataSource={filtered}
           loading={isLoading}
           scroll={{ x: 'max-content' }}
-          rowClassName={(record) =>
-            record.status === 'PENDING' ? 'row-overdue' : ''
-          }
           locale={{
             emptyText: hasFilter ? (
               <EmptyState text="没有符合条件的退房" />

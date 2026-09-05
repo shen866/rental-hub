@@ -1,5 +1,15 @@
 import { useEffect } from 'react';
-import { DatePicker, Form, Input, InputNumber, Modal, Select } from 'antd';
+import {
+  Col,
+  DatePicker,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Radio,
+  Row,
+  Select,
+} from 'antd';
 import type { Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 
@@ -14,11 +24,11 @@ export interface PaymentFormValues {
 export interface PaymentMethodOption {
   value: string;
   label: string;
-  /** 提供 emoji 时渲染原型四宫格，否则渲染下拉 */
+  /** 提供 emoji 时渲染按钮组选项，否则渲染下拉 */
   emoji?: string;
 }
 
-/** 默认收款方式四宫格（覆盖 99% 场景，比下拉少一次点击）；传入 methods 可覆盖 */
+/** 默认收款方式按钮组；传入 methods 可覆盖。 */
 const DEFAULT_METHODS: PaymentMethodOption[] = [
   { value: 'WECHAT', label: '微信', emoji: '💚' },
   { value: 'ALIPAY', label: '支付宝', emoji: '💙' },
@@ -34,7 +44,7 @@ interface PaymentModalProps {
   okText?: string;
   /** 顶部摘要块（可选） */
   summary?: ReactNode;
-  /** 收/付款方式选项，缺省为 DEFAULT_METHODS 四宫格 */
+  /** 收/付款方式选项，缺省为 DEFAULT_METHODS 按钮组 */
   methods?: PaymentMethodOption[];
   /** 打开时默认带出的金额 */
   initialAmount?: number;
@@ -51,7 +61,7 @@ interface PaymentModalProps {
   onSubmit: (values: PaymentFormValues) => void;
 }
 
-/** 收 / 付款弹窗：金额 + 方式（四宫格或下拉）+ 日期 + 备注，方向参数化 */
+/** 收 / 付款弹窗：金额 + 方式（按钮组或下拉）+ 日期 + 备注，方向参数化。 */
 export default function PaymentModal({
   open,
   direction,
@@ -69,8 +79,6 @@ export default function PaymentModal({
   onSubmit,
 }: PaymentModalProps) {
   const [form] = Form.useForm<PaymentFormValues>();
-  const method = Form.useWatch('method', form);
-
   useEffect(() => {
     if (open) {
       form.setFieldsValue({
@@ -109,108 +117,74 @@ export default function PaymentModal({
     >
       {summary}
       <Form form={form} layout="vertical" preserve={false}>
-        <div className="ux-form-item">
-          <label className="ux-form-label">
-            {methodLabel} <span className="req">*</span>
-          </label>
+        <Form.Item
+          name="method"
+          label={methodLabel}
+          rules={[{ required: true, message: `请选择${methodLabel}` }]}
+        >
           {isGrid ? (
-            <>
-              <div className="ux-pay-methods">
-                {methods.map((m) => (
-                  <div
-                    key={m.value}
-                    className={`ux-pay-method ${method === m.value ? 'active' : ''}`}
-                    onClick={() => form.setFieldsValue({ method: m.value })}
-                  >
-                    <span className="p-ic">{m.emoji}</span>
-                    {m.label}
-                  </div>
-                ))}
-              </div>
-              <Form.Item
-                name="method"
-                noStyle
-                rules={[{ required: true, message: `请选择${methodLabel}` }]}
-              >
-                <Input type="hidden" />
-              </Form.Item>
-            </>
+            <Radio.Group
+              optionType="button"
+              buttonStyle="solid"
+              options={methods.map((methodOption) => ({
+                value: methodOption.value,
+                label: `${methodOption.emoji ?? ''} ${methodOption.label}`,
+              }))}
+            />
           ) : (
+            <Select
+              placeholder={`请选择${methodLabel}`}
+              options={methods.map((m) => ({
+                value: m.value,
+                label: m.label,
+              }))}
+            />
+          )}
+        </Form.Item>
+
+        <Row gutter={16}>
+          <Col span={12}>
             <Form.Item
-              name="method"
-              noStyle
-              rules={[{ required: true, message: `请选择${methodLabel}` }]}
+              name="amount"
+              label={amountLabel}
+              rules={[{ required: true, message: `请输入${amountLabel}` }]}
             >
-              <Select
+              <InputNumber
+                min={amountMin}
+                precision={2}
+                suffix="元"
                 style={{ width: '100%' }}
-                placeholder={`请选择${methodLabel}`}
-                options={methods.map((m) => ({
-                  value: m.value,
-                  label: m.label,
-                }))}
+                className="mono"
               />
             </Form.Item>
-          )}
-        </div>
-
-        <div className="ux-form-grid">
-          <div className="ux-form-item">
-            <label className="ux-form-label">
-              {amountLabel} <span className="req">*</span>
-            </label>
-            <div className="ux-field-with-suffix">
-              <Form.Item
-                name="amount"
-                noStyle
-                rules={[{ required: true, message: `请输入${amountLabel}` }]}
-              >
-                <InputNumber
-                  min={amountMin}
-                  precision={2}
-                  style={{ width: '100%' }}
-                  className="mono"
-                />
-              </Form.Item>
-              <span className="suffix">元</span>
-            </div>
-          </div>
-          <div className="ux-form-item">
-            <label className="ux-form-label">{dateLabel}</label>
-            <Form.Item name="paidAt" noStyle>
+          </Col>
+          <Col span={12}>
+            <Form.Item name="paidAt" label={dateLabel}>
               <DatePicker style={{ width: '100%' }} placeholder="默认今天" />
             </Form.Item>
-          </div>
-        </div>
+          </Col>
+        </Row>
 
         {isCollect && (
-          <div className="ux-form-item">
-            <label className="ux-form-label">
-              减免 <span className="hint">选填，最多 {maxDiscount} 元</span>
-            </label>
-            <div className="ux-field-with-suffix">
-              <Form.Item name="discountAmount" noStyle>
-                <InputNumber
-                  min={0}
-                  max={maxDiscount}
-                  precision={2}
-                  placeholder="0"
-                  style={{ width: '100%' }}
-                  className="mono"
-                />
-              </Form.Item>
-              <span className="suffix">元</span>
-            </div>
-          </div>
+          <Form.Item
+            name="discountAmount"
+            label={`减免（选填，最多 ${maxDiscount} 元）`}
+          >
+            <InputNumber
+              min={0}
+              max={maxDiscount}
+              precision={2}
+              placeholder="0"
+              suffix="元"
+              style={{ width: '100%' }}
+              className="mono"
+            />
+          </Form.Item>
         )}
 
-        <div className="ux-form-item">
-          <label className="ux-form-label">
-            备注 <span className="hint">选填</span>
-          </label>
-          <Form.Item name="note" noStyle>
-            <Input placeholder={notePlaceholder} />
-          </Form.Item>
-        </div>
+        <Form.Item name="note" label="备注（选填）">
+          <Input placeholder={notePlaceholder} />
+        </Form.Item>
       </Form>
       {hint && <div className="ux-note">{hint}</div>}
     </Modal>

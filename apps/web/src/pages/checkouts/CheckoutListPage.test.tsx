@@ -107,6 +107,12 @@ function tableRows(): HTMLElement[] {
   );
 }
 
+/** 点击 antd Segmented 选项（radio input 被 pointer-events:none 隐藏，需点击其 label） */
+async function clickSegment(name: string | RegExp) {
+  const radio = screen.getByRole('radio', { name });
+  await userEvent.click(radio.closest('label') as HTMLElement);
+}
+
 describe('CheckoutListPage 列表渲染', () => {
   it('展示租客侧退房：房间租客、退租日期、流程进度与操作', () => {
     setupPage([
@@ -131,9 +137,8 @@ describe('CheckoutListPage 列表渲染', () => {
     const rows = tableRows();
     expect(rows).toHaveLength(3);
 
-    // 待验收置顶（row-overdue 红条）
+    // 待验收置顶
     expect(rows[0].textContent).toContain('101');
-    expect(rows[0]).toHaveClass('row-overdue');
     expect(within(rows[0]).getByText('① 待验收')).toBeInTheDocument();
     expect(within(rows[0]).getByRole('button', { name: '去验收 →' }));
 
@@ -191,7 +196,7 @@ describe('CheckoutListPage 筛选与分段', () => {
       pageSize: 20,
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /待验收/ }));
+    await clickSegment(/待验收/);
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
       status: 'PENDING',
       page: 1,
@@ -269,7 +274,7 @@ describe('CheckoutListPage 跳转与空态', () => {
 
   it('有筛选时空态展示没有符合条件的退房', async () => {
     setupPage([], 0);
-    await userEvent.click(screen.getByRole('button', { name: /待验收/ }));
+    await clickSegment(/待验收/);
     expect(screen.getByText('没有符合条件的退房')).toBeInTheDocument();
   });
 });

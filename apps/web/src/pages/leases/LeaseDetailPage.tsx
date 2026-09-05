@@ -3,8 +3,10 @@ import {
   Alert,
   App,
   Button,
+  Card,
   DatePicker,
   Descriptions,
+  Empty,
   Form,
   Input,
   InputNumber,
@@ -123,13 +125,18 @@ export default function LeaseDetailPage() {
     },
   });
 
-  if (isLoading || !lease) {
+  if (isLoading) {
     return (
-      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
-        <Spin spinning={isLoading}>
-          <div style={{ minHeight: 120 }}>{!isLoading && '租约不存在'}</div>
-        </Spin>
-      </div>
+      <Card style={{ textAlign: 'center' }}>
+        <Spin />
+      </Card>
+    );
+  }
+  if (!lease) {
+    return (
+      <Card>
+        <Empty description="租约不存在" />
+      </Card>
     );
   }
 

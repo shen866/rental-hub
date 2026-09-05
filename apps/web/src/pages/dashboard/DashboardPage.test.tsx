@@ -259,7 +259,7 @@ describe('DashboardPage 逾期提醒与待办', () => {
 
     const alert = screen
       .getByText('3 笔账单逾期，合计 4,500.00')
-      .closest('.ux-alert') as HTMLElement;
+      .closest('.ant-alert') as HTMLElement;
     // 租客与逾期天数在提醒条内拼成整句，用正则匹配
     expect(within(alert).getByText(/张三（幸福公寓 101/)).toBeInTheDocument();
     expect(within(alert).getByText(/已逾期 5 天/)).toBeInTheDocument();
