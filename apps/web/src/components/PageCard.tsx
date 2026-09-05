@@ -1,3 +1,4 @@
+import { Card } from 'antd';
 import type { CSSProperties, ReactNode } from 'react';
 
 interface PageCardProps {
@@ -12,8 +13,7 @@ interface PageCardProps {
 }
 
 /**
- * 内容卡片：白色容器 + 边框 + 阴影。
- * 所有列表 / 详情 / 表单区块统一装在 PageCard 中，不在灰底上裸排。
+ * 内容卡片：统一提供页面区块间距，其余外观使用 antd Card 默认样式。
  */
 export default function PageCard({
   title,
@@ -24,16 +24,14 @@ export default function PageCard({
   style,
 }: PageCardProps) {
   return (
-    <div className={`ux-card${className ? ` ${className}` : ''}`} style={style}>
-      {title !== undefined && (
-        <div className="ux-card-head">
-          <div className="ux-card-title">{title}</div>
-          {extra && <div className="sh-extra">{extra}</div>}
-        </div>
-      )}
-      <div className="ux-card-body" style={bodyStyle}>
-        {children}
-      </div>
-    </div>
+    <Card
+      title={title}
+      extra={extra}
+      className={className}
+      styles={{ body: bodyStyle }}
+      style={{ marginBottom: 16, ...style }}
+    >
+      {children}
+    </Card>
   );
 }

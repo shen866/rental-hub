@@ -1,4 +1,4 @@
-/* ============ 设计令牌（与原型 1:1） ============ */
+/* ============ 应用布局与业务语义色 ============ */
 :root {
   --primary: #4f46e5;
   --primary-weak: #eef2ff;
@@ -25,8 +25,8 @@
   --sidebar: #0f172a;
   --sidebar-2: #1e293b;
   --radius: 10px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .06), 0 1px 3px rgba(16, 24, 40, .08);
-  --shadow-lg: 0 8px 24px rgba(16, 24, 40, .14);
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  --shadow-lg: 0 8px 24px rgba(16, 24, 40, 0.14);
 }
 
 * {
@@ -39,8 +39,9 @@ body {
   padding: 0;
   background: var(--bg);
   color: var(--text-1);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -149,7 +150,9 @@ body {
   font-size: 13.5px;
   cursor: pointer;
   margin-bottom: 2px;
-  transition: background 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    color 0.15s;
   line-height: 1.2;
   text-decoration: none;
 }
@@ -293,87 +296,6 @@ body {
   flex-shrink: 0;
 }
 
-/* 卡片 */
-.ux-card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  margin-bottom: 16px;
-  overflow: hidden;
-}
-.ux-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border);
-  gap: 12px;
-  flex-wrap: wrap;
-}
-.ux-card-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text-1);
-}
-.ux-card-body {
-  padding: 18px;
-}
-
-/* 标签 */
-.ux-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 12px;
-  line-height: 1;
-  padding: 3px 8px;
-  border-radius: 6px;
-  font-weight: 600;
-  white-space: nowrap;
-  border: 1px solid transparent;
-}
-.ux-tag.green {
-  background: var(--success-bg);
-  color: var(--success);
-  border-color: var(--success-border);
-}
-.ux-tag.blue {
-  background: var(--info-bg);
-  color: var(--info);
-  border-color: var(--info-border);
-}
-.ux-tag.red {
-  background: var(--danger-bg);
-  color: var(--danger);
-  border-color: var(--danger-border);
-}
-.ux-tag.amber {
-  background: var(--warn-bg);
-  color: var(--warn);
-  border-color: var(--warn-border);
-}
-.ux-tag.gray {
-  background: #f3f4f6;
-  color: var(--text-2);
-  border-color: var(--border);
-}
-.ux-tag.indigo {
-  background: var(--primary-weak);
-  color: var(--primary);
-  border-color: var(--primary-border);
-}
-
-/* 状态标签圆点：状态 = 颜色 + 圆点 + 文字（三重编码） */
-.ux-tag .ux-tag-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
-  flex-shrink: 0;
-  opacity: 0.9;
-}
-
 /* 金额文本：等宽数字 + 可选语义着色（仅差额/警示着色，中性金额不着色） */
 .ux-money {
   font-variant-numeric: tabular-nums;
@@ -386,63 +308,6 @@ body {
 }
 .ux-money--red {
   color: var(--danger);
-}
-
-/* 提醒条 */
-.ux-alert {
-  display: flex;
-  gap: 10px;
-  border-radius: 8px;
-  padding: 12px 14px;
-  font-size: 13px;
-  margin-bottom: 14px;
-  line-height: 1.55;
-  align-items: flex-start;
-}
-.ux-alert .aic {
-  flex-shrink: 0;
-  font-size: 16px;
-  line-height: 1.4;
-}
-.ux-alert.red {
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  color: #991b1b;
-}
-.ux-alert.amber {
-  background: var(--warn-bg);
-  border: 1px solid var(--warn-border);
-  color: #92400e;
-}
-.ux-alert.blue {
-  background: var(--info-bg);
-  border: 1px solid var(--info-border);
-  color: #0c4a6e;
-}
-.ux-alert.green {
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  color: #14532d;
-}
-.ux-alert b {
-  font-weight: 700;
-}
-.ux-alert .act {
-  margin-left: auto;
-  flex-shrink: 0;
-  color: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  align-self: center;
-}
-
-/* 逾期行强调：极浅红底 */
-.ant-table-tbody > tr.row-overdue > td {
-  background: #fffafa !important;
-}
-.ant-table-tbody > tr.row-overdue:hover > td {
-  background: #fef5f5 !important;
 }
 
 /* 提示小字 */
@@ -459,162 +324,6 @@ body {
   gap: 10px;
   padding: 12px 18px;
   flex-wrap: wrap;
-}
-
-/* 原型风格的自定义 select（外观：边框 + 右侧 ▾ 箭头） */
-.ux-select {
-  position: relative;
-  display: inline-block;
-}
-.ux-select select,
-.ux-select .ant-select-selector {
-  appearance: none;
-  border: 1px solid var(--border-2);
-  border-radius: 8px;
-  padding: 7px 28px 7px 12px !important;
-  font-size: 13px !important;
-  color: var(--text-1);
-  background: var(--card);
-  cursor: pointer;
-  outline: none;
-  min-height: 34px;
-  height: 34px;
-  font-family: inherit;
-  box-shadow: none !important;
-  transition: border 0.15s, box-shadow 0.15s;
-}
-.ux-select::after {
-  content: '▾';
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  transform: translateY(-55%);
-  color: var(--text-3);
-  font-size: 11px;
-  pointer-events: none;
-  z-index: 2;
-}
-.ux-select .ant-select-selector:focus,
-.ux-select select:focus {
-  border-color: var(--primary) !important;
-  box-shadow: 0 0 0 3px var(--primary-weak) !important;
-}
-
-/* 自定义 switch（原型风格：轨道 + 滑块） */
-.ux-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--text-2);
-  cursor: pointer;
-  user-select: none;
-}
-.ux-switch input {
-  display: none;
-}
-.ux-switch .track {
-  width: 34px;
-  height: 20px;
-  border-radius: 10px;
-  background: #d1d5db;
-  position: relative;
-  transition: background 0.2s;
-  flex-shrink: 0;
-}
-.ux-switch .track::after {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: #fff;
-  top: 2px;
-  left: 2px;
-  transition: left 0.2s;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
-}
-.ux-switch input:checked + .track {
-  background: var(--primary);
-}
-.ux-switch input:checked + .track::after {
-  left: 16px;
-}
-.ux-switch {
-  margin-left: auto;
-}
-
-/* card-head 右侧 extra 样式（原型：sh-extra 小字灰） */
-.ux-card-head .sh-extra {
-  margin-left: auto;
-  font-weight: 400;
-  font-size: 12.5px;
-  color: var(--text-3);
-}
-
-/* 分段筛选器（原型：背景 #f1f5f9 · 圆角 8px · padding 3px · active 白背景+阴影） */
-.ux-seg {
-  display: inline-flex;
-  background: #f1f5f9;
-  border-radius: 8px;
-  padding: 3px;
-  gap: 2px;
-}
-.ux-seg button {
-  border: none;
-  background: transparent;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 13px;
-  color: var(--text-2);
-  font-weight: 500;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.15s;
-}
-.ux-seg button:hover {
-  color: var(--text-1);
-}
-.ux-seg button.active {
-  background: var(--card);
-  color: var(--text-1);
-  box-shadow: var(--shadow);
-  font-weight: 600;
-}
-.ux-seg button .cnt {
-  color: var(--text-3);
-  font-size: 12px;
-  margin-left: 2px;
-  font-weight: 400;
-}
-
-/* 搜索输入（SearchInput 组件统一样式，宽度由组件 prop 控制） */
-.ux-search-input {
-  display: inline-block;
-}
-.ux-search-input .ant-input-affix-wrapper,
-.ux-search-input .ant-input {
-  width: 100%;
-  height: 34px;
-  border-radius: 8px;
-  font-size: 13px;
-  border-color: var(--border-2);
-}
-.ux-search-input .ant-input-affix-wrapper {
-  display: inline-flex;
-  align-items: center;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.ux-search-input .ant-input {
-  line-height: 34px;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-.ux-search-input .ant-input-affix-wrapper:focus,
-.ux-search-input .ant-input:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-weak);
 }
 
 /* 表单 */
@@ -642,29 +351,6 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0 16px;
-}
-.ux-form-grid .full {
-  grid-column: 1 / -1;
-}
-
-.ux-textarea,
-.ux-select2 {
-  width: 100%;
-  border: 1px solid var(--border-2);
-  border-radius: 8px;
-  padding: 8px 12px;
-  font-size: 14px;
-  outline: none;
-  transition: border 0.15s, box-shadow 0.15s;
-  font-family: inherit;
-  background: var(--card);
-  color: var(--text-1);
-}
-
-.ux-textarea:focus,
-.ux-select2:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-weak);
 }
 
 /* 金额/数量带单位后缀 */
@@ -791,192 +477,10 @@ body {
   flex-shrink: 0;
 }
 
-/* ============ 收款方式四宫格（原型：210px 区 · 4 列 · 等分布局） ============ */
-.ux-pay-methods {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 4px;
-}
-.ux-pay-method {
-  border: 1px solid var(--border-2);
-  border-radius: 8px;
-  padding: 9px 8px;
-  text-align: center;
-  font-size: 13px;
-  cursor: pointer;
-  transition: all 0.15s;
-  background: var(--card);
-}
-.ux-pay-method .p-ic {
-  font-size: 18px;
-  display: block;
-  margin-bottom: 2px;
-}
-.ux-pay-method:hover {
-  border-color: var(--primary);
-}
-.ux-pay-method.active {
-  border-color: var(--primary);
-  background: var(--primary-weak);
-  font-weight: 700;
-  color: var(--primary);
-}
-
-/* 深色侧栏菜单分割线（兼容原实现） */
-.ant-menu-dark .ant-menu-item-divider {
-  border-color: rgba(255, 255, 255, 0.15);
-}
-
 /* 金额右对齐 + 等宽数字兼容 */
 .num-mono {
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-/* ============ Modal / Drawer 弹窗动画（原型：fadein + pop） ============ */
-.ant-modal-wrap {
-  backdrop-filter: blur(2px);
-}
-.ant-modal {
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow: var(--shadow-lg);
-}
-.ant-modal .ant-modal-header {
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 0;
-}
-.ant-modal .ant-modal-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-1);
-}
-.ant-modal .ant-modal-close {
-  width: 28px;
-  height: 28px;
-  top: 14px;
-  right: 16px;
-  border-radius: 6px;
-  transition: background 0.15s;
-}
-.ant-modal .ant-modal-close:hover {
-  background: #f1f5f9;
-  color: var(--text-1);
-}
-.ant-modal .ant-modal-body {
-  padding: 18px 20px;
-  max-height: 65vh;
-  overflow-y: auto;
-  font-size: 14px;
-}
-.ant-modal .ant-modal-footer {
-  padding: 14px 20px;
-  border-top: 1px solid var(--border);
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-/* Toast / Notification 阴影与圆角 */
-.ant-message-notice-content,
-.ant-notification-notice {
-  border-radius: 10px;
-  box-shadow: var(--shadow-lg);
-}
-
-/* ============ 原型：ux-empty 空状态 ============ */
-.ux-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 48px 24px;
-  color: var(--text-3);
-  gap: 10px;
-  font-size: 14px;
-}
-.ux-empty .e-ic {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: #f1f5f9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  margin-bottom: 4px;
-}
-
-/* ============ 原型：ux-steps / ux-step（四步向导） ============ */
-.ux-steps {
-  display: flex;
-  padding: 8px 4px 4px;
-  gap: 0;
-  position: relative;
-}
-.ux-step {
-  flex: 1;
-  position: relative;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  z-index: 1;
-}
-.ux-step .no {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #e5e7eb;
-  color: var(--text-2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1;
-}
-.ux-step.done .no {
-  background: var(--success);
-  color: #fff;
-}
-.ux-step.process .no {
-  background: var(--primary);
-  color: #fff;
-  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
-}
-.ux-step.error .no {
-  background: var(--danger);
-  color: #fff;
-}
-.ux-step .tt {
-  margin-top: 8px;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-1);
-}
-.ux-step .desc {
-  margin-top: 2px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.ux-step:not(:last-child)::after {
-  content: '';
-  position: absolute;
-  left: calc(50% + 20px);
-  right: calc(-50% + 20px);
-  top: 15px;
-  height: 2px;
-  background: #e5e7eb;
-  z-index: -1;
-}
-.ux-step.done:not(:last-child)::after {
-  background: var(--success);
-}
-.ux-step.process:not(:last-child)::after {
-  background: linear-gradient(90deg, var(--primary), #e5e7eb);
 }
 
 /* ============ 结算单快照 / settle-snapshot ============ */
@@ -1005,20 +509,42 @@ body {
   border-bottom: 1px dashed var(--border);
   font-size: 13.5px;
 }
-.settle-snapshot .row:last-child { border-bottom: none; padding-bottom: 0; }
-.settle-snapshot .row .lbl { color: var(--text-2); }
-.settle-snapshot .row .val { font-variant-numeric: tabular-nums; font-weight: 500; }
-.settle-snapshot .row.neg .val { color: var(--text-1); }
-.settle-snapshot .row.danger .val { color: var(--danger); font-weight: 700; }
-.settle-snapshot .row.success .val { color: var(--success); font-weight: 700; }
+.settle-snapshot .row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+.settle-snapshot .row .lbl {
+  color: var(--text-2);
+}
+.settle-snapshot .row .val {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.settle-snapshot .row.neg .val {
+  color: var(--text-1);
+}
+.settle-snapshot .row.danger .val {
+  color: var(--danger);
+  font-weight: 700;
+}
+.settle-snapshot .row.success .val {
+  color: var(--success);
+  font-weight: 700;
+}
 .settle-snapshot .row.total {
   border-top: 2px solid var(--text-1);
   border-bottom: none;
   padding-top: 12px;
   margin-top: 4px;
 }
-.settle-snapshot .row.total .lbl { font-weight: 700; color: var(--text-1); }
-.settle-snapshot .row.total .val { font-size: 18px; font-weight: 800; }
+.settle-snapshot .row.total .lbl {
+  font-weight: 700;
+  color: var(--text-1);
+}
+.settle-snapshot .row.total .val {
+  font-size: 18px;
+  font-weight: 800;
+}
 .settle-snapshot .s-foot {
   margin-top: 10px;
   padding: 8px 10px;
@@ -1028,12 +554,7 @@ body {
   font-size: 12.5px;
 }
 
-/* 表头文本统一左对齐：列的 align 只作用于数据单元格（antd 以内联样式输出对齐，需 !important 覆盖表头） */
-.ant-table-thead > tr > th {
-  text-align: left !important;
-}
-
-/* 表格外观（表头底色/文字色/单元格 padding）由 App.tsx 的 ConfigProvider Table token 全局统一，页面不再单独覆盖 */
+/* 表格外观（表头底色/文字色）由 App.tsx 的 ConfigProvider Table token 全局统一，页面不再单独覆盖 */
 
 /* 数字等宽 / 金额加粗（Dashboard 经营表等） */
 .num {
@@ -1044,13 +565,6 @@ body {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
 }
-.amount.red {
-  color: var(--danger);
-}
-.amount.green {
-  color: var(--success);
-}
-
 
 /* ============ 响应式：原型 1080px 断点 ============ */
 @media (max-width: 1080px) {
@@ -1059,9 +573,6 @@ body {
   }
   .ux-form-grid {
     grid-template-columns: 1fr;
-  }
-  .ux-pay-methods {
-    grid-template-columns: repeat(2, 1fr);
   }
   .ux-sidebar {
     width: 64px;

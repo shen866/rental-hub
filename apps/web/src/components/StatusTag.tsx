@@ -1,15 +1,16 @@
+import { Tag } from 'antd';
 import type { ReactNode } from 'react';
 
 /** 语义色调：与设计方案 07 节状态色一一对应 */
 export type StatusTone = 'green' | 'red' | 'amber' | 'blue' | 'indigo' | 'gray';
 
-const TONE_CLASS: Record<StatusTone, string> = {
+const TONE_COLOR: Record<StatusTone, string | undefined> = {
   green: 'green',
   red: 'red',
-  amber: 'amber',
+  amber: 'gold',
   blue: 'blue',
-  indigo: 'indigo',
-  gray: 'gray',
+  indigo: 'purple',
+  gray: undefined,
 };
 
 /**
@@ -42,25 +43,19 @@ interface StatusTagProps {
   /** 语义色调（不传时按 gray 渲染） */
   tone?: StatusTone;
   children: ReactNode;
-  /** 是否显示前置圆点（状态 = 颜色 + 圆点 + 文字 三重编码，默认显示） */
-  dot?: boolean;
   className?: string;
 }
 
-/** 状态标签：彩色圆点 + 彩色文字，禁止仅靠颜色传达状态 */
+/** 状态标签：使用 antd Tag 的预置语义色，文字同时表达状态。 */
 export default function StatusTag({
   tone = 'gray',
   children,
-  dot = true,
   className,
 }: StatusTagProps) {
   return (
-    <span
-      className={`ux-tag ${TONE_CLASS[tone]}${className ? ` ${className}` : ''}`}
-    >
-      {dot && <span className="ux-tag-dot" />}
+    <Tag color={TONE_COLOR[tone]} className={className}>
       {children}
-    </span>
+    </Tag>
   );
 }
 
@@ -68,15 +63,14 @@ interface EnumStatusTagProps {
   /** 枚举元信息映射（constants/enums 中的 BILL_STATUS / LEASE_STATUS 等） */
   map: Record<string, { label: string; color?: string }>;
   value: string | null | undefined;
-  dot?: boolean;
 }
 
 /** 基于枚举映射的状态标签：label 取自枚举、色调由枚举 color 推导 */
-export function EnumStatusTag({ map, value, dot }: EnumStatusTagProps) {
-  if (!value) return <span className="ux-tag gray">-</span>;
+export function EnumStatusTag({ map, value }: EnumStatusTagProps) {
+  if (!value) return <Tag>-</Tag>;
   const meta = map[value];
   return (
-    <StatusTag tone={toneFromAntdColor(meta?.color)} dot={dot}>
+    <StatusTag tone={toneFromAntdColor(meta?.color)}>
       {meta?.label ?? value}
     </StatusTag>
   );

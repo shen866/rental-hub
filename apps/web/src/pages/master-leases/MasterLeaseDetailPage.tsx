@@ -3,6 +3,7 @@ import {
   Alert,
   App,
   Button,
+  Card,
   DatePicker,
   Descriptions,
   Empty,
@@ -289,9 +290,9 @@ export default function MasterLeaseDetailPage() {
   }
   if (!lease) {
     return (
-      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
+      <Card>
         <Empty description="拿房合同不存在或已被删除" />
-      </div>
+      </Card>
     );
   }
 

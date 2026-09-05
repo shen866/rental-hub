@@ -6,7 +6,15 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { Button, DatePicker, Descriptions, Drawer, Spin, Table } from 'antd';
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Descriptions,
+  Drawer,
+  Spin,
+  Table,
+} from 'antd';
 import type { TableProps } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
@@ -376,37 +384,36 @@ export default function DashboardPage() {
         }
       />
 
-      {/* 逾期提醒条：原型红色 ux-alert */}
       {overdueSummary && overdueSummary.totalCount > 0 && (
-        <div
-          className="ux-alert red"
-          style={{ cursor: 'pointer' }}
+        <Alert
+          type="error"
+          showIcon
+          style={{ cursor: 'pointer', marginBottom: 14 }}
           onClick={() => void navigate('/bills?overdue=1')}
-        >
-          <span className="aic">
-            <AlertOutlined />
-          </span>
-          <div>
-            <b>
-              {overdueSummary.totalCount} 笔账单逾期，合计{' '}
-              {formatAmount(overdueSummary.totalAmount)}
-            </b>
-            ，建议尽快催收。
-            {earliestOverdue && (
-              <>
-                {' 最早逾期：'}
-                {earliestOverdue.lease?.tenant?.name ?? '未知租客'}（
-                {earliestOverdue.lease?.room?.apartment?.name ?? ''}
-                {earliestOverdue.lease?.room?.roomNo
-                  ? ` ${earliestOverdue.lease.room.roomNo}`
-                  : ''}
-                ，已逾期 {dayjs().diff(dayjs(earliestOverdue.dueDate), 'day')}{' '}
-                天）
-              </>
-            )}
-          </div>
-          <span className="act">去催收 →</span>
-        </div>
+          icon={<AlertOutlined />}
+          message={
+            <>
+              <strong>
+                {overdueSummary.totalCount} 笔账单逾期，合计{' '}
+                {formatAmount(overdueSummary.totalAmount)}
+              </strong>
+              ，建议尽快催收。
+              {earliestOverdue && (
+                <>
+                  {' 最早逾期：'}
+                  {earliestOverdue.lease?.tenant?.name ?? '未知租客'}（
+                  {earliestOverdue.lease?.room?.apartment?.name ?? ''}
+                  {earliestOverdue.lease?.room?.roomNo
+                    ? ` ${earliestOverdue.lease.room.roomNo}`
+                    : ''}
+                  ，已逾期 {dayjs().diff(dayjs(earliestOverdue.dueDate), 'day')}{' '}
+                  天）
+                </>
+              )}
+            </>
+          }
+          action={<Button type="link">去催收 →</Button>}
+        />
       )}
 
       {/* 今日待办：PageCard + TodoItem */}

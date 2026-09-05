@@ -10,6 +10,8 @@ import {
   InputNumber,
   Modal,
   Select,
+  Space,
+  Switch,
   Table,
   Tooltip,
 } from 'antd';
@@ -513,9 +515,9 @@ export default function BillListPage() {
             <div>
               {group.unsettled.length} 笔未结
               {group.pendingCount > 0 && (
-                <span className="ux-tag" style={{ marginLeft: 8 }}>
+                <StatusTag tone="gray">
                   含 {group.pendingCount} 笔待抄表
-                </span>
+                </StatusTag>
               )}
             </div>
             <div className="ux-note" style={{ marginTop: 2, fontSize: 12 }}>
@@ -756,19 +758,17 @@ export default function BillListPage() {
               setPage(1);
             }}
           />
-          <div className="ux-select">
-            <Select
-              allowClear
-              placeholder="请选择公寓"
-              style={{ width: 160 }}
-              options={apartmentOptions}
-              value={apartmentId}
-              onChange={(v) => {
-                setApartmentId(v);
-                setPage(1);
-              }}
-            />
-          </div>
+          <Select
+            allowClear
+            placeholder="请选择公寓"
+            style={{ width: 160 }}
+            options={apartmentOptions}
+            value={apartmentId}
+            onChange={(v) => {
+              setApartmentId(v);
+              setPage(1);
+            }}
+          />
           <SearchInput
             placeholder="请输入房间号或租客姓名"
             value={keyword}
@@ -777,23 +777,19 @@ export default function BillListPage() {
               setPage(1);
             }}
           />
-          {/* 原型风格自定义 switch：仅看逾期 */}
-          <label className="ux-switch" htmlFor="bill-overdue-only">
-            <input
+          <Space style={{ marginLeft: 'auto' }}>
+            <Switch
               id="bill-overdue-only"
-              type="checkbox"
               checked={overdueOnly}
-              onChange={(e) => {
-                const next = e.target.checked;
+              onChange={(next) => {
                 setOverdueOnly(next);
                 if (next) setSegment('overdue');
                 else if (segment === 'overdue') setSegment('all');
                 setPage(1);
               }}
             />
-            <span className="track"></span>
-            <span>仅看逾期</span>
-          </label>
+            <label htmlFor="bill-overdue-only">仅看逾期</label>
+          </Space>
         </div>
 
         {/* 按账单 / 按房间两种视图 */}
@@ -804,7 +800,6 @@ export default function BillListPage() {
             dataSource={roomGroups}
             loading={isLoading}
             scroll={{ x: 'max-content' }}
-            rowClassName={(group) => (group.overdue ? 'row-overdue' : '')}
             locale={{
               emptyText: (
                 <EmptyState text="没有待收的房间（按房间视图仅展示未结清账单）" />
@@ -825,9 +820,6 @@ export default function BillListPage() {
             dataSource={filtered}
             loading={isLoading}
             scroll={{ x: 'max-content' }}
-            rowClassName={(record) =>
-              isOverdueBill(record) ? 'row-overdue' : ''
-            }
             locale={{
               emptyText: hasActiveFilter ? (
                 <EmptyState text="没有符合条件的账单" />
@@ -904,9 +896,9 @@ export default function BillListPage() {
                   </div>
                 </div>
                 {isOverdueBill(paymentBill) && (
-                  <span className="ux-tag red">
+                  <StatusTag tone="red">
                     逾期 {overdueDays(paymentBill)} 天
-                  </span>
+                  </StatusTag>
                 )}
               </div>
               <div
@@ -1000,9 +992,9 @@ export default function BillListPage() {
                   </div>
                 </div>
                 {paymentGroup.overdue && (
-                  <span className="ux-tag red">
+                  <StatusTag tone="red">
                     逾期 {paymentGroup.maxOverdueDays} 天
-                  </span>
+                  </StatusTag>
                 )}
               </div>
               {/* 未结账单明细：待抄表账单灰显并标注不参与本次收款 */}
@@ -1028,12 +1020,7 @@ export default function BillListPage() {
                           : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
                         · {renderBillContent(b)}
                         {pending && (
-                          <span
-                            className="ux-tag"
-                            style={{ marginLeft: 6, fontSize: 12 }}
-                          >
-                            待抄表 · 本次不收
-                          </span>
+                          <StatusTag tone="gray">待抄表 · 本次不收</StatusTag>
                         )}
                       </span>
                       <span
@@ -1337,7 +1324,7 @@ export default function BillListPage() {
             label="核销原因"
             rules={[{ required: true, message: '请输入核销原因' }]}
           >
-            <Input.TextArea rows={3} className="ux-textarea" />
+            <Input.TextArea rows={3} />
           </Form.Item>
         </Form>
       </Modal>

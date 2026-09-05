@@ -1,12 +1,16 @@
 import { useState } from 'react';
 import {
+  Alert,
   App,
   Button,
+  Card,
   Descriptions,
+  Empty,
   Form,
   Input,
   Modal,
   Spin,
+  Steps,
   Tooltip,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -63,23 +67,24 @@ type CheckoutDetail = {
   } | null;
 };
 
-/** 根据状态为每一步生成状态 class */
-function stepClass(status: string, stepIdx: 1 | 2 | 3 | 4): string {
-  if (status === 'VOID') return stepIdx <= 3 ? 'done' : 'error';
+/** 根据结算状态生成 antd Steps 的步骤状态。 */
+function stepStatus(
+  status: string,
+  stepIdx: 1 | 2 | 3 | 4,
+): 'wait' | 'process' | 'finish' | 'error' {
+  if (status === 'VOID') return stepIdx <= 3 ? 'finish' : 'error';
   switch (status) {
     case 'PENDING':
-      // ① done（退租申请已确认），② process（验收中），③ 待录入，④ 未开始
-      if (stepIdx === 1) return 'done';
+      if (stepIdx === 1) return 'finish';
       if (stepIdx === 2) return 'process';
-      return '';
+      return 'wait';
     case 'INSPECTED':
-      // ①②③ done，④ process
-      if (stepIdx <= 3) return 'done';
+      if (stepIdx <= 3) return 'finish';
       return 'process';
     case 'SETTLED':
-      return 'done';
+      return 'finish';
     default:
-      return stepIdx === 1 ? 'process' : '';
+      return stepIdx === 1 ? 'process' : 'wait';
   }
 }
 
@@ -132,11 +137,9 @@ export default function CheckoutDetailPage() {
   }
   if (!checkout) {
     return (
-      <div className="ux-card">
-        <div className="ux-empty">
-          <div className="e-ic">⚠︎</div>验收单不存在
-        </div>
-      </div>
+      <Card>
+        <Empty description="验收单不存在" />
+      </Card>
     );
   }
 
@@ -196,33 +199,21 @@ export default function CheckoutDetailPage() {
         onBack={() => void navigate('/checkouts')}
       />
 
-      {/* 向导步骤条（原型 ux-steps） */}
-      <div
-        className="ux-card"
-        style={{ marginBottom: 16, padding: '16px 20px 20px' }}
-      >
-        <div className="ux-steps">
-          {([1, 2, 3, 4] as const).map((n) => {
-            const titles: Record<number, string> = {
-              1: '退租申请',
-              2: '验收定损',
-              3: '尾期抄表',
-              4: '结算',
-            };
-            const noCls = stepClass(checkout.status, n);
-            const desc = stepDesc(checkout.status, n);
-            const displayNo =
-              noCls === 'done' ? '✓' : noCls === 'error' ? '✕' : `${n}`;
-            return (
-              <div key={n} className={`ux-step ${noCls}`}>
-                <div className="no">{displayNo}</div>
-                <div className="tt">{titles[n]}</div>
-                <div className="desc">{desc}</div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <Card style={{ marginBottom: 16 }}>
+        <Steps
+          responsive
+          items={(['退租申请', '验收定损', '尾期抄表', '结算'] as const).map(
+            (title, index) => {
+              const step = (index + 1) as 1 | 2 | 3 | 4;
+              return {
+                title,
+                description: stepDesc(checkout.status, step),
+                status: stepStatus(checkout.status, step),
+              };
+            },
+          )}
+        />
+      </Card>
 
       {/* ① 退租申请（摘要只读） */}
       <PageCard title="① 退租申请">
@@ -250,12 +241,12 @@ export default function CheckoutDetailPage() {
 
       {/* ② 验收定损 */}
       <PageCard title="② 验收定损">
-        <div className="ux-alert info" style={{ marginBottom: 14 }}>
-          <span>💡</span>
-          <span>
-            损坏赔偿价目可协商，由处理人最终录入。押金只在结算时抵扣，平时不能抵日常账单。
-          </span>
-        </div>
+        <Alert
+          type="info"
+          showIcon
+          message="损坏赔偿价目可协商，由处理人最终录入。押金只在结算时抵扣，平时不能抵日常账单。"
+          style={{ marginBottom: 14 }}
+        />
         <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
           <Descriptions.Item label="验收说明" span={3}>
             {checkout.inspectionNote ?? (
@@ -319,41 +310,53 @@ export default function CheckoutDetailPage() {
       <PageCard title="④ 结算单">
         {/* 作废提示 */}
         {isVoided && settlement && (
-          <div className="ux-alert warning" style={{ marginBottom: 14 }}>
-            <span>⚠︎</span>
-            <div>
-              <b>该结算单已作废</b>
-              <div style={{ marginTop: 4, fontSize: 13 }}>
-                作废原因：{settlement.voidReason ?? '-'}
+          <Alert
+            type="warning"
+            showIcon
+            message="该结算单已作废"
+            description={
+              <div>
+                <div style={{ marginTop: 4, fontSize: 13 }}>
+                  作废原因：{settlement.voidReason ?? '-'}
+                </div>
+                <div style={{ marginTop: 2, fontSize: 13 }}>
+                  作废时间：{formatDateTime(settlement.voidedAt)}
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontSize: 12.5,
+                    color: 'var(--text-2)',
+                  }}
+                >
+                  租约/合同已回退至结算前状态，可重新发起退租/退房生成新的结算单。已发生的收款与押金清算流水保留留痕。
+                </div>
               </div>
-              <div style={{ marginTop: 2, fontSize: 13 }}>
-                作废时间：{formatDateTime(settlement.voidedAt)}
-              </div>
-              <div
-                style={{ marginTop: 4, fontSize: 12.5, color: 'var(--text-2)' }}
-              >
-                租约/合同已回退至结算前状态，可重新发起退租/退房生成新的结算单。已发生的收款与押金清算流水保留留痕。
-              </div>
-            </div>
-          </div>
+            }
+            style={{ marginBottom: 14 }}
+          />
         )}
 
         {/* 提前退租结算提示 */}
         {early && !isVoided && settlement?.status === 'SETTLED' && (
-          <div className="ux-alert warning" style={{ marginBottom: 14 }}>
-            <span>⚠︎</span>
-            <div>
-              <b>
+          <Alert
+            type="warning"
+            showIcon
+            message={
+              <strong>
                 提前退租（退租日 {formatDate(checkout.terminateDate)}{' '}
                 早于租约结束日 {formatDate(endDate)}）
-              </b>
+              </strong>
+            }
+            description={
               <div
                 style={{ marginTop: 4, fontSize: 12.5, color: 'var(--text-2)' }}
               >
                 规则：默认押金不退。如已与租客协商豁免，豁免原因已在结算单留痕。
               </div>
-            </div>
-          </div>
+            }
+            style={{ marginBottom: 14 }}
+          />
         )}
 
         {!settlement && !isVoided && (
@@ -459,11 +462,7 @@ export default function CheckoutDetailPage() {
             label="作废原因（必填，留痕）"
             rules={[{ required: true, message: '请输入作废原因' }]}
           >
-            <Input.TextArea
-              rows={3}
-              placeholder="请输入作废原因"
-              className="ux-textarea"
-            />
+            <Input.TextArea rows={3} placeholder="请输入作废原因" />
           </Form.Item>
         </Form>
       </Modal>

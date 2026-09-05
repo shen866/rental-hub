@@ -17,7 +17,7 @@ interface SearchInputProps {
 }
 
 /**
- * 统一搜索输入框：带放大镜前缀 + 清除按钮，34px 圆角样式。
+ * 统一搜索输入框：带放大镜前缀 + 清除按钮，尺寸保持 antd 默认。
  * 顶部导航（回车跳转）与列表页筛选（本地过滤）共用，宽度通过 prop 区分。
  */
 export default function SearchInput({
@@ -30,20 +30,19 @@ export default function SearchInput({
 }: SearchInputProps) {
   const id = useId();
   return (
-    <div className="ux-search-input" style={{ width }}>
-      <Input
-        id={id}
-        allowClear
-        prefix={<SearchOutlined style={{ color: '#9ca3af', fontSize: 13 }} />}
-        placeholder={placeholder}
-        value={value}
-        defaultValue={defaultValue}
-        onChange={(e) => onChange?.(e.target.value)}
-        onPressEnter={(e) => {
-          const kw = (e.target as HTMLInputElement).value.trim();
-          if (kw) onSearch?.(kw);
-        }}
-      />
-    </div>
+    <Input
+      id={id}
+      allowClear
+      prefix={<SearchOutlined />}
+      placeholder={placeholder}
+      value={value}
+      defaultValue={defaultValue}
+      style={{ width }}
+      onChange={(e) => onChange?.(e.target.value)}
+      onPressEnter={(e) => {
+        const kw = (e.target as HTMLInputElement).value.trim();
+        if (kw) onSearch?.(kw);
+      }}
+    />
   );
 }

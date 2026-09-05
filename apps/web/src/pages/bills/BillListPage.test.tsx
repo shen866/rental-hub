@@ -194,6 +194,12 @@ function tableRows(): HTMLElement[] {
   );
 }
 
+/** 点击 antd Segmented 选项（radio input 被 pointer-events:none 隐藏，需点击其 label） */
+async function clickSegment(name: string | RegExp) {
+  const radio = screen.getByRole('radio', { name });
+  await userEvent.click(radio.closest('label') as HTMLElement);
+}
+
 describe('BillListPage 按房间视图（默认）', () => {
   it('按租约聚合未结账单，展示笔数与合计待收', () => {
     const { billA, billB, billC, billE } = buildBills();
@@ -213,7 +219,6 @@ describe('BillListPage 按房间视图（默认）', () => {
 
     const overdueRow = rowOf('101');
     expect(within(overdueRow).getByText(/逾期 5 天/)).toBeInTheDocument();
-    expect(overdueRow).toHaveClass('row-overdue');
     // 逾期分组（101）在正常分组（202）之前
     const rows = tableRows();
     expect(rows[0].textContent).toContain('101');
@@ -242,24 +247,20 @@ describe('BillListPage 按房间视图（默认）', () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
 
-    expect(screen.getByRole('button', { name: /全部.*5/ })).toHaveTextContent(
-      '全部5',
-    );
+    expect(screen.getByRole('radio', { name: /全部.*5/ })).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /仅看逾期.*1/ }),
-    ).toHaveTextContent('仅看逾期1');
-    expect(screen.getByRole('button', { name: /待收.*4/ })).toHaveTextContent(
-      '待收4',
-    );
-    expect(screen.getByRole('button', { name: /已结清.*1/ })).toHaveTextContent(
-      '已结清1',
-    );
+      screen.getByRole('radio', { name: /仅看逾期.*1/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /待收.*4/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radio', { name: /已结清.*1/ }),
+    ).toBeInTheDocument();
   });
 });
 
 describe('BillListPage 按账单视图', () => {
   async function switchToBillView() {
-    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await clickSegment('按账单');
   }
 
   it('UNPAID 显示收款、PENDING 显示补读数、PAID 仅明细', async () => {
@@ -287,14 +288,13 @@ describe('BillListPage 按账单视图', () => {
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
     expect(within(rowOf(/已逾期 5 天/)).getByText(/已逾期 5 天/));
-    expect(rowOf(/已逾期 5 天/)).toHaveClass('row-overdue');
   });
 
   it('切换待收分段只保留未结账单', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
-    await userEvent.click(screen.getByRole('button', { name: /待收/ }));
+    await clickSegment(/待收/);
     expect(screen.queryByText('303')).not.toBeInTheDocument(); // billD 已结清
     expect(screen.getByText(/已逾期 5 天/)).toBeInTheDocument();
     expect(screen.getByText('202')).toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('BillListPage 按账单视图', () => {
 describe('BillListPage 单笔收款流', () => {
   // 按账单视图切到 billA（101 逾期 UNPAID）行
   async function openPaymentModal() {
-    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await clickSegment('按账单');
     await userEvent.click(
       within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
     );
@@ -434,7 +434,7 @@ describe('BillListPage URL 参数', () => {
   it('?overdue=1 进入逾期分段，仅展示逾期账单', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE], '/bills?overdue=1');
-    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await clickSegment('按账单');
     expect(screen.getByText('101')).toBeInTheDocument();
     expect(screen.queryByText('202')).not.toBeInTheDocument();
     expect(screen.queryByText('303')).not.toBeInTheDocument();
@@ -453,7 +453,7 @@ describe('BillListPage 明细抽屉', () => {
   it('明细展示账单详情，未结账单提供核销/作废入口', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
-    await userEvent.click(screen.getByRole('button', { name: '按账单' }));
+    await clickSegment('按账单');
     await userEvent.click(
       within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '明细' }),
     );

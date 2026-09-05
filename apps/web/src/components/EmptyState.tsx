@@ -1,3 +1,4 @@
+import { Empty, Spin } from 'antd';
 import type { ReactNode } from 'react';
 
 interface EmptyStateProps {
@@ -11,7 +12,7 @@ interface EmptyStateProps {
   className?: string;
 }
 
-/** 空状态 / 加载占位：统一插画式图标 + 一句话 + 可选动作 */
+/** 空状态 / 加载占位：使用 antd 默认空状态与加载指示器。 */
 export default function EmptyState({
   icon,
   text,
@@ -19,11 +20,16 @@ export default function EmptyState({
   loading = false,
   className,
 }: EmptyStateProps) {
+  if (loading) return <Spin tip="加载中…" />;
+
   return (
-    <div className={`ux-empty${className ? ` ${className}` : ''}`}>
-      <div className="e-ic">{loading ? '⏳' : (icon ?? '✓')}</div>
-      <div>{loading ? '加载中…' : text}</div>
-      {!loading && action}
-    </div>
+    <Empty
+      className={className}
+      image={icon ? <span aria-hidden>{icon}</span> : undefined}
+      description={text}
+      imageStyle={icon ? { height: 'auto' } : undefined}
+    >
+      {action}
+    </Empty>
   );
 }

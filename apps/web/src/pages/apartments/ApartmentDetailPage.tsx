@@ -1,4 +1,4 @@
-import { Spin, Tabs } from 'antd';
+import { Card, Empty, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useApartmentsControllerGetById,
@@ -59,9 +59,9 @@ export default function ApartmentDetailPage() {
   }
   if (!apartment) {
     return (
-      <div className="ux-card" style={{ padding: 40, textAlign: 'center' }}>
-        公寓不存在或已被删除
-      </div>
+      <Card>
+        <Empty description="公寓不存在或已被删除" />
+      </Card>
     );
   }
 
