@@ -16,9 +16,9 @@ export const DomainEventType = {
   LeaseAutoRenewed: 'lease.auto-renewed',
   /** 拿房合同签约（创建即生效） */
   MasterLeaseSigned: 'master-lease.signed',
-  /** 账单生成（周期/押金/尾期/续租补差） */
+  /** 账单生成（周期/押金/退租结算/续租补差） */
   BillGenerated: 'bill.generated',
-  /** 收款入账（含押金抵扣） */
+  /** 收付款入账（正额收款，负额退付） */
   PaymentRecorded: 'payment.recorded',
   /** 退房结算完成（租客侧 / 房东侧） */
   CheckoutSettled: 'checkout.settled',

@@ -129,7 +129,7 @@ export class Settlement {
   })
   damageAmount: number;
 
-  /** 已废弃：押金不再抵扣账单，扣减全部发生在结算账单轧差中（恒为 0） */
+  /** 押金抵扣额：房东侧被扣；租客侧恒为 0（退租不再抵扣，扣减在结算账单轧差中体现） */
   @Column('decimal', {
     precision: 12,
     scale: 2,
