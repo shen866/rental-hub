@@ -275,10 +275,27 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     const res = await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
+      .send({
+        terminationReason: 'MUTUAL',
+        terminateDate: nextBillingDate.format('YYYY-MM-DD'),
+      })
       .expect(201);
     expect(res.body.data.leaseId).toBe(leaseId);
     expect(res.body.data.settlementId).toBeTruthy();
+    // 账期首日退租：租金按完整月计（无调整），两笔押金全额退付，结算账单净退 2100
+    expect(res.body.data.rentAdjustmentAmount).toBe(0);
+    expect(res.body.data.depositReturnedAmount).toBe(
+      ROOM_DEPOSIT + KEY_DEPOSIT,
+    );
+    expect(res.body.data.settlementNetAmount).toBe(
+      -(ROOM_DEPOSIT + KEY_DEPOSIT),
+    );
+    const settlementBill = await getBill(res.body.data.settlementBillId);
+    expect(settlementBill.source).toBe('SETTLEMENT');
+    expect(settlementBill.totalAmount).toBe(-(ROOM_DEPOSIT + KEY_DEPOSIT));
+    expect(settlementBill.items.some((i: any) => i.category === 'RENT')).toBe(
+      false,
+    );
 
     const lease = await http()
       .get(`/api/v1/staff/leases/${leaseId}`)
@@ -297,7 +314,10 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({ terminateDate: nextBillingDate.format('YYYY-MM-DD') })
+      .send({
+        terminationReason: 'MUTUAL',
+        terminateDate: nextBillingDate.format('YYYY-MM-DD'),
+      })
       .expect(400);
   });
 
@@ -366,26 +386,27 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .expect(400);
     });
 
-    it('退租后未完成账单自动核销（统一结算缺省）', async () => {
+    it('退租后未完成账单保留待收（统一结算缺省）', async () => {
       await http()
         .post(`/api/v1/staff/leases/${draftLeaseId}/terminate`)
         .set(account.headers)
+        .send({ terminationReason: 'MUTUAL' })
         .expect(201);
 
       const bills = await listBills(undefined, draftLeaseId);
       expect(bills.length).toBeGreaterThan(0);
-      // 租约内所有未完成账单（历史租金 + 尾期）均被核销，备注「退租统一结算」
-      for (const bill of bills) {
-        expect(bill.status).toBe('WRITTEN_OFF');
-        expect(bill.note).toBe('退租统一结算');
-      }
-      expect(bills.map((b: any) => Number(b.totalAmount))).toContain(1200);
-
-      // 已核销账单不可再作废
+      expect(bills.some((bill: any) => bill.status === 'WRITTEN_OFF')).toBe(
+        false,
+      );
+      const rentBill = bills.find(
+        (bill: any) => Number(bill.totalAmount) === 1200,
+      );
+      expect(rentBill.status).toBe('UNPAID');
       await http()
-        .post(`/api/v1/staff/bills/${bills[0].id}/void`)
+        .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
         .set(account.headers)
-        .expect(400);
+        .send({ amount: 1200, method: 'CASH' })
+        .expect(201);
     });
   });
 

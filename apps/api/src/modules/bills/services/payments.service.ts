@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import {
@@ -15,7 +15,7 @@ import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { User } from '../../users/entities/user.entity';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
@@ -32,17 +32,24 @@ export type RecordPaymentInput = {
 
 /**
  * 校验账单是否允许收款：
- * 已结清/作废/待抄表不可收；金额必须大于 0；减免 0~10 元，实收+减免不超过剩余应收
+ * 已结清/作废/待抄表不可收；退付单（负总额）不能收款只能登记退付；
+ * 金额必须大于 0；减免 0~10 元，实收+减免不超过剩余应收
  */
 export const assertBillPaymentAllowed = (
   bill: { status: BillStatus; totalAmount: number; paidAmount: number },
   amount: number,
   discountAmount = 0,
 ): void => {
-  if (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID)
+  if (
+    bill.status === BillStatus.PAID ||
+    bill.status === BillStatus.VOID ||
+    bill.status === BillStatus.WRITTEN_OFF
+  )
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
   if (bill.status === BillStatus.PENDING)
     throw new BadRequestException('该账单水电数据待补齐，暂时不能收款');
+  if (bill.totalAmount < 0)
+    throw new BadRequestException('该账单为退付单，不能收款，请登记退付');
   if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
   if (discountAmount < 0 || discountAmount > 10)
     throw new BadRequestException('减免金额必须在 0~10 元之间');
@@ -116,12 +123,17 @@ export class PaymentsService {
         addMoney(payment.amount, payment.discountAmount),
       ),
     );
+    // 正总额收满结清；负总额（退付单）退付满额结清；零额自动结清
+    const settled =
+      totalAmount > 0
+        ? netPaidAmount >= totalAmount
+        : netPaidAmount <= totalAmount;
     const status =
       bill.status === BillStatus.VOID ||
       bill.status === BillStatus.PENDING ||
       bill.status === BillStatus.WRITTEN_OFF
         ? bill.status
-        : netPaidAmount >= totalAmount
+        : settled
           ? BillStatus.PAID
           : BillStatus.UNPAID;
 
@@ -192,6 +204,63 @@ export class PaymentsService {
     return payment;
   }
 
+  /** 锁定账单后登记退租结算的实际退付；仅净额为负的结算账单可退付，重复退付受可退额约束。 */
+  async recordRefund(
+    billId: string,
+    userId: string,
+    input: { amount: number; method: PaymentMethod },
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const bill = await this.bills(manager).findOne({
+        where: { id: billId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!bill) throw new NotFoundException('账单不存在');
+      if (
+        bill.source !== BillSource.SETTLEMENT ||
+        bill.totalAmount >= 0 ||
+        input.method === PaymentMethod.DEPOSIT_DEDUCT
+      ) {
+        throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
+      }
+      if (
+        bill.status === BillStatus.VOID ||
+        bill.status === BillStatus.WRITTEN_OFF
+      ) {
+        throw new BadRequestException('账单已作废或核销，不能登记退付');
+      }
+      // 已登记退付为负数流水，可退付额随之递减
+      const available = roundMoney(subMoney(bill.paidAmount, bill.totalAmount));
+      const amount = roundMoney(input.amount);
+      if (amount <= 0 || amount > available)
+        throw new BadRequestException(
+          `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
+        );
+      const payment = await this.payments(manager).save(
+        this.payments(manager).create({
+          billId,
+          recordedById: userId,
+          amount: -amount,
+          discountAmount: 0,
+          method: input.method,
+          paidAt: new Date(),
+          note: '结算退付（实际退付登记）',
+        }),
+      );
+      await this.refreshBillTotals(billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentRecorded,
+          aggregateType: AggregateType.Payment,
+          aggregateId: payment.id,
+          payload: { paymentId: payment.id, billId },
+        },
+        manager,
+      );
+      return payment;
+    });
+  }
+
   /** 租约级收款：按账期从旧到新分摊到该租约各未结清账单 */
   async recordLeasePayment(
     leaseId: string,
@@ -204,7 +273,7 @@ export class PaymentsService {
     const bills = await this.bills().find({
       where: {
         leaseId,
-        status: Not(In([BillStatus.VOID, BillStatus.PENDING])),
+        status: BillStatus.UNPAID,
       },
       order: { billingDate: 'ASC' },
     });
@@ -216,7 +285,8 @@ export class PaymentsService {
       throw new BadRequestException('减免金额必须在 0~10 元之间');
 
     const totalRemaining = bills.reduce(
-      (sum, bill) => addMoney(sum, subMoney(bill.totalAmount, bill.paidAmount)),
+      (sum, bill) =>
+        addMoney(sum, Math.max(0, subMoney(bill.totalAmount, bill.paidAmount))),
       0,
     );
     const totalSettlement = addMoney(paymentAmount, discount);
@@ -237,7 +307,9 @@ export class PaymentsService {
     for (const bill of bills) {
       const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
       if (billRemaining <= 0) {
-        if (bill.status !== BillStatus.PAID) fullyPaidBillIds.push(bill.id);
+        // 退付单（负总额）不参与收款分摊，保持 UNPAID 待登记退付
+        if (billRemaining === 0 && bill.status !== BillStatus.PAID)
+          fullyPaidBillIds.push(bill.id);
         continue;
       }
       if (remainingPayment <= 0 && remainingDiscount <= 0) continue;

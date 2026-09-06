@@ -1,5 +1,6 @@
 import { BillItem } from '../entities/bill-item.entity';
 import { BillSource, BillStatus } from '../entities/bill.entity';
+import { Payment } from '../entities/payment.entity';
 
 /** 账单响应（标量字段，无关联对象） */
 export class BillResponseDto {
@@ -16,7 +17,7 @@ export class BillResponseDto {
   /** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销 */
   status: BillStatus;
 
-  /** 账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单） */
+  /** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
   source: BillSource;
 
   totalAmount: number;
@@ -30,6 +31,16 @@ export class BillResponseDto {
   updatedAt: Date;
 
   deletedAt?: Date | null;
+}
+
+/** 账单详情响应（含账单条目、收退款流水与派生逾期标记） */
+export class BillDetailResponseDto extends BillResponseDto {
+  items: BillItem[];
+
+  payments: Payment[];
+
+  /** 派生字段：未结清且已过应收截止日期 */
+  isOverdue: boolean;
 }
 
 /** 作废账单响应（含清零后的账单条目） */

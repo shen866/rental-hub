@@ -43,6 +43,14 @@ export class BillItem {
   })
   amount: number;
 
+  /** 退租调整对应的验收单；原始收费明细保持不变，撤销时只冲回本次调整 */
+  @Column({ type: 'uuid', nullable: true })
+  adjustmentCheckoutId?: string | null;
+
+  /** 被调整的原始租金明细 */
+  @Column({ type: 'uuid', nullable: true })
+  adjustsItemId?: string | null;
+
   /** 费用所属周期 */
   @Column({ type: 'date' })
   periodStart: Date;

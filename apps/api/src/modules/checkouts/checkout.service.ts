@@ -1,5 +1,4 @@
-import { billingValue, utilityAmount } from '../bills/utils/meter-usage';
-import { saveMeterReading } from '../bills/utils/save-meter-reading';
+import { RentSettlementService } from './services/rent-settlement.service';
 import {
   BadRequestException,
   Injectable,
@@ -7,62 +6,54 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, In, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { paginate } from '../../common/utils/paginate';
-import { addMoney, mulMoney } from '../../common/utils/money.util';
-import { MetersService } from '../apartments/meters.service';
-import { MeterType } from '../apartments/entities/meter.entity';
+import { addMoney, subMoney } from '../../common/utils/money.util';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { ApartmentsService } from '../apartments/apartments.service';
-import { MeterReading } from '../bills/entities/meter-reading.entity';
-import { Bill, BillStatus } from '../bills/entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
+import { PaymentMethod } from '../bills/entities/payment-method.enum';
 import { PaymentsService } from '../bills/services/payments.service';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
-  CYCLE_MONTHS,
-  Lease,
-  LeaseStatus,
-} from '../leases/entities/lease.entity';
-import { LeaseFee, FeeType } from '../leases/entities/lease-fee.entity';
+  Deposit,
+  DepositStatus,
+  DepositType,
+} from '../leases/entities/deposit.entity';
 import {
-  TerminateLeaseDto,
-  UnfinishedBillHandling,
-} from '../leases/dto/terminate-lease.dto';
-import { SettleDepositService } from '../leases/services/settle-deposit.service';
+  DepositTransaction,
+  DepositTransactionType,
+} from '../leases/entities/deposit-transaction.entity';
+import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { DepositService } from '../leases/services/deposit.service';
+import { TerminateLeaseDto } from '../leases/dto/terminate-lease.dto';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { Settlement, SettlementStatus } from './entities/settlement.entity';
+import { TerminationReason } from './termination-reason.enum';
 
 dayjs.extend(utc);
 
-type TailBillInput = {
-  lease: Lease & { fees?: LeaseFee[] };
-  periodStart: Date;
-  terminateDate: Date;
-  damageDeduction: number;
-  finalWaterReading?: number;
-  finalPowerReading?: number;
-};
-
 /**
- * 退房结算服务（B-7/B-8）：验收 → 尾期水电 → 定损（单一金额）→ 结算单快照。
- * 租客侧退租结算逻辑自 TerminateLeaseService 抽取复用；
- * 支持验收单查询与结算作废/重算（状态回退 + 留痕）。
+ * 退房结算服务（B-7/B-8）：验收 → 退租轧差结算账单 → 押金全额退付 → 结算单快照。
+ * 结算口径：原周期账单完全不动（退租后按原额走正常收款）；
+ * 租金多退少补、尾期水电、定损、违约金、赔偿与应退押金全部在一张结算账单中轧差，
+ * 净额为正=租客补收、为负=退付租客。
  */
 @Injectable()
 export class CheckoutService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,
-    private readonly metersService: MetersService,
-    private readonly settleDepositService: SettleDepositService,
+    private readonly depositService: DepositService,
     private readonly apartmentsService: ApartmentsService,
     private readonly outbox: OutboxPublisher,
+    private readonly rentSettlement: RentSettlementService,
   ) {}
 
   /** 验收单列表（可按状态筛选，双侧共用） */
@@ -100,40 +91,56 @@ export class CheckoutService {
   }
 
   /**
-   * 租客侧退租完整结算（lease.terminate 编排，自 TerminateLeaseService 抽取）：
-   * 验收单 PENDING→INSPECTED → 尾期账单（按天折算 + 水电实算 + 损坏扣款）→
-   * 押金清算 → 结算单快照 SETTLED → 验收单 SETTLED、房间 VACANT、租约 TERMINATED。
-   * 返回 isEarly（提前退租判定，B-6）供前端提示。
+   * 租客侧退租完整结算（lease.terminate 编排）：
+   * 验收单 PENDING→INSPECTED → 租金折算与尾期水电条目 → 押金全额退付条目 →
+   * 定损/违约金/赔偿条目 → 轧差结算账单 → 结算单快照 SETTLED →
+   * 验收单 SETTLED、房间 VACANT、租约 TERMINATED。
    */
   async terminateLease(
     leaseId: string,
     dto: TerminateLeaseDto,
     operatorId: string,
   ) {
-    const lease = await this.dataSource.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      relations: { fees: true, room: true },
-    });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (
-      lease.status !== LeaseStatus.ACTIVE &&
-      lease.status !== LeaseStatus.EXPIRED
-    ) {
-      throw new BadRequestException('仅生效租约可以退租');
-    }
-
-    const terminateDate = dto.terminateDate
-      ? dayjs.utc(dto.terminateDate).startOf('day').toDate()
-      : dayjs.utc().startOf('day').toDate();
-    // 提前退租判定（B-6 / F-20）：退租日早于租约结束日。
-    // 自动续租的不定期租约（F-21）无固定结束日，任何时点退租都不构成违约，恒为 false。
-    const isEarly =
-      lease.endDate !== null &&
-      dayjs
-        .utc(terminateDate)
-        .isBefore(dayjs.utc(lease.endDate).startOf('day'), 'day');
-
     return this.dataSource.transaction(async (manager) => {
+      const lockedLease = await manager.getRepository(Lease).findOne({
+        where: { id: leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedLease) throw new NotFoundException('租约不存在');
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id: leaseId },
+        relations: { room: true },
+      });
+      if (!lease) throw new NotFoundException('租约不存在');
+      if (
+        lease.status !== LeaseStatus.ACTIVE &&
+        lease.status !== LeaseStatus.EXPIRED
+      ) {
+        throw new BadRequestException('仅生效租约可以退租');
+      }
+
+      const terminateDate = dto.terminateDate
+        ? dayjs.utc(dto.terminateDate).startOf('day').toDate()
+        : dayjs.utc().startOf('day').toDate();
+      // 提前退租判定（B-6 / F-20）：退租日早于租约结束日。
+      // 自动续租的不定期租约（F-21）无固定结束日，任何时点退租都不构成违约，恒为 false。
+      const isEarly =
+        lease.endDate !== null &&
+        dayjs
+          .utc(terminateDate)
+          .isBefore(dayjs.utc(lease.endDate).startOf('day'), 'day');
+      if (isEarly && !dto.terminationReason) {
+        throw new BadRequestException('提前退租请选择退租发起方式');
+      }
+      const tenantPenaltyAmount =
+        isEarly && dto.terminationReason === TerminationReason.TENANT
+          ? lease.depositAmount
+          : 0;
+      const landlordCompensationAmount =
+        isEarly && dto.terminationReason === TerminationReason.LANDLORD
+          ? lease.depositAmount
+          : 0;
+
       const checkout = await manager.getRepository(Checkout).save(
         manager.getRepository(Checkout).create({
           leaseId,
@@ -149,63 +156,78 @@ export class CheckoutService {
         status: CheckoutStatus.INSPECTED,
       });
 
-      const periodStart = await this.resolveTailPeriodStart(
+      const rentResult = await this.rentSettlement.buildSettlementItems(
         lease,
+        dto,
+        terminateDate,
+        checkout.id,
+        manager,
+      );
+      const depositResult = await this.settleDeposits(
+        lease,
+        dto.refundMethod,
+        checkout.id,
+        operatorId,
         terminateDate,
         manager,
       );
-      if (dayjs(terminateDate).isBefore(periodStart, 'day')) {
-        throw new BadRequestException('退租日早于最近出账日');
-      }
-      const tailBill = await this.createTailBill(
-        {
-          lease,
-          periodStart,
-          terminateDate,
-          damageDeduction: dto.damageDeduction ?? 0,
-          finalWaterReading: dto.finalWaterReading,
-          finalPowerReading: dto.finalPowerReading,
-        },
+      const liabilityItems = buildLiabilityItems({
+        terminateDate,
+        damageDeduction: dto.damageDeduction ?? 0,
+        tenantPenaltyAmount,
+        landlordCompensationAmount,
+      });
+
+      const items = [
+        ...rentResult.rentItems,
+        ...rentResult.utilityItems,
+        ...depositResult.items,
+        ...liabilityItems,
+      ];
+      const settlementBill = await this.createSettlementBill(
+        lease,
+        terminateDate,
+        items,
         manager,
       );
-
-      const settleResult = await this.settleDepositService.settle(
+      const settlementNetAmount = addMoney(
+        ...items.map((item) => item.amount ?? 0),
+      );
+      const unpaidPeriodicAmount = await this.sumUnpaidPeriodic(
         leaseId,
-        { operatorId, refundMethod: dto.refundMethod },
         manager,
       );
 
-      // 未完成账单统一处理（缺省 UNIFIED）：逐个结算校验已结清 / 统一结算批量核销（同事务）
-      const unfinishedBillHandling =
-        dto.unfinishedBillHandling ?? UnfinishedBillHandling.UNIFIED;
-      await this.handleUnfinishedBills(
-        leaseId,
-        unfinishedBillHandling,
-        manager,
-      );
-
-      const utilityAmount = addMoney(
-        ...(tailBill.items ?? [])
-          .filter((item) => item.category === BillCategory.UTILITY)
-          .map((item) => item.amount),
-      );
       const settlement = await manager.getRepository(Settlement).save(
         manager.getRepository(Settlement).create({
           checkoutId: checkout.id,
           leaseId,
-          unpaidAmount: settleResult.unpaidBeforeAmount,
-          utilityAmount,
+          terminationReason: dto.terminationReason ?? null,
+          isEarly,
+          tenantPenaltyAmount,
+          landlordCompensationAmount,
+          rentSettlementMode: rentResult.rentSettlementMode,
+          dailyRent: rentResult.dailyRent,
+          dailyRentStartDate: rentResult.dailyRentStartDate,
+          dailyRentDays: rentResult.dailyRentDays,
+          rentAdjustmentAmount: rentResult.rentAdjustmentAmount,
+          settlementNetAmount,
+          unpaidAmount: unpaidPeriodicAmount,
+          utilityAmount: rentResult.utilityAmount,
           damageAmount: dto.damageDeduction ?? 0,
-          depositAppliedAmount: settleResult.deductedAmount,
-          depositReturnedAmount: settleResult.refundedAmount,
-          outstandingAmount: settleResult.outstandingAmount,
+          depositAppliedAmount: 0,
+          depositReturnedAmount: depositResult.refundedAmount,
+          outstandingAmount: addMoney(
+            unpaidPeriodicAmount,
+            Math.max(0, settlementNetAmount),
+          ),
           status: SettlementStatus.SETTLED,
         }),
       );
 
       await manager.getRepository(Checkout).update(checkout.id, {
         status: CheckoutStatus.SETTLED,
-        tailBillId: tailBill.id,
+        tailBillId: settlementBill?.id ?? null,
       });
       await manager.getRepository(Room).update(lease.roomId, {
         status: RoomStatus.VACANT,
@@ -228,55 +250,193 @@ export class CheckoutService {
         leaseId,
         checkoutId: checkout.id,
         settlementId: settlement.id,
-        tailBillId: tailBill.id,
+        settlementBillId: settlementBill?.id ?? null,
+        settlementNetAmount,
         isEarly,
-        unfinishedBillHandling,
-        ...settleResult,
-        settlementBillIds: settleResult.settlementBillIds,
+        terminationReason: dto.terminationReason ?? null,
+        tenantPenaltyAmount,
+        landlordCompensationAmount,
+        rentSettlementMode: rentResult.rentSettlementMode,
+        dailyRent: rentResult.dailyRent,
+        dailyRentStartDate: rentResult.dailyRentStartDate,
+        dailyRentDays: rentResult.dailyRentDays,
+        rentAdjustmentAmount: rentResult.rentAdjustmentAmount,
+        utilityAmount: rentResult.utilityAmount,
+        damageAmount: dto.damageDeduction ?? 0,
+        depositReturnedAmount: depositResult.refundedAmount,
+        unpaidPeriodicAmount,
+        outstandingAmount: addMoney(
+          unpaidPeriodicAmount,
+          Math.max(0, settlementNetAmount),
+        ),
       };
     });
   }
 
   /**
-   * 结算时未完成账单（UNPAID/PENDING）的统一处理（同事务，settle 之后调用）：
-   * - UNIFIED（统一结算）：将租约下所有未完成账单核销 WRITTEN_OFF 并备注「退租统一结算」——
-   *   应收事实保留在账单与结算单快照（unpaidAmount/outstandingAmount），不再计入未收；
-   * - INDIVIDUAL（逐个结算）：校验租约下无未完成账单（用户已逐笔收款结清），否则 400 提示。
-   * 已 PAID / VOID / WRITTEN_OFF 账单不受影响；已发生的收款与押金抵扣流水保留留痕。
+   * 押金退出：每笔已收押金全额记 REFUND 并产出结算账单负项。
+   * 抵扣不发生在这里——定损/违约金/水电等全部在结算账单轧差中扣减；
+   * 未结清的押金账单作废（退租后不再收取押金）。
    */
-  private async handleUnfinishedBills(
-    leaseId: string,
-    handling: UnfinishedBillHandling,
+  private async settleDeposits(
+    lease: Lease,
+    refundMethod: PaymentMethod | undefined,
+    checkoutId: string,
+    operatorId: string,
+    terminateDate: Date,
     manager: EntityManager,
-  ): Promise<void> {
-    const unfinished = await manager.getRepository(Bill).find({
-      where: {
-        leaseId,
-        status: Not(
-          In([BillStatus.VOID, BillStatus.PAID, BillStatus.WRITTEN_OFF]),
-        ),
-      },
-    });
-    if (unfinished.length === 0) return;
+  ): Promise<{ items: Array<Partial<BillItem>>; refundedAmount: number }> {
+    // 押金实收以账单收款为准同步 CHARGE 流水（流水是唯一事实源）
+    const initialDeposits = await this.depositService.findByLeaseId(
+      lease.id,
+      manager,
+    );
+    for (const deposit of initialDeposits) {
+      if (
+        [
+          DepositStatus.UNPAID,
+          DepositStatus.PARTIAL,
+          DepositStatus.PAID,
+        ].includes(deposit.status)
+      ) {
+        await this.depositService.syncChargeFromBill(
+          deposit.id,
+          deposit.paidAmount,
+          manager,
+          operatorId,
+        );
+      }
+    }
 
-    if (handling === UnfinishedBillHandling.INDIVIDUAL) {
-      throw new BadRequestException(
-        `存在 ${unfinished.length} 笔未完成账单，请先逐个结算，或改用统一结算`,
+    const deposits = await this.depositService.findByLeaseId(lease.id, manager);
+    const items: Array<Partial<BillItem>> = [];
+    let refundedAmount = 0;
+    for (const deposit of deposits) {
+      await this.voidDepositBillIfOpen(deposit, manager);
+      if (deposit.paidAmount <= 0) {
+        if (deposit.status === DepositStatus.UNPAID) {
+          await this.depositService.remove(deposit.id, manager);
+        }
+        continue;
+      }
+      items.push({
+        category: BillCategory.DEPOSIT,
+        name: `应退押金（${deposit.type === DepositType.KEY ? '钥匙押金' : '房租押金'}）`,
+        amount: -deposit.paidAmount,
+        periodStart: terminateDate,
+        periodEnd: terminateDate,
+      });
+      await this.depositService.recordTransaction(
+        {
+          depositId: deposit.id,
+          type: DepositTransactionType.REFUND,
+          amount: deposit.paidAmount,
+          method: refundMethod ?? PaymentMethod.BANK_TRANSFER,
+          operatorId,
+          checkoutId,
+          note: '退租清算：按已收押金全额退付，扣减见结算账单',
+        },
+        manager,
+      );
+      refundedAmount = addMoney(refundedAmount, deposit.paidAmount);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.DepositSettled,
+          aggregateType: AggregateType.Deposit,
+          aggregateId: deposit.id,
+          payload: { depositId: deposit.id, leaseId: lease.id },
+        },
+        manager,
       );
     }
-    await manager.getRepository(Bill).update(
-      { id: In(unfinished.map((bill) => bill.id)) },
+    return { items, refundedAmount };
+  }
+
+  /** 作废未结清的押金账单（条目清零留痕；已结清押金账单保留）。 */
+  private async voidDepositBillIfOpen(
+    deposit: Deposit,
+    manager: EntityManager,
+  ) {
+    if (!deposit.billId) return;
+    const bill = await manager.getRepository(Bill).findOne({
+      where: { id: deposit.billId },
+    });
+    if (
+      !bill ||
+      (bill.status !== BillStatus.UNPAID && bill.status !== BillStatus.PENDING)
+    ) {
+      return;
+    }
+    await manager
+      .getRepository(BillItem)
+      .update({ billId: bill.id }, { amount: 0 });
+    await manager.getRepository(Bill).update(bill.id, {
+      status: BillStatus.VOID,
+      totalAmount: 0,
+    });
+  }
+
+  /** 退租轧差结算账单：正项补收、负项退付；无任何条目时不建单。 */
+  private async createSettlementBill(
+    lease: Lease,
+    terminateDate: Date,
+    items: Array<Partial<BillItem>>,
+    manager: EntityManager,
+  ): Promise<Bill | null> {
+    if (items.length === 0) return null;
+    const bill = await manager.getRepository(Bill).save(
+      manager.getRepository(Bill).create({
+        leaseId: lease.id,
+        billingDate: terminateDate,
+        dueDate: terminateDate,
+        source: BillSource.SETTLEMENT,
+        status: BillStatus.UNPAID,
+      }),
+    );
+    await manager
+      .getRepository(BillItem)
+      .save(
+        items.map((item) =>
+          manager.getRepository(BillItem).create({ ...item, billId: bill.id }),
+        ),
+      );
+    await this.paymentsService.refreshBillTotals(bill.id, manager);
+    await this.outbox.record(
       {
-        status: BillStatus.WRITTEN_OFF,
-        note: '退租统一结算',
+        eventType: DomainEventType.BillGenerated,
+        aggregateType: AggregateType.Bill,
+        aggregateId: bill.id,
+        payload: { billId: bill.id, leaseId: lease.id },
       },
+      manager,
+    );
+    return bill;
+  }
+
+  /** 周期账单未收余额：退租后保留待收，按原额走正常收款流程。 */
+  private async sumUnpaidPeriodic(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<number> {
+    const bills = await manager.getRepository(Bill).find({
+      where: {
+        leaseId,
+        source: BillSource.PERIODIC,
+        status: In([BillStatus.UNPAID, BillStatus.PENDING]),
+      },
+    });
+    return addMoney(
+      ...bills.map((bill) =>
+        Math.max(0, subMoney(bill.totalAmount, bill.paidAmount)),
+      ),
     );
   }
 
   /**
    * 作废结算（B-8 / F-19）：结算单置 VOID（留痕）→ 验收单置 VOID →
-   * 租约/合同回退至结算前状态、房间回退非 VACANT → 允许重新结算生成新结算单。
-   * 口径：仅回退状态机；已发生的收款与押金清算流水保留留痕，重新结算按剩余可用额计算。
+   * 结算账单作废、押金退付流水负冲 → 租约/合同回退至结算前状态、房间回退非 VACANT →
+   * 允许重新结算生成新结算单。
+   * 口径：仅回退状态机与押金流水；已发生的收款/退付流水保留留痕。
    */
   async void(id: string, reason: string) {
     const checkout = await this.dataSource.getRepository(Checkout).findOne({
@@ -314,12 +474,12 @@ export class CheckoutService {
     return this.getById(id);
   }
 
-  /** 租客侧回退：尾期账单作废、租约回退生效、房间回退占用 */
+  /** 租客侧回退：结算账单作废、押金退付流水负冲、租约回退生效、房间回退占用 */
   private async revertLeaseTermination(
     checkout: Checkout,
     manager: EntityManager,
   ) {
-    // 尾期账单强制作废（条目清零、总额清零；已发生的收款/押金抵扣流水保留留痕）
+    // 结算账单强制作废（条目清零、总额清零；已发生的收款/退付流水保留留痕）
     if (checkout.tailBillId) {
       await manager
         .getRepository(BillItem)
@@ -329,6 +489,7 @@ export class CheckoutService {
         totalAmount: 0,
       });
     }
+    await this.reverseDepositRefunds(checkout.id, manager);
 
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: checkout.leaseId! },
@@ -350,6 +511,30 @@ export class CheckoutService {
         { id: lease.roomId, status: RoomStatus.VACANT },
         { status: RoomStatus.OCCUPIED },
       );
+  }
+
+  /** 按验收单负冲本次押金退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
+  private async reverseDepositRefunds(
+    checkoutId: string,
+    manager: EntityManager,
+  ) {
+    const transactions = await manager
+      .getRepository(DepositTransaction)
+      .find({ where: { checkoutId } });
+    for (const transaction of transactions) {
+      if (transaction.amount <= 0) continue;
+      await this.depositService.recordTransaction(
+        {
+          depositId: transaction.depositId,
+          type: transaction.type,
+          amount: -transaction.amount,
+          method: transaction.method ?? null,
+          checkoutId,
+          note: '结算作废冲回',
+        },
+        manager,
+      );
+    }
   }
 
   /** 房东侧回退：合同回退生效、恢复当前合同指针、房间回退占用 */
@@ -384,169 +569,42 @@ export class CheckoutService {
         { status: RoomStatus.OCCUPIED },
       );
   }
+}
 
-  private async resolveTailPeriodStart(
-    lease: Lease,
-    terminateDate: Date,
-    manager: EntityManager,
-  ): Promise<Date> {
-    const lastBill = await manager.getRepository(Bill).findOne({
-      where: { leaseId: lease.id, status: Not(BillStatus.VOID) },
-      order: { billingDate: 'DESC' },
+/** 定损/违约金/赔偿一次性列项（保留业务依据），在结算账单轧差中完成扣减。 */
+function buildLiabilityItems(input: {
+  terminateDate: Date;
+  damageDeduction: number;
+  tenantPenaltyAmount: number;
+  landlordCompensationAmount: number;
+}): Array<Partial<BillItem>> {
+  const items: Array<Partial<BillItem>> = [];
+  if (input.damageDeduction > 0) {
+    items.push({
+      category: BillCategory.OTHER,
+      name: '损坏扣款（验收定损）',
+      amount: input.damageDeduction,
+      periodStart: input.terminateDate,
+      periodEnd: input.terminateDate,
     });
-    const leaseStart = dayjs.utc(lease.startDate).startOf('day');
-    const candidates = [leaseStart.toDate()];
-    if (lastBill) candidates.push(dayjs.utc(lastBill.billingDate).toDate());
-    const latest = new Date(
-      Math.max(...candidates.map((date) => date.getTime())),
-    );
-    return latest;
   }
-
-  private async createTailBill(
-    input: TailBillInput,
-    manager: EntityManager,
-  ): Promise<
-    Bill & { items?: Array<{ category: BillCategory; amount: number }> }
-  > {
-    const { lease, periodStart, terminateDate } = input;
-    const periodStartDay = dayjs.utc(periodStart).startOf('day');
-    const terminateDay = dayjs.utc(terminateDate).startOf('day');
-    const cycleMonths = CYCLE_MONTHS[lease.rentCycle];
-    const cycleEnd = periodStartDay.add(cycleMonths, 'month');
-    const cycleDays = cycleEnd.diff(periodStartDay, 'day');
-    const occupiedDays = terminateDay.diff(periodStartDay, 'day') + 1;
-    const ratio = cycleDays > 0 ? occupiedDays / cycleDays : 0;
-
-    const items: Array<{
-      category: BillCategory;
-      name: string;
-      amount: number;
-      periodStart: Date;
-      periodEnd: Date;
-    }> = [
-      {
-        category: BillCategory.RENT,
-        name: '房租（尾期按天折算）',
-        amount: mulMoney(lease.rentAmount, ratio),
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      },
-    ];
-    for (const fee of lease.fees ?? []) {
-      items.push({
-        category:
-          fee.type === FeeType.OTHER ? BillCategory.OTHER : BillCategory.FEE,
-        name: fee.name,
-        amount: mulMoney(fee.amount, ratio),
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      });
-    }
-
-    if (input.finalWaterReading !== undefined) {
-      const amount = await this.utilityAmount(
-        lease,
-        MeterType.WATER,
-        periodStart,
-        input.finalWaterReading,
-        terminateDate,
-        manager,
-      );
-      items.push({
-        category: BillCategory.UTILITY,
-        name: '水费（尾期实算）',
-        amount,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      });
-    }
-    if (input.finalPowerReading !== undefined) {
-      const amount = await this.utilityAmount(
-        lease,
-        MeterType.POWER,
-        periodStart,
-        input.finalPowerReading,
-        terminateDate,
-        manager,
-      );
-      items.push({
-        category: BillCategory.UTILITY,
-        name: '电费（尾期实算）',
-        amount,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      });
-    }
-
-    if (input.damageDeduction > 0) {
-      items.push({
-        category: BillCategory.OTHER,
-        name: '损坏扣款',
-        amount: input.damageDeduction,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      });
-    }
-
-    const bill = await manager.getRepository(Bill).save(
-      manager.getRepository(Bill).create({
-        leaseId: lease.id,
-        billingDate: periodStartDay.toDate(),
-        dueDate: terminateDay.toDate(),
-        status: BillStatus.UNPAID,
-      }),
-    );
-    const savedItems = await manager.getRepository(BillItem).save(
-      items.map((item) =>
-        manager.getRepository(BillItem).create({
-          ...item,
-          billId: bill.id,
-        }),
-      ),
-    );
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-    await this.outbox.record(
-      {
-        eventType: DomainEventType.BillGenerated,
-        aggregateType: AggregateType.Bill,
-        aggregateId: bill.id,
-        payload: { billId: bill.id, leaseId: lease.id },
-      },
-      manager,
-    );
-    return { ...bill, items: savedItems };
-  }
-
-  /** 使用退租日终表读数与累计衔接量结算尾期水电。 */
-  private async utilityAmount(
-    lease: Lease,
-    type: MeterType,
-    periodStart: Date,
-    finalValue: number,
-    terminateDate: Date,
-    manager: EntityManager,
-  ): Promise<number> {
-    const meter = await this.metersService.findOrCreateRoomMeter(
-      lease.roomId,
-      type,
-      manager,
-    );
-    const previous = await manager.getRepository(MeterReading).findOne({
-      where: { meterId: meter.id, readingDate: LessThanOrEqual(periodStart) },
-      order: { readingDate: 'DESC' },
+  if (input.tenantPenaltyAmount > 0) {
+    items.push({
+      category: BillCategory.OTHER,
+      name: '提前退租违约金（租客单方，房租押金等额）',
+      amount: input.tenantPenaltyAmount,
+      periodStart: input.terminateDate,
+      periodEnd: input.terminateDate,
     });
-    const current = await saveMeterReading(manager, {
-      meterId: meter.id,
-      leaseId: lease.id,
-      readingDate: dayjs.utc(terminateDate).startOf('day').toDate(),
-      value: finalValue,
-    });
-    const previousValue = previous
-      ? billingValue(previous)
-      : meter.initialValue;
-    const unitPrice =
-      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
-    return utilityAmount(previousValue, billingValue(current), unitPrice);
   }
+  if (input.landlordCompensationAmount > 0) {
+    items.push({
+      category: BillCategory.OTHER,
+      name: '提前退租赔偿（房东单方，房租押金等额）',
+      amount: -input.landlordCompensationAmount,
+      periodStart: input.terminateDate,
+      periodEnd: input.terminateDate,
+    });
+  }
+  return items;
 }

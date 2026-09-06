@@ -189,6 +189,7 @@ describe('Apartments & Rooms (e2e)', () => {
       await http()
         .post(`/api/v1/staff/leases/${leaseId}/terminate`)
         .set(account.headers)
+        .send({ terminationReason: 'MUTUAL' })
         .expect(201);
 
       const room = await http()

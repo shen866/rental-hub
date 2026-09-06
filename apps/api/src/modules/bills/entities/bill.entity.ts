@@ -24,7 +24,7 @@ export enum BillStatus {
   WRITTEN_OFF = 'WRITTEN_OFF',
 }
 
-/** 账单来源：周期账单 / 退租尾账 / 押金账单 */
+/** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
 export enum BillSource {
   PERIODIC = 'PERIODIC',
   SETTLEMENT = 'SETTLEMENT',
@@ -52,7 +52,7 @@ export class Bill {
   @Column({ type: 'enum', enum: BillStatus, default: BillStatus.UNPAID })
   status: BillStatus;
 
-  /** 账单来源（默认周期账单；尾账由原未结账单改标 SETTLEMENT，不新建重复账单） */
+  /** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
   @Column({ type: 'enum', enum: BillSource, default: BillSource.PERIODIC })
   source: BillSource;
 

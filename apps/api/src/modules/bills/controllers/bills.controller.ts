@@ -1,3 +1,5 @@
+import { RecordRefundDto } from '../dto/record-refund.dto';
+import { Payment } from '../entities/payment.entity';
 import {
   BadRequestException,
   Body,
@@ -34,7 +36,11 @@ import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { BillCategory } from '../entities/bill-item.entity';
 import { Bill } from '../entities/bill.entity';
-import { BillResponseDto, VoidBillResponseDto } from '../dto/bill-response.dto';
+import {
+  BillDetailResponseDto,
+  BillResponseDto,
+  VoidBillResponseDto,
+} from '../dto/bill-response.dto';
 import { PaymentsService } from '../services/payments.service';
 
 /** 账单接口（查看需 bill:view，操作需 bill:manage） */
@@ -86,10 +92,11 @@ export class BillsController {
   @Get(':id')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '账单详情（附派生 isOverdue）' })
+  @ApiOkResponse({ type: BillDetailResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   getById(
     @Param('id', ParseUUIDPipe) id: string,
-  ): Promise<Bill & { isOverdue: boolean }> {
+  ): Promise<BillDetailResponseDto> {
     return this.billsService.getById(id);
   }
 
@@ -160,6 +167,20 @@ export class BillsController {
     if (!hasUtilityItems)
       throw new BadRequestException('仅包含水电项目的账单需要重新出账');
     return this.billingEngine.retryBillBilling(id);
+  }
+
+  @Post(':id/refunds')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({
+    summary: '结算账单退付登记（净退付额的实际退付，不发起转账）',
+  })
+  @ApiCreatedResponse({ type: Payment })
+  recordRefund(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: RecordRefundDto,
+  ) {
+    return this.paymentsService.recordRefund(id, user.id, dto);
   }
 
   @Post(':id/payments')
