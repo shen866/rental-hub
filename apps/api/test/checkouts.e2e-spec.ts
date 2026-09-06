@@ -2,6 +2,8 @@ import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
+import { DataSource } from 'typeorm';
+import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import { BillingScheduleService } from '../src/modules/scheduling/billing-schedule.service';
 import {
   createTestApp,
@@ -106,7 +108,10 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     const term = await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({ terminateDate: today().format('YYYY-MM-DD') })
+      .send({
+        terminationReason: 'MUTUAL',
+        terminateDate: today().format('YYYY-MM-DD'),
+      })
       .expect(201);
     const checkoutId = term.body.data.checkoutId as string;
     // 退租日早于租约结束日 → 提前退租
@@ -122,15 +127,131 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     expect(item).toBeDefined();
     expect(item.leaseId).toBe(leaseId);
 
-    // 详情：含结算单快照
+    // 详情：含结算单快照（押金全额退付 3000，无抵扣）
     const detail = await http()
       .get(`/api/v1/staff/checkouts/${checkoutId}`)
       .set(account.headers)
       .expect(200);
     expect(detail.body.data.status).toBe('SETTLED');
     expect(detail.body.data.settlement.status).toBe('SETTLED');
-    expect(detail.body.data.settlement.depositAppliedAmount).toBeGreaterThan(0);
+    expect(detail.body.data.settlement.depositReturnedAmount).toBe(3000);
+    expect(detail.body.data.settlement.depositAppliedAmount).toBe(0);
+    expect(detail.body.data.settlement.settlementNetAmount).toBe(-3000);
   });
+
+  it.each([
+    ['TENANT', 3000, 0, 3000, 0],
+    ['TENANT', 3000, 0, 1000, 2000],
+    ['TENANT', 3000, 0, 0, 3000],
+    ['LANDLORD', 0, 3000, 3000, -6000],
+    ['MUTUAL', 0, 0, 3000, -3000],
+  ])(
+    '提前退租 %s：违约金/赔偿条目、押金全额退付与轧差净额一致',
+    async (
+      terminationReason,
+      penalty,
+      compensation,
+      depositPaid,
+      expectedNet,
+    ) => {
+      const { leaseId } = await setupLease(
+        `liability-${terminationReason}`,
+        3000,
+      );
+      const bills = (
+        await http()
+          .get('/api/v1/staff/bills?pageSize=1000')
+          .set(account.headers)
+          .expect(200)
+      ).body.data.items.filter((bill: any) => bill.leaseId === leaseId);
+      for (const bill of bills) {
+        const amount =
+          bill.source === 'DEPOSIT' ? depositPaid : bill.totalAmount;
+        if (amount === 0) continue;
+        await http()
+          .post(`/api/v1/staff/bills/${bill.id}/payments`)
+          .set(account.headers)
+          .send({ amount, method: 'BANK_TRANSFER' })
+          .expect(201);
+      }
+      // 发起方式缺失/非法均不能产生清算流水或终止租约。
+      await http()
+        .post(`/api/v1/staff/leases/${leaseId}/terminate`)
+        .set(account.headers)
+        .send({ terminateDate: today().format('YYYY-MM-DD') })
+        .expect(400);
+      await http()
+        .post(`/api/v1/staff/leases/${leaseId}/terminate`)
+        .set(account.headers)
+        .send({ terminationReason: 'UNKNOWN' })
+        .expect(400);
+      const term = (
+        await http()
+          .post(`/api/v1/staff/leases/${leaseId}/terminate`)
+          .set(account.headers)
+          .send({
+            terminationReason,
+            terminateDate: today().format('YYYY-MM-DD'),
+          })
+          .expect(201)
+      ).body.data;
+      expect(term).toMatchObject({
+        isEarly: true,
+        terminationReason,
+        tenantPenaltyAmount: penalty,
+        landlordCompensationAmount: compensation,
+        settlementNetAmount: expectedNet,
+        depositReturnedAmount: depositPaid,
+      });
+      // 结算账单：违约金/赔偿/应退押金各自独立列项，总额为轧差净额
+      const settlementBill = (
+        await http()
+          .get(`/api/v1/staff/bills/${term.settlementBillId}`)
+          .set(account.headers)
+          .expect(200)
+      ).body.data;
+      expect(
+        settlementBill.items
+          .filter((item: any) => item.name.includes('违约金'))
+          .map((item: any) => item.amount),
+      ).toEqual(penalty ? [penalty] : []);
+      expect(
+        settlementBill.items
+          .filter((item: any) => item.name.includes('赔偿'))
+          .map((item: any) => item.amount),
+      ).toEqual(compensation ? [-compensation] : []);
+      expect(
+        settlementBill.items
+          .filter((item: any) => item.category === 'DEPOSIT')
+          .map((item: any) => item.amount),
+      ).toEqual(depositPaid > 0 ? [-depositPaid] : []);
+      expect(settlementBill.totalAmount).toBe(expectedNet);
+      // 押金台账：全额 REFUND、无抵扣流水
+      if (depositPaid > 0) {
+        const deposit = await app
+          .get(DataSource)
+          .getRepository(Deposit)
+          .findOneOrFail({ where: { leaseId } });
+        expect(deposit.refundedAmount).toBe(depositPaid);
+        expect(deposit.deductedAmount).toBe(0);
+        expect(deposit.status).toBe('REFUNDED');
+      }
+      const detail = (
+        await http()
+          .get(`/api/v1/staff/checkouts/${term.checkoutId}`)
+          .set(account.headers)
+          .expect(200)
+      ).body.data;
+      expect(detail.settlement).toMatchObject({
+        terminationReason,
+        tenantPenaltyAmount: penalty,
+        landlordCompensationAmount: compensation,
+        settlementNetAmount: expectedNet,
+        depositReturnedAmount: depositPaid,
+        outstandingAmount: Math.max(0, expectedNet),
+      });
+    },
+  );
 
   it('作废重算：结算 VOID 留痕、租约/房间回退，可重新退租生成新结算单', async () => {
     const { leaseId, roomId } = await setupLease('302', 3000);
@@ -138,7 +259,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     const term = await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({})
+      .send({ terminationReason: 'MUTUAL' })
       .expect(201);
     const checkoutId = term.body.data.checkoutId as string;
 
@@ -182,7 +303,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     const again = await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
-      .send({ damageDeduction: 100 })
+      .send({ terminationReason: 'MUTUAL', damageDeduction: 100 })
       .expect(201);
     expect(again.body.data.checkoutId).not.toBe(checkoutId);
 
@@ -207,7 +328,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     // 逾期筛选返回该账单且 isOverdue=true
     const overdue = await http()
       .get('/api/v1/staff/bills')
-      .query({ overdue: true })
+      .query({ overdue: true, pageSize: 1000 })
       .set(account.headers)
       .expect(200);
     const overdueBill = overdue.body.data.items.find(

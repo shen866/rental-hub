@@ -76,7 +76,7 @@ export class Checkout {
   })
   finalPowerReading?: number | null;
 
-  /** 尾期账单 id（租客侧；作废重算时联动作废） */
+  /** 退租结算账单 id（租客侧；作废重算时联动作废） */
   @Column({ type: 'varchar', nullable: true })
   tailBillId?: string | null;
 

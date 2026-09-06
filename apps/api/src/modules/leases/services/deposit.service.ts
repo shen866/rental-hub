@@ -26,6 +26,8 @@ export type RecordDepositTransactionInput = {
   method?: PaymentMethod | null;
   operatorId?: string | null;
   paymentId?: string | null;
+  /** 退租结算关联的验收单（作废重算时按验收单负冲） */
+  checkoutId?: string | null;
   note?: string | null;
 };
 
@@ -100,6 +102,7 @@ export class DepositService {
         method: input.method ?? null,
         operatorId: input.operatorId ?? null,
         paymentId: input.paymentId ?? null,
+        checkoutId: input.checkoutId ?? null,
         note: input.note ?? null,
       }),
     );

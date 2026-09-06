@@ -107,6 +107,13 @@ describe('BillingEngineService', () => {
     );
 
     const repoMap = new Map<unknown, RepoMock>([
+      [
+        Lease,
+        {
+          ...createRepoMock(),
+          findOne: jest.fn().mockResolvedValue(buildLease()),
+        },
+      ],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [MeterReading, meterReadingsRepo],

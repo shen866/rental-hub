@@ -8,7 +8,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { RentSettlementMode } from '../../bills/utils/rent-calculator';
 import { Checkout } from './checkout.entity';
+import { TerminationReason } from '../termination-reason.enum';
 
 /** 清算单状态 */
 export enum SettlementStatus {
@@ -35,6 +37,70 @@ export class Settlement {
 
   @Column({ type: 'varchar', nullable: true })
   masterLeaseId?: string | null;
+
+  /** 租金结算模式；历史及房东结算为空 */
+  @Column({ type: 'varchar', nullable: true })
+  rentSettlementMode: RentSettlementMode | null;
+
+  /** 独立日租价 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  dailyRent: number | null;
+
+  @Column({ type: 'date', nullable: true })
+  dailyRentStartDate: Date | null;
+
+  /** 实际按日计费天数（含退租日） */
+  @Column({ type: 'integer', default: 0 })
+  dailyRentDays: number;
+
+  /** 本次租金调整净额；负数为冲减应收（多退） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  rentAdjustmentAmount: number;
+
+  /** 结算账单轧差净额：正数=租客补收，负数=退付租客 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  settlementNetAmount: number;
+
+  /** 退租发起方式；历史记录及未填写的到期退租为空 */
+  @Column({ type: 'varchar', nullable: true })
+  terminationReason: TerminationReason | null;
+
+  /** 结算时是否提前退租；历史记录及拿房退房为空 */
+  @Column({ type: 'boolean', nullable: true })
+  isEarly: boolean | null;
+
+  /** 租客违约金（合同房租押金等额，已计入未结账单，不含钥匙押金） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  tenantPenaltyAmount: number;
+
+  /** 房东应另付租客的违约赔偿，独立于押金退款，不代表已支付 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  landlordCompensationAmount: number;
 
   /** 未结账单（租客侧）/ 未结应付（房东侧） */
   @Column('decimal', {
@@ -63,7 +129,7 @@ export class Settlement {
   })
   damageAmount: number;
 
-  /** 押金抵扣额（租客侧抵扣 / 房东侧被扣） */
+  /** 已废弃：押金不再抵扣账单，扣减全部发生在结算账单轧差中（恒为 0） */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -72,7 +138,7 @@ export class Settlement {
   })
   depositAppliedAmount: number;
 
-  /** 押金退回额（退租客 / 从房东回收） */
+  /** 应退押金（按已收押金全额退付，违约扣减体现在结算账单正项） */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -81,7 +147,7 @@ export class Settlement {
   })
   depositReturnedAmount: number;
 
-  /** 尾账差额：押金不足时租客倒欠（租客侧）/ 二房东补付（房东侧） */
+  /** 退租后仍需收取合计：周期账单未收余额 + 结算账单正净额（租客侧）/ 二房东补付（房东侧） */
   @Column('decimal', {
     precision: 12,
     scale: 2,

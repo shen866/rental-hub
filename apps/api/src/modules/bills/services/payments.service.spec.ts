@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
@@ -81,6 +81,12 @@ describe('assertBillPaymentAllowed', () => {
   it('部分收款（含减免）允许，不要求结清尾差', () => {
     expect(() => assertBillPaymentAllowed(bill, 500, 0.5)).not.toThrow();
     expect(() => assertBillPaymentAllowed(bill, 100, 5)).not.toThrow();
+  });
+
+  it('退付单（负总额）不能收款，只能登记退付', () => {
+    expect(() =>
+      assertBillPaymentAllowed({ ...bill, totalAmount: -800 }, 1),
+    ).toThrow('该账单为退付单，不能收款，请登记退付');
   });
 });
 
@@ -213,6 +219,51 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(depositService.syncChargeFromBill).not.toHaveBeenCalled();
     });
+
+    it('负总额退付单：未退付为 UNPAID，退付满额后为 PAID', async () => {
+      depositService.findByBillId.mockResolvedValue(null);
+      billsRepo.findOne.mockResolvedValueOnce({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        items: [{ amount: -1000 }, { amount: 200 }],
+        payments: [],
+      });
+      await service.refreshBillTotals('b1');
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: -800,
+        paidAmount: 0,
+        status: BillStatus.UNPAID,
+      });
+
+      billsRepo.findOne.mockResolvedValueOnce({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        items: [{ amount: -800 }],
+        payments: [{ amount: -800, discountAmount: 0 }],
+      });
+      await service.refreshBillTotals('b1');
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: -800,
+        paidAmount: -800,
+        status: BillStatus.PAID,
+      });
+    });
+
+    it('零总额账单自动结清', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        items: [{ amount: -1000 }, { amount: 1000 }],
+        payments: [],
+      });
+      depositService.findByBillId.mockResolvedValue(null);
+      await service.refreshBillTotals('b1');
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: 0,
+        paidAmount: 0,
+        status: BillStatus.PAID,
+      });
+    });
   });
 
   describe('recordBillPayment', () => {
@@ -301,6 +352,101 @@ describe('PaymentsService', () => {
         'b1',
         expect.objectContaining({ status: BillStatus.PAID }),
       );
+    });
+  });
+
+  describe('recordRefund', () => {
+    const input = { amount: 500, method: PaymentMethod.BANK_TRANSFER };
+    const settlementBill = {
+      id: 'b1',
+      source: BillSource.SETTLEMENT,
+      status: BillStatus.UNPAID,
+      totalAmount: -800,
+      paidAmount: 0,
+    };
+
+    it('账单不存在时抛出 404', async () => {
+      billsRepo.findOne.mockResolvedValue(null);
+      await expect(service.recordRefund('b9', 'u1', input)).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('非结算账单、正净额账单与 DEPOSIT_DEDUCT 方式均拒绝', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        ...settlementBill,
+        source: BillSource.PERIODIC,
+      });
+      await expect(service.recordRefund('b1', 'u1', input)).rejects.toThrow(
+        BadRequestException,
+      );
+      billsRepo.findOne.mockResolvedValue({
+        ...settlementBill,
+        totalAmount: 100,
+      });
+      await expect(service.recordRefund('b1', 'u1', input)).rejects.toThrow(
+        BadRequestException,
+      );
+      billsRepo.findOne.mockResolvedValue(settlementBill);
+      await expect(
+        service.recordRefund('b1', 'u1', {
+          amount: 100,
+          method: PaymentMethod.DEPOSIT_DEDUCT,
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('已作废/已核销账单拒绝登记退付', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        ...settlementBill,
+        status: BillStatus.VOID,
+      });
+      await expect(service.recordRefund('b1', 'u1', input)).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+
+    it('登记负金额退付流水，退付满额后账单结清', async () => {
+      billsRepo.findOne
+        .mockResolvedValueOnce(settlementBill)
+        .mockResolvedValue({
+          id: 'b1',
+          status: BillStatus.UNPAID,
+          items: [{ amount: -800 }],
+          payments: [{ amount: -800, discountAmount: 0 }],
+        });
+      depositService.findByBillId.mockResolvedValue(null);
+
+      await service.recordRefund('b1', 'u1', { ...input, amount: 800 });
+
+      expect(paymentsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billId: 'b1',
+          amount: -800,
+          discountAmount: 0,
+          method: PaymentMethod.BANK_TRANSFER,
+        }),
+      );
+      expect(billsRepo.update).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({
+          paidAmount: -800,
+          status: BillStatus.PAID,
+        }),
+      );
+    });
+
+    it('退付额随已登记流水递减，超额拒绝', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        ...settlementBill,
+        paidAmount: -500,
+      });
+      await expect(
+        service.recordRefund('b1', 'u1', { ...input, amount: 301 }),
+      ).rejects.toThrow('退付金额不能超过可退付金额 ¥300.00');
+      await expect(
+        service.recordRefund('b1', 'u1', { ...input, amount: 0 }),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 
@@ -522,6 +668,36 @@ describe('PaymentsService', () => {
         1000,
         expect.anything(),
         null,
+      );
+    });
+
+    it('负总额的退付单不参与分摊，也不会被修正为 PAID', async () => {
+      leaseQueryService.findById.mockResolvedValue(lease);
+      setupBills([
+        {
+          id: 'b1',
+          totalAmount: -800,
+          paidAmount: 0,
+          status: BillStatus.UNPAID,
+          billingDate: new Date('2025-01-01T00:00:00Z'),
+        },
+        {
+          id: 'b2',
+          totalAmount: 500,
+          paidAmount: 0,
+          status: BillStatus.UNPAID,
+          billingDate: new Date('2025-02-01T00:00:00Z'),
+        },
+      ]);
+      const payments = await service.recordLeasePayment('l1', 'u1', {
+        amount: 500,
+        method: PaymentMethod.CASH,
+      });
+      expect(payments).toHaveLength(1);
+      expect(payments[0]).toEqual(expect.objectContaining({ billId: 'b2' }));
+      expect(billsRepo.update).not.toHaveBeenCalledWith(
+        'b1',
+        expect.anything(),
       );
     });
   });

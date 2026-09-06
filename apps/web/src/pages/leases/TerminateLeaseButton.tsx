@@ -1,3 +1,4 @@
+import RentSettlementFields from './RentSettlementFields';
 import { useState } from 'react';
 import {
   Alert,
@@ -8,7 +9,6 @@ import {
   Input,
   InputNumber,
   Modal,
-  Radio,
   Select,
   Space,
   Spin,
@@ -25,16 +25,23 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount } from '../../lib/format';
+import {
+  TERMINATION_REASON_OPTIONS,
+  terminationLiabilityDescription,
+} from '../../lib/checkout';
 import { enumOptions, PAYMENT_METHOD } from '../../constants/enums';
 
 interface TerminateForm {
+  rentSettlementMode?: TerminateLeaseDto['rentSettlementMode'];
+  dailyRent?: number;
+  dailyRentStartDate?: Dayjs;
+  terminationReason?: TerminateLeaseDto['terminationReason'];
   inspectionNote?: string;
   damageDeduction?: number;
   terminateDate?: Dayjs;
   finalWaterReading?: number;
   finalPowerReading?: number;
   refundMethod?: string;
-  unfinishedBillHandling?: string;
 }
 
 interface TerminateLeaseButtonProps {
@@ -59,8 +66,9 @@ export default function TerminateLeaseButton({
 
   const [open, setOpen] = useState(false);
   const [terminateForm] = Form.useForm<TerminateForm>();
-  // 退租日期实时监听：早于租约结束日时提示「提前退租，默认押金不退」（仅提示，F-20）
+  // 日期和发起方式共同决定违约责任，未选日期时按今天预览。
   const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
+  const terminationReason = Form.useWatch('terminationReason', terminateForm);
 
   // 弹窗打开时才加载租约详情与账单（挂载本身不产生请求）
   const leaseQuery = useLeasesControllerGetById(leaseId, {
@@ -76,6 +84,17 @@ export default function TerminateLeaseButton({
 
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease?.endDate === null || lease?.endDate === undefined;
+  const isEarly =
+    !isOpenEnded &&
+    dayjs(watchedTerminateDate ?? dayjs()).isBefore(
+      dayjs(lease?.endDate),
+      'day',
+    );
+  const liabilityDescription = terminationLiabilityDescription(
+    isEarly,
+    terminationReason,
+    lease?.depositAmount ?? 0,
+  );
   const unpaidBillsTotal = (billsQuery.data?.data?.items ?? [])
     .filter(
       (b) =>
@@ -93,11 +112,7 @@ export default function TerminateLeaseButton({
       onSuccess: (resp) => {
         const result = resp.data as TerminateLeaseResultDto;
         setOpen(false);
-        if (result.isEarly) {
-          message.warning('该租约为提前退租，默认押金不退');
-        } else {
-          message.success('退租完成');
-        }
+        message.success('退租完成，请核对结算单中的押金和违约赔偿');
         onSuccess?.();
         // F-6：跳转验收单详情，查看完整结算（尾期账单 / 押金清算 / 结算单）
         if (result.checkoutId) {
@@ -108,9 +123,17 @@ export default function TerminateLeaseButton({
     },
   });
 
-  /** 组装退租 DTO 并提交（字段均可选，缺省由后端按今天/默认策略处理） */
+  /** 组装退租 DTO 并提交，提前退租必须指定发起方式 */
   const onTerminate = (values: TerminateForm) => {
     const dto: TerminateLeaseDto = {
+      rentSettlementMode: values.rentSettlementMode ?? 'MONTHLY',
+      ...(values.rentSettlementMode === 'DAILY'
+        ? {
+            dailyRent: values.dailyRent,
+            dailyRentStartDate: values.dailyRentStartDate?.format('YYYY-MM-DD'),
+          }
+        : {}),
+      terminationReason: values.terminationReason,
       ...(values.inspectionNote
         ? { inspectionNote: values.inspectionNote }
         : {}),
@@ -133,12 +156,6 @@ export default function TerminateLeaseButton({
         ? {
             refundMethod:
               values.refundMethod as TerminateLeaseDto['refundMethod'],
-          }
-        : {}),
-      ...(values.unfinishedBillHandling
-        ? {
-            unfinishedBillHandling:
-              values.unfinishedBillHandling as TerminateLeaseDto['unfinishedBillHandling'],
           }
         : {}),
     };
@@ -167,35 +184,28 @@ export default function TerminateLeaseButton({
         ) : (
           <>
             <Typography.Paragraph type="secondary">
-              退租将完成验收、录入终表读数、生成尾账、执行押金抵扣并释放房间，操作后租约状态变为已终止。
+              退租将完成验收、录入终表读数、生成轧差结算账单（租金多退少补、尾期水电、定损、违约金与应退押金）并释放房间；未付的周期账单保持不变，退租后走正常收款。
             </Typography.Paragraph>
-            {isOpenEnded ? (
-              <Alert
-                type="info"
-                showIcon
-                style={{ marginBottom: 16 }}
-                message="自动续租期退租"
-                description="该租约为自动续租中的不定期租约，无固定结束日，任何时点退租均不构成违约，押金按正常结算流程处理。"
-              />
-            ) : (
-              watchedTerminateDate &&
-              dayjs(watchedTerminateDate).isBefore(
-                dayjs(lease.endDate),
-                'day',
-              ) && (
-                <Alert
-                  type="warning"
-                  showIcon
-                  style={{ marginBottom: 16 }}
-                  message="提前退租"
-                  description="退租日期早于租约结束日，默认押金不退。请与租客确认后再提交（仅提示，不强制）。"
-                />
-              )
-            )}
+            <Alert
+              type={
+                isEarly && terminationReason !== 'MUTUAL' ? 'warning' : 'info'
+              }
+              showIcon
+              style={{ marginBottom: 16 }}
+              message={
+                isEarly
+                  ? '提前退租责任'
+                  : isOpenEnded
+                    ? '自动续租期退租'
+                    : '正常到期退租'
+              }
+              description={liabilityDescription}
+            />
             <Typography.Paragraph type="secondary">
-              未结账单合计：{formatAmount(unpaidBillsTotal)} 元；押金可用额：
+              未结账单合计：{formatAmount(unpaidBillsTotal)}
+              元（退租后按原额继续收取）；已收押金：
               {formatAmount(depositAvailable)}{' '}
-              元。押金将按未结账单余额自动抵扣，余款按所选方式退回。
+              元（结算时全额计入结算账单轧差，扣减在账单中体现）。
             </Typography.Paragraph>
             <Form<TerminateForm>
               form={terminateForm}
@@ -205,6 +215,22 @@ export default function TerminateLeaseButton({
             >
               <Form.Item name="terminateDate" label="退租日期（缺省今天）">
                 <DatePicker style={{ width: '100%' }} />
+              </Form.Item>
+              <RentSettlementFields
+                startDate={lease.startDate}
+                terminateDate={watchedTerminateDate ?? dayjs()}
+              />
+              <Form.Item
+                name="terminationReason"
+                label="退租发起方式"
+                rules={[
+                  { required: isEarly, message: '提前退租请选择退租发起方式' },
+                ]}
+              >
+                <Select
+                  options={TERMINATION_REASON_OPTIONS}
+                  placeholder="请选择退租发起方式"
+                />
               </Form.Item>
               <Form.Item name="inspectionNote" label="验收说明">
                 <Input.TextArea rows={2} placeholder="请输入房屋验收情况" />
@@ -226,27 +252,12 @@ export default function TerminateLeaseButton({
                   <InputNumber min={0} precision={2} style={{ width: 160 }} />
                 </Form.Item>
               </Space>
-              <Form.Item name="refundMethod" label="押金余款退回方式">
+              <Form.Item name="refundMethod" label="押金退付方式">
                 <Select
                   allowClear
                   options={enumOptions(PAYMENT_METHOD)}
                   placeholder="缺省银行转账"
                 />
-              </Form.Item>
-              <Form.Item
-                name="unfinishedBillHandling"
-                label="未完成账单处理"
-                initialValue="UNIFIED"
-                extra="统一结算：所有未完成账单核销（备注退租统一结算）；逐个结算：需先对每笔未完成账单收款后再结算。"
-              >
-                <Radio.Group>
-                  <Radio.Button value="UNIFIED">
-                    统一结算（自动核销）
-                  </Radio.Button>
-                  <Radio.Button value="INDIVIDUAL">
-                    逐个结算（先收款）
-                  </Radio.Button>
-                </Radio.Group>
               </Form.Item>
             </Form>
           </>

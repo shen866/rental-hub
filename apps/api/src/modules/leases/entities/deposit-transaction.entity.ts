@@ -54,6 +54,10 @@ export class DepositTransaction {
   @Column({ type: 'varchar', nullable: true })
   paymentId?: string | null;
 
+  /** 退租结算关联的验收单；作废重算时按验收单记等额负流水冲回 */
+  @Column({ type: 'uuid', nullable: true })
+  checkoutId?: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 

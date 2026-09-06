@@ -1,3 +1,4 @@
+import RefundButton from '../../components/RefundButton';
 import { useEffect, useMemo, useState } from 'react';
 import {
   App,
@@ -1089,6 +1090,16 @@ export default function BillListPage() {
         extra={
           detailBill && (
             <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+              {detailBill.source === BillSource.SETTLEMENT &&
+                detailRemaining < 0 && (
+                  <RefundButton
+                    billId={detailBill.id}
+                    onSuccess={() => {
+                      setDetailBill(null);
+                      void refetch();
+                    }}
+                  />
+                )}
               {detailUtility && isUnsettled(detailBill) && (
                 <>
                   <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
@@ -1190,9 +1201,11 @@ export default function BillListPage() {
             <Descriptions.Item label="已收">
               {formatAmount(detailBill.paidAmount)}
             </Descriptions.Item>
-            <Descriptions.Item label="待收">
+            <Descriptions.Item
+              label={detailRemaining < 0 ? '待退付（净退付余额）' : '待收'}
+            >
               <MoneyText
-                value={detailRemaining}
+                value={Math.abs(detailRemaining)}
                 tone={detailRemaining > 0 ? 'red' : 'green'}
               />
             </Descriptions.Item>

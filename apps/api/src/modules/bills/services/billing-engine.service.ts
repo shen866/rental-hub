@@ -1,3 +1,8 @@
+import {
+  periodicRentAmount,
+  rentMonthStart,
+  rentalMonthIndex,
+} from '../utils/rent-calculator';
 import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import {
@@ -115,8 +120,15 @@ export class BillingEngineService {
     const billingDay = startOfDay(billingDate);
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const leaseStart = startOfDay(lease.startDate);
-    const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
-    const postpaidStart = billingDay.subtract(months, 'month');
+    const monthIndex = rentalMonthIndex(lease.startDate, billingDate);
+    const prepaidEnd = rentMonthStart(
+      lease.startDate,
+      monthIndex + months,
+    ).subtract(1, 'day');
+    const postpaidStart = rentMonthStart(
+      lease.startDate,
+      Math.max(0, monthIndex - months),
+    );
     // 无固定结束日 / 到期未退仍占用：账期不收窄，按完整周期出账
     const prepaidEndClamped =
       lease.status !== LeaseStatus.EXPIRED &&
@@ -155,10 +167,12 @@ export class BillingEngineService {
         ? startOfDay(today)
         : leaseEnd;
     const dates: Date[] = [];
-    let cursor = startOfDay(lease.startDate);
+    let index = 0;
+    let cursor = rentMonthStart(lease.startDate, index);
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
-      cursor = cursor.add(months, 'month');
+      index += months;
+      cursor = rentMonthStart(lease.startDate, index);
     }
     return dates;
   }
@@ -293,12 +307,25 @@ export class BillingEngineService {
         ),
       );
     }
+    const currentLease = await manager.getRepository(Lease).findOne({
+      where: { id: lease.id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (
+      !currentLease ||
+      [LeaseStatus.TERMINATED, LeaseStatus.RENEWED, LeaseStatus.DRAFT].includes(
+        currentLease.status,
+      )
+    ) {
+      return { bill: null, created: false };
+    }
     const billingDay = startOfDay(billingDate).toDate();
     // 押金账单可能与首期账单同日出账，不能视为已生成；已作废账单允许重新生成
     const existingBills = await this.bills(manager).find({
       where: {
         leaseId: lease.id,
         billingDate: billingDay,
+        source: BillSource.PERIODIC,
         status: Not(BillStatus.VOID),
       },
       relations: { items: true },
@@ -331,7 +358,7 @@ export class BillingEngineService {
       {
         category: BillCategory.RENT,
         name: '房租',
-        amount: lease.rentAmount,
+        amount: periodicRentAmount(lease.rentAmount),
         periodStart: periods.prepaid.start,
         periodEnd: periods.prepaid.end,
       },

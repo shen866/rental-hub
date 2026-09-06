@@ -1,3 +1,4 @@
+import RefundButton from '../../components/RefundButton';
 import { useState } from 'react';
 import {
   Alert,
@@ -15,6 +16,7 @@ import {
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  useBillsControllerGetById,
   useCheckoutsControllerGetById,
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
@@ -25,9 +27,13 @@ import {
   PageCard,
   StatusTag,
 } from '../../components';
-import { CHECKOUT_STATUS, SETTLEMENT_STATUS } from '../../constants/enums';
+import {
+  BILL_STATUS,
+  CHECKOUT_STATUS,
+  SETTLEMENT_STATUS,
+} from '../../constants/enums';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
-import { isEarlyTermination } from '../../lib/checkout';
+import { isEarlyTermination, terminationReasonLabel } from '../../lib/checkout';
 import { useErrorMessage } from '../../lib/http';
 
 type CheckoutDetail = {
@@ -115,8 +121,15 @@ export default function CheckoutDetailPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
-  const { data, isLoading } = useCheckoutsControllerGetById(id);
+  const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
   const checkout = (data?.data ?? null) as CheckoutDetail | null;
+
+  // 退租轧差结算账单（仅租客侧；作废重算后为 VOID 留痕）
+  const settlementBillQuery = useBillsControllerGetById(
+    checkout?.tailBillId ?? '',
+    { query: { enabled: !!checkout?.tailBillId } },
+  );
+  const settlementBill = settlementBillQuery.data?.data || undefined;
 
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidForm] = Form.useForm<{ reason: string }>();
@@ -146,7 +159,7 @@ export default function CheckoutDetailPage() {
   const isTenantSide = !!checkout.leaseId;
   const settlement = checkout.settlement ?? null;
   const canVoid = checkout.status === 'SETTLED';
-  const early = isEarlyTermination(checkout);
+  const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
   const endDate = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
 
@@ -244,7 +257,7 @@ export default function CheckoutDetailPage() {
         <Alert
           type="info"
           showIcon
-          message="损坏赔偿价目可协商，由处理人最终录入。押金只在结算时抵扣，平时不能抵日常账单。"
+          title="损坏赔偿价目可协商，由处理人最终录入。定损计入结算账单，在轧差中从应退押金扣减。"
           style={{ marginBottom: 14 }}
         />
         <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
@@ -313,7 +326,7 @@ export default function CheckoutDetailPage() {
           <Alert
             type="warning"
             showIcon
-            message="该结算单已作废"
+            title="该结算单已作废"
             description={
               <div>
                 <div style={{ marginTop: 4, fontSize: 13 }}>
@@ -337,34 +350,135 @@ export default function CheckoutDetailPage() {
           />
         )}
 
-        {/* 提前退租结算提示 */}
-        {early && !isVoided && settlement?.status === 'SETTLED' && (
-          <Alert
-            type="warning"
-            showIcon
-            message={
-              <strong>
-                提前退租（退租日 {formatDate(checkout.terminateDate)}{' '}
-                早于租约结束日 {formatDate(endDate)}）
-              </strong>
-            }
-            description={
-              <div
-                style={{ marginTop: 4, fontSize: 12.5, color: 'var(--text-2)' }}
+        {isTenantSide && settlement && (
+          <>
+            <Descriptions size="small" column={1} style={{ marginBottom: 16 }}>
+              <Descriptions.Item label="租金结算方式">
+                {settlement.rentSettlementMode === 'DAILY'
+                  ? '转日租结算'
+                  : settlement.rentSettlementMode === 'MONTHLY'
+                    ? '按完整月结算'
+                    : '历史结算'}
+              </Descriptions.Item>
+              {settlement.rentSettlementMode === 'DAILY' && (
+                <Descriptions.Item label="日租计费依据">
+                  {formatDate(settlement.dailyRentStartDate)} 至{' '}
+                  {formatDate(checkout.terminateDate)}，
+                  {settlement.dailyRentDays} 天 ×{' '}
+                  {formatAmount(settlement.dailyRent ?? 0)} 元/天
+                </Descriptions.Item>
+              )}
+              <Descriptions.Item label="租金调整净额（正=补收、负=多退）">
+                {formatAmount(settlement.rentAdjustmentAmount ?? 0)} 元
+              </Descriptions.Item>
+              <Descriptions.Item label="退租发起方式">
+                {terminationReasonLabel(settlement.terminationReason)}
+              </Descriptions.Item>
+              <Descriptions.Item label="租客违约金（结算账单正项）">
+                {formatAmount(settlement.tenantPenaltyAmount ?? 0)} 元
+              </Descriptions.Item>
+              <Descriptions.Item label="房东违约赔偿（结算账单负项）">
+                {formatAmount(settlement.landlordCompensationAmount ?? 0)} 元
+              </Descriptions.Item>
+              <Descriptions.Item label="应退押金（按已收全额，扣减见结算账单）">
+                {formatAmount(settlement.depositReturnedAmount)} 元
+              </Descriptions.Item>
+            </Descriptions>
+
+            {checkout.tailBillId && (
+              <Card
+                size="small"
+                title="结算账单（轧差）"
+                style={{ marginBottom: 16 }}
               >
-                规则：默认押金不退。如已与租客协商豁免，豁免原因已在结算单留痕。
-              </div>
-            }
-            style={{ marginBottom: 14 }}
-          />
+                {settlementBillQuery.isLoading ? (
+                  <Spin />
+                ) : settlementBill ? (
+                  <>
+                    <Descriptions size="small" column={1}>
+                      {(settlementBill.items ?? []).map((item) => (
+                        <Descriptions.Item key={item.id} label={item.name}>
+                          <span
+                            style={{
+                              fontVariantNumeric: 'tabular-nums',
+                              color:
+                                item.amount < 0
+                                  ? 'var(--success)'
+                                  : 'var(--text-1)',
+                            }}
+                          >
+                            {item.amount < 0 ? '− ' : '+ '}
+                            {formatAmount(Math.abs(item.amount))}
+                          </span>
+                        </Descriptions.Item>
+                      ))}
+                      <Descriptions.Item label="轧差净额">
+                        <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
+                          {formatAmount(settlementBill.totalAmount)} 元（
+                          {settlementBill.totalAmount > 0
+                            ? '租客补收'
+                            : settlementBill.totalAmount < 0
+                              ? '退付租客'
+                              : '两清'}
+                          ）
+                        </strong>
+                      </Descriptions.Item>
+                      <Descriptions.Item label="收付状态">
+                        <EnumStatusTag
+                          map={BILL_STATUS}
+                          value={settlementBill.status}
+                        />
+                      </Descriptions.Item>
+                    </Descriptions>
+                    {!isVoided &&
+                      settlementBill.status === 'UNPAID' &&
+                      settlementBill.totalAmount < 0 && (
+                        <div style={{ marginTop: 12 }}>
+                          <RefundButton
+                            billId={settlementBill.id}
+                            onSuccess={() => {
+                              void settlementBillQuery.refetch();
+                              void refetch();
+                            }}
+                          />
+                        </div>
+                      )}
+                    {!isVoided &&
+                      settlementBill.status === 'UNPAID' &&
+                      settlementBill.totalAmount > 0 && (
+                        <Alert
+                          type="info"
+                          showIcon
+                          style={{ marginTop: 12 }}
+                          title={`结算账单待补收 ${formatAmount(
+                            settlementBill.totalAmount -
+                              settlementBill.paidAmount,
+                          )} 元，请到账单列表收款。`}
+                        />
+                      )}
+                  </>
+                ) : null}
+              </Card>
+            )}
+
+            {(settlement.unpaidAmount ?? 0) > 0 && (
+              <Alert
+                type="info"
+                showIcon
+                style={{ marginBottom: 16 }}
+                title={`周期账单未收 ${formatAmount(settlement.unpaidAmount)} 元`}
+                description="原周期账单保持不变，退租后请到账单列表按原额继续收取。"
+              />
+            )}
+          </>
         )}
 
         {!settlement && !isVoided && (
           <div className="ux-note">暂无结算单（尚未完成结算或未生成）</div>
         )}
 
-        {/* 结算单快照：原型风格 .settle-snapshot */}
-        {settlement && (
+        {/* 结算单快照（房东侧）：原型风格 .settle-snapshot */}
+        {!isTenantSide && settlement && (
           <div className="settle-snapshot">
             <div className="s-head">
               <span className="st">
@@ -421,8 +535,8 @@ export default function CheckoutDetailPage() {
             </div>
             <div className="s-foot">
               {settlement.outstandingAmount > 0
-                ? '押金不足抵扣，系统已自动生成补收账单向租客收取。'
-                : '押金抵扣后余款已自动退还，尾账已结清。'}
+                ? '剩余欠款保留在账单中，请到收款页面继续收取。'
+                : '以上为结算时快照；请核对原账单中的实际收款、押金和租金退款记录。'}
             </div>
             <div className="ux-note" style={{ marginTop: 8 }}>
               结算时间：{formatDateTime(settlement.createdAt)}

@@ -1,21 +1,25 @@
+import { RentSettlementService } from './services/rent-settlement.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
-import { MetersService } from '../apartments/meters.service';
 import { ApartmentsService } from '../apartments/apartments.service';
 import { Room } from '../apartments/entities/room.entity';
-import { Bill } from '../bills/entities/bill.entity';
+import { Bill, BillSource } from '../bills/entities/bill.entity';
 import { BillItem } from '../bills/entities/bill-item.entity';
-import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { PaymentsService } from '../bills/services/payments.service';
+import {
+  DepositTransaction,
+  DepositTransactionType,
+} from '../leases/entities/deposit-transaction.entity';
+import { DepositType } from '../leases/entities/deposit.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
-import { UnfinishedBillHandling } from '../leases/dto/terminate-lease.dto';
-import { SettleDepositService } from '../leases/services/settle-deposit.service';
+import { DepositService } from '../leases/services/deposit.service';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { CheckoutService } from './checkout.service';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { Settlement, SettlementStatus } from './entities/settlement.entity';
+import { TerminationReason } from './termination-reason.enum';
 
 type RepoMock = {
   find: jest.Mock;
@@ -52,7 +56,14 @@ describe('CheckoutService', () => {
   let roomRepo: RepoMock;
   let billRepo: RepoMock;
   let billItemsRepo: RepoMock;
-  let settleDepositService: { settle: jest.Mock };
+  let depositTransactionRepo: RepoMock;
+  let rentSettlement: { buildSettlementItems: jest.Mock };
+  let depositService: {
+    findByLeaseId: jest.Mock;
+    syncChargeFromBill: jest.Mock;
+    recordTransaction: jest.Mock;
+    remove: jest.Mock;
+  };
   let apartmentsService: { setCurrentMasterLease: jest.Mock };
 
   const buildLease = (overrides: Partial<Lease> = {}): Lease =>
@@ -63,13 +74,26 @@ describe('CheckoutService', () => {
       startDate: utc('2025-01-01'),
       endDate: utc('2025-06-30'),
       rentAmount: 3000,
+      depositAmount: 3000,
+      keyDepositAmount: 100,
       rentCycle: 'MONTHLY',
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       status: LeaseStatus.ACTIVE,
-      fees: [],
       ...overrides,
     }) as Lease;
+
+  const mockRentResult = (overrides: Record<string, unknown> = {}) => ({
+    rentItems: [],
+    utilityItems: [],
+    rentAdjustmentAmount: 0,
+    utilityAmount: 0,
+    rentSettlementMode: 'MONTHLY',
+    dailyRent: null,
+    dailyRentStartDate: null,
+    dailyRentDays: 0,
+    ...overrides,
+  });
 
   beforeEach(async () => {
     checkoutRepo = createRepoMock('c');
@@ -77,26 +101,22 @@ describe('CheckoutService', () => {
     leaseRepo = createRepoMock('l');
     roomRepo = createRepoMock('r');
     billRepo = createRepoMock('b');
-    // 缺省无未完成账单（handleUnfinishedBills 查询）
-    billRepo.find.mockResolvedValue([]);
-    const meterReadingsRepo = createRepoMock('m');
     billItemsRepo = createRepoMock('i');
+    depositTransactionRepo = createRepoMock('tx');
     const masterLeaseRepo = createRepoMock('ml');
+    // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
+    billRepo.find.mockResolvedValue([]);
 
-    settleDepositService = {
-      settle: jest.fn().mockResolvedValue({
-        deposits: [],
-        deductTransactions: [],
-        refundTransactions: [],
-        unpaidBeforeAmount: 100,
-        deductedAmount: 200,
-        refundedAmount: 300,
-        outstandingAmount: 0,
-        settlementBillIds: ['b9'],
-      }),
+    rentSettlement = {
+      buildSettlementItems: jest.fn().mockResolvedValue(mockRentResult()),
+    };
+    depositService = {
+      findByLeaseId: jest.fn().mockResolvedValue([]),
+      syncChargeFromBill: jest.fn(),
+      recordTransaction: jest.fn(),
+      remove: jest.fn(),
     };
     const paymentsService = { refreshBillTotals: jest.fn() };
-    const metersService = { findOrCreateRoomMeter: jest.fn() };
     apartmentsService = { setCurrentMasterLease: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
@@ -106,7 +126,7 @@ describe('CheckoutService', () => {
       [Room, roomRepo],
       [Bill, billRepo],
       [BillItem, billItemsRepo],
-      [MeterReading, meterReadingsRepo],
+      [DepositTransaction, depositTransactionRepo],
       [MasterLease, masterLeaseRepo],
     ]);
     const getRepository = jest.fn((entity: unknown) => {
@@ -124,10 +144,10 @@ describe('CheckoutService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         CheckoutService,
+        { provide: RentSettlementService, useValue: rentSettlement },
         { provide: DataSource, useValue: dataSource },
         { provide: PaymentsService, useValue: paymentsService },
-        { provide: MetersService, useValue: metersService },
-        { provide: SettleDepositService, useValue: settleDepositService },
+        { provide: DepositService, useValue: depositService },
         { provide: ApartmentsService, useValue: apartmentsService },
         { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
@@ -135,17 +155,48 @@ describe('CheckoutService', () => {
     service = module.get(CheckoutService);
   });
 
-  describe('terminateLease（退租结算编排）', () => {
-    it('完整结算：尾期账单 → 押金清算 → 结算快照 → 状态置终；提前退租返回 isEarly', async () => {
+  describe('terminateLease（退租轧差结算编排）', () => {
+    it('完整结算：租金/水电/押金/定损合并为一张轧差结算账单，快照与状态置终', async () => {
       leaseRepo.findOne.mockResolvedValue(buildLease());
-      // resolveTailPeriodStart 的 lastBill 查询：无历史账单
-      billRepo.findOne.mockResolvedValue(null);
+      rentSettlement.buildSettlementItems.mockResolvedValue(
+        mockRentResult({
+          rentItems: [
+            {
+              category: 'RENT',
+              name: '按完整月结算调整',
+              amount: -500,
+            },
+          ],
+          utilityItems: [
+            { category: 'UTILITY', name: '水费（尾期实算）', amount: 100 },
+          ],
+          rentAdjustmentAmount: -500,
+          utilityAmount: 100,
+        }),
+      );
+      depositService.findByLeaseId.mockResolvedValue([
+        {
+          id: 'd1',
+          leaseId: 'l1',
+          type: DepositType.ROOM,
+          amount: 1000,
+          paidAmount: 1000,
+          status: 'PAID',
+          billId: 'db1',
+        },
+      ]);
+      // voidDepositBillIfOpen 的押金账单查询：已结清不作废
+      billRepo.findOne.mockResolvedValue({ id: 'db1', status: 'PAID' });
+      billRepo.find.mockResolvedValue([
+        { id: 'pb1', totalAmount: 1200, paidAmount: 0 },
+      ]);
 
       const result = await service.terminateLease(
         'l1',
         {
           terminateDate: '2025-03-15',
-          damageDeduction: 50,
+          terminationReason: TerminationReason.MUTUAL,
+          damageDeduction: 100,
           inspectionNote: '墙面污损',
         },
         'u1',
@@ -153,19 +204,50 @@ describe('CheckoutService', () => {
 
       // 提前退租（退租日早于结束日）
       expect(result.isEarly).toBe(true);
-      // 结算快照金额取自押金清算结果
+      // 结算账单：租金调整 -500 + 水电 100 + 应退押金 -1000 + 定损 100 = -1300
+      expect(billRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          leaseId: 'l1',
+          source: BillSource.SETTLEMENT,
+          billingDate: utc('2025-03-15'),
+          dueDate: utc('2025-03-15'),
+        }),
+      );
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<{
+        name: string;
+        amount: number;
+      }>;
+      expect(items.map((item) => [item.name, item.amount])).toEqual([
+        ['按完整月结算调整', -500],
+        ['水费（尾期实算）', 100],
+        ['应退押金（房租押金）', -1000],
+        ['损坏扣款（验收定损）', 100],
+      ]);
+      expect(result.settlementNetAmount).toBe(-1300);
+      // 押金全额记 REFUND 流水并关联验收单
+      expect(depositService.recordTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          depositId: 'd1',
+          type: DepositTransactionType.REFUND,
+          amount: 1000,
+          checkoutId: expect.any(String),
+        }),
+        expect.anything(),
+      );
+      // 结算快照：净额 -1300，周期账单未收 1200 不参与轧差
       expect(settlementRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           leaseId: 'l1',
-          unpaidAmount: 100,
-          depositAppliedAmount: 200,
-          depositReturnedAmount: 300,
-          outstandingAmount: 0,
-          damageAmount: 50,
+          settlementNetAmount: -1300,
+          unpaidAmount: 1200,
+          outstandingAmount: 1200,
+          depositAppliedAmount: 0,
+          depositReturnedAmount: 1000,
+          damageAmount: 100,
           status: SettlementStatus.SETTLED,
         }),
       );
-      // 验收单 → SETTLED 并记录尾期账单
+      // 验收单 → SETTLED 并记录结算账单
       expect(checkoutRepo.update).toHaveBeenCalledWith(
         expect.any(String),
         expect.objectContaining({
@@ -173,26 +255,71 @@ describe('CheckoutService', () => {
           tailBillId: expect.any(String),
         }),
       );
-      // 房间释放、租约终止
       expect(roomRepo.update).toHaveBeenCalledWith('r1', { status: 'VACANT' });
       expect(leaseRepo.update).toHaveBeenCalledWith('l1', {
         status: 'TERMINATED',
         terminatedAt: expect.any(Date),
       });
-      // 尾期账单含按天折算房租与损坏扣款
-      const items = billItemsRepo.save.mock.calls[0][0] as Array<{
-        name: string;
-        amount: number;
-      }>;
-      expect(items.map((item) => item.name)).toEqual([
-        '房租（尾期按天折算）',
-        '损坏扣款',
+      expect(result.unpaidPeriodicAmount).toBe(1200);
+    });
+
+    it('无任何结算条目时不建结算账单', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+
+      const result = await service.terminateLease(
+        'l1',
+        { terminateDate: '2025-07-01' },
+        'u1',
+      );
+
+      expect(billRepo.save).not.toHaveBeenCalled();
+      expect(result.settlementBillId).toBeNull();
+      expect(result.settlementNetAmount).toBe(0);
+      expect(checkoutRepo.update).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ tailBillId: null }),
+      );
+    });
+
+    it('未收押金的账单作废且押金记录删除，不产生退付条目', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      depositService.findByLeaseId.mockResolvedValue([
+        {
+          id: 'd1',
+          leaseId: 'l1',
+          type: DepositType.ROOM,
+          amount: 1000,
+          paidAmount: 0,
+          status: 'UNPAID',
+          billId: 'db1',
+        },
       ]);
+      billRepo.findOne.mockResolvedValue({ id: 'db1', status: 'UNPAID' });
+
+      const result = await service.terminateLease(
+        'l1',
+        { terminateDate: '2025-07-01' },
+        'u1',
+      );
+
+      expect(billItemsRepo.update).toHaveBeenCalledWith(
+        { billId: 'db1' },
+        { amount: 0 },
+      );
+      expect(billRepo.update).toHaveBeenCalledWith('db1', {
+        status: 'VOID',
+        totalAmount: 0,
+      });
+      expect(depositService.remove).toHaveBeenCalledWith(
+        'd1',
+        expect.anything(),
+      );
+      expect(depositService.recordTransaction).not.toHaveBeenCalled();
+      expect(result.depositReturnedAmount).toBe(0);
     });
 
     it('到期后退租（退租日晚于结束日）isEarly=false', async () => {
       leaseRepo.findOne.mockResolvedValue(buildLease());
-      billRepo.findOne.mockResolvedValue(null);
 
       const result = await service.terminateLease(
         'l1',
@@ -204,7 +331,6 @@ describe('CheckoutService', () => {
 
     it('自动续租的不定期租约（endDate 为 null）退租不构成违约 isEarly=false', async () => {
       leaseRepo.findOne.mockResolvedValue(buildLease({ endDate: null }));
-      billRepo.findOne.mockResolvedValue(null);
 
       const result = await service.terminateLease(
         'l1',
@@ -212,6 +338,73 @@ describe('CheckoutService', () => {
         'u1',
       );
       expect(result.isEarly).toBe(false);
+    });
+
+    it('提前退租缺少发起方式时拒绝，不创建结算', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      await expect(
+        service.terminateLease('l1', { terminateDate: '2025-03-15' }, 'u1'),
+      ).rejects.toThrow('提前退租请选择退租发起方式');
+      expect(checkoutRepo.save).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [TerminationReason.TENANT, '2025-03-15', utc('2025-06-30'), 3000, 0],
+      [TerminationReason.LANDLORD, '2025-03-15', utc('2025-06-30'), 0, 3000],
+      [TerminationReason.MUTUAL, '2025-03-15', utc('2025-06-30'), 0, 0],
+      ...Object.values(TerminationReason).flatMap((reason) => [
+        [reason, '2025-06-30', utc('2025-06-30'), 0, 0] as const,
+        [reason, '2025-07-01', utc('2025-06-30'), 0, 0] as const,
+        [reason, '2025-07-01', null, 0, 0] as const,
+      ]),
+    ] as const)(
+      '责任与金额：%s，退租日 %s，结束日 %s',
+      async (reason, date, endDate, penalty, compensation) => {
+        leaseRepo.findOne.mockResolvedValue(buildLease({ endDate }));
+        const result = await service.terminateLease(
+          'l1',
+          { terminateDate: date, terminationReason: reason },
+          'u1',
+        );
+        expect(result).toMatchObject({
+          tenantPenaltyAmount: penalty,
+          landlordCompensationAmount: compensation,
+        });
+        expect(settlementRepo.save).toHaveBeenCalledWith(
+          expect.objectContaining({
+            terminationReason: reason,
+            tenantPenaltyAmount: penalty,
+            landlordCompensationAmount: compensation,
+          }),
+        );
+        const items = (billItemsRepo.save.mock.calls[0]?.[0] ?? []) as Array<{
+          name: string;
+          amount: number;
+        }>;
+        expect(
+          items
+            .filter((item) => item.name.includes('违约金'))
+            .map((item) => item.amount),
+        ).toEqual(penalty ? [penalty] : []);
+        expect(
+          items
+            .filter((item) => item.name.includes('赔偿'))
+            .map((item) => item.amount),
+        ).toEqual(compensation ? [-compensation] : []);
+      },
+    );
+
+    it('合同押金为零时单方提前退租违约金为零', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease({ depositAmount: 0 }));
+      const result = await service.terminateLease(
+        'l1',
+        {
+          terminateDate: '2025-03-15',
+          terminationReason: TerminationReason.TENANT,
+        },
+        'u1',
+      );
+      expect(result.tenantPenaltyAmount).toBe(0);
     });
 
     it('非生效租约不可退租', async () => {
@@ -222,71 +415,10 @@ describe('CheckoutService', () => {
         BadRequestException,
       );
     });
-
-    it('缺省统一结算：结算后未完成账单批量核销 WRITTEN_OFF 并备注退租统一结算', async () => {
-      leaseRepo.findOne.mockResolvedValue(buildLease());
-      // resolveTailPeriodStart 的 lastBill 查询：无历史账单
-      billRepo.findOne.mockResolvedValue(null);
-      billRepo.find.mockResolvedValue([
-        { id: 'b1', totalAmount: 100, paidAmount: 0 },
-        { id: 'b2', totalAmount: 50, paidAmount: 20 },
-      ]);
-
-      const result = await service.terminateLease(
-        'l1',
-        { terminateDate: '2025-03-15' },
-        'u1',
-      );
-
-      expect(result.unfinishedBillHandling).toBe('UNIFIED');
-      expect(billRepo.update).toHaveBeenCalledWith(
-        expect.objectContaining({ id: expect.any(Object) }),
-        { status: 'WRITTEN_OFF', note: '退租统一结算' },
-      );
-      // In() 批量条件：按 id 覆盖两张未完成账单
-      const criteria = billRepo.update.mock.calls[0][0] as {
-        id: { _value: string[] };
-      };
-      expect(criteria.id._value).toEqual(['b1', 'b2']);
-    });
-
-    it('逐个结算：仍有未完成账单时拒绝并提示', async () => {
-      leaseRepo.findOne.mockResolvedValue(buildLease());
-      billRepo.findOne.mockResolvedValue(null);
-      billRepo.find.mockResolvedValue([{ id: 'b1' }]);
-
-      await expect(
-        service.terminateLease(
-          'l1',
-          {
-            terminateDate: '2025-03-15',
-            unfinishedBillHandling: UnfinishedBillHandling.INDIVIDUAL,
-          },
-          'u1',
-        ),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('逐个结算：全部结清后正常结算且不触发核销', async () => {
-      leaseRepo.findOne.mockResolvedValue(buildLease());
-      billRepo.findOne.mockResolvedValue(null);
-      billRepo.find.mockResolvedValue([]);
-
-      const result = await service.terminateLease(
-        'l1',
-        {
-          terminateDate: '2025-03-15',
-          unfinishedBillHandling: UnfinishedBillHandling.INDIVIDUAL,
-        },
-        'u1',
-      );
-      expect(result.unfinishedBillHandling).toBe('INDIVIDUAL');
-      expect(billRepo.update).not.toHaveBeenCalled();
-    });
   });
 
   describe('void（作废重算状态回退）', () => {
-    it('租客侧：settlement 置 VOID 留痕、租约回退生效、房间回退占用、尾期账单作废', async () => {
+    it('租客侧：settlement 置 VOID 留痕、结算账单作废、押金流水负冲、租约/房间回退', async () => {
       checkoutRepo.findOne
         .mockResolvedValueOnce({
           id: 'c1',
@@ -300,6 +432,16 @@ describe('CheckoutService', () => {
         checkoutId: 'c1',
         status: SettlementStatus.SETTLED,
       });
+      depositTransactionRepo.find.mockResolvedValue([
+        {
+          id: 'tx1',
+          depositId: 'd1',
+          type: DepositTransactionType.REFUND,
+          amount: 1000,
+          method: 'BANK_TRANSFER',
+          checkoutId: 'c1',
+        },
+      ]);
       leaseRepo.findOne.mockResolvedValue(
         buildLease({
           status: LeaseStatus.TERMINATED,
@@ -317,6 +459,26 @@ describe('CheckoutService', () => {
       expect(checkoutRepo.update).toHaveBeenCalledWith('c1', {
         status: CheckoutStatus.VOID,
       });
+      // 结算账单强制作废：条目清零、状态 VOID、总额清零
+      expect(billItemsRepo.update).toHaveBeenCalledWith(
+        { billId: 'tail1' },
+        { amount: 0 },
+      );
+      expect(billRepo.update).toHaveBeenCalledWith('tail1', {
+        status: 'VOID',
+        totalAmount: 0,
+      });
+      // 押金退付流水负冲
+      expect(depositService.recordTransaction).toHaveBeenCalledWith(
+        expect.objectContaining({
+          depositId: 'd1',
+          type: DepositTransactionType.REFUND,
+          amount: -1000,
+          checkoutId: 'c1',
+          note: '结算作废冲回',
+        }),
+        expect.anything(),
+      );
       // 租约回退 ACTIVE（结束日在未来）、清空终止时间
       expect(leaseRepo.update).toHaveBeenCalledWith('l1', {
         status: LeaseStatus.ACTIVE,
@@ -327,15 +489,35 @@ describe('CheckoutService', () => {
         { id: 'r1', status: 'VACANT' },
         { status: 'OCCUPIED' },
       );
-      // 尾期账单强制作废：条目清零、状态 VOID、总额清零
-      expect(billItemsRepo.update).toHaveBeenCalledWith(
-        { billId: 'tail1' },
-        { amount: 0 },
+    });
+
+    it('已负冲的押金流水不重复冲回', async () => {
+      checkoutRepo.findOne
+        .mockResolvedValueOnce({
+          id: 'c1',
+          leaseId: 'l1',
+          status: CheckoutStatus.SETTLED,
+        })
+        .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
+      settlementRepo.findOne.mockResolvedValue(null);
+      depositTransactionRepo.find.mockResolvedValue([
+        {
+          id: 'tx1',
+          depositId: 'd1',
+          type: DepositTransactionType.REFUND,
+          amount: -1000,
+          checkoutId: 'c1',
+        },
+      ]);
+      leaseRepo.findOne.mockResolvedValue(
+        buildLease({
+          status: LeaseStatus.TERMINATED,
+          endDate: utc('2099-12-31'),
+        }),
       );
-      expect(billRepo.update).toHaveBeenCalledWith('tail1', {
-        status: 'VOID',
-        totalAmount: 0,
-      });
+
+      await service.void('c1', '重算');
+      expect(depositService.recordTransaction).not.toHaveBeenCalled();
     });
 
     it('结束日已过：租约回退 EXPIRED', async () => {
@@ -347,6 +529,7 @@ describe('CheckoutService', () => {
         })
         .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
       settlementRepo.findOne.mockResolvedValue(null);
+      depositTransactionRepo.find.mockResolvedValue([]);
       leaseRepo.findOne.mockResolvedValue(
         buildLease({
           status: LeaseStatus.TERMINATED,
