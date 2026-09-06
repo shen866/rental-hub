@@ -459,7 +459,7 @@ export default function DashboardPage() {
             )}`}
             sub={
               earliestOverdue
-                ? `含押金抵扣可用，优先处理金额最大的 ${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
+                ? `优先处理金额最大的 ${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
                     earliestOverdue.totalAmount - earliestOverdue.paidAmount,
                   )}）`
                 : '建议尽快催收'

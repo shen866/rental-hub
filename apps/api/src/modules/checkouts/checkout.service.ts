@@ -227,7 +227,7 @@ export class CheckoutService {
 
       await manager.getRepository(Checkout).update(checkout.id, {
         status: CheckoutStatus.SETTLED,
-        tailBillId: settlementBill?.id ?? null,
+        settlementBillId: settlementBill?.id ?? null,
       });
       await manager.getRepository(Room).update(lease.roomId, {
         status: RoomStatus.VACANT,
@@ -480,11 +480,11 @@ export class CheckoutService {
     manager: EntityManager,
   ) {
     // 结算账单强制作废（条目清零、总额清零；已发生的收款/退付流水保留留痕）
-    if (checkout.tailBillId) {
+    if (checkout.settlementBillId) {
       await manager
         .getRepository(BillItem)
-        .update({ billId: checkout.tailBillId }, { amount: 0 });
-      await manager.getRepository(Bill).update(checkout.tailBillId, {
+        .update({ billId: checkout.settlementBillId }, { amount: 0 });
+      await manager.getRepository(Bill).update(checkout.settlementBillId, {
         status: BillStatus.VOID,
         totalAmount: 0,
       });

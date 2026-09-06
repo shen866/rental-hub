@@ -46,7 +46,7 @@ type CheckoutDetail = {
   terminateDate?: string | null;
   finalWaterReading?: number | null;
   finalPowerReading?: number | null;
-  tailBillId?: string | null;
+  settlementBillId?: string | null;
   createdAt: string;
   updatedAt: string;
   settlement?: Settlement | null;
@@ -126,8 +126,8 @@ export default function CheckoutDetailPage() {
 
   // 退租轧差结算账单（仅租客侧；作废重算后为 VOID 留痕）
   const settlementBillQuery = useBillsControllerGetById(
-    checkout?.tailBillId ?? '',
-    { query: { enabled: !!checkout?.tailBillId } },
+    checkout?.settlementBillId ?? '',
+    { query: { enabled: !!checkout?.settlementBillId } },
   );
   const settlementBill = settlementBillQuery.data?.data || undefined;
 
@@ -385,7 +385,7 @@ export default function CheckoutDetailPage() {
               </Descriptions.Item>
             </Descriptions>
 
-            {checkout.tailBillId && (
+            {checkout.settlementBillId && (
               <Card
                 size="small"
                 title="结算账单（轧差）"

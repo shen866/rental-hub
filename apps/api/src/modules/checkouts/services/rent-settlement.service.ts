@@ -28,7 +28,7 @@ import {
 dayjs.extend(utc);
 
 /** 校验日租独立定价与转换区间；显式起点避免隐式重算历史月份。 */
-export function validateRentSettlement(
+function validateRentSettlement(
   lease: Lease,
   dto: TerminateLeaseDto,
   terminateDate: Date,

@@ -4389,7 +4389,7 @@
           "method": {
             "type": "string",
             "nullable": true,
-            "description": "收退方式（DEDUCT 固定 DEPOSIT_DEDUCT；无现金流的结转/账单联动 CHARGE 为空）",
+            "description": "收退方式（续租结转等无现金流流水为空）",
             "enum": [
               "CASH",
               "WECHAT",
@@ -4403,11 +4403,6 @@
             "type": "string",
             "nullable": true,
             "description": "操作人"
-          },
-          "paymentId": {
-            "type": "string",
-            "nullable": true,
-            "description": "抵扣关联的 Payment(DEPOSIT_DEDUCT)"
           },
           "checkoutId": {
             "type": "string",
@@ -4667,7 +4662,7 @@
           "adjustmentCheckoutId": {
             "type": "string",
             "nullable": true,
-            "description": "退租调整对应的验收单；原始收费明细保持不变，撤销时只冲回本次调整"
+            "description": "退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废"
           },
           "adjustsItemId": {
             "type": "string",
@@ -6348,10 +6343,10 @@
             "nullable": true,
             "description": "终表电表读数（快照）"
           },
-          "tailBillId": {
+          "settlementBillId": {
             "type": "string",
             "nullable": true,
-            "description": "退租结算账单 id（租客侧；作废重算时联动作废）"
+            "description": "退租轧差结算账单 id（租客侧；作废重算时联动作废）"
           },
           "lease": {
             "nullable": true,
@@ -6772,7 +6767,7 @@
           },
           "depositAppliedAmount": {
             "type": "number",
-            "description": "已废弃：押金不再抵扣账单，扣减全部发生在结算账单轧差中（恒为 0）"
+            "description": "押金抵扣额：房东侧被扣；租客侧恒为 0（退租不再抵扣，扣减在结算账单轧差中体现）"
           },
           "depositReturnedAmount": {
             "type": "number",

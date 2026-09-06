@@ -29,7 +29,7 @@ function makeCheckout(overrides: Partial<Checkout> = {}): Checkout {
     terminateDate: daysFromNow(10),
     finalWaterReading: null,
     finalPowerReading: null,
-    tailBillId: null,
+    settlementBillId: null,
     lease: makeLease(),
     masterLease: null,
     createdAt: daysAgo(5),
@@ -50,7 +50,7 @@ function makeMasterCheckout(overrides: Partial<Checkout> = {}): Checkout {
     terminateDate: daysFromNow(5),
     finalWaterReading: null,
     finalPowerReading: null,
-    tailBillId: null,
+    settlementBillId: null,
     lease: null,
     masterLease: {
       id: 'ml-1',

@@ -252,7 +252,7 @@ describe('CheckoutService', () => {
         expect.any(String),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
-          tailBillId: expect.any(String),
+          settlementBillId: expect.any(String),
         }),
       );
       expect(roomRepo.update).toHaveBeenCalledWith('r1', { status: 'VACANT' });
@@ -277,7 +277,7 @@ describe('CheckoutService', () => {
       expect(result.settlementNetAmount).toBe(0);
       expect(checkoutRepo.update).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({ tailBillId: null }),
+        expect.objectContaining({ settlementBillId: null }),
       );
     });
 
@@ -424,7 +424,7 @@ describe('CheckoutService', () => {
           id: 'c1',
           leaseId: 'l1',
           status: CheckoutStatus.SETTLED,
-          tailBillId: 'tail1',
+          settlementBillId: 'tail1',
         })
         .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
       settlementRepo.findOne.mockResolvedValue({

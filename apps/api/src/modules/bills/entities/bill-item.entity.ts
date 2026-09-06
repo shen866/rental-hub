@@ -43,7 +43,7 @@ export class BillItem {
   })
   amount: number;
 
-  /** 退租调整对应的验收单；原始收费明细保持不变，撤销时只冲回本次调整 */
+  /** 退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废 */
   @Column({ type: 'uuid', nullable: true })
   adjustmentCheckoutId?: string | null;
 
