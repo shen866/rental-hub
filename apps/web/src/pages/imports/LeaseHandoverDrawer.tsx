@@ -27,7 +27,9 @@ import {
 import type {
   Bill,
   ImportHandoverDtoRentCycle,
-  ImportHandoverItemDto,
+  Lease,
+  LeaseDetailResponseDto,
+  LeaseListItemResponseDto,
   MeterReading,
 } from '@rental-hub/api-client';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
@@ -62,19 +64,23 @@ interface DepositFormValues {
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 
+/** 抽屉可接收的租约形态：列表项 / 实体 / 详情 */
+export type HandoverLease =
+  Lease | LeaseListItemResponseDto | LeaseDetailResponseDto;
+
 /** 读数选项：只列本租约起租后、接管日前的读数，排除已归属其他租约的记录。 */
 function useBaselineOptions(
-  item: ImportHandoverItemDto | null,
+  lease: HandoverLease | null,
   meterType: 'WATER' | 'POWER',
   readings: MeterReading[] | undefined,
 ) {
   return useMemo(() => {
-    const handover = item?.lease.importHandover;
-    if (!item || !handover) return [];
-    const start = dayjs(item.lease.startDate);
+    const handover = lease?.importHandover;
+    if (!lease || !handover) return [];
+    const start = dayjs(lease.startDate);
     const takeover = dayjs(handover.takeoverDate);
     return (readings ?? [])
-      .filter((r) => !r.leaseId || r.leaseId === item.lease.id)
+      .filter((r) => !r.leaseId || r.leaseId === lease.id)
       .filter(
         (r) =>
           !dayjs(r.readingDate).isBefore(start, 'day') &&
@@ -84,15 +90,15 @@ function useBaselineOptions(
         value: r.id,
         label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
       }));
-  }, [item, readings, meterType]);
+  }, [lease, readings, meterType]);
 }
 
 /** 接管办理抽屉：期限、租金、水电起算读数、押金、待核实账单分区独立确认。 */
 export function LeaseHandoverDrawer({
-  item,
+  lease,
   onClose,
 }: {
-  item: ImportHandoverItemDto | null;
+  lease: HandoverLease | null;
   onClose: () => void;
 }) {
   const { message } = App.useApp();
@@ -106,7 +112,6 @@ export function LeaseHandoverDrawer({
   const [depositForm] = Form.useForm<DepositFormValues>();
   const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
 
-  const lease = item?.lease;
   const handover = lease?.importHandover;
   const leaseId = lease?.id;
 
@@ -196,31 +201,31 @@ export function LeaseHandoverDrawer({
   };
 
   const { data: waterReadingsData } = useMeterReadingsControllerList(
-    item
-      ? { roomId: item.lease.roomId, meterType: 'WATER', pageSize: 1000 }
+    lease
+      ? { roomId: lease.roomId, meterType: 'WATER', pageSize: 1000 }
       : undefined,
-    { query: { enabled: item !== null } },
+    { query: { enabled: lease !== null } },
   );
   const { data: powerReadingsData } = useMeterReadingsControllerList(
-    item
-      ? { roomId: item.lease.roomId, meterType: 'POWER', pageSize: 1000 }
+    lease
+      ? { roomId: lease.roomId, meterType: 'POWER', pageSize: 1000 }
       : undefined,
-    { query: { enabled: item !== null } },
+    { query: { enabled: lease !== null } },
   );
   const waterOptions = useBaselineOptions(
-    item,
+    lease,
     'WATER',
     waterReadingsData?.data?.items,
   );
   const powerOptions = useBaselineOptions(
-    item,
+    lease,
     'POWER',
     powerReadingsData?.data?.items,
   );
 
   const { data: billsData } = useBillsControllerList(
     { status: BillStatus.UNVERIFIED, pageSize: 1000 },
-    { query: { enabled: item !== null } },
+    { query: { enabled: lease !== null } },
   );
   const unverifiedBills = useMemo(
     () => (billsData?.data?.items ?? []).filter((b) => b.leaseId === leaseId),
@@ -289,10 +294,10 @@ export function LeaseHandoverDrawer({
           : '接管办理'
       }
       width={640}
-      open={item !== null}
+      open={lease !== null}
       onClose={onClose}
     >
-      {item && handover && (
+      {lease && handover && (
         <Typography.Paragraph type="secondary">
           来源台账 {handover.sourceName}（编号 {handover.leaseRef}）· 接管日{' '}
           {formatDate(handover.takeoverDate)}
@@ -302,7 +307,7 @@ export function LeaseHandoverDrawer({
         </Typography.Paragraph>
       )}
 
-      {item && handover && isActiveLease && (
+      {lease && handover && isActiveLease && (
         <>
           {handover.termType === '待核实' && (
             <Card
@@ -336,7 +341,7 @@ export function LeaseHandoverDrawer({
                           style={{ width: '100%' }}
                           disabledDate={(d) =>
                             d.isBefore(
-                              dayjs(item.lease.startDate).add(1, 'day'),
+                              dayjs(lease.startDate).add(1, 'day'),
                               'day',
                             )
                           }
@@ -382,9 +387,9 @@ export function LeaseHandoverDrawer({
                     disabledDate={(d) =>
                       d.isBefore(
                         dayjs(
-                          handover.takeoverDate > item.lease.startDate
+                          handover.takeoverDate > lease.startDate
                             ? handover.takeoverDate
-                            : item.lease.startDate,
+                            : lease.startDate,
                         ),
                         'day',
                       )
@@ -635,23 +640,23 @@ export function LeaseHandoverDrawer({
               </Form>
             </Card>
           )}
-
-          {unverifiedBills.length > 0 && (
-            <Card
-              size="small"
-              title={`待核实账单（${unverifiedBills.length} 笔）`}
-              style={{ marginBottom: 16 }}
-            >
-              <Table<Bill>
-                size="small"
-                rowKey="id"
-                columns={billColumns}
-                dataSource={unverifiedBills}
-                pagination={false}
-              />
-            </Card>
-          )}
         </>
+      )}
+
+      {lease && unverifiedBills.length > 0 && (
+        <Card
+          size="small"
+          title={`待核实账单（${unverifiedBills.length} 笔）`}
+          style={{ marginBottom: 16 }}
+        >
+          <Table<Bill>
+            size="small"
+            rowKey="id"
+            columns={billColumns}
+            dataSource={unverifiedBills}
+            pagination={false}
+          />
+        </Card>
       )}
 
       <VerifyOpeningBillModal
