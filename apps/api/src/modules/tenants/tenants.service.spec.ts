@@ -1,11 +1,13 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { LeaseQueryService } from '../leases';
 import { Tenant } from './entities/tenant.entity';
 import { TenantsService } from './tenants.service';
 
 describe('TenantsService', () => {
   let service: TenantsService;
+  const leaseQueryService = { findEffectiveByTenantIds: jest.fn() };
   let tenantsRepository: {
     find: jest.Mock;
     findAndCount: jest.Mock;
@@ -17,6 +19,7 @@ describe('TenantsService', () => {
   };
 
   beforeEach(async () => {
+    leaseQueryService.findEffectiveByTenantIds.mockResolvedValue([]);
     tenantsRepository = {
       find: jest.fn(),
       findAndCount: jest.fn(),
@@ -29,6 +32,7 @@ describe('TenantsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TenantsService,
+        { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: getRepositoryToken(Tenant), useValue: tenantsRepository },
       ],
     }).compile();
@@ -36,6 +40,55 @@ describe('TenantsService', () => {
   });
 
   describe('list', () => {
+    it('只查询当前页租客，聚合多间房并对未在住租客返回空列表', async () => {
+      tenantsRepository.findAndCount.mockResolvedValue([
+        [{ id: 't1' }, { id: 't2' }],
+        2,
+      ]);
+      const room = { id: 'r1', roomNo: '101', apartment: { name: '幸福公寓' } };
+      leaseQueryService.findEffectiveByTenantIds.mockResolvedValue([
+        { tenantId: 't1', room },
+        { tenantId: 't1', room },
+        { tenantId: 't1', room: { ...room, id: 'r2', roomNo: '102' } },
+      ]);
+      const result = await service.list();
+      expect(leaseQueryService.findEffectiveByTenantIds).toHaveBeenCalledWith([
+        't1',
+        't2',
+      ]);
+      expect(result.items).toEqual([
+        {
+          id: 't1',
+          currentRooms: [
+            { id: 'r1', roomNo: '101', apartmentName: '幸福公寓' },
+            { id: 'r2', roomNo: '102', apartmentName: '幸福公寓' },
+          ],
+        },
+        { id: 't2', currentRooms: [] },
+      ]);
+    });
+
+    it('待补录筛选与姓名电话搜索同时作用于数据库分页', async () => {
+      tenantsRepository.findAndCount.mockResolvedValue([[], 0]);
+      await service.list('101', 2, 20, true);
+      expect(tenantsRepository.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: [
+            expect.objectContaining({
+              isPlaceholder: true,
+              name: expect.anything(),
+            }),
+            expect.objectContaining({
+              isPlaceholder: true,
+              phone: expect.anything(),
+            }),
+          ],
+          skip: 20,
+          take: 20,
+        }),
+      );
+    });
+
     it('列出租客，支持姓名/手机号关键字过滤', async () => {
       tenantsRepository.findAndCount.mockResolvedValue([[{ id: 't1' }], 1]);
       const result = await service.list();
@@ -82,6 +135,61 @@ describe('TenantsService', () => {
   });
 
   describe('update', () => {
+    const placeholder = {
+      id: 't1',
+      name: '待补录-公寓-101',
+      phone: '19900000001',
+      isPlaceholder: true,
+    };
+
+    it('姓名手机号补全后解除标记，沿用原租客 ID', async () => {
+      tenantsRepository.findOne
+        .mockResolvedValueOnce(placeholder)
+        .mockResolvedValueOnce(null);
+      await service.update('t1', { name: '张三', phone: '19900000000' });
+      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
+        name: '张三',
+        phone: '19900000000',
+        isPlaceholder: false,
+      });
+    });
+
+    it.each([
+      { phone: '19900000000' },
+      { name: '张三' },
+      { name: '   ', phone: '19900000000' },
+    ])('信息未补全时保留待补录标记：%j', async (data) => {
+      tenantsRepository.findOne
+        .mockResolvedValueOnce(placeholder)
+        .mockResolvedValueOnce(null);
+      await service.update('t1', data);
+      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', data);
+    });
+
+    it('先更新电话再补姓名也能完成补录', async () => {
+      tenantsRepository.findOne.mockResolvedValueOnce({
+        ...placeholder,
+        phone: '19900000000',
+      });
+      await service.update('t1', { name: '张三' });
+      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
+        name: '张三',
+        isPlaceholder: false,
+      });
+    });
+
+    it('真实号码恰好属于占位号段时也能补录', async () => {
+      tenantsRepository.findOne
+        .mockResolvedValueOnce(placeholder)
+        .mockResolvedValueOnce(null);
+      await service.update('t1', { name: '张三', phone: '19900009999' });
+      expect(tenantsRepository.update).toHaveBeenCalledWith('t1', {
+        name: '张三',
+        phone: '19900009999',
+        isPlaceholder: false,
+      });
+    });
+
     it('更新租客信息', async () => {
       tenantsRepository.findOne.mockResolvedValueOnce({
         id: 't1',
@@ -95,7 +203,7 @@ describe('TenantsService', () => {
 
     it('改手机号与他人重复时抛出 409', async () => {
       tenantsRepository.findOne
-        .mockResolvedValueOnce({ id: 't1', phone: '19900000000' })
+        .mockResolvedValueOnce({ id: 't1', name: '张三', phone: '19900000000' })
         .mockResolvedValueOnce({ id: 't2' });
       await expect(
         service.update('t1', { phone: '13900000000' }),

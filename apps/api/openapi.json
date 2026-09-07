@@ -1036,6 +1036,15 @@
             }
           },
           {
+            "name": "isPlaceholder",
+            "required": false,
+            "in": "query",
+            "description": "按待补录状态筛选",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1061,7 +1070,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedTenant"
+                  "$ref": "#/components/schemas/PaginatedTenantListItemDto"
                 }
               }
             }
@@ -4219,6 +4228,110 @@
         },
         "required": ["scope", "type"]
       },
+      "TenantCurrentRoomDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "apartmentName": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "roomNo", "apartmentName"]
+      },
+      "TenantListItemDto": {
+        "type": "object",
+        "properties": {
+          "currentRooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantCurrentRoomDto"
+            }
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "idNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "身份证号（可选）"
+          },
+          "isPlaceholder": {
+            "type": "boolean",
+            "description": "是否为导入占位租客（待补录真实信息）"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currentRooms",
+          "id",
+          "name",
+          "phone",
+          "isPlaceholder",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PaginatedTenantListItemDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TenantListItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "CreateTenantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "pattern": "^1\\d{10}$"
+          },
+          "idNumber": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        },
+        "required": ["name", "phone"]
+      },
       "Tenant": {
         "type": "object",
         "properties": {
@@ -4266,40 +4379,6 @@
           "createdAt",
           "updatedAt"
         ]
-      },
-      "PaginatedTenant": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Tenant"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "CreateTenantDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "phone": {
-            "type": "string",
-            "pattern": "^1\\d{10}$"
-          },
-          "idNumber": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": ["name", "phone"]
       },
       "UpdateTenantDto": {
         "type": "object",

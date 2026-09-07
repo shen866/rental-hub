@@ -38,6 +38,7 @@ import {
   type UpdateLeaseDto,
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
+import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
@@ -93,6 +94,7 @@ export default function LeaseDetailPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
+  const [tenantModalOpen, setTenantModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<ActionModal>(null);
   const [updateForm] = Form.useForm<UpdateForm>();
   const [renewForm] = Form.useForm<RenewForm>();
@@ -309,6 +311,11 @@ export default function LeaseDetailPage() {
                 </Button>
               </Popconfirm>
             )}
+            {lease.tenant?.isPlaceholder && (
+              <Button onClick={() => setTenantModalOpen(true)}>
+                补录租客信息
+              </Button>
+            )}
             {canUpdate && <Button onClick={openUpdate}>变更</Button>}
             {canRenewOrTerminate &&
               (isOpenEnded ? (
@@ -332,6 +339,15 @@ export default function LeaseDetailPage() {
         onBack={() => void navigate('/leases')}
       />
 
+      {tenantModalOpen && lease.tenant && (
+        <TenantFormModal
+          tenant={lease.tenant}
+          onClose={() => setTenantModalOpen(false)}
+          onSaved={() => {
+            void refetch();
+          }}
+        />
+      )}
       <Tabs
         items={[
           {

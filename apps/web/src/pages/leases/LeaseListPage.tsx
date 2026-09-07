@@ -9,6 +9,7 @@ import {
   useLeasesControllerList,
   BillStatus,
   type Lease,
+  type Tenant,
   type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
@@ -40,13 +41,16 @@ import {
   StatusTag,
 } from '../../components';
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
+import { TenantFormModal } from '../../components/TenantFormModal';
 import { CreateLeaseModal } from './CreateLeaseModal';
 
+/** 租约列表及收款、租客补录操作。 */
 export default function LeaseListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
   const pageSize = 20;
@@ -227,7 +231,7 @@ export default function LeaseListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 150,
+      width: 250,
       align: 'right',
       fixed: 'right',
       render: (_, record) => (
@@ -243,6 +247,14 @@ export default function LeaseListPage() {
               onClick={() => setPaymentLeaseId(record.id)}
             >
               一键收款
+            </Button>
+          )}
+          {record.tenant?.isPlaceholder && (
+            <Button
+              size="small"
+              onClick={() => setEditingTenant(record.tenant)}
+            >
+              补录租客信息
             </Button>
           )}
           <Link to={`/leases/${record.id}`}>
@@ -324,6 +336,15 @@ export default function LeaseListPage() {
         />
       </PageCard>
 
+      {editingTenant && (
+        <TenantFormModal
+          tenant={editingTenant}
+          onClose={() => setEditingTenant(null)}
+          onSaved={() => {
+            void refetch();
+          }}
+        />
+      )}
       <CreateLeaseModal
         open={createOpen}
         onClose={() => setCreateOpen(false)}

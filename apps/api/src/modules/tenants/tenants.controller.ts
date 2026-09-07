@@ -23,7 +23,7 @@ import { PERMISSIONS } from '../identity/permissions.constants';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { ListTenantsQueryDto } from './dto/list-tenants-query.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
-import { Tenant } from './entities/tenant.entity';
+import { TenantListItemDto } from './dto/tenant-list-item.dto';
 import { TenantsService } from './tenants.service';
 
 /** 租客管理接口（查看需 lease:view，增删改需 lease:manage） */
@@ -35,9 +35,14 @@ export class TenantsController {
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOperation({ summary: '租客列表（keyword 按姓名/手机号模糊搜索）' })
-  @ApiOkResponse({ type: PaginatedResponse(Tenant) })
+  @ApiOkResponse({ type: PaginatedResponse(TenantListItemDto) })
   list(@Query() query: ListTenantsQueryDto) {
-    return this.tenantsService.list(query.keyword, query.page, query.pageSize);
+    return this.tenantsService.list(
+      query.keyword,
+      query.page,
+      query.pageSize,
+      query.isPlaceholder,
+    );
   }
 
   @Post()

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsRelations,
+  In,
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
@@ -23,6 +24,16 @@ export class LeaseQueryService {
     return this.leasesRepository.findOne({
       where: { id },
       relations,
+    });
+  }
+
+  /** 批量查询当前页租客占用的房间，包含到期未退的租约。 */
+  findEffectiveByTenantIds(tenantIds: string[]): Promise<Lease[]> {
+    if (tenantIds.length === 0) return Promise.resolve([]);
+    return this.leasesRepository.find({
+      where: { tenantId: In(tenantIds), status: In(EFFECTIVE_LEASE_STATUSES) },
+      relations: { room: { apartment: true } },
+      order: { startDate: 'DESC', id: 'ASC' },
     });
   }
 
