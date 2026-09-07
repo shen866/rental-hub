@@ -1,4 +1,4 @@
-import { saveMeterReading } from '../../bills/utils/save-meter-reading';
+import { saveMeterReading } from '../../bills';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -9,7 +9,7 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';

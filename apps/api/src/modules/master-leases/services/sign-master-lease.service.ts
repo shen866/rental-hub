@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { ApartmentsService } from '../../apartments/apartments.service';
-import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
+import { ApartmentsService } from '../../apartments';
+import { ExpenseEngineService } from '../../expenses';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
 import {
   MasterLease,

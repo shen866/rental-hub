@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../../apartments/apartments.service';
+import { ApartmentsService } from '../../apartments';
 import {
   Apartment,
   ApartmentOperationStatus,
@@ -18,8 +18,8 @@ import {
 } from '../../checkouts/entities/settlement.entity';
 import { ExpenseCategory } from '../../expenses/entities/expense-item.entity';
 import { Expense } from '../../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
-import { ExpensePaymentsService } from '../../expenses/services/expense-payments.service';
+import { ExpenseEngineService } from '../../expenses';
+import { ExpensePaymentsService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';

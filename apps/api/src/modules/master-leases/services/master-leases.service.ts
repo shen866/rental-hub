@@ -9,8 +9,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
-import { ApartmentsService } from '../../apartments/apartments.service';
-import { LandlordsService } from '../../landlords/landlords.service';
+import { ApartmentsService } from '../../apartments';
+import { LandlordsService } from '../../landlords';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,

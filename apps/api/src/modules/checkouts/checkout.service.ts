@@ -10,7 +10,7 @@ import { DataSource, EntityManager, In } from 'typeorm';
 import { paginate } from '../../common/utils/paginate';
 import { addMoney, subMoney } from '../../common/utils/money.util';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { ApartmentsService } from '../apartments/apartments.service';
+import { ApartmentsService } from '../apartments';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../bills/entities/payment-method.enum';

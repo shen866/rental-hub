@@ -1,6 +1,6 @@
 import { Type } from 'class-transformer';
 import { ValidateNested } from 'class-validator';
-import { MeterTransitionDto } from '../../bills/dto/meter-transition.dto';
+import { MeterTransitionDto } from './meter-transition.dto';
 import {
   IsDateString,
   IsNumber,

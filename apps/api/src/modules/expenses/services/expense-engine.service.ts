@@ -1,11 +1,11 @@
-import { billingValue, utilityAmount } from '../../bills/utils/meter-usage';
+import { billingValue, utilityAmount } from '../../bills';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import {
   EscalationType,
@@ -13,7 +13,7 @@ import {
   MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
-import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { MasterLeaseQueryService } from '../../master-leases';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';

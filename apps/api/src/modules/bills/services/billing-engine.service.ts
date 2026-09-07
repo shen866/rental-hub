@@ -13,7 +13,7 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases';
 import { FeeType } from '../../leases/entities/lease-fee.entity';

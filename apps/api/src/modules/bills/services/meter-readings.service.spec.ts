@@ -4,7 +4,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';

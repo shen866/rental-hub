@@ -1,13 +1,13 @@
-import { MeterTransitionDto } from '../../bills/dto/meter-transition.dto';
-import { saveMeterReading } from '../../bills/utils/save-meter-reading';
+import { MeterTransitionDto } from '../../bills';
+import { saveMeterReading } from '../../bills';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, In } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { MasterLeaseQueryService } from '../../master-leases';
 import { ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
