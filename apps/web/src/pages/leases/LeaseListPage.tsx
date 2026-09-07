@@ -44,6 +44,7 @@ import {
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import { CreateLeaseModal } from './CreateLeaseModal';
+import { LeaseHandoverDrawer } from '../imports/LeaseHandoverDrawer';
 
 /** 租约列表及收款、租客补录操作。 */
 export default function LeaseListPage() {
@@ -54,6 +55,7 @@ export default function LeaseListPage() {
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
+  const [handoverLeaseId, setHandoverLeaseId] = useState<string | null>(null);
   const pageSize = 20;
 
   const {
@@ -81,6 +83,8 @@ export default function LeaseListPage() {
   } = useLeaseFilters(leases);
 
   const paymentLease = leases.find((l) => l.id === paymentLeaseId);
+  // 接管抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
+  const handoverLease = leases.find((l) => l.id === handoverLeaseId) ?? null;
   const paymentGroup = useMemo(() => {
     if (!paymentLeaseId || !paymentLease) return null;
     return summarizeUnsettledBills(
@@ -262,9 +266,9 @@ export default function LeaseListPage() {
             </Button>
           )}
           {isHandoverPending(record) && (
-            <Link to={`/imports/handover?leaseId=${record.id}`}>
-              <Button size="small">接管检查</Button>
-            </Link>
+            <Button size="small" onClick={() => setHandoverLeaseId(record.id)}>
+              接管检查
+            </Button>
           )}
           <Link to={`/leases/${record.id}`}>
             <Button size="small">详情</Button>
@@ -358,6 +362,11 @@ export default function LeaseListPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreated={() => void refetch()}
+      />
+
+      <LeaseHandoverDrawer
+        lease={handoverLease}
+        onClose={() => setHandoverLeaseId(null)}
       />
 
       <PaymentModal

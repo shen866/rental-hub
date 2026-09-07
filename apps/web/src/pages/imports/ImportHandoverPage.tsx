@@ -278,7 +278,7 @@ export default function ImportHandoverPage() {
       </PageCard>
 
       <LeaseHandoverDrawer
-        item={selectedItem}
+        lease={selectedItem?.lease ?? null}
         onClose={() => setSelectedId(null)}
       />
     </div>
