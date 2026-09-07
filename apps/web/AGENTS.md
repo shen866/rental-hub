@@ -2,6 +2,14 @@
 
 修改 `apps/web` 中的代码前必须阅读并遵守本文档。
 
+## 架构要点
+
+- 路由 react-router-dom 7，布局 `AdminLayout`，登录态在 `AuthContext`（token + 当前用户存 localStorage）。
+- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；mutation 错误提示用 `lib/http.ts` 的 `useErrorMessage()` / `getErrorMessage()`。
+- 全局错误提示：QueryClient 在 React 树外，antd message 实例由 `GlobalMessageBridge` 注入（`lib/http.ts` 的 `setMessageInstance` / `notifyError`）。
+- 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。
+- 单测：`pnpm --filter @rental-hub/web test`（Vitest 4 + jsdom + @testing-library，`src/**/*.test.ts(x)`）；构建：`tsc --noEmit` + `vite build`（构建内含类型检查）。
+
 ## DOM 与组件实现规范
 
 本项目使用 antd 6。页面和组件中的 DOM 实现必须优先使用 antd 已提供的组件，并尽量保留 antd 的默认结构、交互和视觉风格。
