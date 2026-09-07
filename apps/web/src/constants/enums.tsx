@@ -38,6 +38,7 @@ export const APARTMENT_OPERATION_STATUS: Record<string, EnumMeta> = {
 };
 
 export const BILL_STATUS: Record<string, EnumMeta> = {
+  UNVERIFIED: meta('待核实', 'gold'),
   UNPAID: meta('未收', 'red'),
   PENDING: meta('待确认', 'gold'),
   PAID: meta('已收', 'green'),
@@ -46,6 +47,7 @@ export const BILL_STATUS: Record<string, EnumMeta> = {
 };
 
 export const BILL_SOURCE: Record<string, EnumMeta> = {
+  HISTORY: meta('历史账单'),
   PERIODIC: meta('周期账单'),
   SETTLEMENT: meta('退租结算'),
   DEPOSIT: meta('押金'),

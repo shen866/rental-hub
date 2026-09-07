@@ -1,3 +1,5 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ImportHandoverStateDto } from './import-handover-state.dto';
 import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from '../entities/deposit.entity';
@@ -6,6 +8,12 @@ import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 
 /** 租约响应基础（标量字段 + hasExpired 过期标记） */
 export class LeaseResponseDto {
+  @ApiPropertyOptional({
+    type: ImportHandoverStateDto,
+    description: '历史来源与收费接管范围，未确认项为 null',
+  })
+  importHandover?: ImportHandoverStateDto | null;
+
   id: string;
 
   roomId: string;

@@ -59,6 +59,10 @@ export function makeBill(overrides: Partial<Bill> = {}): Bill {
     source: 'PERIODIC',
     totalAmount: 2000,
     paidAmount: 0,
+    openingPaidAmount: 0,
+    openingReductionAmount: 0,
+    importBatchId: null,
+    historicalRef: null,
     note: null,
     lease: makeLease(),
     items: [

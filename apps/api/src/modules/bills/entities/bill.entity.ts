@@ -17,6 +17,7 @@ import { Payment } from './payment.entity';
 
 /** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销（WRITTEN_OFF 仅应收侧，核销终态） */
 export enum BillStatus {
+  UNVERIFIED = 'UNVERIFIED',
   UNPAID = 'UNPAID',
   PENDING = 'PENDING',
   PAID = 'PAID',
@@ -26,6 +27,7 @@ export enum BillStatus {
 
 /** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
 export enum BillSource {
+  HISTORY = 'HISTORY',
   PERIODIC = 'PERIODIC',
   SETTLEMENT = 'SETTLEMENT',
   DEPOSIT = 'DEPOSIT',
@@ -35,6 +37,29 @@ export enum BillSource {
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
 export class Bill {
+  /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  openingPaidAmount: number;
+
+  @Column({ type: 'varchar', nullable: true })
+  importBatchId?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  historicalRef?: string | null;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  openingReductionAmount: number;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -46,8 +71,8 @@ export class Bill {
   billingDate: Date;
 
   /** 应收截止日期 */
-  @Column({ type: 'date' })
-  dueDate: Date;
+  @Column({ type: 'date', nullable: true })
+  dueDate: Date | null;
 
   @Column({ type: 'enum', enum: BillStatus, default: BillStatus.UNPAID })
   status: BillStatus;

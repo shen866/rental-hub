@@ -2,6 +2,8 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import {
   HistoryLeaseRow,
+  HistoryBillRow,
+  BILL_SHEET_NAME,
   HistoryParseResult,
   HistoryReadingRow,
   LEASE_SHEET_NAME,
@@ -19,13 +21,25 @@ export interface ColumnDescriptor {
 
 /** 「租约台账」列定义（顺序即模板列顺序） */
 export const LEASE_COLUMNS: ColumnDescriptor[] = [
+  { header: '租约编号', field: 'leaseRef', required: true },
+  { header: '租客编号', field: 'tenantRef' },
+  { header: '期限类型', field: 'termType', required: true },
+  { header: '居住情况', field: 'occupancy', required: true },
+  { header: '实际退租日期', field: 'terminatedDate', date: true },
+  { header: '付款周期', field: 'rentCycle' },
+  { header: '押金已收', field: 'depositPaid', numeric: true },
+  { header: '押金已退', field: 'depositRefunded', numeric: true },
+  { header: '押金已抵扣', field: 'depositDeducted', numeric: true },
+  { header: '钥匙押金已收', field: 'keyDepositPaid', numeric: true },
+  { header: '钥匙押金已退', field: 'keyDepositRefunded', numeric: true },
+  { header: '钥匙押金已抵扣', field: 'keyDepositDeducted', numeric: true },
   { header: '公寓名称', field: 'apartmentName', required: true },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },
   { header: '租约开始日期', field: 'startDate', date: true, required: true },
   { header: '租约结束日期', field: 'endDate', date: true },
-  { header: '租金', field: 'rentAmount', numeric: true, required: true },
+  { header: '租金', field: 'rentAmount', numeric: true },
   { header: '管理费', field: 'managementFee', numeric: true },
   { header: '网费', field: 'networkFee', numeric: true },
   { header: '卫生费', field: 'sanitationFee', numeric: true },
@@ -38,6 +52,9 @@ export const LEASE_COLUMNS: ColumnDescriptor[] = [
 
 /** 「抄表记录」列定义（顺序即模板列顺序） */
 export const READING_COLUMNS: ColumnDescriptor[] = [
+  { header: '租约编号', field: 'leaseRef' },
+  { header: '水表编号', field: 'waterMeterCode' },
+  { header: '电表编号', field: 'powerMeterCode' },
   { header: '公寓名称', field: 'apartmentName', required: true },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '抄表日期', field: 'readingDate', date: true, required: true },
@@ -46,30 +63,60 @@ export const READING_COLUMNS: ColumnDescriptor[] = [
   { header: '备注', field: 'note' },
 ];
 
-/** 双 Sheet 历史数据 Excel 解析器（租约台账 + 抄表记录） */
+/** 历史账单简版：各项费用共享期间，期间不同应拆为不同账单。 */
+export const BILL_COLUMNS: ColumnDescriptor[] = [
+  { header: '公寓名称', field: 'apartmentName', required: true },
+  { header: '租约编号', field: 'leaseRef', required: true },
+  { header: '账单编号', field: 'billRef', required: true },
+  { header: '出账日期', field: 'billingDate', date: true, required: true },
+  { header: '应付日期', field: 'dueDate', date: true },
+  { header: '费用开始日期', field: 'periodStart', date: true, required: true },
+  { header: '费用结束日期', field: 'periodEnd', date: true, required: true },
+  { header: '租金', field: 'rentAmount', numeric: true },
+  { header: '水费', field: 'waterAmount', numeric: true },
+  { header: '电费', field: 'powerAmount', numeric: true },
+  { header: '管理及其他固定费', field: 'feeAmount', numeric: true },
+  { header: '其他费', field: 'otherAmount', numeric: true },
+  { header: '原应收合计', field: 'totalAmount', numeric: true, required: true },
+  { header: '累计已收', field: 'paidAmount', numeric: true },
+  { header: '减免金额', field: 'reductionAmount', numeric: true },
+  { header: '备注', field: 'note' },
+];
+
 @Injectable()
 export class HistoryExcelParser {
-  /** 解析上传的 Excel buffer，返回两个 Sheet 的原始行数据 */
+  /** 三类工作表独立可选；空白模板没有示例业务记录。 */
   parse(buffer: Buffer): HistoryParseResult {
     const workbook = this.readWorkbook(buffer);
-    const leaseSheet = this.resolveSheet(workbook, LEASE_SHEET_NAME);
-    const readingSheet = this.resolveSheet(workbook, READING_SHEET_NAME);
-
-    const leases = this.parseSheet<HistoryLeaseRow>(
-      workbook.Sheets[leaseSheet],
-      LEASE_COLUMNS,
+    const leases = this.optionalSheet<HistoryLeaseRow>(
+      workbook,
       LEASE_SHEET_NAME,
+      LEASE_COLUMNS,
     );
-    const readings = this.parseSheet<HistoryReadingRow>(
-      workbook.Sheets[readingSheet],
-      READING_COLUMNS,
+    const bills = this.optionalSheet<HistoryBillRow>(
+      workbook,
+      BILL_SHEET_NAME,
+      BILL_COLUMNS,
+    );
+    const readings = this.optionalSheet<HistoryReadingRow>(
+      workbook,
       READING_SHEET_NAME,
+      READING_COLUMNS,
     );
+    if (!leases.length && !bills.length && !readings.length)
+      throw new BadRequestException(
+        '没有可导入的数据，请填写租约台账、历史账单或抄表记录',
+      );
+    return { leases, bills, readings };
+  }
 
-    if (leases.length === 0) {
-      throw new BadRequestException(`「${LEASE_SHEET_NAME}」中没有有效数据行`);
-    }
-    return { leases, readings };
+  private optionalSheet<T extends { rowNumber: number }>(
+    workbook: XLSX.WorkBook,
+    name: string,
+    columns: ColumnDescriptor[],
+  ): T[] {
+    const key = workbook.SheetNames.find((sheet) => sheet.trim() === name);
+    return key ? this.parseSheet<T>(workbook.Sheets[key], columns, name) : [];
   }
 
   /** 解析工作簿对象（日期单元格解析为 Date，避免拿到 Excel 序列号） */
@@ -79,17 +126,6 @@ export class HistoryExcelParser {
     } catch {
       throw new BadRequestException('无法解析 Excel 文件，请检查文件格式');
     }
-  }
-
-  /** 按名称定位 Sheet（忽略首尾空格），缺失则报错 */
-  private resolveSheet(workbook: XLSX.WorkBook, sheetName: string): string {
-    const target = workbook.SheetNames.find(
-      (name) => name.trim() === sheetName,
-    );
-    if (!target) {
-      throw new BadRequestException(`Excel 中未找到「${sheetName}」工作表`);
-    }
-    return target;
   }
 
   /** 解析单个 Sheet：校验必填列、跳过空行，按列定义映射字段 */
@@ -106,9 +142,26 @@ export class HistoryExcelParser {
       return [];
     }
 
+    if (rows.length > 1002)
+      throw new BadRequestException(`「${sheetName}」最多 1000 行`);
+    for (const [address, cell] of Object.entries(worksheet)) {
+      if (
+        !address.startsWith('!') &&
+        (cell as XLSX.CellObject).f &&
+        (cell as XLSX.CellObject).v == null
+      )
+        throw new BadRequestException(
+          `「${sheetName}」${address} 的公式没有计算值，请先在 Excel 中计算并保存`,
+        );
+    }
     const headerRow = rows[0].map((cell) =>
       typeof cell === 'string' ? cell.trim() : '',
     );
+    if (
+      new Set(headerRow.filter(Boolean)).size !==
+      headerRow.filter(Boolean).length
+    )
+      throw new BadRequestException(`「${sheetName}」有重复列名`);
     const columnIndexMap = this.buildColumnIndexMap(headerRow, columns);
 
     const missingColumns = columns
@@ -122,7 +175,18 @@ export class HistoryExcelParser {
 
     const result: TRow[] = [];
     for (let i = 1; i < rows.length; i++) {
-      const raw = rows[i];
+      const raw = [...rows[i]];
+      for (const col of columns.filter(
+        (column) => !column.numeric && !column.date,
+      )) {
+        const index = columnIndexMap[col.field];
+        const cell =
+          index === undefined
+            ? undefined
+            : (worksheet[XLSX.utils.encode_cell({ r: i, c: index })] as
+                XLSX.CellObject | undefined);
+        if (cell?.t === 'n' && cell.w) raw[index] = cell.w;
+      }
       if (this.isEmptyRow(raw, columnIndexMap)) continue;
       result.push(this.mapRow<TRow>(i + 1, raw, columns, columnIndexMap));
     }
@@ -186,9 +250,9 @@ export class HistoryExcelParser {
   /** 数字单元格归一化：无法解析时返回 undefined，交由行校验报错 */
   private toNumber(value: unknown): number | undefined {
     if (typeof value === 'number') return value;
-    if (typeof value !== 'string') return undefined;
-    const num = Number(value.trim());
-    return Number.isNaN(num) ? undefined : num;
+    if (typeof value !== 'string') return NaN;
+    if (!value.trim()) return undefined;
+    return Number(value.trim());
   }
 
   /** 日期单元格归一化为 YYYY-MM-DD 字符串；无法解析时返回 undefined，交由行校验报错 */

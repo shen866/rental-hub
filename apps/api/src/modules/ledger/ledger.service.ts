@@ -83,8 +83,14 @@ export class LedgerService {
     // 应收 = Σ账单（source ∈ {PERIODIC, SETTLEMENT}，剔除 VOID/WRITTEN_OFF，账期 = billingDate 落在 [start, end)）
     const bills = await this.dataSource.getRepository(Bill).find({
       where: {
-        source: In([BillSource.PERIODIC, BillSource.SETTLEMENT]),
-        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
+        source: In([
+          BillSource.PERIODIC,
+          BillSource.SETTLEMENT,
+          BillSource.HISTORY,
+        ]),
+        status: Not(
+          In([BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED]),
+        ),
         lease: { room: { apartmentId } },
       },
       relations: { lease: true },

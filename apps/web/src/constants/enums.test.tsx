@@ -19,6 +19,7 @@ describe('enumLabel', () => {
 describe('enumOptions', () => {
   it('生成 antd Select 的 label/value 选项', () => {
     expect(enumOptions(BILL_STATUS)).toEqual([
+      { label: '待核实', value: 'UNVERIFIED' },
       { label: '未收', value: 'UNPAID' },
       { label: '待确认', value: 'PENDING' },
       { label: '已收', value: 'PAID' },

@@ -10,7 +10,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, Not } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Not,
+  MoreThan,
+  LessThanOrEqual,
+} from 'typeorm';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases';
@@ -163,6 +169,7 @@ export class BillingEngineService {
    * 无结束日可钳，一律出账到今天为止（持续占用则持续出账）。
    */
   getBillingDatesThrough(lease: Lease, today: Date = new Date()): Date[] {
+    if (lease.importHandover && !lease.importHandover.rentFrom) return [];
     const months = CYCLE_MONTHS[lease.rentCycle];
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const end =
@@ -175,7 +182,11 @@ export class BillingEngineService {
     let index = 0;
     let cursor = rentMonthStart(lease.startDate, index);
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
-      dates.push(cursor.toDate());
+      if (
+        !lease.importHandover?.rentFrom ||
+        !cursor.isBefore(startOfDay(lease.importHandover.rentFrom), 'day')
+      )
+        dates.push(cursor.toDate());
       index += months;
       cursor = rentMonthStart(lease.startDate, index);
     }
@@ -319,6 +330,17 @@ export class BillingEngineService {
     ) {
       return { bill: null, created: false };
     }
+    if (
+      currentLease.importHandover &&
+      (!currentLease.importHandover.rentFrom ||
+        startOfDay(billingDate).isBefore(
+          startOfDay(currentLease.importHandover.rentFrom),
+          'day',
+        ))
+    )
+      return { bill: null, created: false };
+    // currentLease 未加载 fees 关系，展开会覆盖入参已加载的费用，显式保留
+    lease = { ...lease, ...currentLease, fees: lease.fees };
     const billingDay = startOfDay(billingDate).toDate();
     const existing = await this.findExistingPeriodicBill(
       lease.id,
@@ -328,10 +350,9 @@ export class BillingEngineService {
     if (existing) return { bill: existing, created: false };
 
     const periods = this.calculateBillingPeriods(lease, billingDate);
-    const hasPostpaid = !startOfDay(billingDate).isSame(
-      startOfDay(lease.startDate),
-      'day',
-    );
+    const hasPostpaid =
+      !lease.importHandover &&
+      !startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day');
     // 非首期且要求跳过读数不足账期时，提前检查读数覆盖
     if (
       skipIfIncomplete &&
@@ -375,7 +396,11 @@ export class BillingEngineService {
     });
     return (
       existingBills.find((b) =>
-        (b.items ?? []).some((item) => item.category !== BillCategory.DEPOSIT),
+        (b.items ?? []).some(
+          (item) =>
+            item.category === BillCategory.RENT ||
+            item.category === BillCategory.FEE,
+        ),
       ) ?? null
     );
   }
@@ -512,7 +537,100 @@ export class BillingEngineService {
       );
       if (bill && created) generated.push(bill);
     }
+    if (lease.importHandover)
+      generated.push(
+        ...(await this.generateImportedUtilities(lease.id, today, manager)),
+      );
     return generated;
+  }
+
+  /** 导入租约水电独立接管：从已结算终值接续，缺少起算点不补零、不影响收租。 */
+  private async generateImportedUtilities(
+    leaseId: string,
+    today: Date,
+    manager?: EntityManager,
+  ): Promise<Bill[]> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.generateImportedUtilities(leaseId, today, transaction),
+      );
+    const lease = await manager
+      .getRepository(Lease)
+      .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
+    if (
+      !lease?.importHandover ||
+      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status) ||
+      startOfDay(today).isBefore(
+        startOfDay(lease.importHandover.takeoverDate),
+        'day',
+      )
+    )
+      return [];
+    const result: Bill[] = [];
+    for (const [name, baselineId, price] of [
+      ['水费', lease.importHandover.waterReadingId, lease.waterUnitPrice],
+      ['电费', lease.importHandover.powerReadingId, lease.powerUnitPrice],
+    ] as const) {
+      if (!baselineId) continue;
+      const baseline = await this.meterReadings(manager).findOneByOrFail({
+        id: baselineId,
+      });
+      const billed = await this.billItems(manager).findOne({
+        where: {
+          name,
+          category: BillCategory.UTILITY,
+          periodEnd: MoreThan(baseline.readingDate),
+          bill: { leaseId, status: Not(BillStatus.VOID) },
+        },
+        order: { periodEnd: 'DESC' },
+      });
+      const previous = billed
+        ? await this.meterReadings(manager).findOneBy({
+            meterId: baseline.meterId,
+            readingDate: billed.periodEnd,
+          })
+        : baseline;
+      if (!previous)
+        throw new BadRequestException('已出账用量缺少对应读数，请核对后再出账');
+      const current = await this.meterReadings(manager).findOne({
+        where: {
+          meterId: baseline.meterId,
+          readingDate: LessThanOrEqual(startOfDay(today).toDate()),
+        },
+        order: { readingDate: 'DESC' },
+      });
+      if (
+        !current ||
+        !startOfDay(current.readingDate).isAfter(
+          startOfDay(previous.readingDate),
+          'day',
+        )
+      )
+        continue;
+      const amount = utilityAmount(
+        billingValue(previous),
+        billingValue(current),
+        price,
+      );
+      result.push(
+        await this.persistBill(
+          lease,
+          startOfDay(today).toDate(),
+          [
+            {
+              name,
+              category: BillCategory.UTILITY,
+              amount,
+              periodStart: previous.readingDate,
+              periodEnd: current.readingDate,
+            },
+          ],
+          BillStatus.UNPAID,
+          manager,
+        ),
+      );
+    }
+    return result;
   }
 
   /** 生成账单入口：指定租约或全部生效（ACTIVE + EXPIRED）租约 */
@@ -688,6 +806,8 @@ export class BillingEngineService {
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (bill.source === BillSource.HISTORY || bill.lease.importHandover)
+      return bill;
     const waterItem = bill.items.find(
       (item) => item.category === BillCategory.UTILITY && item.name === '水费',
     );
@@ -776,6 +896,8 @@ export class BillingEngineService {
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (bill.source === BillSource.HISTORY || bill.lease.importHandover)
+      return bill;
     const waterItem = bill.items.find(
       (item) => item.category === BillCategory.UTILITY && item.name === '水费',
     );

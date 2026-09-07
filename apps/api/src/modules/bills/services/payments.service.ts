@@ -46,6 +46,8 @@ export const assertBillPaymentAllowed = (
     bill.status === BillStatus.WRITTEN_OFF
   )
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
+  if (bill.status === BillStatus.UNVERIFIED)
+    throw new BadRequestException('历史已收尚未核实，请先核实期初金额');
   if (bill.status === BillStatus.PENDING)
     throw new BadRequestException('该账单水电数据待补齐，暂时不能收款');
   if (bill.totalAmount < 0)
@@ -119,6 +121,7 @@ export class PaymentsService {
 
     const totalAmount = addMoney(...bill.items.map((item) => item.amount));
     const netPaidAmount = addMoney(
+      bill.openingPaidAmount ?? 0,
       ...bill.payments.map((payment) =>
         addMoney(payment.amount, payment.discountAmount),
       ),
@@ -130,6 +133,7 @@ export class PaymentsService {
         : netPaidAmount <= totalAmount;
     const status =
       bill.status === BillStatus.VOID ||
+      bill.status === BillStatus.UNVERIFIED ||
       bill.status === BillStatus.PENDING ||
       bill.status === BillStatus.WRITTEN_OFF
         ? bill.status

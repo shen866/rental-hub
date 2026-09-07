@@ -24,6 +24,7 @@ import {
   SearchInput,
   SegmentedFilter,
   StatusTag,
+  VerifyOpeningBillModal,
 } from '../../components';
 import {
   billRemaining,
@@ -104,6 +105,7 @@ export default function BillListPage() {
   const [paymentGroup, setPaymentGroup] = useState<LeaseBillGroup | null>(null);
   const [readingBill, setReadingBill] = useState<Bill | null>(null);
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
+  const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
 
   const paymentMutation = useBillsControllerRecordPayment({
@@ -285,6 +287,9 @@ export default function BillListPage() {
       render: (_, record) => {
         const overdue = isOverdueBill(record);
         const settled = record.status === BillStatus.PAID;
+        if (record.status === BillStatus.UNVERIFIED) {
+          return <StatusTag tone="amber">待核实</StatusTag>;
+        }
         return (
           <MoneyText
             value={billRemaining(record)}
@@ -323,7 +328,17 @@ export default function BillListPage() {
       fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
-          {record.status === BillStatus.PENDING ? (
+          {record.status === BillStatus.UNVERIFIED ? (
+            <Tooltip title="该历史账单的期初已收尚未核实，核实后才能收款或催收">
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => setVerifyBill(record)}
+              >
+                核实已收
+              </Button>
+            </Tooltip>
+          ) : record.status === BillStatus.PENDING ? (
             <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
               <Button
                 type="primary"
@@ -606,6 +621,13 @@ export default function BillListPage() {
         onRefresh={() => void refetch()}
         onEditReading={(bill) => setReadingBill(bill)}
         onWriteOff={(bill) => setWriteOffBill(bill)}
+        onVerify={(bill) => setVerifyBill(bill)}
+      />
+
+      <VerifyOpeningBillModal
+        bill={verifyBill}
+        onClose={() => setVerifyBill(null)}
+        onVerified={() => void refetch()}
       />
 
       <GenerateBillsModal

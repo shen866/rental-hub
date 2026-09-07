@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, LessThan, Repository } from 'typeorm';
+import { DataSource, LessThan, Repository, Raw } from 'typeorm';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
@@ -64,13 +64,15 @@ export class LeaseLifecycleService {
         autoRenew: true,
         endDate: LessThan(startOfLeaseDay(today).toDate()),
       },
-      select: { id: true, endDate: true },
+      select: { id: true, endDate: true, importHandover: true },
     });
     if (candidates.length === 0) return { renewedCount: 0, leaseIds: [] };
 
     const renewedAt = new Date();
     await this.dataSource.transaction(async (manager) => {
       for (const candidate of candidates) {
+        if (candidate.importHandover && !candidate.importHandover.rentFrom)
+          continue;
         await manager.getRepository(Lease).update(candidate.id, {
           endDate: null,
           originalEndDate: candidate.endDate,
@@ -106,6 +108,9 @@ export class LeaseLifecycleService {
         status: LeaseStatus.ACTIVE,
         autoRenew: false,
         endDate: LessThan(startOfLeaseDay(today).toDate()),
+        importHandover: Raw(
+          (alias) => `(${alias} IS NULL OR ${alias}->>'rentFrom' IS NOT NULL)`,
+        ),
       },
       { status: LeaseStatus.EXPIRED },
     );

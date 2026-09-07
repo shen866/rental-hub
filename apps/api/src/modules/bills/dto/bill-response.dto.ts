@@ -4,6 +4,11 @@ import { Payment } from '../entities/payment.entity';
 
 /** 账单响应（标量字段，无关联对象） */
 export class BillResponseDto {
+  openingPaidAmount: number;
+  openingReductionAmount: number;
+  importBatchId?: string | null;
+  historicalRef?: string | null;
+
   id: string;
 
   leaseId: string;
@@ -12,7 +17,7 @@ export class BillResponseDto {
   billingDate: Date;
 
   /** 应收截止日期 */
-  dueDate: Date;
+  dueDate: Date | null;
 
   /** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销 */
   status: BillStatus;
