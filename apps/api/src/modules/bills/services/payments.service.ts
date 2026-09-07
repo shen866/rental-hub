@@ -11,6 +11,7 @@ import {
   roundMoney,
   subMoney,
 } from '../../../common/utils/money.util';
+import { allocatePayment, sumTotalRemaining } from './allocation';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService, LeaseQueryService } from '../../leases';
 import { User } from '../../identity/entities/user.entity';
@@ -283,11 +284,7 @@ export class PaymentsService {
     if (discount < 0 || discount > 10)
       throw new BadRequestException('减免金额必须在 0~10 元之间');
 
-    const totalRemaining = bills.reduce(
-      (sum, bill) =>
-        addMoney(sum, Math.max(0, subMoney(bill.totalAmount, bill.paidAmount))),
-      0,
-    );
+    const totalRemaining = sumTotalRemaining(bills);
     const totalSettlement = addMoney(paymentAmount, discount);
     if (totalSettlement > totalRemaining)
       throw new BadRequestException(
@@ -295,46 +292,11 @@ export class PaymentsService {
       );
 
     // 分摊：实收优先填满旧账单，减免只补最后一笔尾差
-    const allocations: Array<{
-      billId: string;
-      amount: number;
-      discount: number;
-    }> = [];
-    const fullyPaidBillIds: string[] = [];
-    let remainingPayment = paymentAmount;
-    let remainingDiscount = discount;
-    for (const bill of bills) {
-      const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
-      if (billRemaining <= 0) {
-        // 退付单（负总额）不参与收款分摊，保持 UNPAID 待登记退付
-        if (billRemaining === 0 && bill.status !== BillStatus.PAID)
-          fullyPaidBillIds.push(bill.id);
-        continue;
-      }
-      if (remainingPayment <= 0 && remainingDiscount <= 0) continue;
-
-      let applyAmount = 0;
-      let applyDiscount = 0;
-      if (remainingPayment > 0) {
-        applyAmount = roundMoney(Math.min(remainingPayment, billRemaining));
-        remainingPayment = subMoney(remainingPayment, applyAmount);
-        const afterPayment = subMoney(billRemaining, applyAmount);
-        if (remainingDiscount > 0 && afterPayment > 0) {
-          applyDiscount = roundMoney(Math.min(remainingDiscount, afterPayment));
-          remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-        }
-      } else {
-        applyDiscount = roundMoney(Math.min(remainingDiscount, billRemaining));
-        remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-      }
-      if (applyAmount > 0 || applyDiscount > 0) {
-        allocations.push({
-          billId: bill.id,
-          amount: applyAmount,
-          discount: applyDiscount,
-        });
-      }
-    }
+    const { allocations, fullyPaidBillIds } = allocatePayment(
+      bills,
+      paymentAmount,
+      discount,
+    );
 
     return this.dataSource.transaction(async (manager) => {
       const created: Payment[] = [];

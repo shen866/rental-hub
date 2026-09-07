@@ -20,6 +20,16 @@ export function isOverdueBill(bill: Bill): boolean {
   return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
 }
 
+/** 账单剩余待收（负值表示净退付） */
+export function billRemaining(bill: Bill): number {
+  return bill.totalAmount - bill.paidAmount;
+}
+
+/** 账单逾期天数（未逾期为负数） */
+export function overdueDays(bill: Bill): number {
+  return dayjs().diff(dayjs(bill.dueDate), 'day');
+}
+
 /** 押金账单的押金条目名称（房间押金 / 钥匙押金）；非押金账单返回 undefined */
 export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {
   return (bill.items ?? []).find(
