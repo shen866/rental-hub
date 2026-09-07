@@ -1,0 +1,214 @@
+import { App, Button, Descriptions, Drawer, Tooltip } from 'antd';
+import {
+  BillItemCategory,
+  BillSource,
+  BillStatus,
+  useBillsControllerRemove,
+  useBillsControllerRetryBilling,
+  useBillsControllerVoid,
+} from '@rental-hub/api-client';
+import type { Bill } from '@rental-hub/api-client';
+import {
+  ConfirmButton,
+  EnumStatusTag,
+  MoneyText,
+  StatusTag,
+} from '../../components';
+import RefundButton from '../../components/RefundButton';
+import { BILL_SOURCE, BILL_STATUS, enumLabel } from '../../constants/enums';
+import {
+  billRemaining,
+  depositBillName,
+  isOverdueBill,
+  isUnsettled,
+  overdueDays,
+} from '../../lib/bill';
+import { formatAmount, formatDate } from '../../lib/format';
+import { useErrorMessage } from '../../lib/http';
+
+/** 账单明细抽屉：账单详情 + 低频操作（退付/读数补录/重新出账/核销/作废/删除） */
+export function BillDetailDrawer({
+  bill,
+  onClose,
+  onRefresh,
+  onEditReading,
+  onWriteOff,
+}: {
+  bill: Bill | null;
+  onClose: () => void;
+  onRefresh: () => void;
+  onEditReading: (bill: Bill) => void;
+  onWriteOff: (bill: Bill) => void;
+}) {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
+
+  const retryMutation = useBillsControllerRetryBilling({
+    mutation: {
+      onSuccess: () => {
+        message.success('已重新出账');
+        onRefresh();
+      },
+      onError: showError,
+    },
+  });
+  const voidMutation = useBillsControllerVoid({
+    mutation: {
+      onSuccess: () => {
+        message.success('账单已作废');
+        onRefresh();
+      },
+      onError: showError,
+    },
+  });
+  const removeMutation = useBillsControllerRemove({
+    mutation: {
+      onSuccess: () => {
+        message.success('账单已删除');
+        onRefresh();
+      },
+      onError: showError,
+    },
+  });
+
+  const remaining = bill ? billRemaining(bill) : 0;
+  const hasUtility = bill
+    ? (bill.items ?? []).some((i) => i.category === BillItemCategory.UTILITY)
+    : false;
+  const canVoid = bill
+    ? isUnsettled(bill) ||
+      (bill.status === BillStatus.PAID &&
+        bill.totalAmount === 0 &&
+        bill.paidAmount === 0)
+    : false;
+  const canRemove = bill
+    ? (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
+      bill.totalAmount === 0
+    : false;
+
+  return (
+    <Drawer
+      title="账单明细"
+      open={bill !== null}
+      onClose={onClose}
+      styles={{ wrapper: { width: 460 } }}
+      extra={
+        bill && (
+          <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+            {bill.source === BillSource.SETTLEMENT && remaining < 0 && (
+              <RefundButton
+                billId={bill.id}
+                onSuccess={() => {
+                  onClose();
+                  onRefresh();
+                }}
+              />
+            )}
+            {hasUtility && isUnsettled(bill) && (
+              <>
+                <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      onEditReading(bill);
+                      onClose();
+                    }}
+                  >
+                    读数补录
+                  </Button>
+                </Tooltip>
+                <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">
+                  <span>
+                    <ConfirmButton
+                      title="按已有抄表读数重新计算水电金额？"
+                      onConfirm={() => retryMutation.mutate({ id: bill.id })}
+                    >
+                      重新出账
+                    </ConfirmButton>
+                  </span>
+                </Tooltip>
+              </>
+            )}
+            {isUnsettled(bill) && remaining > 0 && (
+              <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
+                <Button
+                  size="small"
+                  onClick={() => {
+                    onWriteOff(bill);
+                    onClose();
+                  }}
+                >
+                  核销
+                </Button>
+              </Tooltip>
+            )}
+            {canVoid && (
+              <ConfirmButton
+                title="确认作废该账单？"
+                description="作废后不可恢复，条目金额将清零。"
+                danger
+                onConfirm={() => voidMutation.mutate({ id: bill.id })}
+              >
+                作废
+              </ConfirmButton>
+            )}
+            {canRemove && (
+              <ConfirmButton
+                title="确认删除该账单？"
+                description="仅零额的已结清/已作废账单可删除。"
+                danger
+                onConfirm={() => removeMutation.mutate({ id: bill.id })}
+              >
+                删除
+              </ConfirmButton>
+            )}
+          </div>
+        )
+      }
+    >
+      {bill && (
+        <Descriptions column={1} bordered size="small">
+          <Descriptions.Item label="房间">
+            {bill.lease?.room?.apartment?.name ?? ''}{' '}
+            {bill.lease?.room?.roomNo ?? ''}
+          </Descriptions.Item>
+          <Descriptions.Item label="租客">
+            {bill.lease?.tenant?.name ?? ''}
+          </Descriptions.Item>
+          <Descriptions.Item label="出账日 / 截止日">
+            {formatDate(bill.billingDate)} ~ {formatDate(bill.dueDate)}
+          </Descriptions.Item>
+          <Descriptions.Item label="来源">
+            {bill.source === BillSource.DEPOSIT
+              ? (depositBillName(bill) ?? enumLabel(BILL_SOURCE, bill.source))
+              : enumLabel(BILL_SOURCE, bill.source)}
+          </Descriptions.Item>
+          <Descriptions.Item label="状态">
+            <div
+              style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}
+            >
+              <EnumStatusTag map={BILL_STATUS} value={bill.status} />
+              {isOverdueBill(bill) && (
+                <StatusTag tone="red">逾期 {overdueDays(bill)} 天</StatusTag>
+              )}
+            </div>
+          </Descriptions.Item>
+          <Descriptions.Item label="应收金额">
+            {formatAmount(bill.totalAmount)}
+          </Descriptions.Item>
+          <Descriptions.Item label="已收">
+            {formatAmount(bill.paidAmount)}
+          </Descriptions.Item>
+          <Descriptions.Item
+            label={remaining < 0 ? '待退付（净退付余额）' : '待收'}
+          >
+            <MoneyText
+              value={Math.abs(remaining)}
+              tone={remaining > 0 ? 'red' : 'green'}
+            />
+          </Descriptions.Item>
+        </Descriptions>
+      )}
+    </Drawer>
+  );
+}

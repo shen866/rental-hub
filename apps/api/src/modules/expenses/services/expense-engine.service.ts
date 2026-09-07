@@ -1,9 +1,13 @@
 import { billingValue, utilityAmount } from '../../bills';
 import { Injectable, NotFoundException } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
+import { startOfDay } from '../../../common/utils/date.util';
+import {
+  hasCompleteUtilityReadings,
+  findReadingAtOrBefore,
+  type UtilityReadings,
+} from '../../../common/utils/meter-readings';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
@@ -18,33 +22,6 @@ import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
-
-dayjs.extend(utc);
-
-/** 账期日对齐 UTC 零点 */
-const startOfDay = (date: Date | string) => dayjs.utc(date).startOf('day');
-
-type MasterUtilityReadings = {
-  previousWater: MeterReading | null;
-  currentWater: MeterReading | null;
-  previousPower: MeterReading | null;
-  currentPower: MeterReading | null;
-};
-
-/** 读数齐全要求：起止均有读数且不是同一条记录 */
-const hasCompleteUtilityReadings = (
-  readings: MasterUtilityReadings,
-): boolean => {
-  const { previousWater, currentWater, previousPower, currentPower } = readings;
-  return (
-    !!previousWater &&
-    !!currentWater &&
-    previousWater.id !== currentWater.id &&
-    !!previousPower &&
-    !!currentPower &&
-    previousPower.id !== currentPower.id
-  );
-};
 
 /**
  * 应付出账引擎（与应收账单引擎同构）：整租租金（免租/递增）+ 总表水电。
@@ -158,21 +135,6 @@ export class ExpenseEngineService {
     return this.nominalRent(masterLease, periodIndex);
   }
 
-  /** 查找表计在指定日期或之前最近的一条读数（向后对齐） */
-  private async findReadingAtOrBefore(
-    meterId: string,
-    date: Date,
-    manager?: EntityManager,
-  ) {
-    return this.meterReadings(manager).findOne({
-      where: {
-        meterId,
-        readingDate: LessThanOrEqual(startOfDay(date).toDate()),
-      },
-      order: { readingDate: 'DESC' },
-    });
-  }
-
   /** 解析公寓总表及其在后付周期起止的读数 */
   private async findMasterUtilityReadings(
     masterLease: MasterLease,
@@ -182,7 +144,7 @@ export class ExpenseEngineService {
   ): Promise<{
     waterMeter: Meter | null;
     powerMeter: Meter | null;
-    readings: MasterUtilityReadings;
+    readings: UtilityReadings;
   }> {
     const waterMeter = await this.metersService.findApartmentMeter(
       masterLease.apartmentId,
@@ -194,34 +156,34 @@ export class ExpenseEngineService {
       MeterType.POWER,
       manager,
     );
-    const readings: MasterUtilityReadings = {
+    const readings: UtilityReadings = {
       previousWater: null,
       currentWater: null,
       previousPower: null,
       currentPower: null,
     };
     if (waterMeter) {
-      readings.previousWater = await this.findReadingAtOrBefore(
+      readings.previousWater = await findReadingAtOrBefore(
+        this.meterReadings(manager),
         waterMeter.id,
         periodStart,
-        manager,
       );
-      readings.currentWater = await this.findReadingAtOrBefore(
+      readings.currentWater = await findReadingAtOrBefore(
+        this.meterReadings(manager),
         waterMeter.id,
         periodEnd,
-        manager,
       );
     }
     if (powerMeter) {
-      readings.previousPower = await this.findReadingAtOrBefore(
+      readings.previousPower = await findReadingAtOrBefore(
+        this.meterReadings(manager),
         powerMeter.id,
         periodStart,
-        manager,
       );
-      readings.currentPower = await this.findReadingAtOrBefore(
+      readings.currentPower = await findReadingAtOrBefore(
+        this.meterReadings(manager),
         powerMeter.id,
         periodEnd,
-        manager,
       );
     }
     return { waterMeter, powerMeter, readings };
@@ -232,7 +194,7 @@ export class ExpenseEngineService {
     masterLease: MasterLease,
     _waterMeter: Meter | null,
     _powerMeter: Meter | null,
-    readings: MasterUtilityReadings,
+    readings: UtilityReadings,
   ): { waterAmount: number; powerAmount: number } {
     return {
       waterAmount: utilityAmount(

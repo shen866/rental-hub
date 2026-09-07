@@ -1,20 +1,6 @@
-import { MeterTransitionFields } from '../../components/MeterTransitionFields';
-import type { MeterTransitionDto } from '@rental-hub/api-client';
 import { useMemo, useState } from 'react';
-import {
-  App,
-  Button,
-  DatePicker,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Table,
-  Tabs,
-  Typography,
-} from 'antd';
+import { App, Button, Table, Tabs } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs, { type Dayjs } from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import {
   useMasterLeasesControllerList,
@@ -26,31 +12,15 @@ import {
 import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { mergeReadingsByDate } from '../../lib/meter-reading';
 import {
   EmptyState,
   EnumStatusTag,
+  MeterReadingHistoryModal,
+  MeterReadingRecordModal,
   PageCard,
   PageHeader,
 } from '../../components';
-
-interface RecordFormValues {
-  readingDate: Dayjs;
-  waterValue: number;
-  powerValue: number;
-  waterTransition?: MeterTransitionDto;
-  powerTransition?: MeterTransitionDto;
-  note?: string;
-}
-
-/** 历史读数按 拿房合同+日期 合并水电两条记录 */
-interface HistoryRow {
-  key: string;
-  masterLeaseId: string;
-  readingDate: string;
-  waterValue?: number;
-  powerValue?: number;
-  note?: string | null;
-}
 
 /** 每份拿房合同的最近一次总表读数（列表按日期倒序，首个命中即最新） */
 interface LastReadings {
@@ -69,7 +39,6 @@ export default function MasterMeterReadingPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
-  const [form] = Form.useForm<RecordFormValues>();
   const [recording, setRecording] = useState<MasterLease | null>(null);
   const [historyLease, setHistoryLease] = useState<MasterLease | null>(null);
 
@@ -114,27 +83,15 @@ export default function MasterMeterReadingPage() {
     return map;
   }, [masterReadings]);
 
-  const historyRows = useMemo(() => {
-    if (!historyLease) return [];
-    const rows = new Map<string, HistoryRow>();
-    for (const reading of masterReadings) {
-      const masterLeaseId = reading.masterLeaseId;
-      if (masterLeaseId !== historyLease.id) continue;
-      const key = `${masterLeaseId}|${reading.readingDate}`;
-      const row =
-        rows.get(key) ??
-        ({
-          key,
-          masterLeaseId,
-          readingDate: reading.readingDate,
-        } satisfies HistoryRow);
-      if (reading.meter?.type === 'WATER') row.waterValue = reading.value;
-      if (reading.meter?.type === 'POWER') row.powerValue = reading.value;
-      row.note = [row.note, reading.note].filter(Boolean).join('；');
-      rows.set(key, row);
-    }
-    return [...rows.values()];
-  }, [masterReadings, historyLease]);
+  const historyRows = useMemo(
+    () =>
+      mergeReadingsByDate(
+        masterReadings.filter(
+          (reading) => reading.masterLeaseId === historyLease?.id,
+        ),
+      ),
+    [masterReadings, historyLease],
+  );
 
   const recordMutation = useMasterMeterReadingsControllerRecord({
     mutation: {
@@ -153,26 +110,6 @@ export default function MasterMeterReadingPage() {
       onError: showError,
     },
   });
-
-  const handleRecord = async () => {
-    if (!recording) return;
-    const values = await form.validateFields();
-    recordMutation.mutate({
-      id: recording.id,
-      data: {
-        readingDate: values.readingDate.format('YYYY-MM-DD'),
-        waterValue: values.waterValue,
-        powerValue: values.powerValue,
-        waterTransition: values.waterTransition?.kind
-          ? values.waterTransition
-          : undefined,
-        powerTransition: values.powerTransition?.kind
-          ? values.powerTransition
-          : undefined,
-        note: values.note || undefined,
-      },
-    });
-  };
 
   const pendingColumns: ColumnsType<MasterLease> = [
     {
@@ -276,35 +213,6 @@ export default function MasterMeterReadingPage() {
     },
   ];
 
-  const historyModalColumns: ColumnsType<HistoryRow> = [
-    {
-      title: '抄表日期',
-      dataIndex: 'readingDate',
-      width: 115,
-      render: formatDate,
-    },
-    {
-      title: '水表读数',
-      dataIndex: 'waterValue',
-      width: 110,
-      align: 'right',
-      render: (v: number | undefined) => v ?? '-',
-    },
-    {
-      title: '电表读数',
-      dataIndex: 'powerValue',
-      width: 110,
-      align: 'right',
-      render: (v: number | undefined) => v ?? '-',
-    },
-    {
-      title: '备注',
-      dataIndex: 'note',
-      ellipsis: true,
-      render: (v: string | null | undefined) => v || '-',
-    },
-  ];
-
   const recordingLast = recording
     ? lastReadingsMap.get(recording.id)
     : undefined;
@@ -365,104 +273,26 @@ export default function MasterMeterReadingPage() {
         />
       </PageCard>
 
-      <Modal
-        title={`录入总表读数${recording ? `（${masterLeaseLabel(recording)}）` : ''}`}
+      <MeterReadingRecordModal
         open={!!recording}
-        onOk={() => void handleRecord()}
-        onCancel={() => setRecording(null)}
+        title={`录入总表读数${recording ? `（${masterLeaseLabel(recording)}）` : ''}`}
         confirmLoading={recordMutation.isPending}
-        destroyOnHidden
-        okText="提交"
-        cancelText="取消"
-      >
-        {recording && (
-          <Typography.Paragraph type="secondary" style={{ marginBottom: 16 }}>
-            上次读数：水表 {recordingLast?.waterValue ?? '-'} / 电表{' '}
-            {recordingLast?.powerValue ?? '-'}
-            ；录入后将自动重算待补齐的应付水电。
-          </Typography.Paragraph>
-        )}
-        <Form<RecordFormValues>
-          form={form}
-          layout="vertical"
-          preserve={false}
-          initialValues={{
-            readingDate: dayjs(),
-            waterValue: recordingLast?.waterValue ?? undefined,
-            powerValue: recordingLast?.powerValue ?? undefined,
-          }}
-        >
-          <Form.Item
-            name="readingDate"
-            label="抄表日期"
-            rules={[{ required: true, message: '请选择抄表日期' }]}
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item
-            name="waterValue"
-            label="水表读数"
-            rules={[
-              { required: true, message: '请输入水表读数' },
-              {
-                warningOnly: true,
-                validator: (_, value: number | undefined) =>
-                  value !== undefined &&
-                  recordingLast?.waterValue != null &&
-                  value < recordingLast.waterValue
-                    ? Promise.reject(
-                        new Error('小于最近水表读数，请确认是否录入错误'),
-                      )
-                    : Promise.resolve(),
-              },
-            ]}
-          >
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item
-            name="powerValue"
-            label="电表读数"
-            rules={[
-              { required: true, message: '请输入电表读数' },
-              {
-                warningOnly: true,
-                validator: (_, value: number | undefined) =>
-                  value !== undefined &&
-                  recordingLast?.powerValue != null &&
-                  value < recordingLast.powerValue
-                    ? Promise.reject(
-                        new Error('小于最近电表读数，请确认是否录入错误'),
-                      )
-                    : Promise.resolve(),
-              },
-            ]}
-          >
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <MeterTransitionFields name="waterTransition" label="水表" />
-          <MeterTransitionFields name="powerTransition" label="电表" />
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
-          </Form.Item>
-        </Form>
-      </Modal>
-      <Modal
-        title={`历史读数${historyLease ? `（${masterLeaseLabel(historyLease)}）` : ''}`}
+        lastWaterValue={recordingLast?.waterValue}
+        lastPowerValue={recordingLast?.powerValue}
+        descriptionSuffix="；录入后将自动重算待补齐的应付水电。"
+        onCancel={() => setRecording(null)}
+        onSubmit={(payload) => {
+          if (!recording) return;
+          recordMutation.mutate({ id: recording.id, data: payload });
+        }}
+      />
+      <MeterReadingHistoryModal
         open={!!historyLease}
+        title={`历史读数${historyLease ? `（${masterLeaseLabel(historyLease)}）` : ''}`}
+        loading={readingsQuery.isLoading}
+        rows={historyRows}
         onCancel={() => setHistoryLease(null)}
-        footer={null}
-        destroyOnHidden
-        width={640}
-      >
-        <Table<HistoryRow>
-          rowKey="key"
-          size="small"
-          loading={readingsQuery.isLoading}
-          columns={historyModalColumns}
-          dataSource={historyRows}
-          pagination={{ pageSize: 10 }}
-        />
-      </Modal>
+      />
     </>
   );
 }
