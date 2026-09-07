@@ -4,8 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { TerminateLeaseService } from '../../leases/services/terminate-lease.service';
+import { CheckoutService } from '../../checkouts';
+import { LeaseQueryService } from '../../leases';
 import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
 import { MasterLease } from '../entities/master-lease.entity';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
@@ -21,7 +21,7 @@ export class ForceTerminateMasterLeaseService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly leaseQueries: LeaseQueryService,
-    private readonly terminateLeaseService: TerminateLeaseService,
+    private readonly checkoutService: CheckoutService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
   ) {}
 
@@ -43,7 +43,7 @@ export class ForceTerminateMasterLeaseService {
     );
     const terminatedLeases: Array<{ leaseId: string }> = [];
     for (const lease of leases) {
-      await this.terminateLeaseService.execute(
+      await this.checkoutService.terminateLease(
         lease.id,
         {
           inspectionNote: dto.inspectionNote ?? '强制清退',

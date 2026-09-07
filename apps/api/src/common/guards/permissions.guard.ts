@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
-import { hasPermission } from '../../modules/roles/permissions.constants';
+import { hasPermission } from '../../modules/identity/permissions.constants';
 import { REQUIRE_PERMISSIONS_KEY } from '../decorators/require-permissions.decorator';
 
 /** 权限守卫：直接从当前用户关联的角色中获取权限，校验路由要求 */

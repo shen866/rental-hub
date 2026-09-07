@@ -8,7 +8,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import * as XLSX from 'xlsx';
 import { Repository } from 'typeorm';
-import { BillingEngineService } from '../bills/services/billing-engine.service';
+import { BillingEngineService } from '../bills';
 import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
 import {

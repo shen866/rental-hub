@@ -7,8 +7,8 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../roles/permissions.constants';
-import { User } from '../../users/entities/user.entity';
+import { PERMISSIONS } from '../../identity/permissions.constants';
+import { User } from '../../identity/entities/user.entity';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { PaymentsService } from '../services/payments.service';
 

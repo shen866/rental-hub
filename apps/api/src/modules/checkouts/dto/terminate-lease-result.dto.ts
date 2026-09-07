@@ -1,5 +1,5 @@
-import { RentSettlementMode } from '../../bills/utils/rent-calculator';
-import { TerminationReason } from '../../checkouts/termination-reason.enum';
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
+import { TerminationReason } from '../termination-reason.enum';
 
 /** 退租结果（lease.terminate）：轧差结算账单 + 编排产物 id */
 export class TerminateLeaseResultDto {

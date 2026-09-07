@@ -16,7 +16,7 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../roles/permissions.constants';
+import { PERMISSIONS } from '../identity/permissions.constants';
 import { CreateMeterDto } from './dto/create-meter.dto';
 import { MetersService } from './meters.service';
 

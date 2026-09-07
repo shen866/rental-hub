@@ -18,7 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { PERMISSIONS } from '../roles/permissions.constants';
+import { PERMISSIONS } from '../identity/permissions.constants';
 import { ApartmentsService } from './apartments.service';
 import { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 import { CreateApartmentDto } from './dto/create-apartment.dto';

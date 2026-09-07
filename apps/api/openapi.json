@@ -2115,51 +2115,6 @@
         "tags": ["Leases"]
       }
     },
-    "/api/v1/staff/leases/{id}/terminate": {
-      "post": {
-        "operationId": "LeasesController_terminate",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TerminateLeaseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/TerminateLeaseResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "仅生效租约可以退租"
-          },
-          "404": {
-            "description": "租约不存在"
-          }
-        },
-        "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
-        "tags": ["Leases"]
-      }
-    },
     "/api/v1/staff/deposits": {
       "get": {
         "operationId": "DepositsController_list",
@@ -2325,6 +2280,51 @@
         ],
         "summary": "作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）",
         "tags": ["Checkouts"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/terminate": {
+      "post": {
+        "operationId": "LeasesController_terminate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminateLeaseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminateLeaseResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "仅生效租约可以退租"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
+        "tags": ["Leases"]
       }
     },
     "/api/v1/staff/landlords": {
@@ -5940,171 +5940,6 @@
         },
         "required": ["leaseId", "carried"]
       },
-      "TerminateLeaseDto": {
-        "type": "object",
-        "properties": {
-          "rentSettlementMode": {
-            "type": "string",
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
-            "enum": ["MONTHLY", "DAILY"]
-          },
-          "dailyRent": {
-            "type": "number",
-            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
-            "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日，DAILY 必填，须为起租日或后续租赁月边界；退租当天计费"
-          },
-          "terminationReason": {
-            "type": "string",
-            "description": "退租发起方式（提前退租必填）：TENANT 租客单方、LANDLORD 房东单方、MUTUAL 双方协商",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）"
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
-          },
-          "refundMethod": {
-            "type": "string",
-            "description": "押金退付方式（有已收押金时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
-          }
-        }
-      },
-      "TerminateLeaseResultDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "description": "已置为 TERMINATED 的租约 id"
-          },
-          "checkoutId": {
-            "type": "string",
-            "description": "验收单 id（SETTLED）"
-          },
-          "settlementId": {
-            "type": "string",
-            "description": "清算单 id（SETTLED 只读快照）"
-          },
-          "settlementBillId": {
-            "type": "string",
-            "nullable": true,
-            "description": "退租轧差结算账单 id；无任何结算条目时为 null"
-          },
-          "settlementNetAmount": {
-            "type": "number",
-            "description": "结算账单轧差净额：正数=租客补收，负数=退付租客"
-          },
-          "isEarly": {
-            "type": "boolean",
-            "description": "是否提前退租（不等于违约，双方协商免违约金）"
-          },
-          "terminationReason": {
-            "type": "string",
-            "nullable": true,
-            "description": "本次退租发起方式",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          },
-          "tenantPenaltyAmount": {
-            "type": "number",
-            "description": "租客违约金（结算账单正项）"
-          },
-          "landlordCompensationAmount": {
-            "type": "number",
-            "description": "房东违约赔偿（结算账单负项）"
-          },
-          "rentSettlementMode": {
-            "type": "string",
-            "description": "租金结算模式",
-            "enum": ["MONTHLY", "DAILY"]
-          },
-          "dailyRent": {
-            "type": "number",
-            "nullable": true
-          },
-          "dailyRentStartDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "dailyRentDays": {
-            "type": "number"
-          },
-          "rentAdjustmentAmount": {
-            "type": "number",
-            "description": "租金调整净额（正=补收、负=多退）"
-          },
-          "utilityAmount": {
-            "type": "number",
-            "description": "尾期水电实算合计"
-          },
-          "damageAmount": {
-            "type": "number",
-            "description": "验收定损"
-          },
-          "depositReturnedAmount": {
-            "type": "number",
-            "description": "应退押金（按已收押金全额，扣减体现在结算账单正项）"
-          },
-          "unpaidPeriodicAmount": {
-            "type": "number",
-            "description": "周期账单未收余额（退租后保留待收，走正常收款流程）"
-          },
-          "outstandingAmount": {
-            "type": "number",
-            "description": "退租后仍需收取合计 = 周期账单未收 + 结算账单正净额"
-          }
-        },
-        "required": [
-          "leaseId",
-          "checkoutId",
-          "settlementId",
-          "settlementBillId",
-          "settlementNetAmount",
-          "isEarly",
-          "terminationReason",
-          "tenantPenaltyAmount",
-          "landlordCompensationAmount",
-          "rentSettlementMode",
-          "dailyRent",
-          "dailyRentStartDate",
-          "dailyRentDays",
-          "rentAdjustmentAmount",
-          "utilityAmount",
-          "damageAmount",
-          "depositReturnedAmount",
-          "unpaidPeriodicAmount",
-          "outstandingAmount"
-        ]
-      },
       "MasterLeaseEscalation": {
         "type": "object",
         "properties": {
@@ -6406,6 +6241,171 @@
           }
         },
         "required": ["reason"]
+      },
+      "TerminateLeaseDto": {
+        "type": "object",
+        "properties": {
+          "rentSettlementMode": {
+            "type": "string",
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "enum": ["MONTHLY", "DAILY"]
+          },
+          "dailyRent": {
+            "type": "number",
+            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
+            "minimum": 0.01
+          },
+          "dailyRentStartDate": {
+            "type": "string",
+            "description": "转日租起始日，DAILY 必填，须为起租日或后续租赁月边界；退租当天计费"
+          },
+          "terminationReason": {
+            "type": "string",
+            "description": "退租发起方式（提前退租必填）：TENANT 租客单方、LANDLORD 房东单方、MUTUAL 双方协商",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
+          },
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
+            "minimum": 0
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "退租日（缺省今天，YYYY-MM-DD）"
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "description": "终表水表读数（尾期水电实算依据）",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "description": "终表电表读数",
+            "minimum": 0
+          },
+          "refundMethod": {
+            "type": "string",
+            "description": "押金退付方式（有已收押金时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          }
+        }
+      },
+      "TerminateLeaseResultDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "已置为 TERMINATED 的租约 id"
+          },
+          "checkoutId": {
+            "type": "string",
+            "description": "验收单 id（SETTLED）"
+          },
+          "settlementId": {
+            "type": "string",
+            "description": "清算单 id（SETTLED 只读快照）"
+          },
+          "settlementBillId": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租轧差结算账单 id；无任何结算条目时为 null"
+          },
+          "settlementNetAmount": {
+            "type": "number",
+            "description": "结算账单轧差净额：正数=租客补收，负数=退付租客"
+          },
+          "isEarly": {
+            "type": "boolean",
+            "description": "是否提前退租（不等于违约，双方协商免违约金）"
+          },
+          "terminationReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "本次退租发起方式",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
+          },
+          "tenantPenaltyAmount": {
+            "type": "number",
+            "description": "租客违约金（结算账单正项）"
+          },
+          "landlordCompensationAmount": {
+            "type": "number",
+            "description": "房东违约赔偿（结算账单负项）"
+          },
+          "rentSettlementMode": {
+            "type": "string",
+            "description": "租金结算模式",
+            "enum": ["MONTHLY", "DAILY"]
+          },
+          "dailyRent": {
+            "type": "number",
+            "nullable": true
+          },
+          "dailyRentStartDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "dailyRentDays": {
+            "type": "number"
+          },
+          "rentAdjustmentAmount": {
+            "type": "number",
+            "description": "租金调整净额（正=补收、负=多退）"
+          },
+          "utilityAmount": {
+            "type": "number",
+            "description": "尾期水电实算合计"
+          },
+          "damageAmount": {
+            "type": "number",
+            "description": "验收定损"
+          },
+          "depositReturnedAmount": {
+            "type": "number",
+            "description": "应退押金（按已收押金全额，扣减体现在结算账单正项）"
+          },
+          "unpaidPeriodicAmount": {
+            "type": "number",
+            "description": "周期账单未收余额（退租后保留待收，走正常收款流程）"
+          },
+          "outstandingAmount": {
+            "type": "number",
+            "description": "退租后仍需收取合计 = 周期账单未收 + 结算账单正净额"
+          }
+        },
+        "required": [
+          "leaseId",
+          "checkoutId",
+          "settlementId",
+          "settlementBillId",
+          "settlementNetAmount",
+          "isEarly",
+          "terminationReason",
+          "tenantPenaltyAmount",
+          "landlordCompensationAmount",
+          "rentSettlementMode",
+          "dailyRent",
+          "dailyRentStartDate",
+          "dailyRentDays",
+          "rentAdjustmentAmount",
+          "utilityAmount",
+          "damageAmount",
+          "depositReturnedAmount",
+          "unpaidPeriodicAmount",
+          "outstandingAmount"
+        ]
       },
       "PaginatedLandlord": {
         "type": "object",

@@ -1,7 +1,7 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../roles/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { ListDisbursementsQueryDto } from '../dto/list-disbursements-query.dto';
 import { ExpensePaymentsService } from '../services/expense-payments.service';
 

@@ -12,9 +12,8 @@ import {
   subMoney,
 } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases/services/deposit.service';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { User } from '../../users/entities/user.entity';
+import { DepositService, LeaseQueryService } from '../../leases';
+import { User } from '../../identity/entities/user.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';

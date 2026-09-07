@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { User } from '../../users/entities/user.entity';
+import { User } from '../../identity/entities/user.entity';
 import { Expense } from './expense.entity';
 
 /** 付款记录：一笔针对应付的实付（与收款同构，无抹零） */

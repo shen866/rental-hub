@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { BillingEngineService } from '../../bills/services/billing-engine.service';
+import { BillingEngineService } from '../../bills';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import { DepositType } from '../entities/deposit.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';

@@ -8,7 +8,7 @@ import { MetersService } from '../../apartments/meters.service';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { BillingEngineService } from '../../bills/services/billing-engine.service';
+import { BillingEngineService } from '../../bills';
 import { billingValue, utilityAmount } from '../../bills/utils/meter-usage';
 import { saveMeterReading } from '../../bills/utils/save-meter-reading';
 import {
@@ -16,9 +16,9 @@ import {
   rentDay,
   rentalMonthIndex,
   rentMonthStart,
-  RentSettlementMode,
 } from '../../bills/utils/rent-calculator';
-import { TerminateLeaseDto } from '../../leases/dto/terminate-lease.dto';
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
+import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import {
   CYCLE_MONTHS,
   Lease,

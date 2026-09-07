@@ -14,7 +14,7 @@ import { ApartmentsService } from '../apartments/apartments.service';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../bills/entities/payment-method.enum';
-import { PaymentsService } from '../bills/services/payments.service';
+import { PaymentsService } from '../bills';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
@@ -27,8 +27,8 @@ import {
   DepositTransactionType,
 } from '../leases/entities/deposit-transaction.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
-import { DepositService } from '../leases/services/deposit.service';
-import { TerminateLeaseDto } from '../leases/dto/terminate-lease.dto';
+import { DepositService } from '../leases';
+import { TerminateLeaseDto } from './dto/terminate-lease.dto';
 import {
   MasterLease,
   MasterLeaseStatus,

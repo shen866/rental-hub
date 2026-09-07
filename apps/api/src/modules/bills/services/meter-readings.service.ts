@@ -9,7 +9,7 @@ import { paginate } from '../../../common/utils/paginate';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory } from '../entities/bill-item.entity';

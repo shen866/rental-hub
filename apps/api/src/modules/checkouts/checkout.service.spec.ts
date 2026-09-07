@@ -6,14 +6,14 @@ import { ApartmentsService } from '../apartments/apartments.service';
 import { Room } from '../apartments/entities/room.entity';
 import { Bill, BillSource } from '../bills/entities/bill.entity';
 import { BillItem } from '../bills/entities/bill-item.entity';
-import { PaymentsService } from '../bills/services/payments.service';
+import { PaymentsService } from '../bills';
 import {
   DepositTransaction,
   DepositTransactionType,
 } from '../leases/entities/deposit-transaction.entity';
 import { DepositType } from '../leases/entities/deposit.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
-import { DepositService } from '../leases/services/deposit.service';
+import { DepositService } from '../leases';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { CheckoutService } from './checkout.service';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
