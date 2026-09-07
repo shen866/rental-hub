@@ -13,6 +13,7 @@ import {
   Upload,
 } from 'antd';
 import type { UploadFile } from 'antd/es/upload/interface';
+import { useNavigate } from 'react-router-dom';
 import { useMemo, useState } from 'react';
 import {
   useImportsControllerConfirm,
@@ -97,6 +98,7 @@ function PreviewSheetTable({ rows }: { rows: Record<string, unknown>[] }) {
 
 export default function ImportHistoryPage() {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const showError = useErrorMessage();
 
   const [fileList, setFileList] = useState<UploadFile[]>([]);
@@ -180,6 +182,7 @@ export default function ImportHistoryPage() {
 
   const handleUpload = (file: File) => {
     setPreview(null);
+    confirmMutation.reset();
     previewMutation.mutate({ data: { file } });
     return false;
   };
@@ -212,6 +215,39 @@ export default function ImportHistoryPage() {
           </Space>
         </Card>
 
+        <Alert
+          type="info"
+          showIcon
+          title="租客信息可在导入后补录"
+          description="未填写租客姓名和手机号时，系统会创建待补录档案。请在租客管理中补全真实信息。"
+          action={
+            <Button
+              onClick={() => {
+                void navigate('/tenants?isPlaceholder=true');
+              }}
+            >
+              补录租客信息
+            </Button>
+          }
+        />
+        {confirmMutation.isSuccess && (
+          <Alert
+            type="success"
+            showIcon
+            title="历史数据导入完成"
+            description="如导入时未填写租客信息，请继续补录租客档案。"
+            action={
+              <Button
+                type="primary"
+                onClick={() => {
+                  void navigate('/tenants?isPlaceholder=true');
+                }}
+              >
+                去补录
+              </Button>
+            }
+          />
+        )}
         <Card title="上传 Excel">
           <Upload
             key={uploadKey}

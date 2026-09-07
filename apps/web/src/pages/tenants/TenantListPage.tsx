@@ -3,40 +3,31 @@ import { useId, useState } from 'react';
 import {
   App,
   Button,
-  Form,
   Input,
-  Modal,
   Popconfirm,
   Space,
+  Switch,
   Table,
   Tag,
 } from 'antd';
+import { useSearchParams } from 'react-router-dom';
 import type { ColumnsType } from 'antd/es/table';
 import {
   useTenantsControllerList,
-  useTenantsControllerCreate,
-  useTenantsControllerUpdate,
   useTenantsControllerRemove,
 } from '@rental-hub/api-client';
-import type {
-  Tenant,
-  CreateTenantDto,
-  UpdateTenantDto,
-} from '@rental-hub/api-client';
+import type { Tenant, TenantListItemDto } from '@rental-hub/api-client';
+import { TenantFormModal } from '../../components/TenantFormModal';
 import { EmptyState, PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 
-type TenantFormValues = {
-  name: string;
-  phone: string;
-  idNumber?: string;
-  note?: string;
-};
-
+/** 租客档案维护及历史导入后的信息补录。 */
 export default function TenantListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
+  const [searchParams, setSearchParams] = useSearchParams();
+  const onlyPlaceholder = searchParams.get('isPlaceholder') === 'true';
   const [keyword, setKeyword] = useState('');
   const [page, setPage] = useState(1);
   const searchId = useId();
@@ -45,40 +36,18 @@ export default function TenantListPage() {
     keyword: keyword || undefined,
     page,
     pageSize,
+    isPlaceholder: onlyPlaceholder ? true : undefined,
   });
   const tenants = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Tenant | null>(null);
-  const [form] = Form.useForm<TenantFormValues>();
 
   const closeModal = () => {
     setModalOpen(false);
     setEditing(null);
   };
-
-  const createMutation = useTenantsControllerCreate({
-    mutation: {
-      onSuccess: () => {
-        message.success('租客创建成功');
-        closeModal();
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
-  const updateMutation = useTenantsControllerUpdate({
-    mutation: {
-      onSuccess: () => {
-        message.success('租客更新成功');
-        closeModal();
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
 
   const removeMutation = useTenantsControllerRemove({
     mutation: {
@@ -98,26 +67,9 @@ export default function TenantListPage() {
   const openEdit = (record: Tenant) => {
     setEditing(record);
     setModalOpen(true);
-    form.setFieldsValue({
-      name: record.name,
-      phone: record.phone,
-      idNumber: record.idNumber ?? undefined,
-      note: record.note ?? undefined,
-    });
   };
 
-  const handleSubmit = async () => {
-    const values = await form.validateFields();
-    if (editing) {
-      const dto: UpdateTenantDto = { ...values };
-      updateMutation.mutate({ id: editing.id, data: dto });
-    } else {
-      const dto: CreateTenantDto = { ...values };
-      createMutation.mutate({ data: dto });
-    }
-  };
-
-  const columns: ColumnsType<Tenant> = [
+  const columns: ColumnsType<TenantListItemDto> = [
     {
       title: '姓名',
       dataIndex: 'name',
@@ -128,6 +80,18 @@ export default function TenantListPage() {
           {record.isPlaceholder && <Tag color="orange">待补录</Tag>}
         </Space>
       ),
+    },
+    {
+      title: '当前居住房间',
+      key: 'currentRooms',
+      render: (_, record) =>
+        record.currentRooms?.length
+          ? record.currentRooms
+              .map((room) =>
+                [room.apartmentName, room.roomNo].filter(Boolean).join(' - '),
+              )
+              .join('、')
+          : '未在住',
     },
     { title: '电话', dataIndex: 'phone', key: 'phone', width: 130 },
     {
@@ -153,7 +117,7 @@ export default function TenantListPage() {
       render: (_, record) => (
         <Space>
           <Button type="link" size="small" onClick={() => openEdit(record)}>
-            编辑
+            {record.isPlaceholder ? '补录信息' : '编辑'}
           </Button>
           <Popconfirm
             title="确认删除该租客？"
@@ -177,6 +141,21 @@ export default function TenantListPage() {
         sub="维护租客档案，签约时可直接从已有档案中选择，无需重复录入。"
         actions={
           <>
+            <Space>
+              <Switch
+                aria-label="仅看待补录"
+                checked={onlyPlaceholder}
+                onChange={(checked) => {
+                  setSearchParams((params) => {
+                    if (checked) params.set('isPlaceholder', 'true');
+                    else params.delete('isPlaceholder');
+                    return params;
+                  });
+                  setPage(1);
+                }}
+              />
+              仅看待补录
+            </Space>
             <Input.Search
               id={searchId}
               placeholder="请输入姓名或手机号"
@@ -194,14 +173,16 @@ export default function TenantListPage() {
         }
       />
       <PageCard>
-        <Table<Tenant>
+        <Table<TenantListItemDto>
           rowKey="id"
           loading={isLoading}
           columns={columns}
           dataSource={tenants}
           scroll={{ x: 'max-content' }}
           locale={{
-            emptyText: keyword ? (
+            emptyText: onlyPlaceholder ? (
+              <EmptyState text="没有待补录的租客" />
+            ) : keyword ? (
               <EmptyState text="没有匹配的租客，换个关键词试试" />
             ) : (
               <EmptyState
@@ -225,42 +206,15 @@ export default function TenantListPage() {
         />
       </PageCard>
 
-      <Modal
-        title={editing ? '编辑租客' : '新建租客'}
-        open={modalOpen}
-        onOk={() => void handleSubmit()}
-        onCancel={closeModal}
-        okText="保存"
-        cancelText="取消"
-        confirmLoading={createMutation.isPending || updateMutation.isPending}
-        destroyOnHidden
-      >
-        <Form form={form} layout="vertical" preserve={false}>
-          <Form.Item
-            name="name"
-            label="姓名"
-            rules={[{ required: true, message: '请输入姓名' }]}
-          >
-            <Input placeholder="请输入租客姓名" />
-          </Form.Item>
-          <Form.Item
-            name="phone"
-            label="电话"
-            rules={[
-              { required: true, message: '请输入电话' },
-              { pattern: /^1\d{10}$/, message: '请输入 11 位手机号' },
-            ]}
-          >
-            <Input placeholder="请输入手机号" maxLength={11} />
-          </Form.Item>
-          <Form.Item name="idNumber" label="身份证号">
-            <Input placeholder="选填" />
-          </Form.Item>
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} placeholder="选填" />
-          </Form.Item>
-        </Form>
-      </Modal>
+      {modalOpen && (
+        <TenantFormModal
+          tenant={editing}
+          onClose={closeModal}
+          onSaved={() => {
+            void refetch();
+          }}
+        />
+      )}
     </>
   );
 }
