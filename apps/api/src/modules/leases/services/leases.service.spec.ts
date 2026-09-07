@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../../apartments/apartments.service';
+import { ApartmentsService } from '../../apartments';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { FeeType, LeaseFee } from '../entities/lease-fee.entity';

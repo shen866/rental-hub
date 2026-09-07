@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../../apartments/apartments.service';
-import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
+import { ApartmentsService } from '../../apartments';
+import { ExpenseEngineService } from '../../expenses';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
 import { MasterLeaseStatus } from '../entities/master-lease.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';

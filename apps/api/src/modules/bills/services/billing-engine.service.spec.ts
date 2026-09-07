@@ -2,7 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import {

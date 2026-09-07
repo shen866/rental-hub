@@ -2,7 +2,7 @@ import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 import {
@@ -11,7 +11,7 @@ import {
   MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
-import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
+import { MasterLeaseQueryService } from '../../master-leases';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';

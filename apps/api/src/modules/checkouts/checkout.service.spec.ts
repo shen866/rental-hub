@@ -2,7 +2,7 @@ import { RentSettlementService } from './services/rent-settlement.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
-import { ApartmentsService } from '../apartments/apartments.service';
+import { ApartmentsService } from '../apartments';
 import { Room } from '../apartments/entities/room.entity';
 import { Bill, BillSource } from '../bills/entities/bill.entity';
 import { BillItem } from '../bills/entities/bill-item.entity';

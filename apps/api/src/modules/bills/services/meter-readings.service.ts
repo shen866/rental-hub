@@ -1,5 +1,5 @@
-import { MeterTransitionDto } from '../../bills/dto/meter-transition.dto';
-import { saveMeterReading } from '../../bills/utils/save-meter-reading';
+import { MeterTransitionDto } from '../dto/meter-transition.dto';
+import { saveMeterReading } from '../utils/save-meter-reading';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -7,7 +7,7 @@ import { Between, DataSource, In } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { MetersService } from '../../apartments/meters.service';
+import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';

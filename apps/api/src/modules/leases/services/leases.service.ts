@@ -8,7 +8,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
-import { ApartmentsService } from '../../apartments/apartments.service';
+import { ApartmentsService } from '../../apartments';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';

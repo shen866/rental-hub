@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../../apartments/apartments.service';
-import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
+import { ApartmentsService } from '../../apartments';
+import { ExpenseEngineService } from '../../expenses';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
 import {

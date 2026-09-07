@@ -9,7 +9,7 @@ import {
   depositAvailable,
   subMoney,
 } from '../../../common/utils/money.util';
-import { ApartmentsService } from '../../apartments/apartments.service';
+import { ApartmentsService } from '../../apartments';
 import {
   Apartment,
   ApartmentOperationStatus,
@@ -26,8 +26,8 @@ import {
 } from '../../checkouts/entities/settlement.entity';
 import { ExpenseCategory } from '../../expenses/entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../../expenses/services/expense-engine.service';
-import { ExpensePaymentsService } from '../../expenses/services/expense-payments.service';
+import { ExpenseEngineService } from '../../expenses';
+import { ExpensePaymentsService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
 import {

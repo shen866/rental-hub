@@ -46,14 +46,16 @@ export default tseslint.config(
     },
   },
   {
-    // 架构边界（apps/api）：域模块之间禁止直接依赖对方的内部实现。
+    // 架构边界（apps/api）：域模块之间禁止直接依赖对方的内部「行为层」实现
+    // （服务 / 控制器 / DTO / 工具函数）。
     // 合法跨域通道（见下方 allow 策略）：
     //   1. events 域——领域事件总线，跨域写联动的 sanctioned 通道；
     //   2. 对方的 *.module.ts——NestJS 模块类即公共 API（仅限其 exports）；
     //   3. 对方的 index.ts——域门面 barrel，只导出服务/类型，不导出模块类；
-    //   4. identity/permissions.constants.ts——共享权限常量。
-    // 实体类的跨域引用（TypeORM 关系等）暂属已知债务，保持告警可见。
-    // 规则先以 warn 运行，存量清零后升级为 error。
+    //   4. identity/permissions.constants.ts——共享权限常量；
+    //   5. 对方的 entities/**——实体属共享数据层：TypeORM 关系图是全局的，
+    //      实体文件归域所有（表结构归口），但允许跨域引用。
+    // 存量已清零，规则为 error 级：新增跨域依赖必须走上述通道。
     files: ['apps/api/**/*.ts'],
     plugins: { boundaries },
     settings: {
@@ -73,7 +75,7 @@ export default tseslint.config(
     },
     rules: {
       'boundaries/dependencies': [
-        'warn',
+        'error',
         {
           default: 'allow',
           policies: [
@@ -88,7 +90,7 @@ export default tseslint.config(
                 },
               },
               message:
-                '跨域直接依赖（{{ from.element.captured.domain }} → {{ to.element.captured.domain }}）。跨域只允许经对方 index.ts 门面 / *.module.ts 模块类 / events 事件。',
+                '跨域直接依赖（{{ from.element.captured.domain }} → {{ to.element.captured.domain }}）。跨域只允许经对方 index.ts 门面 / *.module.ts 模块类 / entities/** 数据层 / events 事件。',
             },
             {
               from: { element: { type: 'domain' } },
@@ -98,7 +100,7 @@ export default tseslint.config(
                   {
                     element: { type: 'domain', captured: { domain: 'events' } },
                   },
-                  // 对方域的公共门面与模块类
+                  // 对方域的公共门面、模块类、共享常量与实体数据层
                   {
                     element: {
                       type: 'domain',
@@ -106,6 +108,7 @@ export default tseslint.config(
                         'index.ts',
                         '*.module.ts',
                         'permissions.constants.ts',
+                        'entities/**',
                       ],
                     },
                   },
