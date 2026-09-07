@@ -23,6 +23,7 @@ export const isBillOverdue = (
   bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'>,
   today: Date = new Date(),
 ): boolean =>
+  bill.dueDate !== null &&
   OPEN_BILL_STATUSES.includes(bill.status) &&
   dayjs
     .utc(bill.dueDate)
@@ -76,7 +77,7 @@ export class BillsService {
       qb.andWhere('(bill.totalAmount - bill.paidAmount) > 0');
     } else if (overdue === false) {
       qb.andWhere(
-        '(bill.status NOT IN (:...openStatuses) OR bill.dueDate >= :today OR (bill.totalAmount - bill.paidAmount) <= 0)',
+        '(bill.status NOT IN (:...openStatuses) OR bill.dueDate IS NULL OR bill.dueDate >= :today OR (bill.totalAmount - bill.paidAmount) <= 0)',
         {
           openStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
           today: dayjs.utc().startOf('day').toDate(),

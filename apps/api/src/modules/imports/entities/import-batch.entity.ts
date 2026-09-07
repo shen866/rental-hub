@@ -16,6 +16,19 @@ export enum ImportBatchStatus {
 /** 历史数据导入批次审计表 */
 @Entity('import_batches')
 export class ImportBatch {
+  @Column({ type: 'jsonb', nullable: true })
+  options?: {
+    sourceName: string;
+    takeoverDate: string;
+    mode: 'INITIAL' | 'SUPPLEMENT';
+  } | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  contextHash?: string | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  warnings?: Array<{ row: string; column?: string; message: string }> | null;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

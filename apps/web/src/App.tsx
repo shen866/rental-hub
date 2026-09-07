@@ -34,6 +34,7 @@ import DisbursementListPage from './pages/disbursements/DisbursementListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
 import MasterMeterReadingPage from './pages/master-meter-readings/MasterMeterReadingPage';
 import ImportHistoryPage from './pages/imports/ImportHistoryPage';
+import ImportHandoverPage from './pages/imports/ImportHandoverPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 
 dayjs.locale('zh-cn');
@@ -120,6 +121,10 @@ export default function App() {
                       <Route
                         path="/imports/history"
                         element={<ImportHistoryPage />}
+                      />
+                      <Route
+                        path="/imports/handover"
+                        element={<ImportHandoverPage />}
                       />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>

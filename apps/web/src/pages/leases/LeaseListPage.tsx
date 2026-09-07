@@ -14,6 +14,7 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatDate } from '../../lib/format';
+import { isHandoverPending } from '../../lib/handover';
 import {
   computePendingByLease,
   summarizeUnsettledBills,
@@ -225,6 +226,9 @@ export default function LeaseListPage() {
           {pendingMap.get(record.id)?.hasOverdue && (
             <StatusTag tone="red">逾期</StatusTag>
           )}
+          {isHandoverPending(record) && (
+            <StatusTag tone="amber">待接管</StatusTag>
+          )}
         </div>
       ),
     },
@@ -256,6 +260,11 @@ export default function LeaseListPage() {
             >
               补录租客信息
             </Button>
+          )}
+          {isHandoverPending(record) && (
+            <Link to={`/imports/handover?leaseId=${record.id}`}>
+              <Button size="small">接管检查</Button>
+            </Link>
           )}
           <Link to={`/leases/${record.id}`}>
             <Button size="small">详情</Button>

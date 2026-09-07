@@ -8,15 +8,21 @@ import { createElement, type ReactNode } from 'react';
 import { BILL_CATEGORY, BILL_SOURCE, enumLabel } from '../constants/enums';
 import { formatAmount } from './format';
 
-/** 账单是否未结清（UNPAID / PENDING 待抄表） */
+/** 账单是否未结清（UNPAID / PENDING 待抄表）；UNVERIFIED 待核实账单不计入待收 */
 export function isUnsettled(bill: Bill): boolean {
   return (
     bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
   );
 }
 
-/** 账单是否逾期（派生：截止日已过且未结清） */
+/** 账单是否待核实（历史导入、期初已收未确认的账单） */
+export function isUnverifiedBill(bill: Bill): boolean {
+  return bill.status === BillStatus.UNVERIFIED;
+}
+
+/** 账单是否逾期（派生：截止日已过且未结清）；无截止日的账单不参与逾期判断 */
 export function isOverdueBill(bill: Bill): boolean {
+  if (!bill.dueDate) return false;
   return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
 }
 
@@ -25,8 +31,9 @@ export function billRemaining(bill: Bill): number {
   return bill.totalAmount - bill.paidAmount;
 }
 
-/** 账单逾期天数（未逾期为负数） */
+/** 账单逾期天数（未逾期为负数）；无截止日时返回 0 */
 export function overdueDays(bill: Bill): number {
+  if (!bill.dueDate) return 0;
   return dayjs().diff(dayjs(bill.dueDate), 'day');
 }
 

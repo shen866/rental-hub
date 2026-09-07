@@ -25,9 +25,11 @@ import {
   useAuthControllerChangePassword,
   useBillsControllerOverdueSummary,
   useCheckoutsControllerList,
+  useImportsControllerHandovers,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { SearchInput } from '../components';
+import { handoverMissingItems } from '../lib/handover';
 import { useErrorMessage } from '../lib/http';
 
 const { Header, Content } = Layout;
@@ -50,6 +52,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/deposits': '押金台账',
   '/organization': '组织管理',
   '/imports/history': '历史数据导入',
+  '/imports/handover': '接管检查',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -70,6 +73,7 @@ const MENU_KEYS = [
   '/deposits',
   '/organization',
   '/imports/history',
+  '/imports/handover',
 ];
 
 function matchedMenuKey(pathname: string): string {
@@ -147,7 +151,7 @@ export default function AdminLayout() {
     };
   }, []);
 
-  /** 侧边栏徽标：账单逾期（红）/ 退房待验收（琥珀） */
+  /** 侧边栏徽标：账单逾期（红）/ 退房待验收（琥珀）/ 接管待办理（琥珀） */
   const overdueQuery = useBillsControllerOverdueSummary({
     query: { refetchInterval: 60_000 },
   });
@@ -155,9 +159,18 @@ export default function AdminLayout() {
     { status: 'PENDING' },
     { query: { refetchInterval: 60_000 } },
   );
+  const handoverQuery = useImportsControllerHandovers({
+    query: { refetchInterval: 60_000 },
+  });
   const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
   const pendingCheckoutCount =
     (pendingCheckoutQuery.data?.data?.total ?? 0) || 0;
+  const handoverPendingCount = (handoverQuery.data?.data ?? []).filter(
+    (item) =>
+      item.lease.importHandover &&
+      handoverMissingItems(item.lease.importHandover, item.unverifiedBillCount)
+        .length > 0,
+  ).length;
 
   const navGroups: NavGroup[] = useMemo(
     () => [
@@ -284,10 +297,18 @@ export default function AdminLayout() {
             label: '历史数据导入',
             path: '/imports/history',
           },
+          {
+            key: '/imports/handover',
+            icon: <FileTextOutlined />,
+            label: '接管检查',
+            path: '/imports/handover',
+            badge: handoverPendingCount || undefined,
+            badgeTone: 'warn',
+          },
         ],
       },
     ],
-    [overdueCount, pendingCheckoutCount],
+    [overdueCount, pendingCheckoutCount, handoverPendingCount],
   );
 
   const activeKey = matchedMenuKey(location.pathname);

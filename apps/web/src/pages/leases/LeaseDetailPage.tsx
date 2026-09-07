@@ -44,6 +44,11 @@ import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import { depositBillName } from '../../lib/bill';
 import {
+  HANDOVER_MISSING_LABELS,
+  handoverMissingItems,
+  isHandoverPending,
+} from '../../lib/handover';
+import {
   BILL_CATEGORY,
   BILL_SOURCE,
   BILL_STATUS,
@@ -289,6 +294,9 @@ export default function LeaseDetailPage() {
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
             {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
             {isOpenEnded && <StatusTag tone="blue">自动续租中</StatusTag>}
+            {isHandoverPending(lease) && (
+              <StatusTag tone="amber">待接管</StatusTag>
+            )}
           </>
         }
         sub={
@@ -339,6 +347,27 @@ export default function LeaseDetailPage() {
         onBack={() => void navigate('/leases')}
       />
 
+      {lease.importHandover && isHandoverPending(lease) && (
+        <Alert
+          type="warning"
+          showIcon
+          message="该租约尚未完成接管检查"
+          description={`待确认：${handoverMissingItems(lease.importHandover)
+            .map((key) => HANDOVER_MISSING_LABELS[key])
+            .join('、')}。确认完成前，系统不会为该租约自动出账。`}
+          action={
+            <Button
+              size="small"
+              onClick={() =>
+                void navigate(`/imports/handover?leaseId=${lease.id}`)
+              }
+            >
+              前往接管检查
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {tenantModalOpen && lease.tenant && (
         <TenantFormModal
           tenant={lease.tenant}

@@ -1,0 +1,106 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsBoolean,
+  IsDateString,
+  IsEnum,
+  IsIn,
+  IsNumber,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import { RentCycle } from '../../leases/entities/lease.entity';
+export class ImportHandoverDto {
+  @ApiPropertyOptional({ description: '合同期限核实结果' })
+  @IsOptional()
+  @IsIn(['固定期限', '不定期'])
+  termType?: '固定期限' | '不定期';
+  @ApiPropertyOptional({ description: '固定期限合同的结束日期' })
+  @IsOptional()
+  @IsDateString()
+  endDate?: string;
+  @ApiPropertyOptional({ description: '首个未由旧账覆盖的租金账期开始日' })
+  @IsOptional()
+  @IsDateString()
+  rentFrom?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  rentAmount?: number;
+  @ApiPropertyOptional({ enum: RentCycle })
+  @IsOptional()
+  @IsEnum(RentCycle)
+  rentCycle?: RentCycle;
+  @ApiPropertyOptional({ description: '最后已结算水表读数 ID' })
+  @IsOptional()
+  @IsUUID()
+  waterReadingId?: string;
+  @ApiPropertyOptional({ description: '最后已结算电表读数 ID' })
+  @IsOptional()
+  @IsUUID()
+  powerReadingId?: string;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999)
+  waterUnitPrice?: number;
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999)
+  powerUnitPrice?: number;
+  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已收' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  depositPaid?: number;
+  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已退' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  depositRefunded?: number;
+  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已抵扣' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  depositDeducted?: number;
+  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已收' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  keyDepositPaid?: number;
+  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已退' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  keyDepositRefunded?: number;
+  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已抵扣' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  keyDepositDeducted?: number;
+  @ApiProperty({
+    description: '确认旧账覆盖范围及未结算用量归属，允许新系统接续',
+  })
+  @IsBoolean()
+  confirmed: boolean;
+}
+export class VerifyOpeningBillDto {
+  @ApiProperty({ description: '截至接管日前一日的累计已收' })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  paidAmount: number;
+  @ApiPropertyOptional() @IsOptional() @IsDateString() dueDate?: string;
+}

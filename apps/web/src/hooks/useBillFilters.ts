@@ -3,16 +3,22 @@ import { App } from 'antd';
 import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
 import { BillStatus, type Bill } from '@rental-hub/api-client';
-import { isOverdueBill, isUnsettled, overdueDays } from '../lib/bill';
+import {
+  isOverdueBill,
+  isUnsettled,
+  isUnverifiedBill,
+  overdueDays,
+} from '../lib/bill';
 
-export type BillSegment = 'all' | 'overdue' | 'unpaid' | 'paid';
+export type BillSegment = 'all' | 'overdue' | 'unpaid' | 'unverified' | 'paid';
 export type BillViewMode = 'bill' | 'room';
 
-/** 分段筛选按钮文案（原型风格：全部 / 仅看逾期 / 待收 / 已结清） */
+/** 分段筛选按钮文案（原型风格：全部 / 仅看逾期 / 待收 / 待核实 / 已结清） */
 export const BILL_SEGMENT_LABELS: Record<BillSegment, string> = {
   all: '全部',
   overdue: '仅看逾期',
   unpaid: '待收',
+  unverified: '待核实',
   paid: '已结清',
 };
 
@@ -30,14 +36,18 @@ export function useBillFilters(bills: Bill[]) {
   const [overdueOnly, setOverdueOnlyState] = useState(false);
   const [page, setPage] = useState(1);
 
-  // 处理 URL 参数：?overdue=1 / ?due=today / ?q=关键词 / ?collect=1
+  // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1
   useEffect(() => {
     const overdue = searchParams.get('overdue');
+    const unverified = searchParams.get('unverified');
     const due = searchParams.get('due');
     const q = searchParams.get('q');
     if (overdue === '1') {
       setSegmentState('overdue');
       setOverdueOnlyState(true);
+    } else if (unverified === '1') {
+      setSegmentState('unverified');
+      setViewModeState('bill');
     } else if (due === 'today') {
       setSegmentState('unpaid');
     }
@@ -46,9 +56,11 @@ export function useBillFilters(bills: Bill[]) {
       setSegmentState('unpaid');
       message.info('请选择一笔待收账单后点击「收款」');
     }
-    if (overdue || due || q || searchParams.get('collect')) {
+    if (overdue || unverified || due || q || searchParams.get('collect')) {
       const next = new URLSearchParams(searchParams);
-      ['overdue', 'due', 'q', 'collect'].forEach((k) => next.delete(k));
+      ['overdue', 'unverified', 'due', 'q', 'collect'].forEach((k) =>
+        next.delete(k),
+      );
       setSearchParams(next, { replace: true });
     }
     // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
@@ -81,11 +93,13 @@ export function useBillFilters(bills: Bill[]) {
   const counts = useMemo(() => {
     const overdue = bills.filter(isOverdueBill);
     const unpaid = bills.filter(isUnsettled);
+    const unverified = bills.filter(isUnverifiedBill);
     const paid = bills.filter((b) => b.status === BillStatus.PAID);
     return {
       all: bills.length,
       overdue: overdue.length,
       unpaid: unpaid.length,
+      unverified: unverified.length,
       paid: paid.length,
     };
   }, [bills]);
@@ -94,6 +108,7 @@ export function useBillFilters(bills: Bill[]) {
     let list = bills;
     if (segment === 'overdue') list = list.filter(isOverdueBill);
     else if (segment === 'unpaid') list = list.filter(isUnsettled);
+    else if (segment === 'unverified') list = list.filter(isUnverifiedBill);
     else if (segment === 'paid')
       list = list.filter((b) => b.status === BillStatus.PAID);
 
@@ -110,13 +125,15 @@ export function useBillFilters(bills: Bill[]) {
           (b.lease?.tenant?.name ?? '').includes(kw),
       );
     }
-    // 排序：逾期在前（按逾期天数降序），其后按截止日升序
+    // 排序：逾期在前（按逾期天数降序），其后按截止日升序；无截止日的排最后
     return [...list].sort((a, b) => {
       const aOd = isOverdueBill(a);
       const bOd = isOverdueBill(b);
       if (aOd && !bOd) return -1;
       if (!aOd && bOd) return 1;
       if (aOd && bOd) return overdueDays(b) - overdueDays(a);
+      if (!a.dueDate) return b.dueDate ? 1 : 0;
+      if (!b.dueDate) return -1;
       return dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf();
     });
   }, [bills, segment, overdueOnly, apartmentId, keyword]);

@@ -25,6 +25,7 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useCheckoutsControllerList,
+  useImportsControllerHandovers,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useLeasesControllerList,
@@ -36,6 +37,7 @@ import type {
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
 import { formatAmount, formatPercent } from '../../lib/format';
+import { handoverMissingItems } from '../../lib/handover';
 import {
   MoneyText,
   PageCard,
@@ -134,6 +136,21 @@ export default function DashboardPage() {
     pageSize: 1000,
   });
   const pendingCheckouts = pendingCheckoutQuery.data?.data?.items ?? [];
+
+  // 待接管租约（待办）：导入在住租约完成接管检查后才启用出账
+  const handoverQuery = useImportsControllerHandovers();
+  const pendingHandovers = useMemo(
+    () =>
+      (handoverQuery.data?.data ?? []).filter(
+        (item) =>
+          item.lease.importHandover &&
+          handoverMissingItems(
+            item.lease.importHandover,
+            item.unverifiedBillCount,
+          ).length > 0,
+      ),
+    [handoverQuery.data],
+  );
 
   // 本月待抄表：以生效租约数作为需抄表房间数近似
   const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
@@ -430,6 +447,15 @@ export default function DashboardPage() {
         bodyStyle={{ padding: 0 }}
       >
         <div className="ux-todo-list">
+          <TodoItem
+            tone="amber"
+            icon={<ExportOutlined />}
+            title={`${pendingHandovers.length} 份在住租约待接管`}
+            sub="补齐收费规则、起算读数与期初已收后，系统才自动出账"
+            goText="去办理 →"
+            onClick={() => void navigate('/imports/handover')}
+            hidden={pendingHandovers.length === 0}
+          />
           <TodoItem
             tone="amber"
             icon={<ExportOutlined />}

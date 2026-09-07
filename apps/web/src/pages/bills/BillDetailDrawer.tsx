@@ -26,19 +26,21 @@ import {
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
-/** 账单明细抽屉：账单详情 + 低频操作（退付/读数补录/重新出账/核销/作废/删除） */
+/** 账单明细抽屉：账单详情 + 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
 export function BillDetailDrawer({
   bill,
   onClose,
   onRefresh,
   onEditReading,
   onWriteOff,
+  onVerify,
 }: {
   bill: Bill | null;
   onClose: () => void;
   onRefresh: () => void;
   onEditReading: (bill: Bill) => void;
   onWriteOff: (bill: Bill) => void;
+  onVerify: (bill: Bill) => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -95,6 +97,20 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+            {bill.status === BillStatus.UNVERIFIED && (
+              <Tooltip title="核实该历史账单截至接管日前一日的累计已收">
+                <Button
+                  type="primary"
+                  size="small"
+                  onClick={() => {
+                    onVerify(bill);
+                    onClose();
+                  }}
+                >
+                  核实期初已收
+                </Button>
+              </Tooltip>
+            )}
             {bill.source === BillSource.SETTLEMENT && remaining < 0 && (
               <RefundButton
                 billId={bill.id}
@@ -199,6 +215,16 @@ export function BillDetailDrawer({
           <Descriptions.Item label="已收">
             {formatAmount(bill.paidAmount)}
           </Descriptions.Item>
+          {bill.source === BillSource.HISTORY && (
+            <Descriptions.Item label="期初已收">
+              {formatAmount(bill.openingPaidAmount)}
+            </Descriptions.Item>
+          )}
+          {bill.historicalRef && (
+            <Descriptions.Item label="来源账单编号">
+              {bill.historicalRef}
+            </Descriptions.Item>
+          )}
           <Descriptions.Item
             label={remaining < 0 ? '待退付（净退付余额）' : '待收'}
           >

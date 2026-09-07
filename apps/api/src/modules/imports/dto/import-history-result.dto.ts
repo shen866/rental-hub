@@ -14,21 +14,30 @@ export class ImportHistoryErrorDto {
   message: string;
 }
 
-/** 双 Sheet 数据预览（中文键，供前端直接展示） */
+/** 三类 数据预览（中文键，供前端直接展示） */
 export class ImportHistoryPreviewRowsDto {
-  @ApiProperty({ description: '前 10 行租约预览', type: [Object] })
+  @ApiProperty({ description: '历史账单预览', type: [Object] })
+  bills: Record<string, unknown>[];
+
+  @ApiProperty({ description: '全部租约预览', type: [Object] })
   leases: Record<string, unknown>[];
 
-  @ApiProperty({ description: '前 10 行抄表预览', type: [Object] })
+  @ApiProperty({ description: '全部抄表预览', type: [Object] })
   readings: Record<string, unknown>[];
 }
 
 /** 预览结果 */
 export class ImportHistoryPreviewResultDto {
+  @ApiProperty({ type: [ImportHistoryErrorDto] })
+  warnings: ImportHistoryErrorDto[];
+
+  @ApiProperty({ type: Object })
+  options: { sourceName: string; takeoverDate: string; mode: string };
+
   @ApiProperty({ description: '批次 ID，确认导入时回传' })
   batchId: string;
 
-  @ApiProperty({ description: '总行数（租约 + 抄表）' })
+  @ApiProperty({ description: '总行数（租约 + 账单 + 抄表）' })
   totalRows: number;
 
   @ApiProperty({ description: '有效行数' })
@@ -48,7 +57,7 @@ export class ImportHistoryPreviewResultDto {
   stats: Record<string, number>;
 
   @ApiPropertyOptional({
-    description: '双 Sheet 数据预览（各前 10 行）',
+    description: '三类 数据预览（各全部）',
     type: ImportHistoryPreviewRowsDto,
   })
   previewRows?: ImportHistoryPreviewRowsDto;
