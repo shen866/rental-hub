@@ -21,8 +21,8 @@ import {
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../roles/permissions.constants';
-import { User } from '../users/entities/user.entity';
+import { PERMISSIONS } from '../identity/permissions.constants';
+import { User } from '../identity/entities/user.entity';
 import { ImportHistoryConfirmDto } from './dto/import-history-confirm.dto';
 import {
   ImportHistoryConfirmResultDto,

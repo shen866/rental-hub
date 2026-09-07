@@ -11,7 +11,7 @@ import {
 } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
-import { User } from '../../users/entities/user.entity';
+import { User } from '../../identity/entities/user.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 

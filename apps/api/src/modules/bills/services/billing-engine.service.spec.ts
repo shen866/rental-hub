@@ -10,8 +10,7 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { DepositService } from '../../leases/services/deposit.service';
+import { DepositService, LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';

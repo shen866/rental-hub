@@ -3,7 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { User } from '../users/entities/user.entity';
+import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { PERMISSIONS } from './permissions.constants';
 import { RolesService } from './roles.service';

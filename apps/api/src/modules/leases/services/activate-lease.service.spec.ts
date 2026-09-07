@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { BillingEngineService } from '../../bills/services/billing-engine.service';
+import { BillingEngineService } from '../../bills';
 import { DepositType } from '../entities/deposit.entity';
 import { LeaseStatus } from '../entities/lease.entity';
 import { LeasesService } from './leases.service';

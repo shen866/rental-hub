@@ -7,8 +7,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { User } from '../../modules/users/entities/user.entity';
-import { UsersService } from '../../modules/users/users.service';
+import { User } from '../../modules/identity/entities/user.entity';
+import { UsersService } from '../../modules/identity/users.service';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 interface JwtPayload {

@@ -6,7 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../../roles/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { RecordMasterMeterReadingResultDto } from '../dto/record-master-meter-reading-result.dto';
 import { RecordMasterMeterReadingDto } from '../dto/record-master-meter-reading.dto';
 import { MasterMeterService } from '../services/master-meter.service';

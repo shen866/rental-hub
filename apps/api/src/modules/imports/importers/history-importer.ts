@@ -13,11 +13,10 @@ import { MetersService } from '../../apartments/meters.service';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { BillingEngineService } from '../../bills/services/billing-engine.service';
-import { PaymentsService } from '../../bills/services/payments.service';
+import { BillingEngineService, PaymentsService } from '../../bills';
 import { DepositTransactionType } from '../../leases/entities/deposit-transaction.entity';
 import { DepositType } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases/services/deposit.service';
+import { DepositService } from '../../leases';
 import { FeeType, LeaseFee } from '../../leases/entities/lease-fee.entity';
 import {
   EFFECTIVE_LEASE_STATUSES,

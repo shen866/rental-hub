@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../roles/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { Payment } from '../entities/payment.entity';
 import { PaymentsService } from '../services/payments.service';

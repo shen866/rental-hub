@@ -4,13 +4,13 @@ import { APP_GUARD } from '@nestjs/core';
 import { JwtModule, JwtSignOptions } from '@nestjs/jwt';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
-import { UsersModule } from '../users/users.module';
+import { IdentityModule } from '../identity/identity.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 
 @Module({
   imports: [
-    UsersModule,
+    IdentityModule,
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],

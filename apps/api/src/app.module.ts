@@ -17,13 +17,12 @@ import { LandlordsModule } from './modules/landlords/landlords.module';
 import { LeasesModule } from './modules/leases/leases.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
-import { RolesModule } from './modules/roles/roles.module';
+import { IdentityModule } from './modules/identity/identity.module';
 import { BillingScheduleModule } from './modules/scheduling/billing-schedule.module';
 import { LeaseLifecycleScheduleModule } from './modules/scheduling/lease-lifecycle-schedule.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
-import { UsersModule } from './modules/users/users.module';
 import { DatabaseModule } from './shared/database/database.module';
 import { HealthModule } from './health/health.module';
 
@@ -41,9 +40,8 @@ import { HealthModule } from './health/health.module';
     DatabaseModule,
     EventsModule,
     HealthModule,
-    UsersModule,
+    IdentityModule,
     AuthModule,
-    RolesModule,
     SetupModule,
     ApartmentsModule,
     TenantsModule,

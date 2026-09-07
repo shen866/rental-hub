@@ -19,22 +19,19 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../roles/permissions.constants';
-import { User } from '../../users/entities/user.entity';
+import { PERMISSIONS } from '../../identity/permissions.constants';
+import { User } from '../../identity/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
 import { LeaseDetailResponseDto } from '../dto/lease-response.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseResultDto } from '../dto/renew-lease-result.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
-import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
-import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
 import { Lease } from '../entities/lease.entity';
 import { LeasesService } from '../services/leases.service';
 import { ActivateLeaseService } from '../services/activate-lease.service';
 import { RenewLeaseService } from '../services/renew-lease.service';
 import { SignLeaseService } from '../services/sign-lease.service';
-import { TerminateLeaseService } from '../services/terminate-lease.service';
 
 @ApiTags('Leases')
 @Controller('staff/leases')
@@ -43,7 +40,6 @@ export class LeasesController {
     private readonly leasesService: LeasesService,
     private readonly signLeaseService: SignLeaseService,
     private readonly activateLeaseService: ActivateLeaseService,
-    private readonly terminateLeaseService: TerminateLeaseService,
     private readonly renewLeaseService: RenewLeaseService,
   ) {}
 
@@ -108,21 +104,5 @@ export class LeasesController {
     @Body() dto: RenewLeaseDto,
   ) {
     return this.renewLeaseService.execute(id, dto, user.id);
-  }
-
-  @Post(':id/terminate')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({
-    summary: '退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）',
-  })
-  @ApiCreatedResponse({ type: TerminateLeaseResultDto })
-  @ApiNotFoundResponse({ description: '租约不存在' })
-  @ApiBadRequestResponse({ description: '仅生效租约可以退租' })
-  terminate(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-    @Body() dto: TerminateLeaseDto,
-  ) {
-    return this.terminateLeaseService.execute(id, dto, user.id);
   }
 }

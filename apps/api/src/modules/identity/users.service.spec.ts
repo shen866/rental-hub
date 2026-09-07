@@ -3,8 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Role } from '../roles/entities/role.entity';
-import { RolesService } from '../roles/roles.service';
+import { Role } from './entities/role.entity';
+import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 

@@ -9,7 +9,7 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../roles/permissions.constants';
+import { PERMISSIONS } from '../../identity/permissions.constants';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
 import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.dto';

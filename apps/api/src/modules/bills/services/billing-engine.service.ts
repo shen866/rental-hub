@@ -15,14 +15,14 @@ import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
 import { MetersService } from '../../apartments/meters.service';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases/services/deposit.service';
+import { DepositService } from '../../leases';
 import { FeeType } from '../../leases/entities/lease-fee.entity';
 import {
   CYCLE_MONTHS,
   Lease,
   LeaseStatus,
 } from '../../leases/entities/lease.entity';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { LeaseQueryService } from '../../leases';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';

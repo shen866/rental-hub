@@ -18,7 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../roles/permissions.constants';
+import { PERMISSIONS } from '../identity/permissions.constants';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
 import { CheckoutService } from './checkout.service';

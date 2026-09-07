@@ -1,5 +1,6 @@
 // @ts-check
 import eslint from '@eslint/js';
+import boundaries from 'eslint-plugin-boundaries';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -42,6 +43,78 @@ export default tseslint.config(
         projectService: true,
         tsconfigRootDir: import.meta.dirname,
       },
+    },
+  },
+  {
+    // 架构边界（apps/api）：域模块之间禁止直接依赖对方的内部实现。
+    // 合法跨域通道（见下方 allow 策略）：
+    //   1. events 域——领域事件总线，跨域写联动的 sanctioned 通道；
+    //   2. 对方的 *.module.ts——NestJS 模块类即公共 API（仅限其 exports）；
+    //   3. 对方的 index.ts——域门面 barrel，只导出服务/类型，不导出模块类；
+    //   4. identity/permissions.constants.ts——共享权限常量。
+    // 实体类的跨域引用（TypeORM 关系等）暂属已知债务，保持告警可见。
+    // 规则先以 warn 运行，存量清零后升级为 error。
+    files: ['apps/api/**/*.ts'],
+    plugins: { boundaries },
+    settings: {
+      // 固定基准目录，保证从 apps/api（pnpm -r）或根目录（lint-staged）运行结果一致
+      'boundaries/root-path': import.meta.dirname,
+      // 让插件能解析无扩展名的 TS 相对导入
+      'import/resolver': {
+        typescript: { project: 'apps/api/tsconfig.json' },
+      },
+      'boundaries/elements': [
+        {
+          type: 'domain',
+          pattern: 'apps/api/src/modules/*',
+          capture: ['domain'],
+        },
+      ],
+    },
+    rules: {
+      'boundaries/dependencies': [
+        'warn',
+        {
+          default: 'allow',
+          policies: [
+            {
+              from: { element: { type: 'domain' } },
+              disallow: {
+                to: {
+                  element: {
+                    type: 'domain',
+                    captured: { domain: '!{{ from.element.captured.domain }}' },
+                  },
+                },
+              },
+              message:
+                '跨域直接依赖（{{ from.element.captured.domain }} → {{ to.element.captured.domain }}）。跨域只允许经对方 index.ts 门面 / *.module.ts 模块类 / events 事件。',
+            },
+            {
+              from: { element: { type: 'domain' } },
+              allow: {
+                to: [
+                  // 领域事件总线是合法的跨域通道
+                  {
+                    element: { type: 'domain', captured: { domain: 'events' } },
+                  },
+                  // 对方域的公共门面与模块类
+                  {
+                    element: {
+                      type: 'domain',
+                      fileInternalPath: [
+                        'index.ts',
+                        '*.module.ts',
+                        'permissions.constants.ts',
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      ],
     },
   },
   {

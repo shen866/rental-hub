@@ -6,9 +6,9 @@ import {
   IsString,
   Min,
 } from 'class-validator';
-import { RentSettlementMode } from '../../bills/utils/rent-calculator';
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { TerminationReason } from '../../checkouts/termination-reason.enum';
+import { TerminationReason } from '../termination-reason.enum';
 
 /**
  * 退租请求（lease.terminate，§5.3）：

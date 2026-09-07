@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { Role } from '../../roles/entities/role.entity';
+import { Role } from './role.entity';
 
 /** 用户账号 */
 @Entity('users')

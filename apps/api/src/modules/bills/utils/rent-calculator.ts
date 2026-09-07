@@ -8,11 +8,6 @@ import {
 
 dayjs.extend(utc);
 
-export enum RentSettlementMode {
-  MONTHLY = 'MONTHLY',
-  DAILY = 'DAILY',
-}
-
 export const rentDay = (date: Date | string) => dayjs.utc(date).startOf('day');
 
 /** 始终以原始起租日锚定月份，避免月末经过二月后账期漂移。 */

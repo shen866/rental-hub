@@ -8,7 +8,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { RentSettlementMode } from '../../bills/utils/rent-calculator';
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from './checkout.entity';
 import { TerminationReason } from '../termination-reason.enum';
 

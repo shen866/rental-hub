@@ -9,7 +9,7 @@ import { DataSource } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases/services/deposit.service';
+import { DepositService } from '../../leases';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';

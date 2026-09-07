@@ -20,8 +20,8 @@ rental-hub/
 │   ├── api/                    # 后端（NestJS）
 │   │   ├── src/
 │   │   │   ├── modules/        # 业务模块：apartments / auth / bills / checkouts / events /
-│   │   │   │                   # expenses / imports / landlords / leases / ledger /
-│   │   │   │                   # master-leases / roles / scheduling / setup / tenants / users
+│   │   │   │                   # expenses / identity / imports / landlords / leases /
+│   │   │   │                   # ledger / master-leases / scheduling / setup / tenants
 │   │   │   ├── common/         # decorators / dto / filters / guards / interceptors / utils
 │   │   │   ├── config/         # app.config / database.config / env.validation（zod 校验）
 │   │   │   ├── shared/database # TypeORM DatabaseModule、decimal transformer
@@ -156,6 +156,7 @@ pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api �
 - 优先组合而非重复：复用项目组件、工具函数和通用 Hooks，不要复制粘贴相似代码。
 - 优先类型推断：尽可能依赖 TypeScript 类型推断；除非为了导出、清晰表达或类型收窄，避免显式类型注解或接口。
 - ESLint：`typescript-eslint` 的 recommendedTypeChecked；未使用变量以下划线 `_` 开头豁免；`no-explicit-any` 关闭但测试文件外请保持类型安全。
+- **架构边界（`boundaries/dependencies`）**：`apps/api/src/modules/*` 下的域模块之间禁止直接 import 对方的内部实现。跨域只允许经 ①`events` 域的领域事件 ②对方的 `*.module.ts` 模块类 ③对方的 `index.ts` 门面 barrel（仅导出服务，严禁导出模块类，避免 ESM 循环加载）④`identity/permissions.constants.ts`。跨域读数据走对方的 Data 模块（如 `lease-data.module.ts`、`master-lease-data.module.ts`），跨域写联动走 `events` 模块的领域事件。实体类跨域直引属待清债务（暂保留为告警）。规则当前为 warn 过渡（存量违规待清零），新增代码不得引入新的跨域直引；清零后升级为 error。
 - 提交前 lint-staged 会自动修复与格式化，`pnpm lint:ci` 是 CI 同款检查（告警即失败）。
 
 ## 函数设计规则

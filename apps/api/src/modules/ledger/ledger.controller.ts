@@ -1,7 +1,7 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
-import { PERMISSIONS } from '../roles/permissions.constants';
+import { PERMISSIONS } from '../identity/permissions.constants';
 import {
   ApartmentPeriodResultDto,
   LedgerOverviewResponseDto,

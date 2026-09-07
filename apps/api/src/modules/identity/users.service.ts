@@ -9,8 +9,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
-import { Role } from '../roles/entities/role.entity';
-import { RolesService } from '../roles/roles.service';
+import { Role } from './entities/role.entity';
+import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
 
 /** 用户账号与成员管理（私有部署模式，管理员通过系统内部添加成员） */

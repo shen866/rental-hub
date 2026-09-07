@@ -11,7 +11,7 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
-import { User } from '../users/entities/user.entity';
+import { User } from '../identity/entities/user.entity';
 import { AuthService } from './auth.service';
 import { AuthResponseDto, ProfileResponseDto } from './dto/auth-response.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';

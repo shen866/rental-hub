@@ -8,8 +8,8 @@ import { DataSource } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
-import { Role } from '../src/modules/roles/entities/role.entity';
-import { User } from '../src/modules/users/entities/user.entity';
+import { Role } from '../src/modules/identity/entities/role.entity';
+import { User } from '../src/modules/identity/entities/user.entity';
 
 dayjs.extend(utc);
 

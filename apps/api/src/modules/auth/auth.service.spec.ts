@@ -3,9 +3,9 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
-import { Role } from '../roles/entities/role.entity';
-import { User } from '../users/entities/user.entity';
-import { UsersService } from '../users/users.service';
+import { Role } from '../identity/entities/role.entity';
+import { User } from '../identity/entities/user.entity';
+import { UsersService } from '../identity/users.service';
 import { AuthService } from './auth.service';
 
 const ownerRole: Role = {

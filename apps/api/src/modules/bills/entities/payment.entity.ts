@@ -8,7 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
-import { User } from '../../users/entities/user.entity';
+import { User } from '../../identity/entities/user.entity';
 import { Bill } from './bill.entity';
 import { PaymentMethod } from './payment-method.enum';
 

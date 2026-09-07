@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
-import { LeaseLifecycleService } from '../leases/services/lease-lifecycle.service';
+import { LeaseLifecycleService } from '../leases';
 
 /**
  * 每日租约生命周期流转（F-21 自动续租）：

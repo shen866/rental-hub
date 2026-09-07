@@ -4,15 +4,10 @@ import { ApartmentsModule } from '../apartments/apartments.module';
 import { Meter } from '../apartments/entities/meter.entity';
 import { Room } from '../apartments/entities/room.entity';
 import { BillsModule } from '../bills/bills.module';
-import { MeterReading } from '../bills/entities/meter-reading.entity';
-import { CheckoutsModule } from '../checkouts/checkouts.module';
-import { Checkout } from '../checkouts/entities/checkout.entity';
-import { Settlement } from '../checkouts/entities/settlement.entity';
 import { Tenant } from '../tenants/entities/tenant.entity';
 import { LeasesService } from './services/leases.service';
 import { ActivateLeaseService } from './services/activate-lease.service';
 import { SignLeaseService } from './services/sign-lease.service';
-import { TerminateLeaseService } from './services/terminate-lease.service';
 import { RenewLeaseService } from './services/renew-lease.service';
 import { Deposit } from './entities/deposit.entity';
 import { DepositTransaction } from './entities/deposit-transaction.entity';
@@ -24,14 +19,15 @@ import { LeasesController } from './controllers/leases.controller';
 import { DepositsController } from './controllers/deposits.controller';
 
 /**
- * 租约模块：签约/变更/激活/续租/退租与生命周期。
- * 单向依赖约定：leases → bills / checkouts；签约/激活/续租/退租这种跨域流程由编排服务负责，
- * LeasesService 只负责租约自身的规则。退租结算编排在 CheckoutService（B-7）。
+ * 租约模块：签约/变更/激活/续租与生命周期。
+ * 跨域约定：跨域读数据走对方 Data 模块（如 LeaseDataModule），跨域写联动走 events 领域事件，
+ * 跨域服务引用经对方 index.ts 门面或 *.module.ts 模块类。退租（lease.terminate）编排归属
+ * checkouts 域（CheckoutService，B-7），端点由 checkouts 的 LeaseTerminationController 提供。
+ * LeasesService 只负责租约自身的规则；签约/激活在同一事务内同步调用 BillingEngineService。
  */
 @Module({
   imports: [
     BillsModule,
-    CheckoutsModule,
     LeaseDataModule,
     ApartmentsModule,
     TypeOrmModule.forFeature([
@@ -41,10 +37,7 @@ import { DepositsController } from './controllers/deposits.controller';
       DepositTransaction,
       Room,
       Tenant,
-      Checkout,
-      Settlement,
       Meter,
-      MeterReading,
     ]),
   ],
   controllers: [LeasesController, DepositsController],
@@ -53,9 +46,8 @@ import { DepositsController } from './controllers/deposits.controller';
     LeaseLifecycleService,
     SignLeaseService,
     ActivateLeaseService,
-    TerminateLeaseService,
     RenewLeaseService,
   ],
-  exports: [LeasesService, LeaseLifecycleService, TerminateLeaseService],
+  exports: [LeasesService, LeaseLifecycleService],
 })
 export class LeasesModule {}

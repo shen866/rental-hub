@@ -7,7 +7,7 @@ import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments/meters.service';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
-import { LeaseQueryService } from '../../leases/services/lease-query.service';
+import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { MeterReading } from '../entities/meter-reading.entity';

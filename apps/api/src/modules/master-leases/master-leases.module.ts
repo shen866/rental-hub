@@ -3,10 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { Checkout } from '../checkouts/entities/checkout.entity';
 import { Settlement } from '../checkouts/entities/settlement.entity';
+import { CheckoutsModule } from '../checkouts/checkouts.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { LandlordsModule } from '../landlords/landlords.module';
 import { LeaseDataModule } from '../leases/lease-data.module';
-import { LeasesModule } from '../leases/leases.module';
 import { MasterLeaseDataModule } from './master-lease-data.module';
 import { MasterLeasesController } from './master-leases.controller';
 import { LandlordDepositsController } from './controllers/landlord-deposits.controller';
@@ -29,7 +29,7 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     ApartmentsModule,
     LandlordsModule,
     LeaseDataModule,
-    LeasesModule,
+    CheckoutsModule,
     MasterLeaseDataModule,
     ExpensesModule,
     TypeOrmModule.forFeature([MasterLease, Checkout, Settlement]),
