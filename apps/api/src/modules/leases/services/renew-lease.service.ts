@@ -10,6 +10,7 @@ import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { isImportedLeaseManaged } from '../entities/import-handover';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
@@ -32,6 +33,8 @@ export class RenewLeaseService {
       where: { id: leaseId },
     });
     if (!oldLease) throw new NotFoundException('租约不存在');
+    if (!isImportedLeaseManaged(oldLease.importHandover))
+      throw new BadRequestException('该租约仍在导入模块中，请先完成接管检查');
     if (
       oldLease.status !== LeaseStatus.ACTIVE &&
       oldLease.status !== LeaseStatus.EXPIRED

@@ -67,6 +67,8 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     apartmentName,
     roomNo: '001',
     leaseRef,
+    tenantName: '导入租客',
+    tenantPhone: '13800000001',
     startDate: '2026-01-01',
     endDate: '2026-12-31',
     termType: '固定期限',
@@ -160,7 +162,8 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     historical = await db
       .getRepository(Bill)
       .findOneByOrFail({ leaseId: lease.id });
-    expect(lease.status).toBe(LeaseStatus.ACTIVE);
+    expect(lease.status).toBe(LeaseStatus.DRAFT);
+    expect(lease.importHandover).toMatchObject({ managementStatus: 'STAGED' });
     expect(lease.autoRenew).toBe(false);
     expect(historical.paidAmount).toBe(1500);
     expect(
@@ -174,21 +177,30 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     expect(
       await db.getRepository(ImportBatch).findOneByOrFail({ id: batchId }),
     ).toMatchObject({ status: 'COMPLETED' });
+    const leaseList = await http()
+      .get('/api/v1/staff/leases?pageSize=100')
+      .set(account.headers)
+      .expect(200);
+    expect(leaseList.body.data.items).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: lease.id })]),
+    );
+    const billList = await http()
+      .get('/api/v1/staff/bills?pageSize=100')
+      .set(account.headers)
+      .expect(200);
+    expect(billList.body.data.items).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: historical.id })]),
+    );
   });
-  it('后续追收保留期初已收，仅新增实际收款', async () => {
-    await app
-      .get(PaymentsService)
-      .recordBillPayment(historical.id, account.userId, {
-        amount: 300,
-        method: 'CASH' as never,
-      });
-    expect(
-      await db.getRepository(Bill).findOneByOrFail({ id: historical.id }),
-    ).toMatchObject({
-      paidAmount: 1800,
-      openingPaidAmount: 1500,
-      status: BillStatus.PAID,
-    });
+  it('接管发布前不能在正常收款入口追收历史欠款', async () => {
+    await expect(
+      app
+        .get(PaymentsService)
+        .recordBillPayment(historical.id, account.userId, {
+          amount: 300,
+          method: 'CASH' as never,
+        }),
+    ).rejects.toThrow('接管检查');
   });
   it('重复文件跳过相同事实；相同来源编号不同金额拒绝', async () => {
     const duplicate = await preview({
@@ -203,7 +215,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     }).expect(200);
     expect(conflict.body.data.errors[0].message).toContain('不同内容');
   });
-  it('只补读数不需要重传租约，接管取已结算终值而非最新读数', async () => {
+  it('完成全部接管后一次性发布，使用已结算终值并开放经营入口', async () => {
     const result = await preview({
       readings: [
         {
@@ -223,16 +235,46 @@ describe('历史事实导入与经营接管 (e2e)', () => {
         readingDate: new Date('2026-08-31'),
       },
     });
+    const powerBaseline = await db.getRepository(MeterReading).findOneOrFail({
+      where: {
+        meter: { roomId: lease.roomId, type: 'POWER' as never },
+        readingDate: new Date('2026-08-31'),
+      },
+    });
     await http()
       .post(`/api/v1/staff/imports/history/handover/${lease.id}`)
       .set(account.headers)
       .send({
         rentFrom: '2026-10-01',
+        waterBillingMode: 'METERED',
         waterReadingId: baseline.id,
+        powerBillingMode: 'METERED',
+        powerReadingId: powerBaseline.id,
         confirmed: true,
       })
       .expect(201);
+    await http()
+      .post(`/api/v1/staff/imports/history/handover/${lease.id}/publish`)
+      .set(account.headers)
+      .expect(201);
     lease = await db.getRepository(Lease).findOneByOrFail({ id: lease.id });
+    expect(lease).toMatchObject({
+      status: LeaseStatus.ACTIVE,
+      importHandover: expect.objectContaining({ managementStatus: 'MANAGED' }),
+    });
+    await app
+      .get(PaymentsService)
+      .recordBillPayment(historical.id, account.userId, {
+        amount: 300,
+        method: 'CASH' as never,
+      });
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: historical.id }),
+    ).toMatchObject({
+      paidAmount: 1800,
+      openingPaidAmount: 1500,
+      status: BillStatus.PAID,
+    });
     const bills = await app
       .get(BillingEngineService)
       .generateLeaseBills(lease, { today: new Date('2026-09-07') });
@@ -266,6 +308,13 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .getRepository(Bill)
       .findOneByOrFail({ historicalRef: 'B002', leaseId: lease.id });
     expect(bill.status).toBe(BillStatus.UNVERIFIED);
+    const normalBills = await http()
+      .get('/api/v1/staff/bills?pageSize=100')
+      .set(account.headers)
+      .expect(200);
+    expect(normalBills.body.data.items).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: bill.id })]),
+    );
     await expect(
       app.get(PaymentsService).recordBillPayment(bill.id, account.userId, {
         amount: 1,

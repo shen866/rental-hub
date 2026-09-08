@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Repository } from 'typeorm';
+import { ILike, IsNull, Not, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { LeaseQueryService } from '../leases';
@@ -29,12 +29,16 @@ export class TenantsService {
     isPlaceholder?: boolean,
   ): Promise<PaginatedResult<TenantListItemDto>> {
     const status = isPlaceholder === undefined ? {} : { isPlaceholder };
+    const visibility = [
+      { importBatchId: IsNull() },
+      { managedAt: Not(IsNull()) },
+    ];
     const where = keyword
-      ? [
-          { ...status, name: ILike(`%${keyword}%`) },
-          { ...status, phone: ILike(`%${keyword}%`) },
-        ]
-      : status;
+      ? visibility.flatMap((visible) => [
+          { ...status, ...visible, name: ILike(`%${keyword}%`) },
+          { ...status, ...visible, phone: ILike(`%${keyword}%`) },
+        ])
+      : visibility.map((visible) => ({ ...status, ...visible }));
     const result = await paginate(
       this.tenantsRepository,
       { where, order: { createdAt: 'DESC' } },
@@ -91,7 +95,10 @@ export class TenantsService {
   /** 按 ID 获取租客 */
   async getById(id: string): Promise<Tenant> {
     const tenant = await this.tenantsRepository.findOne({
-      where: { id },
+      where: [
+        { id, importBatchId: IsNull() },
+        { id, managedAt: Not(IsNull()) },
+      ],
     });
     if (!tenant) throw new NotFoundException('租客不存在');
     return tenant;
@@ -102,7 +109,8 @@ export class TenantsService {
     id: string,
     data: Partial<Pick<Tenant, 'name' | 'phone' | 'idNumber' | 'note'>>,
   ): Promise<void> {
-    const tenant = await this.getById(id);
+    const tenant = await this.tenantsRepository.findOne({ where: { id } });
+    if (!tenant) throw new NotFoundException('租客不存在');
     if (data.phone && data.phone !== tenant.phone) {
       const existing = await this.tenantsRepository.findOne({
         where: { phone: data.phone },

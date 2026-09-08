@@ -67,6 +67,20 @@ export class ImportsController {
     return this.handoverService.confirm(leaseId, input, user.id);
   }
 
+  @Post('handover/:leaseId/publish')
+  @ApiOperation({ summary: '完成接管并将历史租约发布到正常经营域' })
+  publish(@Param('leaseId', ParseUUIDPipe) leaseId: string): Promise<Lease> {
+    return this.handoverService.publish(leaseId);
+  }
+
+  @Get('handover/:leaseId/bills')
+  @ApiOperation({ summary: '导入模块内查看租约的历史账单' })
+  handoverBills(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+  ): Promise<Bill[]> {
+    return this.handoverService.bills(leaseId);
+  }
+
   @Post('bills/:billId/verify')
   @ApiOperation({ summary: '核实历史账单期初已收' })
   verifyBill(

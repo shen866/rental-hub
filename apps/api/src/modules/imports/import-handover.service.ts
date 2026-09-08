@@ -5,6 +5,8 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
+import { Room, RoomStatus } from '../apartments/entities/room.entity';
+import { Tenant } from '../tenants/entities/tenant.entity';
 import {
   Lease,
   LeaseStatus,
@@ -24,6 +26,7 @@ import {
   DepositTransaction,
   DepositTransactionType,
 } from '../leases/entities/deposit-transaction.entity';
+import { FeeType, LeaseFee } from '../leases/entities/lease-fee.entity';
 import {
   ImportHandoverDto,
   VerifyOpeningBillDto,
@@ -33,6 +36,21 @@ import {
   normalizeHistoryDate,
   dateKeyOf,
 } from './validators/history-row.validator';
+
+const openingDepositStatus = (
+  amount: number,
+  paid: number,
+  refunded: number,
+  deducted: number,
+) => {
+  const disposed = Math.round((refunded + deducted) * 100);
+  const paidCents = Math.round(paid * 100);
+  if (paidCents === 0) return DepositStatus.UNPAID;
+  if (disposed >= paidCents && deducted > 0) return DepositStatus.DEDUCTED;
+  if (disposed >= paidCents) return DepositStatus.REFUNDED;
+  if (paid < amount) return DepositStatus.PARTIAL;
+  return DepositStatus.PAID;
+};
 
 @Injectable()
 export class ImportHandoverService {
@@ -47,7 +65,7 @@ export class ImportHandoverService {
       .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('lease.fees', 'fees')
-      .where('lease.importHandover IS NOT NULL')
+      .where('lease."importHandover" IS NOT NULL')
       .orderBy('lease.createdAt', 'DESC')
       .getMany();
     const rows = leases.length
@@ -93,7 +111,17 @@ export class ImportHandoverService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!lease?.importHandover) throw new NotFoundException('导入租约不存在');
-      if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
+      if (lease.importHandover.managementStatus === 'MANAGED')
+        throw new BadRequestException(
+          '该租约已进入正常经营，请在租约管理中办理',
+        );
+      this.confirmOccupancy(lease, input);
+      if (
+        lease.importHandover.occupancy === '已退租' &&
+        input.occupancy === '已退租'
+      )
+        return manager.getRepository(Lease).save(lease);
+      if (lease.importHandover.occupancy !== '在住')
         throw new BadRequestException('仅在住租约可启用收费接管');
       const withRoom = await manager.getRepository(Lease).findOneOrFail({
         where: { id: leaseId },
@@ -125,6 +153,33 @@ export class ImportHandoverService {
       );
       return manager.getRepository(Lease).save(lease);
     });
+  }
+
+  /** 待核实的居住情况必须由用户明确落定，不能从合同结束日推断。 */
+  private confirmOccupancy(lease: Lease, input: ImportHandoverDto) {
+    if (!input.occupancy) return;
+    const handover = lease.importHandover!;
+    if (handover.occupancy !== '待核实')
+      throw new BadRequestException('居住情况已确认，不能重复修改');
+    if (input.occupancy === '已退租') {
+      const terminatedDate = input.terminatedDate
+        ? normalizeHistoryDate(input.terminatedDate)
+        : null;
+      if (
+        !terminatedDate ||
+        terminatedDate < dateKeyOf(lease.startDate) ||
+        terminatedDate >= handover.takeoverDate
+      )
+        throw new BadRequestException(
+          '已退租需提供起租日之后、接管日之前的实际退租日期',
+        );
+      lease.terminatedAt = new Date(`${terminatedDate}T00:00:00Z`);
+      lease.status = LeaseStatus.TERMINATED;
+    } else {
+      lease.terminatedAt = null;
+      lease.status = LeaseStatus.DRAFT;
+    }
+    handover.occupancy = input.occupancy;
   }
 
   /** 合同期限只能在「待核实」时落定；固定期限必须有晚于起租日的结束日。 */
@@ -207,8 +262,108 @@ export class ImportHandoverService {
     handover.rentKnown = true;
     handover.cycleKnown = true;
     // 合同已到期仍在住：明确保留原合同，按到期占用状态经营，不自动续租。
-    if (lease.endDate && dateKeyOf(lease.endDate) < rentFrom)
+    if (
+      lease.importHandover?.managementStatus === 'MANAGED' &&
+      lease.endDate &&
+      dateKeyOf(lease.endDate) < rentFrom
+    )
       lease.status = LeaseStatus.EXPIRED;
+  }
+
+  /**
+   * 完成接管并发布到经营域。发布前数据只在导入模块可见；在住租约发布时才真正占用房间。
+   */
+  async publish(leaseId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id: leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lease?.importHandover) throw new NotFoundException('导入租约不存在');
+      const handover = lease.importHandover;
+      if (handover.managementStatus === 'MANAGED') return lease;
+      const unverifiedBills = await manager.getRepository(Bill).countBy({
+        leaseId,
+        source: BillSource.HISTORY,
+        status: BillStatus.UNVERIFIED,
+      });
+      if (unverifiedBills > 0)
+        throw new BadRequestException('仍有历史账单待核实，不能进入正常经营');
+      if (handover.occupancy === '待核实')
+        throw new BadRequestException('居住情况待核实，不能进入正常经营');
+      const tenant = await manager
+        .getRepository(Tenant)
+        .findOneBy({ id: lease.tenantId });
+      if (!tenant) throw new NotFoundException('租客不存在');
+      if (tenant.isPlaceholder)
+        throw new BadRequestException('请先补齐真实租客姓名和手机号再发布');
+
+      if (handover.occupancy === '在住') {
+        const missing = [
+          handover.termType === '待核实' ? '合同期限' : null,
+          !handover.rentFrom ? '租金接管范围' : null,
+          !handover.waterBillingMode ? '水费计费方式' : null,
+          handover.waterBillingMode === 'METERED' && !handover.waterReadingId
+            ? '水费起算读数'
+            : null,
+          !handover.powerBillingMode ? '电费计费方式' : null,
+          handover.powerBillingMode === 'METERED' && !handover.powerReadingId
+            ? '电费起算读数'
+            : null,
+          !handover.depositKnown ? '房租押金余额' : null,
+          !handover.keyDepositKnown ? '钥匙押金余额' : null,
+        ].filter(Boolean);
+        if (missing.length)
+          throw new BadRequestException(
+            `接管检查未完成：${missing.join('、')}`,
+          );
+        const room = await manager.getRepository(Room).findOne({
+          where: { id: lease.roomId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!room) throw new NotFoundException('房间不存在');
+        if (
+          room.status !== RoomStatus.VACANT &&
+          !(
+            lease.status === LeaseStatus.ACTIVE &&
+            room.status === RoomStatus.OCCUPIED
+          )
+        )
+          throw new BadRequestException(
+            '房间已被其他经营数据占用，请先处理冲突',
+          );
+        const today = dateKeyOf(new Date());
+        lease.status =
+          lease.endDate && dateKeyOf(lease.endDate) < today
+            ? LeaseStatus.EXPIRED
+            : LeaseStatus.ACTIVE;
+        await manager.getRepository(Room).update(room.id, {
+          status: RoomStatus.OCCUPIED,
+        });
+      } else {
+        lease.status = LeaseStatus.TERMINATED;
+      }
+
+      handover.managementStatus = 'MANAGED';
+      handover.managedAt = new Date().toISOString();
+      const managedAt = new Date(handover.managedAt);
+      await manager
+        .getRepository(Room)
+        .update({ id: lease.roomId }, { managedAt });
+      await manager
+        .getRepository(Tenant)
+        .update({ id: lease.tenantId }, { managedAt });
+      return manager.getRepository(Lease).save(lease);
+    });
+  }
+
+  /** 导入模块专用账单读取，不经过经营域列表过滤。 */
+  bills(leaseId: string): Promise<Bill[]> {
+    return this.dataSource.getRepository(Bill).find({
+      where: { leaseId, source: BillSource.HISTORY },
+      relations: { items: true, payments: true },
+      order: { billingDate: 'ASC' },
+    });
   }
 
   /** 起算点由用户明确选定，必须属于当前房间且不得遗漏此前未结算用量。 */
@@ -219,10 +374,30 @@ export class ImportHandoverService {
     kind: 'water' | 'power',
   ) {
     const id = input[`${kind}ReadingId`];
-    if (!id) return;
+    const requestedMode = input[`${kind}BillingMode`];
+    if (!id && !requestedMode) return;
     const handover = lease.importHandover!;
-    if (handover[`${kind}ReadingId`])
-      throw new BadRequestException('该表已接管，不能重复修改已结算起点');
+    if (handover[`${kind}BillingMode`])
+      throw new BadRequestException('该项水电收费方式已接管，不能重复修改');
+    const mode = requestedMode ?? 'METERED';
+    if (mode === 'INCLUDED') {
+      handover[`${kind}BillingMode`] = mode;
+      return;
+    }
+    if (mode === 'FIXED') {
+      const amount = input[`${kind}FixedAmount`];
+      if (amount === undefined)
+        throw new BadRequestException('固定水电费需填写每个租金账期的金额');
+      await manager.getRepository(LeaseFee).save({
+        leaseId: lease.id,
+        type: FeeType.OTHER,
+        name: kind === 'water' ? '水费（固定）' : '电费（固定）',
+        amount,
+      });
+      handover[`${kind}BillingMode`] = mode;
+      return;
+    }
+    if (!id) throw new BadRequestException('按表计费需选择已结算起算读数');
     const price = input[`${kind}UnitPrice`];
     if (!handover[`${kind}PriceKnown`] && price === undefined)
       throw new BadRequestException('请填写已确认的水电单价');
@@ -261,6 +436,7 @@ export class ImportHandoverService {
     if (price !== undefined) lease[`${kind}UnitPrice`] = price;
     handover[`${kind}PriceKnown`] = true;
     handover[`${kind}ReadingId`] = id;
+    handover[`${kind}BillingMode`] = mode;
   }
 
   /** 押金期初只补记一次余额事实（收、退、抵扣），流水方式为空表示非当日现金；已退与已抵扣合计不能超过已收。 */
@@ -286,16 +462,7 @@ export class ImportHandoverService {
     if (Math.round((refunded + deducted) * 100) > Math.round(paid * 100))
       throw new BadRequestException('已退与已抵扣合计不能超过已收');
     const amount = lease[`${prefix}Amount`] ?? 0;
-    const status =
-      deducted > 0
-        ? DepositStatus.DEDUCTED
-        : refunded > 0
-          ? DepositStatus.REFUNDED
-          : paid >= amount
-            ? DepositStatus.PAID
-            : paid > 0
-              ? DepositStatus.PARTIAL
-              : DepositStatus.UNPAID;
+    const status = openingDepositStatus(amount, paid, refunded, deducted);
     const deposit = await manager.getRepository(Deposit).save({
       leaseId: lease.id,
       type,

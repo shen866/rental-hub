@@ -73,7 +73,7 @@ describe('TenantsService', () => {
       await service.list('101', 2, 20, true);
       expect(tenantsRepository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: [
+          where: expect.arrayContaining([
             expect.objectContaining({
               isPlaceholder: true,
               name: expect.anything(),
@@ -82,7 +82,7 @@ describe('TenantsService', () => {
               isPlaceholder: true,
               phone: expect.anything(),
             }),
-          ],
+          ]),
           skip: 20,
           take: 20,
         }),
@@ -95,7 +95,7 @@ describe('TenantsService', () => {
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(tenantsRepository.findAndCount).toHaveBeenCalledWith(
-        expect.objectContaining({ where: {} }),
+        expect.objectContaining({ where: expect.any(Array) }),
       );
 
       await service.list('张');

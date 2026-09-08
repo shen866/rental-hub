@@ -12,6 +12,7 @@ import {
   DepositTransactionType,
 } from '../leases/entities/deposit-transaction.entity';
 import type { ImportHandover } from '../leases/entities/import-handover';
+import { FeeType, LeaseFee } from '../leases/entities/lease-fee.entity';
 import { ImportHandoverService } from './import-handover.service';
 import type { ImportHandoverDto } from './dto/import-handover.dto';
 
@@ -31,6 +32,10 @@ const handover = (overrides: Partial<ImportHandover> = {}): ImportHandover => ({
   rentFrom: null,
   waterReadingId: null,
   powerReadingId: null,
+  waterBillingMode: null,
+  powerBillingMode: null,
+  managementStatus: 'STAGED',
+  managedAt: null,
   ...overrides,
 });
 
@@ -67,6 +72,9 @@ const setup = (target: Lease) => {
   const transactionRepo = {
     save: jest.fn((value) => Promise.resolve({ id: 'tx-1', ...value })),
   };
+  const leaseFeeRepo = {
+    save: jest.fn((value) => Promise.resolve({ id: 'fee-1', ...value })),
+  };
   const manager = {
     getRepository: (entity: unknown) =>
       entity === Lease
@@ -75,9 +83,11 @@ const setup = (target: Lease) => {
           ? depositRepo
           : entity === DepositTransaction
             ? transactionRepo
-            : (() => {
-                throw new Error('unexpected repository');
-              })(),
+            : entity === LeaseFee
+              ? leaseFeeRepo
+              : (() => {
+                  throw new Error('unexpected repository');
+                })(),
   } as unknown as EntityManager;
   const dataSource = {
     transaction: (run: (m: EntityManager) => unknown) => run(manager),
@@ -87,6 +97,7 @@ const setup = (target: Lease) => {
     leaseRepo,
     depositRepo,
     transactionRepo,
+    leaseFeeRepo,
   };
 };
 
@@ -145,6 +156,31 @@ describe('接管期限核实', () => {
   });
 });
 
+describe('水电计费方式接管', () => {
+  it('含租模式不要求虚构表计读数', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    await confirm(target, { waterBillingMode: 'INCLUDED' }).result;
+    expect(target.importHandover!.waterBillingMode).toBe('INCLUDED');
+    expect(target.importHandover!.waterReadingId).toBeNull();
+  });
+
+  it('固定费转换为随租金账期计收的租约费用', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    const { result, leaseFeeRepo } = confirm(target, {
+      powerBillingMode: 'FIXED',
+      powerFixedAmount: 80,
+    });
+    await result;
+    expect(leaseFeeRepo.save).toHaveBeenCalledWith({
+      leaseId: target.id,
+      type: FeeType.OTHER,
+      name: '电费（固定）',
+      amount: 80,
+    });
+    expect(target.importHandover!.powerBillingMode).toBe('FIXED');
+  });
+});
+
 describe('接管押金期初核实', () => {
   it('已确认的押金不能重复入账', async () => {
     const { result } = confirm(lease(handover({ depositKnown: true })), {
@@ -176,7 +212,7 @@ describe('接管押金期初核实', () => {
         amount: 100,
         paidAmount: 100,
         refundedAmount: 20,
-        status: DepositStatus.REFUNDED,
+        status: DepositStatus.PAID,
         note: '历史期初余额，截至 2026-09-01 前一日',
       }),
     );

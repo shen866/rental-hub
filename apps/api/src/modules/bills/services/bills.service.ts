@@ -9,7 +9,7 @@ import { DataSource } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases';
+import { DepositService, isImportedLeaseManaged } from '../../leases';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
@@ -62,6 +62,12 @@ export class BillsService {
       .leftJoinAndSelect('lease.tenant', 'tenant')
       .leftJoinAndSelect('bill.items', 'items')
       .leftJoinAndSelect('bill.payments', 'payments')
+      .andWhere(
+        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+      )
+      .andWhere('bill.status != :unverifiedStatus', {
+        unverifiedStatus: BillStatus.UNVERIFIED,
+      })
       .orderBy('bill.dueDate', 'ASC');
 
     if (status) {
@@ -105,7 +111,10 @@ export class BillsService {
         payments: true,
       },
     });
-    if (!bill) throw new NotFoundException('账单不存在');
+    if (!bill || bill.status === BillStatus.UNVERIFIED)
+      throw new NotFoundException('账单不存在');
+    if (!isImportedLeaseManaged(bill.lease?.importHandover))
+      throw new NotFoundException('账单不存在');
     return { ...bill, isOverdue: isBillOverdue(bill) };
   }
 
@@ -132,7 +141,11 @@ export class BillsService {
     const bills = await this.bills().find({
       relations: { lease: { room: { apartment: true }, tenant: true } },
     });
-    const overdueBills = bills.filter((bill) => isBillOverdue(bill));
+    const overdueBills = bills.filter(
+      (bill) =>
+        isImportedLeaseManaged(bill.lease?.importHandover) &&
+        isBillOverdue(bill),
+    );
 
     const tenantMap = new Map<
       string,
@@ -190,8 +203,11 @@ export class BillsService {
   async void(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (!isImportedLeaseManaged(bill.lease?.importHandover))
+      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
 
     // 零金额的已结清账单（如无应收自动结清）允许作废
     const isZeroAmountPaid =
@@ -227,8 +243,11 @@ export class BillsService {
   async writeOff(id: string, note: string) {
     const bill = await this.bills().findOne({
       where: { id },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (!isImportedLeaseManaged(bill.lease?.importHandover))
+      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
     if (
       bill.status !== BillStatus.UNPAID &&
       bill.status !== BillStatus.PENDING
@@ -249,8 +268,11 @@ export class BillsService {
   async remove(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (!isImportedLeaseManaged(bill.lease?.importHandover))
+      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
 
     const isZeroAmountDeletable =
       (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&

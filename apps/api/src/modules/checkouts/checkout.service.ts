@@ -146,11 +146,16 @@ export class CheckoutService {
     if (!lease) throw new NotFoundException('租约不存在');
     if (
       lease.importHandover &&
-      (!lease.importHandover.rentFrom ||
+      (lease.importHandover.managementStatus !== 'MANAGED' ||
+        !lease.importHandover.rentFrom ||
         !lease.importHandover.depositKnown ||
         !lease.importHandover.keyDepositKnown ||
-        !lease.importHandover.waterReadingId ||
-        !lease.importHandover.powerReadingId)
+        !lease.importHandover.waterBillingMode ||
+        (lease.importHandover.waterBillingMode === 'METERED' &&
+          !lease.importHandover.waterReadingId) ||
+        !lease.importHandover.powerBillingMode ||
+        (lease.importHandover.powerBillingMode === 'METERED' &&
+          !lease.importHandover.powerReadingId))
     )
       throw new BadRequestException(
         '历史租约尚未完成收费与押金接管，请先核对接管事项再退租结算',

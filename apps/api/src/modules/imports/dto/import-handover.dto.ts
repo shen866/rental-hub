@@ -12,6 +12,46 @@ import {
 } from 'class-validator';
 import { RentCycle } from '../../leases/entities/lease.entity';
 export class ImportHandoverDto {
+  @ApiPropertyOptional({
+    enum: ['METERED', 'FIXED', 'INCLUDED'],
+    description: '水费计费方式：按表、固定费或包含在租金内',
+  })
+  @IsOptional()
+  @IsIn(['METERED', 'FIXED', 'INCLUDED'])
+  waterBillingMode?: 'METERED' | 'FIXED' | 'INCLUDED';
+
+  @ApiPropertyOptional({
+    enum: ['METERED', 'FIXED', 'INCLUDED'],
+    description: '电费计费方式：按表、固定费或包含在租金内',
+  })
+  @IsOptional()
+  @IsIn(['METERED', 'FIXED', 'INCLUDED'])
+  powerBillingMode?: 'METERED' | 'FIXED' | 'INCLUDED';
+
+  @ApiPropertyOptional({ description: '每租金账期固定水费' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999)
+  waterFixedAmount?: number;
+
+  @ApiPropertyOptional({ description: '每租金账期固定电费' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(99999999)
+  powerFixedAmount?: number;
+
+  @ApiPropertyOptional({ description: '核实后的居住情况' })
+  @IsOptional()
+  @IsIn(['在住', '已退租'])
+  occupancy?: '在住' | '已退租';
+
+  @ApiPropertyOptional({ description: '已退租时的实际退租日期' })
+  @IsOptional()
+  @IsDateString()
+  terminatedDate?: string;
+
   @ApiPropertyOptional({ description: '合同期限核实结果' })
   @IsOptional()
   @IsIn(['固定期限', '不定期'])

@@ -43,6 +43,19 @@ export { emptyStats } from './import-context.model';
 
 const date = (value: string) => new Date(`${value}T00:00:00Z`);
 const cents = (value: number) => Math.round(value * 100) / 100;
+const depositStatus = (
+  amount: number,
+  paid: number,
+  refunded: number,
+  deducted: number,
+) => {
+  const disposed = cents(refunded + deducted);
+  if (paid === 0) return DepositStatus.UNPAID;
+  if (disposed >= paid && deducted > 0) return DepositStatus.DEDUCTED;
+  if (disposed >= paid) return DepositStatus.REFUNDED;
+  if (paid < amount) return DepositStatus.PARTIAL;
+  return DepositStatus.PAID;
+};
 const cycles = {
   月付: RentCycle.MONTHLY,
   季付: RentCycle.QUARTERLY,
@@ -180,6 +193,8 @@ export class HistoryImporter {
           roomNo,
           layout: '待补录',
           status: RoomStatus.VACANT,
+          importBatchId: context.batchId,
+          managedAt: null,
         }),
       );
       context.stats.rooms++;
@@ -221,6 +236,8 @@ export class HistoryImporter {
       name: row.tenantName || `待补录-${row.leaseRef}`,
       phone: row.tenantPhone || '',
       isPlaceholder: !row.tenantName || !row.tenantPhone,
+      importBatchId: context.batchId,
+      managedAt: null,
     });
     if (tenant.isPlaceholder)
       context.warnings.push({
@@ -297,11 +314,7 @@ export class HistoryImporter {
       powerUnitPrice: row.powerUnitPrice ?? 0,
       autoRenew: false,
       status:
-        row.occupancy === '已退租'
-          ? LeaseStatus.TERMINATED
-          : row.occupancy === '在住'
-            ? LeaseStatus.ACTIVE
-            : LeaseStatus.DRAFT,
+        row.occupancy === '已退租' ? LeaseStatus.TERMINATED : LeaseStatus.DRAFT,
       note: row.note ?? null,
       importHandover: {
         sourceName: context.options.sourceName,
@@ -319,6 +332,10 @@ export class HistoryImporter {
         rentFrom: null,
         waterReadingId: null,
         powerReadingId: null,
+        waterBillingMode: null,
+        powerBillingMode: null,
+        managementStatus: 'STAGED',
+        managedAt: null,
       },
     });
     for (const [type, name, amount] of [
@@ -339,9 +356,6 @@ export class HistoryImporter {
       DepositType.KEY,
     );
     if (row.occupancy === '在住') {
-      await context.manager
-        .getRepository(Room)
-        .update(room.id, { status: RoomStatus.OCCUPIED });
       context.stats.awaitingHandover++;
     }
     await this.remember(
@@ -368,16 +382,7 @@ export class HistoryImporter {
     const amount = row[`${prefix}Amount`] ?? 0;
     const refunded = row[`${prefix}Refunded`] ?? 0;
     const deducted = row[`${prefix}Deducted`] ?? 0;
-    const status =
-      deducted > 0
-        ? DepositStatus.DEDUCTED
-        : refunded > 0
-          ? DepositStatus.REFUNDED
-          : paid >= amount
-            ? DepositStatus.PAID
-            : paid > 0
-              ? DepositStatus.PARTIAL
-              : DepositStatus.UNPAID;
+    const status = depositStatus(amount, paid, refunded, deducted);
     const deposit = await context.manager.getRepository(Deposit).save({
       leaseId: lease.id,
       type,

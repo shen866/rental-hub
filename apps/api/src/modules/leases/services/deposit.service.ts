@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, Raw } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
@@ -44,7 +44,15 @@ export class DepositService {
 
   list(status?: DepositStatus): Promise<Deposit[]> {
     return this.deposits().find({
-      where: { ...(status ? { status } : {}) },
+      where: {
+        ...(status ? { status } : {}),
+        lease: {
+          importHandover: Raw(
+            (alias) =>
+              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+          ),
+        },
+      },
       relations: { lease: { room: true, tenant: true }, transactions: true },
       order: { createdAt: 'DESC', transactions: { createdAt: 'ASC' } },
     });

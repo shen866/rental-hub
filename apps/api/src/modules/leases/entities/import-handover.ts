@@ -15,4 +15,13 @@ export interface ImportHandover {
   rentFrom: string | null;
   waterReadingId: string | null;
   powerReadingId: string | null;
+  waterBillingMode: 'METERED' | 'FIXED' | 'INCLUDED' | null;
+  powerBillingMode: 'METERED' | 'FIXED' | 'INCLUDED' | null;
+  /** STAGED 数据仅在导入模块可见；完成全部接管检查后才发布到经营域。 */
+  managementStatus: 'STAGED' | 'MANAGED';
+  managedAt: string | null;
 }
+
+export const isImportedLeaseManaged = (
+  handover: ImportHandover | null | undefined,
+) => !handover || handover.managementStatus === 'MANAGED';

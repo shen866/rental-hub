@@ -225,7 +225,7 @@ export default function ImportHandoverPage() {
     <div>
       <PageHeader
         title="接管检查"
-        sub="历史数据导入的租约默认待接管：补齐收费规则、起算读数、押金与期初已收后，新系统才从接管日起自动出账。"
+        sub="暂存数据仅在此处可见；补齐收费规则、读数、押金与期初已收，并明确发布后才进入正常经营。"
         actions={
           <Link to="/imports/history">
             <Button>返回历史数据导入</Button>

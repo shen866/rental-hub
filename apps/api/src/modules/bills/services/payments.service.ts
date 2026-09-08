@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import {
@@ -13,7 +13,11 @@ import {
 } from '../../../common/utils/money.util';
 import { allocatePayment, sumTotalRemaining } from './allocation';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService, LeaseQueryService } from '../../leases';
+import {
+  DepositService,
+  isImportedLeaseManaged,
+  LeaseQueryService,
+} from '../../leases';
 import { User } from '../../identity/entities/user.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
@@ -90,7 +94,17 @@ export class PaymentsService {
     const result = await paginate(
       this.payments(),
       {
-        where: { ...(method ? { method } : {}) },
+        where: {
+          ...(method ? { method } : {}),
+          bill: {
+            lease: {
+              importHandover: Raw(
+                (alias) =>
+                  `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+              ),
+            },
+          },
+        },
         relations: {
           bill: { lease: { room: true, tenant: true } },
           recordedBy: true,
@@ -180,8 +194,11 @@ export class PaymentsService {
     }
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    if (!isImportedLeaseManaged(bill.lease?.importHandover))
+      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
     assertBillPaymentAllowed(bill, input.amount, input.discountAmount ?? 0);
 
     const payment = await this.payments(manager).save(

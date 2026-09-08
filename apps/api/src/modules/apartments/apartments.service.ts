@@ -64,10 +64,16 @@ export class ApartmentsService {
 
   /** 列出公寓（含房间） */
   async list(): Promise<Apartment[]> {
-    return this.apartmentsRepository.find({
+    const apartments = await this.apartmentsRepository.find({
       relations: { rooms: true },
       order: { createdAt: 'DESC' },
     });
+    return apartments.map((apartment) => ({
+      ...apartment,
+      rooms: (apartment.rooms ?? []).filter(
+        (room) => !room.importBatchId || room.managedAt,
+      ),
+    }));
   }
 
   /** 创建公寓，名称全局唯一（忽略大小写） */
@@ -87,6 +93,9 @@ export class ApartmentsService {
       relations: { rooms: true },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
+    apartment.rooms = (apartment.rooms ?? []).filter(
+      (room) => !room.importBatchId || room.managedAt,
+    );
     return apartment;
   }
 

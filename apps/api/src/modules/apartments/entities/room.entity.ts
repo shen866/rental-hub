@@ -56,6 +56,13 @@ export class Room {
   @Column({ type: 'enum', enum: RoomStatus, default: RoomStatus.VACANT })
   status: RoomStatus;
 
+  /** 由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。 */
+  @Column({ type: 'varchar', nullable: true })
+  importBatchId?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  managedAt?: Date | null;
+
   /** 挂牌目标价（定价参考与租金覆盖度预警基准，v1 无强校验） */
   @Column('decimal', {
     precision: 12,
