@@ -37,7 +37,10 @@ import type {
   MeterReading,
 } from '@rental-hub/api-client';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
-import { getDefaultRentFrom } from '../../lib/import-defaults';
+import {
+  getBaselineReadings,
+  getDefaultRentFrom,
+} from '../../lib/import-defaults';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { ImportReadingModal } from './ImportReadingModal';
@@ -204,21 +207,11 @@ function useBaselineOptions(
   return useMemo(() => {
     const handover = lease?.importHandover;
     if (!lease || !handover) return [];
-    const start = dayjs(lease.startDate);
-    const takeover = dayjs(handover.takeoverDate);
-    return (readings ?? [])
-      .filter((r) => !r.leaseId || r.leaseId === lease.id)
-      .filter(
-        (r) =>
-          !dayjs(r.readingDate).isBefore(start, 'day') &&
-          dayjs(r.readingDate).isBefore(takeover, 'day'),
-      )
-      .sort((a, b) => b.readingDate.localeCompare(a.readingDate))
-      .map((r) => ({
-        readingDate: dayjs(r.readingDate).format('YYYY-MM-DD'),
-        value: r.id,
-        label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
-      }));
+    return getBaselineReadings(lease, readings ?? []).map((r) => ({
+      readingDate: dayjs(r.readingDate).format('YYYY-MM-DD'),
+      value: r.id,
+      label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
+    }));
   }, [lease, readings, meterType]);
 }
 
@@ -515,22 +508,20 @@ export function LeaseHandoverDrawer({
   const isPublished = handover?.managementStatus === 'MANAGED';
   const canPublish = blockers
     ? blockers.length === 0
-    : lease?.tenant?.isPlaceholder
-      ? false
-      : handover?.occupancy === '已退租'
-        ? unverifiedBills.length === 0
-        : handover?.occupancy === '在住' &&
-          handover.termType !== '待核实' &&
-          !!handover.rentFrom &&
-          !!handover.waterBillingMode &&
-          (handover.waterBillingMode !== 'METERED' ||
-            !!handover.waterReadingId) &&
-          !!handover.powerBillingMode &&
-          (handover.powerBillingMode !== 'METERED' ||
-            !!handover.powerReadingId) &&
-          handover.depositKnown &&
-          handover.keyDepositKnown &&
-          unverifiedBills.length === 0;
+    : handover?.occupancy === '已退租'
+      ? unverifiedBills.length === 0
+      : handover?.occupancy === '在住' &&
+        handover.termType !== '待核实' &&
+        !!handover.rentFrom &&
+        !!handover.waterBillingMode &&
+        (handover.waterBillingMode !== 'METERED' ||
+          !!handover.waterReadingId) &&
+        !!handover.powerBillingMode &&
+        (handover.powerBillingMode !== 'METERED' ||
+          !!handover.powerReadingId) &&
+        handover.depositKnown &&
+        handover.keyDepositKnown &&
+        unverifiedBills.length === 0;
 
   return (
     <Drawer
@@ -605,10 +596,10 @@ export function LeaseHandoverDrawer({
       )}
       {lease?.tenant?.isPlaceholder && (
         <Alert
-          type="warning"
+          type="info"
           showIcon
-          title="租客姓名或手机号仍是导入占位值"
-          description="请在发布前补齐真实租客信息，避免占位档案进入正常租客管理。"
+          title="租客信息可稍后补录，不影响启用租约"
+          description="可按房间管理租约；后续对接外部通知时，再补齐租客姓名和手机号。"
           action={
             <Button size="small" onClick={() => setTenantModalOpen(true)}>
               补录租客信息

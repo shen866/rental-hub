@@ -25,6 +25,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => ({
 const readyLease = {
   ...makeLease(),
   id: 'ready',
+  tenant: { ...makeLease().tenant, isPlaceholder: true },
   importHandover: {
     managementStatus: 'STAGED',
     occupancy: '在住',
@@ -50,7 +51,7 @@ const items = [
     lease: blockedLease,
     canPublish: false,
     summary: [],
-    blockers: ['补齐真实租客姓名和手机号'],
+    blockers: ['确认首个新租金账期'],
     unverifiedBillCount: 0,
     unverifiedAmount: 0,
   },
@@ -68,7 +69,7 @@ it('任务内默认突出待完善项，批量确认只提交可启用租约', a
   const user = userEvent.setup();
   renderWithProviders(<ImportHandoverPanel batchId="task-1" />);
   expect(query.hook).toHaveBeenCalledWith({ batchId: 'task-1' });
-  expect(screen.getByText('补齐真实租客姓名和手机号')).toBeInTheDocument();
+  expect(screen.getByText('确认首个新租金账期')).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '确认启用 1 份' }));
   const dialog = screen.getByRole('dialog');
   expect(

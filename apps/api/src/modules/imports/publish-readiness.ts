@@ -15,8 +15,7 @@ export function getPublishBlockers(
   if (!state) return ['缺少导入信息'];
   if (state.managementStatus === 'MANAGED') return [];
   const blockers: string[] = [];
-  if (!lease.tenant || lease.tenant.isPlaceholder)
-    blockers.push('补齐真实租客姓名和手机号');
+  if (!lease.tenant) blockers.push('租客档案不存在');
   if (unverifiedBillCount)
     blockers.push(`核实 ${unverifiedBillCount} 笔账单期初已收`);
   if (state.occupancy === '待核实') blockers.push('核实居住情况');

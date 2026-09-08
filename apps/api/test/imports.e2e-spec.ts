@@ -439,14 +439,15 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     expect(detail.body.data.errors).toHaveLength(2);
   });
 
-  it('模板中的完整接续规则直接就绪，批量启用保留成功并报告失败', async () => {
+  it('占位租客的完整接续规则直接就绪，批量启用保留成功并报告失败', async () => {
     const result = await preview({
       leases: [
         {
           ...leaseRow,
           leaseRef: 'READY',
           roomNo: 'ready',
-          tenantPhone: '13800000203',
+          tenantName: undefined,
+          tenantPhone: undefined,
           rentFrom: '2026-10-01',
           waterBillingMode: '包含在租金内',
           powerBillingMode: '固定费用',
@@ -464,6 +465,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .expect(200);
     expect(list.body.data).toHaveLength(1);
     expect(list.body.data[0]).toMatchObject({ canPublish: true, blockers: [] });
+    expect(list.body.data[0].lease.tenant.isPlaceholder).toBe(true);
     const leaseId = list.body.data[0].lease.id;
     const missingId = randomUUID();
     const published = await http()
