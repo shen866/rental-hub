@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Alert, App, Button, Card, Space, Table, Tabs } from 'antd';
+import { Alert, App, Button, Card, Space, Table, Tabs, Collapse } from 'antd';
 import { useMutation } from '@tanstack/react-query';
 import type { ImportHistoryPreviewResultDto } from '@rental-hub/api-client';
 import { StatCard } from '../../components';
@@ -56,7 +56,9 @@ export function ImportPreviewResult({
   confirmLoading,
   onConfirm,
   onReset,
+  saved = false,
 }: {
+  saved?: boolean;
   preview: ImportHistoryPreviewResultDto;
   confirmLoading: boolean;
   onConfirm: () => void;
@@ -103,10 +105,12 @@ export function ImportPreviewResult({
   const stats = preview.stats ?? {};
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size="large">
+    <Space orientation="vertical" style={{ width: '100%' }} size="large">
       <Card>
         <div className="ux-kpi-grid">
-          {PREVIEW_STATS.map(({ key, title, money }) => (
+          {PREVIEW_STATS.filter(({ key }) =>
+            ['leases', 'bills', 'outstanding', 'unverified'].includes(key),
+          ).map(({ key, title, money }) => (
             <StatCard
               key={key}
               title={title}
@@ -118,7 +122,7 @@ export function ImportPreviewResult({
           style={{ marginTop: 12 }}
           type="info"
           showIcon
-          message={`共 ${preview.totalRows} 行（租约 + 账单 + 抄表），有效 ${preview.validRows} 行，错误 ${preview.invalidRows} 行。确认导入后租约默认待接管，已收未知的账单进入待核实。`}
+          title={`共 ${preview.totalRows} 行（租约 + 账单 + 抄表），有效 ${preview.validRows} 行，错误 ${preview.invalidRows} 行。可用资料保存后仍需检查并启用；空白已收保持待核实。`}
         />
       </Card>
 
@@ -127,7 +131,7 @@ export function ImportPreviewResult({
           <Alert
             type="error"
             showIcon
-            message={`发现 ${preview.invalidRows} 行错误，请修正后重新上传`}
+            title={`发现 ${preview.invalidRows} 行未通过校验或关联数据有误，可用数据可以先保存`}
             action={
               <Button
                 size="small"
@@ -154,7 +158,7 @@ export function ImportPreviewResult({
           <Alert
             type="warning"
             showIcon
-            message={`${preview.warnings.length} 条提示：可确认后归档，相关能力待接管或待核实`}
+            title={`${preview.warnings.length} 条待完善提示：保存后可在当前任务集中处理`}
             style={{ marginBottom: 16 }}
           />
           <Table
@@ -167,48 +171,77 @@ export function ImportPreviewResult({
         </Card>
       )}
 
-      <Card title="数据预览">
-        <Tabs
-          items={[
-            {
-              key: 'leases',
-              label: '租约台账',
-              children: (
-                <PreviewSheetTable rows={preview.previewRows?.leases ?? []} />
-              ),
-            },
-            {
-              key: 'bills',
-              label: '历史账单',
-              children: (
-                <PreviewSheetTable rows={preview.previewRows?.bills ?? []} />
-              ),
-            },
-            {
-              key: 'readings',
-              label: '抄表记录',
-              children: (
-                <PreviewSheetTable rows={preview.previewRows?.readings ?? []} />
-              ),
-            },
-          ]}
-        />
-      </Card>
+      <Collapse
+        items={[
+          {
+            key: 'data',
+            label: '查看全部数据与财务统计',
+            children: (
+              <Card>
+                <div className="ux-kpi-grid">
+                  {PREVIEW_STATS.map(({ key, title, money }) => (
+                    <StatCard
+                      key={key}
+                      title={title}
+                      value={
+                        money ? formatAmount(stats[key]) : (stats[key] ?? 0)
+                      }
+                    />
+                  ))}
+                </div>
+                <Tabs
+                  items={[
+                    {
+                      key: 'leases',
+                      label: '租约台账',
+                      children: (
+                        <PreviewSheetTable
+                          rows={preview.previewRows?.leases ?? []}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'bills',
+                      label: '历史账单',
+                      children: (
+                        <PreviewSheetTable
+                          rows={preview.previewRows?.bills ?? []}
+                        />
+                      ),
+                    },
+                    {
+                      key: 'readings',
+                      label: '抄表记录',
+                      children: (
+                        <PreviewSheetTable
+                          rows={preview.previewRows?.readings ?? []}
+                        />
+                      ),
+                    },
+                  ]}
+                />
+              </Card>
+            ),
+          },
+        ]}
+      />
 
-      <Space>
-        <Button
-          type="primary"
-          size="large"
-          disabled={preview.invalidRows > 0 || preview.validRows === 0}
-          loading={confirmLoading}
-          onClick={onConfirm}
-        >
-          确认导入
-        </Button>
-        <Button size="large" onClick={onReset}>
-          重新上传
-        </Button>
-      </Space>
+      {!saved && (
+        <Space>
+          <Button
+            type="primary"
+            size="large"
+            disabled={preview.validRows === 0}
+            loading={confirmLoading}
+            onClick={onConfirm}
+          >
+            保存可用资料并继续检查
+          </Button>
+          <Button size="large" disabled={confirmLoading} onClick={onReset}>
+            重新上传
+          </Button>
+        </Space>
+      )}
     </Space>
   );
 }

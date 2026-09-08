@@ -3,313 +3,425 @@ import {
   Alert,
   App,
   Button,
+  Collapse,
   DatePicker,
   Form,
   Input,
   Radio,
-  Result,
+  Select,
   Space,
   Steps,
   Typography,
   Upload,
 } from 'antd';
-import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
-import { useMutation } from '@tanstack/react-query';
+import { DownloadOutlined, InboxOutlined } from '@ant-design/icons';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { UploadFile } from 'antd/es/upload/interface';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useNavigate } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
+  getImportsControllerListQueryKey,
+  getImportsControllerHandoversQueryKey,
   useImportsControllerConfirm,
   useImportsControllerPreview,
+  useImportsControllerList,
+  useImportsControllerRefresh,
+  useImportsControllerDetail,
 } from '@rental-hub/api-client';
 import type {
   ImportBatch,
-  ImportHistoryConfirmResultDto,
   ImportHistoryPreviewResultDto,
 } from '@rental-hub/api-client';
 import { PageCard, PageHeader } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { ImportBatchTable } from './ImportBatchTable';
 import { ImportPreviewResult } from './ImportPreviewResult';
+import { ImportHandoverPanel } from './ImportHandoverPage';
 import { downloadFile } from './download';
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
-
 interface TaskFormValues {
   mode: 'INITIAL' | 'SUPPLEMENT';
   sourceName: string;
   takeoverDate: Dayjs;
 }
 
-/** 历史数据导入：任务信息 → 上传解析 → 校验对账 → 提交结果。 */
+/** 上传即保存可用资料，随后在同一任务中检查、补充并明确启用。 */
 export default function ImportHistoryPage() {
   const { message } = App.useApp();
-  const navigate = useNavigate();
   const showError = useErrorMessage();
-
-  const [current, setCurrent] = useState(0);
-  const [task, setTask] = useState<TaskFormValues | null>(null);
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const [form] = Form.useForm<TaskFormValues>();
+  const mode = Form.useWatch('mode', form);
   const [preview, setPreview] = useState<ImportHistoryPreviewResultDto | null>(
     null,
   );
-  const [confirmResult, setConfirmResult] =
-    useState<ImportHistoryConfirmResultDto | null>(null);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [uploadKey, setUploadKey] = useState(0);
-
+  const [file, setFile] = useState<File | null>(null);
+  const { data: batchesData } = useImportsControllerList();
+  const batches = batchesData?.data ?? [];
+  const batchId = params.get('batchId') ?? undefined;
+  const {
+    data: detailData,
+    isError: detailError,
+    refetch: refetchDetail,
+  } = useImportsControllerDetail(batchId ?? '', {
+    query: { enabled: !!batchId },
+  });
+  const savedPreview =
+    detailData?.data ?? (preview?.batchId === batchId ? preview : null);
+  const activeBatch = batches.find((batch) => batch.id === batchId);
+  const sourceBatches = batches.filter(
+    (batch, index) =>
+      batch.options &&
+      batches.findIndex(
+        (other) => other.options?.sourceName === batch.options?.sourceName,
+      ) === index,
+  );
   const previewMutation = useImportsControllerPreview({
-    mutation: {
-      onSuccess: (res) => {
-        setPreview(res.data);
-        setFileList([]);
-        setUploadKey((k) => k + 1);
-        setCurrent(2);
-        message.success('预览完成，请检查数据');
-      },
-      onError: (err) => {
-        showError(err);
-        setFileList([]);
-        setUploadKey((k) => k + 1);
-      },
-    },
+    mutation: { onError: showError },
   });
-
+  const refreshMutation = useImportsControllerRefresh({
+    mutation: { onError: showError },
+  });
   const confirmMutation = useImportsControllerConfirm({
-    mutation: {
-      onSuccess: (res) => {
-        setConfirmResult(res.data);
-        setCurrent(3);
-        message.success(`导入成功 ${res.data.successRows} 行`);
-      },
-      onError: showError,
-    },
+    mutation: { onError: showError },
   });
-
-  const downloadTemplateMutation = useMutation({
-    mutationFn: async () => {
-      await downloadFile(
+  const busy =
+    previewMutation.isPending ||
+    confirmMutation.isPending ||
+    refreshMutation.isPending;
+  const downloadMutation = useMutation({
+    mutationFn: () =>
+      downloadFile(
         `${API_BASE}/staff/imports/history/template`,
         'history-import-template.xlsx',
-      );
-    },
-    onSuccess: () => {
-      message.success('模板下载成功');
-    },
+      ),
     onError: showError,
   });
 
-  const startTask = (values: TaskFormValues) => {
-    setTask(values);
-    setPreview(null);
-    setConfirmResult(null);
-    setCurrent(1);
+  /** 暂存完成后保留任务地址，刷新或重新打开仍能继续办理。 */
+  const savePreview = async (result: ImportHistoryPreviewResultDto) => {
+    try {
+      await confirmMutation.mutateAsync({ data: { batchId: result.batchId } });
+      await queryClient.invalidateQueries({
+        queryKey: getImportsControllerListQueryKey(),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: getImportsControllerHandoversQueryKey(),
+      });
+      setParams({ batchId: result.batchId });
+      message.success('资料已保存，请检查并启用');
+    } catch {
+      /* 保留预览，支持重新校验和重试。 */
+    }
   };
 
-  const handleUpload = (file: File) => {
-    if (!task) return false;
-    previewMutation.mutate({
-      data: {
-        file,
-        sourceName: task.sourceName,
-        takeoverDate: task.takeoverDate.format('YYYY-MM-DD'),
-        mode: task.mode,
-      },
-    });
+  /** 文件与设置一起提交；正确数据进入暂存区，错误及关联行留在原任务中。 */
+  const upload = async (values: TaskFormValues) => {
+    if (!file) {
+      message.warning('请选择 Excel 文件');
+      return;
+    }
+    try {
+      const response = await previewMutation.mutateAsync({
+        data: {
+          file,
+          sourceName: values.sourceName,
+          takeoverDate: values.takeoverDate.format('YYYY-MM-DD'),
+          mode: values.mode,
+        },
+      });
+      setPreview(response.data);
+      void queryClient.invalidateQueries({
+        queryKey: getImportsControllerListQueryKey(),
+      });
+      if (response.data.validRows > 0) await savePreview(response.data);
+    } catch {
+      /* 请求失败后保留文件和表单供重试。 */
+    }
+  };
+
+  /** 校验文件大小与格式，并为新台账提供可修改的名称建议。 */
+  const chooseFile = (selected: File) => {
+    if (
+      !selected.name.toLowerCase().endsWith('.xlsx') ||
+      selected.size > 5 * 1024 * 1024
+    ) {
+      message.error('请选择不超过 5 MB 的 .xlsx 文件');
+      return Upload.LIST_IGNORE;
+    }
+    setFile(selected);
+    if (
+      !form.getFieldValue('sourceName') &&
+      form.getFieldValue('mode') !== 'SUPPLEMENT'
+    )
+      form.setFieldValue(
+        'sourceName',
+        selected.name.replace(/\.xlsx$/i, '').slice(0, 100),
+      );
     return false;
   };
 
-  const handleConfirm = () => {
-    if (!preview) return;
-    confirmMutation.mutate({ data: { batchId: preview.batchId } });
-  };
-
-  const resetWizard = () => {
-    setTask(null);
+  const reset = () => {
     setPreview(null);
-    setConfirmResult(null);
+    setParams({});
+    setFile(null);
     setFileList([]);
-    setUploadKey((k) => k + 1);
-    setCurrent(0);
+    form.resetFields();
   };
-
+  /** 恢复服务端草稿并清除其他任务选中的本地文件。 */
   const resumeDraft = (
     batch: ImportBatch,
-    restoredPreview: ImportHistoryPreviewResultDto,
+    restored: ImportHistoryPreviewResultDto,
   ) => {
-    const options = batch.options;
-    if (!options) return;
-    setTask({
-      sourceName: options.sourceName,
-      takeoverDate: dayjs(options.takeoverDate),
-      mode: options.mode,
-    });
-    setPreview(restoredPreview);
-    setConfirmResult(null);
-    setCurrent(2);
+    if (batch.options)
+      form.setFieldsValue({
+        ...batch.options,
+        takeoverDate: dayjs(batch.options.takeoverDate),
+      });
+    setParams({});
+    setFile(null);
+    setFileList([]);
+    setPreview(restored);
   };
-
-  const confirmStats = confirmResult?.stats ?? {};
-  const resultNeedsFollowUp =
-    (confirmStats['awaitingHandover'] ?? 0) > 0 ||
-    (confirmStats['unverified'] ?? 0) > 0;
+  /** 追加文件继承原来源与日期，保持去重口径一致。 */
+  const supplement = () => {
+    const options = activeBatch?.options;
+    if (!options) return;
+    reset();
+    form.setFieldsValue({
+      ...options,
+      mode: 'SUPPLEMENT',
+      takeoverDate: dayjs(options.takeoverDate),
+    });
+  };
+  /** 业务状态变化后重新校验，保留原文件及填写信息。 */
+  const recheck = async () => {
+    if (!preview) return;
+    try {
+      const response = await refreshMutation.mutateAsync({
+        batchId: preview.batchId,
+      });
+      setPreview(response.data);
+    } catch {
+      /* 统一提示请求错误。 */
+    }
+  };
 
   return (
     <div>
       <PageHeader
-        title="历史数据导入"
-        sub="导入数据先进入隔离暂存区；完成全部接管检查并发布后，才会进入租约、账单及日常经营管理。"
+        title="导入已有数据"
+        sub="上传旧台账，集中补齐缺失资料，确认后开始日常管理。"
       />
-
       <PageCard>
         <Steps
-          current={current}
-          items={[
-            { title: '任务信息' },
-            { title: '上传解析' },
-            { title: '校验对账' },
-            { title: '提交结果' },
-          ]}
+          current={batchId || preview ? 1 : 0}
+          items={[{ title: '上传资料' }, { title: '检查并启用' }]}
           style={{ marginBottom: 24 }}
         />
-
-        {current === 0 && (
-          <Space direction="vertical" style={{ width: '100%' }} size="large">
-            <Alert
-              type="info"
-              showIcon
-              title="模板包含「租约台账」「历史账单」「抄表记录」三个 Sheet"
-              description="只需填写本次具备的工作表；租约编号与账单编号需在同一来源台账中保持稳定。累计已收填写截至接管日前一日，空白表示待核实，不会生成虚构现金流水。"
-              action={
-                <Button
-                  icon={<DownloadOutlined />}
-                  loading={downloadTemplateMutation.isPending}
-                  onClick={() => downloadTemplateMutation.mutate()}
-                >
-                  下载导入模板
-                </Button>
-              }
-            />
-            <Form<TaskFormValues>
-              layout="vertical"
-              onFinish={startTask}
-              initialValues={{ mode: 'INITIAL' }}
-            >
-              <Form.Item
-                name="mode"
-                label="导入模式"
-                rules={[{ required: true, message: '请选择导入模式' }]}
-              >
-                <Radio.Group>
-                  <Radio.Button value="INITIAL">
-                    首次迁入（建立历史并设定接管日期）
-                  </Radio.Button>
-                  <Radio.Button value="SUPPLEMENT">
-                    历史补录（沿用原接管范围补充账单或读数）
-                  </Radio.Button>
-                </Radio.Group>
-              </Form.Item>
-              <Form.Item
-                name="sourceName"
-                label="来源台账名称"
-                tooltip="用于识别重复导入与追溯，同一来源台账内编号保持稳定；补录时必须与首次迁入一致"
-                rules={[
-                  { required: true, message: '请输入来源台账名称' },
-                  { max: 100, message: '不超过 100 字' },
-                ]}
-              >
-                <Input placeholder="例如：2026年公寓台账" maxLength={100} />
-              </Form.Item>
-              <Form.Item
-                name="takeoverDate"
-                label="接管日期"
-                tooltip="新系统从该日起接管收费；历史收款快照截至前一日，接管后的收款请走日常收款登记"
-                rules={[{ required: true, message: '请选择接管日期' }]}
-              >
-                <DatePicker
-                  style={{ width: '100%' }}
-                  disabledDate={(d) => d.isAfter(dayjs(), 'day')}
-                />
-              </Form.Item>
-              <Button type="primary" htmlType="submit">
-                下一步：上传文件
+        {batchId ? (
+          <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+            <Space wrap>
+              <Typography.Text strong>
+                {activeBatch?.options?.sourceName ?? '当前导入任务'}
+              </Typography.Text>
+              <Button disabled={!activeBatch?.options} onClick={supplement}>
+                追加文件 / 修正后补传
               </Button>
-            </Form>
-          </Space>
-        )}
-
-        {current === 1 && task && (
-          <Space direction="vertical" style={{ width: '100%' }} size="large">
-            <Typography.Text type="secondary">
-              {task.mode === 'INITIAL' ? '首次迁入' : '历史补录'} · 来源台账{' '}
-              {task.sourceName} · 接管日{' '}
-              {task.takeoverDate.format('YYYY-MM-DD')}
-            </Typography.Text>
-            <Upload
-              key={uploadKey}
-              accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-              fileList={fileList}
-              beforeUpload={handleUpload}
-              onChange={({ fileList: list }) => setFileList(list)}
-              maxCount={1}
-            >
-              <Button
-                icon={<UploadOutlined />}
-                loading={previewMutation.isPending}
-              >
-                选择 Excel 并预览校验
-              </Button>
-            </Upload>
-            <Typography.Text type="secondary">
-              文件解析成功只表示进入暂存区校验，点击确认导入后才写入业务记录。
-            </Typography.Text>
-            <Space>
-              <Button onClick={() => setCurrent(0)}>上一步</Button>
+              <Button onClick={reset}>导入另一份台账</Button>
             </Space>
-          </Space>
-        )}
-
-        {current === 2 && preview && (
-          <ImportPreviewResult
-            preview={preview}
-            confirmLoading={confirmMutation.isPending}
-            onConfirm={handleConfirm}
-            onReset={() => setCurrent(1)}
-          />
-        )}
-
-        {current === 3 && confirmResult && (
-          <Result
-            status="success"
-            title="历史数据导入完成"
-            subTitle={`成功 ${confirmResult.successRows} 行，失败 ${confirmResult.failedRows} 行`}
-            extra={
-              <Space wrap>
-                {resultNeedsFollowUp && (
-                  <Button
-                    type="primary"
-                    onClick={() => void navigate('/imports/handover')}
-                  >
-                    前往接管检查
+            {!!activeBatch?.failedRows && (
+              <Alert
+                type="warning"
+                showIcon
+                title={`${activeBatch.failedRows} 行及其关联数据未保存`}
+                description="可用资料已保存。展开下方校验明细，修正原文件后使用同一来源补传，已保存的相同记录会自动跳过。"
+              />
+            )}
+            <ImportHandoverPanel key={batchId} batchId={batchId} />
+            {detailError && (
+              <Alert
+                type="error"
+                showIcon
+                title="原文件校验明细加载失败"
+                action={
+                  <Button onClick={() => void refetchDetail()}>
+                    重新加载明细
                   </Button>
-                )}
-                <Button onClick={resetWizard}>继续导入</Button>
-              </Space>
-            }
-          >
-            <Alert
-              type={resultNeedsFollowUp ? 'warning' : 'success'}
-              showIcon
-              message={
-                resultNeedsFollowUp
-                  ? `数据已安全写入导入暂存区。存在 ${confirmStats['awaitingHandover'] ?? 0} 份在住租约待接管、¥${(confirmStats['unverified'] ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })} 期初已收待核实；完成检查并发布前不会进入正常经营。`
-                  : '数据已写入导入暂存区，请完成接管检查并发布。'
-              }
+                }
+              />
+            )}
+            {savedPreview && (
+              <Collapse
+                items={[
+                  {
+                    key: 'preview',
+                    label: `文件校验详情${savedPreview.invalidRows ? `（${savedPreview.invalidRows} 行待修正）` : ''}`,
+                    children: (
+                      <ImportPreviewResult
+                        preview={savedPreview}
+                        confirmLoading={busy}
+                        onConfirm={() => void savePreview(savedPreview)}
+                        onReset={supplement}
+                        saved
+                      />
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </Space>
+        ) : preview ? (
+          <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+            <ImportPreviewResult
+              preview={preview}
+              confirmLoading={busy}
+              onConfirm={() => void savePreview(preview)}
+              onReset={() => setPreview(null)}
             />
-          </Result>
+            <Button
+              loading={refreshMutation.isPending}
+              disabled={busy}
+              onClick={() => void recheck()}
+            >
+              重新校验当前资料
+            </Button>
+          </Space>
+        ) : (
+          <Form<TaskFormValues>
+            form={form}
+            layout="vertical"
+            initialValues={{ mode: 'INITIAL' }}
+            onFinish={(values) => void upload(values)}
+            disabled={busy}
+          >
+            <Form.Item label="Excel 文件" required>
+              <Upload.Dragger
+                accept=".xlsx"
+                fileList={fileList}
+                maxCount={1}
+                beforeUpload={chooseFile}
+                onChange={({ fileList: list }) => setFileList(list)}
+                onRemove={() => {
+                  setFile(null);
+                }}
+                disabled={busy}
+              >
+                <p>
+                  <InboxOutlined style={{ fontSize: 32 }} />
+                </p>
+                <Typography.Paragraph>
+                  拖入 Excel 文件，或点击选择
+                </Typography.Paragraph>
+                <Typography.Text type="secondary">
+                  支持 .xlsx，最多 5 MB；只需填写本次具备的工作表
+                </Typography.Text>
+              </Upload.Dragger>
+            </Form.Item>
+            <Form.Item name="mode" label="本次要做什么">
+              <Radio.Group
+                onChange={() => {
+                  form.setFieldValue('sourceName', undefined);
+                  form.setFieldValue('takeoverDate', undefined);
+                }}
+              >
+                <Radio value="INITIAL">导入已有台账</Radio>
+                <Radio value="SUPPLEMENT">补充已导入台账</Radio>
+              </Radio.Group>
+            </Form.Item>
+            <Form.Item
+              name="sourceName"
+              label="台账来源"
+              extra="同一来源保持名称和原始编号不变，用于识别重复资料。"
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  message: '请填写或选择台账来源',
+                },
+                { max: 100, message: '不超过 100 字' },
+              ]}
+            >
+              {mode === 'SUPPLEMENT' ? (
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="选择之前导入的台账"
+                  options={sourceBatches.map((batch) => ({
+                    value: batch.options.sourceName,
+                    label: batch.options.sourceName,
+                  }))}
+                  onChange={(name) => {
+                    const batch = sourceBatches.find(
+                      (item) => item.options?.sourceName === name,
+                    );
+                    if (batch?.options)
+                      form.setFieldValue(
+                        'takeoverDate',
+                        dayjs(batch.options.takeoverDate),
+                      );
+                  }}
+                />
+              ) : (
+                <Input placeholder="例如：公寓原有台账" maxLength={100} />
+              )}
+            </Form.Item>
+            <Form.Item
+              name="takeoverDate"
+              label="从哪天开始用本系统管理"
+              extra={
+                mode === 'SUPPLEMENT'
+                  ? '补充资料沿用原台账的开始管理日期。'
+                  : '此前的收款属于旧台账，新系统从这一天接续收费。'
+              }
+              rules={[{ required: true, message: '请选择开始管理日期' }]}
+            >
+              <DatePicker
+                disabled={busy || mode === 'SUPPLEMENT'}
+                disabledDate={(date) => date.isAfter(dayjs(), 'day')}
+              />
+            </Form.Item>
+            <Space wrap>
+              <Button type="primary" htmlType="submit" loading={busy}>
+                上传并检查
+              </Button>
+              <Button
+                icon={<DownloadOutlined />}
+                loading={downloadMutation.isPending}
+                onClick={() => downloadMutation.mutate()}
+              >
+                下载模板
+              </Button>
+            </Space>
+            <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
+              上传后，可用资料会保存到待完善区；确认启用前不会进入日常经营。
+            </Typography.Paragraph>
+            <Collapse
+              items={[
+                {
+                  key: 'help',
+                  label: '模板填写说明',
+                  children: (
+                    <Typography.Paragraph>
+                      模板包含租约台账、历史账单和抄表记录，可按现有资料选填。租约编号和账单编号应保持稳定。累计已收填写截至开始管理日前一日的金额，空白表示待核实，不会自动补零或生成现金流水。
+                    </Typography.Paragraph>
+                  ),
+                },
+              ]}
+            />
+          </Form>
         )}
       </PageCard>
-
-      <ImportBatchTable onContinue={resumeDraft} />
+      <ImportBatchTable
+        onContinue={resumeDraft}
+        onOpen={(batch) => {
+          setPreview(null);
+          setParams({ batchId: batch.id });
+        }}
+      />
     </div>
   );
 }

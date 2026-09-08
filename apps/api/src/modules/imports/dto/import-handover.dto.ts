@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
@@ -9,9 +11,31 @@ import {
   IsUUID,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { RentCycle } from '../../leases/entities/lease.entity';
+
+export class OpeningBillValueDto {
+  @ApiProperty() @IsUUID() billId: string;
+  @ApiProperty()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(9999999999)
+  paidAmount: number;
+}
+
 export class ImportHandoverDto {
+  @ApiPropertyOptional({
+    type: [OpeningBillValueDto],
+    description: '同时核实本租约的期初已收，不生成现金流水',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @ValidateNested({ each: true })
+  @Type(() => OpeningBillValueDto)
+  openingBills?: OpeningBillValueDto[];
   @ApiPropertyOptional({
     enum: ['METERED', 'FIXED', 'INCLUDED'],
     description: '水费计费方式：按表、固定费或包含在租金内',

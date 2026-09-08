@@ -12,6 +12,7 @@ import {
   LeaseStatus,
 } from '../src/modules/leases/entities/lease.entity';
 import { Bill, BillStatus } from '../src/modules/bills/entities/bill.entity';
+import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { MeterReading } from '../src/modules/bills/entities/meter-reading.entity';
 import { BillingEngineService } from '../src/modules/bills/services/billing-engine.service';
@@ -392,6 +393,267 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     expect(old.endDate).not.toBeNull();
     expect(await app.get(BillingEngineService).generateLeaseBills(old)).toEqual(
       [],
+    );
+  });
+  it('独立有效租约先保存，错误租约及关联账单整组保留且重试幂等', async () => {
+    const data = await preview({
+      leases: [
+        {
+          ...leaseRow,
+          roomNo: 'partial-good',
+          leaseRef: 'PARTIAL-GOOD',
+          tenantPhone: '13800000201',
+        },
+        {
+          ...leaseRow,
+          roomNo: 'partial-bad',
+          leaseRef: 'PARTIAL-BAD',
+          tenantPhone: '13800000202',
+          rentAmount: -1,
+        },
+      ],
+      bills: [{ ...billRow, leaseRef: 'PARTIAL-BAD', billRef: 'PARTIAL-BILL' }],
+    }).expect(200);
+    expect(data.body.data).toMatchObject({ validRows: 1, invalidRows: 2 });
+    const saved = await confirm(data.body.data.batchId).expect(201);
+    expect(saved.body.data).toMatchObject({ successRows: 1, failedRows: 2 });
+    const repeated = await confirm(data.body.data.batchId).expect(201);
+    expect(repeated.body.data).toEqual(saved.body.data);
+    const items = await http()
+      .get(
+        `/api/v1/staff/imports/history/handover?batchId=${data.body.data.batchId}`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(items.body.data).toHaveLength(1);
+    expect(items.body.data[0].lease.importHandover.leaseRef).toBe(
+      'PARTIAL-GOOD',
+    );
+    expect(
+      await db.getRepository(Bill).countBy({ historicalRef: 'PARTIAL-BILL' }),
+    ).toBe(0);
+    const detail = await http()
+      .get(`/api/v1/staff/imports/history/tasks/${data.body.data.batchId}`)
+      .set(account.headers)
+      .expect(200);
+    expect(detail.body.data.errors).toHaveLength(2);
+  });
+
+  it('模板中的完整接续规则直接就绪，批量启用保留成功并报告失败', async () => {
+    const result = await preview({
+      leases: [
+        {
+          ...leaseRow,
+          leaseRef: 'READY',
+          roomNo: 'ready',
+          tenantPhone: '13800000203',
+          rentFrom: '2026-10-01',
+          waterBillingMode: '包含在租金内',
+          powerBillingMode: '固定费用',
+          powerFixedAmount: 80,
+        },
+      ],
+    }).expect(200);
+    expect(result.body.data.errors).toEqual([]);
+    await confirm(result.body.data.batchId).expect(201);
+    const list = await http()
+      .get(
+        `/api/v1/staff/imports/history/handover?batchId=${result.body.data.batchId}`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.data[0]).toMatchObject({ canPublish: true, blockers: [] });
+    const leaseId = list.body.data[0].lease.id;
+    const missingId = randomUUID();
+    const published = await http()
+      .post('/api/v1/staff/imports/history/bulk/publish')
+      .set(account.headers)
+      .send({ leaseIds: [leaseId, missingId] })
+      .expect(201);
+    expect(published.body.data).toEqual([
+      { leaseId, success: true },
+      { leaseId: missingId, success: false, error: '导入租约不存在' },
+    ]);
+    await http()
+      .post('/api/v1/staff/imports/history/bulk/publish')
+      .set(account.headers)
+      .send({ leaseIds: [leaseId] })
+      .expect(201);
+    expect(
+      (await db.getRepository(Lease).findOneByOrFail({ id: leaseId }))
+        .importHandover?.managementStatus,
+    ).toBe('MANAGED');
+  });
+
+  it('当前租约内补录读数，合并保存收费与账单；错误金额回滚整个操作', async () => {
+    const result = await preview({
+      leases: [
+        {
+          ...leaseRow,
+          leaseRef: 'EDIT',
+          roomNo: 'edit',
+          tenantPhone: '13800000204',
+        },
+      ],
+      bills: [
+        {
+          ...billRow,
+          leaseRef: 'EDIT',
+          billRef: 'EDIT-BILL',
+          paidAmount: undefined,
+        },
+      ],
+    }).expect(200);
+    await confirm(result.body.data.batchId).expect(201);
+    const list = await http()
+      .get(
+        `/api/v1/staff/imports/history/handover?batchId=${result.body.data.batchId}`,
+      )
+      .set(account.headers)
+      .expect(200);
+    const leaseId = list.body.data[0].lease.id;
+    const endpoint = `/api/v1/staff/imports/history/handover/${leaseId}`;
+    const readings = await http()
+      .post(`${endpoint}/readings`)
+      .set(account.headers)
+      .send({ readingDate: '2026-08-31', waterValue: 150 })
+      .expect(201);
+    expect(readings.body.data).toHaveLength(1);
+    await http()
+      .post(`${endpoint}/readings`)
+      .set(account.headers)
+      .send({ readingDate: '2026-08-31', waterValue: 150 })
+      .expect(201);
+    await http()
+      .post(`${endpoint}/readings`)
+      .set(account.headers)
+      .send({ readingDate: '2026-09-07', waterValue: 160 })
+      .expect(400);
+    const bill = await db.getRepository(Bill).findOneByOrFail({ leaseId });
+    const values = {
+      confirmed: true,
+      rentFrom: '2026-10-01',
+      waterBillingMode: 'METERED',
+      waterReadingId: readings.body.data[0].id,
+      powerBillingMode: 'INCLUDED',
+    };
+    await http()
+      .post(endpoint)
+      .set(account.headers)
+      .send({
+        ...values,
+        openingBills: [{ billId: bill.id, paidAmount: 9999 }],
+      })
+      .expect(400);
+    expect(
+      (await db.getRepository(Lease).findOneByOrFail({ id: leaseId }))
+        .importHandover?.rentFrom,
+    ).toBeNull();
+    await http()
+      .post(endpoint)
+      .set(account.headers)
+      .send({
+        ...values,
+        openingBills: [{ billId: bill.id, paidAmount: 1000 }],
+      })
+      .expect(201);
+    expect(
+      (await db.getRepository(Bill).findOneByOrFail({ id: bill.id }))
+        .openingPaidAmount,
+    ).toBe(1000);
+    expect(await db.getRepository(Payment).countBy({ billId: bill.id })).toBe(
+      0,
+    );
+    const ready = await http()
+      .get(
+        `/api/v1/staff/imports/history/handover?batchId=${result.body.data.batchId}`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(ready.body.data[0]).toMatchObject({
+      canPublish: true,
+      blockers: [],
+    });
+  });
+  it('批量水电规则只补缺项，重试不重复收费也不覆盖已确认项目', async () => {
+    const target = await db.getRepository(Lease).findOneOrFail({
+      where: {
+        room: { roomNo: 'partial-good', apartment: { name: apartmentName } },
+      },
+    });
+    const body = {
+      leaseIds: [target.id],
+      values: {
+        confirmed: true,
+        waterBillingMode: 'FIXED',
+        waterFixedAmount: 25,
+        powerBillingMode: 'INCLUDED',
+      },
+    };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const result = await http()
+        .post('/api/v1/staff/imports/history/bulk/handover')
+        .set(account.headers)
+        .send(body)
+        .expect(201);
+      expect(result.body.data).toEqual([{ leaseId: target.id, success: true }]);
+    }
+    await http()
+      .post('/api/v1/staff/imports/history/bulk/handover')
+      .set(account.headers)
+      .send({
+        ...body,
+        values: { confirmed: true, waterBillingMode: 'INCLUDED' },
+      })
+      .expect(201);
+    expect(
+      (await db.getRepository(Lease).findOneByOrFail({ id: target.id }))
+        .importHandover?.waterBillingMode,
+    ).toBe('FIXED');
+    expect(
+      await db
+        .getRepository(LeaseFee)
+        .countBy({ leaseId: target.id, name: '水费（固定）' }),
+    ).toBe(1);
+  });
+
+  it('按表模板只使用明确指定的已结算基准，检查结果展示实际日期和读数', async () => {
+    const result = await preview({
+      leases: [
+        {
+          ...leaseRow,
+          roomNo: 'meter-template',
+          leaseRef: 'METER-TEMPLATE',
+          tenantPhone: '13800000205',
+          rentFrom: '2026-10-01',
+          waterBillingMode: '按表计费',
+          waterBaselineDate: '2026-08-31',
+          powerBillingMode: '包含在租金内',
+        },
+      ],
+      readings: [
+        {
+          rowNumber: 2,
+          apartmentName,
+          roomNo: 'meter-template',
+          leaseRef: 'METER-TEMPLATE',
+          readingDate: '2026-08-31',
+          waterValue: 120,
+        },
+      ],
+    }).expect(200);
+    expect(result.body.data.errors).toEqual([]);
+    await confirm(result.body.data.batchId).expect(201);
+    const list = await http()
+      .get(
+        `/api/v1/staff/imports/history/handover?batchId=${result.body.data.batchId}`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(list.body.data[0]).toMatchObject({ canPublish: true, blockers: [] });
+    expect(list.body.data[0].summary.join(' ')).toContain(
+      '2026-08-31 · 读数 120',
     );
   });
 });

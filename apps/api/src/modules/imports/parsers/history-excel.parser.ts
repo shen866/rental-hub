@@ -47,6 +47,13 @@ export const LEASE_COLUMNS: ColumnDescriptor[] = [
   { header: '钥匙押金', field: 'keyDepositAmount', numeric: true },
   { header: '水费单价', field: 'waterUnitPrice', numeric: true },
   { header: '电费单价', field: 'powerUnitPrice', numeric: true },
+  { header: '首个新租金账期', field: 'rentFrom', date: true },
+  { header: '水费计费方式', field: 'waterBillingMode' },
+  { header: '电费计费方式', field: 'powerBillingMode' },
+  { header: '每期固定水费', field: 'waterFixedAmount', numeric: true },
+  { header: '每期固定电费', field: 'powerFixedAmount', numeric: true },
+  { header: '水表已结算基准日期', field: 'waterBaselineDate', date: true },
+  { header: '电表已结算基准日期', field: 'powerBaselineDate', date: true },
   { header: '备注', field: 'note' },
 ];
 
