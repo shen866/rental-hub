@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { In, IsNull, Not, Repository } from 'typeorm';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import { Room, RoomStatus } from './entities/room.entity';
@@ -24,6 +24,7 @@ export class RoomsService {
   /** 列出房间（含所属公寓） */
   async list(): Promise<Room[]> {
     return this.roomsRepository.find({
+      where: [{ importBatchId: IsNull() }, { managedAt: Not(IsNull()) }],
       relations: { apartment: true },
       order: { createdAt: 'DESC' },
     });
@@ -32,7 +33,10 @@ export class RoomsService {
   /** 按 ID 获取房间 */
   async getById(roomId: string): Promise<Room> {
     const room = await this.roomsRepository.findOne({
-      where: { id: roomId },
+      where: [
+        { id: roomId, importBatchId: IsNull() },
+        { id: roomId, managedAt: Not(IsNull()) },
+      ],
       relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');

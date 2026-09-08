@@ -27,6 +27,13 @@ export class Tenant {
   @Column({ default: false })
   isPlaceholder: boolean;
 
+  /** 由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。 */
+  @Column({ type: 'varchar', nullable: true })
+  importBatchId?: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  managedAt?: Date | null;
+
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 

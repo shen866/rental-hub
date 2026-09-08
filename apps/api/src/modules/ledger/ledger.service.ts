@@ -25,6 +25,7 @@ import {
   Lease,
 } from '../leases/entities/lease.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
+import { isImportedLeaseManaged } from '../leases';
 import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
 
 dayjs.extend(utc);
@@ -51,10 +52,12 @@ export class LedgerService {
     if (!apartment) throw new NotFoundException('公寓不存在');
 
     const { start, end } = this.resolvePeriod(period);
-    const rooms = await this.dataSource.getRepository(Room).find({
-      where: { apartmentId },
-      withDeleted: false,
-    });
+    const rooms = (
+      await this.dataSource.getRepository(Room).find({
+        where: { apartmentId },
+        withDeleted: false,
+      })
+    ).filter((room) => !room.importBatchId || room.managedAt);
     const rentableRooms = rooms.filter(
       (room) => room.status !== RoomStatus.SELF_USE,
     ).length;
@@ -64,12 +67,14 @@ export class LedgerService {
         room.status === RoomStatus.MAINTENANCE,
     ).length;
 
-    const effectiveLeases = await this.dataSource.getRepository(Lease).find({
-      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
-        status,
-        room: { apartmentId },
-      })),
-    });
+    const effectiveLeases = (
+      await this.dataSource.getRepository(Lease).find({
+        where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+          status,
+          room: { apartmentId },
+        })),
+      })
+    ).filter((lease) => isImportedLeaseManaged(lease.importHandover));
     const masterLease = await this.dataSource
       .getRepository(MasterLease)
       .findOne({
@@ -97,7 +102,11 @@ export class LedgerService {
     });
     const receivable = addMoney(
       ...bills
-        .filter((bill) => this.inPeriod(bill.billingDate, start, end))
+        .filter(
+          (bill) =>
+            isImportedLeaseManaged(bill.lease?.importHandover) &&
+            this.inPeriod(bill.billingDate, start, end),
+        )
         .map((bill) => bill.totalAmount),
     );
 

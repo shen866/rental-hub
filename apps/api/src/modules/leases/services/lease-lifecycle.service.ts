@@ -71,7 +71,10 @@ export class LeaseLifecycleService {
     const renewedAt = new Date();
     await this.dataSource.transaction(async (manager) => {
       for (const candidate of candidates) {
-        if (candidate.importHandover && !candidate.importHandover.rentFrom)
+        if (
+          candidate.importHandover &&
+          candidate.importHandover.managementStatus !== 'MANAGED'
+        )
           continue;
         await manager.getRepository(Lease).update(candidate.id, {
           endDate: null,
@@ -109,7 +112,8 @@ export class LeaseLifecycleService {
         autoRenew: false,
         endDate: LessThan(startOfLeaseDay(today).toDate()),
         importHandover: Raw(
-          (alias) => `(${alias} IS NULL OR ${alias}->>'rentFrom' IS NOT NULL)`,
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
         ),
       },
       { status: LeaseStatus.EXPIRED },

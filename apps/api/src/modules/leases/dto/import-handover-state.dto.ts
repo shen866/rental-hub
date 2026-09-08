@@ -59,4 +59,28 @@ export class ImportHandoverStateDto implements ImportHandover {
     description: '最后已结算电表读数 ID；null 待接管',
   })
   powerReadingId: string | null;
+
+  @ApiProperty({
+    enum: ['METERED', 'FIXED', 'INCLUDED'],
+    nullable: true,
+    description: '水费计费方式；null 待接管',
+  })
+  waterBillingMode: ImportHandover['waterBillingMode'];
+
+  @ApiProperty({
+    enum: ['METERED', 'FIXED', 'INCLUDED'],
+    nullable: true,
+    description: '电费计费方式；null 待接管',
+  })
+  powerBillingMode: ImportHandover['powerBillingMode'];
+
+  @ApiProperty({ enum: ['STAGED', 'MANAGED'], description: '经营域发布状态' })
+  managementStatus: 'STAGED' | 'MANAGED';
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: '完成接管并发布到经营域的时间',
+  })
+  managedAt: string | null;
 }

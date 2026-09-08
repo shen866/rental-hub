@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, Raw, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
@@ -16,6 +16,7 @@ import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { isImportedLeaseManaged } from '../entities/import-handover';
 import {
   LeaseLifecycleService,
   LeaseWithExpiredFlag,
@@ -45,6 +46,10 @@ export class LeasesService {
         where: {
           ...(filters?.status ? { status: filters.status } : {}),
           ...(filters?.roomId ? { roomId: filters.roomId } : {}),
+          importHandover: Raw(
+            (alias) =>
+              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+          ),
         },
         relations: { room: { apartment: true }, tenant: true, fees: true },
         order: { createdAt: 'DESC' },
@@ -60,7 +65,13 @@ export class LeasesService {
 
   async getById(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
-      where: { id },
+      where: {
+        id,
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      },
       relations: {
         room: { apartment: true },
         tenant: true,
@@ -81,6 +92,16 @@ export class LeasesService {
     if (room.status !== RoomStatus.VACANT) {
       throw new BadRequestException('仅空置房间可以签约');
     }
+    const stagedOccupancy = await this.leasesRepository
+      .createQueryBuilder('lease')
+      .where('lease.roomId = :roomId', { roomId: room.id })
+      .andWhere(`lease."importHandover"->>'managementStatus' = 'STAGED'`)
+      .andWhere(`lease."importHandover"->>'occupancy' = '在住'`)
+      .getExists();
+    if (stagedOccupancy)
+      throw new BadRequestException(
+        '该房间存在待接管的导入租约，请先在导入模块处理',
+      );
     await this.apartmentsService.assertApartmentRentable(room.apartmentId);
     const tenant = await this.tenantsRepository.findOne({
       where: { id: dto.tenantId },
@@ -180,6 +201,8 @@ export class LeasesService {
       relations: { fees: true },
     });
     if (!lease) throw new NotFoundException('租约不存在');
+    if (!isImportedLeaseManaged(lease.importHandover))
+      throw new BadRequestException('该租约仍在导入模块中，请先完成接管检查');
     if (lease.status !== LeaseStatus.DRAFT) {
       throw new BadRequestException('仅草稿状态的租约可以激活');
     }

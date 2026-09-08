@@ -6,6 +6,7 @@ import {
   IsNull,
   LessThanOrEqual,
   MoreThanOrEqual,
+  Raw,
   Repository,
 } from 'typeorm';
 import { EFFECTIVE_LEASE_STATUSES, Lease } from '../entities/lease.entity';
@@ -22,7 +23,13 @@ export class LeaseQueryService {
     relations?: FindOptionsRelations<Lease>,
   ): Promise<Lease | null> {
     return this.leasesRepository.findOne({
-      where: { id },
+      where: {
+        id,
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      },
       relations,
     });
   }
@@ -31,7 +38,14 @@ export class LeaseQueryService {
   findEffectiveByTenantIds(tenantIds: string[]): Promise<Lease[]> {
     if (tenantIds.length === 0) return Promise.resolve([]);
     return this.leasesRepository.find({
-      where: { tenantId: In(tenantIds), status: In(EFFECTIVE_LEASE_STATUSES) },
+      where: {
+        tenantId: In(tenantIds),
+        status: In(EFFECTIVE_LEASE_STATUSES),
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
+      },
       relations: { room: { apartment: true } },
       order: { startDate: 'DESC', id: 'ASC' },
     });
@@ -41,6 +55,10 @@ export class LeaseQueryService {
     return this.leasesRepository.find({
       where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
         status,
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
       })),
       relations,
       order: { startDate: 'DESC' },
@@ -52,6 +70,10 @@ export class LeaseQueryService {
       where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
         status,
         room: { apartmentId },
+        importHandover: Raw(
+          (alias) =>
+            `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+        ),
       })),
       relations: { room: true },
       order: { startDate: 'DESC' },
@@ -69,11 +91,19 @@ export class LeaseQueryService {
           roomId,
           startDate: LessThanOrEqual(date),
           endDate: MoreThanOrEqual(date),
+          importHandover: Raw(
+            (alias) =>
+              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+          ),
         },
         {
           roomId,
           startDate: LessThanOrEqual(date),
           endDate: IsNull(),
+          importHandover: Raw(
+            (alias) =>
+              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+          ),
         },
       ],
       order: { startDate: 'DESC' },

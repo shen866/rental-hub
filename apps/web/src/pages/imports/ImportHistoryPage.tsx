@@ -157,7 +157,7 @@ export default function ImportHistoryPage() {
     <div>
       <PageHeader
         title="历史数据导入"
-        sub="按来源台账分批次导入租约、历史账单与抄表记录；导入的租约默认待接管，完成接管检查后系统才从接管日起自动出账。"
+        sub="导入数据先进入隔离暂存区；完成全部接管检查并发布后，才会进入租约、账单及日常经营管理。"
       />
 
       <PageCard>
@@ -292,14 +292,6 @@ export default function ImportHistoryPage() {
                     前往接管检查
                   </Button>
                 )}
-                <Button
-                  onClick={() => void navigate('/tenants?isPlaceholder=true')}
-                >
-                  补录租客信息
-                </Button>
-                <Button onClick={() => void navigate('/bills?unverified=1')}>
-                  核实待收金额
-                </Button>
                 <Button onClick={resetWizard}>继续导入</Button>
               </Space>
             }
@@ -309,8 +301,8 @@ export default function ImportHistoryPage() {
               showIcon
               message={
                 resultNeedsFollowUp
-                  ? `存在 ${confirmStats['awaitingHandover'] ?? 0} 份在住租约待接管、¥${(confirmStats['unverified'] ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })} 期初已收待核实，请继续办理接管检查。`
-                  : '本批次数据已归档，可直接进入日常经营。'
+                  ? `数据已安全写入导入暂存区。存在 ${confirmStats['awaitingHandover'] ?? 0} 份在住租约待接管、¥${(confirmStats['unverified'] ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2 })} 期初已收待核实；完成检查并发布前不会进入正常经营。`
+                  : '数据已写入导入暂存区，请完成接管检查并发布。'
               }
             />
           </Result>

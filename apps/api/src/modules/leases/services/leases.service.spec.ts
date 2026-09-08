@@ -92,7 +92,9 @@ describe('LeasesService', () => {
       const result = await service.list();
       expect(leasesRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {},
+          where: expect.objectContaining({
+            importHandover: expect.anything(),
+          }),
           relations: { room: { apartment: true }, tenant: true, fees: true },
         }),
       );
@@ -105,10 +107,10 @@ describe('LeasesService', () => {
       await service.list({ status: LeaseStatus.ACTIVE, roomId: 'r1' });
       expect(leasesRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
+          where: expect.objectContaining({
             status: LeaseStatus.ACTIVE,
             roomId: 'r1',
-          },
+          }),
         }),
       );
     });
@@ -132,7 +134,10 @@ describe('LeasesService', () => {
       const result = await service.getById('l1');
       expect(leasesRepo.findOne).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: 'l1' },
+          where: expect.objectContaining({
+            id: 'l1',
+            importHandover: expect.anything(),
+          }),
           relations: {
             room: { apartment: true },
             tenant: true,

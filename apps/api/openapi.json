@@ -3431,6 +3431,67 @@
         "tags": ["history-imports"]
       }
     },
+    "/api/v1/staff/imports/history/handover/{leaseId}/publish": {
+      "post": {
+        "operationId": "ImportsController_publish",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lease"
+                }
+              }
+            }
+          }
+        },
+        "summary": "完成接管并将历史租约发布到正常经营域",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/handover/{leaseId}/bills": {
+      "get": {
+        "operationId": "ImportsController_handoverBills",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bill"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "导入模块内查看租约的历史账单",
+        "tags": ["history-imports"]
+      }
+    },
     "/api/v1/staff/imports/history/bills/{billId}/verify": {
       "post": {
         "operationId": "ImportsController_verifyBill",
@@ -4154,6 +4215,16 @@
             "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"],
             "type": "string"
           },
+          "importBatchId": {
+            "type": "string",
+            "nullable": true,
+            "description": "由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。"
+          },
+          "managedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "targetRent": {
             "type": "number",
             "nullable": true,
@@ -4443,6 +4514,16 @@
             "type": "boolean",
             "description": "是否为导入占位租客（待补录真实信息）"
           },
+          "importBatchId": {
+            "type": "string",
+            "nullable": true,
+            "description": "由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。"
+          },
+          "managedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -4525,6 +4606,16 @@
           "isPlaceholder": {
             "type": "boolean",
             "description": "是否为导入占位租客（待补录真实信息）"
+          },
+          "importBatchId": {
+            "type": "string",
+            "nullable": true,
+            "description": "由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。"
+          },
+          "managedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "note": {
             "type": "string",
@@ -4636,6 +4727,28 @@
             "type": "string",
             "nullable": true,
             "description": "最后已结算电表读数 ID；null 待接管"
+          },
+          "waterBillingMode": {
+            "nullable": true,
+            "enum": ["METERED", "FIXED", "INCLUDED"],
+            "type": "string",
+            "description": "水费计费方式；null 待接管"
+          },
+          "powerBillingMode": {
+            "nullable": true,
+            "enum": ["METERED", "FIXED", "INCLUDED"],
+            "type": "string",
+            "description": "电费计费方式；null 待接管"
+          },
+          "managementStatus": {
+            "enum": ["STAGED", "MANAGED"],
+            "type": "string",
+            "description": "经营域发布状态"
+          },
+          "managedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "完成接管并发布到经营域的时间"
           }
         },
         "required": [
@@ -4653,7 +4766,11 @@
           "keyDepositKnown",
           "rentFrom",
           "waterReadingId",
-          "powerReadingId"
+          "powerReadingId",
+          "waterBillingMode",
+          "powerBillingMode",
+          "managementStatus",
+          "managedAt"
         ]
       },
       "LeaseFee": {
@@ -8357,6 +8474,37 @@
       "ImportHandoverDto": {
         "type": "object",
         "properties": {
+          "waterBillingMode": {
+            "enum": ["METERED", "FIXED", "INCLUDED"],
+            "type": "string",
+            "description": "水费计费方式：按表、固定费或包含在租金内"
+          },
+          "powerBillingMode": {
+            "enum": ["METERED", "FIXED", "INCLUDED"],
+            "type": "string",
+            "description": "电费计费方式：按表、固定费或包含在租金内"
+          },
+          "waterFixedAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999,
+            "description": "每租金账期固定水费"
+          },
+          "powerFixedAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 99999999,
+            "description": "每租金账期固定电费"
+          },
+          "occupancy": {
+            "enum": ["在住", "已退租"],
+            "type": "string",
+            "description": "核实后的居住情况"
+          },
+          "terminatedDate": {
+            "type": "string",
+            "description": "已退租时的实际退租日期"
+          },
           "termType": {
             "enum": ["固定期限", "不定期"],
             "type": "string",

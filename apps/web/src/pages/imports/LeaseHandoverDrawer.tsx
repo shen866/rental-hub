@@ -14,14 +14,16 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import type { FormInstance } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import {
   BillStatus,
-  LeaseStatus,
+  getImportsControllerHandoverBillsQueryKey,
   getImportsControllerHandoversQueryKey,
-  useBillsControllerList,
   useImportsControllerHandover,
+  useImportsControllerHandoverBills,
+  useImportsControllerPublish,
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
 import type {
@@ -36,10 +38,16 @@ import { enumOptions, RENT_CYCLE } from '../../constants/enums';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { VerifyOpeningBillModal } from '../../components';
+import { TenantFormModal } from '../../components/TenantFormModal';
 
 interface TermFormValues {
   termType: '固定期限' | '不定期';
   endDate?: dayjs.Dayjs;
+}
+
+interface OccupancyFormValues {
+  occupancy: '在住' | '已退租';
+  terminatedDate?: dayjs.Dayjs;
 }
 
 interface RentFormValues {
@@ -49,8 +57,10 @@ interface RentFormValues {
 }
 
 interface MeterFormValues {
+  billingMode: 'METERED' | 'FIXED' | 'INCLUDED';
   readingId?: string;
   unitPrice?: number;
+  fixedAmount?: number;
 }
 
 interface DepositFormValues {
@@ -63,6 +73,90 @@ interface DepositFormValues {
 }
 
 const DATE_FORMAT = 'YYYY-MM-DD';
+
+/** 根据接管计费方式展示必要字段，避免用虚构的表计读数代表固定费或含租。 */
+function MeterBillingFields({
+  form,
+  meterLabel,
+  priceKnown,
+  options,
+}: {
+  form: FormInstance<MeterFormValues>;
+  meterLabel: '水' | '电';
+  priceKnown: boolean;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <>
+      <Form.Item
+        name="billingMode"
+        label={`${meterLabel}费计费方式`}
+        rules={[{ required: true, message: '请选择计费方式' }]}
+      >
+        <Radio.Group>
+          <Radio.Button value="METERED">按表计费</Radio.Button>
+          <Radio.Button value="FIXED">固定费用</Radio.Button>
+          <Radio.Button value="INCLUDED">包含在租金内</Radio.Button>
+        </Radio.Group>
+      </Form.Item>
+      <Form.Item noStyle shouldUpdate>
+        {() => {
+          const mode = form.getFieldValue(
+            'billingMode',
+          ) as MeterFormValues['billingMode'];
+          if (mode === 'FIXED')
+            return (
+              <Form.Item
+                name="fixedAmount"
+                label={`每租金账期固定${meterLabel}费`}
+                rules={[{ required: true, message: '请输入固定费用' }]}
+              >
+                <InputNumber
+                  min={0}
+                  precision={2}
+                  prefix="￥"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            );
+          if (mode !== 'METERED') return null;
+          return (
+            <>
+              <Form.Item
+                name="readingId"
+                label="起算读数（最后已结算终值）"
+                tooltip={`从该读数起算后续用量；须与最后一笔历史${meterLabel}费结束日一致`}
+                rules={[{ required: true, message: '请选择起算读数' }]}
+              >
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  options={options}
+                  placeholder="选择本租约起租后、接管日前的读数"
+                  notFoundContent="无可用读数，请在历史数据导入中补传抄表记录"
+                />
+              </Form.Item>
+              {!priceKnown && (
+                <Form.Item
+                  name="unitPrice"
+                  label={`${meterLabel}费单价（元/${meterLabel === '水' ? '吨' : '度'}）`}
+                  rules={[{ required: true, message: '请输入计费单价' }]}
+                >
+                  <InputNumber
+                    min={0}
+                    precision={2}
+                    prefix="￥"
+                    style={{ width: '100%' }}
+                  />
+                </Form.Item>
+              )}
+            </>
+          );
+        }}
+      </Form.Item>
+    </>
+  );
+}
 
 /** 抽屉可接收的租约形态：列表项 / 实体 / 详情 */
 export type HandoverLease =
@@ -106,11 +200,13 @@ export function LeaseHandoverDrawer({
   const queryClient = useQueryClient();
 
   const [termForm] = Form.useForm<TermFormValues>();
+  const [occupancyForm] = Form.useForm<OccupancyFormValues>();
   const [rentForm] = Form.useForm<RentFormValues>();
   const [waterForm] = Form.useForm<MeterFormValues>();
   const [powerForm] = Form.useForm<MeterFormValues>();
   const [depositForm] = Form.useForm<DepositFormValues>();
   const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
+  const [tenantModalOpen, setTenantModalOpen] = useState(false);
 
   const handover = lease?.importHandover;
   const leaseId = lease?.id;
@@ -130,6 +226,25 @@ export function LeaseHandoverDrawer({
     },
   });
 
+  const publishMutation = useImportsControllerPublish({
+    mutation: {
+      onSuccess: () => {
+        message.success('接管完成，租约和账单已进入正常经营管理');
+        void queryClient.invalidateQueries({
+          queryKey: getImportsControllerHandoversQueryKey(),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['/api/v1/staff/leases'],
+        });
+        void queryClient.invalidateQueries({
+          queryKey: ['/api/v1/staff/bills'],
+        });
+        onClose();
+      },
+      onError: showError,
+    },
+  });
+
   const submitTerm = async () => {
     if (!leaseId) return;
     const values = await termForm.validateFields();
@@ -138,6 +253,19 @@ export function LeaseHandoverDrawer({
       data: {
         termType: values.termType,
         endDate: values.endDate?.format(DATE_FORMAT),
+        confirmed: true,
+      },
+    });
+  };
+
+  const submitOccupancy = async () => {
+    if (!leaseId) return;
+    const values = await occupancyForm.validateFields();
+    confirmMutation.mutate({
+      leaseId,
+      data: {
+        occupancy: values.occupancy,
+        terminatedDate: values.terminatedDate?.format(DATE_FORMAT),
         confirmed: true,
       },
     });
@@ -163,8 +291,10 @@ export function LeaseHandoverDrawer({
     confirmMutation.mutate({
       leaseId,
       data: {
+        waterBillingMode: values.billingMode,
         waterReadingId: values.readingId,
         waterUnitPrice: values.unitPrice,
+        waterFixedAmount: values.fixedAmount,
         confirmed: true,
       },
     });
@@ -176,8 +306,10 @@ export function LeaseHandoverDrawer({
     confirmMutation.mutate({
       leaseId,
       data: {
+        powerBillingMode: values.billingMode,
         powerReadingId: values.readingId,
         powerUnitPrice: values.unitPrice,
+        powerFixedAmount: values.fixedAmount,
         confirmed: true,
       },
     });
@@ -223,13 +355,15 @@ export function LeaseHandoverDrawer({
     powerReadingsData?.data?.items,
   );
 
-  const { data: billsData } = useBillsControllerList(
-    { status: BillStatus.UNVERIFIED, pageSize: 1000 },
-    { query: { enabled: lease !== null } },
-  );
+  const { data: billsData } = useImportsControllerHandoverBills(leaseId ?? '', {
+    query: { enabled: lease !== null && !!leaseId },
+  });
   const unverifiedBills = useMemo(
-    () => (billsData?.data?.items ?? []).filter((b) => b.leaseId === leaseId),
-    [billsData, leaseId],
+    () =>
+      (billsData?.data ?? []).filter(
+        (bill) => bill.status === BillStatus.UNVERIFIED,
+      ),
+    [billsData],
   );
 
   const billColumns: ColumnsType<Bill> = [
@@ -282,9 +416,24 @@ export function LeaseHandoverDrawer({
   };
 
   // 已退租归档的租约仅核实账单；收费接管只适用于在住租约（后端校验一致）
-  const isActiveLease =
-    lease?.status === LeaseStatus.ACTIVE ||
-    lease?.status === LeaseStatus.EXPIRED;
+  const isActiveLease = handover?.occupancy === '在住';
+  const isPublished = handover?.managementStatus === 'MANAGED';
+  const canPublish = lease?.tenant?.isPlaceholder
+    ? false
+    : handover?.occupancy === '已退租'
+      ? unverifiedBills.length === 0
+      : handover?.occupancy === '在住' &&
+        handover.termType !== '待核实' &&
+        !!handover.rentFrom &&
+        !!handover.waterBillingMode &&
+        (handover.waterBillingMode !== 'METERED' ||
+          !!handover.waterReadingId) &&
+        !!handover.powerBillingMode &&
+        (handover.powerBillingMode !== 'METERED' ||
+          !!handover.powerReadingId) &&
+        handover.depositKnown &&
+        handover.keyDepositKnown &&
+        unverifiedBills.length === 0;
 
   return (
     <Drawer
@@ -301,10 +450,94 @@ export function LeaseHandoverDrawer({
         <Typography.Paragraph type="secondary">
           来源台账 {handover.sourceName}（编号 {handover.leaseRef}）· 接管日{' '}
           {formatDate(handover.takeoverDate)}
-          {isActiveLease
+          {handover.occupancy === '在住'
             ? '。每项只可确认一次，请核对旧账覆盖范围后再提交。'
-            : '。该租约已退租归档，仅需核实期初已收金额。'}
+            : handover.occupancy === '已退租'
+              ? '。该租约已退租归档，仅需核实期初已收金额。'
+              : '。居住情况尚未确认，数据继续隔离在导入模块。'}
         </Typography.Paragraph>
+      )}
+
+      {lease?.tenant?.isPlaceholder && (
+        <Alert
+          type="warning"
+          showIcon
+          message="租客姓名或手机号仍是导入占位值"
+          description="请在发布前补齐真实租客信息，避免占位档案进入正常租客管理。"
+          action={
+            <Button size="small" onClick={() => setTenantModalOpen(true)}>
+              补录租客信息
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {lease && handover && !isPublished && (
+        <Alert
+          type={canPublish ? 'success' : 'warning'}
+          showIcon
+          message={
+            canPublish
+              ? '全部接管检查已完成，可以发布到正常经营管理'
+              : '当前数据仍隔离在导入模块，不会出现在租约和账单管理中'
+          }
+          action={
+            <Button
+              type="primary"
+              disabled={!canPublish}
+              loading={publishMutation.isPending}
+              onClick={() => leaseId && publishMutation.mutate({ leaseId })}
+            >
+              完成接管并发布
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
+      {lease && handover?.occupancy === '待核实' && (
+        <Card size="small" title="居住情况核实" style={{ marginBottom: 16 }}>
+          <Form
+            form={occupancyForm}
+            layout="vertical"
+            preserve={false}
+            initialValues={{ occupancy: '在住' }}
+          >
+            <Form.Item name="occupancy" label="截至接管日的居住情况">
+              <Radio.Group>
+                <Radio.Button value="在住">仍在住</Radio.Button>
+                <Radio.Button value="已退租">已退租</Radio.Button>
+              </Radio.Group>
+            </Form.Item>
+            <Form.Item noStyle shouldUpdate>
+              {() =>
+                occupancyForm.getFieldValue('occupancy') === '已退租' && (
+                  <Form.Item
+                    name="terminatedDate"
+                    label="实际退租日期"
+                    rules={[{ required: true, message: '请选择实际退租日期' }]}
+                  >
+                    <DatePicker
+                      style={{ width: '100%' }}
+                      disabledDate={(day) =>
+                        day.isBefore(dayjs(lease.startDate), 'day') ||
+                        !day.isBefore(dayjs(handover.takeoverDate), 'day')
+                      }
+                    />
+                  </Form.Item>
+                )
+              }
+            </Form.Item>
+            <Button
+              type="primary"
+              loading={confirmMutation.isPending}
+              onClick={() => void submitOccupancy()}
+            >
+              确认居住情况
+            </Button>
+          </Form>
+        </Card>
       )}
 
       {lease && handover && isActiveLease && (
@@ -433,37 +666,20 @@ export function LeaseHandoverDrawer({
             </Card>
           )}
 
-          {!handover.waterReadingId && (
+          {!handover.waterBillingMode && (
             <Card size="small" title="水费接管" style={{ marginBottom: 16 }}>
-              <Form form={waterForm} layout="vertical" preserve={false}>
-                <Form.Item
-                  name="readingId"
-                  label="起算读数（最后已结算终值）"
-                  tooltip="从该读数起算后续用量；须与最后一笔历史水费结束日一致"
-                  rules={[{ required: true, message: '请选择起算读数' }]}
-                >
-                  <Select
-                    showSearch
-                    optionFilterProp="label"
-                    options={waterOptions}
-                    placeholder="选择本租约起租后、接管日前的读数"
-                    notFoundContent="无可用读数，请先在抄表管理补录历史读数"
-                  />
-                </Form.Item>
-                {!handover.waterPriceKnown && (
-                  <Form.Item
-                    name="unitPrice"
-                    label="水费单价（元/吨）"
-                    rules={[{ required: true, message: '请输入水费单价' }]}
-                  >
-                    <InputNumber
-                      min={0}
-                      precision={2}
-                      prefix="￥"
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                )}
+              <Form
+                form={waterForm}
+                layout="vertical"
+                preserve={false}
+                initialValues={{ billingMode: 'METERED' }}
+              >
+                <MeterBillingFields
+                  form={waterForm}
+                  meterLabel="水"
+                  priceKnown={handover.waterPriceKnown}
+                  options={waterOptions}
+                />
                 <Button
                   type="primary"
                   loading={confirmMutation.isPending}
@@ -477,37 +693,20 @@ export function LeaseHandoverDrawer({
             </Card>
           )}
 
-          {!handover.powerReadingId && (
+          {!handover.powerBillingMode && (
             <Card size="small" title="电费接管" style={{ marginBottom: 16 }}>
-              <Form form={powerForm} layout="vertical" preserve={false}>
-                <Form.Item
-                  name="readingId"
-                  label="起算读数（最后已结算终值）"
-                  tooltip="从该读数起算后续用量；须与最后一笔历史电费结束日一致"
-                  rules={[{ required: true, message: '请选择起算读数' }]}
-                >
-                  <Select
-                    showSearch
-                    optionFilterProp="label"
-                    options={powerOptions}
-                    placeholder="选择本租约起租后、接管日前的读数"
-                    notFoundContent="无可用读数，请先在抄表管理补录历史读数"
-                  />
-                </Form.Item>
-                {!handover.powerPriceKnown && (
-                  <Form.Item
-                    name="unitPrice"
-                    label="电费单价（元/度）"
-                    rules={[{ required: true, message: '请输入电费单价' }]}
-                  >
-                    <InputNumber
-                      min={0}
-                      precision={2}
-                      prefix="￥"
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                )}
+              <Form
+                form={powerForm}
+                layout="vertical"
+                preserve={false}
+                initialValues={{ billingMode: 'METERED' }}
+              >
+                <MeterBillingFields
+                  form={powerForm}
+                  meterLabel="电"
+                  priceKnown={handover.powerPriceKnown}
+                  options={powerOptions}
+                />
                 <Button
                   type="primary"
                   loading={confirmMutation.isPending}
@@ -666,8 +865,23 @@ export function LeaseHandoverDrawer({
           void queryClient.invalidateQueries({
             queryKey: getImportsControllerHandoversQueryKey(),
           });
+          if (leaseId)
+            void queryClient.invalidateQueries({
+              queryKey: getImportsControllerHandoverBillsQueryKey(leaseId),
+            });
         }}
       />
+      {tenantModalOpen && lease?.tenant && (
+        <TenantFormModal
+          tenant={lease.tenant}
+          onClose={() => setTenantModalOpen(false)}
+          onSaved={() => {
+            void queryClient.invalidateQueries({
+              queryKey: getImportsControllerHandoversQueryKey(),
+            });
+          }}
+        />
+      )}
     </Drawer>
   );
 }

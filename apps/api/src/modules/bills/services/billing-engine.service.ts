@@ -169,7 +169,11 @@ export class BillingEngineService {
    * 无结束日可钳，一律出账到今天为止（持续占用则持续出账）。
    */
   getBillingDatesThrough(lease: Lease, today: Date = new Date()): Date[] {
-    if (lease.importHandover && !lease.importHandover.rentFrom) return [];
+    if (
+      lease.importHandover &&
+      lease.importHandover.managementStatus !== 'MANAGED'
+    )
+      return [];
     const months = CYCLE_MONTHS[lease.rentCycle];
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     const end =
@@ -332,7 +336,8 @@ export class BillingEngineService {
     }
     if (
       currentLease.importHandover &&
-      (!currentLease.importHandover.rentFrom ||
+      (currentLease.importHandover.managementStatus !== 'MANAGED' ||
+        !currentLease.importHandover.rentFrom ||
         startOfDay(billingDate).isBefore(
           startOfDay(currentLease.importHandover.rentFrom),
           'day',
@@ -559,6 +564,7 @@ export class BillingEngineService {
       .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
     if (
       !lease?.importHandover ||
+      lease.importHandover.managementStatus !== 'MANAGED' ||
       ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status) ||
       startOfDay(today).isBefore(
         startOfDay(lease.importHandover.takeoverDate),
@@ -568,8 +574,20 @@ export class BillingEngineService {
       return [];
     const result: Bill[] = [];
     for (const [name, baselineId, price] of [
-      ['水费', lease.importHandover.waterReadingId, lease.waterUnitPrice],
-      ['电费', lease.importHandover.powerReadingId, lease.powerUnitPrice],
+      [
+        '水费',
+        lease.importHandover.waterBillingMode === 'METERED'
+          ? lease.importHandover.waterReadingId
+          : null,
+        lease.waterUnitPrice,
+      ],
+      [
+        '电费',
+        lease.importHandover.powerBillingMode === 'METERED'
+          ? lease.importHandover.powerReadingId
+          : null,
+        lease.powerUnitPrice,
+      ],
     ] as const) {
       if (!baselineId) continue;
       const baseline = await this.meterReadings(manager).findOneByOrFail({
