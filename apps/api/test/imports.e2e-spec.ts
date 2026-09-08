@@ -165,7 +165,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .findOneByOrFail({ leaseId: lease.id });
     expect(lease.status).toBe(LeaseStatus.DRAFT);
     expect(lease.importHandover).toMatchObject({ managementStatus: 'STAGED' });
-    expect(lease.autoRenew).toBe(false);
+    expect(lease.autoRenew).toBe(true);
     expect(historical.paidAmount).toBe(1500);
     expect(
       await db.getRepository(Payment).countBy({ billId: historical.id }),

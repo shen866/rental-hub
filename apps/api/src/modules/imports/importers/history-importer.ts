@@ -376,7 +376,8 @@ export class HistoryImporter {
       keyDepositAmount: row.keyDepositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
-      autoRenew: false,
+      // 与日常签约一致：到期自动续租默认开启（F-21），接管方可逐份关闭
+      autoRenew: true,
       status:
         row.occupancy === '已退租' ? LeaseStatus.TERMINATED : LeaseStatus.DRAFT,
       note: row.note ?? null,
