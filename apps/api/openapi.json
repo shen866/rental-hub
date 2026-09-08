@@ -3369,10 +3369,63 @@
         "tags": ["Ledger"]
       }
     },
+    "/api/v1/staff/imports/history/handover/{leaseId}/readings": {
+      "post": {
+        "operationId": "ImportsController_addReading",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeterReading"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "在当前导入租约中补充历史读数",
+        "tags": ["history-imports"]
+      }
+    },
     "/api/v1/staff/imports/history/handover": {
       "get": {
         "operationId": "ImportsController_handovers",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": false,
+            "in": "query",
+            "description": "只查看此任务涉及的租约",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -3389,6 +3442,72 @@
           }
         },
         "summary": "历史租约接管检查列表",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/bulk/publish": {
+      "post": {
+        "operationId": "ImportsController_bulkPublish",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBulkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportBulkItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "批量启用已检查的租约，逐份返回结果",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/bulk/handover": {
+      "post": {
+        "operationId": "ImportsController_bulkHandover",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportBulkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportBulkItemDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "为所选租约批量补充固定或含租水电规则",
         "tags": ["history-imports"]
       }
     },
@@ -3695,6 +3814,35 @@
           }
         },
         "summary": "下载导入失败明细",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/tasks/{batchId}": {
+      "get": {
+        "operationId": "ImportsController_detail",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportHistoryPreviewResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "恢复导入任务原始校验明细",
         "tags": ["history-imports"]
       }
     }
@@ -8311,6 +8459,33 @@
           "rows"
         ]
       },
+      "ImportReadingDto": {
+        "type": "object",
+        "properties": {
+          "readingDate": {
+            "type": "string"
+          },
+          "waterValue": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "powerValue": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          },
+          "waterMeterCode": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "powerMeterCode": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": ["readingDate"]
+      },
       "LeaseListItemResponseDto": {
         "type": "object",
         "properties": {
@@ -8457,6 +8632,24 @@
       "ImportHandoverItemDto": {
         "type": "object",
         "properties": {
+          "summary": {
+            "description": "确认启用时展示的收费起点与水电规则摘要",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockers": {
+            "description": "启用前仍需处理的问题，服务端与发布共用校验规则",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "canPublish": {
+            "type": "boolean",
+            "description": "资料完整且尚未启用"
+          },
           "lease": {
             "$ref": "#/components/schemas/LeaseListItemResponseDto"
           },
@@ -8469,11 +8662,41 @@
             "description": "待核实账单的剩余应收合计（应收 − 已收）"
           }
         },
-        "required": ["lease", "unverifiedBillCount", "unverifiedAmount"]
+        "required": [
+          "summary",
+          "blockers",
+          "canPublish",
+          "lease",
+          "unverifiedBillCount",
+          "unverifiedAmount"
+        ]
+      },
+      "OpeningBillValueDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paidAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999
+          }
+        },
+        "required": ["billId", "paidAmount"]
       },
       "ImportHandoverDto": {
         "type": "object",
         "properties": {
+          "openingBills": {
+            "maxItems": 1000,
+            "description": "同时核实本租约的期初已收，不生成现金流水",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningBillValueDto"
+            }
+          },
           "waterBillingMode": {
             "enum": ["METERED", "FIXED", "INCLUDED"],
             "type": "string",
@@ -8589,6 +8812,46 @@
           }
         },
         "required": ["confirmed"]
+      },
+      "ImportBulkDto": {
+        "type": "object",
+        "properties": {
+          "leaseIds": {
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "明确选择的租约，最多 100 份",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "values": {
+            "description": "批量补充的信息；只填尚未确认的项目",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportHandoverDto"
+              }
+            ]
+          }
+        },
+        "required": ["leaseIds"]
+      },
+      "ImportBulkItemDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": ["leaseId", "success"]
       },
       "VerifyOpeningBillDto": {
         "type": "object",

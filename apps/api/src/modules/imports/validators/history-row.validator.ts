@@ -125,6 +125,21 @@ export class HistoryRowValidator {
       (row.occupancy !== '已退租' || row.terminatedDate < (row.startDate ?? ''))
     )
       add('实际退租日期', '退租日期与居住情况或起租日期不一致');
+    for (const [prefix, label] of [
+      ['water', '水'],
+      ['power', '电'],
+    ] as const) {
+      const mode = row[`${prefix}BillingMode`];
+      if (mode && !['按表计费', '固定费用', '包含在租金内'].includes(mode))
+        add(`${label}费计费方式`, '请选择按表计费、固定费用或包含在租金内');
+      if (mode === '固定费用' && row[`${prefix}FixedAmount`] === undefined)
+        add(`每期固定${label}费`, '请填写每租金账期固定金额');
+      if (mode === '按表计费' && !row[`${prefix}BaselineDate`])
+        add(
+          `${label}表已结算基准日期`,
+          '请明确最后已结算读数日期，并在抄表记录中填写对应读数',
+        );
+    }
     if (row.rentCycle && !['月付', '季付', '年付'].includes(row.rentCycle))
       add('付款周期', '请选择月付、季付或年付；租金按每期填写');
     for (const prefix of ['deposit', 'keyDeposit'] as const) {

@@ -1,3 +1,5 @@
+import { ImportHandoverService } from '../import-handover.service';
+import type { ImportHandoverDto } from '../dto/import-handover.dto';
 import { isUUID } from 'class-validator';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, Not } from 'typeorm';
@@ -72,6 +74,7 @@ type Context = {
 
 @Injectable()
 export class HistoryImporter {
+  constructor(private readonly handoverService: ImportHandoverService) {}
   /** 同一事务内按依赖导入；不发布签约、出账、收款或续租事件。 */
   async execute(
     manager: EntityManager,
@@ -102,7 +105,68 @@ export class HistoryImporter {
       await this.withRow('抄表记录', row.rowNumber, () =>
         this.importReading(context, row),
       );
+    for (const row of data.leases) {
+      if (
+        row.occupancy === '在住' &&
+        (row.rentFrom || row.waterBillingMode || row.powerBillingMode)
+      ) {
+        await this.withRow('租约台账', row.rowNumber, () =>
+          this.applyHandover(context, row),
+        );
+      }
+    }
     return { stats: context.stats, warnings: context.warnings };
+  }
+
+  /** 完整模板直接携带接续信息，仍经过与页面相同的校验，且不会自动发布。 */
+  private async applyHandover(context: Context, row: HistoryLeaseRow) {
+    const apartment = await this.apartment(context, row.apartmentName!);
+    const lease = await this.lease(context, apartment.id, row.leaseRef!);
+    const state = lease.importHandover!;
+    if (state.managementStatus === 'MANAGED') return;
+    const values: ImportHandoverDto = {
+      confirmed: true,
+      rentFrom: state.rentFrom ? undefined : row.rentFrom,
+    };
+    const modes = {
+      按表计费: 'METERED',
+      固定费用: 'FIXED',
+      包含在租金内: 'INCLUDED',
+    } as const;
+    for (const [prefix, type] of [
+      ['water', MeterType.WATER],
+      ['power', MeterType.POWER],
+    ] as const) {
+      if (state[`${prefix}BillingMode`] || !row[`${prefix}BillingMode`])
+        continue;
+      const mode = modes[row[`${prefix}BillingMode`] as keyof typeof modes];
+      values[`${prefix}BillingMode`] = mode;
+      if (mode === 'FIXED')
+        values[`${prefix}FixedAmount`] = row[`${prefix}FixedAmount`];
+      if (mode === 'METERED') {
+        const readings = await context.manager
+          .getRepository(MeterReading)
+          .find({
+            where: {
+              leaseId: lease.id,
+              readingDate: date(row[`${prefix}BaselineDate`]!),
+              meter: { type },
+            },
+          });
+        if (readings.length !== 1)
+          throw new BadRequestException(
+            '已结算基准日期必须对应本租约唯一的水/电表读数，请补齐抄表记录或在页面逐表核实',
+          );
+        values[`${prefix}ReadingId`] = readings[0].id;
+      }
+    }
+    await this.handoverService.confirm(
+      lease.id,
+      values,
+      context.operatorId,
+      false,
+      context.manager,
+    );
   }
 
   private async withRow(

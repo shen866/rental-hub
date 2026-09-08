@@ -25,6 +25,7 @@ import {
   HistoryRowValidator,
   normalizeHistoryDate,
 } from './validators/history-row.validator';
+import { groupImportRows } from './importers/import-groups';
 import { HistoryImporter } from './importers/history-importer';
 import {
   emptyStats,
@@ -98,7 +99,7 @@ export class ImportsService {
         ],
         [
           '接管',
-          '导入后在接管检查中确认首个租金账期和水电最后已结算读数，再启用后续收费。',
+          '可在租约表填写首个新租金账期和水电计费方式（按表计费 / 固定费用 / 包含在租金内）。按表计费填写已结算基准日期，并在抄表表中填写本租约对应读数；空白可在页面补充。',
         ],
         [
           '历史日期',
@@ -177,37 +178,94 @@ export class ImportsService {
   /** 用真正的事务校验数据库约束，成功路径同样回滚，预览不留下业务数据。 */
   private async inspect(batch: ImportBatch, parsed: HistoryParseResult) {
     const validation = this.validator.validate(parsed);
-    let stats = emptyStats();
-    let warnings: HistoryValidationError[] = [];
-    let contextHash = '';
-    if (!validation.errors.length) {
-      const runner = this.dataSource.createQueryRunner();
-      await runner.connect();
-      await runner.startTransaction('REPEATABLE READ');
-      try {
-        await this.lockImport(runner.manager);
-        contextHash = await this.contextHash(runner.manager);
-        ({ stats, warnings } = await this.importer.execute(
-          runner.manager,
-          validation.data,
-          batch.options!,
-          batch.id,
-          batch.operatorId!,
-        ));
-      } catch (error) {
-        if (!(error instanceof BadRequestException)) throw error;
-        const response = error.getResponse();
-        validation.errors.push(
-          typeof response === 'object' && 'row' in response
-            ? (response as HistoryValidationError)
-            : { row: '上下文校验', message: error.message },
-        );
-      } finally {
-        await runner.rollbackTransaction();
-        await runner.release();
+    const runner = this.dataSource.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction('REPEATABLE READ');
+    try {
+      await this.lockImport(runner.manager);
+      const contextHash = await this.contextHash(runner.manager);
+      const result = await this.executeGroups(
+        runner.manager,
+        validation,
+        batch,
+        batch.operatorId!,
+      );
+      return { ...result, contextHash };
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  }
+
+  /** 共享依赖的数据共同提交；一个单元失败回滚到保存点，其余单元继续处理。 */
+  private async executeGroups(
+    manager: EntityManager,
+    validation: ReturnType<HistoryRowValidator['validate']>,
+    batch: ImportBatch,
+    operatorId: string,
+  ) {
+    const stats = emptyStats();
+    const warnings: HistoryValidationError[] = [];
+    const errors: HistoryValidationError[] = [];
+    let failedRows = 0;
+    const existingLeases = await manager
+      .getRepository(Lease)
+      .createQueryBuilder('lease')
+      .leftJoinAndSelect('lease.room', 'room')
+      .leftJoinAndSelect('room.apartment', 'apartment')
+      .where('lease."importHandover" ->> \'sourceName\' = :sourceName', {
+        sourceName: batch.options!.sourceName,
+      })
+      .getMany();
+    const links = existingLeases.map((lease) => ({
+      apartmentName: lease.room.apartment.name,
+      roomNo: lease.room.roomNo,
+      leaseRef: lease.importHandover!.leaseRef,
+      tenantId: lease.tenantId,
+    }));
+    for (const group of groupImportRows(validation.data, links)) {
+      let problems = validation.errors.filter((error) =>
+        group.locations.includes(error.row),
+      );
+      if (!problems.length) {
+        await manager.query('SAVEPOINT import_unit');
+        try {
+          const result = await this.importer.execute(
+            manager,
+            group.data,
+            batch.options!,
+            batch.id,
+            operatorId,
+          );
+          for (const [key, value] of Object.entries(result.stats))
+            stats[key] = (stats[key] ?? 0) + value;
+          warnings.push(...result.warnings);
+        } catch (error) {
+          await manager.query('ROLLBACK TO SAVEPOINT import_unit');
+          if (!(error instanceof BadRequestException)) throw error;
+          const response = error.getResponse();
+          problems = [
+            typeof response === 'object' && 'row' in response
+              ? (response as HistoryValidationError)
+              : { row: group.locations[0], message: error.message },
+          ];
+        } finally {
+          await manager.query('RELEASE SAVEPOINT import_unit');
+        }
+      }
+      if (problems.length) {
+        failedRows += group.locations.length;
+        errors.push(...problems);
+        for (const row of group.locations) {
+          if (!problems.some((problem) => problem.row === row))
+            errors.push({
+              row,
+              message: `关联数据存在错误，本行暂不导入。请先处理：${problems[0].row}`,
+            });
+        }
       }
     }
-    return { ...validation, stats, warnings, contextHash };
+    return { stats, warnings, errors, failedRows };
   }
 
   /** 全量分页由前端完成，预览数量与确认数据来自同一文件版本。 */
@@ -216,7 +274,7 @@ export class ImportsService {
   ): Promise<ImportHistoryPreviewResultDto> {
     const parsed = this.parser.parse(Buffer.from(batch.filePath!, 'base64'));
     const result = await this.inspect(batch, parsed);
-    const invalidRows = new Set(result.errors.map((error) => error.row)).size;
+    const invalidRows = result.failedRows;
     await this.dataSource.getRepository(ImportBatch).update(batch.id, {
       contextHash: result.contextHash,
       errors: result.errors,
@@ -261,6 +319,31 @@ export class ImportsService {
     return this.previewBatch(batch);
   }
 
+  /** 已保存任务恢复原始校验明细，不重新执行导入或改变已确认的结果。 */
+  async detail(batchId: string): Promise<ImportHistoryPreviewResultDto> {
+    const batch = await this.findBatch(batchId);
+    if (!batch.filePath || !batch.options)
+      throw new BadRequestException('任务缺少原始资料');
+    const parsed = this.parser.parse(Buffer.from(batch.filePath, 'base64'));
+    return {
+      batchId,
+      totalRows: batch.totalRows,
+      validRows: batch.totalRows - batch.failedRows,
+      invalidRows: batch.failedRows,
+      errors: batch.errors ?? [],
+      warnings: batch.warnings ?? [],
+      stats: batch.stats ?? emptyStats(),
+      options: batch.options,
+      previewRows: {
+        leases: parsed.leases.map((row) => this.display(row, LEASE_COLUMNS)),
+        bills: parsed.bills.map((row) => this.display(row, BILL_COLUMNS)),
+        readings: parsed.readings.map((row) =>
+          this.display(row, READING_COLUMNS),
+        ),
+      },
+    };
+  }
+
   /** 批次记录与业务数据同事务提交；重试返回原结果，不重复写入。 */
   async confirm(
     batchId: string,
@@ -277,40 +360,40 @@ export class ImportsService {
         return {
           batchId,
           successRows: batch.successRows,
-          failedRows: 0,
+          failedRows: batch.failedRows,
+          errors: batch.errors ?? [],
           stats: batch.stats ?? emptyStats(),
         };
       if (!batch.filePath || !batch.options)
         throw new BadRequestException('任务缺少原始文件，请重新上传');
-      if (batch.errors?.length)
-        throw new BadRequestException('请修正错误并重新预览后再提交');
       if (batch.contextHash !== (await this.contextHash(manager)))
         throw new ConflictException(
           '预览后业务数据已变化，请点击重新校验，再核对提交',
         );
-      const { data, errors } = this.validator.validate(
+      const validation = this.validator.validate(
         this.parser.parse(Buffer.from(batch.filePath, 'base64')),
       );
-      if (errors.length)
-        throw new BadRequestException('文件校验失败，请重新预览');
-      const result = await this.importer.execute(
+      const result = await this.executeGroups(
         manager,
-        data,
-        batch.options,
-        batch.id,
+        validation,
+        batch,
         operatorId,
       );
+      if (result.failedRows === batch.totalRows)
+        throw new BadRequestException('没有可保存的数据，请修正错误后重新上传');
       await manager.getRepository(ImportBatch).update(batch.id, {
         status: ImportBatchStatus.COMPLETED,
-        successRows: batch.totalRows,
-        failedRows: 0,
+        successRows: batch.totalRows - result.failedRows,
+        failedRows: result.failedRows,
+        errors: result.errors,
         stats: result.stats,
         warnings: result.warnings,
       });
       return {
         batchId,
-        successRows: batch.totalRows,
-        failedRows: 0,
+        successRows: batch.totalRows - result.failedRows,
+        failedRows: result.failedRows,
+        errors: result.errors,
         stats: result.stats,
       };
     });

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   App,
@@ -12,6 +12,7 @@ import {
   Select,
   Table,
   Typography,
+  Space,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { FormInstance } from 'antd';
@@ -28,6 +29,7 @@ import {
 } from '@rental-hub/api-client';
 import type {
   Bill,
+  ImportHandoverDto,
   ImportHandoverDtoRentCycle,
   Lease,
   LeaseDetailResponseDto,
@@ -35,9 +37,10 @@ import type {
   MeterReading,
 } from '@rental-hub/api-client';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
+import { getDefaultRentFrom } from '../../lib/import-defaults';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-import { VerifyOpeningBillModal } from '../../components';
+import { ImportReadingModal } from './ImportReadingModal';
 import { TenantFormModal } from '../../components/TenantFormModal';
 
 interface TermFormValues {
@@ -74,6 +77,16 @@ interface DepositFormValues {
 
 const DATE_FORMAT = 'YYYY-MM-DD';
 
+/** 随租金表单挂载后填入默认账期，避免抽屉延迟挂载或表单重挂载清空预填值。 */
+function RentFromDefault({ value }: { value?: string }) {
+  const form = Form.useFormInstance<RentFormValues>();
+  useEffect(() => {
+    if (!value || form.isFieldTouched('rentFrom')) return;
+    form.setFields([{ name: 'rentFrom', value: dayjs(value), touched: false }]);
+  }, [form, value]);
+  return null;
+}
+
 /** 根据接管计费方式展示必要字段，避免用虚构的表计读数代表固定费或含租。 */
 function MeterBillingFields({
   form,
@@ -84,8 +97,27 @@ function MeterBillingFields({
   form: FormInstance<MeterFormValues>;
   meterLabel: '水' | '电';
   priceKnown: boolean;
-  options: { value: string; label: string }[];
+  options: { value: string; label: string; readingDate: string }[];
 }) {
+  const billingMode = Form.useWatch('billingMode', form);
+  const latest = options[0];
+  const defaultReadingId =
+    latest && options[1]?.readingDate !== latest.readingDate
+      ? latest.value
+      : undefined;
+  useEffect(() => {
+    if (
+      billingMode !== 'METERED' ||
+      !defaultReadingId ||
+      form.isFieldTouched('readingId') ||
+      form.getFieldValue('readingId')
+    )
+      return;
+    form.setFields([
+      { name: 'readingId', value: defaultReadingId, touched: false },
+    ]);
+  }, [billingMode, defaultReadingId, form]);
+
   return (
     <>
       <Form.Item
@@ -125,6 +157,7 @@ function MeterBillingFields({
               <Form.Item
                 name="readingId"
                 label="起算读数（最后已结算终值）"
+                extra="默认选择导入的最后一次可用读数，可修改；请核对它是否为最后已结算读数。"
                 tooltip={`从该读数起算后续用量；须与最后一笔历史${meterLabel}费结束日一致`}
                 rules={[{ required: true, message: '请选择起算读数' }]}
               >
@@ -133,7 +166,7 @@ function MeterBillingFields({
                   optionFilterProp="label"
                   options={options}
                   placeholder="选择本租约起租后、接管日前的读数"
-                  notFoundContent="无可用读数，请在历史数据导入中补传抄表记录"
+                  notFoundContent="无可用读数，请点击下方「补录历史读数」"
                 />
               </Form.Item>
               {!priceKnown && (
@@ -180,7 +213,9 @@ function useBaselineOptions(
           !dayjs(r.readingDate).isBefore(start, 'day') &&
           dayjs(r.readingDate).isBefore(takeover, 'day'),
       )
+      .sort((a, b) => b.readingDate.localeCompare(a.readingDate))
       .map((r) => ({
+        readingDate: dayjs(r.readingDate).format('YYYY-MM-DD'),
         value: r.id,
         label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
       }));
@@ -191,9 +226,15 @@ function useBaselineOptions(
 export function LeaseHandoverDrawer({
   lease,
   onClose,
+  blockers,
+  summary,
+  onSavedNext,
 }: {
   lease: HandoverLease | null;
   onClose: () => void;
+  blockers?: string[];
+  summary?: string[];
+  onSavedNext?: () => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -205,16 +246,23 @@ export function LeaseHandoverDrawer({
   const [waterForm] = Form.useForm<MeterFormValues>();
   const [powerForm] = Form.useForm<MeterFormValues>();
   const [depositForm] = Form.useForm<DepositFormValues>();
-  const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
+  const [billForm] = Form.useForm<Record<string, number>>();
   const [tenantModalOpen, setTenantModalOpen] = useState(false);
+  const [readingModalOpen, setReadingModalOpen] = useState(false);
 
+  const occupancyValue = Form.useWatch('occupancy', occupancyForm);
+  const rentCycleValue = Form.useWatch('rentCycle', rentForm);
   const handover = lease?.importHandover;
   const leaseId = lease?.id;
 
   const confirmMutation = useImportsControllerHandover({
     mutation: {
       onSuccess: () => {
-        message.success('接管确认已保存');
+        message.success('全部资料已保存');
+        if (leaseId)
+          void queryClient.invalidateQueries({
+            queryKey: getImportsControllerHandoverBillsQueryKey(leaseId),
+          });
         void queryClient.invalidateQueries({
           queryKey: getImportsControllerHandoversQueryKey(),
         });
@@ -245,91 +293,106 @@ export function LeaseHandoverDrawer({
     },
   });
 
-  const submitTerm = async () => {
-    if (!leaseId) return;
-    const values = await termForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        termType: values.termType,
-        endDate: values.endDate?.format(DATE_FORMAT),
+  /** 校验已填写分区，在单个事务中保存；未填写的项目保持待完善。 */
+  const saveDetails = async (next = false) => {
+    if (!leaseId || !handover) return;
+    const active =
+      handover.occupancy === '在住' ||
+      (handover.occupancy === '待核实' && occupancyValue === '在住');
+    const enteredBills = unverifiedBills.filter(
+      (bill) => billForm.getFieldValue(bill.id) != null,
+    );
+    try {
+      const [occupancy, term, rent, water, power, deposit, billValues] =
+        await Promise.all([
+          handover.occupancy === '待核实' && occupancyForm.isFieldsTouched()
+            ? occupancyForm.validateFields()
+            : undefined,
+          active && handover.termType === '待核实' && termForm.isFieldsTouched()
+            ? termForm.validateFields()
+            : undefined,
+          active &&
+          !handover.rentFrom &&
+          (rentForm.isFieldsTouched() ||
+            (!!rentForm.getFieldValue('rentFrom') &&
+              handover.rentKnown &&
+              handover.cycleKnown &&
+              (handover.termType !== '待核实' || termForm.isFieldsTouched())))
+            ? rentForm.validateFields()
+            : undefined,
+          active &&
+          !handover.waterBillingMode &&
+          (waterForm.isFieldsTouched() ||
+            (!!waterForm.getFieldValue('readingId') &&
+              handover.waterPriceKnown))
+            ? waterForm.validateFields()
+            : undefined,
+          active &&
+          !handover.powerBillingMode &&
+          (powerForm.isFieldsTouched() ||
+            (!!powerForm.getFieldValue('readingId') &&
+              handover.powerPriceKnown))
+            ? powerForm.validateFields()
+            : undefined,
+          active &&
+          (!handover.depositKnown || !handover.keyDepositKnown) &&
+          depositForm.isFieldsTouched()
+            ? depositForm.validateFields()
+            : undefined,
+          enteredBills.length
+            ? billForm.validateFields(enteredBills.map((bill) => bill.id))
+            : undefined,
+        ]);
+      const values: ImportHandoverDto = {
         confirmed: true,
-      },
-    });
-  };
-
-  const submitOccupancy = async () => {
-    if (!leaseId) return;
-    const values = await occupancyForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        occupancy: values.occupancy,
-        terminatedDate: values.terminatedDate?.format(DATE_FORMAT),
-        confirmed: true,
-      },
-    });
-  };
-
-  const submitRent = async () => {
-    if (!leaseId) return;
-    const values = await rentForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        rentFrom: values.rentFrom?.format(DATE_FORMAT),
-        rentAmount: values.rentAmount,
-        rentCycle: values.rentCycle,
-        confirmed: true,
-      },
-    });
-  };
-
-  const submitWater = async () => {
-    if (!leaseId) return;
-    const values = await waterForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        waterBillingMode: values.billingMode,
-        waterReadingId: values.readingId,
-        waterUnitPrice: values.unitPrice,
-        waterFixedAmount: values.fixedAmount,
-        confirmed: true,
-      },
-    });
-  };
-
-  const submitPower = async () => {
-    if (!leaseId) return;
-    const values = await powerForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        powerBillingMode: values.billingMode,
-        powerReadingId: values.readingId,
-        powerUnitPrice: values.unitPrice,
-        powerFixedAmount: values.fixedAmount,
-        confirmed: true,
-      },
-    });
-  };
-
-  const submitDeposit = async () => {
-    if (!leaseId) return;
-    const values = await depositForm.validateFields();
-    confirmMutation.mutate({
-      leaseId,
-      data: {
-        depositPaid: values.depositPaid,
-        depositRefunded: values.depositRefunded,
-        depositDeducted: values.depositDeducted,
-        keyDepositPaid: values.keyDepositPaid,
-        keyDepositRefunded: values.keyDepositRefunded,
-        keyDepositDeducted: values.keyDepositDeducted,
-        confirmed: true,
-      },
-    });
+        occupancy: occupancy?.occupancy,
+        terminatedDate:
+          occupancy?.occupancy === '已退租'
+            ? occupancy.terminatedDate?.format(DATE_FORMAT)
+            : undefined,
+        termType: term?.termType,
+        endDate:
+          term?.termType === '固定期限'
+            ? term.endDate?.format(DATE_FORMAT)
+            : undefined,
+        rentFrom: rent?.rentFrom?.format(DATE_FORMAT),
+        rentAmount: rent?.rentAmount,
+        rentCycle: rent?.rentCycle,
+        ...deposit,
+        openingBills: billValues
+          ? enteredBills.map((bill) => ({
+              billId: bill.id,
+              paidAmount: billValues[bill.id],
+            }))
+          : undefined,
+      };
+      for (const [prefix, meter] of [
+        ['water', water],
+        ['power', power],
+      ] as const) {
+        if (!meter) continue;
+        values[`${prefix}BillingMode`] = meter.billingMode;
+        if (meter.billingMode === 'METERED') {
+          values[`${prefix}ReadingId`] = meter.readingId;
+          values[`${prefix}UnitPrice`] = meter.unitPrice;
+        }
+        if (meter.billingMode === 'FIXED')
+          values[`${prefix}FixedAmount`] = meter.fixedAmount;
+      }
+      if (
+        !Object.entries(values).some(
+          ([key, value]) => key !== 'confirmed' && value !== undefined,
+        )
+      ) {
+        if (next) onSavedNext?.();
+        else message.info('请填写需要补充的资料，或在检查完成后确认启用');
+        return;
+      }
+      await confirmMutation.mutateAsync({ leaseId, data: values });
+      if (next) onSavedNext?.();
+    } catch {
+      /* 字段错误由 Form 展示，请求错误由 mutation 统一提示。 */
+    }
   };
 
   const { data: waterReadingsData } = useMeterReadingsControllerList(
@@ -355,7 +418,11 @@ export function LeaseHandoverDrawer({
     powerReadingsData?.data?.items,
   );
 
-  const { data: billsData } = useImportsControllerHandoverBills(leaseId ?? '', {
+  const {
+    data: billsData,
+    isLoading: billsLoading,
+    isError: billsError,
+  } = useImportsControllerHandoverBills(leaseId ?? '', {
     query: { enabled: lease !== null && !!leaseId },
   });
   const unverifiedBills = useMemo(
@@ -386,14 +453,30 @@ export function LeaseHandoverDrawer({
       render: (_, record) => formatAmount(record.totalAmount),
     },
     {
-      title: '操作',
-      key: 'actions',
-      width: 80,
-      align: 'right',
+      title: '截至接管日前一日累计已收',
+      key: 'openingPaid',
+      width: 230,
       render: (_, record) => (
-        <Button size="small" onClick={() => setVerifyBill(record)}>
-          核实
-        </Button>
+        <Form.Item
+          name={record.id}
+          rules={[
+            { required: true, message: '请输入已收金额，未知请先核实' },
+            {
+              type: 'number',
+              max: record.totalAmount,
+              message: '不能超过应收金额',
+            },
+          ]}
+          style={{ marginBottom: 0 }}
+        >
+          <InputNumber
+            aria-label={`${record.historicalRef ?? record.id}累计已收`}
+            min={0}
+            max={record.totalAmount}
+            precision={2}
+            style={{ width: '100%' }}
+          />
+        </Form.Item>
       ),
     },
   ];
@@ -416,24 +499,38 @@ export function LeaseHandoverDrawer({
   };
 
   // 已退租归档的租约仅核实账单；收费接管只适用于在住租约（后端校验一致）
-  const isActiveLease = handover?.occupancy === '在住';
+  const isActiveLease =
+    handover?.occupancy === '在住' ||
+    (handover?.occupancy === '待核实' && occupancyValue === '在住');
+  const defaultRentFrom =
+    lease && handover && billsData
+      ? getDefaultRentFrom(
+          lease.startDate,
+          handover.takeoverDate,
+          handover.cycleKnown ? lease.rentCycle : rentCycleValue,
+          billsData.data,
+        )
+      : undefined;
+
   const isPublished = handover?.managementStatus === 'MANAGED';
-  const canPublish = lease?.tenant?.isPlaceholder
-    ? false
-    : handover?.occupancy === '已退租'
-      ? unverifiedBills.length === 0
-      : handover?.occupancy === '在住' &&
-        handover.termType !== '待核实' &&
-        !!handover.rentFrom &&
-        !!handover.waterBillingMode &&
-        (handover.waterBillingMode !== 'METERED' ||
-          !!handover.waterReadingId) &&
-        !!handover.powerBillingMode &&
-        (handover.powerBillingMode !== 'METERED' ||
-          !!handover.powerReadingId) &&
-        handover.depositKnown &&
-        handover.keyDepositKnown &&
-        unverifiedBills.length === 0;
+  const canPublish = blockers
+    ? blockers.length === 0
+    : lease?.tenant?.isPlaceholder
+      ? false
+      : handover?.occupancy === '已退租'
+        ? unverifiedBills.length === 0
+        : handover?.occupancy === '在住' &&
+          handover.termType !== '待核实' &&
+          !!handover.rentFrom &&
+          !!handover.waterBillingMode &&
+          (handover.waterBillingMode !== 'METERED' ||
+            !!handover.waterReadingId) &&
+          !!handover.powerBillingMode &&
+          (handover.powerBillingMode !== 'METERED' ||
+            !!handover.powerReadingId) &&
+          handover.depositKnown &&
+          handover.keyDepositKnown &&
+          unverifiedBills.length === 0;
 
   return (
     <Drawer
@@ -442,7 +539,34 @@ export function LeaseHandoverDrawer({
           ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''} · ${lease.tenant?.name ?? '租客'} 接管办理`
           : '接管办理'
       }
-      width={640}
+      size={720}
+      footer={
+        !isPublished && (
+          <Space wrap>
+            <Button
+              type="primary"
+              disabled={billsLoading || billsError}
+              loading={confirmMutation.isPending}
+              onClick={() => void saveDetails()}
+            >
+              保存全部资料
+            </Button>
+            {onSavedNext && (
+              <Button
+                disabled={
+                  confirmMutation.isPending || billsLoading || billsError
+                }
+                onClick={() => void saveDetails(true)}
+              >
+                保存并检查下一份
+              </Button>
+            )}
+            <Button disabled={confirmMutation.isPending} onClick={onClose}>
+              稍后继续
+            </Button>
+          </Space>
+        )
+      }
       open={lease !== null}
       onClose={onClose}
     >
@@ -451,18 +575,39 @@ export function LeaseHandoverDrawer({
           来源台账 {handover.sourceName}（编号 {handover.leaseRef}）· 接管日{' '}
           {formatDate(handover.takeoverDate)}
           {handover.occupancy === '在住'
-            ? '。每项只可确认一次，请核对旧账覆盖范围后再提交。'
+            ? '。核对旧账覆盖范围后一次保存已填写资料，未填写项目可稍后补充。'
             : handover.occupancy === '已退租'
               ? '。该租约已退租归档，仅需核实期初已收金额。'
               : '。居住情况尚未确认，数据继续隔离在导入模块。'}
         </Typography.Paragraph>
       )}
 
+      {summary && (
+        <Card
+          size="small"
+          title="已确认的收费范围"
+          style={{ marginBottom: 16 }}
+        >
+          <Space orientation="vertical">
+            {summary.map((line) => (
+              <Typography.Text key={line}>{line}</Typography.Text>
+            ))}
+          </Space>
+        </Card>
+      )}
+      {billsError && (
+        <Alert
+          type="error"
+          showIcon
+          title="账单加载失败，请关闭后重新打开资料，避免遗漏待核实账单"
+          style={{ marginBottom: 16 }}
+        />
+      )}
       {lease?.tenant?.isPlaceholder && (
         <Alert
           type="warning"
           showIcon
-          message="租客姓名或手机号仍是导入占位值"
+          title="租客姓名或手机号仍是导入占位值"
           description="请在发布前补齐真实租客信息，避免占位档案进入正常租客管理。"
           action={
             <Button size="small" onClick={() => setTenantModalOpen(true)}>
@@ -477,7 +622,7 @@ export function LeaseHandoverDrawer({
         <Alert
           type={canPublish ? 'success' : 'warning'}
           showIcon
-          message={
+          title={
             canPublish
               ? '全部接管检查已完成，可以发布到正常经营管理'
               : '当前数据仍隔离在导入模块，不会出现在租约和账单管理中'
@@ -489,7 +634,7 @@ export function LeaseHandoverDrawer({
               loading={publishMutation.isPending}
               onClick={() => leaseId && publishMutation.mutate({ leaseId })}
             >
-              完成接管并发布
+              确认启用
             </Button>
           }
           style={{ marginBottom: 16 }}
@@ -498,13 +643,12 @@ export function LeaseHandoverDrawer({
 
       {lease && handover?.occupancy === '待核实' && (
         <Card size="small" title="居住情况核实" style={{ marginBottom: 16 }}>
-          <Form
-            form={occupancyForm}
-            layout="vertical"
-            preserve={false}
-            initialValues={{ occupancy: '在住' }}
-          >
-            <Form.Item name="occupancy" label="截至接管日的居住情况">
+          <Form form={occupancyForm} layout="vertical" preserve={false}>
+            <Form.Item
+              name="occupancy"
+              label="截至接管日的居住情况"
+              rules={[{ required: true, message: '请选择居住情况' }]}
+            >
               <Radio.Group>
                 <Radio.Button value="在住">仍在住</Radio.Button>
                 <Radio.Button value="已退租">已退租</Radio.Button>
@@ -529,13 +673,6 @@ export function LeaseHandoverDrawer({
                 )
               }
             </Form.Item>
-            <Button
-              type="primary"
-              loading={confirmMutation.isPending}
-              onClick={() => void submitOccupancy()}
-            >
-              确认居住情况
-            </Button>
           </Form>
         </Card>
       )}
@@ -583,15 +720,6 @@ export function LeaseHandoverDrawer({
                     )
                   }
                 </Form.Item>
-                <Button
-                  type="primary"
-                  loading={confirmMutation.isPending}
-                  onClick={() => {
-                    void submitTerm();
-                  }}
-                >
-                  确认期限
-                </Button>
               </Form>
             </Card>
           )}
@@ -602,14 +730,18 @@ export function LeaseHandoverDrawer({
                 <Alert
                   type="info"
                   showIcon
-                  message="请先核实合同期限，再确认租金接管"
+                  title="请在上方补齐合同期限，将与租金信息一起保存"
                   style={{ marginBottom: 12 }}
                 />
               )}
               <Form form={rentForm} layout="vertical" preserve={false}>
+                <RentFromDefault
+                  value={isActiveLease ? defaultRentFrom : undefined}
+                />
                 <Form.Item
                   name="rentFrom"
                   label="首个新账期开始日"
+                  extra="默认沿用起租日和付款周期，选择接管后首个未被旧账覆盖的账期，可手动修改。"
                   tooltip="首个未被旧账覆盖的租金账期开始日，须与起租日和付款周期对齐"
                   rules={[
                     { required: true, message: '请选择首个新账期开始日' },
@@ -652,22 +784,18 @@ export function LeaseHandoverDrawer({
                     <Select options={enumOptions(RENT_CYCLE)} />
                   </Form.Item>
                 )}
-                <Button
-                  type="primary"
-                  loading={confirmMutation.isPending}
-                  disabled={handover.termType === '待核实'}
-                  onClick={() => {
-                    void submitRent();
-                  }}
-                >
-                  确认租金接管
-                </Button>
               </Form>
             </Card>
           )}
 
           {!handover.waterBillingMode && (
             <Card size="small" title="水费接管" style={{ marginBottom: 16 }}>
+              <Button
+                style={{ marginBottom: 12 }}
+                onClick={() => setReadingModalOpen(true)}
+              >
+                补录历史读数
+              </Button>
               <Form
                 form={waterForm}
                 layout="vertical"
@@ -680,21 +808,18 @@ export function LeaseHandoverDrawer({
                   priceKnown={handover.waterPriceKnown}
                   options={waterOptions}
                 />
-                <Button
-                  type="primary"
-                  loading={confirmMutation.isPending}
-                  onClick={() => {
-                    void submitWater();
-                  }}
-                >
-                  确认水费接管
-                </Button>
               </Form>
             </Card>
           )}
 
           {!handover.powerBillingMode && (
             <Card size="small" title="电费接管" style={{ marginBottom: 16 }}>
+              <Button
+                style={{ marginBottom: 12 }}
+                onClick={() => setReadingModalOpen(true)}
+              >
+                补录历史读数
+              </Button>
               <Form
                 form={powerForm}
                 layout="vertical"
@@ -707,15 +832,6 @@ export function LeaseHandoverDrawer({
                   priceKnown={handover.powerPriceKnown}
                   options={powerOptions}
                 />
-                <Button
-                  type="primary"
-                  loading={confirmMutation.isPending}
-                  onClick={() => {
-                    void submitPower();
-                  }}
-                >
-                  确认电费接管
-                </Button>
               </Form>
             </Card>
           )}
@@ -725,7 +841,7 @@ export function LeaseHandoverDrawer({
               <Alert
                 type="info"
                 showIcon
-                message="填写截至接管日前一日的累计收/退/抵扣，余额 = 已收 − 已退 − 已抵扣"
+                title="填写截至接管日前一日的累计收/退/抵扣，余额 = 已收 − 已退 − 已抵扣"
                 style={{ marginBottom: 12 }}
               />
               <Form form={depositForm} layout="vertical" preserve={false}>
@@ -827,15 +943,6 @@ export function LeaseHandoverDrawer({
                     </div>
                   </>
                 )}
-                <Button
-                  type="primary"
-                  loading={confirmMutation.isPending}
-                  onClick={() => {
-                    void submitDeposit();
-                  }}
-                >
-                  确认押金余额
-                </Button>
               </Form>
             </Card>
           )}
@@ -848,29 +955,24 @@ export function LeaseHandoverDrawer({
           title={`待核实账单（${unverifiedBills.length} 笔）`}
           style={{ marginBottom: 16 }}
         >
-          <Table<Bill>
-            size="small"
-            rowKey="id"
-            columns={billColumns}
-            dataSource={unverifiedBills}
-            pagination={false}
-          />
+          <Form form={billForm} preserve={false}>
+            <Table<Bill>
+              size="small"
+              rowKey="id"
+              columns={billColumns}
+              dataSource={unverifiedBills}
+              pagination={false}
+            />
+          </Form>
         </Card>
       )}
 
-      <VerifyOpeningBillModal
-        bill={verifyBill}
-        onClose={() => setVerifyBill(null)}
-        onVerified={() => {
-          void queryClient.invalidateQueries({
-            queryKey: getImportsControllerHandoversQueryKey(),
-          });
-          if (leaseId)
-            void queryClient.invalidateQueries({
-              queryKey: getImportsControllerHandoverBillsQueryKey(leaseId),
-            });
-        }}
-      />
+      {readingModalOpen && lease && (
+        <ImportReadingModal
+          lease={lease}
+          onClose={() => setReadingModalOpen(false)}
+        />
+      )}
       {tenantModalOpen && lease?.tenant && (
         <TenantFormModal
           tenant={lease.tenant}

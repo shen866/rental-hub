@@ -3,6 +3,13 @@ export const LEASE_SHEET_NAME = '租约台账';
 export const BILL_SHEET_NAME = '历史账单';
 export const READING_SHEET_NAME = '抄表记录';
 export interface HistoryLeaseRow {
+  rentFrom?: string;
+  waterBillingMode?: string;
+  powerBillingMode?: string;
+  waterFixedAmount?: number;
+  powerFixedAmount?: number;
+  waterBaselineDate?: string;
+  powerBaselineDate?: string;
   rowNumber: number;
   apartmentName?: string;
   roomNo?: string;

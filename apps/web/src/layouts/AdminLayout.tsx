@@ -29,7 +29,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { SearchInput } from '../components';
-import { handoverMissingItems } from '../lib/handover';
 import { useErrorMessage } from '../lib/http';
 
 const { Header, Content } = Layout;
@@ -159,17 +158,14 @@ export default function AdminLayout() {
     { status: 'PENDING' },
     { query: { refetchInterval: 60_000 } },
   );
-  const handoverQuery = useImportsControllerHandovers({
+  const handoverQuery = useImportsControllerHandovers(undefined, {
     query: { refetchInterval: 60_000 },
   });
   const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
   const pendingCheckoutCount =
     (pendingCheckoutQuery.data?.data?.total ?? 0) || 0;
   const handoverPendingCount = (handoverQuery.data?.data ?? []).filter(
-    (item) =>
-      item.lease.importHandover &&
-      handoverMissingItems(item.lease.importHandover, item.unverifiedBillCount)
-        .length > 0,
+    (item) => item.lease.importHandover?.managementStatus !== 'MANAGED',
   ).length;
 
   const navGroups: NavGroup[] = useMemo(

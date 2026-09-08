@@ -23,14 +23,16 @@ const MODE_LABELS: Record<string, string> = {
 
 const STATUS_META: Record<string, { label: string; color: string }> = {
   PENDING: { label: '草稿待提交', color: 'gold' },
-  COMPLETED: { label: '已完成', color: 'green' },
+  COMPLETED: { label: '资料已保存', color: 'blue' },
   FAILED: { label: '失败', color: 'red' },
 };
 
 /** 批次记录：查看历史导入任务，草稿批次可恢复预览继续办理。 */
 export function ImportBatchTable({
   onContinue,
+  onOpen,
 }: {
+  onOpen: (batch: ImportBatch) => void;
   onContinue: (
     batch: ImportBatch,
     preview: ImportHistoryPreviewResultDto,
@@ -127,7 +129,11 @@ export function ImportBatchTable({
               </Button>
             </Tooltip>
           )
-        ) : null,
+        ) : (
+          <Button size="small" onClick={() => onOpen(record)}>
+            查看 / 继续处理
+          </Button>
+        ),
     },
   ];
 

@@ -11,6 +11,7 @@ import { HistoryImporter } from './importers/history-importer';
 import { HistoryRowValidator } from './validators/history-row.validator';
 import { ImportsController } from './imports.controller';
 import { ImportsService } from './imports.service';
+import { ImportReadingService } from './import-reading.service';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { ImportsService } from './imports.service';
   ],
   controllers: [ImportsController],
   providers: [
+    ImportReadingService,
     ImportsService,
     ImportHandoverService,
     HistoryExcelParser,

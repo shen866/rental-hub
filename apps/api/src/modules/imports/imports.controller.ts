@@ -4,6 +4,11 @@ import {
   VerifyOpeningBillDto,
 } from './dto/import-handover.dto';
 import { ImportHandoverItemDto } from './dto/import-handover-item.dto';
+import {
+  ImportBulkDto,
+  ImportBulkItemDto,
+  ImportTaskQueryDto,
+} from './dto/import-bulk.dto';
 import { Lease } from '../leases/entities/lease.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import {
@@ -15,6 +20,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseInterceptors,
@@ -40,6 +46,9 @@ import {
 } from './dto/import-history-result.dto';
 import type { ImportOptions } from './types/history-row.type';
 import { ImportsService } from './imports.service';
+import { ImportReadingService } from './import-reading.service';
+import { ImportReadingDto } from './dto/import-reading.dto';
+import { MeterReading } from '../bills/entities/meter-reading.entity';
 
 @ApiTags('history-imports')
 @Controller('staff/imports/history')
@@ -48,13 +57,41 @@ export class ImportsController {
   constructor(
     private readonly importsService: ImportsService,
     private readonly handoverService: ImportHandoverService,
+    private readonly readingService: ImportReadingService,
   ) {}
+
+  @Post('handover/:leaseId/readings')
+  @ApiOperation({ summary: '在当前导入租约中补充历史读数' })
+  @ApiOkResponse({ type: [MeterReading] })
+  addReading(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Body() input: ImportReadingDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.readingService.create(leaseId, input, user.id);
+  }
 
   @Get('handover')
   @ApiOperation({ summary: '历史租约接管检查列表' })
   @ApiOkResponse({ type: [ImportHandoverItemDto] })
-  handovers(): Promise<ImportHandoverItemDto[]> {
-    return this.handoverService.list();
+  handovers(
+    @Query() query: ImportTaskQueryDto,
+  ): Promise<ImportHandoverItemDto[]> {
+    return this.handoverService.list(query.batchId);
+  }
+
+  @Post('bulk/publish')
+  @ApiOperation({ summary: '批量启用已检查的租约，逐份返回结果' })
+  @ApiOkResponse({ type: [ImportBulkItemDto] })
+  bulkPublish(@Body() input: ImportBulkDto, @CurrentUser() user: User) {
+    return this.handoverService.bulk(input, user.id, true);
+  }
+
+  @Post('bulk/handover')
+  @ApiOperation({ summary: '为所选租约批量补充固定或含租水电规则' })
+  @ApiOkResponse({ type: [ImportBulkItemDto] })
+  bulkHandover(@Body() input: ImportBulkDto, @CurrentUser() user: User) {
+    return this.handoverService.bulk(input, user.id, false);
   }
 
   @Post('handover/:leaseId')
@@ -182,5 +219,12 @@ export class ImportsController {
       `attachment; filename="import-errors-${batchId}.xlsx"`,
     );
     res.send(buffer);
+  }
+
+  @Get('tasks/:batchId')
+  @ApiOperation({ summary: '恢复导入任务原始校验明细' })
+  @ApiOkResponse({ type: ImportHistoryPreviewResultDto })
+  detail(@Param('batchId', ParseUUIDPipe) batchId: string) {
+    return this.importsService.detail(batchId);
   }
 }
