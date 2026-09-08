@@ -66,7 +66,7 @@ export function getBaselineReadings(
 
 /** 为每份租约生成可核对的默认资料；已确认项和未知金额不改写。 */
 export function getDefaultHandover(
-  lease: Lease,
+  lease: Pick<Lease, 'id' | 'startDate' | 'rentCycle' | 'importHandover'>,
   bills: Bill[],
   water: MeterReading[],
   power: MeterReading[],
