@@ -81,6 +81,27 @@ beforeEach(() => {
   mockHook(useMeterReadingsControllerList, readings.hook);
 });
 
+it('姓名和手机号保持占位也可以启用，并保留后续补录入口', async () => {
+  const user = userEvent.setup();
+  const target = {
+    ...lease,
+    tenant: { ...lease.tenant, isPlaceholder: true, phone: '' },
+    importHandover: {
+      ...lease.importHandover!,
+      termType: '固定期限',
+      rentFrom: '2026-09-01',
+    },
+  } as HandoverLease;
+  mockHook(useImportsControllerHandoverBills, createQueryMock([]).hook);
+  renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
+  expect(
+    screen.getByText('租客信息可稍后补录，不影响启用租约'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: '补录租客信息' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: '确认启用' }));
+  expect(publish.mutate).toHaveBeenCalledWith({ leaseId: lease.id });
+});
+
 it.each([true, false])(
   '稍后继续关闭后，使用缓存重新打开同一租约仍显示默认新账期（重建抽屉：%s）',
   async (remount) => {

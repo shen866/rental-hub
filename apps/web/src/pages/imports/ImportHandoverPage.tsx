@@ -36,6 +36,7 @@ import {
 } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { LeaseHandoverDrawer } from './LeaseHandoverDrawer';
+import { ImportBulkSaveModal } from './ImportBulkSaveModal';
 
 type Segment = 'pending' | 'ready' | 'managed' | 'all';
 const LABELS: Record<Segment, string> = {
@@ -73,6 +74,7 @@ export function ImportHandoverPanel({
   const [page, setPage] = useState(1);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
   const [results, setResults] = useState<ImportBulkItemDto[]>([]);
   const [rulesForm] = Form.useForm<ImportHandoverDto>();
   const { data, isLoading, isError, refetch } = useImportsControllerHandovers(
@@ -112,6 +114,11 @@ export function ImportHandoverPanel({
       item.lease.importHandover?.occupancy === '在住',
   );
   const selectedItem = items.find((item) => item.lease.id === selectedId);
+  const pendingSelected = selected.filter(
+    (item) =>
+      matchesSegment(item, 'pending') &&
+      item.lease.importHandover?.managementStatus !== 'MANAGED',
+  );
   const refresh = () =>
     queryClient.invalidateQueries({
       queryKey: getImportsControllerHandoversQueryKey(),
@@ -126,6 +133,7 @@ export function ImportHandoverPanel({
     );
     setRulesOpen(false);
     setPublishOpen(false);
+    setSaveOpen(false);
     void refresh();
     message.info(
       `成功 ${response.data.filter((item) => item.success).length} 份，失败 ${response.data.filter((item) => !item.success).length} 份`,
@@ -303,6 +311,20 @@ export function ImportHandoverPanel({
         />
       </Space>
       <Space wrap>
+        {activeSegment === 'pending' && (
+          <Button
+            disabled={
+              !pendingSelected.length ||
+              pendingSelected.length > 100 ||
+              busy ||
+              isLoading ||
+              isError
+            }
+            onClick={() => setSaveOpen(true)}
+          >
+            批量保存资料（{pendingSelected.length}）
+          </Button>
+        )}
         <Button
           disabled={!editable.length || editable.length > 100 || busy}
           onClick={() => setRulesOpen(true)}
@@ -356,6 +378,13 @@ export function ImportHandoverPanel({
         onClose={() => setSelectedId(null)}
         onSavedNext={() => void nextLease()}
       />
+      {saveOpen && (
+        <ImportBulkSaveModal
+          items={pendingSelected}
+          onClose={() => setSaveOpen(false)}
+          onFinish={finish}
+        />
+      )}
       <Modal
         title={`确认启用 ${ready.length} 份租约`}
         open={publishOpen}
