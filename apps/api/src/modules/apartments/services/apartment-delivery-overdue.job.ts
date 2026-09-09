@@ -22,14 +22,21 @@ export class ApartmentDeliveryOverdueJob {
   /** 每日 00:10 检测交付逾期（晚于出账触发 5 分钟，避免并发） */
   @Cron('10 0 * * *')
   async checkOverdue(): Promise<void> {
-    const today = new Date();
+    const overdueApartments = await this.findOverdueApartments(new Date());
+    for (const apartment of overdueApartments) {
+      await this.markOverdue(apartment);
+    }
+  }
+
+  /** 待交付公寓中，约定交付日已到（≤ today）的公寓 */
+  private async findOverdueApartments(today: Date): Promise<Apartment[]> {
     const pending = await this.dataSource.getRepository(Apartment).find({
       where: { status: ApartmentStatus.PENDING_DELIVERY },
     });
     const leaseIds = pending
       .map((apartment) => apartment.currentMasterLeaseId)
       .filter(Boolean) as string[];
-    if (leaseIds.length === 0) return;
+    if (leaseIds.length === 0) return [];
 
     const overdueLeases = await this.dataSource
       .getRepository(MasterLease)
@@ -42,36 +49,35 @@ export class ApartmentDeliveryOverdueJob {
     const overdueApartmentIds = new Set(
       overdueLeases.map((lease) => lease.apartmentId),
     );
-    const overdueApartments = pending.filter((apartment) =>
-      overdueApartmentIds.has(apartment.id),
-    );
+    return pending.filter((apartment) => overdueApartmentIds.has(apartment.id));
+  }
 
-    for (const apartment of overdueApartments) {
-      try {
-        await this.dataSource.transaction(async (manager) => {
-          await manager.getRepository(Apartment).update(apartment.id, {
-            status: ApartmentStatus.DELIVERY_OVERDUE,
-          });
-          await this.outbox.record(
-            {
-              eventType: DomainEventType.ApartmentDeliveryOverdue,
-              aggregateType: AggregateType.Apartment,
-              aggregateId: apartment.id,
-              payload: {
-                apartmentId: apartment.id,
-                masterLeaseId: apartment.currentMasterLeaseId as string,
-              },
-            },
-            manager,
-          );
+  /** 单个公寓标记逾期：置 DELIVERY_OVERDUE + 写 Outbox 域事件（同事务） */
+  private async markOverdue(apartment: Apartment): Promise<void> {
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        await manager.getRepository(Apartment).update(apartment.id, {
+          status: ApartmentStatus.DELIVERY_OVERDUE,
         });
-        this.logger.log(`公寓 ${apartment.id} 已标记为交付逾期`);
-      } catch (error) {
-        this.logger.error(
-          `标记公寓 ${apartment.id} 交付逾期失败`,
-          error as Error,
+        await this.outbox.record(
+          {
+            eventType: DomainEventType.ApartmentDeliveryOverdue,
+            aggregateType: AggregateType.Apartment,
+            aggregateId: apartment.id,
+            payload: {
+              apartmentId: apartment.id,
+              masterLeaseId: apartment.currentMasterLeaseId as string,
+            },
+          },
+          manager,
         );
-      }
+      });
+      this.logger.log(`公寓 ${apartment.id} 已标记为交付逾期`);
+    } catch (error) {
+      this.logger.error(
+        `标记公寓 ${apartment.id} 交付逾期失败`,
+        error as Error,
+      );
     }
   }
 }

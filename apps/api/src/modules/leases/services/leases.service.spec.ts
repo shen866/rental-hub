@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
-import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { FeeType, LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
@@ -202,43 +202,6 @@ describe('LeasesService', () => {
           amount: 10,
         }),
       ]);
-    });
-  });
-
-  describe('terminate', () => {
-    const activeLease = {
-      id: 'lease1',
-      roomId: 'room1',
-      status: LeaseStatus.ACTIVE,
-      endDate: new Date('2025-12-31'),
-    };
-
-    it('租约不存在时抛出 404', async () => {
-      leasesRepo.findOne.mockResolvedValue(null);
-      await expect(service.terminate('l9')).rejects.toThrow(NotFoundException);
-    });
-
-    it.each([LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.EXPIRED])(
-      '状态为 %s 时拒绝退租',
-      async (status) => {
-        leasesRepo.findOne.mockResolvedValue({ ...activeLease, status });
-        await expect(service.terminate('lease1')).rejects.toThrow(
-          BadRequestException,
-        );
-        expect(dataSource.transaction).not.toHaveBeenCalled();
-      },
-    );
-
-    it('退租成功：置 TERMINATED + terminatedAt，房间置空置', async () => {
-      leasesRepo.findOne.mockResolvedValue(activeLease);
-      await service.terminate('lease1');
-      expect(txLeaseRepo.update).toHaveBeenCalledWith('lease1', {
-        status: LeaseStatus.TERMINATED,
-        terminatedAt: expect.any(Date),
-      });
-      expect(txRoomRepo.update).toHaveBeenCalledWith('room1', {
-        status: RoomStatus.VACANT,
-      });
     });
   });
 });

@@ -20,12 +20,16 @@ import {
 export default function DisbursementListPage() {
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
 
-  const { data, isLoading } = useDisbursementsControllerList(
-    method ? { method } : undefined,
-  );
+  const { data, isLoading } = useDisbursementsControllerList({
+    method,
+    page,
+    pageSize,
+  });
   const disbursements = useMemo(() => {
-    const list = data?.data ?? [];
+    const list = data?.data?.items ?? [];
     if (!range?.[0] || !range?.[1]) return list;
     const [start, end] = range;
     return list.filter((disbursement) => {
@@ -33,6 +37,7 @@ export default function DisbursementListPage() {
       return !start.isAfter(paidAt, 'day') && !end.isBefore(paidAt, 'day');
     });
   }, [data, range]);
+  const total = data?.data?.total ?? 0;
 
   const totalAmount = disbursements.reduce((sum, d) => sum + d.amount, 0);
 
@@ -132,7 +137,13 @@ export default function DisbursementListPage() {
                 />
               ),
           }}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showTotal: (t) => `共 ${t} 条`,
+            onChange: (p) => setPage(p),
+          }}
           summary={() => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={3}>

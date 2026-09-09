@@ -651,6 +651,7 @@ describe('BillingEngineService', () => {
           value: 130,
         }),
       );
+      // 无外部事务时自包事务，回写收到事务 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ getRepository: expect.any(Function) }),
@@ -691,7 +692,7 @@ describe('BillingEngineService', () => {
       );
     });
 
-    it('无水电条目时直接返回原账单', async () => {
+    it('无水电条目时保持原状', async () => {
       const bill = { ...pendingBill(), items: [] };
       billsRepo.findOne.mockResolvedValue(bill);
       const result = await service.retryBillBilling('b1');
@@ -735,6 +736,7 @@ describe('BillingEngineService', () => {
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.UNPAID,
       });
+      // 无外部事务时自包事务，回写收到事务 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ getRepository: expect.any(Function) }),

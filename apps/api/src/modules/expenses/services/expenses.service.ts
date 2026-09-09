@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
+import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
@@ -79,8 +80,8 @@ export class ExpensesService {
         (item) =>
           item.category === ExpenseCategory.UTILITY && item.name === name,
       );
-    const waterItem = utilityItem('水费');
-    const powerItem = utilityItem('电费');
+    const waterItem = utilityItem(UTILITY_ITEM_NAMES.WATER);
+    const powerItem = utilityItem(UTILITY_ITEM_NAMES.POWER);
 
     await this.dataSource.transaction(async (manager) => {
       const items = manager.getRepository(ExpenseItem);

@@ -18,6 +18,10 @@ export class SignLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
+  /**
+   * 签约编排（lease.sign），同一事务内：签约前置校验 → 创建 DRAFT 租约与费用 →
+   * 房间置 OCCUPIED。租约创建即为签约（B-2：无独立草稿停留期）。
+   */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
     const { room } = await this.leasesService.assertSignable(dto);
 

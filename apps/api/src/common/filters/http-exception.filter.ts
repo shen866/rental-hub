@@ -4,8 +4,9 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { EntityNotFoundError, QueryFailedError } from 'typeorm';
 
 interface NormalizedError {
@@ -15,16 +16,27 @@ interface NormalizedError {
   extra?: Record<string, unknown>;
 }
 
+/** 5xx 阈值：达到及以上的状态码视为服务端错误，必须落日志 */
+const SERVER_ERROR_MIN_STATUS: number = HttpStatus.INTERNAL_SERVER_ERROR;
+
 /** 统一异常响应格式：{ statusCode, message, ...extra }，并映射数据库错误 */
 @Catch()
 export class HttpExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(HttpExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
-    const response = host.switchToHttp().getResponse<Response>();
+    const http = host.switchToHttp();
+    const response = http.getResponse<Response>();
+    const request = http.getRequest<Request>();
     const { status, message, extra } = this.normalize(exception);
+
+    this.logServerError(exception, status, request);
     response.status(status).json({ statusCode: status, message, ...extra });
   }
 
-  /** 将各类异常归一化为 HTTP 状态码与消息 */
+  /**
+   * 将各类异常归一化为 HTTP 状态码与消息
+   */
   normalize(exception: unknown): NormalizedError {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
@@ -61,5 +73,24 @@ export class HttpExceptionFilter implements ExceptionFilter {
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       message: '服务器内部错误',
     };
+  }
+
+  /**
+   * 5xx 异常落服务端日志：全局过滤器接管了 Nest 内建异常处理，
+   * 若不在此记录，未知异常将无任何日志可排查。4xx 属客户端错误，不打扰日志。
+   */
+  private logServerError(
+    exception: unknown,
+    status: number,
+    request: Request,
+  ): void {
+    if (status < SERVER_ERROR_MIN_STATUS) return;
+    const detail =
+      exception instanceof Error ? exception.message : String(exception);
+    const stack = exception instanceof Error ? exception.stack : undefined;
+    this.logger.error(
+      `${request.method} ${request.originalUrl} -> ${status}: ${detail}`,
+      stack,
+    );
   }
 }

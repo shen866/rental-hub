@@ -19,6 +19,16 @@ export enum BillCategory {
   OTHER = 'OTHER',
 }
 
+/**
+ * 水电条目的标准名称。
+ * 引擎按「category === UTILITY && name === 常量」查找水电条目（bills/expenses/checkouts/ledger
+ * 多处使用），名称即查找键：修改文案会直接改变匹配逻辑，必须只通过本常量引用。
+ */
+export const UTILITY_ITEM_NAMES = {
+  WATER: '水费',
+  POWER: '电费',
+} as const;
+
 /** 账单条目：账单内的一项费用明细 */
 @Entity('bill_items')
 export class BillItem {
