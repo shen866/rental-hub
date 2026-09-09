@@ -19,7 +19,10 @@ import { findReadingAtOrBefore } from '../bills/services/meter-reading-lookup';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { Expense, ExpenseStatus } from '../expenses/entities/expense.entity';
-import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
+  MasterLease,
+} from '../master-leases/entities/master-lease.entity';
 import {
   EFFECTIVE_LEASE_STATUSES,
   Lease,
@@ -42,7 +45,7 @@ type PeriodRange = { start: Date; end: Date };
 export class LedgerService {
   constructor(private readonly dataSource: DataSource) {}
 
-  /** 单公寓账期对账 */
+  /** 单公寓账期对账（编排：公寓/租约/应收/应付/水电/押金各指标见下方辅助方法） */
   async apartmentPeriod(apartmentId: string, period: string) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({
       where: { id: apartmentId },
@@ -64,59 +67,26 @@ export class LedgerService {
         room.status === RoomStatus.MAINTENANCE,
     ).length;
 
-    const effectiveLeases = await this.dataSource.getRepository(Lease).find({
-      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
-        status,
-        room: { apartmentId },
-      })),
-    });
-    const masterLease = await this.dataSource
-      .getRepository(MasterLease)
-      .findOne({
-        where: {
-          apartmentId,
-          status: In(['ACTIVE', 'EXPIRED']),
-        },
-        order: { createdAt: 'DESC' },
-      });
+    const effectiveLeases = await this.findEffectiveLeases(apartmentId);
+    const masterLease = await this.findEffectiveMasterLease(apartmentId);
 
     // 应收 = Σ账单（source ∈ {PERIODIC, SETTLEMENT}，剔除 VOID/WRITTEN_OFF，账期 = billingDate 落在 [start, end)）
-    const bills = await this.dataSource.getRepository(Bill).find({
-      where: {
-        source: In([BillSource.PERIODIC, BillSource.SETTLEMENT]),
-        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
-        lease: { room: { apartmentId } },
-      },
-      relations: { lease: true },
-    });
-    const receivable = addMoney(
-      ...bills
-        .filter((bill) => this.inPeriod(bill.billingDate, start, end))
-        .map((bill) => bill.totalAmount),
-    );
-
+    const receivable = await this.sumReceivable(apartmentId, start, end);
     // 应付 = Σ应付（剔除 VOID，账期 = billingDate 落在 [start, end)）
-    const expenses = await this.dataSource.getRepository(Expense).find({
-      where: {
-        status: Not(ExpenseStatus.VOID),
-        masterLease: { apartmentId },
-      },
-    });
-    const payable = addMoney(
-      ...expenses
-        .filter((expense) => this.inPeriod(expense.billingDate, start, end))
-        .map((expense) => expense.totalAmount),
-    );
-
+    const payable = await this.sumPayable(apartmentId, start, end);
     // 水电差价（收益口径：Σ分表费用 − 总表费用）
-    const utilityDiff = await this.utilityDiff(apartmentId, start, end);
+    const utilityDiffAmount = await this.utilityDiff(
+      apartmentId,
+      start,
+      end,
+      masterLease,
+    );
 
     // 空置成本（分解指标）：整租租金 × 空置房间数 / 可租房间数
     const vacancyCost =
       rentableRooms > 0 && masterLease
         ? mulMoney(masterLease.rentAmount, vacantRooms / rentableRooms)
         : 0;
-
     // 租金覆盖度：Σ已生效租约租金 / 整租租金
     const totalRent = addMoney(
       ...effectiveLeases.map((lease) => lease.rentAmount),
@@ -127,6 +97,94 @@ export class LedgerService {
         : null;
 
     // 押金净头寸：收租客押金（负债）− 付房东押金（资产）
+    const { tenantDepositNet, landlordDepositNet } =
+      await this.calcDepositNets(apartmentId);
+
+    return {
+      apartmentId,
+      period,
+      receivable,
+      payable,
+      grossProfit: subMoney(receivable, payable),
+      utilityDiff: utilityDiffAmount,
+      vacancyCost,
+      occupancy:
+        rentableRooms > 0
+          ? roundMoney((rentableRooms - vacantRooms) / rentableRooms)
+          : 0,
+      rentCoverage: coverage,
+      tenantDepositNet,
+      landlordDepositNet,
+      depositNetPosition: subMoney(tenantDepositNet, landlordDepositNet),
+      totalRoomCount: rooms.length,
+      occupiedRoomCount: effectiveLeases.length,
+      effectiveLeaseCount: effectiveLeases.length,
+    };
+  }
+
+  /** 公寓下生效中的租约（ACTIVE + EXPIRED 占用中） */
+  private findEffectiveLeases(apartmentId: string) {
+    return this.dataSource.getRepository(Lease).find({
+      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+        status,
+        room: { apartmentId },
+      })),
+    });
+  }
+
+  /** 公寓当前有效的拿房合同（ACTIVE/EXPIRED，取最新） */
+  private findEffectiveMasterLease(apartmentId: string) {
+    return this.dataSource.getRepository(MasterLease).findOne({
+      where: {
+        apartmentId,
+        status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
+      },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  /** 应收：Σ账单（source ∈ {PERIODIC, SETTLEMENT}，剔除 VOID/WRITTEN_OFF，账期落在 [start, end)） */
+  private async sumReceivable(
+    apartmentId: string,
+    start: Date,
+    end: Date,
+  ): Promise<number> {
+    const bills = await this.dataSource.getRepository(Bill).find({
+      where: {
+        source: In([BillSource.PERIODIC, BillSource.SETTLEMENT]),
+        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
+        lease: { room: { apartmentId } },
+      },
+      relations: { lease: true },
+    });
+    return addMoney(
+      ...bills
+        .filter((bill) => this.inPeriod(bill.billingDate, start, end))
+        .map((bill) => bill.totalAmount),
+    );
+  }
+
+  /** 应付：Σ应付（剔除 VOID，账期落在 [start, end)） */
+  private async sumPayable(
+    apartmentId: string,
+    start: Date,
+    end: Date,
+  ): Promise<number> {
+    const expenses = await this.dataSource.getRepository(Expense).find({
+      where: {
+        status: Not(ExpenseStatus.VOID),
+        masterLease: { apartmentId },
+      },
+    });
+    return addMoney(
+      ...expenses
+        .filter((expense) => this.inPeriod(expense.billingDate, start, end))
+        .map((expense) => expense.totalAmount),
+    );
+  }
+
+  /** 押金净额：租客押金（收 − 扣 − 退）与房东押金（付 − 扣 − 收回） */
+  private async calcDepositNets(apartmentId: string) {
     const tenantDeposits = await this.dataSource.getRepository(Deposit).find({
       where: { lease: { room: { apartmentId } } },
     });
@@ -149,27 +207,7 @@ export class LedgerService {
         ),
       ),
     );
-
-    return {
-      apartmentId,
-      period,
-      receivable,
-      payable,
-      grossProfit: subMoney(receivable, payable),
-      utilityDiff,
-      vacancyCost,
-      occupancy:
-        rentableRooms > 0
-          ? roundMoney((rentableRooms - vacantRooms) / rentableRooms)
-          : 0,
-      rentCoverage: coverage,
-      tenantDepositNet,
-      landlordDepositNet,
-      depositNetPosition: subMoney(tenantDepositNet, landlordDepositNet),
-      totalRoomCount: rooms.length,
-      occupiedRoomCount: effectiveLeases.length,
-      effectiveLeaseCount: effectiveLeases.length,
-    };
+    return { tenantDepositNet, landlordDepositNet };
   }
 
   /** 概览：遍历所有公寓并汇总（v1 直接聚合，不做跨公寓指标拆分） */
@@ -220,6 +258,7 @@ export class LedgerService {
     apartmentId: string,
     start: Date,
     end: Date,
+    masterLease: MasterLease | null,
   ): Promise<number> {
     const meters = await this.dataSource.getRepository(Meter).find({
       where: [
@@ -244,6 +283,7 @@ export class LedgerService {
 
       let unitPrice = 0;
       if (meter.scope === MeterScope.ROOM && meter.roomId) {
+        // 分表单价取该房间最新生效租约的单价
         const lease = await this.dataSource.getRepository(Lease).findOne({
           where: {
             status: In(EFFECTIVE_LEASE_STATUSES),
@@ -257,15 +297,6 @@ export class LedgerService {
             : (lease?.powerUnitPrice ?? 0);
         subMeterTotal = addMoney(subMeterTotal, mulMoney(units, unitPrice));
       } else {
-        const masterLease = await this.dataSource
-          .getRepository(MasterLease)
-          .findOne({
-            where: {
-              apartmentId,
-              status: In(['ACTIVE', 'EXPIRED']),
-            },
-            order: { createdAt: 'DESC' },
-          });
         unitPrice =
           meter.type === MeterType.WATER
             ? (masterLease?.waterUnitPrice ?? 0)
