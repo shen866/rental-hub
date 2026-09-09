@@ -12,6 +12,54 @@ import { Role } from './entities/role.entity';
 import { PERMISSIONS } from './permissions.constants';
 
 /** 角色管理：系统预置角色 + 自定义角色（独立部署，全局角色） */
+type SystemRolePreset = Pick<
+  Role,
+  'code' | 'name' | 'description' | 'permissions' | 'system'
+>;
+
+/** 系统预置角色定义（owner / manager / readonly，仅缺失时播种） */
+const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
+  {
+    code: 'owner',
+    name: '所有者',
+    description: '全部系统权限',
+    permissions: ['*'],
+    system: true,
+  },
+  {
+    code: 'manager',
+    name: '管家',
+    description: '管理公寓、房间、租约、账单',
+    permissions: [
+      PERMISSIONS.APARTMENT_VIEW,
+      PERMISSIONS.APARTMENT_MANAGE,
+      PERMISSIONS.ROOM_VIEW,
+      PERMISSIONS.ROOM_MANAGE,
+      PERMISSIONS.LEASE_VIEW,
+      PERMISSIONS.LEASE_MANAGE,
+      PERMISSIONS.BILL_VIEW,
+      PERMISSIONS.BILL_MANAGE,
+      PERMISSIONS.DEPOSIT_VIEW,
+      PERMISSIONS.DEPOSIT_MANAGE,
+      PERMISSIONS.IMPORT_MANAGE,
+    ],
+    system: true,
+  },
+  {
+    code: 'readonly',
+    name: '只读成员',
+    description: '查看公寓、房间、租约、账单',
+    permissions: [
+      PERMISSIONS.APARTMENT_VIEW,
+      PERMISSIONS.ROOM_VIEW,
+      PERMISSIONS.LEASE_VIEW,
+      PERMISSIONS.BILL_VIEW,
+      PERMISSIONS.DEPOSIT_VIEW,
+    ],
+    system: true,
+  },
+];
+
 @Injectable()
 export class RolesService implements OnApplicationBootstrap {
   private readonly logger = new Logger(RolesService.name);
@@ -30,50 +78,7 @@ export class RolesService implements OnApplicationBootstrap {
 
   /** 创建 owner、manager、readonly 三个系统预置角色（仅缺失时插入） */
   async ensureSystemRoles(): Promise<void> {
-    const presets: Array<
-      Pick<Role, 'code' | 'name' | 'description' | 'permissions' | 'system'>
-    > = [
-      {
-        code: 'owner',
-        name: '所有者',
-        description: '全部系统权限',
-        permissions: ['*'],
-        system: true,
-      },
-      {
-        code: 'manager',
-        name: '管家',
-        description: '管理公寓、房间、租约、账单',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.APARTMENT_MANAGE,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.ROOM_MANAGE,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.LEASE_MANAGE,
-          PERMISSIONS.BILL_VIEW,
-          PERMISSIONS.BILL_MANAGE,
-          PERMISSIONS.DEPOSIT_VIEW,
-          PERMISSIONS.DEPOSIT_MANAGE,
-          PERMISSIONS.IMPORT_MANAGE,
-        ],
-        system: true,
-      },
-      {
-        code: 'readonly',
-        name: '只读成员',
-        description: '查看公寓、房间、租约、账单',
-        permissions: [
-          PERMISSIONS.APARTMENT_VIEW,
-          PERMISSIONS.ROOM_VIEW,
-          PERMISSIONS.LEASE_VIEW,
-          PERMISSIONS.BILL_VIEW,
-          PERMISSIONS.DEPOSIT_VIEW,
-        ],
-        system: true,
-      },
-    ];
-    for (const preset of presets) {
+    for (const preset of SYSTEM_ROLE_PRESETS) {
       const existing = await this.rolesRepository.findOneBy({
         code: preset.code,
       });
