@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import { ExpenseEngineService } from '../../expenses';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
@@ -11,10 +11,8 @@ import {
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
-import {
-  MasterLeasesService,
-  startOfMasterLeaseDay,
-} from './master-leases.service';
+import { MasterLeasesService } from './master-leases.service';
+import { startOfDay } from '../../../common/utils/date.util';
 import { depositAvailable } from '../../../common/utils/money.util';
 
 /**
@@ -33,46 +31,25 @@ export class RenewMasterLeaseService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
+  /** 续租编排入口：校验与各步骤职责见类级说明与私有方法 JSDoc */
   async execute(id: string, dto: RenewMasterLeaseDto): Promise<MasterLease> {
     const oldLease = await this.masterLeasesService.getById(id);
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以续租');
     }
+    // 与租约侧 renew-lease 对齐：结束日必须晚于衔接开始日（旧结束日次日）
+    const successorStart = startOfDay(oldLease.endDate).add(1, 'day');
+    if (!startOfDay(dto.endDate).isAfter(successorStart, 'day')) {
+      throw new BadRequestException('续租结束日必须晚于衔接开始日');
+    }
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
-      // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为空）
-      const newLeaseStart = startOfMasterLeaseDay(oldLease.endDate)
-        .add(1, 'day')
-        .toDate();
-      const newLease = await manager.getRepository(MasterLease).save(
-        manager.getRepository(MasterLease).create({
-          apartmentId: oldLease.apartmentId,
-          landlordId: oldLease.landlordId,
-          startDate: newLeaseStart,
-          endDate: startOfMasterLeaseDay(dto.endDate).toDate(),
-          rentCycle: dto.rentCycle ?? oldLease.rentCycle,
-          rentAmount: dto.rentAmount,
-          depositAmount: dto.depositAmount ?? oldLease.depositAmount,
-          utilityBillingMode:
-            dto.utilityBillingMode ?? UtilityBillingMode.METERED,
-          // 房东直缴时单价可缺省（不参与应付计算），落库置 0
-          waterUnitPrice: dto.waterUnitPrice ?? 0,
-          powerUnitPrice: dto.powerUnitPrice ?? 0,
-          freeRentDays: dto.freeRentDays ?? 0,
-          escalations: dto.escalations ?? [],
-          // 续租默认从衔接日起已交付（继承原物业交付状态）
-          deliveryDate: newLeaseStart,
-          deliveredAt: oldLease.deliveredAt ?? new Date(),
-          status: MasterLeaseStatus.DRAFT,
-        }),
-      );
-
-      // 2. 旧合同置 RENEWED（不生效、退出排他索引）
+      const newLease = await this.createSuccessorLease(oldLease, dto, manager);
+      // 旧合同置 RENEWED（不生效、退出排他索引）
       await manager.getRepository(MasterLease).update(oldLease.id, {
         status: MasterLeaseStatus.RENEWED,
       });
-
-      // 3. 新合同激活：接过排他与 Apartment.currentMasterLeaseId
+      // 新合同激活：接过排他与 Apartment.currentMasterLeaseId
       const activeLease =
         await this.masterLeasesService.activateMasterLeaseRecord(
           manager,
@@ -82,46 +59,8 @@ export class RenewMasterLeaseService {
         activeLease,
         manager,
       );
-
-      // 4. 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id）
-      const oldDeposit = await this.landlordDepositService.findByMasterLease(
-        oldLease.id,
-        manager,
-      );
-      const available = oldDeposit ? depositAvailable(oldDeposit) : 0;
-      if (oldDeposit && available > 0) {
-        await this.landlordDepositService.recordTransaction(
-          {
-            landlordDepositId: oldDeposit.id,
-            type: LandlordDepositTransactionType.DEDUCT,
-            amount: available,
-            note: `结转至新合同 ${newLease.id}`,
-          },
-          manager,
-        );
-      }
-      if (newLease.depositAmount > 0) {
-        const newDeposit = await this.landlordDepositService.create(
-          {
-            masterLeaseId: newLease.id,
-            amount: newLease.depositAmount,
-          },
-          manager,
-        );
-        if (available > 0) {
-          await this.landlordDepositService.recordTransaction(
-            {
-              landlordDepositId: newDeposit.id,
-              type: LandlordDepositTransactionType.PAY,
-              amount: available,
-              note: `自旧合同 ${oldLease.id} 结转`,
-            },
-            manager,
-          );
-        }
-      }
-
-      // 5. 新合同首期应付
+      await this.carryOverLandlordDeposit(oldLease, newLease, manager);
+      // 新合同首期应付
       await this.expenseEngine.generateMasterLeaseExpenses(
         activeLease,
         { onlyCurrentPeriod: true },
@@ -131,5 +70,80 @@ export class RenewMasterLeaseService {
     });
 
     return this.masterLeasesService.getById(newLeaseId);
+  }
+
+  /** 新建衔接合同 DRAFT（startDate = 旧 endDate 次日；递增/免租不自动续接，缺省重置为空） */
+  private async createSuccessorLease(
+    oldLease: MasterLease,
+    dto: RenewMasterLeaseDto,
+    manager: EntityManager,
+  ): Promise<MasterLease> {
+    const newLeaseStart = startOfDay(oldLease.endDate).add(1, 'day').toDate();
+    return manager.getRepository(MasterLease).save(
+      manager.getRepository(MasterLease).create({
+        apartmentId: oldLease.apartmentId,
+        landlordId: oldLease.landlordId,
+        startDate: newLeaseStart,
+        endDate: startOfDay(dto.endDate).toDate(),
+        rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+        rentAmount: dto.rentAmount,
+        depositAmount: dto.depositAmount ?? oldLease.depositAmount,
+        utilityBillingMode:
+          dto.utilityBillingMode ?? UtilityBillingMode.METERED,
+        // 房东直缴时单价可缺省（不参与应付计算），落库置 0
+        waterUnitPrice: dto.waterUnitPrice ?? 0,
+        powerUnitPrice: dto.powerUnitPrice ?? 0,
+        freeRentDays: dto.freeRentDays ?? 0,
+        escalations: dto.escalations ?? [],
+        // 续租默认从衔接日起已交付（继承原物业交付状态）
+        deliveryDate: newLeaseStart,
+        deliveredAt: oldLease.deliveredAt ?? new Date(),
+        status: MasterLeaseStatus.DRAFT,
+      }),
+    );
+  }
+
+  /** 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id） */
+  private async carryOverLandlordDeposit(
+    oldLease: MasterLease,
+    newLease: MasterLease,
+    manager: EntityManager,
+  ): Promise<void> {
+    const oldDeposit = await this.landlordDepositService.findByMasterLease(
+      oldLease.id,
+      manager,
+    );
+    const available = oldDeposit ? depositAvailable(oldDeposit) : 0;
+    if (oldDeposit && available > 0) {
+      await this.landlordDepositService.recordTransaction(
+        {
+          landlordDepositId: oldDeposit.id,
+          type: LandlordDepositTransactionType.DEDUCT,
+          amount: available,
+          note: `结转至新合同 ${newLease.id}`,
+        },
+        manager,
+      );
+    }
+    if (newLease.depositAmount > 0) {
+      const newDeposit = await this.landlordDepositService.create(
+        {
+          masterLeaseId: newLease.id,
+          amount: newLease.depositAmount,
+        },
+        manager,
+      );
+      if (available > 0) {
+        await this.landlordDepositService.recordTransaction(
+          {
+            landlordDepositId: newDeposit.id,
+            type: LandlordDepositTransactionType.PAY,
+            amount: available,
+            note: `自旧合同 ${oldLease.id} 结转`,
+          },
+          manager,
+        );
+      }
+    }
   }
 }

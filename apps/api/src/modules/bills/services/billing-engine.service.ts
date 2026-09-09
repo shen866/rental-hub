@@ -897,7 +897,10 @@ export class BillingEngineService {
     await this.billItems(manager).update(powerItem.id, { amount: powerAmount });
     await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
-    return bill;
+    return this.bills(manager).findOne({
+      where: { id: bill.id },
+      relations: { items: true },
+    }) as Promise<Bill>;
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */

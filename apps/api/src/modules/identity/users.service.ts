@@ -7,8 +7,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import * as bcrypt from 'bcryptjs';
 import { Repository } from 'typeorm';
+import { hashPassword } from '../../common/utils/password.util';
 import { Role } from './entities/role.entity';
 import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
@@ -78,8 +78,7 @@ export class UsersService {
     if (existing) throw new ConflictException('该手机号已注册');
     const role = await this.rolesService.findById(data.roleId);
     if (!role) throw new NotFoundException('角色不存在');
-    const rounds = this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
-    const passwordHash = await bcrypt.hash(data.password, rounds);
+    const passwordHash = await hashPassword(data.password, this.configService);
     return this.createUser({
       phone: data.phone,
       username: data.username,

@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Raw, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments';
@@ -20,8 +21,10 @@ import { isImportedLeaseManaged } from '../entities/import-handover';
 import {
   LeaseLifecycleService,
   LeaseWithExpiredFlag,
-  startOfLeaseDay,
 } from './lease-lifecycle.service';
+
+/** 押金默认金额 = 房租 × 该倍数（F-8） */
+const DEFAULT_DEPOSIT_MULTIPLIER = 2;
 
 @Injectable()
 export class LeasesService {
@@ -37,6 +40,7 @@ export class LeasesService {
     private readonly lifecycle: LeaseLifecycleService,
   ) {}
 
+  /** 租约列表（含房间/公寓/租客/费用与是否已过期标记） */
   async list(
     filters?: ListLeasesQueryDto,
   ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
@@ -63,6 +67,7 @@ export class LeasesService {
     };
   }
 
+  /** 租约详情（含关联信息与是否已过期标记） */
   async getById(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
       where: {
@@ -83,6 +88,7 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
+  /** 签约前置校验：房间存在且空置、公寓可租、租客存在 */
   async assertSignable(dto: CreateLeaseDto): Promise<{ room: Room }> {
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
@@ -110,6 +116,7 @@ export class LeasesService {
     return { room };
   }
 
+  /** 创建租约记录（日期对齐 UTC 零点；押金缺省为房租两倍，可覆盖） */
   async createLeaseRecord(
     manager: EntityManager,
     dto: CreateLeaseDto,
@@ -119,12 +126,14 @@ export class LeasesService {
       manager.getRepository(Lease).create({
         roomId: dto.roomId,
         tenantId: dto.tenantId,
-        startDate: startOfLeaseDay(dto.startDate).toDate(),
-        endDate: startOfLeaseDay(dto.endDate).toDate(),
+        startDate: startOfDay(dto.startDate).toDate(),
+        endDate: startOfDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
-        // 押金默认两倍房租（F-8），可覆盖为任意金额（含 0）
-        depositAmount: dto.roomDepositAmount ?? mulMoney(dto.rentAmount, 2),
+        // 押金默认 DEFAULT_DEPOSIT_MULTIPLIER 倍房租（F-8），可覆盖为任意金额（含 0）
+        depositAmount:
+          dto.roomDepositAmount ??
+          mulMoney(dto.rentAmount, DEFAULT_DEPOSIT_MULTIPLIER),
         keyDepositAmount: dto.keyDepositAmount ?? 0,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
@@ -142,12 +151,14 @@ export class LeasesService {
     return { lease, fees };
   }
 
+  /** 房间置占用（签约/激活时由编排层调用） */
   async occupyRoom(manager: EntityManager, roomId: string): Promise<void> {
     await manager.getRepository(Room).update(roomId, {
       status: RoomStatus.OCCUPIED,
     });
   }
 
+  /** 变更生效租约的租金/单价/费用（费用整体替换：软删旧费用后写入新费用） */
   async update(
     id: string,
     dto: UpdateLeaseDto,
@@ -157,12 +168,12 @@ export class LeasesService {
       throw new BadRequestException('仅生效租约可以变更');
     }
     // 结束日校验（F-21）：补定/延长结束日须晚于起租日且不早于今天，避免变更即过期
-    const endDate = dto.endDate ? startOfLeaseDay(dto.endDate) : null;
+    const endDate = dto.endDate ? startOfDay(dto.endDate) : null;
     if (endDate) {
-      if (!endDate.isAfter(startOfLeaseDay(lease.startDate), 'day')) {
+      if (!endDate.isAfter(startOfDay(lease.startDate), 'day')) {
         throw new BadRequestException('结束日期必须晚于起租日期');
       }
-      if (endDate.isBefore(startOfLeaseDay(new Date()), 'day')) {
+      if (endDate.isBefore(startOfDay(new Date()), 'day')) {
         throw new BadRequestException('结束日期不能早于今天');
       }
     }
@@ -195,6 +206,7 @@ export class LeasesService {
     return this.getById(id);
   }
 
+  /** 激活前置校验：租约为草稿、房间已空置、公寓可租 */
   async assertActivatable(id: string): Promise<{ lease: Lease }> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
@@ -217,6 +229,7 @@ export class LeasesService {
     return { lease };
   }
 
+  /** 租约置 ACTIVE（返回更新后的实体副本） */
   async activateLeaseRecord(
     manager: EntityManager,
     lease: Lease,
@@ -225,25 +238,5 @@ export class LeasesService {
       status: LeaseStatus.ACTIVE,
     });
     return { ...lease, status: LeaseStatus.ACTIVE };
-  }
-
-  async terminate(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
-    const lease = await this.leasesRepository.findOne({
-      where: { id },
-    });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (lease.status !== LeaseStatus.ACTIVE) {
-      throw new BadRequestException('仅生效租约可以退租');
-    }
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Lease).update(id, {
-        status: LeaseStatus.TERMINATED,
-        terminatedAt: new Date(),
-      });
-      await manager
-        .getRepository(Room)
-        .update(lease.roomId, { status: RoomStatus.VACANT });
-    });
-    return this.getById(id);
   }
 }

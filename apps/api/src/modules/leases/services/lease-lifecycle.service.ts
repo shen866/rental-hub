@@ -1,16 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { DataSource, LessThan, Repository, Raw } from 'typeorm';
+import { startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
-
-dayjs.extend(utc);
-
-export const startOfLeaseDay = (date: Date | string) =>
-  dayjs.utc(date).startOf('day');
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
@@ -37,7 +31,7 @@ export class LeaseLifecycleService {
     if (lease.endDate === null) return false;
     return (
       lease.status === LeaseStatus.ACTIVE &&
-      startOfLeaseDay(today).isAfter(startOfLeaseDay(lease.endDate), 'day')
+      startOfDay(today).isAfter(startOfDay(lease.endDate), 'day')
     );
   }
 
@@ -62,7 +56,7 @@ export class LeaseLifecycleService {
       where: {
         status: LeaseStatus.ACTIVE,
         autoRenew: true,
-        endDate: LessThan(startOfLeaseDay(today).toDate()),
+        endDate: LessThan(startOfDay(today).toDate()),
       },
       select: { id: true, endDate: true, importHandover: true },
     });
@@ -110,7 +104,7 @@ export class LeaseLifecycleService {
       {
         status: LeaseStatus.ACTIVE,
         autoRenew: false,
-        endDate: LessThan(startOfLeaseDay(today).toDate()),
+        endDate: LessThan(startOfDay(today).toDate()),
         importHandover: Raw(
           (alias) =>
             `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,

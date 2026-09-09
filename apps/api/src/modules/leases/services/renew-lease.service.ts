@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
@@ -28,6 +28,12 @@ export class RenewLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
+  /**
+   * 续租编排（lease.renew），同一事务内：
+   * 旧约置 RENEWED（让出房间排他）→ 新约落库并直接 ACTIVE（开始日 = 旧结束日次日，
+   * 无空窗）→ 发布 LeaseActivated → 旧押金结转（旧记 DEDUCT、新记 CHARGE）→
+   * 新押金高于结转额的补差生成 DEPOSIT 账单。
+   */
   async execute(leaseId: string, dto: RenewLeaseDto, operatorId: string) {
     const oldLease = await this.dataSource.getRepository(Lease).findOne({
       where: { id: leaseId },
@@ -90,94 +96,136 @@ export class RenewLeaseService {
         manager,
       );
 
-      const oldDeposits = await this.depositService.findByLeaseId(
+      const carried = await this.carryOverDeposits(
         leaseId,
+        newLease,
+        dto,
+        operatorId,
         manager,
       );
-      const carried: Array<{ type: DepositType; amount: number }> = [];
-      for (const oldDeposit of oldDeposits) {
-        const available = depositAvailable(oldDeposit);
-        if (available <= 0) continue;
-        await this.depositService.recordTransaction(
-          {
-            depositId: oldDeposit.id,
-            type: DepositTransactionType.DEDUCT,
-            amount: available,
-            operatorId,
-            note: `押金结转至新合同 ${newLease.id}`,
-          },
-          manager,
-        );
-        carried.push({ type: oldDeposit.type, amount: available });
-      }
-
-      for (const item of carried) {
-        const requested =
-          item.type === DepositType.ROOM
-            ? dto.roomDepositAmount
-            : dto.keyDepositAmount;
-        const target = Math.max(item.amount, requested ?? item.amount);
-        const newDeposit = await this.depositService.create(
-          {
-            leaseId: newLease.id,
-            billId: null,
-            type: item.type,
-            amount: target,
-          },
-          manager,
-        );
-        await this.depositService.recordTransaction(
-          {
-            depositId: newDeposit.id,
-            type: DepositTransactionType.CHARGE,
-            amount: item.amount,
-            operatorId,
-            note: `自旧合同 ${leaseId} 结转`,
-          },
-          manager,
-        );
-        const delta = subMoney(target, item.amount);
-        if (delta > 0) {
-          const bill = await manager.getRepository(Bill).save(
-            manager.getRepository(Bill).create({
-              leaseId: newLease.id,
-              billingDate: startDate,
-              dueDate: startDate,
-              status: BillStatus.UNPAID,
-              source: BillSource.DEPOSIT,
-              totalAmount: delta,
-              paidAmount: 0,
-            }),
-          );
-          await manager.getRepository(BillItem).save(
-            manager.getRepository(BillItem).create({
-              billId: bill.id,
-              category: BillCategory.DEPOSIT,
-              name:
-                item.type === DepositType.ROOM
-                  ? '房租押金补差'
-                  : '钥匙押金补差',
-              amount: delta,
-              periodStart: startDate,
-              periodEnd: endDate,
-            }),
-          );
-          await manager.getRepository(Deposit).update(newDeposit.id, {
-            billId: bill.id,
-          });
-          await this.outbox.record(
-            {
-              eventType: DomainEventType.BillGenerated,
-              aggregateType: AggregateType.Bill,
-              aggregateId: bill.id,
-              payload: { billId: bill.id, leaseId: newLease.id },
-            },
-            manager,
-          );
-        }
-      }
 
       return { leaseId: newLease.id, carried };
     });
+  }
+
+  /**
+   * 旧押金结转：旧押金按可用余额记 DEDUCT（note 指向新合同），
+   * 再逐笔转入新合同押金并记 CHARGE；返回结转清单（类型 + 结转金额）。
+   */
+  private async carryOverDeposits(
+    oldLeaseId: string,
+    newLease: Lease,
+    dto: RenewLeaseDto,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<Array<{ type: DepositType; amount: number }>> {
+    const oldDeposits = await this.depositService.findByLeaseId(
+      oldLeaseId,
+      manager,
+    );
+    const carried: Array<{ type: DepositType; amount: number }> = [];
+    for (const oldDeposit of oldDeposits) {
+      const available = depositAvailable(oldDeposit);
+      if (available <= 0) continue;
+      await this.depositService.recordTransaction(
+        {
+          depositId: oldDeposit.id,
+          type: DepositTransactionType.DEDUCT,
+          amount: available,
+          operatorId,
+          note: `押金结转至新合同 ${newLease.id}`,
+        },
+        manager,
+      );
+      carried.push({ type: oldDeposit.type, amount: available });
+    }
+
+    for (const item of carried) {
+      await this.createCarriedDeposit(
+        oldLeaseId,
+        newLease,
+        item,
+        dto,
+        operatorId,
+        manager,
+      );
+    }
+    return carried;
+  }
+
+  /**
+   * 在新合同创建结转押金：金额取「结转额与本次申请额的较大者」；
+   * 目标金额高于结转额时生成押金补差账单（DEPOSIT 条目）并发布出账事件。
+   */
+  private async createCarriedDeposit(
+    oldLeaseId: string,
+    newLease: Lease,
+    item: { type: DepositType; amount: number },
+    dto: RenewLeaseDto,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const requested =
+      item.type === DepositType.ROOM
+        ? dto.roomDepositAmount
+        : dto.keyDepositAmount;
+    const target = Math.max(item.amount, requested ?? item.amount);
+    const newDeposit = await this.depositService.create(
+      {
+        leaseId: newLease.id,
+        billId: null,
+        type: item.type,
+        amount: target,
+      },
+      manager,
+    );
+    await this.depositService.recordTransaction(
+      {
+        depositId: newDeposit.id,
+        type: DepositTransactionType.CHARGE,
+        amount: item.amount,
+        operatorId,
+        note: `自旧合同 ${oldLeaseId} 结转`,
+      },
+      manager,
+    );
+    const delta = subMoney(target, item.amount);
+    if (delta > 0) {
+      const bill = await manager.getRepository(Bill).save(
+        manager.getRepository(Bill).create({
+          leaseId: newLease.id,
+          billingDate: newLease.startDate,
+          dueDate: newLease.startDate,
+          status: BillStatus.UNPAID,
+          source: BillSource.DEPOSIT,
+          totalAmount: delta,
+          paidAmount: 0,
+        }),
+      );
+      await manager.getRepository(BillItem).save(
+        manager.getRepository(BillItem).create({
+          billId: bill.id,
+          category: BillCategory.DEPOSIT,
+          name:
+            item.type === DepositType.ROOM ? '房租押金补差' : '钥匙押金补差',
+          amount: delta,
+          periodStart: newLease.startDate,
+          // 不定期租约（自动续租）无结束日，条目期间起止同日（与退租押金条目口径一致）
+          periodEnd: newLease.endDate ?? newLease.startDate,
+        }),
+      );
+      await manager.getRepository(Deposit).update(newDeposit.id, {
+        billId: bill.id,
+      });
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.BillGenerated,
+          aggregateType: AggregateType.Bill,
+          aggregateId: bill.id,
+          payload: { billId: bill.id, leaseId: newLease.id },
+        },
+        manager,
+      );
+    }
   }
 }

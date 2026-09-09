@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
-import { EntityManager, LessThan, MoreThan } from 'typeorm';
+import { EntityManager, LessThan, MoreThan, Raw } from 'typeorm';
+import { dateKeyOf } from '../../../common/utils/date.util';
 import { Meter } from '../../apartments/entities/meter.entity';
 import {
   MeterTransitionDto,
@@ -28,8 +29,15 @@ export async function saveMeterReading(
     lock: { mode: 'pessimistic_write' },
   });
   const repo = manager.getRepository(MeterReading);
+  // 以 UTC 日历日键等值匹配 date 列（不受会话时区影响），
+  // 避免 JS Date 相等匹配在负 UTC 偏移时区下失效导致同日重复插入
   const existing = await repo.findOne({
-    where: { meterId: input.meterId, readingDate: input.readingDate },
+    where: {
+      meterId: input.meterId,
+      readingDate: Raw((alias) => `${alias} = :dateKey`, {
+        dateKey: dateKeyOf(input.readingDate),
+      }),
+    },
     order: { createdAt: 'DESC' },
   });
   if (existing) {

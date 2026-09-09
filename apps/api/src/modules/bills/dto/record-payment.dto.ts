@@ -8,6 +8,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
 import { PaymentMethod } from '../entities/payment-method.enum';
 
 /** 收款请求（账单级与租约级共用） */
@@ -19,7 +20,7 @@ export class RecordPaymentDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
-  @Max(10)
+  @Max(MAX_DISCOUNT_AMOUNT)
   discountAmount?: number;
 
   @IsEnum(PaymentMethod)

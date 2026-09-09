@@ -22,6 +22,7 @@ export class ActivateMasterLeaseService {
     private readonly signMasterLeaseService: SignMasterLeaseService,
   ) {}
 
+  /** 激活编排（masterLease.activate）：激活合同并联动公寓经营状态与当前合同指针。 */
   async execute(id: string): Promise<MasterLease> {
     const { masterLease } =
       await this.masterLeasesService.assertActivatable(id);

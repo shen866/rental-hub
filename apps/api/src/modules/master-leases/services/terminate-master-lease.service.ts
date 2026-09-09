@@ -78,148 +78,36 @@ export class TerminateMasterLeaseService {
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以退房');
     }
-
-    // 前置：公寓下不得存在生效租约，否则 blocked（人工选择等待或转 forceTerminate）
-    const blockingLeases = await this.leaseQueries.findEffectiveByApartment(
-      masterLease.apartmentId,
-    );
-    if (blockingLeases.length > 0) {
-      throw new ConflictException({
-        message: '公寓内存在生效中的租约，无法退房',
-        blockedLeases: blockingLeases.map((lease) => ({
-          leaseId: lease.id,
-          roomId: lease.roomId,
-          roomNo: lease.room?.roomNo,
-          status: lease.status,
-          endDate: lease.endDate,
-        })),
-      });
-    }
-
+    await this.assertNoBlockingLeases(masterLease);
     if (dto.paymentAmount && !dto.paymentMethod) {
       throw new BadRequestException('结清应付时必须指定付款方式');
     }
 
     const { checkoutId, settlementId } = await this.dataSource.transaction(
       async (manager) => {
-        // 1. 创建验收单 PENDING → 录入验收与损坏扣款 → INSPECTED
-        const checkout = await manager.getRepository(Checkout).save(
-          manager.getRepository(Checkout).create({
-            masterLeaseId: id,
-            status: CheckoutStatus.PENDING,
-          }),
-        );
-        await manager.getRepository(Checkout).update(checkout.id, {
-          status: CheckoutStatus.INSPECTED,
-          inspectionNote: dto.inspectionNote ?? null,
-          damageDeduction: dto.damageDeduction ?? 0,
-        });
-
-        // 2. 补齐到期应付（幂等）后结清未结应付；差额转 outstandingAmount
-        await this.expenseEngine.generateMasterLeaseExpenses(
+        const checkout = await this.createInspectedCheckout(id, dto, manager);
+        const outstanding = await this.settleOpenExpenses(
           masterLease,
-          {},
+          dto,
+          operatorId,
           manager,
         );
-        if (dto.paymentAmount) {
-          await this.expensePayments.recordMasterLeasePayment(
-            id,
-            operatorId,
-            { amount: dto.paymentAmount, method: dto.paymentMethod! },
-            manager,
-          );
-        }
-        const outstanding = await this.sumOutstanding(id, manager);
-        const utilityOutstanding = await this.sumUtilityOutstanding(
+        const depositSettlement = await this.settleDepositByInspection(
           id,
+          dto,
+          operatorId,
           manager,
         );
-
-        // 3. 押金清算：按验收结果被扣 + 回收（写流水）
-        const deposit = await this.landlordDepositService.findByMasterLease(
+        const settlement = await this.createSettlementSnapshot(
+          checkout.id,
           id,
+          dto,
+          outstanding,
+          depositSettlement,
           manager,
         );
-        let depositApplied = 0;
-        let depositReturned = 0;
-        if (deposit) {
-          const available = depositAvailable(deposit);
-          depositApplied = Math.min(dto.damageDeduction ?? 0, available);
-          depositReturned = subMoney(available, depositApplied);
-          await this.settleDeposit.execute(
-            id,
-            {
-              deductAmount: depositApplied,
-              recoverAmount: depositReturned,
-              recoverMethod: dto.recoverMethod,
-              note: '退房清算',
-              operatorId,
-            },
-            manager,
-          );
-        }
-
-        // 4. 清算单（只读快照）→ SETTLED
-        const settlement = await manager.getRepository(Settlement).save(
-          manager.getRepository(Settlement).create({
-            checkoutId: checkout.id,
-            masterLeaseId: id,
-            unpaidAmount: outstanding,
-            utilityAmount: utilityOutstanding,
-            damageAmount: dto.damageDeduction ?? 0,
-            depositAppliedAmount: depositApplied,
-            depositReturnedAmount: depositReturned,
-            outstandingAmount: outstanding,
-            status: SettlementStatus.SETTLED,
-          }),
-        );
-
-        // 5. 验收单 SETTLED；合同 TERMINATED；清空当前合同指针
-        await manager.getRepository(Checkout).update(checkout.id, {
-          status: CheckoutStatus.SETTLED,
-        });
-        await manager.getRepository(MasterLease).update(id, {
-          status: MasterLeaseStatus.TERMINATED,
-          terminatedAt: new Date(),
-        });
-        await this.apartmentsService.setCurrentMasterLease(
-          masterLease.apartmentId,
-          null,
-          manager,
-        );
-        await manager.getRepository(Apartment).update(masterLease.apartmentId, {
-          status: ApartmentStatus.TERMINATED,
-          operationStatus: ApartmentOperationStatus.NORMAL,
-        });
-
-        // 6. 房态仅防御性清 OCCUPIED（MAINTENANCE/SELF_USE 不动）
-        await manager.getRepository(Room).update(
-          {
-            apartmentId: masterLease.apartmentId,
-            status: RoomStatus.OCCUPIED,
-          },
-          { status: RoomStatus.VACANT },
-        );
-
-        // 域事件：拿房合同终止 + 退房结算完成（同事务，ADR-002）
-        await this.outbox.record(
-          {
-            eventType: DomainEventType.MasterLeaseTerminated,
-            aggregateType: AggregateType.MasterLease,
-            aggregateId: id,
-            payload: { masterLeaseId: id },
-          },
-          manager,
-        );
-        await this.outbox.record(
-          {
-            eventType: DomainEventType.CheckoutSettled,
-            aggregateType: AggregateType.Checkout,
-            aggregateId: checkout.id,
-            payload: { checkoutId: checkout.id, masterLeaseId: id },
-          },
-          manager,
-        );
+        await this.finalizeTermination(masterLease, checkout.id, manager);
+        await this.recordTerminateEvents(id, checkout.id, manager);
 
         return { checkoutId: checkout.id, settlementId: settlement.id };
       },
@@ -239,6 +127,212 @@ export class TerminateMasterLeaseService {
       checkout: checkout as Checkout,
       settlement: settlement as Settlement,
     };
+  }
+
+  /** 前置：公寓下不得存在生效租约，否则 blocked（人工选择等待或转 forceTerminate） */
+  private async assertNoBlockingLeases(
+    masterLease: MasterLease,
+  ): Promise<void> {
+    const blockingLeases = await this.leaseQueries.findEffectiveByApartment(
+      masterLease.apartmentId,
+    );
+    if (blockingLeases.length === 0) return;
+    throw new ConflictException({
+      message: '公寓内存在生效中的租约，无法退房',
+      blockedLeases: blockingLeases.map((lease) => ({
+        leaseId: lease.id,
+        roomId: lease.roomId,
+        roomNo: lease.room?.roomNo,
+        status: lease.status,
+        endDate: lease.endDate,
+      })),
+    });
+  }
+
+  /** 步骤 1：创建验收单 PENDING → 录入验收与损坏扣款 → INSPECTED */
+  private async createInspectedCheckout(
+    masterLeaseId: string,
+    dto: TerminateMasterLeaseDto,
+    manager: EntityManager,
+  ): Promise<Checkout> {
+    const checkout = await manager.getRepository(Checkout).save(
+      manager.getRepository(Checkout).create({
+        masterLeaseId,
+        status: CheckoutStatus.PENDING,
+      }),
+    );
+    await manager.getRepository(Checkout).update(checkout.id, {
+      status: CheckoutStatus.INSPECTED,
+      inspectionNote: dto.inspectionNote ?? null,
+      damageDeduction: dto.damageDeduction ?? 0,
+    });
+    return { ...checkout, status: CheckoutStatus.INSPECTED };
+  }
+
+  /** 步骤 2：补齐到期应付（幂等）后按付款参数结清，返回未结差额与其中水电部分 */
+  private async settleOpenExpenses(
+    masterLease: MasterLease,
+    dto: TerminateMasterLeaseDto,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<{ outstanding: number; utilityOutstanding: number }> {
+    await this.expenseEngine.generateMasterLeaseExpenses(
+      masterLease,
+      {},
+      manager,
+    );
+    if (dto.paymentAmount) {
+      await this.expensePayments.recordMasterLeasePayment(
+        masterLease.id,
+        operatorId,
+        { amount: dto.paymentAmount, method: dto.paymentMethod! },
+        manager,
+      );
+    }
+    return this.sumOutstandingAmounts(masterLease.id, manager);
+  }
+
+  /** 押金清算入参（按验收结果被扣 + 回收） */
+  private async settleDepositByInspection(
+    masterLeaseId: string,
+    dto: TerminateMasterLeaseDto,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<{ applied: number; returned: number }> {
+    const deposit = await this.landlordDepositService.findByMasterLease(
+      masterLeaseId,
+      manager,
+    );
+    if (!deposit) return { applied: 0, returned: 0 };
+    const available = depositAvailable(deposit);
+    const applied = Math.min(dto.damageDeduction ?? 0, available);
+    const returned = subMoney(available, applied);
+    await this.settleDeposit.execute(
+      masterLeaseId,
+      {
+        deductAmount: applied,
+        recoverAmount: returned,
+        recoverMethod: dto.recoverMethod,
+        note: '退房清算',
+        operatorId,
+      },
+      manager,
+    );
+    return { applied, returned };
+  }
+
+  /** 步骤 4：创建清算单（只读快照）并置 SETTLED */
+  private async createSettlementSnapshot(
+    checkoutId: string,
+    masterLeaseId: string,
+    dto: TerminateMasterLeaseDto,
+    outstanding: { outstanding: number; utilityOutstanding: number },
+    depositSettlement: { applied: number; returned: number },
+    manager: EntityManager,
+  ): Promise<Settlement> {
+    return manager.getRepository(Settlement).save(
+      manager.getRepository(Settlement).create({
+        checkoutId,
+        masterLeaseId,
+        unpaidAmount: outstanding.outstanding,
+        utilityAmount: outstanding.utilityOutstanding,
+        damageAmount: dto.damageDeduction ?? 0,
+        depositAppliedAmount: depositSettlement.applied,
+        depositReturnedAmount: depositSettlement.returned,
+        outstandingAmount: outstanding.outstanding,
+        status: SettlementStatus.SETTLED,
+      }),
+    );
+  }
+
+  /** 步骤 5/6：验收单 SETTLED、合同 TERMINATED、清空合同指针、公寓置终态、防御性释放房间 */
+  private async finalizeTermination(
+    masterLease: MasterLease,
+    checkoutId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Checkout).update(checkoutId, {
+      status: CheckoutStatus.SETTLED,
+    });
+    await manager.getRepository(MasterLease).update(masterLease.id, {
+      status: MasterLeaseStatus.TERMINATED,
+      terminatedAt: new Date(),
+    });
+    await this.apartmentsService.setCurrentMasterLease(
+      masterLease.apartmentId,
+      null,
+      manager,
+    );
+    await manager.getRepository(Apartment).update(masterLease.apartmentId, {
+      status: ApartmentStatus.TERMINATED,
+      operationStatus: ApartmentOperationStatus.NORMAL,
+    });
+    // 房态仅防御性清 OCCUPIED（MAINTENANCE/SELF_USE 不动）
+    await manager.getRepository(Room).update(
+      {
+        apartmentId: masterLease.apartmentId,
+        status: RoomStatus.OCCUPIED,
+      },
+      { status: RoomStatus.VACANT },
+    );
+  }
+
+  /** 域事件：拿房合同终止 + 退房结算完成（同事务，ADR-002） */
+  private async recordTerminateEvents(
+    masterLeaseId: string,
+    checkoutId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.MasterLeaseTerminated,
+        aggregateType: AggregateType.MasterLease,
+        aggregateId: masterLeaseId,
+        payload: { masterLeaseId },
+      },
+      manager,
+    );
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.CheckoutSettled,
+        aggregateType: AggregateType.Checkout,
+        aggregateId: checkoutId,
+        payload: { checkoutId, masterLeaseId },
+      },
+      manager,
+    );
+  }
+
+  /**
+   * 未结应付差额与其中总表水电部分（清算快照口径）。
+   * 一次取回含条目的应付列表合并计算，避免同条件查库两次。
+   */
+  private async sumOutstandingAmounts(
+    masterLeaseId: string,
+    manager: EntityManager,
+  ): Promise<{ outstanding: number; utilityOutstanding: number }> {
+    const expenses = await manager.getRepository(Expense).find({
+      where: {
+        masterLeaseId,
+        status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
+      },
+      relations: { items: true },
+    });
+    let outstanding = 0;
+    let utilityOutstanding = 0;
+    for (const expense of expenses) {
+      outstanding = addMoney(
+        outstanding,
+        Math.max(0, subMoney(expense.totalAmount, expense.paidAmount)),
+      );
+      utilityOutstanding = addMoney(
+        utilityOutstanding,
+        ...expense.items
+          .filter((item) => item.category === ExpenseCategory.UTILITY)
+          .map((item) => item.amount),
+      );
+    }
+    return { outstanding, utilityOutstanding };
   }
 
   /** 未结应付差额合计（结不清的部分由二房东补付） */

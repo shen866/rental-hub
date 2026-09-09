@@ -27,6 +27,7 @@ export class SignMasterLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
+  /** 签约编排（masterLease.sign），同一事务内：合同落库 → 排他激活 → 房东押金创建。 */
   async execute(dto: SignMasterLeaseDto): Promise<MasterLease> {
     await this.masterLeasesService.assertSignable(dto);
 

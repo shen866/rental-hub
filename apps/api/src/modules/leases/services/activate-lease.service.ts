@@ -17,6 +17,7 @@ export class ActivateLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
+  /** 激活编排（lease.activate），同一事务内：激活前置校验 → 租约置 ACTIVE。 */
   async execute(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const { lease } = await this.leasesService.assertActivatable(id);
 

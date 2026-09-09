@@ -1,7 +1,6 @@
 import { RecordRefundDto } from '../dto/record-refund.dto';
 import { Payment } from '../entities/payment.entity';
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -34,7 +33,6 @@ import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
-import { BillCategory } from '../entities/bill-item.entity';
 import { Bill } from '../entities/bill.entity';
 import {
   BillDetailResponseDto,
@@ -154,18 +152,6 @@ export class BillsController {
     description: '仅包含水电项目的账单需要重新出账',
   })
   async retryBilling(@Param('id', ParseUUIDPipe) id: string) {
-    const bill = await this.billsService.getById(id);
-    const hasUtilityItems =
-      bill.items.some(
-        (item) =>
-          item.category === BillCategory.UTILITY && item.name === '水费',
-      ) &&
-      bill.items.some(
-        (item) =>
-          item.category === BillCategory.UTILITY && item.name === '电费',
-      );
-    if (!hasUtilityItems)
-      throw new BadRequestException('仅包含水电项目的账单需要重新出账');
     return this.billingEngine.retryBillBilling(id);
   }
 

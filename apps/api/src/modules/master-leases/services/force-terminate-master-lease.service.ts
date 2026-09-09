@@ -25,6 +25,7 @@ export class ForceTerminateMasterLeaseService {
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
   ) {}
 
+  /** 强制清退编排：无视生效租约阻塞，串联租客侧退租与房东侧退房（损失 v1 仅记录） */
   async execute(
     masterLeaseId: string,
     dto: ForceTerminateMasterLeaseDto,

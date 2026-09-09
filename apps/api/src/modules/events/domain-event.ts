@@ -1,7 +1,7 @@
 /**
  * 域事件定义（ADR-002）。
  *
- * 首批 8 个域事件：跨上下文协作一律以「发布事件 → 下游订阅」进行，
+ * 首批域事件（数量随业务演进增长，以 DomainEventType 枚举为准）：跨上下文协作一律以「发布事件 → 下游订阅」进行，
  * 事件与业务变更同事务写入 outbox_events 表（OutboxPublisher），
  * 由 OutboxDispatcher 轮询投递到进程内 DomainEventBus。
  */

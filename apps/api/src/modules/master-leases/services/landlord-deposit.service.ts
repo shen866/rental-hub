@@ -4,7 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  resolveDepositStatus,
+  summarizeDepositTransactions,
+} from '../../../common/utils/deposit.util';
+import { subMoney } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   LandlordDepositTransaction,
@@ -161,7 +165,7 @@ export class LandlordDepositService {
     return transaction;
   }
 
-  /** 按流水重算押金金额快照与状态（§4.3 判定表） */
+  /** 按流水重算押金金额快照与状态（共享 §4.3 判定表实现） */
   async refresh(depositId: string, manager?: EntityManager): Promise<void> {
     const deposit = await this.deposits(manager).findOne({
       where: { id: depositId },
@@ -170,36 +174,19 @@ export class LandlordDepositService {
     const transactions = await this.transactions(manager).find({
       where: { landlordDepositId: depositId },
     });
-    const sumOf = (type: LandlordDepositTransactionType) =>
-      addMoney(
-        ...transactions
-          .filter((transaction) => transaction.type === type)
-          .map((transaction) => transaction.amount),
-      );
-    const paidAmount = sumOf(LandlordDepositTransactionType.PAY);
-    const deductedAmount = sumOf(LandlordDepositTransactionType.DEDUCT);
-    const refundedAmount = sumOf(LandlordDepositTransactionType.RECOVER);
-
-    const disposed = addMoney(deductedAmount, refundedAmount);
-    let status: LandlordDepositStatus;
-    if (paidAmount === 0) {
-      status = LandlordDepositStatus.UNPAID;
-    } else if (disposed >= paidAmount && deductedAmount > 0) {
-      // 混合处置终态优先级 DEDUCTED > REFUNDED
-      status = LandlordDepositStatus.DEDUCTED;
-    } else if (disposed >= paidAmount) {
-      status = LandlordDepositStatus.REFUNDED;
-    } else if (paidAmount < deposit.amount) {
-      status = LandlordDepositStatus.PARTIAL;
-    } else {
-      status = LandlordDepositStatus.PAID;
-    }
-
-    await this.deposits(manager).update(depositId, {
-      paidAmount,
-      deductedAmount,
-      refundedAmount,
-      status,
+    const snapshot = summarizeDepositTransactions(transactions, {
+      paid: LandlordDepositTransactionType.PAY,
+      deducted: LandlordDepositTransactionType.DEDUCT,
+      refunded: LandlordDepositTransactionType.RECOVER,
     });
+    const status = resolveDepositStatus(snapshot, deposit.amount, {
+      unpaid: LandlordDepositStatus.UNPAID,
+      deducted: LandlordDepositStatus.DEDUCTED,
+      refunded: LandlordDepositStatus.REFUNDED,
+      partial: LandlordDepositStatus.PARTIAL,
+      paid: LandlordDepositStatus.PAID,
+    });
+
+    await this.deposits(manager).update(depositId, { ...snapshot, status });
   }
 }

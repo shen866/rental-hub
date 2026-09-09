@@ -3282,6 +3282,25 @@
                 "DEPOSIT_DEDUCT"
               ]
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -3290,10 +3309,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Disbursement"
-                  }
+                  "$ref": "#/components/schemas/PaginatedDisbursement"
                 }
               }
             }
@@ -5338,7 +5354,7 @@
           },
           "discountAmount": {
             "type": "number",
-            "description": "减免金额（0~10 元，含抹零与小额优惠）"
+            "description": "减免金额（0~MAX_DISCOUNT_AMOUNT 元，含抹零与小额优惠，见 settlement.util）"
           },
           "method": {
             "enum": [
@@ -8310,6 +8326,21 @@
           "pendingExpenseCount",
           "completedExpenseIds"
         ]
+      },
+      "PaginatedDisbursement": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Disbursement"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "ApartmentPeriodResultDto": {
         "type": "object",

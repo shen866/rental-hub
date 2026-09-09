@@ -16,6 +16,7 @@ export class LandlordsService {
     private readonly landlordsRepository: Repository<Landlord>,
   ) {}
 
+  /** 房东列表（支持姓名/手机号模糊搜索） */
   async list(
     keyword?: string,
     page?: number,
@@ -32,6 +33,7 @@ export class LandlordsService {
     );
   }
 
+  /** 创建房东（手机号唯一） */
   async create(data: {
     name: string;
     phone: string;
@@ -49,6 +51,7 @@ export class LandlordsService {
     );
   }
 
+  /** 房东详情 */
   async getById(id: string): Promise<Landlord> {
     const landlord = await this.landlordsRepository.findOne({
       where: { id },
@@ -57,6 +60,7 @@ export class LandlordsService {
     return landlord;
   }
 
+  /** 更新房东资料（改手机号时查重） */
   async update(
     id: string,
     data: Partial<
@@ -76,6 +80,7 @@ export class LandlordsService {
     await this.landlordsRepository.update(id, data);
   }
 
+  /** 删除房东（软删） */
   async remove(id: string): Promise<void> {
     await this.getById(id);
     await this.landlordsRepository.softDelete(id);

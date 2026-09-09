@@ -30,7 +30,7 @@ export class OutboxEvent {
   @Column()
   eventType: string;
 
-  /** 聚合类型（lease / master-lease / bill / payment / checkout / deposit） */
+  /** 聚合类型，取值见 events/domain-event.ts 的 AggregateType */
   @Column()
   aggregateType: string;
 
