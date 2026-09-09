@@ -1,6 +1,8 @@
 import {
+  ArgumentsHost,
   BadRequestException,
   HttpException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { EntityNotFoundError, QueryFailedError } from 'typeorm';
@@ -8,6 +10,35 @@ import { HttpExceptionFilter } from './http-exception.filter';
 
 describe('HttpExceptionFilter', () => {
   const filter = new HttpExceptionFilter();
+  let logError: jest.SpyInstance;
+
+  /** 构造带 method/originalUrl 请求与可断言响应的 ArgumentsHost 桩 */
+  const createHost = () => {
+    const status = jest.fn();
+    const json = jest.fn();
+    const response = { status, json };
+    status.mockReturnValue(response);
+    json.mockReturnValue(response);
+    const request = { method: 'GET', originalUrl: '/api/v1/staff/apartments' };
+    return {
+      host: {
+        switchToHttp: () => ({
+          getResponse: () => response,
+          getRequest: () => request,
+        }),
+      } as unknown as ArgumentsHost,
+      status,
+      json,
+    };
+  };
+
+  beforeEach(() => {
+    logError = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+  });
+
+  afterEach(() => {
+    logError.mockRestore();
+  });
 
   it('HttpException 透传状态码与消息', () => {
     expect(filter.normalize(new NotFoundException('房间不存在'))).toEqual({
@@ -82,5 +113,50 @@ describe('HttpExceptionFilter', () => {
       }
     }
     expect(filter.normalize(new Teapot()).status).toBe(418);
+  });
+
+  it('未知异常返回 500 时落 error 日志（含请求上下文与堆栈）', () => {
+    const { host, status, json } = createHost();
+    const boom = new Error('boom');
+
+    filter.catch(boom, host);
+
+    expect(status).toHaveBeenCalledWith(500);
+    expect(json).toHaveBeenCalledWith({
+      statusCode: 500,
+      message: '服务器内部错误',
+    });
+    const [message, stack] = logError.mock.calls[0];
+    expect(message).toBe('GET /api/v1/staff/apartments -> 500: boom');
+    expect(stack).toBe(boom.stack);
+  });
+
+  it('非 Error 值抛出时落 error 日志且不含堆栈', () => {
+    const { host } = createHost();
+
+    filter.catch('boom', host);
+
+    const [message, stack] = logError.mock.calls[0];
+    expect(message).toBe('GET /api/v1/staff/apartments -> 500: boom');
+    expect(stack).toBeUndefined();
+  });
+
+  it('4xx 客户端错误不写日志', () => {
+    const { host } = createHost();
+
+    filter.catch(new NotFoundException('房间不存在'), host);
+
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('数据库冲突映射为 409 时不写日志', () => {
+    const { host } = createHost();
+    const error = Object.assign(new QueryFailedError('', [], new Error()), {
+      code: '23505',
+    });
+
+    filter.catch(error, host);
+
+    expect(logError).not.toHaveBeenCalled();
   });
 });
