@@ -34,7 +34,7 @@ export class Payment {
   })
   amount: number;
 
-  /** 减免金额（0~10 元，含抹零与小额优惠） */
+  /** 减免金额（0~MAX_DISCOUNT_AMOUNT 元，含抹零与小额优惠，见 settlement.util） */
   @Column('decimal', {
     precision: 12,
     scale: 2,

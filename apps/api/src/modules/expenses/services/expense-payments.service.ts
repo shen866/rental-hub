@@ -9,9 +9,13 @@ import {
   roundMoney,
   subMoney,
 } from '../../../common/utils/money.util';
+import {
+  allocateOldestFirst,
+  hidePasswordHash,
+  resolveSettlementStatus,
+} from '../../../common/utils/settlement.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
-import { User } from '../../users/entities/user.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 
@@ -79,9 +83,7 @@ export class ExpensePaymentsService {
       order: { paidAt: 'DESC' },
     });
     for (const disbursement of disbursements) {
-      if (disbursement.paidBy) {
-        delete (disbursement.paidBy as Partial<User>).passwordHash;
-      }
+      hidePasswordHash(disbursement.paidBy);
     }
     return disbursements;
   }
@@ -101,13 +103,13 @@ export class ExpensePaymentsService {
     const paidAmount = addMoney(
       ...expense.disbursements.map((disbursement) => disbursement.amount),
     );
-    const status =
-      expense.status === ExpenseStatus.VOID ||
-      expense.status === ExpenseStatus.PENDING
-        ? expense.status
-        : paidAmount >= totalAmount
-          ? ExpenseStatus.PAID
-          : ExpenseStatus.UNPAID;
+    const status = resolveSettlementStatus(expense.status, {
+      frozenStatuses: [ExpenseStatus.VOID, ExpenseStatus.PENDING] as const,
+      totalAmount,
+      paidAmount,
+      paidStatus: ExpenseStatus.PAID,
+      unpaidStatus: ExpenseStatus.UNPAID,
+    });
 
     await this.expenses(manager).update(expense.id, {
       totalAmount,
@@ -174,29 +176,21 @@ export class ExpensePaymentsService {
         `付款金额不能超过剩余应付 ¥${totalRemaining.toFixed(2)}`,
       );
 
-    // 分摊：实付优先填满旧应付
-    const allocations: Array<{ expenseId: string; amount: number }> = [];
-    let remainingPayment = paymentAmount;
-    for (const expense of expenses) {
-      const expenseRemaining = subMoney(
-        expense.totalAmount,
-        expense.paidAmount,
-      );
-      if (expenseRemaining <= 0 || remainingPayment <= 0) continue;
-      const applyAmount = roundMoney(
-        Math.min(remainingPayment, expenseRemaining),
-      );
-      remainingPayment = subMoney(remainingPayment, applyAmount);
-      if (applyAmount > 0)
-        allocations.push({ expenseId: expense.id, amount: applyAmount });
-    }
+    // 分摊：实付优先填满旧应付（共享算法，与租约级收款同源；付款无减免）
+    const { allocations } = allocateOldestFirst(
+      expenses.map((expense) => ({
+        id: expense.id,
+        remaining: subMoney(expense.totalAmount, expense.paidAmount),
+      })),
+      paymentAmount,
+    );
 
     const execute = async (m?: EntityManager) => {
       const created: Disbursement[] = [];
       for (const allocation of allocations) {
         const disbursement = await this.disbursements(m).save(
           this.disbursements(m).create({
-            expenseId: allocation.expenseId,
+            expenseId: allocation.targetId,
             paidById: userId,
             amount: allocation.amount,
             method: input.method,
@@ -205,7 +199,7 @@ export class ExpensePaymentsService {
           }),
         );
         created.push(disbursement);
-        await this.refreshExpenseTotals(allocation.expenseId, m);
+        await this.refreshExpenseTotals(allocation.targetId, m);
       }
       return created;
     };

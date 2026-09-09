@@ -11,10 +11,15 @@ import {
   roundMoney,
   subMoney,
 } from '../../../common/utils/money.util';
+import {
+  allocateOldestFirst,
+  assertPaymentWithinRemaining,
+  hidePasswordHash,
+  resolveSettlementStatus,
+} from '../../../common/utils/settlement.util';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { LeaseQueryService } from '../../leases/services/lease-query.service';
-import { User } from '../../users/entities/user.entity';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
@@ -32,7 +37,7 @@ export type RecordPaymentInput = {
 
 /**
  * 校验账单是否允许收款：
- * 已结清/作废/待抄表不可收；金额必须大于 0；减免 0~10 元，实收+减免不超过剩余应收
+ * 已结清/作废/待抄表不可收；金额、减免与剩余应收的数值校验走应收侧通用规则
  */
 export const assertBillPaymentAllowed = (
   bill: { status: BillStatus; totalAmount: number; paidAmount: number },
@@ -43,15 +48,11 @@ export const assertBillPaymentAllowed = (
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
   if (bill.status === BillStatus.PENDING)
     throw new BadRequestException('该账单水电数据待补齐，暂时不能收款');
-  if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
-  if (discountAmount < 0 || discountAmount > 10)
-    throw new BadRequestException('减免金额必须在 0~10 元之间');
-  const remaining = subMoney(bill.totalAmount, bill.paidAmount);
-  const total = addMoney(amount, discountAmount);
-  if (total > remaining)
-    throw new BadRequestException(
-      `收款金额加减免金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
-    );
+  assertPaymentWithinRemaining(
+    amount,
+    discountAmount,
+    subMoney(bill.totalAmount, bill.paidAmount),
+  );
 };
 
 /** 收款服务：单账单收款、租约级分摊收款、账单总额回写 */
@@ -92,9 +93,7 @@ export class PaymentsService {
       pageSize,
     );
     for (const payment of result.items) {
-      if (payment.recordedBy) {
-        delete (payment.recordedBy as Partial<User>).passwordHash;
-      }
+      hidePasswordHash(payment.recordedBy);
     }
     return result;
   }
@@ -116,14 +115,17 @@ export class PaymentsService {
         addMoney(payment.amount, payment.discountAmount),
       ),
     );
-    const status =
-      bill.status === BillStatus.VOID ||
-      bill.status === BillStatus.PENDING ||
-      bill.status === BillStatus.WRITTEN_OFF
-        ? bill.status
-        : netPaidAmount >= totalAmount
-          ? BillStatus.PAID
-          : BillStatus.UNPAID;
+    const status = resolveSettlementStatus(bill.status, {
+      frozenStatuses: [
+        BillStatus.VOID,
+        BillStatus.PENDING,
+        BillStatus.WRITTEN_OFF,
+      ] as const,
+      totalAmount,
+      paidAmount: netPaidAmount,
+      paidStatus: BillStatus.PAID,
+      unpaidStatus: BillStatus.UNPAID,
+    });
 
     await this.bills(manager).update(bill.id, {
       totalAmount,
@@ -211,66 +213,35 @@ export class PaymentsService {
 
     const paymentAmount = roundMoney(input.amount);
     const discount = roundMoney(input.discountAmount ?? 0);
-    if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
-    if (discount < 0 || discount > 10)
-      throw new BadRequestException('减免金额必须在 0~10 元之间');
-
     const totalRemaining = bills.reduce(
       (sum, bill) => addMoney(sum, subMoney(bill.totalAmount, bill.paidAmount)),
       0,
     );
-    const totalSettlement = addMoney(paymentAmount, discount);
-    if (totalSettlement > totalRemaining)
-      throw new BadRequestException(
-        `收款金额加减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
-      );
+    assertPaymentWithinRemaining(paymentAmount, discount, totalRemaining);
 
-    // 分摊：实收优先填满旧账单，减免只补最后一笔尾差
-    const allocations: Array<{
-      billId: string;
-      amount: number;
-      discount: number;
-    }> = [];
-    const fullyPaidBillIds: string[] = [];
-    let remainingPayment = paymentAmount;
-    let remainingDiscount = discount;
-    for (const bill of bills) {
-      const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
-      if (billRemaining <= 0) {
-        if (bill.status !== BillStatus.PAID) fullyPaidBillIds.push(bill.id);
-        continue;
-      }
-      if (remainingPayment <= 0 && remainingDiscount <= 0) continue;
-
-      let applyAmount = 0;
-      let applyDiscount = 0;
-      if (remainingPayment > 0) {
-        applyAmount = roundMoney(Math.min(remainingPayment, billRemaining));
-        remainingPayment = subMoney(remainingPayment, applyAmount);
-        const afterPayment = subMoney(billRemaining, applyAmount);
-        if (remainingDiscount > 0 && afterPayment > 0) {
-          applyDiscount = roundMoney(Math.min(remainingDiscount, afterPayment));
-          remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-        }
-      } else {
-        applyDiscount = roundMoney(Math.min(remainingDiscount, billRemaining));
-        remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-      }
-      if (applyAmount > 0 || applyDiscount > 0) {
-        allocations.push({
-          billId: bill.id,
-          amount: applyAmount,
-          discount: applyDiscount,
-        });
-      }
-    }
+    // 分摊：实收优先填满旧账单，减免只补尾差（共享算法，与应付侧分摊同源）
+    const { allocations, settledTargetIds } = allocateOldestFirst(
+      bills.map((bill) => ({
+        id: bill.id,
+        remaining: subMoney(bill.totalAmount, bill.paidAmount),
+      })),
+      paymentAmount,
+      discount,
+    );
+    // 修正剩余应收为 0 但状态未结清的账单
+    const fullyPaidBillIds = bills
+      .filter(
+        (bill) =>
+          settledTargetIds.includes(bill.id) && bill.status !== BillStatus.PAID,
+      )
+      .map((bill) => bill.id);
 
     return this.dataSource.transaction(async (manager) => {
       const created: Payment[] = [];
       for (const allocation of allocations) {
         const payment = await this.payments(manager).save(
           this.payments(manager).create({
-            billId: allocation.billId,
+            billId: allocation.targetId,
             recordedById: userId,
             amount: allocation.amount,
             discountAmount: allocation.discount,
@@ -280,13 +251,13 @@ export class PaymentsService {
           }),
         );
         created.push(payment);
-        await this.refreshBillTotals(allocation.billId, manager);
+        await this.refreshBillTotals(allocation.targetId, manager);
         await this.outbox.record(
           {
             eventType: DomainEventType.PaymentRecorded,
             aggregateType: AggregateType.Payment,
             aggregateId: payment.id,
-            payload: { paymentId: payment.id, billId: allocation.billId },
+            payload: { paymentId: payment.id, billId: allocation.targetId },
           },
           manager,
         );
