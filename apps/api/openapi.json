@@ -3227,6 +3227,25 @@
                 "DEPOSIT_DEDUCT"
               ]
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -3235,10 +3254,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Disbursement"
-                  }
+                  "$ref": "#/components/schemas/PaginatedDisbursement"
                 }
               }
             }
@@ -7263,6 +7279,21 @@
           "pendingExpenseCount",
           "completedExpenseIds"
         ]
+      },
+      "PaginatedDisbursement": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Disbursement"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "ApartmentPeriodResultDto": {
         "type": "object",

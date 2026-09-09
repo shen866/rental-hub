@@ -4,11 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   addMoney,
   roundMoney,
   subMoney,
 } from '../../../common/utils/money.util';
+import { paginate } from '../../../common/utils/paginate';
 import {
   allocateOldestFirst,
   hidePasswordHash,
@@ -70,22 +72,31 @@ export class ExpensePaymentsService {
     return (manager ?? this.dataSource).getRepository(Disbursement);
   }
 
-  /** 付款记录列表（按付款时间倒序，含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
-  async list(method?: PaymentMethod): Promise<Disbursement[]> {
-    const disbursements = await this.disbursements().find({
-      where: {
-        ...(method ? { method } : {}),
+  /** 付款记录列表（分页，按付款时间倒序，含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
+  async list(
+    method?: PaymentMethod,
+    page?: number,
+    pageSize?: number,
+  ): Promise<PaginatedResult<Disbursement>> {
+    const result = await paginate(
+      this.disbursements(),
+      {
+        where: {
+          ...(method ? { method } : {}),
+        },
+        relations: {
+          expense: { masterLease: { apartment: true, landlord: true } },
+          paidBy: true,
+        },
+        order: { paidAt: 'DESC' },
       },
-      relations: {
-        expense: { masterLease: { apartment: true, landlord: true } },
-        paidBy: true,
-      },
-      order: { paidAt: 'DESC' },
-    });
-    for (const disbursement of disbursements) {
+      page,
+      pageSize,
+    );
+    for (const disbursement of result.items) {
       hidePasswordHash(disbursement.paidBy);
     }
-    return disbursements;
+    return result;
   }
 
   /** 回写应付总额/已付/状态 */

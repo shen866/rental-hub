@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Between, DataSource, In } from 'typeorm';
@@ -44,6 +44,8 @@ const UPCOMING_BILLING_PREVIEW_DAYS = 3;
 /** 抄表服务：录入读数、查询、待抄表房间列表（读数统一挂在分表 Meter 上） */
 @Injectable()
 export class MeterReadingsService {
+  private readonly logger = new Logger(MeterReadingsService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly billingEngine: BillingEngineService,
@@ -164,7 +166,10 @@ export class MeterReadingsService {
     });
     const retried = await Promise.all(
       pendingBills.map((bill) =>
-        this.billingEngine.retryBillBilling(bill.id).catch(() => null),
+        this.billingEngine.retryBillBilling(bill.id).catch((error: unknown) => {
+          this.logger.warn(`重试账单 ${bill.id} 出账失败`, error as Error);
+          return null;
+        }),
       ),
     );
     return {
