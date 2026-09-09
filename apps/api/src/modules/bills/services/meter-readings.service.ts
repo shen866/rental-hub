@@ -116,39 +116,48 @@ export class MeterReadingsService {
       readingDate,
     );
 
-    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+    const { waterReading, powerReading } = await this.saveRoomReadings(
       room.id,
+      lease?.id ?? null,
+      input,
+      readingDate,
+    );
+    const retry = await this.retryPendingUtilityBills(room.id);
+
+    return { waterReading, powerReading, lease, room, ...retry };
+  }
+
+  /** 保存房间水/电两条读数（读数统一挂在分表 Meter 上） */
+  private async saveRoomReadings(
+    roomId: string,
+    leaseId: string | null,
+    input: RecordMeterReadingInput,
+    readingDate: Date,
+  ): Promise<{ waterReading: MeterReading; powerReading: MeterReading }> {
+    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+      roomId,
       MeterType.WATER,
     );
     const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      room.id,
+      roomId,
       MeterType.POWER,
     );
-
-    const baseReading = {
-      leaseId: lease?.id ?? null,
-      readingDate,
-      note: input.note ?? null,
+    const baseReading = { leaseId, readingDate, note: input.note ?? null };
+    const saveOne = (meterId: string, value: number) =>
+      this.meterReadings().save(
+        this.meterReadings().create({ ...baseReading, meterId, value }),
+      );
+    return {
+      waterReading: await saveOne(waterMeter.id, input.waterValue),
+      powerReading: await saveOne(powerMeter.id, input.powerValue),
     };
-    const waterReading = await this.meterReadings().save(
-      this.meterReadings().create({
-        ...baseReading,
-        meterId: waterMeter.id,
-        value: input.waterValue,
-      }),
-    );
-    const powerReading = await this.meterReadings().save(
-      this.meterReadings().create({
-        ...baseReading,
-        meterId: powerMeter.id,
-        value: input.powerValue,
-      }),
-    );
+  }
 
-    // 重试该房间水电金额为 0 的未结清账单
+  /** 重试该房间水电金额为 0 的未结清账单，返回账单数与重试完成的账单 id */
+  private async retryPendingUtilityBills(roomId: string) {
     const pendingBills = await this.bills().find({
       where: {
-        lease: { roomId: room.id },
+        lease: { roomId },
         status: In([BillStatus.UNPAID, BillStatus.PENDING]),
         items: { category: BillCategory.UTILITY, amount: 0 },
       },
@@ -158,12 +167,7 @@ export class MeterReadingsService {
         this.billingEngine.retryBillBilling(bill.id).catch(() => null),
       ),
     );
-
     return {
-      waterReading,
-      powerReading,
-      lease,
-      room,
       pendingBillCount: pendingBills.length,
       completedBillIds: retried
         .filter((bill): bill is Bill => !!bill)
@@ -178,23 +182,7 @@ export class MeterReadingsService {
     });
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
     if (roomIds.length === 0) return [];
-
-    // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
-    const readings = await this.meterReadings().find({
-      where: { meter: { roomId: In(roomIds) } },
-      relations: { meter: true },
-      order: { readingDate: 'DESC' },
-    });
-    const latestByRoom = new Map<string, Map<MeterType, MeterReading>>();
-    for (const reading of readings) {
-      const roomId = reading.meter?.roomId;
-      if (!roomId) continue;
-      const byType =
-        latestByRoom.get(roomId) ?? new Map<MeterType, MeterReading>();
-      if (!byType.has(reading.meter.type))
-        byType.set(reading.meter.type, reading);
-      latestByRoom.set(roomId, byType);
-    }
+    const latestByRoom = await this.latestReadingsByRoom(roomIds);
 
     const today = dayjs.utc().startOf('day');
     const previewEnd = today.add(UPCOMING_BILLING_PREVIEW_DAYS, 'day');
@@ -234,5 +222,28 @@ export class MeterReadingsService {
         };
       }),
     );
+  }
+
+  /** 按房间分组取每个房间水/电表的最新一条读数 */
+  private async latestReadingsByRoom(
+    roomIds: string[],
+  ): Promise<Map<string, Map<MeterType, MeterReading>>> {
+    // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
+    const readings = await this.meterReadings().find({
+      where: { meter: { roomId: In(roomIds) } },
+      relations: { meter: true },
+      order: { readingDate: 'DESC' },
+    });
+    const latestByRoom = new Map<string, Map<MeterType, MeterReading>>();
+    for (const reading of readings) {
+      const roomId = reading.meter?.roomId;
+      if (!roomId) continue;
+      const byType =
+        latestByRoom.get(roomId) ?? new Map<MeterType, MeterReading>();
+      if (!byType.has(reading.meter.type))
+        byType.set(reading.meter.type, reading);
+      latestByRoom.set(roomId, byType);
+    }
+    return latestByRoom;
   }
 }

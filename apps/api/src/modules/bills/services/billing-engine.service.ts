@@ -238,6 +238,11 @@ export class BillingEngineService {
     return bill;
   }
 
+  /**
+   * 为指定出账日出账（事务内执行），编排四个步骤：
+   * 幂等检查（findExistingBillForDate）→ 组装预付条目（buildPrepaidItems）→
+   * 组装后付水电条目（buildPostpaidItems）→ 落库与事件发布（persistBill）。
+   */
   private async createBillForBillingDate(
     lease: Lease,
     billingDate: Date,
@@ -256,40 +261,68 @@ export class BillingEngineService {
       );
     }
     const billingDay = startOfUtcDay(billingDate).toDate();
-    // 押金账单可能与首期账单同日出账，不能视为已生成；已作废账单允许重新生成
-    const existingBills = await this.bills(manager).find({
-      where: {
-        leaseId: lease.id,
-        billingDate: billingDay,
-        status: Not(BillStatus.VOID),
-      },
-      relations: { items: true },
-    });
-    const existing = existingBills.find((b) =>
-      (b.items ?? []).some((item) => item.category !== BillCategory.DEPOSIT),
+    const existing = await this.findExistingBillForDate(
+      lease.id,
+      billingDay,
+      manager,
     );
     if (existing) return { bill: existing, created: false };
 
     const periods = this.calculateBillingPeriods(lease, billingDate);
-
-    // 非首期且要求跳过读数不足账期时，提前检查读数覆盖
     const isFirstPeriod = startOfUtcDay(billingDate).isSame(
       startOfUtcDay(lease.startDate),
       'day',
     );
-    const hasPostpaid = !isFirstPeriod;
-    if (skipIfIncomplete && hasPostpaid) {
-      const readings = await this.findUtilityReadingsForPeriod(
-        lease.roomId,
-        periods.postpaid.start,
-        periods.postpaid.end,
-        manager,
-      );
-      if (!hasCompleteUtilityReadings(readings)) {
-        return { bill: null, created: false };
-      }
+    // 非首期才附加上期水电条目；skipIfIncomplete 时读数不足直接跳过该账期
+    const postpaid = isFirstPeriod
+      ? null
+      : await this.buildPostpaidItems(lease, periods, manager);
+    if (postpaid && skipIfIncomplete && !postpaid.complete) {
+      return { bill: null, created: false };
     }
-    const items: Array<Partial<BillItem>> = [
+
+    const items = this.buildPrepaidItems(lease, periods);
+    if (postpaid) items.push(...postpaid.items);
+    const status =
+      postpaid && !postpaid.complete ? BillStatus.PENDING : BillStatus.UNPAID;
+    const bill = await this.persistBill({
+      leaseId: lease.id,
+      billingDate: billingDay,
+      status,
+      items,
+      manager,
+    });
+    return { bill, created: true };
+  }
+
+  /**
+   * 幂等检查：同租约同出账日已有未作废且含非押金条目的账单则视为已生成。
+   * 押金账单可能与首期账单同日出账，不能视为已生成；已作废账单允许重新生成。
+   */
+  private async findExistingBillForDate(
+    leaseId: string,
+    billingDate: Date,
+    manager: EntityManager,
+  ): Promise<Bill | undefined> {
+    const existingBills = await this.bills(manager).find({
+      where: {
+        leaseId,
+        billingDate,
+        status: Not(BillStatus.VOID),
+      },
+      relations: { items: true },
+    });
+    return existingBills.find((b) =>
+      (b.items ?? []).some((item) => item.category !== BillCategory.DEPOSIT),
+    );
+  }
+
+  /** 预付条目：当期房租与周期费用 */
+  private buildPrepaidItems(
+    lease: Lease,
+    periods: ReturnType<BillingEngineService['calculateBillingPeriods']>,
+  ): Array<Partial<BillItem>> {
+    return [
       {
         category: BillCategory.RENT,
         name: '房租',
@@ -306,56 +339,71 @@ export class BillingEngineService {
         periodEnd: periods.prepaid.end,
       })),
     ];
+  }
 
-    let status = BillStatus.UNPAID;
-    if (hasPostpaid) {
-      const waterItem: Partial<BillItem> = {
-        category: BillCategory.UTILITY,
-        name: UTILITY_ITEM_NAMES.WATER,
-        amount: 0,
-        periodStart: periods.postpaid.start,
-        periodEnd: periods.postpaid.end,
-      };
-      const powerItem: Partial<BillItem> = {
-        category: BillCategory.UTILITY,
-        name: UTILITY_ITEM_NAMES.POWER,
-        amount: 0,
-        periodStart: periods.postpaid.start,
-        periodEnd: periods.postpaid.end,
-      };
-      const readings = await this.findUtilityReadingsForPeriod(
-        lease.roomId,
-        periods.postpaid.start,
-        periods.postpaid.end,
-        manager,
-      );
-      if (!hasCompleteUtilityReadings(readings)) {
-        // 读数不足：仍出账但标记待抄表
-        status = BillStatus.PENDING;
-      } else {
-        try {
-          const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
-            previousWater: readings.previousWater!.value,
-            currentWater: readings.currentWater!.value,
-            waterUnitPrice: lease.waterUnitPrice,
-            previousPower: readings.previousPower!.value,
-            currentPower: readings.currentPower!.value,
-            powerUnitPrice: lease.powerUnitPrice,
-          });
-          waterItem.amount = waterAmount;
-          powerItem.amount = powerAmount;
-        } catch {
-          // 读数倒退：水电按 0 出账，待人工修正
-        }
-      }
-      items.push(waterItem, powerItem);
+  /**
+   * 后付条目：上期水电。读数齐全直接算金额；不齐时返回 0 元占位条目、
+   * 调用方把整单置 PENDING 待抄表；读数倒退按 0 出账，待人工修正。
+   */
+  private async buildPostpaidItems(
+    lease: Lease,
+    periods: ReturnType<BillingEngineService['calculateBillingPeriods']>,
+    manager: EntityManager,
+  ): Promise<{ items: Array<Partial<BillItem>>; complete: boolean }> {
+    const waterItem: Partial<BillItem> = {
+      category: BillCategory.UTILITY,
+      name: UTILITY_ITEM_NAMES.WATER,
+      amount: 0,
+      periodStart: periods.postpaid.start,
+      periodEnd: periods.postpaid.end,
+    };
+    const powerItem: Partial<BillItem> = {
+      category: BillCategory.UTILITY,
+      name: UTILITY_ITEM_NAMES.POWER,
+      amount: 0,
+      periodStart: periods.postpaid.start,
+      periodEnd: periods.postpaid.end,
+    };
+    const readings = await this.findUtilityReadingsForPeriod(
+      lease.roomId,
+      periods.postpaid.start,
+      periods.postpaid.end,
+      manager,
+    );
+    if (!hasCompleteUtilityReadings(readings)) {
+      return { items: [waterItem, powerItem], complete: false };
     }
+    try {
+      const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
+        previousWater: readings.previousWater!.value,
+        currentWater: readings.currentWater!.value,
+        waterUnitPrice: lease.waterUnitPrice,
+        previousPower: readings.previousPower!.value,
+        currentPower: readings.currentPower!.value,
+        powerUnitPrice: lease.powerUnitPrice,
+      });
+      waterItem.amount = waterAmount;
+      powerItem.amount = powerAmount;
+    } catch {
+      // 读数倒退：水电按 0 出账，待人工修正
+    }
+    return { items: [waterItem, powerItem], complete: true };
+  }
 
+  /** 账单与条目落库，回写总额与状态（无应收金额的账单直接结清）并发布出账事件 */
+  private async persistBill(input: {
+    leaseId: string;
+    billingDate: Date;
+    status: BillStatus;
+    items: Array<Partial<BillItem>>;
+    manager: EntityManager;
+  }): Promise<Bill> {
+    const { leaseId, billingDate, status, items, manager } = input;
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
-        leaseId: lease.id,
-        billingDate: billingDay,
-        dueDate: billingDay,
+        leaseId,
+        billingDate,
+        dueDate: billingDate,
         status,
       }),
     );
@@ -364,18 +412,17 @@ export class BillingEngineService {
         this.billItems(manager).create({ ...item, billId: bill.id }),
       ),
     );
-    // 回写总额与状态（无应收金额的账单直接结清）
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     await this.outbox.record(
       {
         eventType: DomainEventType.BillGenerated,
         aggregateType: AggregateType.Bill,
         aggregateId: bill.id,
-        payload: { billId: bill.id, leaseId: lease.id },
+        payload: { billId: bill.id, leaseId },
       },
       manager,
     );
-    return { bill: { ...bill, items: savedItems }, created: true };
+    return { ...bill, items: savedItems };
   }
 
   /** 为租约生成账单，返回本次新生成的账单列表 */
@@ -585,18 +632,10 @@ export class BillingEngineService {
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    const waterItem = bill.items.find(
-      (item) =>
-        item.category === BillCategory.UTILITY &&
-        item.name === UTILITY_ITEM_NAMES.WATER,
+    const { waterItem, powerItem } = this.findUtilityItemsOrThrow(
+      bill,
+      '账单缺少水电项目',
     );
-    const powerItem = bill.items.find(
-      (item) =>
-        item.category === BillCategory.UTILITY &&
-        item.name === UTILITY_ITEM_NAMES.POWER,
-    );
-    if (!waterItem || !powerItem)
-      throw new BadRequestException('账单缺少水电项目');
 
     const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
       ...readings,
@@ -612,58 +651,70 @@ export class BillingEngineService {
     });
     await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
 
-    const readingBase = {
-      leaseId: bill.leaseId,
-    };
-    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+    await this.savePeriodReadings(
+      bill.leaseId,
       bill.lease.roomId,
-      MeterType.WATER,
-      manager,
-    );
-    const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      bill.lease.roomId,
-      MeterType.POWER,
-      manager,
-    );
-    await this.upsertMeterReading(
-      {
-        ...readingBase,
-        meterId: waterMeter.id,
-        readingDate: waterItem.periodStart,
-        value: readings.previousWater,
-      },
-      manager,
-    );
-    await this.upsertMeterReading(
-      {
-        ...readingBase,
-        meterId: waterMeter.id,
-        readingDate: waterItem.periodEnd,
-        value: readings.currentWater,
-      },
-      manager,
-    );
-    await this.upsertMeterReading(
-      {
-        ...readingBase,
-        meterId: powerMeter.id,
-        readingDate: powerItem.periodStart,
-        value: readings.previousPower,
-      },
-      manager,
-    );
-    await this.upsertMeterReading(
-      {
-        ...readingBase,
-        meterId: powerMeter.id,
-        readingDate: powerItem.periodEnd,
-        value: readings.currentPower,
-      },
+      waterItem,
+      powerItem,
+      readings,
       manager,
     );
 
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     return bill;
+  }
+
+  /** 查找账单的水/电条目（按类别 + 标准名称），任一缺失即抛出指定错误 */
+  private findUtilityItemsOrThrow(
+    bill: Bill,
+    errorMessage: string,
+  ): { waterItem: BillItem; powerItem: BillItem } {
+    const waterItem = bill.items.find(
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.WATER,
+    );
+    const powerItem = bill.items.find(
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.POWER,
+    );
+    if (!waterItem || !powerItem) throw new BadRequestException(errorMessage);
+    return { waterItem, powerItem };
+  }
+
+  /** 把周期起止的水电读数回写为表计读数（水/电各起止两条，upsert 同日去重） */
+  private async savePeriodReadings(
+    leaseId: string,
+    roomId: string,
+    waterItem: BillItem,
+    powerItem: BillItem,
+    readings: UtilityReadingInput,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+      roomId,
+      MeterType.WATER,
+      manager,
+    );
+    const powerMeter = await this.metersService.findOrCreateRoomMeter(
+      roomId,
+      MeterType.POWER,
+      manager,
+    );
+    const entries: Array<[meterId: string, readingDate: Date, value: number]> =
+      [
+        [waterMeter.id, waterItem.periodStart, readings.previousWater],
+        [waterMeter.id, waterItem.periodEnd, readings.currentWater],
+        [powerMeter.id, powerItem.periodStart, readings.previousPower],
+        [powerMeter.id, powerItem.periodEnd, readings.currentPower],
+      ];
+    for (const [meterId, readingDate, value] of entries) {
+      await this.upsertMeterReading(
+        { leaseId, meterId, readingDate, value },
+        manager,
+      );
+    }
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */
@@ -676,18 +727,10 @@ export class BillingEngineService {
       relations: { items: true, lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
-    const waterItem = bill.items.find(
-      (item) =>
-        item.category === BillCategory.UTILITY &&
-        item.name === UTILITY_ITEM_NAMES.WATER,
+    const { waterItem, powerItem } = this.findUtilityItemsOrThrow(
+      bill,
+      '仅包含水电项目的账单需要重新出账',
     );
-    const powerItem = bill.items.find(
-      (item) =>
-        item.category === BillCategory.UTILITY &&
-        item.name === UTILITY_ITEM_NAMES.POWER,
-    );
-    if (!waterItem || !powerItem)
-      throw new BadRequestException('仅包含水电项目的账单需要重新出账');
 
     const readings = await this.findUtilityReadingsForPeriod(
       bill.lease.roomId,

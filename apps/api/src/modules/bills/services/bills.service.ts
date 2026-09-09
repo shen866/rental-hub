@@ -23,6 +23,28 @@ dayjs.extend(utc);
 /** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
 const OPEN_BILL_STATUSES = [BillStatus.UNPAID, BillStatus.PENDING];
 
+/** 逾期汇总的分组条目 */
+type OverdueGroupEntry = { name: string | null; count: number; amount: number };
+
+/**
+ * 把逾期账单按指定维度分组求和（笔数 + 逾期金额）。
+ * 租客/公寓两个维度的汇总共用此实现，差异仅是取分组键与展示名。
+ */
+const sumOverdueBy = (
+  bills: Bill[],
+  groupOf: (bill: Bill) => { id: string; name: string | null },
+): Array<{ id: string } & OverdueGroupEntry> => {
+  const groups = new Map<string, OverdueGroupEntry>();
+  for (const bill of bills) {
+    const { id, name } = groupOf(bill);
+    const entry = groups.get(id) ?? { name, count: 0, amount: 0 };
+    entry.count += 1;
+    entry.amount = addMoney(entry.amount, billOverdueAmount(bill));
+    groups.set(id, entry);
+  }
+  return [...groups.entries()].map(([id, entry]) => ({ id, ...entry }));
+};
+
 export const isBillOverdue = (
   bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'>,
   today: Date = new Date(),
@@ -137,55 +159,31 @@ export class BillsService {
     });
     const overdueBills = bills.filter((bill) => isBillOverdue(bill));
 
-    const tenantMap = new Map<
-      string,
-      { tenantName: string | null; count: number; amount: number }
-    >();
-    const apartmentMap = new Map<
-      string,
-      { apartmentName: string | null; count: number; amount: number }
-    >();
-    let totalCount = 0;
-    let totalAmount = 0;
-    for (const bill of overdueBills) {
-      const amount = billOverdueAmount(bill);
-      totalCount += 1;
-      totalAmount = addMoney(totalAmount, amount);
-
-      const tenant = bill.lease?.tenant;
-      const tenantKey = bill.lease?.tenantId ?? 'unknown';
-      const tenantEntry = tenantMap.get(tenantKey) ?? {
-        tenantName: tenant?.name ?? null,
-        count: 0,
-        amount: 0,
-      };
-      tenantEntry.count += 1;
-      tenantEntry.amount = addMoney(tenantEntry.amount, amount);
-      tenantMap.set(tenantKey, tenantEntry);
-
-      const apartment = bill.lease?.room?.apartment;
-      const apartmentKey = bill.lease?.room?.apartmentId ?? 'unknown';
-      const apartmentEntry = apartmentMap.get(apartmentKey) ?? {
-        apartmentName: apartment?.name ?? null,
-        count: 0,
-        amount: 0,
-      };
-      apartmentEntry.count += 1;
-      apartmentEntry.amount = addMoney(apartmentEntry.amount, amount);
-      apartmentMap.set(apartmentKey, apartmentEntry);
-    }
-
+    const byTenant = sumOverdueBy(overdueBills, (bill) => ({
+      id: bill.lease?.tenantId ?? 'unknown',
+      name: bill.lease?.tenant?.name ?? null,
+    })).map(({ id, name, count, amount }) => ({
+      tenantId: id,
+      tenantName: name,
+      count,
+      amount,
+    }));
+    const byApartment = sumOverdueBy(overdueBills, (bill) => ({
+      id: bill.lease?.room?.apartmentId ?? 'unknown',
+      name: bill.lease?.room?.apartment?.name ?? null,
+    })).map(({ id, name, count, amount }) => ({
+      apartmentId: id,
+      apartmentName: name,
+      count,
+      amount,
+    }));
     return {
-      totalCount,
-      totalAmount,
-      byTenant: [...tenantMap.entries()].map(([tenantId, entry]) => ({
-        tenantId,
-        ...entry,
-      })),
-      byApartment: [...apartmentMap.entries()].map(([apartmentId, entry]) => ({
-        apartmentId,
-        ...entry,
-      })),
+      totalCount: overdueBills.length,
+      totalAmount: addMoney(
+        ...overdueBills.map((bill) => billOverdueAmount(bill)),
+      ),
+      byTenant,
+      byApartment,
     };
   }
 
