@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -11,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { MaxFileSizeValidator, ParseFilePipe } from '@nestjs/common';
 import {
   ApiBody,
   ApiConsumes,
@@ -29,6 +31,9 @@ import {
   ImportHistoryPreviewResultDto,
 } from './dto/import-history-result.dto';
 import { ImportsService } from './imports.service';
+
+/** 导入文件大小上限：10MB（xlsx 模板远小于此，防误传大文件打爆内存/数据库） */
+const MAX_IMPORT_FILE_SIZE = 10 * 1024 * 1024;
 
 /** 导入模板/错误文件下载的 xlsx MIME 类型 */
 const XLSX_MIME_TYPE =
@@ -71,9 +76,17 @@ export class ImportsController {
   })
   @UseInterceptors(FileInterceptor('file'))
   preview(
-    @UploadedFile() file: Express.Multer.File,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: MAX_IMPORT_FILE_SIZE }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
     @CurrentUser() user: User,
   ): Promise<ImportHistoryPreviewResultDto> {
+    if (!file) throw new BadRequestException('请上传 Excel 文件');
     return this.importsService.preview(file.buffer, user.id);
   }
 
