@@ -33,7 +33,10 @@ import {
   TerminateLeaseDto,
   UnfinishedBillHandling,
 } from '../leases/dto/terminate-lease.dto';
-import { SettleDepositService } from '../leases/services/settle-deposit.service';
+import {
+  SettleDepositResult,
+  SettleDepositService,
+} from '../leases/services/settle-deposit.service';
 import {
   MasterLease,
   MasterLeaseStatus,
@@ -134,20 +137,12 @@ export class CheckoutService {
       .isBefore(dayjs.utc(lease.endDate).startOf('day'), 'day');
 
     return this.dataSource.transaction(async (manager) => {
-      const checkout = await manager.getRepository(Checkout).save(
-        manager.getRepository(Checkout).create({
-          leaseId,
-          status: CheckoutStatus.PENDING,
-          inspectionNote: dto.inspectionNote ?? null,
-          damageDeduction: dto.damageDeduction ?? 0,
-          terminateDate,
-          finalWaterReading: dto.finalWaterReading ?? null,
-          finalPowerReading: dto.finalPowerReading ?? null,
-        }),
+      const checkout = await this.createInspectedCheckout(
+        leaseId,
+        dto,
+        terminateDate,
+        manager,
       );
-      await manager.getRepository(Checkout).update(checkout.id, {
-        status: CheckoutStatus.INSPECTED,
-      });
 
       const periodStart = await this.resolveTailPeriodStart(
         lease,
@@ -184,36 +179,15 @@ export class CheckoutService {
         manager,
       );
 
-      const utilityAmount = addMoney(
-        ...(tailBill.items ?? [])
-          .filter((item) => item.category === BillCategory.UTILITY)
-          .map((item) => item.amount),
+      const settlement = await this.createSettlementSnapshot(
+        checkout.id,
+        leaseId,
+        dto,
+        tailBill,
+        settleResult,
+        manager,
       );
-      const settlement = await manager.getRepository(Settlement).save(
-        manager.getRepository(Settlement).create({
-          checkoutId: checkout.id,
-          leaseId,
-          unpaidAmount: settleResult.unpaidBeforeAmount,
-          utilityAmount,
-          damageAmount: dto.damageDeduction ?? 0,
-          depositAppliedAmount: settleResult.deductedAmount,
-          depositReturnedAmount: settleResult.refundedAmount,
-          outstandingAmount: settleResult.outstandingAmount,
-          status: SettlementStatus.SETTLED,
-        }),
-      );
-
-      await manager.getRepository(Checkout).update(checkout.id, {
-        status: CheckoutStatus.SETTLED,
-        tailBillId: tailBill.id,
-      });
-      await manager.getRepository(Room).update(lease.roomId, {
-        status: RoomStatus.VACANT,
-      });
-      await manager.getRepository(Lease).update(lease.id, {
-        status: LeaseStatus.TERMINATED,
-        terminatedAt: new Date(),
-      });
+      await this.finalizeTermination(lease, checkout.id, tailBill.id, manager);
       await this.outbox.record(
         {
           eventType: DomainEventType.CheckoutSettled,
@@ -234,6 +208,79 @@ export class CheckoutService {
         ...settleResult,
         settlementBillIds: settleResult.settlementBillIds,
       };
+    });
+  }
+
+  /** 创建验收单 PENDING → 录入验收结论与退租表底 → INSPECTED（同事务内连续推进） */
+  private async createInspectedCheckout(
+    leaseId: string,
+    dto: TerminateLeaseDto,
+    terminateDate: Date,
+    manager: EntityManager,
+  ): Promise<Checkout> {
+    const checkout = await manager.getRepository(Checkout).save(
+      manager.getRepository(Checkout).create({
+        leaseId,
+        status: CheckoutStatus.PENDING,
+        inspectionNote: dto.inspectionNote ?? null,
+        damageDeduction: dto.damageDeduction ?? 0,
+        terminateDate,
+        finalWaterReading: dto.finalWaterReading ?? null,
+        finalPowerReading: dto.finalPowerReading ?? null,
+      }),
+    );
+    await manager.getRepository(Checkout).update(checkout.id, {
+      status: CheckoutStatus.INSPECTED,
+    });
+    return { ...checkout, status: CheckoutStatus.INSPECTED };
+  }
+
+  /** 结算单快照（只读口径）：水电实算合计取自尾期账单的 UTILITY 条目 */
+  private async createSettlementSnapshot(
+    checkoutId: string,
+    leaseId: string,
+    dto: TerminateLeaseDto,
+    tailBill: Bill,
+    settleResult: SettleDepositResult,
+    manager: EntityManager,
+  ): Promise<Settlement> {
+    const utilityAmount = addMoney(
+      ...(tailBill.items ?? [])
+        .filter((item) => item.category === BillCategory.UTILITY)
+        .map((item) => item.amount),
+    );
+    return manager.getRepository(Settlement).save(
+      manager.getRepository(Settlement).create({
+        checkoutId,
+        leaseId,
+        unpaidAmount: settleResult.unpaidBeforeAmount,
+        utilityAmount,
+        damageAmount: dto.damageDeduction ?? 0,
+        depositAppliedAmount: settleResult.deductedAmount,
+        depositReturnedAmount: settleResult.refundedAmount,
+        outstandingAmount: settleResult.outstandingAmount,
+        status: SettlementStatus.SETTLED,
+      }),
+    );
+  }
+
+  /** 终态收尾：验收单 SETTLED（挂尾期账单）、房间置 VACANT、租约置 TERMINATED */
+  private async finalizeTermination(
+    lease: Lease,
+    checkoutId: string,
+    tailBillId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await manager.getRepository(Checkout).update(checkoutId, {
+      status: CheckoutStatus.SETTLED,
+      tailBillId,
+    });
+    await manager.getRepository(Room).update(lease.roomId, {
+      status: RoomStatus.VACANT,
+    });
+    await manager.getRepository(Lease).update(lease.id, {
+      status: LeaseStatus.TERMINATED,
+      terminatedAt: new Date(),
     });
   }
 
@@ -384,6 +431,7 @@ export class CheckoutService {
       );
   }
 
+  /** 尾期起点：最近一次出账日与租约开始日的较大者（尾期账单从该日起按天折算） */
   private async resolveTailPeriodStart(
     lease: Lease,
     terminateDate: Date,
@@ -402,20 +450,65 @@ export class CheckoutService {
     return latest;
   }
 
+  /**
+   * 生成尾期账单（编排）：按占用天数折算房租/费用 → 退租表底实算水电 →
+   * 损坏扣款 → 落库并回写总额、发布出账事件。
+   */
   private async createTailBill(
     input: TailBillInput,
     manager: EntityManager,
   ): Promise<
     Bill & { items?: Array<{ category: BillCategory; amount: number }> }
   > {
-    const { lease, periodStart, terminateDate } = input;
-    const periodStartDay = dayjs.utc(periodStart).startOf('day');
-    const terminateDay = dayjs.utc(terminateDate).startOf('day');
+    const periodStartDay = dayjs.utc(input.periodStart).startOf('day');
+    const terminateDay = dayjs.utc(input.terminateDate).startOf('day');
+    const items = await this.buildTailBillItems(
+      input,
+      periodStartDay,
+      terminateDay,
+      manager,
+    );
+    return this.persistTailBill(
+      input.lease,
+      items,
+      periodStartDay,
+      terminateDay,
+      manager,
+    );
+  }
+
+  /** 水电条目的展示名（标准名 + 尾期实算后缀） */
+  private utilityItemName(type: MeterType): string {
+    return type === MeterType.WATER
+      ? UTILITY_ITEM_NAMES.WATER
+      : UTILITY_ITEM_NAMES.POWER;
+  }
+
+  /** 组装尾期账单条目：按天折算的房租/费用 + 退租实算水电 + 损坏扣款 */
+  private async buildTailBillItems(
+    input: TailBillInput,
+    periodStartDay: dayjs.Dayjs,
+    terminateDay: dayjs.Dayjs,
+    manager: EntityManager,
+  ): Promise<
+    Array<{
+      category: BillCategory;
+      name: string;
+      amount: number;
+      periodStart: Date;
+      periodEnd: Date;
+    }>
+  > {
+    const { lease, periodStart } = input;
     const cycleMonths = CYCLE_MONTHS[lease.rentCycle];
     const cycleEnd = periodStartDay.add(cycleMonths, 'month');
     const cycleDays = cycleEnd.diff(periodStartDay, 'day');
     const occupiedDays = terminateDay.diff(periodStartDay, 'day') + 1;
     const ratio = cycleDays > 0 ? occupiedDays / cycleDays : 0;
+    const period = {
+      periodStart: periodStartDay.toDate(),
+      periodEnd: terminateDay.toDate(),
+    };
 
     const items: Array<{
       category: BillCategory;
@@ -428,8 +521,7 @@ export class CheckoutService {
         category: BillCategory.RENT,
         name: '房租（尾期按天折算）',
         amount: mulMoney(lease.rentAmount, ratio),
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
+        ...period,
       },
     ];
     for (const fee of lease.fees ?? []) {
@@ -438,54 +530,55 @@ export class CheckoutService {
           fee.type === FeeType.OTHER ? BillCategory.OTHER : BillCategory.FEE,
         name: fee.name,
         amount: mulMoney(fee.amount, ratio),
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
+        ...period,
       });
     }
-
-    if (input.finalWaterReading !== undefined) {
-      const amount = await this.utilityAmount(
-        lease,
-        MeterType.WATER,
-        periodStart,
-        input.finalWaterReading,
-        manager,
-      );
+    const finalReadings = [
+      [MeterType.WATER, input.finalWaterReading],
+      [MeterType.POWER, input.finalPowerReading],
+    ] as const;
+    for (const [type, finalValue] of finalReadings) {
+      if (finalValue === undefined) continue;
       items.push({
         category: BillCategory.UTILITY,
-        name: `${UTILITY_ITEM_NAMES.WATER}（尾期实算）`,
-        amount,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
+        name: `${this.utilityItemName(type)}（尾期实算）`,
+        amount: await this.utilityAmount(
+          lease,
+          type,
+          periodStart,
+          finalValue,
+          manager,
+        ),
+        ...period,
       });
     }
-    if (input.finalPowerReading !== undefined) {
-      const amount = await this.utilityAmount(
-        lease,
-        MeterType.POWER,
-        periodStart,
-        input.finalPowerReading,
-        manager,
-      );
-      items.push({
-        category: BillCategory.UTILITY,
-        name: `${UTILITY_ITEM_NAMES.POWER}（尾期实算）`,
-        amount,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
-      });
-    }
-
     if (input.damageDeduction > 0) {
       items.push({
         category: BillCategory.OTHER,
         name: '损坏扣款',
         amount: input.damageDeduction,
-        periodStart: periodStartDay.toDate(),
-        periodEnd: terminateDay.toDate(),
+        ...period,
       });
     }
+    return items;
+  }
 
+  /** 尾期账单落库：账单 + 条目保存，回写总额（无应收直接结清）并发布出账事件 */
+  private async persistTailBill(
+    lease: Lease,
+    items: Array<{
+      category: BillCategory;
+      name: string;
+      amount: number;
+      periodStart: Date;
+      periodEnd: Date;
+    }>,
+    periodStartDay: dayjs.Dayjs,
+    terminateDay: dayjs.Dayjs,
+    manager: EntityManager,
+  ): Promise<
+    Bill & { items?: Array<{ category: BillCategory; amount: number }> }
+  > {
     const bill = await manager.getRepository(Bill).save(
       manager.getRepository(Bill).create({
         leaseId: lease.id,
@@ -515,6 +608,7 @@ export class CheckoutService {
     return { ...bill, items: savedItems };
   }
 
+  /** 退租水电实算：读数对齐到退租日，用量 = (表底 − 上期读数) × 倍率 × 单价（倒退钳 0） */
   private async utilityAmount(
     lease: Lease,
     type: MeterType,
