@@ -25,6 +25,10 @@ export class JwtAuthGuard implements CanActivate {
     private readonly usersService: UsersService,
   ) {}
 
+  /**
+   * 守卫主流程：@Public 放行 → 解析 Bearer 令牌 → 校验签名 → 校验用户存在 →
+   * 校验令牌签发时间早于最后一次改密（改密后旧令牌失效）→ 挂载用户。
+   */
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),

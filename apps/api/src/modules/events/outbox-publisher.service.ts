@@ -19,6 +19,7 @@ export type RecordOutboxInput = {
 export class OutboxPublisher {
   constructor(private readonly dataSource: DataSource) {}
 
+  /** 写入一条 PENDING Outbox 事件（与业务同事务提交，由派发器异步投递，ADR-002） */
   async record(
     input: RecordOutboxInput,
     manager?: EntityManager,

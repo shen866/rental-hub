@@ -39,6 +39,7 @@ export class LeasesService {
     private readonly lifecycle: LeaseLifecycleService,
   ) {}
 
+  /** 租约列表（含房间/公寓/租客/费用与是否已过期标记） */
   async list(
     filters?: ListLeasesQueryDto,
   ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
@@ -61,6 +62,7 @@ export class LeasesService {
     };
   }
 
+  /** 租约详情（含关联信息与是否已过期标记） */
   async getById(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
@@ -75,6 +77,7 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
+  /** 签约前置校验：房间存在且空置、公寓可租、租客存在 */
   async assertSignable(dto: CreateLeaseDto): Promise<{ room: Room }> {
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
@@ -92,6 +95,7 @@ export class LeasesService {
     return { room };
   }
 
+  /** 创建租约记录（日期对齐 UTC 零点；押金缺省为房租两倍，可覆盖） */
   async createLeaseRecord(
     manager: EntityManager,
     dto: CreateLeaseDto,
@@ -124,12 +128,14 @@ export class LeasesService {
     return { lease, fees };
   }
 
+  /** 房间置占用（签约/激活时由编排层调用） */
   async occupyRoom(manager: EntityManager, roomId: string): Promise<void> {
     await manager.getRepository(Room).update(roomId, {
       status: RoomStatus.OCCUPIED,
     });
   }
 
+  /** 变更生效租约的租金/单价/费用（费用整体替换：软删旧费用后写入新费用） */
   async update(
     id: string,
     dto: UpdateLeaseDto,
@@ -160,6 +166,7 @@ export class LeasesService {
     return this.getById(id);
   }
 
+  /** 激活前置校验：租约为草稿、房间已空置、公寓可租 */
   async assertActivatable(id: string): Promise<{ lease: Lease }> {
     const lease = await this.leasesRepository.findOne({
       where: { id },
@@ -180,6 +187,7 @@ export class LeasesService {
     return { lease };
   }
 
+  /** 租约置 ACTIVE（返回更新后的实体副本） */
   async activateLeaseRecord(
     manager: EntityManager,
     lease: Lease,

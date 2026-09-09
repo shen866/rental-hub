@@ -14,6 +14,7 @@ import { REQUIRE_PERMISSIONS_KEY } from '../decorators/require-permissions.decor
 export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
+  /** 未声明 @RequirePermissions 的路由放行；声明了则要求用户角色权限逐项覆盖 */
   canActivate(context: ExecutionContext): boolean {
     const required = this.reflector.getAllAndOverride<string[]>(
       REQUIRE_PERMISSIONS_KEY,

@@ -56,6 +56,11 @@ export class SetupService implements OnApplicationBootstrap {
     return state?.initialized ?? false;
   }
 
+  /**
+   * 一次性初始化（SystemReadyGuard 放行条件）：校验 SETUP_TOKEN 与密码确认 →
+   * 事务内悲观锁复查未初始化 → 创建 owner 角色管理员 → 落初始化状态。
+   * 初始化完成后本接口永久 409。
+   */
   async initialize(dto: InitializeSystemDto): Promise<InitializeResultDto> {
     const expectedToken = this.configService.get<string | null>(
       'app.setupToken',

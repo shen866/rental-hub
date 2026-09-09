@@ -4,7 +4,7 @@ import { DomainEventType } from './domain-event';
 
 /**
  * 域事件审计监听器（ADR-002 可观测性）：
- * 订阅全部 8 个域事件，记录投递日志（含 eventId / 聚合信息），
+ * 订阅全部域事件（以 DomainEventType 枚举为准），记录投递日志（含 eventId / 聚合信息），
  * 作为事件流审计与 Outbox 管线的端到端验证；R30 操作审计表落地后
  * 可在此处补充持久化，订阅逻辑不变。
  */

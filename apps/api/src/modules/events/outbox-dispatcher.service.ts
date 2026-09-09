@@ -53,6 +53,7 @@ export class OutboxDispatcher
       : dispatch;
   }
 
+  /** 应用关闭钩子：停掉轮询定时器，并等待进行中的投递完成（避免访问已销毁资源） */
   async onApplicationShutdown(): Promise<void> {
     if (this.timer) {
       clearInterval(this.timer);

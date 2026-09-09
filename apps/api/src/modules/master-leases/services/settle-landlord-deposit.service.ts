@@ -38,6 +38,7 @@ export class SettleLandlordDepositService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
+  /** 房东押金清算：按金额扣减（DEDUCT）与回收（RECOVER）写流水并发布押金清算事件 */
   async execute(
     masterLeaseId: string,
     input: SettleLandlordDepositInput,

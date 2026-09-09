@@ -45,6 +45,7 @@ export class DepositService {
     return (manager ?? this.dataSource).getRepository(DepositTransaction);
   }
 
+  /** 押金台账（含租约/房间/租客与流水，流水按时间正序） */
   list(status?: DepositStatus): Promise<Deposit[]> {
     return this.deposits().find({
       where: { ...(status ? { status } : {}) },
@@ -53,6 +54,7 @@ export class DepositService {
     });
   }
 
+  /** 创建押金记录（初始状态 UNPAID，金额快照由流水推导） */
   create(input: CreateDepositInput, manager?: EntityManager): Promise<Deposit> {
     return this.deposits(manager).save(
       this.deposits(manager).create({
@@ -63,6 +65,7 @@ export class DepositService {
     );
   }
 
+  /** 按账单查关联押金（收款联动用） */
   findByBillId(
     billId: string,
     manager?: EntityManager,
@@ -70,6 +73,7 @@ export class DepositService {
     return this.deposits(manager).findOne({ where: { billId } });
   }
 
+  /** 按租约查全部押金（按创建时间正序） */
   findByLeaseId(leaseId: string, manager?: EntityManager): Promise<Deposit[]> {
     return this.deposits(manager).find({
       where: { leaseId },
@@ -77,6 +81,7 @@ export class DepositService {
     });
   }
 
+  /** 押金详情 + 全部流水（供详情页/结算使用） */
   async getWithTransactions(
     depositId: string,
     manager?: EntityManager,
@@ -92,6 +97,7 @@ export class DepositService {
     return { ...deposit, transactions };
   }
 
+  /** 记录一笔流水并联动重算金额快照与状态（流水是唯一事实源） */
   async recordTransaction(
     input: RecordDepositTransactionInput,
     manager?: EntityManager,
@@ -111,6 +117,7 @@ export class DepositService {
     return transaction;
   }
 
+  /** 押金实收与账单实收对齐：差额补记 CHARGE 流水（已多收不回冲） */
   async syncChargeFromBill(
     depositId: string,
     billPaidAmount: number,
@@ -173,6 +180,7 @@ export class DepositService {
     await this.deposits(manager).update(depositId, { ...snapshot, status });
   }
 
+  /** 物理删除押金记录（仅联动删除未支付押金记录场景使用） */
   async remove(id: string, manager?: EntityManager): Promise<void> {
     await this.deposits(manager).delete(id);
   }
