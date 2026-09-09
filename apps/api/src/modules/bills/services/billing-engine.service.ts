@@ -3,9 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import { mulMoney, subMoney } from '../../../common/utils/money.util';
 import { MetersService } from '../../apartments/meters.service';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
@@ -23,11 +22,6 @@ import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
-
-dayjs.extend(utc);
-
-/** 账期日对齐 UTC 零点 */
-const startOfDay = (date: Date | string) => dayjs.utc(date).startOf('day');
 
 /** 水电用量入参 */
 export type UtilityReadingInput = {
@@ -105,9 +99,9 @@ export class BillingEngineService {
   /** 计算某出账日的预付周期（当期租金/费用）与后付周期（上期水电）；EXPIRED 占用中的租约不再钳到结束日 */
   calculateBillingPeriods(lease: Lease, billingDate: Date) {
     const months = CYCLE_MONTHS[lease.rentCycle];
-    const billingDay = startOfDay(billingDate);
-    const leaseEnd = startOfDay(lease.endDate);
-    const leaseStart = startOfDay(lease.startDate);
+    const billingDay = startOfUtcDay(billingDate);
+    const leaseEnd = startOfUtcDay(lease.endDate);
+    const leaseStart = startOfUtcDay(lease.startDate);
     const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
     const postpaidStart = billingDay.subtract(months, 'month');
     // 到期未退继续占用：账期按正常周期延续（占用费），不再钳到 endDate
@@ -136,11 +130,11 @@ export class BillingEngineService {
     const months = CYCLE_MONTHS[lease.rentCycle];
     const end =
       lease.status === LeaseStatus.EXPIRED ||
-      startOfDay(today).isBefore(startOfDay(lease.endDate), 'day')
-        ? startOfDay(today)
-        : startOfDay(lease.endDate);
+      startOfUtcDay(today).isBefore(startOfUtcDay(lease.endDate), 'day')
+        ? startOfUtcDay(today)
+        : startOfUtcDay(lease.endDate);
     const dates: Date[] = [];
-    let cursor = startOfDay(lease.startDate);
+    let cursor = startOfUtcDay(lease.startDate);
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
       cursor = cursor.add(months, 'month');
@@ -152,10 +146,10 @@ export class BillingEngineService {
   getNextBillingDate(lease: Lease, today: Date = new Date()): Date | null {
     // 推算上界前移一个付款周期，保证序列中必含下一个 ≥ today 的出账日
     const months = CYCLE_MONTHS[lease.rentCycle];
-    const horizon = startOfDay(today).add(months, 'month').toDate();
+    const horizon = startOfUtcDay(today).add(months, 'month').toDate();
     const dates = this.getBillingDatesThrough(lease, horizon);
     const next = dates.find(
-      (date) => !startOfDay(date).isBefore(startOfDay(today), 'day'),
+      (date) => !startOfUtcDay(date).isBefore(startOfUtcDay(today), 'day'),
     );
     return next ?? null;
   }
@@ -165,7 +159,9 @@ export class BillingEngineService {
     lease: Lease,
     billingDate: Date,
   ): Promise<boolean> {
-    if (startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day'))
+    if (
+      startOfUtcDay(billingDate).isSame(startOfUtcDay(lease.startDate), 'day')
+    )
       return true;
     const periods = this.calculateBillingPeriods(lease, billingDate);
     const readings = await this.findUtilityReadingsForPeriod(
@@ -185,7 +181,7 @@ export class BillingEngineService {
     return this.meterReadings(manager).findOne({
       where: {
         meterId,
-        readingDate: LessThanOrEqual(startOfDay(date).toDate()),
+        readingDate: LessThanOrEqual(startOfUtcDay(date).toDate()),
       },
       order: { readingDate: 'DESC' },
     });
@@ -278,7 +274,7 @@ export class BillingEngineService {
         ),
       );
     }
-    const billingDay = startOfDay(billingDate).toDate();
+    const billingDay = startOfUtcDay(billingDate).toDate();
     // 押金账单可能与首期账单同日出账，不能视为已生成；已作废账单允许重新生成
     const existingBills = await this.bills(manager).find({
       where: {
@@ -296,8 +292,8 @@ export class BillingEngineService {
     const periods = this.calculateBillingPeriods(lease, billingDate);
 
     // 非首期且要求跳过读数不足账期时，提前检查读数覆盖
-    const isFirstPeriod = startOfDay(billingDate).isSame(
-      startOfDay(lease.startDate),
+    const isFirstPeriod = startOfUtcDay(billingDate).isSame(
+      startOfUtcDay(lease.startDate),
       'day',
     );
     const hasPostpaid = !isFirstPeriod;
@@ -483,8 +479,8 @@ export class BillingEngineService {
         this.createDepositBill(lease, type, amount, transaction),
       );
     }
-    const periodStart = startOfDay(lease.startDate).toDate();
-    const periodEnd = startOfDay(lease.endDate).toDate();
+    const periodStart = startOfUtcDay(lease.startDate).toDate();
+    const periodEnd = startOfUtcDay(lease.endDate).toDate();
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
         leaseId: lease.id,
@@ -534,7 +530,7 @@ export class BillingEngineService {
     manager?: EntityManager,
   ): Promise<void> {
     const readings = this.meterReadings(manager);
-    const readingDate = startOfDay(lease.startDate).toDate();
+    const readingDate = startOfUtcDay(lease.startDate).toDate();
     const base = {
       leaseId: lease.id,
       readingDate,

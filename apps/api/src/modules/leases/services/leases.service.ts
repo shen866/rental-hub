@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments/apartments.service';
@@ -19,7 +20,6 @@ import { Lease, LeaseStatus } from '../entities/lease.entity';
 import {
   LeaseLifecycleService,
   LeaseWithExpiredFlag,
-  startOfLeaseDay,
 } from './lease-lifecycle.service';
 
 @Injectable()
@@ -98,8 +98,8 @@ export class LeasesService {
       manager.getRepository(Lease).create({
         roomId: dto.roomId,
         tenantId: dto.tenantId,
-        startDate: startOfLeaseDay(dto.startDate).toDate(),
-        endDate: startOfLeaseDay(dto.endDate).toDate(),
+        startDate: startOfUtcDay(dto.startDate).toDate(),
+        endDate: startOfUtcDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
         // 押金默认两倍房租（F-8），可覆盖为任意金额（含 0）

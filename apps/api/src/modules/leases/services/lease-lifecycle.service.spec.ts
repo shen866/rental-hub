@@ -1,10 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
-import {
-  LeaseLifecycleService,
-  startOfLeaseDay,
-} from './lease-lifecycle.service';
+import { LeaseLifecycleService } from './lease-lifecycle.service';
 
 describe('LeaseLifecycleService', () => {
   let service: LeaseLifecycleService;
@@ -19,16 +16,6 @@ describe('LeaseLifecycleService', () => {
       ],
     }).compile();
     service = module.get(LeaseLifecycleService);
-  });
-
-  describe('startOfLeaseDay', () => {
-    it('对齐到 UTC 当天零点', () => {
-      expect(
-        startOfLeaseDay(new Date('2025-03-05T15:30:00.000Z'))
-          .toDate()
-          .toISOString(),
-      ).toBe('2025-03-05T00:00:00.000Z');
-    });
   });
 
   describe('hasExpired', () => {

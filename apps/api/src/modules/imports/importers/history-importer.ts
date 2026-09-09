@@ -28,7 +28,7 @@ import {
   HistoryLeaseCommand,
   HistoryReadingCommand,
 } from '../types/history-row.type';
-import { dateKeyOf } from '../validators/history-row.validator';
+import { dateKeyOf } from '../../../common/utils/date.util';
 
 dayjs.extend(utc);
 

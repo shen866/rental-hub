@@ -11,10 +11,8 @@ import {
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
-import {
-  MasterLeasesService,
-  startOfMasterLeaseDay,
-} from './master-leases.service';
+import { MasterLeasesService } from './master-leases.service';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import { depositAvailable } from '../../../common/utils/money.util';
 
 /**
@@ -41,7 +39,7 @@ export class RenewMasterLeaseService {
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
       // 1. 新建衔接合同 DRAFT（递增/免租不自动续接，缺省重置为空）
-      const newLeaseStart = startOfMasterLeaseDay(oldLease.endDate)
+      const newLeaseStart = startOfUtcDay(oldLease.endDate)
         .add(1, 'day')
         .toDate();
       const newLease = await manager.getRepository(MasterLease).save(
@@ -49,7 +47,7 @@ export class RenewMasterLeaseService {
           apartmentId: oldLease.apartmentId,
           landlordId: oldLease.landlordId,
           startDate: newLeaseStart,
-          endDate: startOfMasterLeaseDay(dto.endDate).toDate(),
+          endDate: startOfUtcDay(dto.endDate).toDate(),
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
           rentAmount: dto.rentAmount,
           depositAmount: dto.depositAmount ?? oldLease.depositAmount,

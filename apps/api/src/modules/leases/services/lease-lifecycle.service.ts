@@ -1,14 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { LessThan, Repository } from 'typeorm';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
-
-dayjs.extend(utc);
-
-export const startOfLeaseDay = (date: Date | string) =>
-  dayjs.utc(date).startOf('day');
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date };
 
@@ -24,7 +18,7 @@ export class LeaseLifecycleService {
   hasExpired(lease: ExpirableLease, today: Date = new Date()): boolean {
     return (
       lease.status === LeaseStatus.ACTIVE &&
-      startOfLeaseDay(today).isAfter(startOfLeaseDay(lease.endDate), 'day')
+      startOfUtcDay(today).isAfter(startOfUtcDay(lease.endDate), 'day')
     );
   }
 
@@ -44,7 +38,7 @@ export class LeaseLifecycleService {
     const result = await this.leasesRepository.update(
       {
         status: LeaseStatus.ACTIVE,
-        endDate: LessThan(startOfLeaseDay(today).toDate()),
+        endDate: LessThan(startOfUtcDay(today).toDate()),
       },
       { status: LeaseStatus.EXPIRED },
     );

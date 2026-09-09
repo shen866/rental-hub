@@ -40,10 +40,6 @@ export const readingRowLabel = (rowNumber: number): string =>
 export const roomKeyOf = (apartmentName: string, roomNo: string): string =>
   `${apartmentName.toLowerCase()}|${roomNo}`;
 
-/** 日历日字符串（命令日期统一为 UTC 零点） */
-export const dateKeyOf = (date: Date): string =>
-  dayjs.utc(date).format('YYYY-MM-DD');
-
 /** 双 Sheet 行级校验器：纯行校验 + 文件内跨行/跨 Sheet 校验，不查库 */
 @Injectable()
 export class HistoryRowValidator {
