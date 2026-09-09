@@ -24,6 +24,11 @@ import {
 } from '../../leases/entities/lease.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
+  PLACEHOLDER_PHONE_PREFIX,
+  PLACEHOLDER_PHONE_SEQ_MAX,
+  placeholderPhoneOf,
+} from '../../tenants/placeholder-phone';
+import {
   HistoryImportData,
   HistoryLeaseCommand,
   HistoryReadingCommand,
@@ -74,6 +79,9 @@ interface ImportContext {
 
 /** 数据库 date 列读回后为本地零点，按本地日历还原为 YYYY-MM-DD */
 const dbDateKey = (date: Date): string => dayjs(date).format('YYYY-MM-DD');
+
+/** 导入时自动建房的默认户型（原始资料缺失，待人工补录） */
+const IMPORTED_ROOM_LAYOUT = '未知';
 
 /** 空统计（全部计数为 0） */
 export const emptyStats = (): ImportStats => ({
@@ -324,7 +332,7 @@ export class HistoryImporter {
         manager.getRepository(Room).create({
           apartmentId: apartment.id,
           roomNo: command.roomNo,
-          layout: '未知',
+          layout: IMPORTED_ROOM_LAYOUT,
           status: RoomStatus.VACANT,
         }),
       );
@@ -385,18 +393,22 @@ export class HistoryImporter {
 
   /** 生成下一个占位手机号：1990000 + 4 位自增序列 */
   private async nextPlaceholderPhone(manager: EntityManager): Promise<string> {
+    const seqStart = PLACEHOLDER_PHONE_PREFIX.length + 1;
     const result = await manager
       .getRepository(Tenant)
       .createQueryBuilder('t')
-      .select('MAX(CAST(SUBSTRING(t.phone FROM 8) AS INTEGER))', 'max')
-      .where('t.phone LIKE :prefix', { prefix: '1990000%' })
+      .select(
+        `MAX(CAST(SUBSTRING(t.phone FROM ${seqStart}) AS INTEGER))`,
+        'max',
+      )
+      .where('t.phone LIKE :prefix', { prefix: `${PLACEHOLDER_PHONE_PREFIX}%` })
       .getRawOne<{ max: string | null }>();
     const max = parseInt(result?.max ?? '0', 10) || 0;
     const next = max + 1;
-    if (next > 9999) {
+    if (next > PLACEHOLDER_PHONE_SEQ_MAX) {
       throw new BadRequestException('占位租客数量已达上限，请补充真实租客信息');
     }
-    return `1990000${String(next).padStart(4, '0')}`;
+    return placeholderPhoneOf(next);
   }
 
   /** 幂等键匹配：roomId + tenantId + startDate（日历日） */

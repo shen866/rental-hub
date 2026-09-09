@@ -8,6 +8,10 @@ import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  DEFAULT_PAGE,
+  DEFAULT_PAGE_SIZE,
+} from '../../../common/utils/paginate';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases/services/deposit.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
@@ -68,7 +72,7 @@ export class BillsService {
     }
     if (overdue === true) {
       qb.andWhere('bill.status IN (:...openStatuses)', {
-        openStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
+        openStatuses: OPEN_BILL_STATUSES,
       });
       qb.andWhere('bill.dueDate < :today', {
         today: dayjs.utc().startOf('day').toDate(),
@@ -78,14 +82,14 @@ export class BillsService {
       qb.andWhere(
         '(bill.status NOT IN (:...openStatuses) OR bill.dueDate >= :today OR (bill.totalAmount - bill.paidAmount) <= 0)',
         {
-          openStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
+          openStatuses: OPEN_BILL_STATUSES,
           today: dayjs.utc().startOf('day').toDate(),
         },
       );
     }
 
-    const p = page ?? 1;
-    const ps = pageSize ?? 20;
+    const p = page ?? DEFAULT_PAGE;
+    const ps = pageSize ?? DEFAULT_PAGE_SIZE;
     qb.skip((p - 1) * ps).take(ps);
     const [items, total] = await qb.getManyAndCount();
     return {

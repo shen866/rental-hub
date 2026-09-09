@@ -11,6 +11,7 @@ import {
   LEASE_SHEET_NAME,
   READING_SHEET_NAME,
 } from '../types/history-row.type';
+import { DATE_FORMAT_HINT } from '../types/history-row.type';
 
 dayjs.extend(utc);
 
@@ -102,16 +103,10 @@ export class HistoryRowValidator {
     if (!row.startDate) {
       addError('租约开始日期', '租约开始日期不能为空');
     } else if (!this.isValidDate(row.startDate)) {
-      addError(
-        '租约开始日期',
-        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
-      );
+      addError('租约开始日期', `日期格式不正确，支持 ${DATE_FORMAT_HINT}`);
     }
     if (row.endDate && !this.isValidDate(row.endDate)) {
-      addError(
-        '租约结束日期',
-        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
-      );
+      addError('租约结束日期', `日期格式不正确，支持 ${DATE_FORMAT_HINT}`);
     }
     if (row.rentAmount === undefined || row.rentAmount === null) {
       addError('租金', '租金不能为空');
@@ -174,10 +169,7 @@ export class HistoryRowValidator {
     if (!row.readingDate) {
       addError('抄表日期', '抄表日期不能为空');
     } else if (!this.isValidDate(row.readingDate)) {
-      addError(
-        '抄表日期',
-        '日期格式不正确，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日',
-      );
+      addError('抄表日期', `日期格式不正确，支持 ${DATE_FORMAT_HINT}`);
     }
     this.assertNonNegative(addError, [
       ['水表读数', row.waterValue],

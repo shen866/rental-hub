@@ -8,8 +8,8 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import * as bcrypt from 'bcryptjs';
 import { DataSource, Repository } from 'typeorm';
+import { hashPassword } from '../../common/utils/password.util';
 import { Role } from '../roles/entities/role.entity';
 import { User } from '../users/entities/user.entity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
@@ -67,8 +67,7 @@ export class SetupService implements OnApplicationBootstrap {
       throw new BadRequestException('两次输入的密码不一致');
     }
 
-    const rounds = this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
-    const passwordHash = await bcrypt.hash(dto.password, rounds);
+    const passwordHash = await hashPassword(dto.password, this.configService);
 
     return this.dataSource.transaction(async (manager) => {
       const state = await manager.findOne(SystemState, {

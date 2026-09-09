@@ -1,3 +1,6 @@
+/** 模板与错误提示共用的日期格式说明（改文案时须同步 history-excel.parser 的解析规则） */
+export const DATE_FORMAT_HINT = 'YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日';
+
 /** 租约台账 Sheet 名 */
 export const LEASE_SHEET_NAME = '租约台账';
 
