@@ -31,6 +31,7 @@ export class RenewMasterLeaseService {
     private readonly expenseEngine: ExpenseEngineService,
   ) {}
 
+  /** 续租编排入口：校验与各步骤职责见类级说明与私有方法 JSDoc */
   async execute(id: string, dto: RenewMasterLeaseDto): Promise<MasterLease> {
     const oldLease = await this.masterLeasesService.getById(id);
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
