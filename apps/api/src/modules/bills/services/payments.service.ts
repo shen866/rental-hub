@@ -141,7 +141,12 @@ export class PaymentsService {
         deposit.status === DepositStatus.PARTIAL ||
         deposit.status === DepositStatus.PAID)
     ) {
-      const lastPayment = bill.payments[bill.payments.length - 1];
+      // relations 未保证顺序，按付款时间取最新一笔作为押金流水的操作人来源
+      const lastPayment = [...bill.payments].sort(
+        (a, b) =>
+          new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime() ||
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )[0];
       await this.depositService.syncChargeFromBill(
         deposit.id,
         netPaidAmount,

@@ -185,6 +185,16 @@ export class ImportsService {
       throw new BadRequestException('批次文件已过期，请重新预览');
     }
 
+    // 抢占式占位（并发安全）：仅当批次仍为 PENDING 时原子清空文件指针，
+    // 未抢到的并发请求 affected=0 直接拒绝，避免同一批次重复导入
+    const claim = await this.importBatchRepository.update(
+      { id: batchId, status: ImportBatchStatus.PENDING },
+      { filePath: null },
+    );
+    if ((claim.affected ?? 0) === 0) {
+      throw new BadRequestException('该批次已处理，不能重复导入');
+    }
+
     const buffer = Buffer.from(batch.filePath, 'base64');
     const parsed = this.parseAndCheckSize(buffer);
     const { data, errors } = await this.validateAll(parsed);

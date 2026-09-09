@@ -20,7 +20,10 @@ import {
   UTILITY_ITEM_NAMES,
 } from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills/services/payments.service';
-import { findReadingAtOrBefore } from '../bills/services/meter-reading-lookup';
+import {
+  findReadingAtOrBefore,
+  upsertMeterReading,
+} from '../bills/services/meter-reading-lookup';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
@@ -546,6 +549,7 @@ export class CheckoutService {
           lease,
           type,
           periodStart,
+          terminateDay.toDate(),
           finalValue,
           manager,
         ),
@@ -608,11 +612,12 @@ export class CheckoutService {
     return { ...bill, items: savedItems };
   }
 
-  /** 退租水电实算：读数对齐到退租日，用量 = (表底 − 上期读数) × 倍率 × 单价（倒退钳 0） */
+  /** 退租水电实算：用量 = (表底 − 上期读数) × 倍率 × 单价（倒退钳 0）；表底 upsert 为退租日读数 */
   private async utilityAmount(
     lease: Lease,
     type: MeterType,
     periodStart: Date,
+    terminateDate: Date,
     finalValue: number,
     manager: EntityManager,
   ): Promise<number> {
@@ -626,14 +631,12 @@ export class CheckoutService {
       meter.id,
       periodStart,
     );
-    await manager.getRepository(MeterReading).save(
-      manager.getRepository(MeterReading).create({
-        meterId: meter.id,
-        leaseId: lease.id,
-        readingDate: dayjs.utc().startOf('day').toDate(),
-        value: finalValue,
-      }),
-    );
+    await upsertMeterReading(manager.getRepository(MeterReading), {
+      meterId: meter.id,
+      leaseId: lease.id,
+      readingDate: terminateDate,
+      value: finalValue,
+    });
     const previousValue = previous?.value ?? 0;
     const usage =
       Math.max(0, finalValue - previousValue) * Number(meter.multiplier ?? 1);

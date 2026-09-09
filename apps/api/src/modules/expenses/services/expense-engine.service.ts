@@ -442,6 +442,12 @@ export class ExpenseEngineService {
     expenseId: string,
     manager?: EntityManager,
   ): Promise<Expense> {
+    // 无外部事务时自包事务：条目金额 + 状态 + 总额回写多表写同事务提交
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.retryExpenseBilling(expenseId, transaction),
+      );
+    }
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
       relations: { items: true, masterLease: true },

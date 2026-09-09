@@ -1,5 +1,5 @@
-import { LessThanOrEqual, Repository } from 'typeorm';
-import { startOfUtcDay } from '../../../common/utils/date.util';
+import { LessThanOrEqual, Raw, Repository } from 'typeorm';
+import { dateKeyOf, startOfUtcDay } from '../../../common/utils/date.util';
 import { MeterReading } from '../entities/meter-reading.entity';
 
 /** 后付周期起止的四个读数点位 */
@@ -40,4 +40,34 @@ export const hasCompleteUtilityReadings = (
     !!currentPower &&
     previousPower.id !== currentPower.id
   );
+};
+
+/**
+ * 按「表计 + 日历日」upsert 抄表读数：同日已有读数则更新数值，否则插入。
+ * 匹配使用 UTC 日历日键等值比较（date 列不受会话时区影响），
+ * 避免 JS Date 相等匹配在负 UTC 偏移时区下失效导致同日重复插入。
+ */
+export const upsertMeterReading = async (
+  repo: Repository<MeterReading>,
+  data: {
+    meterId: string;
+    leaseId: string | null;
+    readingDate: Date;
+    value: number;
+  },
+): Promise<void> => {
+  const existing = await repo.findOne({
+    where: {
+      meterId: data.meterId,
+      readingDate: Raw((alias) => `${alias} = :dateKey`, {
+        dateKey: dateKeyOf(data.readingDate),
+      }),
+    },
+    order: { createdAt: 'DESC' },
+  });
+  if (existing) {
+    await repo.update(existing.id, { value: data.value });
+    return;
+  }
+  await repo.save(repo.create(data));
 };
