@@ -661,11 +661,12 @@ describe('BillingEngineService', () => {
       );
     });
 
-    it('无水电条目时直接返回原账单', async () => {
+    it('无水电条目时抛出 400（与控制器口径一致）', async () => {
       const bill = { ...pendingBill(), items: [] };
       billsRepo.findOne.mockResolvedValue(bill);
-      const result = await service.retryBillBilling('b1');
-      expect(result).toBe(bill);
+      await expect(service.retryBillBilling('b1')).rejects.toThrow(
+        BadRequestException,
+      );
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
 
