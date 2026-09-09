@@ -189,24 +189,4 @@ export class LeasesService {
     });
     return { ...lease, status: LeaseStatus.ACTIVE };
   }
-
-  async terminate(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
-    const lease = await this.leasesRepository.findOne({
-      where: { id },
-    });
-    if (!lease) throw new NotFoundException('租约不存在');
-    if (lease.status !== LeaseStatus.ACTIVE) {
-      throw new BadRequestException('仅生效租约可以退租');
-    }
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Lease).update(id, {
-        status: LeaseStatus.TERMINATED,
-        terminatedAt: new Date(),
-      });
-      await manager
-        .getRepository(Room)
-        .update(lease.roomId, { status: RoomStatus.VACANT });
-    });
-    return this.getById(id);
-  }
 }

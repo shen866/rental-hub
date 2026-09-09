@@ -686,7 +686,8 @@ export class BillingEngineService {
         item.category === BillCategory.UTILITY &&
         item.name === UTILITY_ITEM_NAMES.POWER,
     );
-    if (!waterItem || !powerItem) return bill;
+    if (!waterItem || !powerItem)
+      throw new BadRequestException('仅包含水电项目的账单需要重新出账');
 
     const readings = await this.findUtilityReadingsForPeriod(
       bill.lease.roomId,
