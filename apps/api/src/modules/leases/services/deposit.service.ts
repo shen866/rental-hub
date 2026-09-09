@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import {
+  resolveDepositStatus,
+  summarizeDepositTransactions,
+} from '../../../common/utils/deposit.util';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
@@ -144,6 +148,7 @@ export class DepositService {
     await this.refresh(depositId, manager);
   }
 
+  /** 按流水重算押金金额快照与状态（共享 §4.3 判定表实现） */
   async refresh(depositId: string, manager?: EntityManager): Promise<void> {
     const deposit = await this.deposits(manager).findOne({
       where: { id: depositId },
@@ -152,36 +157,20 @@ export class DepositService {
     const transactions = await this.transactions(manager).find({
       where: { depositId },
     });
-    const sumOf = (type: DepositTransactionType) =>
-      addMoney(
-        ...transactions
-          .filter((transaction) => transaction.type === type)
-          .map((transaction) => transaction.amount),
-      );
-    const paidAmount = sumOf(DepositTransactionType.CHARGE);
-    const deductedAmount = sumOf(DepositTransactionType.DEDUCT);
-    const refundedAmount = sumOf(DepositTransactionType.REFUND);
-
-    const disposed = addMoney(deductedAmount, refundedAmount);
-    let status: DepositStatus;
-    if (paidAmount === 0) {
-      status = DepositStatus.UNPAID;
-    } else if (disposed >= paidAmount && deductedAmount > 0) {
-      status = DepositStatus.DEDUCTED;
-    } else if (disposed >= paidAmount) {
-      status = DepositStatus.REFUNDED;
-    } else if (paidAmount < deposit.amount) {
-      status = DepositStatus.PARTIAL;
-    } else {
-      status = DepositStatus.PAID;
-    }
-
-    await this.deposits(manager).update(depositId, {
-      paidAmount,
-      deductedAmount,
-      refundedAmount,
-      status,
+    const snapshot = summarizeDepositTransactions(transactions, {
+      paid: DepositTransactionType.CHARGE,
+      deducted: DepositTransactionType.DEDUCT,
+      refunded: DepositTransactionType.REFUND,
     });
+    const status = resolveDepositStatus(snapshot, deposit.amount, {
+      unpaid: DepositStatus.UNPAID,
+      deducted: DepositStatus.DEDUCTED,
+      refunded: DepositStatus.REFUNDED,
+      partial: DepositStatus.PARTIAL,
+      paid: DepositStatus.PAID,
+    });
+
+    await this.deposits(manager).update(depositId, { ...snapshot, status });
   }
 
   async remove(id: string, manager?: EntityManager): Promise<void> {
