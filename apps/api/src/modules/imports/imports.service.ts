@@ -28,6 +28,7 @@ import {
   ImportHistoryPreviewResultDto,
 } from './dto/import-history-result.dto';
 import {
+  DATE_FORMAT_HINT,
   HistoryImportData,
   HistoryLeaseCommand,
   HistoryParseResult,
@@ -105,7 +106,7 @@ export class ImportsService {
       ],
       [
         '租约开始日期',
-        '必填，支持 YYYY-MM-DD、YYYY/MM/DD、YYYY年M月D日（Excel 日期单元格亦兼容）',
+        `必填，支持 ${DATE_FORMAT_HINT}（Excel 日期单元格亦兼容）`,
       ],
       ['租约结束日期', '可空，默认开始日期 + 6 个月，日期格式同上'],
       [

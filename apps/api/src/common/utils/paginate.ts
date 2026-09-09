@@ -1,8 +1,10 @@
 import { FindManyOptions, ObjectLiteral, Repository } from 'typeorm';
 import { PaginatedResult } from '../dto/paginated-result.dto';
 
-const DEFAULT_PAGE = 1;
-const DEFAULT_PAGE_SIZE = 20;
+/** 分页默认页码 */
+export const DEFAULT_PAGE = 1;
+/** 分页默认每页条数 */
+export const DEFAULT_PAGE_SIZE = 20;
 
 /**
  * 将 page/pageSize 转为 TypeORM 的 skip/take，并执行 findAndCount。

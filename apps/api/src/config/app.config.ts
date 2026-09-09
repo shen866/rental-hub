@@ -1,6 +1,6 @@
 import { registerAs } from '@nestjs/config';
 
-const DEV_SECRET = 'rental-hub-example-signing-key-for-development-only';
+import { DEV_JWT_SECRET, DEFAULT_API_PORT } from './config.constants';
 
 function parseCorsOrigins(): string[] {
   const raw = process.env.CORS_ORIGINS;
@@ -15,15 +15,15 @@ function parseCorsOrigins(): string[] {
 
 /** 应用级配置（独立部署模式） */
 export default registerAs('app', () => {
-  const jwtSecret = process.env.JWT_SECRET ?? DEV_SECRET;
-  if (process.env.NODE_ENV === 'production' && jwtSecret === DEV_SECRET) {
+  const jwtSecret = process.env.JWT_SECRET ?? DEV_JWT_SECRET;
+  if (process.env.NODE_ENV === 'production' && jwtSecret === DEV_JWT_SECRET) {
     throw new Error(
       'JWT_SECRET 未配置或仍为开发默认值，生产环境必须设置强随机密钥（如：openssl rand -hex 32）',
     );
   }
   return {
     /** 服务监听端口 */
-    port: parseInt(process.env.API_PORT ?? '3006', 10),
+    port: parseInt(process.env.API_PORT ?? String(DEFAULT_API_PORT), 10),
     /** JWT 签名密钥 */
     jwtSecret,
     /** JWT 过期时间，格式同 jsonwebtoken expiresIn */

@@ -15,6 +15,11 @@ import { MeterReading } from '../entities/meter-reading.entity';
 
 dayjs.extend(utc);
 
+/** 日期筛选缺省下界（未指定开始日期时取足够早的日期） */
+const MIN_DATE = '1970-01-01';
+/** 日期筛选缺省上界（未指定结束日期时取足够晚的日期） */
+const MAX_DATE = '9999-12-31';
+
 /** 抄表查询条件 */
 export type MeterReadingFilters = {
   roomId?: string;
@@ -82,8 +87,8 @@ export class MeterReadingsService {
           ...(filters.startDate || filters.endDate
             ? {
                 readingDate: Between(
-                  dayjs.utc(filters.startDate ?? '1970-01-01').toDate(),
-                  dayjs.utc(filters.endDate ?? '9999-12-31').toDate(),
+                  dayjs.utc(filters.startDate ?? MIN_DATE).toDate(),
+                  dayjs.utc(filters.endDate ?? MAX_DATE).toDate(),
                 ),
               }
             : {}),

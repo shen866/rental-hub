@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-const DEV_SECRET = 'rental-hub-example-signing-key-for-development-only';
+import { DEV_JWT_SECRET } from './config.constants';
 
 /**
  * 运行时环境变量校验（生产部署时强制拦截不合规配置）。
@@ -33,7 +33,7 @@ export function validateEnv(
     })
     .refine(
       (data) =>
-        data.NODE_ENV !== 'production' || data.JWT_SECRET !== DEV_SECRET,
+        data.NODE_ENV !== 'production' || data.JWT_SECRET !== DEV_JWT_SECRET,
       {
         message: '生产环境 JWT_SECRET 不能为开发默认值',
         path: ['JWT_SECRET'],

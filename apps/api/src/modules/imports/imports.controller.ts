@@ -30,6 +30,10 @@ import {
 } from './dto/import-history-result.dto';
 import { ImportsService } from './imports.service';
 
+/** 导入模板/错误文件下载的 xlsx MIME 类型 */
+const XLSX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
 @ApiTags('history-imports')
 @Controller('staff/imports/history')
 @RequirePermissions(PERMISSIONS.IMPORT_MANAGE)
@@ -38,15 +42,10 @@ export class ImportsController {
 
   @Get('template')
   @ApiOperation({ summary: '下载历史数据导入模板' })
-  @ApiProduces(
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  )
+  @ApiProduces(XLSX_MIME_TYPE)
   downloadTemplate(@Res() res: Response): void {
     const buffer = this.importsService.generateTemplate();
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
+    res.setHeader('Content-Type', XLSX_MIME_TYPE);
     res.setHeader(
       'Content-Disposition',
       'attachment; filename="history-import-template.xlsx"',
@@ -93,18 +92,13 @@ export class ImportsController {
 
   @Get('errors/:batchId')
   @ApiOperation({ summary: '下载导入失败明细' })
-  @ApiProduces(
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  )
+  @ApiProduces(XLSX_MIME_TYPE)
   async downloadErrors(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @Res() res: Response,
   ): Promise<void> {
     const buffer = await this.importsService.downloadErrors(batchId);
-    res.setHeader(
-      'Content-Type',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    );
+    res.setHeader('Content-Type', XLSX_MIME_TYPE);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="import-errors-${batchId}.xlsx"`,

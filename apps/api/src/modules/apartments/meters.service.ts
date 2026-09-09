@@ -15,6 +15,9 @@ import { Room } from './entities/room.entity';
  * 表计管理：分表（挂房间）与总表（挂公寓）统一 CRUD；
  * 同时为账单/应付引擎提供「按归属 + 类型解析或按需创建表计」的入口。
  */
+/** 自动生成表计编号中随机段的长度 */
+const AUTO_CODE_LENGTH = 6;
+
 @Injectable()
 export class MetersService {
   constructor(
@@ -159,7 +162,10 @@ export class MetersService {
   }
 
   private autoCode(scope: MeterScope, type: MeterType): string {
-    const rand = Math.random().toString(36).slice(2, 8).toUpperCase();
+    const rand = Math.random()
+      .toString(36)
+      .slice(2, 2 + AUTO_CODE_LENGTH)
+      .toUpperCase();
     return `${scope === MeterScope.ROOM ? 'RM' : 'APT'}-${type}-${rand}`;
   }
 }

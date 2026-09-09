@@ -1,7 +1,7 @@
 import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
-import * as bcrypt from 'bcryptjs';
+import { hashPassword, verifyPassword } from '../../common/utils/password.util';
 import { User } from '../users/entities/user.entity';
 import { UsersService } from '../users/users.service';
 import { ChangePasswordDto } from './dto/change-password.dto';
@@ -28,9 +28,7 @@ export class AuthService {
     const user = await this.usersService.findByPhone(dto.phone);
     if (!user) throw new UnauthorizedException('手机号或密码错误');
 
-    const matched = await bcrypt
-      .compare(dto.password, user.passwordHash)
-      .catch(() => false);
+    const matched = await verifyPassword(dto.password, user.passwordHash);
     if (!matched) throw new UnauthorizedException('手机号或密码错误');
 
     return this.buildAuthResult(user);
@@ -56,19 +54,14 @@ export class AuthService {
     const user = await this.usersService.findById(userId);
     if (!user) throw new UnauthorizedException('账号不存在');
 
-    const matched = await bcrypt
-      .compare(dto.oldPassword, user.passwordHash)
-      .catch(() => false);
+    const matched = await verifyPassword(dto.oldPassword, user.passwordHash);
     if (!matched) throw new UnauthorizedException('原密码错误');
 
-    const passwordHash = await this.hashPassword(dto.newPassword);
+    const passwordHash = await hashPassword(
+      dto.newPassword,
+      this.configService,
+    );
     await this.usersService.updatePassword(userId, passwordHash);
-  }
-
-  /** 生成 bcrypt 密码散列 */
-  private hashPassword(password: string): Promise<string> {
-    const rounds = this.configService.get<number>('app.bcryptSaltRounds') ?? 10;
-    return bcrypt.hash(password, rounds);
   }
 
   /** 组装令牌与脱敏后的用户信息 */

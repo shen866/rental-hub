@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { applyAppConfig, buildSwaggerDocument } from './app.setup';
+import { DEFAULT_API_PORT } from './config/config.constants';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -19,6 +20,6 @@ async function bootstrap() {
 
   buildSwaggerDocument(app);
 
-  await app.listen(config.get<number>('app.port') ?? 3006);
+  await app.listen(config.get<number>('app.port') ?? DEFAULT_API_PORT);
 }
 void bootstrap();

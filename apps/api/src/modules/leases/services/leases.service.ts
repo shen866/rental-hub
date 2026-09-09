@@ -22,6 +22,9 @@ import {
   LeaseWithExpiredFlag,
 } from './lease-lifecycle.service';
 
+/** 押金默认金额 = 房租 × 该倍数（F-8） */
+const DEFAULT_DEPOSIT_MULTIPLIER = 2;
+
 @Injectable()
 export class LeasesService {
   constructor(
@@ -102,8 +105,10 @@ export class LeasesService {
         endDate: startOfUtcDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
-        // 押金默认两倍房租（F-8），可覆盖为任意金额（含 0）
-        depositAmount: dto.roomDepositAmount ?? mulMoney(dto.rentAmount, 2),
+        // 押金默认 DEFAULT_DEPOSIT_MULTIPLIER 倍房租（F-8），可覆盖为任意金额（含 0）
+        depositAmount:
+          dto.roomDepositAmount ??
+          mulMoney(dto.rentAmount, DEFAULT_DEPOSIT_MULTIPLIER),
         keyDepositAmount: dto.keyDepositAmount ?? 0,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
