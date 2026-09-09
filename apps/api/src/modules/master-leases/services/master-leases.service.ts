@@ -3,11 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { ApartmentsService } from '../../apartments/apartments.service';
 import { LandlordsService } from '../../landlords/landlords.service';
@@ -19,18 +18,11 @@ import {
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
-dayjs.extend(utc);
-
-/** 拿房合同日期对齐 UTC 零点 */
-export const startOfMasterLeaseDay = (date: Date | string) =>
-  dayjs.utc(date).startOf('day');
-
 /** 「交接日期 + 免租月数 → 起收租日期」换算辅助（T1/F-4） */
 export const computeRentStartDate = (
   startDate: Date | string,
   freeRentMonths: number,
-): Date =>
-  startOfMasterLeaseDay(startDate).add(freeRentMonths, 'month').toDate();
+): Date => startOfUtcDay(startDate).add(freeRentMonths, 'month').toDate();
 
 /**
  * 拿房合同域服务：只负责合同自身的规则——校验、状态机、公寓排他、CRUD。
@@ -120,8 +112,8 @@ export class MasterLeasesService {
       manager.getRepository(MasterLease).create({
         apartmentId: dto.apartmentId,
         landlordId: dto.landlordId,
-        startDate: startOfMasterLeaseDay(dto.startDate).toDate(),
-        endDate: startOfMasterLeaseDay(dto.endDate).toDate(),
+        startDate: startOfUtcDay(dto.startDate).toDate(),
+        endDate: startOfUtcDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? 0,
@@ -133,14 +125,14 @@ export class MasterLeasesService {
         freeRentDays: dto.freeRentDays ?? 0,
         // 起收租日期：显式录入优先；否则按「交接日期 + 免租月数」换算；均缺省回退 startDate
         rentStartDate: dto.rentStartDate
-          ? startOfMasterLeaseDay(dto.rentStartDate).toDate()
+          ? startOfUtcDay(dto.rentStartDate).toDate()
           : dto.freeRentMonths
             ? computeRentStartDate(dto.startDate, dto.freeRentMonths)
-            : startOfMasterLeaseDay(dto.startDate).toDate(),
+            : startOfUtcDay(dto.startDate).toDate(),
         // 约定交付日：缺省回退 startDate（即合同生效日即为约定交付日）
         deliveryDate: dto.deliveryDate
-          ? startOfMasterLeaseDay(dto.deliveryDate).toDate()
-          : startOfMasterLeaseDay(dto.startDate).toDate(),
+          ? startOfUtcDay(dto.deliveryDate).toDate()
+          : startOfUtcDay(dto.startDate).toDate(),
         // 签约即交付场景，仅在合同直接生效时写入实际交付时间
         deliveredAt:
           status === MasterLeaseStatus.ACTIVE && dto.isDelivered

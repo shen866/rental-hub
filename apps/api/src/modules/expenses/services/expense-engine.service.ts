@@ -3,9 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { startOfUtcDay } from '../../../common/utils/date.util';
 import {
   mulMoney,
   roundMoney,
@@ -25,11 +24,6 @@ import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
-
-dayjs.extend(utc);
-
-/** 账期日对齐 UTC 零点 */
-const startOfDay = (date: Date | string) => dayjs.utc(date).startOf('day');
 
 type MasterUtilityReadings = {
   previousWater: MeterReading | null;
@@ -81,16 +75,16 @@ export class ExpenseEngineService {
   /** 起收租日期（T1 决策：首个应付账期判定依据；缺省回退 startDate 兼容旧数据） */
   resolveRentStart(masterLease: MasterLease): Date {
     return masterLease.rentStartDate
-      ? startOfDay(masterLease.rentStartDate).toDate()
-      : startOfDay(masterLease.startDate).toDate();
+      ? startOfUtcDay(masterLease.rentStartDate).toDate()
+      : startOfUtcDay(masterLease.startDate).toDate();
   }
 
   /** 计算某出账日的预付周期（当期租金）与后付周期（上期总表水电） */
   calculateBillingPeriods(masterLease: MasterLease, billingDate: Date) {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
-    const billingDay = startOfDay(billingDate);
-    const leaseEnd = startOfDay(masterLease.endDate);
-    const leaseStart = startOfDay(masterLease.startDate);
+    const billingDay = startOfUtcDay(billingDate);
+    const leaseEnd = startOfUtcDay(masterLease.endDate);
+    const leaseStart = startOfUtcDay(masterLease.startDate);
     const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
     const postpaidStart = billingDay.subtract(months, 'month');
 
@@ -118,14 +112,14 @@ export class ExpenseEngineService {
     today: Date = new Date(),
   ): Date[] {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
-    const end = startOfDay(today).isBefore(
-      startOfDay(masterLease.endDate),
+    const end = startOfUtcDay(today).isBefore(
+      startOfUtcDay(masterLease.endDate),
       'day',
     )
-      ? startOfDay(today)
-      : startOfDay(masterLease.endDate);
+      ? startOfUtcDay(today)
+      : startOfUtcDay(masterLease.endDate);
     const dates: Date[] = [];
-    let cursor = startOfDay(this.resolveRentStart(masterLease));
+    let cursor = startOfUtcDay(this.resolveRentStart(masterLease));
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
       cursor = cursor.add(months, 'month');
@@ -159,9 +153,9 @@ export class ExpenseEngineService {
    */
   calculateRentAmount(masterLease: MasterLease, billingDate: Date): number {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
-    const start = startOfDay(masterLease.startDate);
+    const start = startOfUtcDay(masterLease.startDate);
     const periodIndex =
-      Math.floor(startOfDay(billingDate).diff(start, 'month') / months) + 1;
+      Math.floor(startOfUtcDay(billingDate).diff(start, 'month') / months) + 1;
     return this.nominalRent(masterLease, periodIndex);
   }
 
@@ -174,7 +168,7 @@ export class ExpenseEngineService {
     return this.meterReadings(manager).findOne({
       where: {
         meterId,
-        readingDate: LessThanOrEqual(startOfDay(date).toDate()),
+        readingDate: LessThanOrEqual(startOfUtcDay(date).toDate()),
       },
       order: { readingDate: 'DESC' },
     });
@@ -281,7 +275,7 @@ export class ExpenseEngineService {
     billingDate: Date,
     manager?: EntityManager,
   ): Promise<{ expense: Expense; created: boolean }> {
-    const billingDay = startOfDay(billingDate).toDate();
+    const billingDay = startOfUtcDay(billingDate).toDate();
     // 已作废应付允许重新生成
     const existing = await this.expenses(manager).findOne({
       where: {
@@ -305,8 +299,8 @@ export class ExpenseEngineService {
     ];
 
     // 出账日晚于起租日才产生上期总表水电（水电不参与免租/递增，按实际读数实算）
-    const hasPostpaid = startOfDay(billingDate).isAfter(
-      startOfDay(masterLease.startDate),
+    const hasPostpaid = startOfUtcDay(billingDate).isAfter(
+      startOfUtcDay(masterLease.startDate),
       'day',
     );
     let status = ExpenseStatus.UNPAID;
