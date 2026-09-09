@@ -12,52 +12,13 @@ import {
 } from '../types/history-row.type';
 import { HistoryValidationError, leaseRowLabel } from './history-row.validator';
 
-/** 找 ≤ date 的最近读数日期（YYYY-MM-DD 字符串可直接按字典序比较） */
-const latestAtOrBefore = (dates: string[], date: string): string | null => {
-  let latest: string | null = null;
-  for (const candidate of dates) {
-    if (candidate <= date && (latest === null || candidate > latest)) {
-      latest = candidate;
-    }
-  }
-  return latest;
-};
-
-/**
- * 校验一个出账日后付周期的读数覆盖（纯函数，与 BillingEngine 的读数查找逻辑对齐）：
- * 周期起、止边界各需存在「≤ 该日期的最近一条读数」，且起止不能是同一条记录。返回缺失描述列表。
- */
-export const findCoverageGaps = (
-  periodStart: string,
-  periodEnd: string,
-  waterDates: string[],
-  powerDates: string[],
-): string[] => {
-  const gaps: string[] = [];
-  const sources: Array<[string, string[]]> = [
-    ['水表', waterDates],
-    ['电表', powerDates],
-  ];
-  for (const [label, dates] of sources) {
-    const startReading = latestAtOrBefore(dates, periodStart);
-    const endReading = latestAtOrBefore(dates, periodEnd);
-    if (!startReading || !endReading || startReading === endReading) {
-      gaps.push(`${label}读数不齐（后付周期 ${periodStart} ~ ${periodEnd}）`);
-    }
-  }
-  return gaps;
-};
-
-/** 上下文校验器：preview/confirm 阶段查库校验（公寓、租客、读数覆盖） */
+/** 上下文校验器：preview/confirm 阶段查库校验（公寓、租客） */
 @Injectable()
 export class HistoryContextValidator {
   constructor(private readonly dataSource: DataSource) {}
 
   /** 校验全部导入数据，返回错误列表（任一错误即阻断导入） */
-  async validate(
-    data: HistoryImportData,
-    _today: Date = new Date(),
-  ): Promise<HistoryValidationError[]> {
+  async validate(data: HistoryImportData): Promise<HistoryValidationError[]> {
     const errors: HistoryValidationError[] = [];
     const apartments = await this.loadApartments(data);
     this.assertApartmentsUsable(data.leases, apartments, errors);
