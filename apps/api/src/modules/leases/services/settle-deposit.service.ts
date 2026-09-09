@@ -68,28 +68,77 @@ export class SettleDepositService {
     );
   }
 
+  /**
+   * 押金清算（事务内执行），编排五个步骤：
+   * 同步押金实收 → 押金抵扣未结账单 → 退还剩余押金 → 尾账改标 SETTLEMENT →
+   * 为发生扣/退的押金发布 DepositSettled 事件。
+   */
   async settle(
     leaseId: string,
     input: SettleDepositInput,
     manager: EntityManager,
   ): Promise<SettleDepositResult> {
-    const initialDeposits = await this.depositService.findByLeaseId(
-      leaseId,
-      manager,
-    );
-    for (const deposit of initialDeposits) {
-      if (UNDISTRIBUTED_DEPOSIT_STATUSES.includes(deposit.status)) {
-        await this.depositService.syncChargeFromBill(
-          deposit.id,
-          deposit.paidAmount,
-          manager,
-          input.operatorId,
-        );
-      }
-    }
+    await this.syncDepositsFromBills(leaseId, input.operatorId, manager);
     const deposits = await this.depositService.findByLeaseId(leaseId, manager);
 
-    const openBills = await this.bills(manager).find({
+    const openBills = await this.findOpenBills(leaseId, manager);
+    const unpaidBeforeAmount = addMoney(
+      ...openBills
+        .filter((bill) => bill.source !== BillSource.DEPOSIT)
+        .map((bill) =>
+          Math.max(0, subMoney(bill.totalAmount, bill.paidAmount)),
+        ),
+    );
+    const deductibleBills = openBills.filter(
+      (bill) =>
+        bill.source !== BillSource.DEPOSIT && bill.status === BillStatus.UNPAID,
+    );
+
+    const { deductTransactions, deductedAmount } =
+      await this.allocateDeductions(deposits, deductibleBills, input, manager);
+    const { refundTransactions, refundedAmount } =
+      await this.refundRemainingDeposits(leaseId, input, manager);
+    const { settlementBillIds, outstandingAmount } =
+      await this.markSettlementBills(leaseId, manager);
+    await this.publishSettledEvents(
+      leaseId,
+      [...deductTransactions, ...refundTransactions],
+      manager,
+    );
+
+    return {
+      deposits: await this.depositService.findByLeaseId(leaseId, manager),
+      deductTransactions,
+      refundTransactions,
+      unpaidBeforeAmount,
+      deductedAmount,
+      refundedAmount,
+      outstandingAmount,
+      settlementBillIds,
+    };
+  }
+
+  /** 押金入账前先按账单实收同步 CHARGE 流水（未分发状态的押金才同步） */
+  private async syncDepositsFromBills(
+    leaseId: string,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const deposits = await this.depositService.findByLeaseId(leaseId, manager);
+    for (const deposit of deposits) {
+      if (!UNDISTRIBUTED_DEPOSIT_STATUSES.includes(deposit.status)) continue;
+      await this.depositService.syncChargeFromBill(
+        deposit.id,
+        deposit.paidAmount,
+        manager,
+        operatorId,
+      );
+    }
+  }
+
+  /** 查询未结清账单（剔除已作废/已结清/已核销，按账期从旧到新） */
+  private findOpenBills(leaseId: string, manager: EntityManager) {
+    return this.bills(manager).find({
       where: {
         leaseId,
         status: Not(
@@ -98,23 +147,26 @@ export class SettleDepositService {
       },
       order: { billingDate: 'ASC' },
     });
-    const deductibleBills = openBills.filter(
-      (bill) =>
-        bill.source !== BillSource.DEPOSIT && bill.status === BillStatus.UNPAID,
-    );
-    const unpaidBeforeAmount = addMoney(
-      ...openBills
-        .filter((bill) => bill.source !== BillSource.DEPOSIT)
-        .map((bill) =>
-          Math.max(0, subMoney(bill.totalAmount, bill.paidAmount)),
-        ),
-    );
+  }
 
+  /**
+   * 押金抵扣：从旧账单起逐单用可用押金填满，每笔抵扣生成一条
+   * DEPOSIT_DEDUCT 收款并联动押金 DEDUCT 流水。
+   */
+  private async allocateDeductions(
+    deposits: Deposit[],
+    deductibleBills: Bill[],
+    input: SettleDepositInput,
+    manager: EntityManager,
+  ): Promise<{
+    deductTransactions: DepositTransaction[];
+    deductedAmount: number;
+  }> {
     const availableByDeposit = new Map<string, number>(
       deposits.map((deposit) => [deposit.id, depositAvailable(deposit)]),
     );
-    let deductedAmount = 0;
     const deductTransactions: DepositTransaction[] = [];
+    let deductedAmount = 0;
     for (const bill of deductibleBills) {
       let billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
       while (billRemaining > 0) {
@@ -158,9 +210,20 @@ export class SettleDepositService {
         deductedAmount = addMoney(deductedAmount, apply);
       }
     }
+    return { deductTransactions, deductedAmount };
+  }
 
-    let refundedAmount = 0;
+  /** 退还全部仍有可用余额的押金（重查以纳入抵扣后的最新余额） */
+  private async refundRemainingDeposits(
+    leaseId: string,
+    input: SettleDepositInput,
+    manager: EntityManager,
+  ): Promise<{
+    refundTransactions: DepositTransaction[];
+    refundedAmount: number;
+  }> {
     const refundTransactions: DepositTransaction[] = [];
+    let refundedAmount = 0;
     const refreshedDeposits = await this.depositService.findByLeaseId(
       leaseId,
       manager,
@@ -182,18 +245,17 @@ export class SettleDepositService {
       refundTransactions.push(transaction);
       refundedAmount = addMoney(refundedAmount, available);
     }
+    return { refundTransactions, refundedAmount };
+  }
 
-    const remainingBills = await this.bills(manager).find({
-      where: {
-        leaseId,
-        status: Not(
-          In([BillStatus.VOID, BillStatus.PAID, BillStatus.WRITTEN_OFF]),
-        ),
-      },
-    });
+  /** 抵扣后仍有尾差的账单改标 SETTLEMENT（快照留痕），返回账单 id 与未结总额 */
+  private async markSettlementBills(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<{ settlementBillIds: string[]; outstandingAmount: number }> {
     const settlementBillIds: string[] = [];
     let outstandingAmount = 0;
-    for (const bill of remainingBills) {
+    for (const bill of await this.findOpenBills(leaseId, manager)) {
       const remaining = subMoney(bill.totalAmount, bill.paidAmount);
       if (remaining <= 0) continue;
       if (bill.source !== BillSource.SETTLEMENT) {
@@ -204,17 +266,18 @@ export class SettleDepositService {
       settlementBillIds.push(bill.id);
       outstandingAmount = addMoney(outstandingAmount, remaining);
     }
+    return { settlementBillIds, outstandingAmount };
+  }
 
-    const finalDeposits = await this.depositService.findByLeaseId(
-      leaseId,
-      manager,
+  /** 押金清算完成事件：本次实际发生扣款/退还的押金各发一条（同事务，ADR-002） */
+  private async publishSettledEvents(
+    leaseId: string,
+    transactions: DepositTransaction[],
+    manager: EntityManager,
+  ): Promise<void> {
+    const settledDepositIds = new Set(
+      transactions.map((transaction) => transaction.depositId),
     );
-
-    // 押金清算完成事件：本次实际发生扣款/退还的押金各发一条（同事务，ADR-002）
-    const settledDepositIds = new Set<string>([
-      ...deductTransactions.map((transaction) => transaction.depositId),
-      ...refundTransactions.map((transaction) => transaction.depositId),
-    ]);
     for (const depositId of settledDepositIds) {
       await this.outbox.record(
         {
@@ -226,16 +289,5 @@ export class SettleDepositService {
         manager,
       );
     }
-
-    return {
-      deposits: finalDeposits,
-      deductTransactions,
-      refundTransactions,
-      unpaidBeforeAmount,
-      deductedAmount,
-      refundedAmount,
-      outstandingAmount,
-      settlementBillIds,
-    };
   }
 }
