@@ -28,6 +28,7 @@ import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import {
   findReadingAtOrBefore,
   hasCompleteUtilityReadings,
+  upsertMeterReading,
   UtilityReadingsForPeriod,
 } from './meter-reading-lookup';
 import { PaymentsService } from './payments.service';
@@ -594,7 +595,8 @@ export class BillingEngineService {
   }
 
   /** 同表计同日期已存在读数则更新，否则创建 */
-  private async upsertMeterReading(
+  /** 委托共享 upsert（同表同日更新而非重复插入，日历日键匹配不受时区影响） */
+  private upsertMeterReading(
     data: {
       meterId: string;
       leaseId: string;
@@ -603,22 +605,7 @@ export class BillingEngineService {
     },
     manager?: EntityManager,
   ) {
-    const existing = await this.meterReadings(manager).findOne({
-      where: {
-        meterId: data.meterId,
-        readingDate: data.readingDate,
-      },
-      order: { createdAt: 'DESC' },
-    });
-    if (existing) {
-      await this.meterReadings(manager).update(existing.id, {
-        value: data.value,
-      });
-      return;
-    }
-    await this.meterReadings(manager).save(
-      this.meterReadings(manager).create(data),
-    );
+    return upsertMeterReading(this.meterReadings(manager), data);
   }
 
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
@@ -627,6 +614,12 @@ export class BillingEngineService {
     readings: UtilityReadingInput,
     manager?: EntityManager,
   ): Promise<Bill> {
+    // 无外部事务时自包事务：条目金额 + 状态 + 读数 + 总额回写多表写同事务提交
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.applyUtilityReadingToBill(billId, readings, transaction),
+      );
+    }
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { items: true, lease: true },
@@ -661,7 +654,10 @@ export class BillingEngineService {
     );
 
     await this.paymentsService.refreshBillTotals(bill.id, manager);
-    return bill;
+    return this.bills(manager).findOne({
+      where: { id: bill.id },
+      relations: { items: true },
+    }) as Promise<Bill>;
   }
 
   /** 查找账单的水/电条目（按类别 + 标准名称），任一缺失即抛出指定错误 */
@@ -722,6 +718,12 @@ export class BillingEngineService {
     billId: string,
     manager?: EntityManager,
   ): Promise<Bill> {
+    // 无外部事务时自包事务：条目金额 + 状态 + 总额回写多表写同事务提交
+    if (!manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.retryBillBilling(billId, transaction),
+      );
+    }
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { items: true, lease: true },

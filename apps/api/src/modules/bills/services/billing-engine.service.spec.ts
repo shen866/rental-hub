@@ -621,9 +621,10 @@ describe('BillingEngineService', () => {
           value: 130,
         }),
       );
+      // 无外部事务时自包事务，回写收到事务 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
-        undefined,
+        expect.any(Object),
       );
     });
   });
@@ -706,9 +707,10 @@ describe('BillingEngineService', () => {
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.UNPAID,
       });
+      // 无外部事务时自包事务，回写收到事务 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
         'b1',
-        undefined,
+        expect.any(Object),
       );
     });
   });

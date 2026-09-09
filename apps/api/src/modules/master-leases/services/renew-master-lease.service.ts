@@ -36,6 +36,11 @@ export class RenewMasterLeaseService {
     if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(oldLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以续租');
     }
+    // 与租约侧 renew-lease 对齐：结束日必须晚于衔接开始日（旧结束日次日）
+    const successorStart = startOfUtcDay(oldLease.endDate).add(1, 'day');
+    if (!startOfUtcDay(dto.endDate).isAfter(successorStart, 'day')) {
+      throw new BadRequestException('续租结束日必须晚于衔接开始日');
+    }
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
       const newLease = await this.createSuccessorLease(oldLease, dto, manager);
