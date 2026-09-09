@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, Not } from 'typeorm';
 import { startOfUtcDay } from '../../../common/utils/date.util';
 import {
   mulMoney,
@@ -21,31 +21,15 @@ import {
 } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases/services/master-lease-query.service';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  findReadingAtOrBefore,
+  hasCompleteUtilityReadings,
+  UtilityReadingsForPeriod,
+} from '../../bills/services/meter-reading-lookup';
 import { ExpensePaymentsService } from './expense-payments.service';
-
-type MasterUtilityReadings = {
-  previousWater: MeterReading | null;
-  currentWater: MeterReading | null;
-  previousPower: MeterReading | null;
-  currentPower: MeterReading | null;
-};
-
-/** 读数齐全要求：起止均有读数且不是同一条记录 */
-const hasCompleteUtilityReadings = (
-  readings: MasterUtilityReadings,
-): boolean => {
-  const { previousWater, currentWater, previousPower, currentPower } = readings;
-  return (
-    !!previousWater &&
-    !!currentWater &&
-    previousWater.id !== currentWater.id &&
-    !!previousPower &&
-    !!currentPower &&
-    previousPower.id !== currentPower.id
-  );
-};
 
 /**
  * 应付出账引擎（与应收账单引擎同构）：整租租金（免租/递增）+ 总表水电。
@@ -159,23 +143,17 @@ export class ExpenseEngineService {
     return this.nominalRent(masterLease, periodIndex);
   }
 
-  /** 查找表计在指定日期或之前最近的一条读数（向后对齐） */
-  private async findReadingAtOrBefore(
+  /** 查找表计在指定日期或之前最近的一条读数（委托共享查询，保证口径一致） */
+  private findReadingAtOrBefore(
     meterId: string,
     date: Date,
     manager?: EntityManager,
   ) {
-    return this.meterReadings(manager).findOne({
-      where: {
-        meterId,
-        readingDate: LessThanOrEqual(startOfUtcDay(date).toDate()),
-      },
-      order: { readingDate: 'DESC' },
-    });
+    return findReadingAtOrBefore(this.meterReadings(manager), meterId, date);
   }
 
   /** 解析公寓总表及其在后付周期起止的读数 */
-  private async findMasterUtilityReadings(
+  private async findUtilityReadingsForPeriod(
     masterLease: MasterLease,
     periodStart: Date,
     periodEnd: Date,
@@ -183,7 +161,7 @@ export class ExpenseEngineService {
   ): Promise<{
     waterMeter: Meter | null;
     powerMeter: Meter | null;
-    readings: MasterUtilityReadings;
+    readings: UtilityReadingsForPeriod;
   }> {
     const waterMeter = await this.metersService.findApartmentMeter(
       masterLease.apartmentId,
@@ -195,7 +173,7 @@ export class ExpenseEngineService {
       MeterType.POWER,
       manager,
     );
-    const readings: MasterUtilityReadings = {
+    const readings: UtilityReadingsForPeriod = {
       previousWater: null,
       currentWater: null,
       previousPower: null,
@@ -233,7 +211,7 @@ export class ExpenseEngineService {
     masterLease: MasterLease,
     waterMeter: Meter | null,
     powerMeter: Meter | null,
-    readings: MasterUtilityReadings,
+    readings: UtilityReadingsForPeriod,
   ): { waterAmount: number; powerAmount: number } {
     const waterUsage = mulMoney(
       subMoney(readings.currentWater!.value, readings.previousWater!.value),
@@ -307,14 +285,14 @@ export class ExpenseEngineService {
     if (hasPostpaid) {
       const waterItem: Partial<ExpenseItem> = {
         category: ExpenseCategory.UTILITY,
-        name: '水费',
+        name: UTILITY_ITEM_NAMES.WATER,
         amount: 0,
         periodStart: periods.postpaid.start,
         periodEnd: periods.postpaid.end,
       };
       const powerItem: Partial<ExpenseItem> = {
         category: ExpenseCategory.UTILITY,
-        name: '电费',
+        name: UTILITY_ITEM_NAMES.POWER,
         amount: 0,
         periodStart: periods.postpaid.start,
         periodEnd: periods.postpaid.end,
@@ -324,7 +302,7 @@ export class ExpenseEngineService {
         status = ExpenseStatus.PENDING;
       } else {
         const { waterMeter, powerMeter, readings } =
-          await this.findMasterUtilityReadings(
+          await this.findUtilityReadingsForPeriod(
             masterLease,
             periods.postpaid.start,
             periods.postpaid.end,
@@ -448,16 +426,18 @@ export class ExpenseEngineService {
       return expense;
     const waterItem = expense.items.find(
       (item) =>
-        item.category === ExpenseCategory.UTILITY && item.name === '水费',
+        item.category === ExpenseCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.WATER,
     );
     const powerItem = expense.items.find(
       (item) =>
-        item.category === ExpenseCategory.UTILITY && item.name === '电费',
+        item.category === ExpenseCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.POWER,
     );
     if (!waterItem || !powerItem) return expense;
 
     const { waterMeter, powerMeter, readings } =
-      await this.findMasterUtilityReadings(
+      await this.findUtilityReadingsForPeriod(
         expense.masterLease,
         waterItem.periodStart,
         waterItem.periodEnd,

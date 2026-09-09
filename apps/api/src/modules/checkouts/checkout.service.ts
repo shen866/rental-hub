@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, In, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { paginate } from '../../common/utils/paginate';
 import { addMoney, mulMoney } from '../../common/utils/money.util';
 import { MetersService } from '../apartments/meters.service';
@@ -14,8 +14,13 @@ import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { ApartmentsService } from '../apartments/apartments.service';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Bill, BillStatus } from '../bills/entities/bill.entity';
-import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
+import {
+  BillCategory,
+  BillItem,
+  UTILITY_ITEM_NAMES,
+} from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills/services/payments.service';
+import { findReadingAtOrBefore } from '../bills/services/meter-reading-lookup';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
@@ -448,7 +453,7 @@ export class CheckoutService {
       );
       items.push({
         category: BillCategory.UTILITY,
-        name: '水费（尾期实算）',
+        name: `${UTILITY_ITEM_NAMES.WATER}（尾期实算）`,
         amount,
         periodStart: periodStartDay.toDate(),
         periodEnd: terminateDay.toDate(),
@@ -464,7 +469,7 @@ export class CheckoutService {
       );
       items.push({
         category: BillCategory.UTILITY,
-        name: '电费（尾期实算）',
+        name: `${UTILITY_ITEM_NAMES.POWER}（尾期实算）`,
         amount,
         periodStart: periodStartDay.toDate(),
         periodEnd: terminateDay.toDate(),
@@ -522,10 +527,11 @@ export class CheckoutService {
       type,
       manager,
     );
-    const previous = await manager.getRepository(MeterReading).findOne({
-      where: { meterId: meter.id, readingDate: LessThanOrEqual(periodStart) },
-      order: { readingDate: 'DESC' },
-    });
+    const previous = await findReadingAtOrBefore(
+      manager.getRepository(MeterReading),
+      meter.id,
+      periodStart,
+    );
     await manager.getRepository(MeterReading).save(
       manager.getRepository(MeterReading).create({
         meterId: meter.id,

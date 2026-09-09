@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, LessThanOrEqual, Not, In } from 'typeorm';
+import { DataSource, Not, In } from 'typeorm';
 import {
   addMoney,
   mulMoney,
@@ -15,6 +15,7 @@ import {
   MeterType,
 } from '../apartments/entities/meter.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
+import { findReadingAtOrBefore } from '../bills/services/meter-reading-lookup';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { Expense, ExpenseStatus } from '../expenses/entities/expense.entity';
@@ -230,9 +231,14 @@ export class LedgerService {
 
     let subMeterTotal = 0;
     let masterMeterTotal = 0;
+    const meterReadings = this.dataSource.getRepository(MeterReading);
     for (const meter of meters) {
-      const previous = await this.readingAtOrBefore(meter.id, start);
-      const current = await this.readingAtOrBefore(meter.id, end);
+      const previous = await findReadingAtOrBefore(
+        meterReadings,
+        meter.id,
+        start,
+      );
+      const current = await findReadingAtOrBefore(meterReadings, meter.id, end);
       const usage = (current?.value ?? 0) - (previous?.value ?? 0);
       const units = Math.max(0, usage) * Number(meter.multiplier ?? 1);
 
@@ -271,15 +277,5 @@ export class LedgerService {
       }
     }
     return subMoney(subMeterTotal, masterMeterTotal);
-  }
-
-  private async readingAtOrBefore(
-    meterId: string,
-    date: Date,
-  ): Promise<MeterReading | null> {
-    return this.dataSource.getRepository(MeterReading).findOne({
-      where: { meterId, readingDate: LessThanOrEqual(date) },
-      order: { readingDate: 'DESC' },
-    });
   }
 }

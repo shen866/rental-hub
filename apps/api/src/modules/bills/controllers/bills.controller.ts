@@ -32,7 +32,7 @@ import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
-import { BillCategory } from '../entities/bill-item.entity';
+import { BillCategory, UTILITY_ITEM_NAMES } from '../entities/bill-item.entity';
 import { Bill } from '../entities/bill.entity';
 import { BillResponseDto, VoidBillResponseDto } from '../dto/bill-response.dto';
 import { PaymentsService } from '../services/payments.service';
@@ -151,11 +151,13 @@ export class BillsController {
     const hasUtilityItems =
       bill.items.some(
         (item) =>
-          item.category === BillCategory.UTILITY && item.name === '水费',
+          item.category === BillCategory.UTILITY &&
+          item.name === UTILITY_ITEM_NAMES.WATER,
       ) &&
       bill.items.some(
         (item) =>
-          item.category === BillCategory.UTILITY && item.name === '电费',
+          item.category === BillCategory.UTILITY &&
+          item.name === UTILITY_ITEM_NAMES.POWER,
       );
     if (!hasUtilityItems)
       throw new BadRequestException('仅包含水电项目的账单需要重新出账');

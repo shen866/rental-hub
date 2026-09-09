@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, LessThanOrEqual, Not } from 'typeorm';
+import { DataSource, EntityManager, Not } from 'typeorm';
 import { startOfUtcDay } from '../../../common/utils/date.util';
 import { mulMoney, subMoney } from '../../../common/utils/money.util';
 import { MetersService } from '../../apartments/meters.service';
@@ -19,8 +19,17 @@ import { LeaseQueryService } from '../../leases/services/lease-query.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { BillCategory, BillItem } from '../entities/bill-item.entity';
+import {
+  BillCategory,
+  BillItem,
+  UTILITY_ITEM_NAMES,
+} from '../entities/bill-item.entity';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import {
+  findReadingAtOrBefore,
+  hasCompleteUtilityReadings,
+  UtilityReadingsForPeriod,
+} from './meter-reading-lookup';
 import { PaymentsService } from './payments.service';
 
 /** 水电用量入参 */
@@ -48,28 +57,6 @@ export const calculateUtilityLineAmounts = (input: UtilityAmountInput) => {
     waterAmount: mulMoney(waterUsage, input.waterUnitPrice),
     powerAmount: mulMoney(powerUsage, input.powerUnitPrice),
   };
-};
-
-type UtilityReadingsForPeriod = {
-  previousWater: MeterReading | null;
-  currentWater: MeterReading | null;
-  previousPower: MeterReading | null;
-  currentPower: MeterReading | null;
-};
-
-/** 读数齐全要求：起止均有读数且不是同一条记录 */
-const hasCompleteUtilityReadings = (
-  readings: UtilityReadingsForPeriod,
-): boolean => {
-  const { previousWater, currentWater, previousPower, currentPower } = readings;
-  return (
-    !!previousWater &&
-    !!currentWater &&
-    previousWater.id !== currentWater.id &&
-    !!previousPower &&
-    !!currentPower &&
-    previousPower.id !== currentPower.id
-  );
 };
 
 /** 账期计算与账单生成引擎（供 leases 模块复用，多表写操作可传外部事务） */
@@ -172,19 +159,13 @@ export class BillingEngineService {
     return hasCompleteUtilityReadings(readings);
   }
 
-  /** 查找表计在指定日期或之前最近的一条读数 */
-  private async findReadingAtOrBefore(
+  /** 查找表计在指定日期或之前最近的一条读数（委托共享查询，保证口径一致） */
+  private findReadingAtOrBefore(
     meterId: string,
     date: Date,
     manager?: EntityManager,
   ) {
-    return this.meterReadings(manager).findOne({
-      where: {
-        meterId,
-        readingDate: LessThanOrEqual(startOfUtcDay(date).toDate()),
-      },
-      order: { readingDate: 'DESC' },
-    });
+    return findReadingAtOrBefore(this.meterReadings(manager), meterId, date);
   }
 
   /** 查询后付周期起止的水电读数（按房间解析分表，向后对齐取读数） */
@@ -330,14 +311,14 @@ export class BillingEngineService {
     if (hasPostpaid) {
       const waterItem: Partial<BillItem> = {
         category: BillCategory.UTILITY,
-        name: '水费',
+        name: UTILITY_ITEM_NAMES.WATER,
         amount: 0,
         periodStart: periods.postpaid.start,
         periodEnd: periods.postpaid.end,
       };
       const powerItem: Partial<BillItem> = {
         category: BillCategory.UTILITY,
-        name: '电费',
+        name: UTILITY_ITEM_NAMES.POWER,
         amount: 0,
         periodStart: periods.postpaid.start,
         periodEnd: periods.postpaid.end,
@@ -605,10 +586,14 @@ export class BillingEngineService {
     });
     if (!bill) throw new NotFoundException('账单不存在');
     const waterItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '水费',
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.WATER,
     );
     const powerItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '电费',
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.POWER,
     );
     if (!waterItem || !powerItem)
       throw new BadRequestException('账单缺少水电项目');
@@ -692,10 +677,14 @@ export class BillingEngineService {
     });
     if (!bill) throw new NotFoundException('账单不存在');
     const waterItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '水费',
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.WATER,
     );
     const powerItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '电费',
+      (item) =>
+        item.category === BillCategory.UTILITY &&
+        item.name === UTILITY_ITEM_NAMES.POWER,
     );
     if (!waterItem || !powerItem) return bill;
 
