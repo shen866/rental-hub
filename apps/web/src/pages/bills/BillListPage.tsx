@@ -5,13 +5,25 @@ import dayjs from 'dayjs';
 import {
   BillSource,
   BillStatus,
+  useApartmentsControllerListOptions,
+  useBillsControllerLeaseGroups,
   useBillsControllerList,
   useBillsControllerRecordPayment,
+  useBillsControllerStatusCounts,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
 } from '@rental-hub/api-client';
-import type { Bill, RecordPaymentDtoMethod } from '@rental-hub/api-client';
+import type {
+  Bill,
+  LeaseBillGroupDto,
+  RecordPaymentDtoMethod,
+} from '@rental-hub/api-client';
 import { BILL_SOURCE, BILL_STATUS, enumLabel } from '../../constants/enums';
+import {
+  DICTIONARY_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
+} from '../../constants/pagination';
+import { buildPagination } from '../../hooks/usePagination';
 import {
   EmptyState,
   EnumStatusTag,
@@ -34,10 +46,6 @@ import {
   overdueDays,
   renderBillContent,
 } from '../../lib/bill';
-import {
-  groupUnsettledBillsByLease,
-  type LeaseBillGroup,
-} from '../../lib/bill-grouping';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
@@ -55,12 +63,6 @@ export default function BillListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
-  // 拉全量账单（pageSize: 1000），分段筛选与计数均在客户端完成
-  const { data, isLoading, refetch } = useBillsControllerList({
-    pageSize: 1000,
-  });
-  const bills = useMemo(() => data?.data?.items ?? [], [data]);
-
   const {
     segment,
     viewMode,
@@ -69,8 +71,10 @@ export default function BillListPage() {
     overdueOnly,
     leaseId,
     page,
-    counts,
-    filtered,
+    filterParams,
+    listParams,
+    groupParams,
+    roomSegmentVoid,
     hasActiveFilter,
     setPage,
     changeSegment,
@@ -79,8 +83,43 @@ export default function BillListPage() {
     setKeyword,
     setLeaseId,
     toggleOverdueOnly,
-  } = useBillFilters(bills);
-  const pageSize = 20;
+  } = useBillFilters();
+  const pageSize = DEFAULT_PAGE_SIZE;
+  // 页码状态由 useBillFilters 持有（筛选变化时自动回到第 1 页），这里只生成表格配置
+  const pagination = buildPagination(page, pageSize, (nextPage) =>
+    setPage(nextPage),
+  );
+
+  // 服务端分页 + 筛选：按账单 / 按房间两视图各取当前页，分段计数独立查询
+  const billsQuery = useBillsControllerList(
+    { ...listParams, page, pageSize },
+    { query: { enabled: viewMode === 'bill' } },
+  );
+  const groupsQuery = useBillsControllerLeaseGroups(
+    { ...groupParams, page, pageSize },
+    { query: { enabled: viewMode === 'room' && !roomSegmentVoid } },
+  );
+  const countsQuery = useBillsControllerStatusCounts(filterParams);
+
+  const bills = billsQuery.data?.data?.items ?? [];
+  const billsTotal = billsQuery.data?.data?.total ?? 0;
+  // 已结清/待核实分段下按房间视图恒为空（分组只聚合未结账单），不发请求
+  const roomGroups = roomSegmentVoid
+    ? []
+    : (groupsQuery.data?.data?.items ?? []);
+  const roomGroupsTotal = roomSegmentVoid
+    ? 0
+    : (groupsQuery.data?.data?.total ?? 0);
+  const counts = countsQuery.data?.data;
+  const isLoading =
+    viewMode === 'room' ? groupsQuery.isLoading : billsQuery.isLoading;
+
+  /** 收款/补读数/作废等操作后刷新当前页数据与分段计数 */
+  const refresh = () => {
+    void billsQuery.refetch();
+    void groupsQuery.refetch();
+    void countsQuery.refetch();
+  };
 
   // 生成账单弹窗里的租约选项
   const { data: leasesData } = useLeasesControllerList({ pageSize: 1000 });
@@ -93,22 +132,28 @@ export default function BillListPage() {
     [leasesData],
   );
 
-  // 公寓名选项
-  const apartmentOptions = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const b of bills) {
-      const id = b.lease?.room?.apartment?.id;
-      const name = b.lease?.room?.apartment?.name;
-      if (id && name && !map.has(id)) map.set(id, name);
-    }
-    return [...map.entries()].map(([value, label]) => ({ value, label }));
-  }, [bills]);
+  // 公寓名选项（走字典接口，避免为下拉拉取整页公寓实体与房间）
+  const { data: apartmentsData } = useApartmentsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const apartmentOptions = useMemo(
+    () =>
+      (apartmentsData?.data?.items ?? []).map((apartment) => ({
+        value: apartment.id,
+        label: apartment.name,
+      })),
+    [apartmentsData],
+  );
 
   const [generateOpen, setGenerateOpen] = useState(false);
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
-  const [paymentGroup, setPaymentGroup] = useState<LeaseBillGroup | null>(null);
+  const [paymentGroup, setPaymentGroup] = useState<LeaseBillGroupDto | null>(
+    null,
+  );
   const [readingBill, setReadingBill] = useState<Bill | null>(null);
-  const [readingGroup, setReadingGroup] = useState<LeaseBillGroup | null>(null);
+  const [readingGroup, setReadingGroup] = useState<LeaseBillGroupDto | null>(
+    null,
+  );
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
   const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
@@ -118,7 +163,7 @@ export default function BillListPage() {
       onSuccess: () => {
         message.success('收款成功');
         setPaymentBill(null);
-        void refetch();
+        refresh();
       },
       onError: showError,
     },
@@ -129,19 +174,13 @@ export default function BillListPage() {
       onSuccess: () => {
         message.success('收款成功，已按账期自动分摊销账');
         setPaymentGroup(null);
-        void refetch();
+        refresh();
       },
       onError: showError,
     },
   });
 
-  // 按房间（租约）聚合：仅展示存在未结账单的分组；逾期分组置顶
-  const roomGroups = useMemo(
-    () => groupUnsettledBillsByLease(filtered),
-    [filtered],
-  );
-
-  const roomColumns: ColumnsType<LeaseBillGroup> = [
+  const roomColumns: ColumnsType<LeaseBillGroupDto> = [
     {
       title: '房间 · 租客',
       key: 'room',
@@ -415,7 +454,7 @@ export default function BillListPage() {
               (s) => ({
                 key: s,
                 label: BILL_SEGMENT_LABELS[s],
-                count: counts[s],
+                count: counts?.[s],
               }),
             )}
             value={segment}
@@ -453,9 +492,9 @@ export default function BillListPage() {
           </Space>
         </div>
 
-        {/* 按账单 / 按房间两种视图 */}
+        {/* 按账单 / 按房间两种视图（均为服务端分页） */}
         {viewMode === 'room' ? (
-          <Table<LeaseBillGroup>
+          <Table<LeaseBillGroupDto>
             rowKey="leaseId"
             columns={roomColumns}
             dataSource={roomGroups}
@@ -466,19 +505,13 @@ export default function BillListPage() {
                 <EmptyState text="没有待收的房间（按房间视图仅展示未结清账单）" />
               ),
             }}
-            pagination={{
-              current: page,
-              pageSize,
-              total: roomGroups.length,
-              showTotal: (t) => `共 ${t} 条`,
-              onChange: (p) => setPage(p),
-            }}
+            pagination={{ ...pagination, total: roomGroupsTotal }}
           />
         ) : (
           <Table<Bill>
             rowKey="id"
             columns={billColumns}
-            dataSource={filtered}
+            dataSource={bills}
             loading={isLoading}
             scroll={{ x: 'max-content' }}
             locale={{
@@ -498,13 +531,7 @@ export default function BillListPage() {
                 />
               ),
             }}
-            pagination={{
-              current: page,
-              pageSize,
-              total: filtered.length,
-              showTotal: (t) => `共 ${t} 条`,
-              onChange: (p) => setPage(p),
-            }}
+            pagination={{ ...pagination, total: billsTotal }}
           />
         )}
       </PageCard>
@@ -641,7 +668,7 @@ export default function BillListPage() {
       <BillDetailDrawer
         bill={detailBill}
         onClose={() => setDetailBill(null)}
-        onRefresh={() => void refetch()}
+        onRefresh={refresh}
         onEditReading={(bill) => setReadingBill(bill)}
         onWriteOff={(bill) => setWriteOffBill(bill)}
         onVerify={(bill) => setVerifyBill(bill)}
@@ -650,32 +677,32 @@ export default function BillListPage() {
       <VerifyOpeningBillModal
         bill={verifyBill}
         onClose={() => setVerifyBill(null)}
-        onVerified={() => void refetch()}
+        onVerified={refresh}
       />
 
       <GenerateBillsModal
         open={generateOpen}
         leaseOptions={leaseOptions}
         onClose={() => setGenerateOpen(false)}
-        onSaved={() => void refetch()}
+        onSaved={refresh}
       />
 
       <ReadingBackfillModal
         bill={readingBill}
         onClose={() => setReadingBill(null)}
-        onSaved={() => void refetch()}
+        onSaved={refresh}
       />
 
       <RoomReadingBackfillModal
         group={readingGroup}
         onClose={() => setReadingGroup(null)}
-        onSaved={() => void refetch()}
+        onSaved={refresh}
       />
 
       <WriteOffBillModal
         bill={writeOffBill}
         onClose={() => setWriteOffBill(null)}
-        onSaved={() => void refetch()}
+        onSaved={refresh}
       />
     </div>
   );

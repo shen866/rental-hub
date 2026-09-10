@@ -4,10 +4,10 @@ import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  useBillsControllerList,
+  useBillsControllerLeaseGroups,
+  useBillsControllerPendingByLease,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
-  BillStatus,
   type Lease,
   type Tenant,
   type RecordPaymentDtoMethod,
@@ -15,10 +15,6 @@ import {
 import { useErrorMessage } from '../../lib/http';
 import { formatDate } from '../../lib/format';
 import { isHandoverPending } from '../../lib/handover';
-import {
-  computePendingByLease,
-  summarizeUnsettledBills,
-} from '../../lib/bill-grouping';
 import {
   isExpired,
   isExpiring,
@@ -42,6 +38,8 @@ import {
   StatusTag,
 } from '../../components';
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
+import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
+import { buildPagination } from '../../hooks/usePagination';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import { CreateLeaseModal } from './CreateLeaseModal';
 import { LeaseHandoverDrawer } from '../imports/LeaseHandoverDrawer';
@@ -56,7 +54,6 @@ export default function LeaseListPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
   const [handoverLeaseId, setHandoverLeaseId] = useState<string | null>(null);
-  const pageSize = 20;
 
   const {
     data: leasesData,
@@ -65,11 +62,15 @@ export default function LeaseListPage() {
   } = useLeasesControllerList({ pageSize: 1000 });
   const leases = useMemo(() => leasesData?.data?.items ?? [], [leasesData]);
 
-  const { data: billsData, refetch: refetchBills } = useBillsControllerList({
-    pageSize: 1000,
-  });
-  const allBills = useMemo(() => billsData?.data?.items ?? [], [billsData]);
-  const pendingMap = useMemo(() => computePendingByLease(allBills), [allBills]);
+  // 「待收」列：服务端按租约聚合（待收/可收/逾期），替代全量拉账单
+  const { data: pendingData, refetch: refetchPending } =
+    useBillsControllerPendingByLease();
+  const pendingMap = useMemo(() => {
+    const map = new Map(
+      (pendingData?.data ?? []).map((row) => [row.leaseId, row]),
+    );
+    return map;
+  }, [pendingData]);
 
   const {
     segment,
@@ -82,32 +83,30 @@ export default function LeaseListPage() {
     setPage,
   } = useLeaseFilters(leases);
 
-  const paymentLease = leases.find((l) => l.id === paymentLeaseId);
+  // 表格分页：本页为客户端筛选（分段/关键词先过滤再分页），沿用筛选器持有的页码状态
+  const pagination = buildPagination(page, DEFAULT_PAGE_SIZE, (nextPage) =>
+    setPage(nextPage),
+  );
+
   // 接管抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
   const handoverLease = leases.find((l) => l.id === handoverLeaseId) ?? null;
-  const paymentGroup = useMemo(() => {
-    if (!paymentLeaseId || !paymentLease) return null;
-    return summarizeUnsettledBills(
-      paymentLeaseId,
-      allBills.filter((b) => b.leaseId === paymentLeaseId),
-      {
-        roomNo: paymentLease.room?.roomNo ?? '',
-        apartmentName: paymentLease.room?.apartment?.name ?? '',
-        tenantName: paymentLease.tenant?.name ?? '',
-      },
-    );
-  }, [paymentLeaseId, paymentLease, allBills]);
+  // 一键收款分组：打开收款时按租约从服务端聚合（含组内未结账单明细）
+  const paymentGroupQuery = useBillsControllerLeaseGroups(
+    { leaseId: paymentLeaseId ?? '', pageSize: 1 },
+    { query: { enabled: paymentLeaseId !== null } },
+  );
+  const paymentGroup =
+    paymentLeaseId !== null
+      ? (paymentGroupQuery.data?.data?.items[0] ?? null)
+      : null;
 
   const collectibleLeaseIds = useMemo(() => {
     const set = new Set<string>();
-    for (const b of allBills) {
-      if (b.leaseId && b.status === BillStatus.UNPAID) {
-        const remaining = b.totalAmount - b.paidAmount;
-        if (remaining > 0) set.add(b.leaseId);
-      }
+    for (const row of pendingData?.data ?? []) {
+      if (row.collectible > 0) set.add(row.leaseId);
     }
     return set;
-  }, [allBills]);
+  }, [pendingData]);
 
   const paymentMutation = useLeasePaymentsControllerRecordLeasePayment({
     mutation: {
@@ -115,7 +114,7 @@ export default function LeaseListPage() {
         message.success('收款成功，已按账期自动分摊销账');
         setPaymentLeaseId(null);
         void refetch();
-        void refetchBills();
+        void refetchPending();
       },
       onError: showError,
     },
@@ -339,13 +338,7 @@ export default function LeaseListPage() {
                 <EmptyState text="没有符合条件的租约" />
               ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total: filtered.length,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total: filtered.length }}
         />
       </PageCard>
 

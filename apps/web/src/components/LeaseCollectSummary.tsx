@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
 import { BillSource, BillStatus } from '@rental-hub/api-client';
+import type { LeaseBillGroupDto } from '@rental-hub/api-client';
 import { BILL_SOURCE, enumLabel } from '../constants/enums';
 import { billRemaining, depositBillName, renderBillContent } from '../lib/bill';
-import type { LeaseBillGroup } from '../lib/bill-grouping';
 import { formatAmount } from '../lib/format';
 import StatusTag from './StatusTag';
 
@@ -10,7 +10,7 @@ import StatusTag from './StatusTag';
 export default function LeaseCollectSummary({
   group,
 }: {
-  group: LeaseBillGroup;
+  group: LeaseBillGroupDto;
 }) {
   return (
     <div

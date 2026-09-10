@@ -33,6 +33,7 @@ import type {
   ImportHistoryPreviewResultDto,
 } from '@rental-hub/api-client';
 import { PageCard, PageHeader } from '../../components';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { useErrorMessage } from '../../lib/http';
 import { ImportBatchTable } from './ImportBatchTable';
 import { ImportPreviewResult } from './ImportPreviewResult';
@@ -59,8 +60,11 @@ export default function ImportHistoryPage() {
   );
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [file, setFile] = useState<File | null>(null);
-  const { data: batchesData } = useImportsControllerList();
-  const batches = batchesData?.data ?? [];
+  // 来源批次下拉与 ?batchId 定位需要全量批次，表格自身再分页展示
+  const { data: batchesData } = useImportsControllerList({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const batches = batchesData?.data?.items ?? [];
   const batchId = params.get('batchId') ?? undefined;
   const {
     data: detailData,

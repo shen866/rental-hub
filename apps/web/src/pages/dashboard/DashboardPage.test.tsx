@@ -2,9 +2,10 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import {
-  useApartmentsControllerList,
+  useApartmentsControllerListOptions,
   useBillsControllerList,
   useBillsControllerOverdueSummary,
+  useBillsControllerPendingSummary,
   useCheckoutsControllerList,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
@@ -33,8 +34,9 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     ...actual,
     useLedgerControllerOverview: vi.fn(),
     useLedgerControllerApartmentPeriod: vi.fn(),
-    useApartmentsControllerList: vi.fn(),
+    useApartmentsControllerListOptions: vi.fn(),
     useBillsControllerOverdueSummary: vi.fn(),
+    useBillsControllerPendingSummary: vi.fn(),
     useBillsControllerList: vi.fn(),
     useCheckoutsControllerList: vi.fn(),
     useLeasesControllerList: vi.fn(),
@@ -130,25 +132,39 @@ function makeMeterRoom(overrides: Record<string, unknown> = {}) {
 
 const overviewQuery = createQueryMock(makeOverview());
 const detailQuery = createQueryMock(makeApartmentRow({ receivable: 3210 }));
-const apartmentsQuery = createQueryMock([
-  { id: 'apt-1', name: '幸福公寓' },
-  { id: 'apt-2', name: '阳光公寓' },
-]);
+const apartmentsQuery = createQueryMock({
+  items: [
+    { id: 'apt-1', name: '幸福公寓' },
+    { id: 'apt-2', name: '阳光公寓' },
+  ],
+  total: 2,
+});
 const overdueQuery = createQueryMock({
   totalCount: 3,
   totalAmount: 4500,
   byTenant: [],
   byApartment: [],
 });
+// 待收汇总（服务端聚合）：逾期 1500 + 今日到期 800 = 2300，今日到期 1 笔 800
+const pendingSummaryQuery = createQueryMock({
+  pendingCount: 2,
+  pendingAmount: 2300,
+  dueTodayCount: 1,
+  dueTodayAmount: 800,
+});
+// 最早逾期账单（overdue=true&pageSize=1，列表按逾期在前+截止日升序）
 const billsQuery = createQueryMock({ items: [], total: 0 });
 const checkoutsQuery = createQueryMock({ items: [], total: 0 });
 const leasesQuery = createQueryMock({ items: [], total: 5 });
-const meterRoomsQuery = createQueryMock([
-  makeMeterRoom(),
-  makeMeterRoom({ roomNo: '202', readingsReady: false }),
-  makeMeterRoom({ roomNo: '303' }),
-  makeMeterRoom({ roomNo: '404', upcoming: false }),
-]);
+const meterRoomsQuery = createQueryMock({
+  items: [
+    makeMeterRoom(),
+    makeMeterRoom({ roomNo: '202', readingsReady: false }),
+    makeMeterRoom({ roomNo: '303' }),
+    makeMeterRoom({ roomNo: '404', upcoming: false }),
+  ],
+  total: 4,
+});
 const paymentsQuery = createQueryMock({ items: [], total: 0 });
 
 /** 路由探测：渲染「探测:路径+查询串」验证待办跳转 */
@@ -159,7 +175,7 @@ function RouteProbe() {
 
 function setupDashboard() {
   billsQuery.hook.mockImplementation(() => ({
-    data: { data: { items: buildBills(), total: 3 } },
+    data: { data: { items: [buildBills()[0]], total: 1 } },
     isLoading: false,
     isSuccess: true,
     refetch: billsQuery.refetch,
@@ -199,8 +215,9 @@ function setupDashboard() {
 beforeEach(() => {
   mockHook(useLedgerControllerOverview, overviewQuery.hook);
   mockHook(useLedgerControllerApartmentPeriod, detailQuery.hook);
-  mockHook(useApartmentsControllerList, apartmentsQuery.hook);
+  mockHook(useApartmentsControllerListOptions, apartmentsQuery.hook);
   mockHook(useBillsControllerOverdueSummary, overdueQuery.hook);
+  mockHook(useBillsControllerPendingSummary, pendingSummaryQuery.hook);
   mockHook(useBillsControllerList, billsQuery.hook);
   mockHook(useCheckoutsControllerList, checkoutsQuery.hook);
   mockHook(useLeasesControllerList, leasesQuery.hook);

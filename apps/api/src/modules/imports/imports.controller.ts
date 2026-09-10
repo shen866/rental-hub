@@ -39,11 +39,16 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { User } from '../identity/entities/user.entity';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { ImportHistoryConfirmDto } from './dto/import-history-confirm.dto';
 import {
   ImportHistoryConfirmResultDto,
   ImportHistoryPreviewResultDto,
 } from './dto/import-history-result.dto';
+import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
+import { ImportBillsQueryDto } from './dto/import-bills-query.dto';
+import { ImportBatch } from './entities/import-batch.entity';
 import type { ImportOptions } from './types/history-row.type';
 import { ImportsService } from './imports.service';
 import { ImportReadingService } from './import-reading.service';
@@ -111,11 +116,13 @@ export class ImportsController {
   }
 
   @Get('handover/:leaseId/bills')
-  @ApiOperation({ summary: '导入模块内查看租约的历史账单' })
+  @ApiOperation({ summary: '导入模块内查看租约的历史账单（服务端分页）' })
+  @ApiOkResponse({ type: PaginatedResponse(Bill) })
   handoverBills(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
-  ): Promise<Bill[]> {
-    return this.handoverService.bills(leaseId);
+    @Query() query: ImportBillsQueryDto,
+  ): Promise<PaginatedResult<Bill>> {
+    return this.handoverService.bills(leaseId, query);
   }
 
   @Post('bills/:billId/verify')
@@ -195,9 +202,10 @@ export class ImportsController {
   }
 
   @Get('batches')
-  @ApiOperation({ summary: '查看导入任务与结果' })
-  list() {
-    return this.importsService.list();
+  @ApiOperation({ summary: '查看导入任务与结果（服务端分页，可按状态筛选）' })
+  @ApiOkResponse({ type: PaginatedResponse(ImportBatch) })
+  list(@Query() query: ListImportBatchesQueryDto) {
+    return this.importsService.list(query);
   }
 
   @Get('errors/:batchId')

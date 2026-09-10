@@ -44,6 +44,7 @@ import {
   PageHeader,
   PaymentModal,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 
 interface GenerateFormValues {
   masterLeaseId?: string;
@@ -63,8 +64,7 @@ export default function ExpenseListPage() {
 
   const [status, setStatus] = useState<ExpensesControllerListStatus>();
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const { page, pageSize, setPage, pagination } = usePagination();
   const [generateOpen, setGenerateOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Expense | null>(null);
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
@@ -430,13 +430,7 @@ export default function ExpenseListPage() {
                 />
               ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
 

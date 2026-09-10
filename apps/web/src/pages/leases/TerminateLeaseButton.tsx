@@ -17,7 +17,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  useBillsControllerList,
+  useBillsControllerLeaseGroups,
   useLeasesControllerGetById,
   useLeasesControllerTerminate,
   type TerminateLeaseDto,
@@ -70,17 +70,18 @@ export default function TerminateLeaseButton({
   const watchedTerminateDate = Form.useWatch('terminateDate', terminateForm);
   const terminationReason = Form.useWatch('terminationReason', terminateForm);
 
-  // 弹窗打开时才加载租约详情与账单（挂载本身不产生请求）
+  // 弹窗打开时才加载租约详情与未结账单汇总（挂载本身不产生请求）
   const leaseQuery = useLeasesControllerGetById(leaseId, {
     query: { enabled: open },
   });
-  const billsQuery = useBillsControllerList(
-    { pageSize: 1000 },
+  // 租约级未结账单分组（单组），合计待收直接取服务端聚合值
+  const billsGroupQuery = useBillsControllerLeaseGroups(
+    { leaseId, pageSize: 1 },
     { query: { enabled: open } },
   );
   // 响应类型为 200/404 联合（404 时 data 为 void），用真值收窄出租约详情
   const lease = leaseQuery.data?.data || undefined;
-  const loading = leaseQuery.isLoading || billsQuery.isLoading;
+  const loading = leaseQuery.isLoading || billsGroupQuery.isLoading;
 
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease?.endDate === null || lease?.endDate === undefined;
@@ -95,13 +96,8 @@ export default function TerminateLeaseButton({
     terminationReason,
     lease?.depositAmount ?? 0,
   );
-  const unpaidBillsTotal = (billsQuery.data?.data?.items ?? [])
-    .filter(
-      (b) =>
-        b.leaseId === leaseId &&
-        (b.status === 'UNPAID' || b.status === 'PENDING'),
-    )
-    .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0);
+  const unpaidBillsTotal =
+    billsGroupQuery.data?.data?.items[0]?.totalRemaining ?? 0;
   const depositAvailable = (lease?.deposits ?? []).reduce(
     (sum, d) => sum + (d.paidAmount - d.refundedAmount - d.deductedAmount),
     0,

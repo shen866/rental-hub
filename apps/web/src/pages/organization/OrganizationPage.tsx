@@ -36,6 +36,8 @@ import type {
 import { useAuth } from '../../auth/AuthContext';
 import { PageCard, PageHeader } from '../../components';
 import { PERMISSION, enumLabel, enumOptions } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -45,14 +47,38 @@ export default function OrganizationPage() {
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
-  const usersQuery = useUsersControllerListUsers();
-  const rolesQuery = useRolesControllerListRoles();
-  const users = useMemo(() => usersQuery.data?.data ?? [], [usersQuery.data]);
-  const roles = useMemo(() => rolesQuery.data?.data ?? [], [rolesQuery.data]);
+  const usersPagination = usePagination();
+  const rolesPagination = usePagination();
+  const usersQuery = useUsersControllerListUsers({
+    page: usersPagination.page,
+    pageSize: usersPagination.pageSize,
+  });
+  // 角色下拉需要全量选项，与分页表格分开取
+  const roleOptionsQuery = useRolesControllerListRoles({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const rolesQuery = useRolesControllerListRoles({
+    page: rolesPagination.page,
+    pageSize: rolesPagination.pageSize,
+  });
+  const users = useMemo(
+    () => usersQuery.data?.data?.items ?? [],
+    [usersQuery.data],
+  );
+  const usersTotal = usersQuery.data?.data?.total ?? 0;
+  const roles = useMemo(
+    () => rolesQuery.data?.data?.items ?? [],
+    [rolesQuery.data],
+  );
+  const rolesTotal = rolesQuery.data?.data?.total ?? 0;
 
   const roleOptions = useMemo(
-    () => roles.map((role) => ({ label: role.name, value: role.id })),
-    [roles],
+    () =>
+      (roleOptionsQuery.data?.data?.items ?? []).map((role) => ({
+        label: role.name,
+        value: role.id,
+      })),
+    [roleOptionsQuery.data],
   );
 
   const [memberOpen, setMemberOpen] = useState(false);
@@ -340,7 +366,10 @@ export default function OrganizationPage() {
                     columns={memberColumns}
                     dataSource={users}
                     scroll={{ x: 'max-content' }}
-                    pagination={{ pageSize: 20 }}
+                    pagination={{
+                      ...usersPagination.pagination,
+                      total: usersTotal,
+                    }}
                   />
                 </>
               ),
@@ -367,7 +396,10 @@ export default function OrganizationPage() {
                     columns={roleColumns}
                     dataSource={roles}
                     scroll={{ x: 'max-content' }}
-                    pagination={{ pageSize: 20 }}
+                    pagination={{
+                      ...rolesPagination.pagination,
+                      total: rolesTotal,
+                    }}
                   />
                 </>
               ),

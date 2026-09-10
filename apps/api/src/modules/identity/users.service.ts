@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import { hashPassword } from '../../common/utils/password.util';
-import { Role } from './entities/role.entity';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
 
@@ -35,12 +37,18 @@ export class UsersService {
     return this.usersRepository.save(this.usersRepository.create(data));
   }
 
-  /** 用户列表（包含角色信息） */
-  async listUsers(): Promise<Array<User & { role?: Role | null }>> {
-    return this.usersRepository.find({
-      relations: { role: true },
-      order: { createdAt: 'DESC' },
-    });
+  /** 分页列出用户（包含角色信息，可按用户名/手机号搜索） */
+  async listUsers(query: ListUsersQueryDto): Promise<PaginatedResult<User>> {
+    const keyword = query.keyword;
+    const where = keyword
+      ? [{ username: ILike(`%${keyword}%`) }, { phone: ILike(`%${keyword}%`) }]
+      : {};
+    return paginate(
+      this.usersRepository,
+      { where, relations: { role: true }, order: { createdAt: 'DESC' } },
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 按手机号查找用户，不存在返回 null */

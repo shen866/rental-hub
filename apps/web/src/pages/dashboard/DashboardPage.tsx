@@ -21,9 +21,10 @@ import type { Dayjs } from 'dayjs';
 import { useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  useApartmentsControllerList,
+  useApartmentsControllerListOptions,
   useBillsControllerList,
   useBillsControllerOverdueSummary,
+  useBillsControllerPendingSummary,
   useCheckoutsControllerList,
   useImportsControllerHandovers,
   useLedgerControllerApartmentPeriod,
@@ -36,6 +37,7 @@ import type {
   ApartmentPeriodResultDto,
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatAmount, formatPercent } from '../../lib/format';
 import { handoverMissingItems } from '../../lib/handover';
 import {
@@ -67,10 +69,12 @@ export default function DashboardPage() {
     overviewQuery.data?.data ?? null;
   const rows = overview?.rows ?? [];
 
-  const apartmentsQuery = useApartmentsControllerList();
+  const apartmentsQuery = useApartmentsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
   const apartmentNames = useMemo(() => {
     const map = new Map<string, string>();
-    for (const apartment of apartmentsQuery.data?.data ?? []) {
+    for (const apartment of apartmentsQuery.data?.data?.items ?? []) {
       map.set(apartment.id, apartment.name);
     }
     return map;
@@ -88,47 +92,19 @@ export default function DashboardPage() {
   const overdueQuery = useBillsControllerOverdueSummary();
   const overdueSummary = overdueQuery.data?.data ?? null;
 
-  // 全量账单：用于「最早逾期」与「今日到期」待办
-  const billsQuery = useBillsControllerList({ pageSize: 1000 });
-  const bills = billsQuery.data?.data?.items ?? [];
+  // 待收汇总（本月待收 / 今日到期）：服务端聚合，替代全量拉账单
+  const pendingSummaryQuery = useBillsControllerPendingSummary();
+  const pendingSummary = pendingSummaryQuery.data?.data ?? null;
+  const pendingTotal = pendingSummary?.pendingAmount ?? 0;
+  const dueTodayCount = pendingSummary?.dueTodayCount ?? 0;
+  const dueTodayTotal = pendingSummary?.dueTodayAmount ?? 0;
 
-  const today = dayjs().format('YYYY-MM-DD');
-
-  const pendingTotal = useMemo(
-    () =>
-      bills
-        .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
-        .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0),
-    [bills],
-  );
-
-  const earliestOverdue = useMemo(() => {
-    const overdue = bills
-      .filter((b) => b.status === 'UNPAID' || b.status === 'PENDING')
-      .filter((b) => dayjs(b.dueDate).isBefore(dayjs(today)));
-    return overdue.sort(
-      (a, b) => dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf(),
-    )[0];
-  }, [bills, today]);
-
-  const dueTodayTotal = useMemo(() => {
-    return bills
-      .filter(
-        (b) =>
-          b.dueDate === today &&
-          (b.status === 'UNPAID' || b.status === 'PENDING'),
-      )
-      .reduce((sum, b) => sum + (b.totalAmount - b.paidAmount), 0);
-  }, [bills, today]);
-  const dueTodayCount = useMemo(
-    () =>
-      bills.filter(
-        (b) =>
-          b.dueDate === today &&
-          (b.status === 'UNPAID' || b.status === 'PENDING'),
-      ).length,
-    [bills, today],
-  );
+  // 最早逾期账单：列表按「逾期在前、截止日升序」排序，第一条即最早逾期
+  const earliestOverdueQuery = useBillsControllerList({
+    overdue: true,
+    pageSize: 1,
+  });
+  const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
   // 待验收退房（待办）
   const pendingCheckoutQuery = useCheckoutsControllerList({
@@ -158,12 +134,13 @@ export default function DashboardPage() {
 
   // 即将出账摘要：3 天内出账房间的读数齐备情况
   // 接口需 bill:view 权限，失败（如 403）时静默降级，不渲染该待办
-  const meterRoomsQuery = useMeterReadingsControllerListRooms({
-    query: { retry: false },
-  });
+  const meterRoomsQuery = useMeterReadingsControllerListRooms(
+    { pageSize: DICTIONARY_PAGE_SIZE },
+    { query: { retry: false } },
+  );
   const upcomingSummary = useMemo(() => {
     if (!meterRoomsQuery.isSuccess) return null;
-    const upcoming = (meterRoomsQuery.data?.data ?? []).filter(
+    const upcoming = (meterRoomsQuery.data?.data?.items ?? []).filter(
       (room) => room.upcoming,
     );
     if (upcoming.length === 0) return null;

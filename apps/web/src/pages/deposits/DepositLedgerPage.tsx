@@ -20,6 +20,8 @@ import {
   enumLabel,
   enumOptions,
 } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { formatDateTime } from '../../lib/format';
 import {
   EmptyState,
@@ -115,18 +117,24 @@ export default function DepositLedgerPage() {
   const [landlordStatus, setLandlordStatus] =
     useState<LandlordDepositsControllerListStatus>();
 
-  const tenantQuery = useDepositsControllerList(
-    tenantStatus ? { status: tenantStatus } : undefined,
-  );
-  const landlordQuery = useLandlordDepositsControllerList(
-    landlordStatus ? { status: landlordStatus } : undefined,
-  );
+  const tenantPagination = usePagination();
+  const landlordPagination = usePagination();
+
+  // 净头寸需要全量押金才能算准，因此一次取满（后端 pageSize 上限 1000），表格再前端分页展示
+  const tenantQuery = useDepositsControllerList({
+    ...(tenantStatus ? { status: tenantStatus } : {}),
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const landlordQuery = useLandlordDepositsControllerList({
+    ...(landlordStatus ? { status: landlordStatus } : {}),
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
   const tenantDeposits = useMemo(
-    () => tenantQuery.data?.data ?? [],
+    () => tenantQuery.data?.data?.items ?? [],
     [tenantQuery.data],
   );
   const landlordDeposits = useMemo(
-    () => landlordQuery.data?.data ?? [],
+    () => landlordQuery.data?.data?.items ?? [],
     [landlordQuery.data],
   );
 
@@ -322,7 +330,10 @@ export default function DepositLedgerPage() {
                     locale={{
                       emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
                     }}
-                    pagination={{ pageSize: 20 }}
+                    pagination={{
+                      ...tenantPagination.pagination,
+                      total: tenantDeposits.length,
+                    }}
                     expandable={{
                       expandedRowRender: (record) => (
                         <Table<DepositTransaction>
@@ -364,7 +375,10 @@ export default function DepositLedgerPage() {
                     locale={{
                       emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
                     }}
-                    pagination={{ pageSize: 20 }}
+                    pagination={{
+                      ...landlordPagination.pagination,
+                      total: landlordDeposits.length,
+                    }}
                     expandable={{
                       expandedRowRender: (record) => (
                         <Table<LandlordDepositTransaction>

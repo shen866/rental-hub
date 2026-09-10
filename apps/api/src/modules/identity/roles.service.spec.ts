@@ -45,6 +45,7 @@ describe('RolesService', () => {
       ) as never,
       findOneBy: jest.fn(),
       find: jest.fn(),
+      findAndCount: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     } as unknown as jest.Mocked<Repository<Role>>;
@@ -114,15 +115,18 @@ describe('RolesService', () => {
   // ── 查询 ──────────────────────────────────────────────
 
   describe('listRoles', () => {
-    it('按创建时间升序返回全部角色', async () => {
+    it('按创建时间升序分页返回全部角色', async () => {
       const roles = [systemRole, customRole];
-      rolesRepo.find.mockResolvedValue(roles);
+      rolesRepo.findAndCount.mockResolvedValue([roles, roles.length]);
 
-      const result = await service.listRoles();
+      const result = await service.listRoles({});
 
-      expect(result).toEqual(roles);
-      expect(rolesRepo.find).toHaveBeenCalledWith({
+      expect(result).toEqual({ items: roles, total: roles.length });
+      expect(rolesRepo.findAndCount).toHaveBeenCalledWith({
+        where: {},
         order: { createdAt: 'ASC' },
+        skip: 0,
+        take: 20,
       });
     });
   });

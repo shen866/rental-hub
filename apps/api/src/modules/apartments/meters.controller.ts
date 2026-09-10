@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -15,9 +16,12 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { CreateMeterDto } from './dto/create-meter.dto';
+import { ListMetersQueryDto } from './dto/list-meters-query.dto';
+import { Meter } from './entities/meter.entity';
 import { MetersService } from './meters.service';
 
 /** 表计管理接口（分表挂房间、总表挂公寓） */
@@ -28,9 +32,15 @@ export class MetersController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)
-  @ApiOperation({ summary: '公寓表计列表（总表 + 各房间分表）' })
-  list(@Param('apartmentId', ParseUUIDPipe) apartmentId: string) {
-    return this.metersService.listByApartment(apartmentId);
+  @ApiOperation({
+    summary: '公寓表计列表（总表 + 各房间分表，服务端分页）',
+  })
+  @ApiOkResponse({ type: PaginatedResponse(Meter) })
+  list(
+    @Param('apartmentId', ParseUUIDPipe) apartmentId: string,
+    @Query() query: ListMetersQueryDto,
+  ) {
+    return this.metersService.listByApartment(apartmentId, query);
   }
 
   @Post()

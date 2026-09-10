@@ -25,6 +25,7 @@ import {
   EXPENSE_STATUS,
 } from '../../../constants/enums';
 import { formatAmount, formatDate } from '../../../lib/format';
+import { usePagination } from '../../../hooks/usePagination';
 import { useErrorMessage } from '../../../lib/http';
 
 /** 房东直缴水电账单录入表单 */
@@ -44,9 +45,11 @@ export function ExpensesTab({
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const { page, pageSize, pagination } = usePagination();
   const expensesQuery = useExpensesControllerList({
     masterLeaseId,
-    pageSize: 1000,
+    page,
+    pageSize,
   });
 
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
@@ -152,7 +155,10 @@ export function ExpensesTab({
         columns={columns}
         dataSource={expensesQuery.data?.data?.items ?? []}
         scroll={{ x: 'max-content' }}
-        pagination={{ pageSize: 20 }}
+        pagination={{
+          ...pagination,
+          total: expensesQuery.data?.data?.total ?? 0,
+        }}
       />
 
       <Modal

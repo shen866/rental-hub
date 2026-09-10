@@ -6,7 +6,10 @@ import {
   OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { ILike, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
+import { ListRolesQueryDto } from './dto/list-roles-query.dto';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { PERMISSIONS } from './permissions.constants';
@@ -89,9 +92,18 @@ export class RolesService implements OnApplicationBootstrap {
     this.logger.log('系统预置角色已就绪');
   }
 
-  /** 列出全部角色（系统预置 + 自定义） */
-  async listRoles(): Promise<Role[]> {
-    return this.rolesRepository.find({ order: { createdAt: 'ASC' } });
+  /** 分页列出全部角色（系统预置 + 自定义，可按名称/编码搜索） */
+  async listRoles(query: ListRolesQueryDto): Promise<PaginatedResult<Role>> {
+    const keyword = query.keyword;
+    const where = keyword
+      ? [{ name: ILike(`%${keyword}%`) }, { code: ILike(`%${keyword}%`) }]
+      : {};
+    return paginate(
+      this.rolesRepository,
+      { where, order: { createdAt: 'ASC' } },
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 按编码查找角色 */

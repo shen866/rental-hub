@@ -44,17 +44,47 @@
     "/api/v1/staff/users": {
       "get": {
         "operationId": "UsersController_listUsers",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配用户名或手机号",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/User"
-                  }
+                  "$ref": "#/components/schemas/PaginatedUser"
                 }
               }
             }
@@ -65,7 +95,7 @@
             "bearer": []
           }
         ],
-        "summary": "用户列表（含角色）",
+        "summary": "用户列表（服务端分页，含角色，可按用户名/手机号搜索）",
         "tags": ["Users"]
       }
     },
@@ -195,17 +225,47 @@
     "/api/v1/staff/roles": {
       "get": {
         "operationId": "RolesController_listRoles",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配角色名或编码",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Role"
-                  }
+                  "$ref": "#/components/schemas/PaginatedRole"
                 }
               }
             }
@@ -216,7 +276,7 @@
             "bearer": []
           }
         ],
-        "summary": "角色列表（系统预置 + 自定义）",
+        "summary": "角色列表（系统预置 + 自定义，服务端分页，可按名称/编码搜索）",
         "tags": ["Roles"]
       },
       "post": {
@@ -496,23 +556,68 @@
     "/api/v1/staff/apartments": {
       "get": {
         "operationId": "ApartmentsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配公寓名称或地址",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "PENDING_DELIVERY",
+                "DELIVERY_OVERDUE",
+                "DELIVERED",
+                "TERMINATED"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Apartment"
-                  }
+                  "$ref": "#/components/schemas/PaginatedApartment"
                 }
               }
             }
           }
         },
-        "summary": "公寓列表",
+        "summary": "公寓列表（服务端分页；可按状态/关键词筛选）",
         "tags": ["Apartments"]
       },
       "post": {
@@ -544,6 +649,59 @@
           }
         },
         "summary": "创建公寓",
+        "tags": ["Apartments"]
+      }
+    },
+    "/api/v1/staff/apartments/options": {
+      "get": {
+        "operationId": "ApartmentsController_listOptions",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配公寓名称",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOptionsListOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "公寓字典（下拉框/筛选器用，仅 id + name）",
         "tags": ["Apartments"]
       }
     },
@@ -777,23 +935,142 @@
     "/api/v1/staff/rooms": {
       "get": {
         "operationId": "RoomsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"]
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Room"
-                  }
+                  "$ref": "#/components/schemas/PaginatedRoom"
                 }
               }
             }
           }
         },
-        "summary": "房间列表",
+        "summary": "房间列表（服务端分页；可按公寓/状态/关键词筛选）",
+        "tags": ["Rooms"]
+      }
+    },
+    "/api/v1/staff/rooms/options": {
+      "get": {
+        "operationId": "RoomsController_listOptions",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"]
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListOptionsRoomOptionDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "房间字典（下拉框/筛选器用，含所属公寓）",
         "tags": ["Rooms"]
       }
     },
@@ -919,6 +1196,39 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "description": "按表计层级筛选（总表 / 房间分表）",
+            "schema": {
+              "type": "string",
+              "enum": ["ROOM", "APARTMENT"]
+            }
           }
         ],
         "responses": {
@@ -927,16 +1237,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Meter"
-                  }
+                  "$ref": "#/components/schemas/PaginatedMeter"
                 }
               }
             }
           }
         },
-        "summary": "公寓表计列表（总表 + 各房间分表）",
+        "summary": "公寓表计列表（总表 + 各房间分表，服务端分页）",
         "tags": ["Meters"]
       },
       "post": {
@@ -1028,6 +1335,29 @@
         "operationId": "TenantsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "keyword",
             "required": false,
             "in": "query",
@@ -1042,25 +1372,6 @@
             "description": "按待补录状态筛选",
             "schema": {
               "type": "boolean"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -1221,6 +1532,29 @@
         "operationId": "BillsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -1246,22 +1580,42 @@
             }
           },
           {
-            "name": "page",
+            "name": "unsettled",
             "required": false,
             "in": "query",
+            "description": "仅未结清账单（UNPAID 待收 + PENDING 待抄表）",
             "schema": {
-              "minimum": 1,
-              "type": "number"
+              "type": "boolean"
             }
           },
           {
-            "name": "pageSize",
+            "name": "keyword",
             "required": false,
             "in": "query",
+            "description": "关键词：模糊匹配房间号或租客姓名",
             "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "按公寓过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "按租约过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -1277,7 +1631,184 @@
             }
           }
         },
-        "summary": "账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）",
+        "summary": "账单列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/status-counts": {
+      "get": {
+        "operationId": "BillsController_statusCounts",
+        "parameters": [
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号或租客姓名",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "按公寓过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "按租约过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillStatusCountsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "账单分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/lease-groups": {
+      "get": {
+        "operationId": "BillsController_leaseGroups",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "仅看逾期分组（组内只统计逾期账单）",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号或租客姓名",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "按公寓过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "按租约过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedLeaseBillGroupDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按租约分组的未结账单（按房间视图，服务端分页，逾期分组置顶）",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/pending-summary": {
+      "get": {
+        "operationId": "BillsController_pendingSummary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PendingSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "待收汇总（仪表盘：未结笔数/金额、今日到期笔数/金额）",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/pending-by-lease": {
+      "get": {
+        "operationId": "BillsController_pendingByLease",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeasePendingSummaryDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "按租约聚合待收（租约列表「待收」列与一键收款入口）",
         "tags": ["Bills"]
       }
     },
@@ -1678,6 +2209,29 @@
         "operationId": "MeterReadingsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "roomId",
             "required": false,
             "in": "query",
@@ -1690,6 +2244,16 @@
             "name": "apartmentId",
             "required": false,
             "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "masterLeaseId",
+            "required": false,
+            "in": "query",
+            "description": "按拿房合同过滤（总表抄表记录归属拿房合同）",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -1718,25 +2282,6 @@
             "in": "query",
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -1793,23 +2338,62 @@
     "/api/v1/staff/meter-readings/rooms": {
       "get": {
         "operationId": "MeterReadingsController_listRooms",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MeterReadingRoomDto"
-                  }
+                  "$ref": "#/components/schemas/PaginatedMeterReadingRoomDto"
                 }
               }
             }
           }
         },
-        "summary": "可抄表房间列表",
+        "summary": "可抄表房间列表（服务端分页，可按公寓/房间号筛选）",
         "tags": ["MeterReadings"]
       }
     },
@@ -1899,6 +2483,29 @@
         "operationId": "PaymentsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "method",
             "required": false,
             "in": "query",
@@ -1912,25 +2519,6 @@
                 "OTHER",
                 "DEPOSIT_DEDUCT"
               ]
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -1955,6 +2543,29 @@
         "operationId": "LeasesController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -1970,25 +2581,6 @@
             "schema": {
               "format": "uuid",
               "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -2202,6 +2794,29 @@
         "operationId": "DepositsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -2217,16 +2832,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Deposit"
-                  }
+                  "$ref": "#/components/schemas/PaginatedDeposit"
                 }
               }
             }
           }
         },
-        "summary": "收租客押金台账（含流水，可按状态筛选）",
+        "summary": "收租客押金台账（服务端分页，含流水，可按状态筛选）",
         "tags": ["Deposits"]
       }
     },
@@ -2235,20 +2847,13 @@
         "operationId": "CheckoutsController_list",
         "parameters": [
           {
-            "name": "status",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string",
-              "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
+            "description": "页码，从 1 开始",
             "schema": {
               "minimum": 1,
+              "default": 1,
               "type": "number"
             }
           },
@@ -2256,10 +2861,21 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
+            "description": "每页条数",
             "schema": {
               "minimum": 1,
               "maximum": 1000,
+              "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
             }
           }
         ],
@@ -2414,19 +3030,13 @@
         "operationId": "LandlordsController_list",
         "parameters": [
           {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "page",
             "required": false,
             "in": "query",
+            "description": "页码，从 1 开始",
             "schema": {
               "minimum": 1,
+              "default": 1,
               "type": "number"
             }
           },
@@ -2434,10 +3044,20 @@
             "name": "pageSize",
             "required": false,
             "in": "query",
+            "description": "每页条数",
             "schema": {
               "minimum": 1,
               "maximum": 1000,
+              "default": 20,
               "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           }
         ],
@@ -2598,6 +3218,29 @@
         "operationId": "MasterLeasesController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -2622,25 +3265,6 @@
             "schema": {
               "format": "uuid",
               "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -2981,6 +3605,29 @@
         "operationId": "LandlordDepositsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -2996,16 +3643,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LandlordDeposit"
-                  }
+                  "$ref": "#/components/schemas/PaginatedLandlordDeposit"
                 }
               }
             }
           }
         },
-        "summary": "付房东押金台账（含流水，可按状态筛选）",
+        "summary": "付房东押金台账（服务端分页，含流水，可按状态筛选）",
         "tags": ["LandlordDeposits"]
       }
     },
@@ -3013,6 +3657,29 @@
       "get": {
         "operationId": "ExpensesController_list",
         "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
           {
             "name": "status",
             "required": false,
@@ -3029,25 +3696,6 @@
             "schema": {
               "format": "uuid",
               "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -3334,6 +3982,29 @@
         "operationId": "DisbursementsController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
             "name": "method",
             "required": false,
             "in": "query",
@@ -3347,25 +4018,6 @@
                 "OTHER",
                 "DEPOSIT_DEDUCT"
               ]
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "type": "number"
             }
           }
         ],
@@ -3672,6 +4324,29 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -3680,16 +4355,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Bill"
-                  }
+                  "$ref": "#/components/schemas/PaginatedBill"
                 }
               }
             }
           }
         },
-        "summary": "导入模块内查看租约的历史账单",
+        "summary": "导入模块内查看租约的历史账单（服务端分页）",
         "tags": ["history-imports"]
       }
     },
@@ -3857,23 +4529,54 @@
     "/api/v1/staff/imports/history/batches": {
       "get": {
         "operationId": "ImportsController_list",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "按状态筛选导入批次",
+            "schema": {
+              "type": "string",
+              "enum": ["PENDING", "COMPLETED", "FAILED"]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportBatch"
-                  }
+                  "$ref": "#/components/schemas/PaginatedImportBatch"
                 }
               }
             }
           }
         },
-        "summary": "查看导入任务与结果",
+        "summary": "查看导入任务与结果（服务端分页，可按状态筛选）",
         "tags": ["history-imports"]
       }
     },
@@ -4052,6 +4755,21 @@
           "updatedAt"
         ]
       },
+      "PaginatedUser": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/User"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "AddMemberDto": {
         "type": "object",
         "properties": {
@@ -4090,6 +4808,21 @@
           }
         },
         "required": ["success"]
+      },
+      "PaginatedRole": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Role"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "CreateRoleDto": {
         "type": "object",
@@ -4343,72 +5076,6 @@
         },
         "required": ["userId"]
       },
-      "Apartment": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          },
-          "address": {
-            "type": "string"
-          },
-          "currentMasterLeaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空）"
-          },
-          "floors": {
-            "type": "number",
-            "nullable": true
-          },
-          "status": {
-            "enum": [
-              "DRAFT",
-              "PENDING_DELIVERY",
-              "DELIVERY_OVERDUE",
-              "DELIVERED",
-              "TERMINATED"
-            ],
-            "type": "string"
-          },
-          "operationStatus": {
-            "enum": ["NORMAL", "RENOVATING"],
-            "type": "string"
-          },
-          "rooms": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Room"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "address",
-          "status",
-          "operationStatus",
-          "rooms",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
       "Room": {
         "type": "object",
         "properties": {
@@ -4489,6 +5156,116 @@
           "updatedAt"
         ]
       },
+      "Apartment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "currentMasterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空）"
+          },
+          "floors": {
+            "type": "number",
+            "nullable": true
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PENDING_DELIVERY",
+              "DELIVERY_OVERDUE",
+              "DELIVERED",
+              "TERMINATED"
+            ],
+            "type": "string"
+          },
+          "operationStatus": {
+            "enum": ["NORMAL", "RENOVATING"],
+            "type": "string"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "status",
+          "operationStatus",
+          "rooms",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PaginatedApartment": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Apartment"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "ListOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "选项值"
+          },
+          "name": {
+            "type": "string",
+            "description": "选项显示名"
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "ListOptionsListOptionDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListOptionDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "CreateApartmentDto": {
         "type": "object",
         "properties": {
@@ -4568,6 +5345,87 @@
           }
         },
         "required": ["operationStatus"]
+      },
+      "PaginatedRoom": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "RoomOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "房间 id"
+          },
+          "roomNo": {
+            "type": "string",
+            "description": "房间号"
+          },
+          "status": {
+            "enum": ["VACANT", "OCCUPIED", "MAINTENANCE", "SELF_USE"],
+            "type": "string",
+            "description": "房间状态"
+          },
+          "apartmentId": {
+            "type": "string",
+            "description": "所属公寓 id"
+          },
+          "apartmentName": {
+            "type": "string",
+            "description": "所属公寓名称"
+          },
+          "floor": {
+            "type": "number",
+            "nullable": true,
+            "description": "楼层"
+          },
+          "area": {
+            "type": "number",
+            "nullable": true,
+            "description": "面积（㎡）"
+          },
+          "targetRent": {
+            "type": "number",
+            "nullable": true,
+            "description": "目标租金（元/月）"
+          }
+        },
+        "required": [
+          "id",
+          "roomNo",
+          "status",
+          "apartmentId",
+          "apartmentName",
+          "floor",
+          "area",
+          "targetRent"
+        ]
+      },
+      "ListOptionsRoomOptionDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoomOptionDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "UpdateRoomDto": {
         "type": "object",
@@ -4673,6 +5531,21 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "PaginatedMeter": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Meter"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "CreateMeterDto": {
         "type": "object",
@@ -5129,8 +6002,8 @@
             "description": "关联的押金账单"
           },
           "type": {
-            "enum": ["ROOM", "KEY"],
-            "type": "string"
+            "type": "string",
+            "enum": ["ROOM", "KEY"]
           },
           "amount": {
             "type": "number"
@@ -5145,8 +6018,8 @@
             "type": "number"
           },
           "status": {
-            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"],
-            "type": "string"
+            "type": "string",
+            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
           },
           "note": {
             "type": "string",
@@ -5587,6 +6460,172 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "BillStatusCountsDto": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "number",
+            "description": "全部账单数（不含待核实）"
+          },
+          "overdue": {
+            "type": "number",
+            "description": "逾期账单数"
+          },
+          "unpaid": {
+            "type": "number",
+            "description": "待收账单数（UNPAID + PENDING 待抄表）"
+          },
+          "unverified": {
+            "type": "number",
+            "description": "待核实账单数（账单列表不展示待核实账单，恒为 0）"
+          },
+          "paid": {
+            "type": "number",
+            "description": "已结清账单数"
+          }
+        },
+        "required": ["all", "overdue", "unpaid", "unverified", "paid"]
+      },
+      "LeaseBillGroupDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "租约 id"
+          },
+          "roomNo": {
+            "type": "string",
+            "description": "房间号"
+          },
+          "apartmentName": {
+            "type": "string",
+            "description": "公寓名"
+          },
+          "tenantName": {
+            "type": "string",
+            "description": "租客姓名"
+          },
+          "unsettled": {
+            "description": "组内全部未结账单（含待抄表；overdue=true 时仅逾期账单），按账期从旧到新",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            }
+          },
+          "pendingCount": {
+            "type": "number",
+            "description": "待抄表（PENDING）账单数，本次收款不参与"
+          },
+          "totalRemaining": {
+            "type": "number",
+            "description": "全部未结合计待收"
+          },
+          "collectibleRemaining": {
+            "type": "number",
+            "description": "本次可收合计（排除待抄表）"
+          },
+          "hasOverdue": {
+            "type": "boolean",
+            "description": "组内是否含逾期账单"
+          },
+          "maxOverdueDays": {
+            "type": "number",
+            "description": "组内最大逾期天数"
+          },
+          "earliestDueDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "组内最早截止日"
+          }
+        },
+        "required": [
+          "leaseId",
+          "roomNo",
+          "apartmentName",
+          "tenantName",
+          "unsettled",
+          "pendingCount",
+          "totalRemaining",
+          "collectibleRemaining",
+          "hasOverdue",
+          "maxOverdueDays",
+          "earliestDueDate"
+        ]
+      },
+      "PaginatedLeaseBillGroupDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseBillGroupDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "PendingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "pendingCount": {
+            "type": "number",
+            "description": "未结账单笔数"
+          },
+          "pendingAmount": {
+            "type": "number",
+            "description": "未结合计应收（含净退付负值的轧差口径）"
+          },
+          "dueTodayCount": {
+            "type": "number",
+            "description": "今日到期笔数"
+          },
+          "dueTodayAmount": {
+            "type": "number",
+            "description": "今日到期合计"
+          }
+        },
+        "required": [
+          "pendingCount",
+          "pendingAmount",
+          "dueTodayCount",
+          "dueTodayAmount"
+        ]
+      },
+      "LeasePendingSummaryDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string",
+            "description": "租约 id"
+          },
+          "pending": {
+            "type": "number",
+            "description": "待收合计（仅正余额账单）"
+          },
+          "collectible": {
+            "type": "number",
+            "description": "可收合计（排除待抄表，仅正余额）"
+          },
+          "hasOverdue": {
+            "type": "boolean",
+            "description": "是否含逾期账单"
+          },
+          "overdueDays": {
+            "type": "number",
+            "description": "最大逾期天数"
+          }
+        },
+        "required": [
+          "leaseId",
+          "pending",
+          "collectible",
+          "hasOverdue",
+          "overdueDays"
+        ]
       },
       "OverdueByTenantDto": {
         "type": "object",
@@ -6322,6 +7361,21 @@
           "readingsReady"
         ]
       },
+      "PaginatedMeterReadingRoomDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MeterReadingRoomDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "RecordMeterReadingDto": {
         "type": "object",
         "properties": {
@@ -6841,6 +7895,21 @@
           }
         },
         "required": ["leaseId", "carried"]
+      },
+      "PaginatedDeposit": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "MasterLeaseEscalation": {
         "type": "object",
@@ -7881,8 +8950,8 @@
             "description": "退房时从房东处回收"
           },
           "status": {
-            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"],
-            "type": "string"
+            "type": "string",
+            "enum": ["UNPAID", "PARTIAL", "PAID", "REFUNDED", "DEDUCTED"]
           },
           "note": {
             "type": "string",
@@ -8068,6 +9137,21 @@
           }
         },
         "required": ["amount", "method"]
+      },
+      "PaginatedLandlordDeposit": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LandlordDeposit"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "ExpenseItem": {
         "type": "object",
@@ -9309,6 +10393,21 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "PaginatedImportBatch": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportBatch"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       }
     }
   }

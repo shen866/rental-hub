@@ -20,13 +20,14 @@ import { useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   useLeasesControllerCreate,
-  useRoomsControllerList,
+  useRoomsControllerListOptions,
   useTenantsControllerCreate,
   useTenantsControllerList,
   type CreateLeaseDto,
   type LeaseDetailResponseDto,
 } from '@rental-hub/api-client';
 import { enumOptions, FEE_TYPE, RENT_CYCLE } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -80,8 +81,10 @@ export function CreateLeaseModal({
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
   const watchedRoomId = Form.useWatch('roomId', form);
 
-  const roomsQuery = useRoomsControllerList();
-  const rooms = roomsQuery.data?.data ?? [];
+  const roomsQuery = useRoomsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const rooms = roomsQuery.data?.data?.items ?? [];
 
   const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
   const tenants = tenantsQuery.data?.data?.items ?? [];
@@ -201,11 +204,11 @@ export function CreateLeaseModal({
       { id: string; name: string; rooms: typeof vacantRooms }
     >();
     for (const r of vacantRooms) {
-      const id = r.apartment?.id ?? r.apartmentId ?? 'other';
+      const id = r.apartmentId || 'other';
       if (!map.has(id)) {
         map.set(id, {
           id,
-          name: r.apartment?.name ?? '未分组公寓',
+          name: r.apartmentName || '未分组公寓',
           rooms: [],
         });
       }

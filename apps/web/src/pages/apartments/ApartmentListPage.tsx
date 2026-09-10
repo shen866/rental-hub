@@ -36,6 +36,7 @@ import {
   APARTMENT_OPERATION_STATUS,
   APARTMENT_STATUS,
 } from '../../constants/enums';
+import { usePagination } from '../../hooks/usePagination';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -49,8 +50,13 @@ export default function ApartmentListPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
-  const { data, isLoading, refetch } = useApartmentsControllerList();
-  const apartments = data?.data ?? [];
+  const { page, pageSize, pagination } = usePagination();
+  const { data, isLoading, refetch } = useApartmentsControllerList({
+    page,
+    pageSize,
+  });
+  const apartments = data?.data?.items ?? [];
+  const total = data?.data?.total ?? 0;
 
   const { data: masterLeaseData } = useMasterLeasesControllerList({
     pageSize: 1000,
@@ -357,7 +363,7 @@ export default function ApartmentListPage() {
               />
             ),
           }}
-          pagination={{ pageSize: 20, showTotal: (t) => `共 ${t} 条` }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
       <Modal

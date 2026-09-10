@@ -4,6 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, Not, In } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
+import { ImportBillsQueryDto } from './dto/import-bills-query.dto';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { Tenant } from '../tenants/entities/tenant.entity';
@@ -468,13 +471,21 @@ export class ImportHandoverService {
     });
   }
 
-  /** 导入模块专用账单读取，不经过经营域列表过滤。 */
-  bills(leaseId: string): Promise<Bill[]> {
-    return this.dataSource.getRepository(Bill).find({
-      where: { leaseId, source: BillSource.HISTORY },
-      relations: { items: true, payments: true },
-      order: { billingDate: 'ASC' },
-    });
+  /** 导入模块专用账单读取（分页），不经过经营域列表过滤。 */
+  bills(
+    leaseId: string,
+    query: ImportBillsQueryDto,
+  ): Promise<PaginatedResult<Bill>> {
+    return paginate(
+      this.dataSource.getRepository(Bill),
+      {
+        where: { leaseId, source: BillSource.HISTORY },
+        relations: { items: true, payments: true },
+        order: { billingDate: 'ASC' },
+      },
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 起算点由用户明确选定，必须属于当前房间且不得遗漏此前未结算用量。 */

@@ -19,6 +19,7 @@ import {
 import type { Tenant, TenantListItemDto } from '@rental-hub/api-client';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import { EmptyState, PageCard, PageHeader } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 
 /** 租客档案维护及历史导入后的信息补录。 */
@@ -29,9 +30,8 @@ export default function TenantListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const onlyPlaceholder = searchParams.get('isPlaceholder') === 'true';
   const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
   const searchId = useId();
-  const pageSize = 20;
+  const { page, pageSize, setPage, pagination } = usePagination();
   const { data, isLoading, refetch } = useTenantsControllerList({
     keyword: keyword || undefined,
     page,
@@ -196,13 +196,7 @@ export default function TenantListPage() {
               />
             ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
 

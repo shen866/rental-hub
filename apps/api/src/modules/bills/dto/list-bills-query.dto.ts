@@ -1,10 +1,17 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
-import { PaginationQuery } from '../../../common/dto/pagination-query.dto';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { BillStatus } from '../entities/bill.entity';
 
-/** 账单列表查询参数 */
-export class ListBillsQueryDto extends PaginationQuery {
+/** 账单列表查询参数（服务端分页 + 筛选） */
+export class ListBillsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(BillStatus)
   status?: BillStatus;
@@ -14,4 +21,26 @@ export class ListBillsQueryDto extends PaginationQuery {
   @Transform(({ value }) => value === true || value === 'true')
   @IsBoolean()
   overdue?: boolean;
+
+  /** 仅未结清账单（UNPAID 待收 + PENDING 待抄表） */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  unsettled?: boolean;
+
+  /** 关键词：模糊匹配房间号或租客姓名 */
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  keyword?: string;
+
+  /** 按公寓过滤 */
+  @IsOptional()
+  @IsUUID()
+  apartmentId?: string;
+
+  /** 按租约过滤 */
+  @IsOptional()
+  @IsUUID()
+  leaseId?: string;
 }
