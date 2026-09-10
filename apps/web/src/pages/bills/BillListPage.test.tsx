@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import {
   useBillsControllerApplyUtilityReading,
+  useBillsControllerApplyUtilityReadingBatch,
   useBillsControllerGenerate,
   useBillsControllerList,
   useBillsControllerRecordPayment,
@@ -14,6 +15,7 @@ import {
   useLeasesControllerList,
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
+import type { UtilityReadingBatchItemResultDto } from '@rental-hub/api-client';
 import {
   daysAgo,
   daysFromNow,
@@ -40,6 +42,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerRecordPayment: vi.fn(),
     useLeasePaymentsControllerRecordLeasePayment: vi.fn(),
     useBillsControllerApplyUtilityReading: vi.fn(),
+    useBillsControllerApplyUtilityReadingBatch: vi.fn(),
     useBillsControllerRetryBilling: vi.fn(),
     useBillsControllerWriteOff: vi.fn(),
     useBillsControllerVoid: vi.fn(),
@@ -146,6 +149,9 @@ const paymentMock = createMutationMock();
 const leasePaymentMock = createMutationMock();
 const generateMock = createMutationMock();
 const readingMock = createMutationMock();
+const batchReadingMock = createMutationMock<{
+  data: UtilityReadingBatchItemResultDto[];
+}>();
 const retryMock = createMutationMock();
 const writeOffMock = createMutationMock();
 const voidMock = createMutationMock();
@@ -176,6 +182,7 @@ beforeEach(() => {
   mockHook(useBillsControllerRecordPayment, paymentMock.hook);
   mockHook(useLeasePaymentsControllerRecordLeasePayment, leasePaymentMock.hook);
   mockHook(useBillsControllerApplyUtilityReading, readingMock.hook);
+  mockHook(useBillsControllerApplyUtilityReadingBatch, batchReadingMock.hook);
   mockHook(useBillsControllerRetryBilling, retryMock.hook);
   mockHook(useBillsControllerWriteOff, writeOffMock.hook);
   mockHook(useBillsControllerVoid, voidMock.hook);
@@ -264,25 +271,32 @@ describe('BillListPage 按账单视图', () => {
     await clickSegment('按账单');
   }
 
-  it('UNPAID 显示收款、PENDING 显示补读数、PAID 仅明细', async () => {
-    const { billA, billB, billC, billD, billE } = buildBills();
-    setupPage([billA, billB, billC, billD, billE]);
-    await switchToBillView();
+  // 首次切换到按账单视图需整表重渲染，jsdom 下单测约 3 秒，并发负载下放宽超时上限
+  it(
+    'UNPAID 显示收款、PENDING 显示补读数、PAID 仅明细',
+    { timeout: 15000 },
+    async () => {
+      const { billA, billB, billC, billD, billE } = buildBills();
+      setupPage([billA, billB, billC, billD, billE]);
+      await switchToBillView();
 
-    // billA（101，逾期）与 billC（202）为 UNPAID
-    expect(within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }));
-    expect(within(rowOf('202')).getByRole('button', { name: '收款' }));
-    // billB（101，PENDING）与 billE（404）为待抄表
-    expect(screen.getAllByRole('button', { name: '补读数' })).toHaveLength(2);
-    // billD（303，PAID）无收款/补读数，仅明细
-    expect(
-      within(rowOf('303')).queryByRole('button', { name: '收款' }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(rowOf('303')).queryByRole('button', { name: '补读数' }),
-    ).not.toBeInTheDocument();
-    expect(within(rowOf('303')).getByRole('button', { name: '明细' }));
-  });
+      // billA（101，逾期）与 billC（202）为 UNPAID
+      expect(
+        within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
+      );
+      expect(within(rowOf('202')).getByRole('button', { name: '收款' }));
+      // billB（101，PENDING）与 billE（404）为待抄表
+      expect(screen.getAllByRole('button', { name: '补读数' })).toHaveLength(2);
+      // billD（303，PAID）无收款/补读数，仅明细
+      expect(
+        within(rowOf('303')).queryByRole('button', { name: '收款' }),
+      ).not.toBeInTheDocument();
+      expect(
+        within(rowOf('303')).queryByRole('button', { name: '补读数' }),
+      ).not.toBeInTheDocument();
+      expect(within(rowOf('303')).getByRole('button', { name: '明细' }));
+    },
+  );
 
   it('逾期账单行显示已逾期天数', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
@@ -558,95 +572,83 @@ describe('BillListPage 按房间补读数流', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('打开弹窗按账期从旧到新分步，首期预填历史读数', async () => {
+  it('打开弹窗单页列出全部期次，首期预填历史读数', async () => {
     const dialog = await openBackfillModal();
 
-    // 两期步骤，首期为最早账期
-    expect(
-      within(dialog).getByText(`${dayjs(daysAgo(35)).format('YYYY-MM')}账期`),
-    ).toBeInTheDocument();
+    // 两期同时展示（按账期从旧到新）
+    expect(within(dialog).getAllByText(/账期 · 计费区间/)).toHaveLength(2);
+    expect(within(dialog).getAllByText(/账期 · 计费区间/)[0]).toHaveTextContent(
+      `${dayjs(daysAgo(35)).format('YYYY-MM')}账期`,
+    );
     expect(within(dialog).getByText(/共 2 期待补录/)).toBeInTheDocument();
     expect(
-      within(dialog).getByRole('button', { name: '保存并继续' }),
+      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
     ).toBeInTheDocument();
 
-    // 表单字段顺序：水上期 / 水本期 / 电上期 / 电本期
+    // 表单字段顺序：每期 水上期 / 水本期 / 电上期 / 电本期，共两期 8 个输入框
     const inputs = within(dialog).getAllByRole('spinbutton');
+    expect(inputs).toHaveLength(8);
     await waitFor(() => expect(inputs[0]).toHaveDisplayValue(/100/));
     expect(inputs[2]).toHaveDisplayValue(/200/);
     expect(inputs[1]).toHaveDisplayValue('');
     expect(inputs[3]).toHaveDisplayValue('');
+    // 第二期上期待链式带入，初始为空
+    expect(inputs[4]).toHaveDisplayValue('');
   });
 
-  it('保存首期后自动进入下一期，按该期账单 id 提交读数', async () => {
+  it('上一期本期读数自动带入下一期上期', async () => {
     const dialog = await openBackfillModal();
     const inputs = within(dialog).getAllByRole('spinbutton');
     await userEvent.type(inputs[1], '110');
     await userEvent.type(inputs[3], '250');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: '保存并继续' }),
-    );
-
-    await waitFor(() =>
-      expect(readingMock.mutate).toHaveBeenCalledWith({
-        id: 'bill-old',
-        data: {
-          previousWater: 100,
-          currentWater: 110,
-          previousPower: 200,
-          currentPower: 250,
-        },
-      }),
-    );
-    readingMock.triggerSuccess({ data: {} });
-
-    // 进入末期：确认按钮变为完成，本期读数待填
-    expect(
-      await screen.findByRole('button', { name: '✓ 完成' }),
-    ).toBeInTheDocument();
-    const nextInputs = within(screen.getByRole('dialog')).getAllByRole(
-      'spinbutton',
-    );
-    expect(nextInputs[1]).toHaveDisplayValue('');
-    expect(nextInputs[3]).toHaveDisplayValue('');
+    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
+    await waitFor(() => expect(inputs[6]).toHaveDisplayValue(/250/));
   });
 
-  it('全部期次保存完成后关闭弹窗并刷新列表', async () => {
-    await openBackfillModal();
+  it('一次提交全部期次：成功后关闭弹窗并刷新列表', async () => {
+    const dialog = await openBackfillModal();
     billsQuery.refetch.mockClear();
 
-    // 第一期
-    let dialog = screen.getByRole('dialog');
-    let inputs = within(dialog).getAllByRole('spinbutton');
+    // 第一期：水 100→110、电 200→250
+    const inputs = within(dialog).getAllByRole('spinbutton');
     await userEvent.type(inputs[1], '110');
     await userEvent.type(inputs[3], '250');
+    // 第二期：上期已链式带入，水 110→120、电 250→300
+    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
+    await userEvent.type(inputs[5], '120');
+    await userEvent.type(inputs[7], '300');
     await userEvent.click(
-      within(dialog).getByRole('button', { name: '保存并继续' }),
+      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
     );
-    await waitFor(() => expect(readingMock.mutate).toHaveBeenCalled());
-    readingMock.triggerSuccess({ data: {} });
 
-    // 第二期
-    dialog = await screen.findByRole('dialog');
-    inputs = within(dialog).getAllByRole('spinbutton');
-    await waitFor(() => expect(inputs[0]).toHaveDisplayValue(/100/));
-    await userEvent.type(inputs[1], '120');
-    await userEvent.type(inputs[3], '300');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: '✓ 完成' }),
-    );
     await waitFor(() =>
-      expect(readingMock.mutate).toHaveBeenCalledWith({
-        id: 'bill-new',
+      expect(batchReadingMock.mutate).toHaveBeenCalledWith({
         data: {
-          previousWater: 100,
-          currentWater: 120,
-          previousPower: 200,
-          currentPower: 300,
+          items: [
+            {
+              billId: 'bill-old',
+              previousWater: 100,
+              currentWater: 110,
+              previousPower: 200,
+              currentPower: 250,
+            },
+            {
+              billId: 'bill-new',
+              previousWater: 110,
+              currentWater: 120,
+              previousPower: 250,
+              currentPower: 300,
+            },
+          ],
         },
       }),
     );
-    readingMock.triggerSuccess({ data: {} });
+    batchReadingMock.triggerSuccess({
+      data: [
+        { billId: 'bill-old', success: true },
+        { billId: 'bill-new', success: true },
+      ],
+    });
 
     expect(
       await screen.findByText('读数已补录，账单已转为待收'),
@@ -660,22 +662,35 @@ describe('BillListPage 按房间补读数流', () => {
     );
   });
 
-  it('中途取消时已保存的期次仍刷新列表', async () => {
-    await openBackfillModal();
+  it('部分期次失败标注原因，取消时仍刷新列表', async () => {
+    const dialog = await openBackfillModal();
     billsQuery.refetch.mockClear();
 
-    // 保存第一期后不继续，直接取消
-    const dialog = screen.getByRole('dialog');
     const inputs = within(dialog).getAllByRole('spinbutton');
     await userEvent.type(inputs[1], '110');
     await userEvent.type(inputs[3], '250');
+    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
+    await userEvent.type(inputs[5], '120');
+    await userEvent.type(inputs[7], '300');
     await userEvent.click(
-      within(dialog).getByRole('button', { name: '保存并继续' }),
+      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
     );
-    await waitFor(() => expect(readingMock.mutate).toHaveBeenCalled());
-    readingMock.triggerSuccess({ data: {} });
-    expect(billsQuery.refetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(batchReadingMock.mutate).toHaveBeenCalled());
+    batchReadingMock.triggerSuccess({
+      data: [
+        { billId: 'bill-old', success: true },
+        { billId: 'bill-new', success: false, error: '该表当日已有读数' },
+      ],
+    });
 
+    // 失败期次标注原因，弹窗保留可修正重交
+    expect(
+      await within(dialog).findByText('该表当日已有读数'),
+    ).toBeInTheDocument();
+    expect(billsQuery.refetch).toHaveBeenCalled();
+
+    // 取消关闭：已保存的首期仍触发刷新
+    billsQuery.refetch.mockClear();
     await userEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(billsQuery.refetch).toHaveBeenCalled();
   });

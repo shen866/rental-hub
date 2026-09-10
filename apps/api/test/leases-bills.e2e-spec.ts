@@ -410,6 +410,215 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     });
   });
 
+  describe('批量抄表与批量补录（房间 301/302）', () => {
+    let batchLeaseId: string;
+    let batchRoomAId: string;
+    let batchRoomBId: string;
+    let period2BillId: string;
+    const start = utcToday();
+    const month1 = dayjs.utc(start).add(1, 'month').format('YYYY-MM-DD');
+    const month2 = dayjs.utc(start).add(2, 'month').format('YYYY-MM-DD');
+    const missingRoomId = '00000000-0000-4000-8000-000000000000';
+    const missingBillId = '00000000-0000-4000-8000-000000000001';
+
+    beforeAll(async () => {
+      const apt = await http()
+        .post('/api/v1/staff/apartments')
+        .set(account.headers)
+        .send({ name: `批量抄表公寓-${Date.now()}`, address: '批量路 1 号' })
+        .expect(201);
+      const rooms = await http()
+        .post(`/api/v1/staff/apartments/${apt.body.data.id}/rooms/batch`)
+        .set(account.headers)
+        .send({
+          rooms: [
+            { roomNo: '301', layout: '一室一厅' },
+            { roomNo: '302', layout: '单间' },
+          ],
+        })
+        .expect(201);
+      batchRoomAId = rooms.body.data.find((r: any) => r.roomNo === '301').id;
+      batchRoomBId = rooms.body.data.find((r: any) => r.roomNo === '302').id;
+      await deliverApartment(app, account.headers, apt.body.data.id);
+      const tenant = await http()
+        .post('/api/v1/staff/tenants')
+        .set(account.headers)
+        .send({ name: '李批量', phone: randomPhone() })
+        .expect(201);
+
+      const createLease = async (roomId: string) => {
+        const res = await http()
+          .post('/api/v1/staff/leases')
+          .set(account.headers)
+          .send({
+            roomId,
+            tenantId: tenant.body.data.id,
+            startDate: start,
+            endDate: dayjs.utc(start).add(1, 'year').format('YYYY-MM-DD'),
+            rentCycle: 'MONTHLY',
+            rentAmount: 1200,
+            waterUnitPrice: WATER_PRICE,
+            powerUnitPrice: POWER_PRICE,
+            roomDepositAmount: 0,
+            keyDepositAmount: 0,
+            initialWaterReading: 100,
+            initialPowerReading: 200,
+            status: 'ACTIVE',
+          })
+          .expect(201);
+        return res.body.data.id as string;
+      };
+      batchLeaseId = await createLease(batchRoomAId);
+      await createLease(batchRoomBId);
+    });
+
+    it('生成两期待抄表账单（PENDING、水电金额 0）', async () => {
+      const gen1 = await http()
+        .post('/api/v1/staff/bills/generate')
+        .set(account.headers)
+        .send({ leaseId: batchLeaseId, today: month1 })
+        .expect(201);
+      expect(gen1.body.data.billIds).toHaveLength(1);
+      period2BillId = gen1.body.data.billIds[0];
+
+      const gen2 = await http()
+        .post('/api/v1/staff/bills/generate')
+        .set(account.headers)
+        .send({ leaseId: batchLeaseId, today: month2 })
+        .expect(201);
+      expect(gen2.body.data.billIds).toHaveLength(1);
+
+      const pending = await listBills('PENDING', batchLeaseId);
+      expect(pending).toHaveLength(2);
+      expect(pending.every((b) => b.totalAmount === 1200)).toBe(true);
+    });
+
+    it('批量补录两期读数：逐期算费转待收，金额正确', async () => {
+      const pending = (await listBills('PENDING', batchLeaseId)).sort(
+        (a, b) =>
+          dayjs(a.billingDate).valueOf() - dayjs(b.billingDate).valueOf(),
+      );
+      const res = await http()
+        .post('/api/v1/staff/bills/utility-readings/batch')
+        .set(account.headers)
+        .send({
+          items: [
+            {
+              billId: pending[0].id,
+              previousWater: 100,
+              currentWater: 130,
+              previousPower: 200,
+              currentPower: 260,
+            },
+            {
+              billId: pending[1].id,
+              previousWater: 130,
+              currentWater: 170,
+              previousPower: 260,
+              currentPower: 330,
+            },
+          ],
+        })
+        .expect(201);
+      expect(res.body.data).toEqual([
+        { billId: pending[0].id, success: true },
+        { billId: pending[1].id, success: true },
+      ]);
+
+      // 第二期：水 100→130（30×5=150）、电 200→260（60×1=60）
+      const bill2 = await getBill(pending[0].id);
+      expect(bill2.status).toBe('UNPAID');
+      expect(bill2.items.find((i: any) => i.name === '水费').amount).toBe(150);
+      expect(bill2.items.find((i: any) => i.name === '电费').amount).toBe(60);
+      expect(bill2.totalAmount).toBe(1200 + 150 + 60);
+      // 第三期：水 130→170（40×5=200）、电 260→330（70×1=70）
+      const bill3 = await getBill(pending[1].id);
+      expect(bill3.status).toBe('UNPAID');
+      expect(bill3.items.find((i: any) => i.name === '水费').amount).toBe(200);
+      expect(bill3.items.find((i: any) => i.name === '电费').amount).toBe(70);
+      expect(bill3.totalAmount).toBe(1200 + 200 + 70);
+    });
+
+    it('批量补录含不存在账单：好账单幂等成功、坏账单逐条报错', async () => {
+      const res = await http()
+        .post('/api/v1/staff/bills/utility-readings/batch')
+        .set(account.headers)
+        .send({
+          items: [
+            {
+              billId: period2BillId,
+              previousWater: 100,
+              currentWater: 130,
+              previousPower: 200,
+              currentPower: 260,
+            },
+            {
+              billId: missingBillId,
+              previousWater: 1,
+              currentWater: 2,
+              previousPower: 1,
+              currentPower: 2,
+            },
+          ],
+        })
+        .expect(201);
+      expect(res.body.data[0]).toEqual({
+        billId: period2BillId,
+        success: true,
+      });
+      expect(res.body.data[1]).toEqual({
+        billId: missingBillId,
+        success: false,
+        error: '账单不存在',
+      });
+    });
+
+    it('批量录入读数：好房间成功、不存在的房间逐条报错不互相影响', async () => {
+      // 起租后第 2 天抄表，避开租约初始读数所在日
+      const readingDate = dayjs.utc(start).add(2, 'day').format('YYYY-MM-DD');
+      const res = await http()
+        .post('/api/v1/staff/meter-readings/batch')
+        .set(account.headers)
+        .send({
+          readings: [
+            {
+              roomId: batchRoomAId,
+              readingDate,
+              waterValue: 105,
+              powerValue: 210,
+            },
+            {
+              roomId: batchRoomBId,
+              readingDate,
+              waterValue: 110,
+              powerValue: 220,
+            },
+            {
+              roomId: missingRoomId,
+              readingDate,
+              waterValue: 1,
+              powerValue: 1,
+            },
+          ],
+        })
+        .expect(201);
+      expect(res.body.data).toHaveLength(3);
+      expect(res.body.data[0]).toEqual({
+        roomId: batchRoomAId,
+        success: true,
+      });
+      expect(res.body.data[1]).toEqual({
+        roomId: batchRoomBId,
+        success: true,
+      });
+      expect(res.body.data[2]).toEqual({
+        roomId: missingRoomId,
+        success: false,
+        error: '房间不存在',
+      });
+    });
+  });
+
   describe('权限控制（独立部署）', () => {
     /** 未分配角色的普通用户 */
     let plain: { token: string; userId: string };

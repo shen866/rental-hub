@@ -165,6 +165,47 @@ describe('MeterReadingsService', () => {
     });
   });
 
+  describe('recordBatch', () => {
+    const batchInput = (overrides = {}) => ({
+      readings: [input, { ...input, roomId: 'r2' }],
+      ...overrides,
+    });
+
+    it('全部成功时逐房间返回成功结果', async () => {
+      roomsRepo.findOne.mockResolvedValue(room);
+      leaseQueryService.findByRoomOnDate.mockResolvedValue({ id: 'l1' });
+      billsRepo.find.mockResolvedValue([]);
+      const results = await service.recordBatch(batchInput());
+      expect(results).toEqual([
+        { roomId: 'r1', success: true },
+        { roomId: 'r2', success: true },
+      ]);
+      expect(meterReadingsRepo.save).toHaveBeenCalledTimes(4);
+    });
+
+    it('单个房间失败只标记该条，不影响其他房间', async () => {
+      roomsRepo.findOne.mockResolvedValueOnce(room).mockResolvedValueOnce(null);
+      leaseQueryService.findByRoomOnDate.mockResolvedValue({ id: 'l1' });
+      billsRepo.find.mockResolvedValue([]);
+      const results = await service.recordBatch(batchInput());
+      expect(results).toHaveLength(2);
+      expect(results[0]).toEqual({ roomId: 'r1', success: true });
+      expect(results[1]).toEqual({
+        roomId: 'r2',
+        success: false,
+        error: '房间不存在',
+      });
+      expect(meterReadingsRepo.save).toHaveBeenCalledTimes(2);
+    });
+
+    it('非业务异常整体上抛', async () => {
+      roomsRepo.findOne.mockRejectedValue(new Error('数据库连接失败'));
+      await expect(service.recordBatch(batchInput())).rejects.toThrow(
+        '数据库连接失败',
+      );
+    });
+  });
+
   describe('list', () => {
     it('按条件查询抄表记录', async () => {
       meterReadingsRepo.findAndCount.mockResolvedValue([[{ id: 'm1' }], 1]);

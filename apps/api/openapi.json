@@ -1476,6 +1476,39 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/utility-readings/batch": {
+      "post": {
+        "operationId": "BillsController_applyUtilityReadingBatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyUtilityReadingsBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UtilityReadingBatchItemResultDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "批量补录水电读数并计入账单（逐账单独立事务，部分成功）",
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/{id}/utility-reading": {
       "post": {
         "operationId": "BillsController_applyUtilityReading",
@@ -1777,6 +1810,39 @@
           }
         },
         "summary": "可抄表房间列表",
+        "tags": ["MeterReadings"]
+      }
+    },
+    "/api/v1/staff/meter-readings/batch": {
+      "post": {
+        "operationId": "MeterReadingsController_recordBatch",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMeterReadingsBatchDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MeterReadingBatchItemResultDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "批量录入抄表读数（逐房间独立事务，部分成功）",
         "tags": ["MeterReadings"]
       }
     },
@@ -5919,6 +5985,73 @@
           "updatedAt"
         ]
       },
+      "UtilityReadingBatchItemDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "description": "待补录的账单 id",
+            "format": "uuid"
+          },
+          "previousWater": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentWater": {
+            "type": "number",
+            "minimum": 0
+          },
+          "previousPower": {
+            "type": "number",
+            "minimum": 0
+          },
+          "currentPower": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "billId",
+          "previousWater",
+          "currentWater",
+          "previousPower",
+          "currentPower"
+        ]
+      },
+      "ApplyUtilityReadingsBatchDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "同一租约的待抄表账单，按账期从旧到新，最多 100 期",
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UtilityReadingBatchItemDto"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "UtilityReadingBatchItemResultDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "description": "账单 id"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "该账单是否补录成功"
+          },
+          "error": {
+            "type": "string",
+            "description": "失败原因（成功时为空）"
+          }
+        },
+        "required": ["billId", "success"]
+      },
       "UtilityReadingDto": {
         "type": "object",
         "properties": {
@@ -6276,6 +6409,40 @@
           "pendingBillCount",
           "completedBillIds"
         ]
+      },
+      "RecordMeterReadingsBatchDto": {
+        "type": "object",
+        "properties": {
+          "readings": {
+            "description": "最多 100 个房间",
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordMeterReadingDto"
+            }
+          }
+        },
+        "required": ["readings"]
+      },
+      "MeterReadingBatchItemResultDto": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string",
+            "description": "房间 id"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "该房间是否录入成功"
+          },
+          "error": {
+            "type": "string",
+            "description": "失败原因（成功时为空）"
+          }
+        },
+        "required": ["roomId", "success"]
       },
       "PaginatedPayment": {
         "type": "object",

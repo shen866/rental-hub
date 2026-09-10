@@ -78,6 +78,40 @@ describe('BillingEngineService', () => {
       ...overrides,
     }) as Lease;
 
+  /** 含水电条目的待抄表账单（applyUtilityReading 系列共用） */
+  const billWithUtilityItems = () => ({
+    id: 'b1',
+    leaseId: 'l1',
+    status: BillStatus.PENDING,
+    lease: buildLease(),
+    items: [
+      {
+        id: 'i1',
+        category: BillCategory.UTILITY,
+        name: '水费',
+        amount: 0,
+        periodStart: utc('2025-01-01'),
+        periodEnd: utc('2025-01-31'),
+      },
+      {
+        id: 'i2',
+        category: BillCategory.UTILITY,
+        name: '电费',
+        amount: 0,
+        periodStart: utc('2025-01-01'),
+        periodEnd: utc('2025-01-31'),
+      },
+    ],
+  });
+
+  /** 一期上下期水电读数（applyUtilityReading 系列共用） */
+  const readings = {
+    previousWater: 100,
+    currentWater: 130,
+    previousPower: 200,
+    currentPower: 260,
+  };
+
   beforeEach(async () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
@@ -565,37 +599,6 @@ describe('BillingEngineService', () => {
   });
 
   describe('applyUtilityReadingToBill', () => {
-    const billWithUtilityItems = () => ({
-      id: 'b1',
-      leaseId: 'l1',
-      status: BillStatus.PENDING,
-      lease: buildLease(),
-      items: [
-        {
-          id: 'i1',
-          category: BillCategory.UTILITY,
-          name: '水费',
-          amount: 0,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-        {
-          id: 'i2',
-          category: BillCategory.UTILITY,
-          name: '电费',
-          amount: 0,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-      ],
-    });
-    const readings = {
-      previousWater: 100,
-      currentWater: 130,
-      previousPower: 200,
-      currentPower: 260,
-    };
-
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
       await expect(
@@ -656,6 +659,45 @@ describe('BillingEngineService', () => {
         'b1',
         expect.objectContaining({ getRepository: expect.any(Function) }),
       );
+    });
+  });
+
+  describe('applyUtilityReadingsBatch', () => {
+    const item = (billId: string) => ({ billId, ...readings });
+
+    it('全部成功时逐账单返回成功结果', async () => {
+      billsRepo.findOne.mockResolvedValue(billWithUtilityItems());
+      const results = await service.applyUtilityReadingsBatch({
+        items: [item('b1'), item('b2')],
+      });
+      expect(results).toEqual([
+        { billId: 'b1', success: true },
+        { billId: 'b2', success: true },
+      ]);
+    });
+
+    it('单期失败只标记该条，不影响其他期次', async () => {
+      billsRepo.findOne.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve(where.id === 'b1' ? billWithUtilityItems() : null),
+      );
+      const results = await service.applyUtilityReadingsBatch({
+        items: [item('b1'), item('b9')],
+      });
+      expect(results).toHaveLength(2);
+      expect(results[0]).toEqual({ billId: 'b1', success: true });
+      expect(results[1]).toEqual({
+        billId: 'b9',
+        success: false,
+        error: '账单不存在',
+      });
+    });
+
+    it('非业务异常整体上抛', async () => {
+      billsRepo.findOne.mockRejectedValue(new Error('数据库连接失败'));
+      await expect(
+        service.applyUtilityReadingsBatch({ items: [item('b1')] }),
+      ).rejects.toThrow('数据库连接失败');
     });
   });
 

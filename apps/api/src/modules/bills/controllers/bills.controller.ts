@@ -32,6 +32,10 @@ import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
+import {
+  ApplyUtilityReadingsBatchDto,
+  UtilityReadingBatchItemResultDto,
+} from '../dto/utility-reading-batch.dto';
 import { WriteOffBillDto } from '../dto/write-off-bill.dto';
 import { Bill } from '../entities/bill.entity';
 import {
@@ -130,6 +134,16 @@ export class BillsController {
   async remove(@Param('id', ParseUUIDPipe) id: string) {
     await this.billsService.remove(id);
     return { success: true };
+  }
+
+  @Post('utility-readings/batch')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({
+    summary: '批量补录水电读数并计入账单（逐账单独立事务，部分成功）',
+  })
+  @ApiOkResponse({ type: [UtilityReadingBatchItemResultDto] })
+  applyUtilityReadingBatch(@Body() dto: ApplyUtilityReadingsBatchDto) {
+    return this.billingEngine.applyUtilityReadingsBatch(dto);
   }
 
   @Post(':id/utility-reading')
