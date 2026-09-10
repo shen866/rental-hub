@@ -80,7 +80,11 @@ function makeMasterCheckout(overrides: Partial<Checkout> = {}): Checkout {
 
 const checkoutsQuery = createQueryMock({ items: [], total: 0 });
 
-function setupPage(items: Checkout[], total = items.length) {
+function setupPage(
+  items: Checkout[],
+  total = items.length,
+  route = '/checkouts',
+) {
   checkoutsQuery.hook.mockImplementation(() => ({
     data: { data: { items, total } },
     isLoading: false,
@@ -92,7 +96,7 @@ function setupPage(items: Checkout[], total = items.length) {
       <Route path="/checkouts" element={<CheckoutListPage />} />
       <Route path="/checkouts/:id" element={<div>验收详情探测</div>} />
     </Routes>,
-    { route: '/checkouts' },
+    { route },
   );
 }
 
@@ -188,6 +192,26 @@ describe('CheckoutListPage 列表渲染', () => {
 });
 
 describe('CheckoutListPage 筛选与分段', () => {
+  it('消费 URL 的 status 参数定位对应分段', () => {
+    setupPage([makeCheckout()], 1, '/checkouts?status=PENDING');
+    expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
+      status: 'PENDING',
+      page: 1,
+      pageSize: 20,
+    });
+    expect(screen.getByRole('radio', { name: /^待验收/ })).toBeChecked();
+  });
+
+  it('忽略非法的 status 参数', () => {
+    setupPage([makeCheckout()], 1, '/checkouts?status=BOGUS');
+    expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
+      status: undefined,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(screen.getByRole('radio', { name: /^全部/ })).toBeChecked();
+  });
+
   it('分段切换携带 status 参数重新请求', async () => {
     setupPage([makeCheckout()]);
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
