@@ -1,8 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { usePaymentsControllerList } from '@rental-hub/api-client';
+import {
+  usePaymentsControllerList,
+  usePaymentsControllerReverse,
+} from '@rental-hub/api-client';
 import { makeBill, makeLease, makePayment } from '../../test/factories';
 import {
+  createMutationMock,
   createQueryMock,
   mockHook,
   renderWithProviders,
@@ -12,7 +16,11 @@ import PaymentListPage from './PaymentListPage';
 vi.mock('@rental-hub/api-client', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@rental-hub/api-client')>();
-  return { ...actual, usePaymentsControllerList: vi.fn() };
+  return {
+    ...actual,
+    usePaymentsControllerList: vi.fn(),
+    usePaymentsControllerReverse: vi.fn(),
+  };
 });
 
 function makeLeaseOf(roomNo: string, tenantName: string) {
@@ -30,6 +38,7 @@ function makeLeaseOf(roomNo: string, tenantName: string) {
 }
 
 const paymentsQuery = createQueryMock({ items: [], total: 0 });
+const reverseMock = createMutationMock();
 
 function setupPage(items: unknown[], total = items.length) {
   paymentsQuery.hook.mockImplementation(() => ({
@@ -43,6 +52,7 @@ function setupPage(items: unknown[], total = items.length) {
 
 beforeEach(() => {
   mockHook(usePaymentsControllerList, paymentsQuery.hook);
+  mockHook(usePaymentsControllerReverse, reverseMock.hook);
 });
 
 describe('PaymentListPage 收款流水', () => {
@@ -129,5 +139,52 @@ describe('PaymentListPage 收款流水', () => {
     expect(
       screen.getByText('还没有收款记录，收到租金后会显示在这里'),
     ).toBeInTheDocument();
+  });
+
+  it('正向未冲正流水提供冲正入口，提交携带冲正原因', async () => {
+    setupPage([makePayment({ id: 'pay-9', amount: 1000 })]);
+
+    await userEvent.click(screen.getByRole('button', { name: '冲正' }));
+    expect(await screen.findByText('收款流水冲正')).toBeInTheDocument();
+    expect(screen.getByText('冲正对象')).toBeInTheDocument();
+    expect(screen.getByText('101 · 张三')).toBeInTheDocument();
+
+    // 未填原因时提交被必填校验拦截
+    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+    expect(await screen.findByText('请填写冲正原因')).toBeInTheDocument();
+    expect(reverseMock.mutate).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('冲正原因'), '金额记错');
+    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+
+    expect(reverseMock.mutate).toHaveBeenCalledWith({
+      id: 'pay-9',
+      data: { note: '金额记错' },
+    });
+  });
+
+  it('负向流水不提供冲正入口', () => {
+    setupPage([makePayment({ id: 'pay-3', amount: -300 })]);
+
+    expect(
+      screen.queryByRole('button', { name: '冲正' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('已冲正与红冲流水标注状态且不可再冲正', () => {
+    setupPage([
+      makePayment({ id: 'pay-4', amount: 800, reversedAt: '2026-01-02' }),
+      makePayment({
+        id: 'pay-5',
+        amount: -800,
+        reversalOfId: 'pay-4',
+      }),
+    ]);
+
+    expect(screen.getByText('已冲正')).toBeInTheDocument();
+    expect(screen.getByText('红冲流水')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: '冲正' }),
+    ).not.toBeInTheDocument();
   });
 });

@@ -7,8 +7,13 @@ import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
-import { assertBillPaymentAllowed, PaymentsService } from './payments.service';
+import {
+  assertBillPaymentAllowed,
+  assertPaymentReversible,
+  PaymentsService,
+} from './payments.service';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { DomainEventType } from '../../events/domain-event';
 
 type RepoMock = {
   find: jest.Mock;
@@ -89,6 +94,26 @@ describe('assertBillPaymentAllowed', () => {
   });
 });
 
+describe('assertPaymentReversible', () => {
+  const payment = { amount: 500, reversedAt: null };
+
+  it('正向且未冲正的流水可冲正', () => {
+    expect(() => assertPaymentReversible(payment)).not.toThrow();
+  });
+
+  it('退付与红冲等负向流水不可再冲正', () => {
+    expect(() => assertPaymentReversible({ ...payment, amount: -500 })).toThrow(
+      '仅正向收款流水可冲正，退付与冲正流水不可再冲正',
+    );
+  });
+
+  it('已冲正的流水不可重复冲正', () => {
+    expect(() =>
+      assertPaymentReversible({ ...payment, reversedAt: new Date() }),
+    ).toThrow('该收款流水已冲正，不能重复冲正');
+  });
+});
+
 describe('PaymentsService', () => {
   let service: PaymentsService;
   let billsRepo: RepoMock;
@@ -99,6 +124,7 @@ describe('PaymentsService', () => {
     findByBillId: jest.Mock;
     syncChargeFromBill: jest.Mock;
   };
+  let outbox: { record: jest.Mock };
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
@@ -106,6 +132,7 @@ describe('PaymentsService', () => {
     paymentsRepo = createRepoMock();
     leaseQueryService = { findById: jest.fn() };
     depositService = { findByBillId: jest.fn(), syncChargeFromBill: jest.fn() };
+    outbox = { record: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
       [Bill, billsRepo],
@@ -125,7 +152,7 @@ describe('PaymentsService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
-        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
+        { provide: OutboxPublisher, useValue: outbox },
       ],
     }).compile();
     service = module.get(PaymentsService);
@@ -704,6 +731,101 @@ describe('PaymentsService', () => {
         'b1',
         expect.anything(),
       );
+    });
+  });
+
+  describe('reversePayment', () => {
+    const original = {
+      id: 'p1',
+      billId: 'b1',
+      amount: 500,
+      discountAmount: 2,
+      method: PaymentMethod.WECHAT,
+      paidAt: new Date('2026-01-01T00:00:00Z'),
+      reversalOfId: null,
+      reversedAt: null,
+      reversedById: null,
+    };
+
+    beforeEach(() => {
+      paymentsRepo.findOne.mockResolvedValue(original);
+      // 第一次是冲正前的账单加锁查询，第二次是 refreshBillTotals 的关联加载
+      billsRepo.findOne.mockResolvedValueOnce({ id: 'b1' }).mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.PAID,
+        items: [{ amount: 1000 }],
+        payments: [
+          { amount: 1000, discountAmount: 0 },
+          { amount: -1000, discountAmount: 0 },
+        ],
+      });
+      depositService.findByBillId.mockResolvedValue(null);
+    });
+
+    it('生成等额负向红冲流水，并在原流水上留痕', async () => {
+      const reversal = await service.reversePayment('p1', 'u1', '金额记错');
+      expect(paymentsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billId: 'b1',
+          recordedById: 'u1',
+          amount: -500,
+          discountAmount: -2,
+          method: PaymentMethod.WECHAT,
+          reversalOfId: 'p1',
+          note: '收款冲正：金额记错',
+        }),
+      );
+      expect(paymentsRepo.update).toHaveBeenCalledWith('p1', {
+        reversedAt: expect.any(Date),
+        reversedById: 'u1',
+      });
+      expect(reversal).toEqual(expect.objectContaining({ billId: 'b1' }));
+    });
+
+    it('回写账单已收与状态，并落 payment.reversed 事件', async () => {
+      await service.reversePayment('p1', 'u1', '金额记错');
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: 1000,
+        paidAmount: 0,
+        status: BillStatus.UNPAID,
+      });
+      expect(outbox.record).toHaveBeenCalledWith(
+        expect.objectContaining({ eventType: DomainEventType.PaymentReversed }),
+        expect.anything(),
+      );
+    });
+
+    it('已冲正的流水不能重复冲正', async () => {
+      paymentsRepo.findOne.mockResolvedValue({
+        ...original,
+        reversedAt: new Date(),
+      });
+      await expect(
+        service.reversePayment('p1', 'u1', '重复冲正'),
+      ).rejects.toThrow('该收款流水已冲正，不能重复冲正');
+      expect(paymentsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('退付（负向）流水不可冲正', async () => {
+      paymentsRepo.findOne.mockResolvedValue({ ...original, amount: -500 });
+      await expect(
+        service.reversePayment('p1', 'u1', '冲正退付'),
+      ).rejects.toThrow('仅正向收款流水可冲正，退付与冲正流水不可再冲正');
+    });
+
+    it('流水不存在时抛出 404', async () => {
+      paymentsRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.reversePayment('p1', 'u1', '不存在'),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('账单不存在时抛出 404', async () => {
+      billsRepo.findOne.mockReset();
+      billsRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.reversePayment('p1', 'u1', '账单缺失'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

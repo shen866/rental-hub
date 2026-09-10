@@ -3,7 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
@@ -110,27 +110,13 @@ export class ExpensesService {
     });
   }
 
-  /** 作废应付：条目清零、状态置 VOID */
+  /** 作废应付：条目清零、状态置 VOID；已有付款流水的应付不允许作废 */
   async void(id: string) {
-    const expense = await this.expenses().findOne({
-      where: { id },
-    });
-    if (!expense) throw new NotFoundException('应付账单不存在');
-
-    // 零金额的已结清应付（如全免租首期自动结清）允许作废
-    const isZeroAmountPaid =
-      expense.status === ExpenseStatus.PAID &&
-      expense.totalAmount === 0 &&
-      expense.paidAmount === 0;
-    if (
-      !isZeroAmountPaid &&
-      expense.status !== ExpenseStatus.UNPAID &&
-      expense.status !== ExpenseStatus.PENDING
-    ) {
-      throw new BadRequestException('当前应付状态不允许此操作');
-    }
-
     await this.dataSource.transaction(async (manager) => {
+      const expense = await this.loadExpenseForUpdate(manager, id);
+      this.assertExpenseVoidable(expense);
+      await this.assertNoExpenseCashFlow(manager, expense, '作废');
+
       await manager
         .getRepository(ExpenseItem)
         .update({ expenseId: id }, { amount: 0 });
@@ -146,13 +132,46 @@ export class ExpensesService {
     });
   }
 
-  /** 删除应付及其付款记录：仅允许零额的已结清/已作废应付 */
+  /** 删除应付：仅允许零额的已结清/已作废应付，且必须不存在任何付款流水（流水是只增台账事实） */
   async remove(id: string) {
-    const expense = await this.expenses().findOne({
+    await this.dataSource.transaction(async (manager) => {
+      const expense = await this.loadExpenseForUpdate(manager, id);
+      this.assertExpenseDeletable(expense);
+      await this.assertNoExpenseCashFlow(manager, expense, '删除');
+      await manager.getRepository(Expense).delete(id);
+    });
+  }
+
+  /** 加锁加载应付。FOR UPDATE 不能与关系 JOIN 同用：先锁行，再按需加载关系 */
+  private async loadExpenseForUpdate(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Expense> {
+    const expense = await manager.getRepository(Expense).findOne({
       where: { id },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
+    return expense;
+  }
 
+  /** 作废状态前置：仅未结清应付，以及零金额的已结清应付（如全免租首期自动结清）可作废 */
+  private assertExpenseVoidable(expense: Expense): void {
+    const isZeroAmountPaid =
+      expense.status === ExpenseStatus.PAID &&
+      expense.totalAmount === 0 &&
+      expense.paidAmount === 0;
+    if (
+      !isZeroAmountPaid &&
+      expense.status !== ExpenseStatus.UNPAID &&
+      expense.status !== ExpenseStatus.PENDING
+    ) {
+      throw new BadRequestException('当前应付状态不允许此操作');
+    }
+  }
+
+  /** 删除状态前置：仅零额的已结清/已作废应付可删除 */
+  private assertExpenseDeletable(expense: Expense): void {
     const isZeroAmountDeletable =
       (expense.status === ExpenseStatus.PAID ||
         expense.status === ExpenseStatus.VOID) &&
@@ -162,10 +181,30 @@ export class ExpensesService {
         `当前应付状态不允许删除（状态：${expense.status}，金额：${expense.totalAmount}，已付：${expense.paidAmount}）`,
       );
     }
+  }
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Disbursement).delete({ expenseId: id });
-      await manager.getRepository(Expense).delete(id);
-    });
+  /**
+   * 作废/删除前置：应付存在任何付款流水或已付金额时拒绝。
+   * 作废只清应付却留已付、删除更会连带抹掉流水证据，都会造成付款记录与应付口径对不上，必须先行冲正。
+   */
+  private async assertNoExpenseCashFlow(
+    manager: EntityManager,
+    expense: Expense,
+    action: '作废' | '删除',
+  ): Promise<void> {
+    if (
+      await manager
+        .getRepository(Disbursement)
+        .existsBy({ expenseId: expense.id })
+    ) {
+      throw new BadRequestException(
+        `该应付存在付款流水，不能${action}；请先冲正相关流水`,
+      );
+    }
+    if (expense.paidAmount !== 0) {
+      throw new BadRequestException(
+        `该应付存在已付 ¥${expense.paidAmount.toFixed(2)}，不能${action}；请先调整已付`,
+      );
+    }
   }
 }

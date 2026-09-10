@@ -305,10 +305,14 @@ export default function ExpenseListPage() {
           record.status === 'PAID' &&
           record.totalAmount === 0 &&
           record.paidAmount === 0;
-        const canVoid = canPay || isZeroPaid;
+        // 已有付款流水的应付不能作废/删除：作废只清应付却留已付，删除更会抹掉流水证据
+        const hasCashFlow =
+          (record.disbursements ?? []).length > 0 || record.paidAmount !== 0;
+        const canVoid = (canPay || isZeroPaid) && !hasCashFlow;
         const canDelete =
-          record.status === 'VOID' ||
-          (record.status === 'PAID' && record.totalAmount === 0);
+          (record.status === 'VOID' ||
+            (record.status === 'PAID' && record.totalAmount === 0)) &&
+          !hasCashFlow;
         // 房东直缴的待录账应付，按房东账单录入水电金额
         const canRecordUtilityBill =
           record.status === 'PENDING' &&

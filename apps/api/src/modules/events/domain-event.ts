@@ -20,6 +20,8 @@ export const DomainEventType = {
   BillGenerated: 'bill.generated',
   /** 收付款入账（正额收款，负额退付） */
   PaymentRecorded: 'payment.recorded',
+  /** 收款流水冲正（负向红冲流水，原流水留痕 reversedAt/reversedById） */
+  PaymentReversed: 'payment.reversed',
   /** 退房结算完成（租客侧 / 房东侧） */
   CheckoutSettled: 'checkout.settled',
   /** 押金清算完成（扣款或退还落定） */

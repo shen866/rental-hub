@@ -1,4 +1,5 @@
-import { App, Button, Descriptions, Drawer, Tooltip } from 'antd';
+import { App, Button, Descriptions, Drawer, Space, Table, Tooltip } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import {
   BillItemCategory,
   BillSource,
@@ -7,15 +8,21 @@ import {
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
 } from '@rental-hub/api-client';
-import type { Bill } from '@rental-hub/api-client';
+import type { Bill, Payment } from '@rental-hub/api-client';
 import {
   ConfirmButton,
   EnumStatusTag,
+  FlowReversalTag,
   MoneyText,
   StatusTag,
 } from '../../components';
 import RefundButton from '../../components/RefundButton';
-import { BILL_SOURCE, BILL_STATUS, enumLabel } from '../../constants/enums';
+import {
+  BILL_SOURCE,
+  BILL_STATUS,
+  PAYMENT_METHOD,
+  enumLabel,
+} from '../../constants/enums';
 import {
   billRemaining,
   depositBillName,
@@ -23,10 +30,11 @@ import {
   isUnsettled,
   overdueDays,
 } from '../../lib/bill';
-import { formatAmount, formatDate } from '../../lib/format';
+import { flowAmountTone, isReversibleFlow } from '../../lib/flow';
+import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
-/** 账单明细抽屉：账单详情 + 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
+/** 账单明细抽屉：账单详情 + 收款流水（冲正入口）+ 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
 export function BillDetailDrawer({
   bill,
   onClose,
@@ -34,6 +42,7 @@ export function BillDetailDrawer({
   onEditReading,
   onWriteOff,
   onVerify,
+  onReverse,
 }: {
   bill: Bill | null;
   onClose: () => void;
@@ -41,6 +50,7 @@ export function BillDetailDrawer({
   onEditReading: (bill: Bill) => void;
   onWriteOff: (bill: Bill) => void;
   onVerify: (bill: Bill) => void;
+  onReverse: (payment: Payment) => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -77,16 +87,81 @@ export function BillDetailDrawer({
   const hasUtility = bill
     ? (bill.items ?? []).some((i) => i.category === BillItemCategory.UTILITY)
     : false;
+  // 已有收退款流水（或期初已收）的账单不能作废/删除：作废只清应收却留已收，删除更会抹掉流水证据
+  const hasCashFlow = bill
+    ? (bill.payments ?? []).length > 0 || bill.paidAmount !== 0
+    : false;
   const canVoid = bill
-    ? isUnsettled(bill) ||
-      (bill.status === BillStatus.PAID &&
-        bill.totalAmount === 0 &&
-        bill.paidAmount === 0)
+    ? (isUnsettled(bill) ||
+        (bill.status === BillStatus.PAID &&
+          bill.totalAmount === 0 &&
+          bill.paidAmount === 0)) &&
+      !hasCashFlow
     : false;
   const canRemove = bill
     ? (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
-      bill.totalAmount === 0
+      bill.totalAmount === 0 &&
+      !hasCashFlow
     : false;
+
+  const paymentColumns: ColumnsType<Payment> = [
+    {
+      title: '收款时间',
+      dataIndex: 'paidAt',
+      key: 'paidAt',
+      width: 150,
+      render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: '实收金额',
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      render: (value: number, record) => (
+        <Space size={4}>
+          <MoneyText value={value} tone={flowAmountTone(value, 'green')} />
+          <FlowReversalTag
+            reversalOfId={record.reversalOfId}
+            reversedAt={record.reversedAt}
+          />
+        </Space>
+      ),
+    },
+    {
+      title: '方式',
+      dataIndex: 'method',
+      key: 'method',
+      width: 90,
+      render: (value: string) => (
+        <EnumStatusTag map={PAYMENT_METHOD} value={value} />
+      ),
+    },
+    {
+      title: '备注',
+      dataIndex: 'note',
+      key: 'note',
+      ellipsis: true,
+      render: (value: string | null) => value || '-',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 70,
+      render: (_, record) =>
+        isReversibleFlow(record) ? (
+          <Button
+            type="link"
+            size="small"
+            danger
+            onClick={() => onReverse(record)}
+          >
+            冲正
+          </Button>
+        ) : (
+          '-'
+        ),
+    },
+  ];
 
   return (
     <Drawer
@@ -234,6 +309,20 @@ export function BillDetailDrawer({
             />
           </Descriptions.Item>
         </Descriptions>
+      )}
+
+      {bill && (
+        <div style={{ marginTop: 20 }}>
+          <div style={{ marginBottom: 8, fontWeight: 600 }}>收款流水</div>
+          <Table<Payment>
+            rowKey="id"
+            size="small"
+            dataSource={bill.payments ?? []}
+            columns={paymentColumns}
+            pagination={false}
+            locale={{ emptyText: '该账单暂无收款流水' }}
+          />
+        </div>
       )}
     </Drawer>
   );

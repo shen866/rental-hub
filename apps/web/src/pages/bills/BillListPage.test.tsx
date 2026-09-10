@@ -17,6 +17,7 @@ import {
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
   useMeterReadingsControllerList,
+  usePaymentsControllerReverse,
 } from '@rental-hub/api-client';
 import type {
   Bill,
@@ -35,6 +36,7 @@ import {
   daysFromNow,
   makeBill,
   makeLease,
+  makePayment,
 } from '../../test/factories';
 import {
   createMutationMock,
@@ -64,6 +66,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerWriteOff: vi.fn(),
     useBillsControllerVoid: vi.fn(),
     useBillsControllerRemove: vi.fn(),
+    usePaymentsControllerReverse: vi.fn(),
   };
 });
 
@@ -229,6 +232,7 @@ const retryMock = createMutationMock();
 const writeOffMock = createMutationMock();
 const voidMock = createMutationMock();
 const removeMock = createMutationMock();
+const reversePaymentMock = createMutationMock();
 
 const billsQuery = createQueryMock<{ items: unknown[]; total: number }>({
   items: [],
@@ -313,6 +317,7 @@ beforeEach(() => {
   mockHook(useBillsControllerWriteOff, writeOffMock.hook);
   mockHook(useBillsControllerVoid, voidMock.hook);
   mockHook(useBillsControllerRemove, removeMock.hook);
+  mockHook(usePaymentsControllerReverse, reversePaymentMock.hook);
 });
 
 /** 找到包含指定文本的表格行（文本需在当前视图内唯一） */
@@ -887,7 +892,7 @@ describe('BillListPage URL 参数', () => {
 });
 
 describe('BillListPage 明细抽屉', () => {
-  it('明细展示账单详情，未结账单提供核销/作废入口', async () => {
+  it('明细展示账单详情，部分收款账单不提供作废/删除入口', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
     await clickSegment('按账单');
@@ -906,12 +911,85 @@ describe('BillListPage 明细抽屉', () => {
     expect(
       within(drawer).queryByRole('button', { name: '重新出账' }),
     ).not.toBeInTheDocument();
-    // 未结且有余额 → 提供核销与作废
+    // 未结且有余额 → 提供核销
     expect(
       within(drawer).getByRole('button', { name: '核销' }),
     ).toBeInTheDocument();
+    // 已有实收 500 → 不允许作废（作废只清应收却留下已收，须先冲正）
+    expect(
+      within(drawer).queryByRole('button', { name: '作废' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('未收款的未结账单提供作废入口', async () => {
+    const { billC, billD } = buildBills();
+    setupPage([billC, billD]);
+    await clickSegment('按账单');
+    await userEvent.click(
+      within(rowOf('202')).getByRole('button', { name: '明细' }),
+    );
+
+    const drawer = await screen.findByRole('dialog');
     expect(
       within(drawer).getByRole('button', { name: '作废' }),
     ).toBeInTheDocument();
+  });
+
+  it('明细列出收款流水，可对未冲正流水发起冲正', async () => {
+    const { billA } = buildBills();
+    billA.payments = [
+      makePayment({ id: 'pay-a', billId: 'bill-a', amount: 500 }),
+    ];
+    setupPage([billA]);
+    await clickSegment('按账单');
+    await userEvent.click(
+      within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '明细' }),
+    );
+
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('收款流水')).toBeInTheDocument();
+    await userEvent.click(within(drawer).getByRole('button', { name: '冲正' }));
+
+    const modal = await screen.findByText('收款流水冲正');
+    expect(modal).toBeInTheDocument();
+    expect(screen.getByLabelText('冲正原因')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('冲正原因'), '金额记错');
+    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+
+    expect(reversePaymentMock.mutate).toHaveBeenCalledWith({
+      id: 'pay-a',
+      data: { note: '金额记错' },
+    });
+  });
+
+  it('已冲正/红冲流水不提供冲正入口，并标注状态', async () => {
+    const { billA } = buildBills();
+    billA.payments = [
+      makePayment({
+        id: 'pay-b',
+        billId: 'bill-a',
+        amount: 500,
+        reversedAt: daysAgo(1),
+      }),
+      makePayment({
+        id: 'pay-c',
+        billId: 'bill-a',
+        amount: -500,
+        reversalOfId: 'pay-b',
+        paidAt: daysAgo(1),
+      }),
+    ];
+    setupPage([billA]);
+    await clickSegment('按账单');
+    await userEvent.click(
+      within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '明细' }),
+    );
+
+    const drawer = await screen.findByRole('dialog');
+    expect(within(drawer).getByText('已冲正')).toBeInTheDocument();
+    expect(within(drawer).getByText('红冲流水')).toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole('button', { name: '冲正' }),
+    ).not.toBeInTheDocument();
   });
 });
