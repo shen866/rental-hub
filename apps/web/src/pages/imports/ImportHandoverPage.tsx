@@ -34,6 +34,7 @@ import {
   SearchInput,
   SegmentedFilter,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 import { LeaseHandoverDrawer } from './LeaseHandoverDrawer';
 import { ImportBulkSaveModal } from './ImportBulkSaveModal';
@@ -71,7 +72,7 @@ export function ImportHandoverPanel({
     initialLeaseId ?? null,
   );
   const [selectedKeys, setSelectedKeys] = useState<React.Key[]>([]);
-  const [page, setPage] = useState(1);
+  const { setPage, pagination } = usePagination();
   const [rulesOpen, setRulesOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -363,10 +364,8 @@ export function ImportHandoverPanel({
         scroll={{ x: 'max-content' }}
         locale={{ emptyText: <EmptyState text="此分类暂无租约" /> }}
         pagination={{
-          current: page,
-          pageSize: 20,
+          ...pagination,
           total: filtered.length,
-          onChange: setPage,
           showTotal: (total) => `共 ${total} 份`,
         }}
       />

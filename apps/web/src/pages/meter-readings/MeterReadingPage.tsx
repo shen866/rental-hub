@@ -12,6 +12,8 @@ import {
   useTenantsControllerList,
 } from '@rental-hub/api-client';
 import type { MeterReadingRoomDto } from '@rental-hub/api-client';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import { usePagination } from '../../hooks/usePagination';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { mergeReadingsByDate } from '../../lib/meter-reading';
@@ -35,8 +37,14 @@ export default function MeterReadingPage() {
   );
   const [batchOpen, setBatchOpen] = useState(false);
 
-  const pendingQuery = useMeterReadingsControllerListRooms();
-  const pendingRooms: MeterReadingRoomDto[] = pendingQuery.data?.data ?? [];
+  const pendingPagination = usePagination();
+  const roomsPagination = usePagination();
+  // 待抄表是覆盖全部生效租约的工作台，一次取满后前端分页，避免待办统计被分页截断
+  const pendingQuery = useMeterReadingsControllerListRooms({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const pendingRooms: MeterReadingRoomDto[] =
+    pendingQuery.data?.data?.items ?? [];
 
   /** 待抄表：已到出账日或未来 3 天内出账且读数未齐全的房间（录完读数自动消失） */
   const upcomingRooms = useMemo(
@@ -206,7 +214,10 @@ export default function MeterReadingPage() {
         locale={{
           emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
         }}
-        pagination={{ pageSize: 20 }}
+        pagination={{
+          ...pendingPagination.pagination,
+          total: upcomingRooms.length,
+        }}
       />
     </Space>
   );
@@ -234,7 +245,10 @@ export default function MeterReadingPage() {
           />
         ),
       }}
-      pagination={{ pageSize: 20 }}
+      pagination={{
+        ...roomsPagination.pagination,
+        total: pendingRooms.length,
+      }}
     />
   );
 

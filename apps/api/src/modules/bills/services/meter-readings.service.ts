@@ -3,6 +3,8 @@ import {
   MeterReadingBatchItemResultDto,
   RecordMeterReadingsBatchDto,
 } from '../dto/record-meter-readings-batch.dto';
+import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
+import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import {
   BadRequestException,
@@ -30,6 +32,7 @@ dayjs.extend(utc);
 export type MeterReadingFilters = {
   roomId?: string;
   apartmentId?: string;
+  masterLeaseId?: string;
   meterType?: MeterType;
   startDate?: string;
   endDate?: string;
@@ -83,6 +86,9 @@ export class MeterReadingsService {
       this.meterReadings(),
       {
         where: {
+          ...(filters.masterLeaseId
+            ? { masterLeaseId: filters.masterLeaseId }
+            : {}),
           ...(filters.roomId || filters.apartmentId || filters.meterType
             ? {
                 meter: {
@@ -213,13 +219,14 @@ export class MeterReadingsService {
     return results;
   }
 
-  /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数 + 下次出账日预告） */
-  async listRooms() {
-    const leases = await this.leaseQueries.findActive({
-      room: { apartment: true },
-    });
+  /** 分页列出待抄表房间（ACTIVE 租约房间及各房间最新水电读数 + 下次出账日预告） */
+  async listRooms(
+    query: ListMeterReadingRoomsQueryDto,
+  ): Promise<PaginatedResult<MeterReadingRoomDto>> {
+    const { items: leases, total } =
+      await this.leaseQueries.findActivePaginated(query);
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
-    if (roomIds.length === 0) return [];
+    if (roomIds.length === 0) return { items: [], total };
 
     // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
     const readings = await this.meterReadings().find({
@@ -240,7 +247,7 @@ export class MeterReadingsService {
 
     const today = dayjs.utc().startOf('day');
     const previewEnd = today.add(UPCOMING_BILLING_PREVIEW_DAYS, 'day');
-    return Promise.all(
+    const items = await Promise.all(
       leases.map(async (lease) => {
         const roomReadings = latestByRoom.get(lease.roomId);
         const water = roomReadings?.get(MeterType.WATER);
@@ -276,5 +283,6 @@ export class MeterReadingsService {
         };
       }),
     );
+    return { items, total };
   }
 }

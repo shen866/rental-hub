@@ -6,8 +6,7 @@ import {
   useBillsControllerApplyUtilityReadingBatch,
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
-import type { Bill } from '@rental-hub/api-client';
-import type { LeaseBillGroup } from '../../lib/bill-grouping';
+import type { Bill, LeaseBillGroupDto } from '@rental-hub/api-client';
 import { isBackfillablePendingBill } from '../../lib/bill';
 import { computeUtilityUsagePreview } from '../../lib/meter-reading';
 import { formatDate } from '../../lib/format';
@@ -56,7 +55,7 @@ export function RoomReadingBackfillModal({
   onClose,
   onSaved,
 }: {
-  group: LeaseBillGroup | null;
+  group: LeaseBillGroupDto | null;
   onClose: () => void;
   onSaved: () => void;
 }) {

@@ -11,6 +11,7 @@ import type {
   ImportHandoverItemDto,
   ImportBulkItemDto,
 } from '@rental-hub/api-client';
+import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { getDefaultHandover } from '../../lib/import-defaults';
 import { getErrorMessage } from '../../lib/http';
 
@@ -30,7 +31,10 @@ export function ImportBulkSaveModal({
   const mutation = useImportsControllerHandover();
   const bills = useQueries({
     queries: items.map(({ lease }) =>
-      getImportsControllerHandoverBillsQueryOptions(lease.id),
+      // 默认资料需按租约全部历史账单推算起收租日期，故按上限一次取满
+      getImportsControllerHandoverBillsQueryOptions(lease.id, {
+        pageSize: MAX_PAGE_SIZE,
+      }),
     ),
   });
   const water = useQueries({
@@ -38,7 +42,7 @@ export function ImportBulkSaveModal({
       getMeterReadingsControllerListQueryOptions({
         roomId: lease.roomId,
         meterType: 'WATER',
-        pageSize: 1000,
+        pageSize: MAX_PAGE_SIZE,
       }),
     ),
   });
@@ -47,7 +51,7 @@ export function ImportBulkSaveModal({
       getMeterReadingsControllerListQueryOptions({
         roomId: lease.roomId,
         meterType: 'POWER',
-        pageSize: 1000,
+        pageSize: MAX_PAGE_SIZE,
       }),
     ),
   });
@@ -59,7 +63,7 @@ export function ImportBulkSaveModal({
     );
     const plan = getDefaultHandover(
       item.lease,
-      bills[index].data?.data ?? [],
+      bills[index].data?.data?.items ?? [],
       water[index].data?.data.items ?? [],
       power[index].data?.data.items ?? [],
     );

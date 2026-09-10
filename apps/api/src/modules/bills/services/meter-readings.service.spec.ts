@@ -47,7 +47,10 @@ describe('MeterReadingsService', () => {
     getNextBillingDate: jest.Mock;
     hasCompleteReadingsForBillingDate: jest.Mock;
   };
-  let leaseQueryService: { findByRoomOnDate: jest.Mock; findActive: jest.Mock };
+  let leaseQueryService: {
+    findByRoomOnDate: jest.Mock;
+    findActivePaginated: jest.Mock;
+  };
   let metersService: { findOrCreateRoomMeter: jest.Mock };
 
   const room = {
@@ -73,7 +76,10 @@ describe('MeterReadingsService', () => {
       getNextBillingDate: jest.fn().mockReturnValue(null),
       hasCompleteReadingsForBillingDate: jest.fn().mockResolvedValue(false),
     };
-    leaseQueryService = { findByRoomOnDate: jest.fn(), findActive: jest.fn() };
+    leaseQueryService = {
+      findByRoomOnDate: jest.fn(),
+      findActivePaginated: jest.fn(),
+    };
     metersService = {
       findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
         Promise.resolve({
@@ -238,33 +244,38 @@ describe('MeterReadingsService', () => {
   });
 
   describe('listRooms', () => {
+    /** listRooms 走分页查询，统一包装为 { items, total } */
+    const paged = <T>(items: T[]) => ({ items, total: items.length });
+
     it('返回有待抄表房间及各房间最新水电读数', async () => {
-      leaseQueryService.findActive.mockResolvedValue([
-        {
-          id: 'l1',
-          roomId: 'r1',
-          tenantId: 't1',
-          status: LeaseStatus.ACTIVE,
-          room: {
-            id: 'r1',
-            roomNo: '101',
-            apartmentId: 'a1',
-            apartment: { name: '公寓A' },
+      leaseQueryService.findActivePaginated.mockResolvedValue(
+        paged([
+          {
+            id: 'l1',
+            roomId: 'r1',
+            tenantId: 't1',
+            status: LeaseStatus.ACTIVE,
+            room: {
+              id: 'r1',
+              roomNo: '101',
+              apartmentId: 'a1',
+              apartment: { name: '公寓A' },
+            },
           },
-        },
-        {
-          id: 'l2',
-          roomId: 'r2',
-          tenantId: 't2',
-          status: LeaseStatus.ACTIVE,
-          room: {
-            id: 'r2',
-            roomNo: '102',
-            apartmentId: 'a1',
-            apartment: { name: '公寓A' },
+          {
+            id: 'l2',
+            roomId: 'r2',
+            tenantId: 't2',
+            status: LeaseStatus.ACTIVE,
+            room: {
+              id: 'r2',
+              roomNo: '102',
+              apartmentId: 'a1',
+              apartment: { name: '公寓A' },
+            },
           },
-        },
-      ]);
+        ]),
+      );
       meterReadingsRepo.find.mockResolvedValue([
         {
           meter: { roomId: 'r1', type: MeterType.WATER },
@@ -282,12 +293,11 @@ describe('MeterReadingsService', () => {
           value: 260,
         },
       ]);
-      const result = await service.listRooms();
-      expect(leaseQueryService.findActive).toHaveBeenCalledWith({
-        room: { apartment: true },
-      });
-      expect(result).toHaveLength(2);
-      expect(result[0]).toEqual(
+      const result = await service.listRooms({});
+      expect(leaseQueryService.findActivePaginated).toHaveBeenCalledWith({});
+      expect(result.items).toHaveLength(2);
+      expect(result.total).toBe(2);
+      expect(result.items[0]).toEqual(
         expect.objectContaining({
           leaseId: 'l1',
           roomId: 'r1',
@@ -298,7 +308,7 @@ describe('MeterReadingsService', () => {
         }),
       );
       // 无读数的房间返回 null
-      expect(result[1]).toEqual(
+      expect(result.items[1]).toEqual(
         expect.objectContaining({
           roomId: 'r2',
           lastWaterReadingDate: null,
@@ -310,38 +320,46 @@ describe('MeterReadingsService', () => {
     });
 
     it('无活跃租约时返回空列表', async () => {
-      leaseQueryService.findActive.mockResolvedValue([]);
-      await expect(service.listRooms()).resolves.toEqual([]);
+      leaseQueryService.findActivePaginated.mockResolvedValue({
+        items: [],
+        total: 0,
+      });
+      await expect(service.listRooms({})).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
       expect(meterReadingsRepo.find).not.toHaveBeenCalled();
     });
 
     it('预告窗口内的房间标记 upcoming 并查询读数齐全性，其余房间不查询', async () => {
-      leaseQueryService.findActive.mockResolvedValue([
-        {
-          id: 'l1',
-          roomId: 'r1',
-          tenantId: 't1',
-          status: LeaseStatus.ACTIVE,
-          room: {
-            id: 'r1',
-            roomNo: '101',
-            apartmentId: 'a1',
-            apartment: { name: '公寓A' },
+      leaseQueryService.findActivePaginated.mockResolvedValue(
+        paged([
+          {
+            id: 'l1',
+            roomId: 'r1',
+            tenantId: 't1',
+            status: LeaseStatus.ACTIVE,
+            room: {
+              id: 'r1',
+              roomNo: '101',
+              apartmentId: 'a1',
+              apartment: { name: '公寓A' },
+            },
           },
-        },
-        {
-          id: 'l2',
-          roomId: 'r2',
-          tenantId: 't2',
-          status: LeaseStatus.ACTIVE,
-          room: {
-            id: 'r2',
-            roomNo: '102',
-            apartmentId: 'a1',
-            apartment: { name: '公寓A' },
+          {
+            id: 'l2',
+            roomId: 'r2',
+            tenantId: 't2',
+            status: LeaseStatus.ACTIVE,
+            room: {
+              id: 'r2',
+              roomNo: '102',
+              apartmentId: 'a1',
+              apartment: { name: '公寓A' },
+            },
           },
-        },
-      ]);
+        ]),
+      );
       meterReadingsRepo.find.mockResolvedValue([]);
       const soon = dayjs.utc().add(2, 'day').startOf('day').toDate();
       billingEngine.getNextBillingDate.mockImplementation(
@@ -349,8 +367,8 @@ describe('MeterReadingsService', () => {
       );
       billingEngine.hasCompleteReadingsForBillingDate.mockResolvedValue(true);
 
-      const result = await service.listRooms();
-      expect(result[0]).toEqual(
+      const result = await service.listRooms({});
+      expect(result.items[0]).toEqual(
         expect.objectContaining({
           nextBillingDate: soon,
           upcoming: true,
@@ -360,7 +378,7 @@ describe('MeterReadingsService', () => {
       expect(
         billingEngine.hasCompleteReadingsForBillingDate,
       ).toHaveBeenCalledTimes(1);
-      expect(result[1]).toEqual(
+      expect(result.items[1]).toEqual(
         expect.objectContaining({
           nextBillingDate: null,
           upcoming: false,

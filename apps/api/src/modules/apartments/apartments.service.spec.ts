@@ -25,6 +25,7 @@ describe('ApartmentsService', () => {
   let service: ApartmentsService;
   let apartmentsRepository: {
     find: jest.Mock;
+    findAndCount: jest.Mock;
     findOne: jest.Mock;
     count: jest.Mock;
     create: jest.Mock;
@@ -41,6 +42,7 @@ describe('ApartmentsService', () => {
   beforeEach(async () => {
     apartmentsRepository = {
       find: jest.fn(),
+      findAndCount: jest.fn(),
       findOne: jest.fn(),
       count: jest.fn(),
       create: jest.fn((data) => data),
@@ -65,15 +67,21 @@ describe('ApartmentsService', () => {
   });
 
   describe('list', () => {
-    it('返回公寓及其房间', async () => {
-      apartmentsRepository.find.mockResolvedValue([{ id: 'a1', rooms: [] }]);
-      const result = await service.list();
-      expect(apartmentsRepository.find).toHaveBeenCalledWith(
+    it('分页返回公寓及其可见房间', async () => {
+      apartmentsRepository.findAndCount.mockResolvedValue([
+        [{ id: 'a1', rooms: [] }],
+        1,
+      ]);
+      const result = await service.list({});
+      expect(apartmentsRepository.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           relations: { rooms: true },
+          skip: 0,
+          take: 20,
         }),
       );
-      expect(result).toHaveLength(1);
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(1);
     });
   });
 

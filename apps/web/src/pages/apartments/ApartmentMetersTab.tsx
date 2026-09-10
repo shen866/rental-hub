@@ -21,6 +21,7 @@ import {
 import type { Apartment, Meter } from '@rental-hub/api-client';
 import { EnumStatusTag } from '../../components';
 import { METER_TYPE } from '../../constants/enums';
+import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 
 const SCOPE_LABEL: Record<string, string> = {
@@ -51,12 +52,14 @@ export default function ApartmentMetersTab({
   const showError = useErrorMessage();
   const rooms = apartment.rooms ?? [];
 
+  const { page, pageSize, pagination } = usePagination();
   const {
     data: metersResp,
     isLoading: metersLoading,
     refetch: refetchMeters,
-  } = useMetersControllerList(apartment.id);
-  const meters = metersResp?.data ?? [];
+  } = useMetersControllerList(apartment.id, { page, pageSize });
+  const meters = metersResp?.data?.items ?? [];
+  const metersTotal = metersResp?.data?.total ?? 0;
 
   const [meterModalOpen, setMeterModalOpen] = useState(false);
   const [meterForm] = Form.useForm<MeterFormValues>();
@@ -172,7 +175,7 @@ export default function ApartmentMetersTab({
         dataSource={meters}
         columns={meterColumns}
         scroll={{ x: 'max-content' }}
-        pagination={{ pageSize: 20 }}
+        pagination={{ ...pagination, total: metersTotal }}
       />
 
       <Modal

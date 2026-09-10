@@ -5,9 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, IsNull, Not, Repository } from 'typeorm';
+import { FindOptionsWhere, ILike, In, IsNull, Not, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate, resolvePagination } from '../../common/utils/paginate';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
+import {
+  ListRoomOptionsQueryDto,
+  RoomOptionDto,
+} from './dto/list-room-options-query.dto';
+import { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
 import { Room, RoomStatus } from './entities/room.entity';
 
 /** 房间管理 */
@@ -21,13 +28,63 @@ export class RoomsService {
     private readonly apartmentsService: ApartmentsService,
   ) {}
 
-  /** 列出房间（含所属公寓） */
-  async list(): Promise<Room[]> {
-    return this.roomsRepository.find({
-      where: [{ importBatchId: IsNull() }, { managedAt: Not(IsNull()) }],
-      relations: { apartment: true },
-      order: { createdAt: 'DESC' },
-    });
+  /** 分页列出房间（含所属公寓） */
+  async list(query: ListRoomsQueryDto): Promise<PaginatedResult<Room>> {
+    const where: FindOptionsWhere<Room>[] = [
+      { importBatchId: IsNull() },
+      { managedAt: Not(IsNull()) },
+    ].map((visibility) => ({
+      ...visibility,
+      ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.keyword ? { roomNo: ILike(`%${query.keyword}%`) } : {}),
+    }));
+    return paginate(
+      this.roomsRepository,
+      { where, relations: { apartment: true }, order: { createdAt: 'DESC' } },
+      query.page,
+      query.pageSize,
+    );
+  }
+
+  /** 房间字典（下拉框/筛选器用，含所属公寓，分页） */
+  async listOptions(
+    query: ListRoomOptionsQueryDto,
+  ): Promise<PaginatedResult<RoomOptionDto>> {
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    const qb = this.roomsRepository
+      .createQueryBuilder('room')
+      .innerJoinAndSelect('room.apartment', 'apartment')
+      // 可见房间：非导入创建，或导入后已确认纳入管理（等价于「导入未确认」的取反）
+      .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
+      .orderBy('room."createdAt"', 'DESC');
+    if (query.apartmentId) {
+      qb.andWhere('room."apartmentId" = :apartmentId', {
+        apartmentId: query.apartmentId,
+      });
+    }
+    if (query.status) {
+      qb.andWhere('room.status = :status', { status: query.status });
+    }
+    if (query.keyword) {
+      qb.andWhere('room."roomNo" ILIKE :roomNo', {
+        roomNo: `%${query.keyword}%`,
+      });
+    }
+    const [rooms, total] = await qb.skip(skip).take(take).getManyAndCount();
+    return {
+      total,
+      items: rooms.map((room) => ({
+        id: room.id,
+        roomNo: room.roomNo,
+        status: room.status,
+        apartmentId: room.apartmentId,
+        apartmentName: room.apartment?.name ?? '',
+        floor: room.floor ?? null,
+        area: room.area ?? null,
+        targetRent: room.targetRent ?? null,
+      })),
+    };
   }
 
   /** 按 ID 获取房间 */

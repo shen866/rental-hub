@@ -13,6 +13,7 @@ import type {
   ImportHistoryPreviewResultDto,
 } from '@rental-hub/api-client';
 import { EmptyState, PageCard } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 import { formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -42,8 +43,10 @@ export function ImportBatchTable({
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
-  const { data, isLoading } = useImportsControllerList();
-  const batches = useMemo(() => data?.data ?? [], [data]);
+  const { page, pageSize, pagination } = usePagination();
+  const { data, isLoading } = useImportsControllerList({ page, pageSize });
+  const batches = useMemo(() => data?.data?.items ?? [], [data]);
+  const total = data?.data?.total ?? 0;
 
   const refreshMutation = useImportsControllerRefresh({
     mutation: {
@@ -147,10 +150,7 @@ export function ImportBatchTable({
           dataSource={batches}
           loading={isLoading}
           locale={{ emptyText: <EmptyState text="暂无导入批次" /> }}
-          pagination={{
-            pageSize: 10,
-            showTotal: (t) => `共 ${t} 条`,
-          }}
+          pagination={{ ...pagination, total }}
         />
       </Card>
     </PageCard>

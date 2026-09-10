@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -17,13 +18,21 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import {
+  ListOptionDto,
+  ListOptionsResponse,
+} from '../../common/dto/list-option.dto';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { ApartmentsService } from './apartments.service';
 import { BatchCreateRoomsDto } from './dto/batch-create-rooms.dto';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
+import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
+import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import { UpdateApartmentOperationStatusDto } from './dto/update-apartment-operation-status.dto';
+import { Apartment } from './entities/apartment.entity';
 import { RoomsService } from './rooms.service';
 
 /** 公寓管理接口 */
@@ -37,9 +46,18 @@ export class ApartmentsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)
-  @ApiOperation({ summary: '公寓列表' })
-  list() {
-    return this.apartmentsService.list();
+  @ApiOperation({ summary: '公寓列表（服务端分页；可按状态/关键词筛选）' })
+  @ApiOkResponse({ type: PaginatedResponse(Apartment) })
+  list(@Query() query: ListApartmentsQueryDto) {
+    return this.apartmentsService.list(query);
+  }
+
+  @Get('options')
+  @RequirePermissions(PERMISSIONS.APARTMENT_VIEW)
+  @ApiOperation({ summary: '公寓字典（下拉框/筛选器用，仅 id + name）' })
+  @ApiOkResponse({ type: ListOptionsResponse(ListOptionDto) })
+  listOptions(@Query() query: ListApartmentOptionsQueryDto) {
+    return this.apartmentsService.listOptions(query);
   }
 
   @Post()

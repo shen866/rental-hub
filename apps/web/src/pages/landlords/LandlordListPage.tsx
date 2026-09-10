@@ -23,6 +23,7 @@ import type {
   UpdateLandlordDto,
 } from '@rental-hub/api-client';
 import { EmptyState, PageCard, PageHeader } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 
 type LandlordFormValues = {
@@ -39,9 +40,8 @@ export default function LandlordListPage() {
   const showError = useErrorMessage();
 
   const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
   const searchId = useId();
-  const pageSize = 20;
+  const { page, pageSize, setPage, pagination } = usePagination();
   const { data, isLoading, refetch } = useLandlordsControllerList({
     keyword: keyword || undefined,
     page,
@@ -223,13 +223,7 @@ export default function LandlordListPage() {
               />
             ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
 

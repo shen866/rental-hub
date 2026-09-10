@@ -16,13 +16,13 @@ import {
   PageCard,
   PageHeader,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 
 export default function PaymentListPage() {
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
-  const [page, setPage] = useState(1);
+  const { page, pageSize, setPage, pagination } = usePagination();
   const rangeId = useId();
-  const pageSize = 20;
 
   const { data, isLoading } = usePaymentsControllerList({
     method,
@@ -152,13 +152,7 @@ export default function PaymentListPage() {
                 />
               ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
           summary={() => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={3}>

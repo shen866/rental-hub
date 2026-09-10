@@ -10,6 +10,7 @@ import {
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
+import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
 import {
@@ -37,10 +38,12 @@ export class MeterReadingsController {
 
   @Get('rooms')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '可抄表房间列表' })
-  @ApiOkResponse({ type: [MeterReadingRoomDto] })
-  listRooms() {
-    return this.meterReadingsService.listRooms();
+  @ApiOperation({
+    summary: '可抄表房间列表（服务端分页，可按公寓/房间号筛选）',
+  })
+  @ApiOkResponse({ type: PaginatedResponse(MeterReadingRoomDto) })
+  listRooms(@Query() query: ListMeterReadingRoomsQueryDto) {
+    return this.meterReadingsService.listRooms(query);
   }
 
   @Post()

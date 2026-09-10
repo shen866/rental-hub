@@ -19,7 +19,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   useApartmentsControllerCreate,
-  useApartmentsControllerList,
+  useApartmentsControllerListOptions,
   useLandlordsControllerCreate,
   useLandlordsControllerList,
   useMasterLeasesControllerList,
@@ -40,6 +40,7 @@ import {
   RENT_CYCLE,
   UTILITY_BILLING_MODE,
 } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
@@ -49,6 +50,7 @@ import {
   PageCard,
   PageHeader,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 import { EscalationFields } from './EscalationFields';
 
 interface SignFormValues {
@@ -95,8 +97,7 @@ export default function MasterLeaseListPage() {
   const [status, setStatus] = useState<string>();
   const [apartmentId, setApartmentId] = useState<string>();
   const [landlordId, setLandlordId] = useState<string>();
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const { page, pageSize, setPage, pagination } = usePagination();
   const [signOpen, setSignOpen] = useState(false);
   const [newLandlordOpen, setNewLandlordOpen] = useState(false);
   const [newApartmentOpen, setNewApartmentOpen] = useState(false);
@@ -113,7 +114,9 @@ export default function MasterLeaseListPage() {
   };
   const { data, isLoading, refetch } = useMasterLeasesControllerList(params);
   const total = data?.data?.total ?? 0;
-  const apartmentsQuery = useApartmentsControllerList();
+  const apartmentsQuery = useApartmentsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
   const landlordsQuery = useLandlordsControllerList({ pageSize: 1000 });
 
   const signMutation = useMasterLeasesControllerSign({
@@ -168,10 +171,12 @@ export default function MasterLeaseListPage() {
     },
   });
 
-  const apartmentOptions = (apartmentsQuery.data?.data ?? []).map((a) => ({
-    label: a.name,
-    value: a.id,
-  }));
+  const apartmentOptions = (apartmentsQuery.data?.data?.items ?? []).map(
+    (a) => ({
+      label: a.name,
+      value: a.id,
+    }),
+  );
   const landlordOptions = (landlordsQuery.data?.data?.items ?? []).map((l) => ({
     label: l.name,
     value: l.id,
@@ -344,13 +349,7 @@ export default function MasterLeaseListPage() {
                 />
               ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
 

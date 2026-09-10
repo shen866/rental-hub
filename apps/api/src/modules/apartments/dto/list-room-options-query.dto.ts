@@ -1,0 +1,49 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
+import { RoomStatus } from '../entities/room.entity';
+
+/**
+ * 房间选项（下拉框/筛选器/签约选房用）。
+ * 除标识与归属外带上户型展示所需的最小字段，避免选择器再逐房间拉详情。
+ */
+export class RoomOptionDto {
+  @ApiProperty({ description: '房间 id' })
+  id: string;
+
+  @ApiProperty({ description: '房间号' })
+  roomNo: string;
+
+  @ApiProperty({ enum: RoomStatus, description: '房间状态' })
+  status: RoomStatus;
+
+  @ApiProperty({ description: '所属公寓 id' })
+  apartmentId: string;
+
+  @ApiProperty({ description: '所属公寓名称' })
+  apartmentName: string;
+
+  @ApiProperty({ description: '楼层', nullable: true })
+  floor: number | null;
+
+  @ApiProperty({ description: '面积（㎡）', nullable: true })
+  area: number | null;
+
+  @ApiProperty({ description: '目标租金（元/月）', nullable: true })
+  targetRent: number | null;
+}
+
+/** 房间字典列表查询参数 */
+export class ListRoomOptionsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsUUID()
+  apartmentId?: string;
+
+  @IsOptional()
+  @IsEnum(RoomStatus)
+  status?: RoomStatus;
+
+  /** 关键词：模糊匹配房间号 */
+  @IsOptional()
+  keyword?: string;
+}

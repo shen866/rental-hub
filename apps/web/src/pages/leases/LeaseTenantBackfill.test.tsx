@@ -1,7 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  useBillsControllerLeaseGroups,
   useBillsControllerList,
+  useBillsControllerPendingByLease,
   useLeasesControllerList,
   useLeasesControllerGetById,
   useTenantsControllerUpdate,
@@ -23,6 +25,8 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
   return {
     ...actual,
     useBillsControllerList: vi.fn(),
+    useBillsControllerLeaseGroups: vi.fn(),
+    useBillsControllerPendingByLease: vi.fn(),
     useLeasesControllerList: vi.fn(),
     useLeasesControllerGetById: vi.fn(),
     useTenantsControllerUpdate: vi.fn(),
@@ -43,6 +47,11 @@ beforeEach(() => {
   mockHook(useLeasesControllerList, leases.hook);
   mockHook(useLeasesControllerGetById, detail.hook);
   mockHook(useBillsControllerList, bills.hook);
+  mockHook(
+    useBillsControllerLeaseGroups,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
+  mockHook(useBillsControllerPendingByLease, createQueryMock([]).hook);
   mockHook(useTenantsControllerUpdate, update.hook);
 });
 

@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Patch,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -16,9 +17,17 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { ListOptionsResponse } from '../../common/dto/list-option.dto';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
+import {
+  ListRoomOptionsQueryDto,
+  RoomOptionDto,
+} from './dto/list-room-options-query.dto';
+import { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
 import { UpdateRoomDto } from './dto/update-room.dto';
+import { Room } from './entities/room.entity';
 import { RoomsService } from './rooms.service';
 
 /** 房间管理接口 */
@@ -29,9 +38,20 @@ export class RoomsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.ROOM_VIEW)
-  @ApiOperation({ summary: '房间列表' })
-  list() {
-    return this.roomsService.list();
+  @ApiOperation({
+    summary: '房间列表（服务端分页；可按公寓/状态/关键词筛选）',
+  })
+  @ApiOkResponse({ type: PaginatedResponse(Room) })
+  list(@Query() query: ListRoomsQueryDto) {
+    return this.roomsService.list(query);
+  }
+
+  @Get('options')
+  @RequirePermissions(PERMISSIONS.ROOM_VIEW)
+  @ApiOperation({ summary: '房间字典（下拉框/筛选器用，含所属公寓）' })
+  @ApiOkResponse({ type: ListOptionsResponse(RoomOptionDto) })
+  listOptions(@Query() query: ListRoomOptionsQueryDto) {
+    return this.roomsService.listOptions(query);
   }
 
   @Get(':id')

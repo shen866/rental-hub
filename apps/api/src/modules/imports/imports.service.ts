@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import * as XLSX from 'xlsx';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room } from '../apartments/entities/room.entity';
 import { Meter } from '../apartments/entities/meter.entity';
@@ -13,6 +15,7 @@ import { Lease } from '../leases/entities/lease.entity';
 import { Tenant } from '../tenants/entities/tenant.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
+import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
 import { ImportRecord } from './entities/import-record.entity';
 import {
@@ -407,23 +410,30 @@ export class ImportsService {
     return batch;
   }
 
-  /** 草稿与已完成记录均可恢复查看，原文件不会出现在列表接口。 */
-  async list() {
-    return this.dataSource.getRepository(ImportBatch).find({
-      select: {
-        id: true,
-        status: true,
-        options: true,
-        totalRows: true,
-        successRows: true,
-        failedRows: true,
-        stats: true,
-        createdAt: true,
-        updatedAt: true,
+  /** 分页列出导入批次（草稿与已完成记录均可恢复查看，原文件不会出现在列表接口） */
+  async list(
+    query: ListImportBatchesQueryDto,
+  ): Promise<PaginatedResult<ImportBatch>> {
+    return paginate(
+      this.dataSource.getRepository(ImportBatch),
+      {
+        select: {
+          id: true,
+          status: true,
+          options: true,
+          totalRows: true,
+          successRows: true,
+          failedRows: true,
+          stats: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+        where: { ...(query.status ? { status: query.status } : {}) },
+        order: { createdAt: 'DESC' },
       },
-      order: { createdAt: 'DESC' },
-      take: 100,
-    });
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 下载原始资料连同错误定位，便于在 Excel 修正后重新上传。 */

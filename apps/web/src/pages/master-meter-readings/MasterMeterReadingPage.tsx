@@ -11,6 +11,8 @@ import {
 } from '@rental-hub/api-client';
 import { LEASE_STATUS } from '../../constants/enums';
 import { formatDate } from '../../lib/format';
+import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
+import { buildPagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 import { mergeReadingsByDate } from '../../lib/meter-reading';
 import {
@@ -41,6 +43,9 @@ export default function MasterMeterReadingPage() {
   const navigate = useNavigate();
   const [recording, setRecording] = useState<MasterLease | null>(null);
   const [historyLease, setHistoryLease] = useState<MasterLease | null>(null);
+  // 表格为客户端分页（数据源是按状态过滤后的生效合同列表）
+  const [pendingPage, setPendingPage] = useState(1);
+  const [allLeasesPage, setAllLeasesPage] = useState(1);
 
   const masterLeasesQuery = useMasterLeasesControllerList({ pageSize: 1000 });
   const masterLeases = useMemo(
@@ -250,7 +255,11 @@ export default function MasterMeterReadingPage() {
                   dataSource={activeMasterLeases}
                   scroll={{ x: 'max-content' }}
                   locale={{ emptyText: emptyState }}
-                  pagination={{ pageSize: 20 }}
+                  pagination={buildPagination(
+                    pendingPage,
+                    DEFAULT_PAGE_SIZE,
+                    setPendingPage,
+                  )}
                 />
               ),
             },
@@ -265,7 +274,11 @@ export default function MasterMeterReadingPage() {
                   dataSource={activeMasterLeases}
                   scroll={{ x: 'max-content' }}
                   locale={{ emptyText: emptyState }}
-                  pagination={{ pageSize: 20 }}
+                  pagination={buildPagination(
+                    allLeasesPage,
+                    DEFAULT_PAGE_SIZE,
+                    setAllLeasesPage,
+                  )}
                 />
               ),
             },

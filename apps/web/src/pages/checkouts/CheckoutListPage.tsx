@@ -19,6 +19,7 @@ import {
   SegmentedFilter,
   StatusTag,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 
 type Segment = 'all' | 'PENDING' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
@@ -55,9 +56,8 @@ export default function CheckoutListPage() {
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
   const [earlyOnly, setEarlyOnly] = useState(false);
-  const [page, setPage] = useState(1);
+  const { page, pageSize, setPage, pagination } = usePagination();
   const [searchParams, setSearchParams] = useSearchParams();
-  const pageSize = 20;
 
   // 消费入口 URL 参数：?status=PENDING 等合法状态定位到对应分段，随后清除参数
   useEffect(() => {
@@ -316,13 +316,7 @@ export default function CheckoutListPage() {
               <EmptyState text="还没有退房记录；在租约详情页点「退租」即可发起退房结算" />
             ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
         />
       </PageCard>
     </div>

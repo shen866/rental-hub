@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   FindOptionsRelations,
+  ILike,
   In,
   IsNull,
   LessThanOrEqual,
@@ -9,6 +10,8 @@ import {
   Raw,
   Repository,
 } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { paginate } from '../../../common/utils/paginate';
 import { EFFECTIVE_LEASE_STATUSES, Lease } from '../entities/lease.entity';
 
 @Injectable()
@@ -63,6 +66,37 @@ export class LeaseQueryService {
       relations,
       order: { startDate: 'DESC' },
     });
+  }
+
+  /** 分页查询生效中租约（可按公寓/房间号筛选），用于抄表等待办列表 */
+  findActivePaginated(query: {
+    page?: number;
+    pageSize?: number;
+    apartmentId?: string;
+    keyword?: string;
+  }): Promise<PaginatedResult<Lease>> {
+    // 公寓与房间号条件需合并到同一个 room 对象，避免互相覆盖
+    const room = {
+      ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
+      ...(query.keyword ? { roomNo: ILike(`%${query.keyword}%`) } : {}),
+    };
+    return paginate(
+      this.leasesRepository,
+      {
+        where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+          ...(Object.keys(room).length > 0 ? { room } : {}),
+          status,
+          importHandover: Raw(
+            (alias) =>
+              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+          ),
+        })),
+        relations: { room: { apartment: true } },
+        order: { startDate: 'DESC' },
+      },
+      query.page,
+      query.pageSize,
+    );
   }
 
   findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {

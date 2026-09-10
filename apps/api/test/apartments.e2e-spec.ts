@@ -82,10 +82,11 @@ describe('Apartments & Rooms (e2e)', () => {
     expect(second.body.data[0].roomNo).toBe('103');
 
     const list = await http()
-      .get('/api/v1/staff/rooms')
+      // 房间列表为服务端分页，取满上限以覆盖本用例创建的全部房间
+      .get('/api/v1/staff/rooms?pageSize=1000')
       .set(account.headers)
       .expect(200);
-    const rooms = list.body.data.filter(
+    const rooms = list.body.data.items.filter(
       (r: any) =>
         r.apartmentId === apartmentId || r.apartment?.id === apartmentId,
     );

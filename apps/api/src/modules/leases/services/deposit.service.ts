@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, Raw } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   resolveDepositStatus,
   summarizeDepositTransactions,
 } from '../../../common/utils/deposit.util';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { ListDepositsQueryDto } from '../dto/list-deposits-query.dto';
 import {
   DepositTransaction,
   DepositTransactionType,
@@ -46,20 +49,29 @@ export class DepositService {
     return (manager ?? this.dataSource).getRepository(DepositTransaction);
   }
 
-  list(status?: DepositStatus): Promise<Deposit[]> {
-    return this.deposits().find({
-      where: {
-        ...(status ? { status } : {}),
-        lease: {
-          importHandover: Raw(
-            (alias) =>
-              `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-          ),
+  /** 收租客押金台账（分页；含租约房间/租客与流水） */
+  async list(query: ListDepositsQueryDto): Promise<PaginatedResult<Deposit>> {
+    return paginate(
+      this.deposits(),
+      {
+        where: {
+          ...(query.status ? { status: query.status } : {}),
+          lease: {
+            importHandover: Raw(
+              (alias) =>
+                `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+            ),
+          },
         },
+        relations: {
+          lease: { room: true, tenant: true },
+          transactions: true,
+        },
+        order: { createdAt: 'DESC', transactions: { createdAt: 'ASC' } },
       },
-      relations: { lease: { room: true, tenant: true }, transactions: true },
-      order: { createdAt: 'DESC', transactions: { createdAt: 'ASC' } },
-    });
+      query.page,
+      query.pageSize,
+    );
   }
 
   create(input: CreateDepositInput, manager?: EntityManager): Promise<Deposit> {

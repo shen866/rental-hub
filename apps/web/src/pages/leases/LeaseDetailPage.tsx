@@ -40,6 +40,7 @@ import {
 import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
+import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import { depositBillName } from '../../lib/bill';
@@ -104,10 +105,19 @@ export default function LeaseDetailPage() {
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
 
-  const billsQuery = useBillsControllerList({ pageSize: 1000 });
-  const bills = (billsQuery.data?.data?.items ?? []).filter(
-    (b) => b.leaseId === id,
-  );
+  // 账单按租约服务端分页（逾期在前、截止日升序）
+  const {
+    page: billsPage,
+    pageSize: billsPageSize,
+    pagination: billsPagination,
+  } = usePagination();
+  const billsQuery = useBillsControllerList({
+    leaseId: id,
+    page: billsPage,
+    pageSize: billsPageSize,
+  });
+  const bills = billsQuery.data?.data?.items ?? [];
+  const billsTotal = billsQuery.data?.data?.total ?? 0;
 
   const onSuccess = (text: string) => () => {
     message.success(text);
@@ -540,7 +550,7 @@ export default function LeaseDetailPage() {
                 rowKey="id"
                 loading={billsQuery.isLoading}
                 dataSource={bills}
-                pagination={{ pageSize: 20 }}
+                pagination={{ ...billsPagination, total: billsTotal }}
                 onRow={() => ({
                   style: { cursor: 'pointer' },
                   onClick: () => {

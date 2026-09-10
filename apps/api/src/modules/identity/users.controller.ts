@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -18,9 +19,11 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from './permissions.constants';
 import { AddMemberDto } from './dto/add-member.dto';
+import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
@@ -34,10 +37,12 @@ export class UsersController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
-  @ApiOperation({ summary: '用户列表（含角色）' })
-  @ApiOkResponse({ type: [User] })
-  listUsers() {
-    return this.usersService.listUsers();
+  @ApiOperation({
+    summary: '用户列表（服务端分页，含角色，可按用户名/手机号搜索）',
+  })
+  @ApiOkResponse({ type: PaginatedResponse(User) })
+  listUsers(@Query() query: ListUsersQueryDto) {
+    return this.usersService.listUsers(query);
   }
 
   @Post('members')

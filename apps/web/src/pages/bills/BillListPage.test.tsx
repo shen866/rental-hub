@@ -2,20 +2,34 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import {
+  useApartmentsControllerList,
   useBillsControllerApplyUtilityReading,
   useBillsControllerApplyUtilityReadingBatch,
   useBillsControllerGenerate,
+  useBillsControllerLeaseGroups,
   useBillsControllerList,
   useBillsControllerRecordPayment,
   useBillsControllerRemove,
   useBillsControllerRetryBilling,
+  useBillsControllerStatusCounts,
   useBillsControllerVoid,
   useBillsControllerWriteOff,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
-import type { UtilityReadingBatchItemResultDto } from '@rental-hub/api-client';
+import type {
+  Bill,
+  LeaseBillGroupDto,
+  UtilityReadingBatchItemResultDto,
+} from '@rental-hub/api-client';
+import {
+  billRemaining,
+  isOverdueBill,
+  isUnsettled,
+  isUnverifiedBill,
+  overdueDays,
+} from '../../lib/bill';
 import {
   daysAgo,
   daysFromNow,
@@ -36,6 +50,9 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
   return {
     ...actual,
     useBillsControllerList: vi.fn(),
+    useBillsControllerLeaseGroups: vi.fn(),
+    useBillsControllerStatusCounts: vi.fn(),
+    useApartmentsControllerList: vi.fn(),
     useLeasesControllerList: vi.fn(),
     useMeterReadingsControllerList: vi.fn(),
     useBillsControllerGenerate: vi.fn(),
@@ -145,6 +162,62 @@ function buildBills() {
   return { billA, billB, billC, billD, billE, lease1 };
 }
 
+/** 与服务端 summarizeLeaseGroup 口径一致的测试辅助：汇总单个租约的未结账单为分组 */
+function summarizeGroup(leaseId: string, bills: Bill[]): LeaseBillGroupDto {
+  const dueDates = bills
+    .map((b) => b.dueDate)
+    .filter((d): d is string => !!d)
+    .sort();
+  return {
+    leaseId,
+    roomNo: bills[0]?.lease?.room?.roomNo ?? '',
+    apartmentName: bills[0]?.lease?.room?.apartment?.name ?? '',
+    tenantName: bills[0]?.lease?.tenant?.name ?? '',
+    unsettled: bills,
+    pendingCount: bills.filter((b) => b.status === 'PENDING').length,
+    totalRemaining: bills.reduce((sum, b) => sum + billRemaining(b), 0),
+    collectibleRemaining: bills
+      .filter((b) => b.status !== 'PENDING')
+      .reduce((sum, b) => sum + billRemaining(b), 0),
+    hasOverdue: bills.some(isOverdueBill),
+    maxOverdueDays: Math.max(
+      0,
+      ...bills.map((b) => (isOverdueBill(b) ? overdueDays(b) : 0)),
+    ),
+    earliestDueDate: dueDates[0] ?? null,
+  };
+}
+
+/** 与服务端 lease-groups 口径一致的测试辅助：按租约聚合未结账单，逾期分组置顶 */
+function buildGroups(bills: Bill[]): LeaseBillGroupDto[] {
+  const byLease = new Map<string, Bill[]>();
+  for (const bill of bills) {
+    if (!isUnsettled(bill)) continue;
+    const list = byLease.get(bill.leaseId) ?? [];
+    list.push(bill);
+    byLease.set(bill.leaseId, list);
+  }
+  return [...byLease.entries()]
+    .map(([leaseId, leaseBills]) => summarizeGroup(leaseId, leaseBills))
+    .sort((a, b) => {
+      if (a.hasOverdue !== b.hasOverdue) return a.hasOverdue ? -1 : 1;
+      if (a.hasOverdue && b.hasOverdue)
+        return b.maxOverdueDays - a.maxOverdueDays;
+      return (a.earliestDueDate ?? '').localeCompare(b.earliestDueDate ?? '');
+    });
+}
+
+/** 与服务端 status-counts 口径一致的测试辅助 */
+function buildCounts(bills: Bill[]) {
+  return {
+    all: bills.length,
+    overdue: bills.filter(isOverdueBill).length,
+    unpaid: bills.filter(isUnsettled).length,
+    unverified: bills.filter(isUnverifiedBill).length,
+    paid: bills.filter((b) => b.status === 'PAID').length,
+  };
+}
+
 const paymentMock = createMutationMock();
 const leasePaymentMock = createMutationMock();
 const generateMock = createMutationMock();
@@ -161,21 +234,74 @@ const billsQuery = createQueryMock<{ items: unknown[]; total: number }>({
   items: [],
   total: 0,
 });
+const groupsQuery = createQueryMock<{ items: unknown[]; total: number }>({
+  items: [],
+  total: 0,
+});
+const countsQuery = createQueryMock({
+  all: 0,
+  overdue: 0,
+  unpaid: 0,
+  unverified: 0,
+  paid: 0,
+});
+const apartmentsQuery = createQueryMock([{ id: 'apt-1', name: '幸福公寓' }]);
 const leasesQuery = createQueryMock({ items: [] });
 const readingsQuery = createQueryMock({ items: [] });
 
-function setupPage(bills: unknown[], route = '/bills') {
+/**
+ * 挂载页面：账单/分组/计数三个查询 mock 均按服务端口径从同一组账单派生，
+ * total 可由 totalOverride 覆盖以模拟多页数据。
+ */
+function setupPage(
+  bills: Bill[],
+  options: { route?: string; billsTotal?: number; groupsTotal?: number } = {},
+) {
   billsQuery.hook.mockImplementation(() => ({
-    data: { data: { items: bills, total: bills.length } },
+    data: { data: { items: bills, total: options.billsTotal ?? bills.length } },
     isLoading: false,
     isSuccess: true,
     refetch: billsQuery.refetch,
   }));
-  renderWithProviders(<BillListPage />, { route });
+  groupsQuery.hook.mockImplementation(() => {
+    const groups = buildGroups(bills);
+    return {
+      data: {
+        data: { items: groups, total: options.groupsTotal ?? groups.length },
+      },
+      isLoading: false,
+      isSuccess: true,
+      refetch: groupsQuery.refetch,
+    };
+  });
+  countsQuery.hook.mockImplementation(() => ({
+    data: { data: buildCounts(bills) },
+    isLoading: false,
+    isSuccess: true,
+    refetch: countsQuery.refetch,
+  }));
+  renderWithProviders(<BillListPage />, { route: options.route ?? '/bills' });
+}
+
+/** 最近一次调用列表/分组 hook 时传入的查询参数 */
+function lastListParams() {
+  const call = billsQuery.hook.mock.calls.at(-1) as unknown as [
+    Record<string, unknown>,
+  ];
+  return call[0];
+}
+function lastGroupParams() {
+  const call = groupsQuery.hook.mock.calls.at(-1) as unknown as [
+    Record<string, unknown>,
+  ];
+  return call[0];
 }
 
 beforeEach(() => {
   mockHook(useBillsControllerList, billsQuery.hook);
+  mockHook(useBillsControllerLeaseGroups, groupsQuery.hook);
+  mockHook(useBillsControllerStatusCounts, countsQuery.hook);
+  mockHook(useApartmentsControllerList, apartmentsQuery.hook);
   mockHook(useLeasesControllerList, leasesQuery.hook);
   mockHook(useMeterReadingsControllerList, readingsQuery.hook);
   mockHook(useBillsControllerGenerate, generateMock.hook);
@@ -251,7 +377,7 @@ describe('BillListPage 按房间视图（默认）', () => {
     expect(within(rowOf('404')).getByText('待抄表')).toBeInTheDocument();
   });
 
-  it('分段计数：全部 5 / 逾期 1 / 待收 4 / 已结清 1', () => {
+  it('分段计数来自服务端计数接口：全部 5 / 逾期 1 / 待收 4 / 已结清 1', () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
 
@@ -263,6 +389,13 @@ describe('BillListPage 按房间视图（默认）', () => {
     expect(
       screen.getByRole('radio', { name: /已结清.*1/ }),
     ).toBeInTheDocument();
+  });
+
+  it('翻页：向服务端请求对应页码', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE], { groupsTotal: 40 });
+    await userEvent.click(screen.getByTitle('2'));
+    await waitFor(() => expect(lastGroupParams()).toMatchObject({ page: 2 }));
   });
 });
 
@@ -305,18 +438,17 @@ describe('BillListPage 按账单视图', () => {
     expect(within(rowOf(/已逾期 5 天/)).getByText(/已逾期 5 天/));
   });
 
-  it('切换待收分段只保留未结账单', async () => {
+  it('切换待收分段：向服务端请求 unsettled 筛选', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
     await clickSegment(/待收/);
-    expect(screen.queryByText('303')).not.toBeInTheDocument(); // billD 已结清
-    expect(screen.getByText(/已逾期 5 天/)).toBeInTheDocument();
-    expect(screen.getByText('202')).toBeInTheDocument();
-    expect(screen.getByText('404')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(lastListParams()).toMatchObject({ unsettled: true, page: 1 }),
+    );
   });
 
-  it('关键词过滤匹配房间号', async () => {
+  it('关键词输入防抖后作为服务端筛选参数（列表 + 计数）', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
@@ -324,8 +456,21 @@ describe('BillListPage 按账单视图', () => {
       screen.getByPlaceholderText('请输入房间号或租客姓名'),
       '202',
     );
-    expect(screen.queryByText('101')).not.toBeInTheDocument();
-    expect(screen.getByText('202')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(lastListParams()).toMatchObject({ keyword: '202', page: 1 }),
+    );
+    const countsCall = countsQuery.hook.mock.calls.at(-1) as unknown as [
+      Record<string, unknown>,
+    ];
+    expect(countsCall[0]).toMatchObject({ keyword: '202' });
+  });
+
+  it('翻页：向服务端请求对应页码', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE], { billsTotal: 40 });
+    await switchToBillView();
+    await userEvent.click(screen.getByTitle('2'));
+    await waitFor(() => expect(lastListParams()).toMatchObject({ page: 2 }));
   });
 });
 
@@ -374,7 +519,7 @@ describe('BillListPage 单笔收款流', () => {
     );
   });
 
-  it('收款成功提示并关闭弹窗、刷新列表', async () => {
+  it('收款成功提示并关闭弹窗、刷新列表与计数', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
     setupPage([billA, billB, billC, billD, billE]);
     await openPaymentModal();
@@ -382,6 +527,7 @@ describe('BillListPage 单笔收款流', () => {
     paymentMock.triggerSuccess({ data: {} });
     expect(await screen.findByText('收款成功')).toBeInTheDocument();
     expect(billsQuery.refetch).toHaveBeenCalled();
+    expect(countsQuery.refetch).toHaveBeenCalled();
     // jsdom 不触发 transitionend，关闭后 DOM 停留在 leave 态：以 leave 类判定弹窗已关闭
     await waitFor(() =>
       expect(document.querySelector('.ant-modal')?.className).toContain(
@@ -441,7 +587,7 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
     expect(
       await screen.findByText('收款成功，已按账期自动分摊销账'),
     ).toBeInTheDocument();
-    expect(billsQuery.refetch).toHaveBeenCalled();
+    expect(groupsQuery.refetch).toHaveBeenCalled();
   });
 });
 
@@ -607,7 +753,7 @@ describe('BillListPage 按房间补读数流', () => {
 
   it('一次提交全部期次：成功后关闭弹窗并刷新列表', async () => {
     const dialog = await openBackfillModal();
-    billsQuery.refetch.mockClear();
+    groupsQuery.refetch.mockClear();
 
     // 第一期：水 100→110、电 200→250
     const inputs = within(dialog).getAllByRole('spinbutton');
@@ -653,7 +799,7 @@ describe('BillListPage 按房间补读数流', () => {
     expect(
       await screen.findByText('读数已补录，账单已转为待收'),
     ).toBeInTheDocument();
-    expect(billsQuery.refetch).toHaveBeenCalled();
+    expect(groupsQuery.refetch).toHaveBeenCalled();
     // jsdom 不触发 transitionend，关闭后 DOM 停留在 leave 态：以 leave 类判定弹窗已关闭
     await waitFor(() =>
       expect(document.querySelector('.ant-modal')?.className).toContain(
@@ -664,7 +810,7 @@ describe('BillListPage 按房间补读数流', () => {
 
   it('部分期次失败标注原因，取消时仍刷新列表', async () => {
     const dialog = await openBackfillModal();
-    billsQuery.refetch.mockClear();
+    groupsQuery.refetch.mockClear();
 
     const inputs = within(dialog).getAllByRole('spinbutton');
     await userEvent.type(inputs[1], '110');
@@ -687,47 +833,55 @@ describe('BillListPage 按房间补读数流', () => {
     expect(
       await within(dialog).findByText('该表当日已有读数'),
     ).toBeInTheDocument();
-    expect(billsQuery.refetch).toHaveBeenCalled();
+    expect(groupsQuery.refetch).toHaveBeenCalled();
 
     // 取消关闭：已保存的首期仍触发刷新
-    billsQuery.refetch.mockClear();
+    groupsQuery.refetch.mockClear();
     await userEvent.click(screen.getByRole('button', { name: '取消' }));
-    expect(billsQuery.refetch).toHaveBeenCalled();
+    expect(groupsQuery.refetch).toHaveBeenCalled();
   });
 });
 
 describe('BillListPage URL 参数', () => {
-  it('?overdue=1 进入逾期分段，仅展示逾期账单', async () => {
+  it('?overdue=1 进入逾期筛选：两视图都带 overdue 参数', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
-    setupPage([billA, billB, billC, billD, billE], '/bills?overdue=1');
+    setupPage([billA, billB, billC, billD, billE], {
+      route: '/bills?overdue=1',
+    });
+    // 默认按房间视图：分组查询带 overdue=true
+    expect(lastGroupParams()).toMatchObject({ overdue: true });
+    // 切到按账单视图：列表查询带 overdue=true
     await clickSegment('按账单');
-    expect(screen.getByText('101')).toBeInTheDocument();
-    expect(screen.queryByText('202')).not.toBeInTheDocument();
-    expect(screen.queryByText('303')).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(lastListParams()).toMatchObject({ overdue: true }),
+    );
   });
 
   it('?collect=1 进入待收分段并提示引导', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
-    setupPage([billA, billB, billC, billD, billE], '/bills?collect=1');
+    setupPage([billA, billB, billC, billD, billE], {
+      route: '/bills?collect=1',
+    });
     expect(
       await screen.findByText('请选择一笔待收账单后点击「收款」'),
     ).toBeInTheDocument();
   });
 
-  it('?leaseId= 仅展示该租约的账单，关闭标签后恢复', async () => {
+  it('?leaseId= 作为服务端筛选参数，关闭标签后移除', async () => {
     const { billA, billB, billC } = buildBills();
-    setupPage([billA, billB, billC], '/bills?collect=1&leaseId=lease-2');
+    setupPage([billA, billB, billC], {
+      route: '/bills?collect=1&leaseId=lease-2',
+    });
 
-    // 按房间视图（默认）：仅剩 202 分组，筛选栏出现租约标签
-    expect(screen.getByText('202')).toBeInTheDocument();
-    expect(screen.queryByText('101')).not.toBeInTheDocument();
+    // 按房间视图（默认）：分组查询带 leaseId，筛选栏出现租约标签
+    expect(lastGroupParams()).toMatchObject({ leaseId: 'lease-2' });
     expect(screen.getByText('仅显示该租约的账单')).toBeInTheDocument();
 
-    // 关闭租约标签 → 恢复全部
+    // 关闭租约标签 → 请求不再带 leaseId
     await userEvent.click(
       document.querySelector('.ant-tag-close-icon') as HTMLElement,
     );
-    expect(screen.getByText('101')).toBeInTheDocument();
+    await waitFor(() => expect(lastGroupParams().leaseId).toBeUndefined());
     expect(screen.queryByText('仅显示该租约的账单')).not.toBeInTheDocument();
   });
 });

@@ -4,8 +4,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import { CreateMeterDto } from './dto/create-meter.dto';
+import { ListMetersQueryDto } from './dto/list-meters-query.dto';
 import { ApartmentsService } from './apartments.service';
 import { Apartment } from './entities/apartment.entity';
 import { Meter, MeterScope, MeterType } from './entities/meter.entity';
@@ -35,20 +38,31 @@ export class MetersService {
     return (manager ?? this.dataSource).getRepository(Meter);
   }
 
-  /** 列出公寓下全部表计（总表 + 各房间分表） */
-  async listByApartment(apartmentId: string) {
+  /** 分页列出公寓下全部表计（总表 + 各房间分表） */
+  async listByApartment(
+    apartmentId: string,
+    query: ListMetersQueryDto,
+  ): Promise<PaginatedResult<Meter>> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
-    return this.metersRepository.find({
-      where: [
-        { scope: MeterScope.APARTMENT, apartmentId },
-        { scope: MeterScope.ROOM, room: { apartmentId } },
-      ],
-      relations: { room: true },
-      order: { createdAt: 'ASC' },
-    });
+    const scope = query.scope
+      ? { scope: query.scope }
+      : { scope: In([MeterScope.APARTMENT, MeterScope.ROOM]) };
+    return paginate(
+      this.metersRepository,
+      {
+        where: [
+          { ...scope, apartmentId },
+          { ...scope, room: { apartmentId } },
+        ],
+        relations: { room: true },
+        order: { createdAt: 'ASC' },
+      },
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 创建表计：scope=APARTMENT 挂到路径公寓，scope=ROOM 挂到该公寓内的房间 */

@@ -26,15 +26,18 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => ({
 const mutateAsync = vi.fn().mockResolvedValue({});
 const publish = createMutationMock();
 const readings = createQueryMock({ items: [], total: 0 });
-const bills = createQueryMock([
-  {
-    id: 'bill-1',
-    historicalRef: 'B1',
-    status: 'UNVERIFIED',
-    totalAmount: 1800,
-    billingDate: '2026-08-01',
-  },
-]);
+const bills = createQueryMock({
+  items: [
+    {
+      id: 'bill-1',
+      historicalRef: 'B1',
+      status: 'UNVERIFIED',
+      totalAmount: 1800,
+      billingDate: '2026-08-01',
+    },
+  ],
+  total: 1,
+});
 const lease = {
   ...makeLease(),
   startDate: '2026-01-01',
@@ -92,7 +95,10 @@ it('姓名和手机号保持占位也可以启用，并保留后续补录入口'
       rentFrom: '2026-09-01',
     },
   } as HandoverLease;
-  mockHook(useImportsControllerHandoverBills, createQueryMock([]).hook);
+  mockHook(
+    useImportsControllerHandoverBills,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
   renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
   expect(
     screen.getByText('租客信息可稍后补录，不影响启用租约'),
@@ -183,7 +189,10 @@ it('水电分别默认选中本租约最后一次可用读数，直接保存会�
       powerPriceKnown: true,
     },
   } as HandoverLease;
-  mockHook(useImportsControllerHandoverBills, createQueryMock([]).hook);
+  mockHook(
+    useImportsControllerHandoverBills,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
   mockHook(useMeterReadingsControllerList, (params: { meterType: string }) => ({
     data: {
       data: {
@@ -257,7 +266,10 @@ it('4月10日起租、9月1日接管默认9月10日，未手动修改也可保�
     rentCycle: 'MONTHLY',
     importHandover: { ...lease.importHandover!, termType: '固定期限' },
   } as HandoverLease;
-  mockHook(useImportsControllerHandoverBills, createQueryMock([]).hook);
+  mockHook(
+    useImportsControllerHandoverBills,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
   renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
   await waitFor(() =>
     expect(screen.getByLabelText('首个新账期开始日')).toHaveValue('2026-09-10'),

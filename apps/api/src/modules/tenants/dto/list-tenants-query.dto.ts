@@ -1,9 +1,9 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional } from 'class-validator';
-import { PaginationQuery } from '../../../common/dto/pagination-query.dto';
+import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 
 /** 租客列表查询参数 */
-export class ListTenantsQueryDto extends PaginationQuery {
+export class ListTenantsQueryDto extends PaginationQueryDto {
   @IsOptional()
   keyword?: string;
 

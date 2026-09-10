@@ -1,14 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { App } from 'antd';
-import dayjs from 'dayjs';
 import { useSearchParams } from 'react-router-dom';
-import { BillStatus, type Bill } from '@rental-hub/api-client';
-import {
-  isOverdueBill,
-  isUnsettled,
-  isUnverifiedBill,
-  overdueDays,
-} from '../lib/bill';
+import { BillStatus } from '@rental-hub/api-client';
+import type {
+  BillsControllerLeaseGroupsParams,
+  BillsControllerListParams,
+  BillsControllerStatusCountsParams,
+} from '@rental-hub/api-client';
 
 export type BillSegment = 'all' | 'overdue' | 'unpaid' | 'unverified' | 'paid';
 export type BillViewMode = 'bill' | 'room';
@@ -22,11 +20,35 @@ export const BILL_SEGMENT_LABELS: Record<BillSegment, string> = {
   paid: '已结清',
 };
 
+/** 关键词输入防抖间隔（服务端筛选，避免逐字符发请求） */
+const KEYWORD_DEBOUNCE_MS = 300;
+
 /**
- * 账单列表筛选：分段状态 / 视图模式 / 公寓 / 租约 / 关键词 / 仅看逾期，
- * 客户端过滤 + 排序（逾期行置顶，按逾期天数降序），并消费入口 URL 参数。
+ * 分段 + 仅看逾期开关 → 账单列表的状态维度筛选参数。
+ * 叠加语义与旧客户端过滤一致：如「已结清 + 仅看逾期」结果为空。
  */
-export function useBillFilters(bills: Bill[]) {
+function segmentToStatusParams(
+  segment: BillSegment,
+  overdueOnly: boolean,
+): Pick<BillsControllerListParams, 'status' | 'overdue' | 'unsettled'> {
+  const params: Pick<
+    BillsControllerListParams,
+    'status' | 'overdue' | 'unsettled'
+  > = {};
+  if (segment === 'overdue') params.overdue = true;
+  else if (segment === 'unpaid') params.unsettled = true;
+  else if (segment === 'unverified') params.status = BillStatus.UNVERIFIED;
+  else if (segment === 'paid') params.status = BillStatus.PAID;
+  if (overdueOnly && segment !== 'overdue') params.overdue = true;
+  return params;
+}
+
+/**
+ * 账单列表筛选状态：分段 / 视图模式 / 公寓 / 租约 / 关键词（防抖）/ 仅看逾期，
+ * 输出服务端查询参数（列表、分组、计数三类），并消费入口 URL 参数。
+ * 过滤、计数、排序全部由服务端完成，不再拉全量客户端处理。
+ */
+export function useBillFilters() {
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [segment, setSegmentState] = useState<BillSegment>('all');
@@ -36,6 +58,7 @@ export function useBillFilters(bills: Bill[]) {
   const [overdueOnly, setOverdueOnlyState] = useState(false);
   const [leaseId, setLeaseIdState] = useState<string>();
   const [page, setPage] = useState(1);
+  const [debouncedKeyword, setDebouncedKeyword] = useState('');
 
   // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1 / ?leaseId=租约
   useEffect(() => {
@@ -53,7 +76,10 @@ export function useBillFilters(bills: Bill[]) {
     } else if (due === 'today') {
       setSegmentState('unpaid');
     }
-    if (q) setKeywordState(q);
+    if (q) {
+      setKeywordState(q);
+      setDebouncedKeyword(q.trim());
+    }
     if (leaseIdParam) setLeaseIdState(leaseIdParam);
     if (searchParams.get('collect') === '1') {
       setSegmentState('unpaid');
@@ -75,6 +101,14 @@ export function useBillFilters(bills: Bill[]) {
     }
     // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
   }, []);
+
+  // 关键词防抖：输入停顿后再触发服务端查询
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedKeyword(keyword.trim());
+    }, KEYWORD_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [keyword]);
 
   const changeSegment = (next: BillSegment) => {
     setSegmentState(next);
@@ -104,56 +138,36 @@ export function useBillFilters(bills: Bill[]) {
     setPage(1);
   };
 
-  const counts = useMemo(() => {
-    const overdue = bills.filter(isOverdueBill);
-    const unpaid = bills.filter(isUnsettled);
-    const unverified = bills.filter(isUnverifiedBill);
-    const paid = bills.filter((b) => b.status === BillStatus.PAID);
-    return {
-      all: bills.length,
-      overdue: overdue.length,
-      unpaid: unpaid.length,
-      unverified: unverified.length,
-      paid: paid.length,
-    };
-  }, [bills]);
+  /** 三类查询共用的内容筛选参数（关键词/公寓/租约，不含状态维度） */
+  const filterParams = useMemo(
+    (): BillsControllerStatusCountsParams => ({
+      keyword: debouncedKeyword || undefined,
+      apartmentId,
+      leaseId,
+    }),
+    [debouncedKeyword, apartmentId, leaseId],
+  );
 
-  const filtered = useMemo(() => {
-    let list = bills;
-    if (segment === 'overdue') list = list.filter(isOverdueBill);
-    else if (segment === 'unpaid') list = list.filter(isUnsettled);
-    else if (segment === 'unverified') list = list.filter(isUnverifiedBill);
-    else if (segment === 'paid')
-      list = list.filter((b) => b.status === BillStatus.PAID);
+  /** 按账单视图：列表查询参数（状态维度 + 内容筛选，分页由页面补充） */
+  const listParams = useMemo(
+    (): Omit<BillsControllerListParams, 'page' | 'pageSize'> => ({
+      ...segmentToStatusParams(segment, overdueOnly),
+      ...filterParams,
+    }),
+    [segment, overdueOnly, filterParams],
+  );
 
-    if (overdueOnly && segment !== 'overdue') list = list.filter(isOverdueBill);
+  /** 按房间视图：分组查询参数（仅逾期时组内只统计逾期账单） */
+  const groupParams = useMemo(
+    (): Omit<BillsControllerLeaseGroupsParams, 'page' | 'pageSize'> => ({
+      ...filterParams,
+      overdue: segment === 'overdue' || overdueOnly ? true : undefined,
+    }),
+    [segment, overdueOnly, filterParams],
+  );
 
-    if (apartmentId) {
-      list = list.filter((b) => b.lease?.room?.apartment?.id === apartmentId);
-    }
-    if (leaseId) {
-      list = list.filter((b) => b.leaseId === leaseId);
-    }
-    if (keyword.trim()) {
-      const kw = keyword.trim();
-      list = list.filter(
-        (b) =>
-          (b.lease?.room?.roomNo ?? '').includes(kw) ||
-          (b.lease?.tenant?.name ?? '').includes(kw),
-      );
-    }
-    // 排序：逾期在前（按逾期天数降序），其后按截止日升序；无截止日的排最后
-    return [...list].sort((a, b) => {
-      const aOd = isOverdueBill(a);
-      const bOd = isOverdueBill(b);
-      if (aOd && !bOd) return -1;
-      if (!aOd && bOd) return 1;
-      if (aOd && bOd) return overdueDays(b) - overdueDays(a);
-      if (!a.dueDate) return b.dueDate ? 1 : 0;
-      if (!b.dueDate) return -1;
-      return dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf();
-    });
-  }, [bills, segment, overdueOnly, apartmentId, keyword, leaseId]);
+  // 按房间视图只聚合未结账单：已结清/待核实分段下分组恒为空，不发请求
+  const roomSegmentVoid = segment === 'paid' || segment === 'unverified';
 
   // 按账单空态区分：无任何筛选时的空列表可引导生成账单；有筛选时仅提示无匹配
   const hasActiveFilter =
@@ -171,8 +185,10 @@ export function useBillFilters(bills: Bill[]) {
     overdueOnly,
     leaseId,
     page,
-    counts,
-    filtered,
+    filterParams,
+    listParams,
+    groupParams,
+    roomSegmentVoid,
     hasActiveFilter,
     setPage,
     changeSegment,

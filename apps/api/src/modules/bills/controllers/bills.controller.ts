@@ -28,8 +28,20 @@ import { BillingEngineService } from '../services/billing-engine.service';
 import { BillsService } from '../services/bills.service';
 import { GenerateBillsResultDto } from '../dto/generate-bills-result.dto';
 import { GenerateBillsDto } from '../dto/generate-bills.dto';
+import {
+  BillStatusCountsDto,
+  BillStatusCountsQueryDto,
+} from '../dto/bill-status-counts.dto';
+import {
+  LeaseBillGroupDto,
+  LeaseBillGroupsQueryDto,
+} from '../dto/lease-bill-group.dto';
 import { ListBillsQueryDto } from '../dto/list-bills-query.dto';
 import { OverdueSummaryResponseDto } from '../dto/overdue-summary-response.dto';
+import {
+  LeasePendingSummaryDto,
+  PendingSummaryDto,
+} from '../dto/pending-summary.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
 import { UtilityReadingDto } from '../dto/utility-reading.dto';
 import {
@@ -58,16 +70,53 @@ export class BillsController {
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
-    summary: '账单列表（可按状态筛选、仅看逾期，附派生 isOverdue）',
+    summary:
+      '账单列表（服务端分页；按状态/逾期/关键词/公寓/租约筛选，附派生 isOverdue）',
   })
   @ApiOkResponse({ type: PaginatedResponse(Bill) })
   list(@Query() query: ListBillsQueryDto) {
-    return this.billsService.list(
-      query.status,
-      query.overdue,
-      query.page,
-      query.pageSize,
-    );
+    return this.billsService.list(query);
+  }
+
+  @Get('status-counts')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({
+    summary:
+      '账单分段计数（全部/逾期/待收/待核实/已结清，支持关键词/公寓/租约筛选）',
+  })
+  @ApiOkResponse({ type: BillStatusCountsDto })
+  statusCounts(@Query() query: BillStatusCountsQueryDto) {
+    return this.billsService.statusCounts(query);
+  }
+
+  @Get('lease-groups')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({
+    summary: '按租约分组的未结账单（按房间视图，服务端分页，逾期分组置顶）',
+  })
+  @ApiOkResponse({ type: PaginatedResponse(LeaseBillGroupDto) })
+  leaseGroups(@Query() query: LeaseBillGroupsQueryDto) {
+    return this.billsService.leaseGroups(query);
+  }
+
+  @Get('pending-summary')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({
+    summary: '待收汇总（仪表盘：未结笔数/金额、今日到期笔数/金额）',
+  })
+  @ApiOkResponse({ type: PendingSummaryDto })
+  pendingSummary() {
+    return this.billsService.pendingSummary();
+  }
+
+  @Get('pending-by-lease')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({
+    summary: '按租约聚合待收（租约列表「待收」列与一键收款入口）',
+  })
+  @ApiOkResponse({ type: [LeasePendingSummaryDto] })
+  pendingByLease() {
+    return this.billsService.pendingByLease();
   }
 
   @Get('overdue-summary')

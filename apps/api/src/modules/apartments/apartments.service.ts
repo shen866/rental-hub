@@ -8,12 +8,17 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, ILike, Not, Repository } from 'typeorm';
+import { ListOptionDto } from '../../common/dto/list-option.dto';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
+import { paginate } from '../../common/utils/paginate';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
+import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
+import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
 import {
   Apartment,
@@ -62,18 +67,54 @@ export class ApartmentsService {
     private readonly dataSource: DataSource,
   ) {}
 
-  /** 列出公寓（含房间） */
-  async list(): Promise<Apartment[]> {
-    const apartments = await this.apartmentsRepository.find({
-      relations: { rooms: true },
-      order: { createdAt: 'DESC' },
-    });
-    return apartments.map((apartment) => ({
+  /** 分页列出公寓（含可见房间） */
+  async list(
+    query: ListApartmentsQueryDto,
+  ): Promise<PaginatedResult<Apartment>> {
+    const status = query.status ? { status: query.status } : {};
+    // 关键词命中名称或地址任一项即算匹配
+    const where = query.keyword
+      ? [
+          { ...status, name: ILike(`%${query.keyword}%`) },
+          { ...status, address: ILike(`%${query.keyword}%`) },
+        ]
+      : status;
+    const result = await paginate(
+      this.apartmentsRepository,
+      { where, relations: { rooms: true }, order: { createdAt: 'DESC' } },
+      query.page,
+      query.pageSize,
+    );
+    return {
+      total: result.total,
+      items: result.items.map((apartment) => this.withVisibleRooms(apartment)),
+    };
+  }
+
+  /** 公寓字典（下拉框/筛选器用，仅 id + name，分页） */
+  async listOptions(
+    query: ListApartmentOptionsQueryDto,
+  ): Promise<PaginatedResult<ListOptionDto>> {
+    return paginate(
+      this.apartmentsRepository,
+      {
+        select: { id: true, name: true },
+        where: query.keyword ? { name: ILike(`%${query.keyword}%`) } : {},
+        order: { name: 'ASC' },
+      },
+      query.page,
+      query.pageSize,
+    );
+  }
+
+  /** 过滤掉未纳入管理（导入未确认）的房间 */
+  private withVisibleRooms(apartment: Apartment): Apartment {
+    return {
       ...apartment,
       rooms: (apartment.rooms ?? []).filter(
         (room) => !room.importBatchId || room.managedAt,
       ),
-    }));
+    };
   }
 
   /** 创建公寓，名称全局唯一（忽略大小写） */

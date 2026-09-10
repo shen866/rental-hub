@@ -16,12 +16,12 @@ import {
   PageCard,
   PageHeader,
 } from '../../components';
+import { usePagination } from '../../hooks/usePagination';
 
 export default function DisbursementListPage() {
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
-  const [page, setPage] = useState(1);
-  const pageSize = 20;
+  const { page, pageSize, pagination } = usePagination();
 
   const { data, isLoading } = useDisbursementsControllerList({
     method,
@@ -137,13 +137,7 @@ export default function DisbursementListPage() {
                 />
               ),
           }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showTotal: (t) => `共 ${t} 条`,
-            onChange: (p) => setPage(p),
-          }}
+          pagination={{ ...pagination, total }}
           summary={() => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={3}>

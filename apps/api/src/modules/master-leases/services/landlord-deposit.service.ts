@@ -4,12 +4,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   resolveDepositStatus,
   summarizeDepositTransactions,
 } from '../../../common/utils/deposit.util';
 import { subMoney } from '../../../common/utils/money.util';
+import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { ListLandlordDepositsQueryDto } from '../dto/list-landlord-deposits-query.dto';
 import {
   LandlordDepositTransaction,
   LandlordDepositTransactionType,
@@ -56,16 +59,23 @@ export class LandlordDepositService {
     );
   }
 
-  /** 付房东押金台账：含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
-  list(status?: LandlordDepositStatus): Promise<LandlordDeposit[]> {
-    return this.deposits().find({
-      where: { ...(status ? { status } : {}) },
-      relations: {
-        masterLease: { apartment: true, landlord: true },
-        transactions: true,
+  /** 付房东押金台账：分页，含拿房合同/公寓/房东与流水（按创建时间倒序，流水按时间正序） */
+  async list(
+    query: ListLandlordDepositsQueryDto,
+  ): Promise<PaginatedResult<LandlordDeposit>> {
+    return paginate(
+      this.deposits(),
+      {
+        where: { ...(query.status ? { status: query.status } : {}) },
+        relations: {
+          masterLease: { apartment: true, landlord: true },
+          transactions: true,
+        },
+        order: { createdAt: 'DESC', transactions: { paidAt: 'ASC' } },
       },
-      order: { createdAt: 'DESC', transactions: { paidAt: 'ASC' } },
-    });
+      query.page,
+      query.pageSize,
+    );
   }
 
   /** 新建押金记录（初始 UNPAID） */

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  useBillsControllerList,
+  useBillsControllerLeaseGroups,
   useLeasesControllerGetById,
   useLeasesControllerTerminate,
 } from '@rental-hub/api-client';
@@ -19,7 +19,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     await importOriginal<typeof import('@rental-hub/api-client')>();
   return {
     ...actual,
-    useBillsControllerList: vi.fn(),
+    useBillsControllerLeaseGroups: vi.fn(),
     useLeasesControllerGetById: vi.fn(),
     useLeasesControllerTerminate: vi.fn(),
   };
@@ -30,7 +30,10 @@ const mutation = createMutationMock();
 beforeEach(() => {
   mutation.mutate.mockClear();
   mockHook(useLeasesControllerTerminate, mutation.hook);
-  mockHook(useBillsControllerList, createQueryMock({ items: [] }).hook);
+  mockHook(
+    useBillsControllerLeaseGroups,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
   mockHook(
     useLeasesControllerGetById,
     createQueryMock(

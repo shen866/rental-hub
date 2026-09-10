@@ -41,6 +41,7 @@ import {
   getBaselineReadings,
   getDefaultRentFrom,
 } from '../../lib/import-defaults';
+import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { ImportReadingModal } from './ImportReadingModal';
@@ -415,12 +416,14 @@ export function LeaseHandoverDrawer({
     data: billsData,
     isLoading: billsLoading,
     isError: billsError,
-  } = useImportsControllerHandoverBills(leaseId ?? '', {
-    query: { enabled: lease !== null && !!leaseId },
-  });
+  } = useImportsControllerHandoverBills(
+    leaseId ?? '',
+    { pageSize: MAX_PAGE_SIZE },
+    { query: { enabled: lease !== null && !!leaseId } },
+  );
   const unverifiedBills = useMemo(
     () =>
-      (billsData?.data ?? []).filter(
+      (billsData?.data?.items ?? []).filter(
         (bill) => bill.status === BillStatus.UNVERIFIED,
       ),
     [billsData],
@@ -501,7 +504,7 @@ export function LeaseHandoverDrawer({
           lease.startDate,
           handover.takeoverDate,
           handover.cycleKnown ? lease.rentCycle : rentCycleValue,
-          billsData.data,
+          billsData.data.items,
         )
       : undefined;
 
