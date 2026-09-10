@@ -8,6 +8,7 @@ import { saveMeterReading } from '../utils/save-meter-reading';
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import {
@@ -100,6 +101,8 @@ function buildPrepaidItems(
 /** 账期计算与账单生成引擎（供 leases 模块复用，多表写操作可传外部事务） */
 @Injectable()
 export class BillingEngineService {
+  private readonly logger = new Logger(BillingEngineService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: PaymentsService,
@@ -466,8 +469,12 @@ export class BillingEngineService {
         });
         waterItem.amount = waterAmount;
         powerItem.amount = powerAmount;
-      } catch {
+      } catch (error) {
         // 读数倒退：水电按 0 出账，待人工修正
+        this.logger.warn(
+          `租约 ${lease.id}（房间 ${lease.roomId}）后付账期 ${periods.postpaid.start.toISOString().slice(0, 10)}~${periods.postpaid.end.toISOString().slice(0, 10)} 水电读数倒退，按 0 出账待人工修正`,
+          error as Error,
+        );
       }
     }
     return { items: [waterItem, powerItem], status };
@@ -945,7 +952,12 @@ export class BillingEngineService {
         currentPower: billingValue(readings.currentPower!),
         powerUnitPrice: bill.lease.powerUnitPrice,
       });
-    } catch {
+    } catch (error) {
+      // 读数倒退：无法计算，保持原状并落告警，避免待抄表账单被静默卡死
+      this.logger.warn(
+        `账单 ${bill.id}（租约 ${bill.leaseId}）水电读数倒退，重算中止保持原状待人工修正`,
+        error as Error,
+      );
       return bill;
     }
 

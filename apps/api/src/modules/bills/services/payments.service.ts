@@ -197,6 +197,12 @@ export class PaymentsService {
         this.recordBillPayment(billId, userId, input, transaction),
       );
     }
+    // FOR UPDATE 不能与关系 JOIN 同用：先锁行，再加载关系
+    const locked = await this.bills(manager).findOne({
+      where: { id: billId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!locked) throw new NotFoundException('账单不存在');
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { lease: true },
@@ -296,35 +302,37 @@ export class PaymentsService {
     const lease = await this.leaseQueries.findById(leaseId);
     if (!lease) throw new NotFoundException('租约不存在');
 
-    const bills = await this.bills().find({
-      where: {
-        leaseId,
-        status: BillStatus.UNPAID,
-      },
-      order: { billingDate: 'ASC' },
-    });
-
     const paymentAmount = roundMoney(input.amount);
     const discount = roundMoney(input.discountAmount ?? 0);
     if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
     if (discount < 0 || discount > 10)
       throw new BadRequestException('减免金额必须在 0~10 元之间');
 
-    const totalRemaining = sumTotalRemaining(bills);
-    const totalSettlement = addMoney(paymentAmount, discount);
-    if (totalSettlement > totalRemaining)
-      throw new BadRequestException(
-        `收款金额加减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
+    return this.dataSource.transaction(async (manager) => {
+      // 事务内锁定全部待收账单后再校验与分摊，避免并发租约级收款合计超收
+      const bills = await this.bills(manager).find({
+        where: {
+          leaseId,
+          status: BillStatus.UNPAID,
+        },
+        order: { billingDate: 'ASC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      const totalRemaining = sumTotalRemaining(bills);
+      const totalSettlement = addMoney(paymentAmount, discount);
+      if (totalSettlement > totalRemaining)
+        throw new BadRequestException(
+          `收款金额加减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
+        );
+
+      // 分摊：实收优先填满旧账单，减免只补最后一笔尾差
+      const { allocations, fullyPaidBillIds } = allocatePayment(
+        bills,
+        paymentAmount,
+        discount,
       );
 
-    // 分摊：实收优先填满旧账单，减免只补最后一笔尾差
-    const { allocations, fullyPaidBillIds } = allocatePayment(
-      bills,
-      paymentAmount,
-      discount,
-    );
-
-    return this.dataSource.transaction(async (manager) => {
       const created: Payment[] = [];
       for (const allocation of allocations) {
         const payment = await this.payments(manager).save(
