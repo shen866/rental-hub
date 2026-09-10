@@ -69,8 +69,6 @@ interface UpdateForm {
   powerUnitPrice: number;
   /** 可选：补定/延长结束日（自动续租中的不定期租约可在此转回固定期限） */
   endDate?: Dayjs;
-  /** 可选：到期是否自动续租 */
-  autoRenew?: boolean;
   fees?: { type: string; name: string; amount: number }[];
 }
 
@@ -82,7 +80,6 @@ interface RenewForm {
   powerUnitPrice?: number;
   roomDepositAmount?: number;
   keyDepositAmount?: number;
-  autoRenew?: boolean;
 }
 
 /** 租期展示文本：无结束日（自动续租的不定期租约）显示「不定期」 */
@@ -125,6 +122,20 @@ export default function LeaseDetailPage() {
   const updateMutation = useLeasesControllerUpdate({
     mutation: { onSuccess: onSuccess('租约已变更'), onError: showError },
   });
+  // 独立的到期自动续租开关：仅传 autoRenew 单字段（后端 update 支持部分更新）
+  const autoRenewMutation = useLeasesControllerUpdate({
+    mutation: {
+      onSuccess: (_data, variables) => {
+        message.success(
+          variables.data.autoRenew
+            ? '已开启到期自动续租'
+            : '已关闭到期自动续租',
+        );
+        void refetch();
+      },
+      onError: showError,
+    },
+  });
   const renewMutation = useLeasesControllerRenew({
     mutation: {
       onSuccess: onSuccess('续租成功，已生成新租约并结转押金'),
@@ -153,13 +164,15 @@ export default function LeaseDetailPage() {
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease.endDate === null || lease.endDate === undefined;
+  const autoRenewText = lease.autoRenew
+    ? '开启（到期未退自动转不定期）'
+    : '关闭（到期转为已过期）';
 
   const openUpdate = () => {
     updateForm.setFieldsValue({
       rentAmount: lease.rentAmount,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
-      autoRenew: lease.autoRenew,
       ...(lease.endDate ? { endDate: dayjs(lease.endDate) } : {}),
       fees: lease.fees.map((f) => ({
         type: f.type,
@@ -178,7 +191,6 @@ export default function LeaseDetailPage() {
       powerUnitPrice: lease.powerUnitPrice,
       roomDepositAmount: lease.depositAmount,
       keyDepositAmount: lease.keyDepositAmount,
-      autoRenew: lease.autoRenew,
     });
     setActiveModal('renew');
   };
@@ -190,9 +202,6 @@ export default function LeaseDetailPage() {
       powerUnitPrice: values.powerUnitPrice,
       ...(values.endDate
         ? { endDate: values.endDate.format('YYYY-MM-DD') }
-        : {}),
-      ...(values.autoRenew !== undefined
-        ? { autoRenew: values.autoRenew }
         : {}),
       fees: (values.fees ?? []).map((f) => ({
         type: f.type as NonNullable<UpdateLeaseDto['fees']>[number]['type'],
@@ -225,9 +234,6 @@ export default function LeaseDetailPage() {
       ...(values.keyDepositAmount !== undefined &&
       values.keyDepositAmount !== null
         ? { keyDepositAmount: values.keyDepositAmount }
-        : {}),
-      ...(values.autoRenew !== undefined
-        ? { autoRenew: values.autoRenew }
         : {}),
     };
     renewMutation.mutate({ id, data: dto });
@@ -404,10 +410,21 @@ export default function LeaseDetailPage() {
                       {lease.originalEndDate &&
                         ` · 原结束日 ${formatDate(lease.originalEndDate)}`}
                     </span>
-                  ) : lease.autoRenew ? (
-                    '开启（到期未退自动转不定期）'
                   ) : (
-                    '关闭（到期转为已到期）'
+                    <Space>
+                      <Switch
+                        checked={lease.autoRenew ?? false}
+                        disabled={!canUpdate}
+                        loading={autoRenewMutation.isPending}
+                        onChange={(checked) =>
+                          autoRenewMutation.mutate({
+                            id,
+                            data: { autoRenew: checked },
+                          })
+                        }
+                      />
+                      <span>{autoRenewText}</span>
+                    </Space>
                   )}
                 </Descriptions.Item>
                 <Descriptions.Item label="账期">
@@ -636,26 +653,16 @@ export default function LeaseDetailPage() {
               description="填写「结束日期」可将不定期租约转回固定期限（如谈妥退房日或准备续租）。"
             />
           )}
-          <Space size={16} wrap align="start">
-            <Form.Item
-              name="endDate"
-              label="结束日期（可选，补定/延长）"
-              extra="不填则维持现状；自动续租中的不定期租约填写后转回固定期限"
-            >
-              <DatePicker
-                style={{ width: 220 }}
-                disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
-              />
-            </Form.Item>
-            <Form.Item
-              name="autoRenew"
-              label="到期自动续租"
-              valuePropName="checked"
-              extra="开启：到期未退自动转入不定期；关闭：到期转为已到期"
-            >
-              <Switch />
-            </Form.Item>
-          </Space>
+          <Form.Item
+            name="endDate"
+            label="结束日期（可选，补定/延长）"
+            extra="不填则维持现状；自动续租中的不定期租约填写后转回固定期限"
+          >
+            <DatePicker
+              style={{ width: 220 }}
+              disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
+            />
+          </Form.Item>
           <Typography.Text type="secondary">
             附加费将整体替换为以下内容：
           </Typography.Text>
@@ -672,7 +679,8 @@ export default function LeaseDetailPage() {
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
-          续租将生成一条 RENEWED 关联的新租约，原租约押金自动结转到新租约。
+          续租将生成一条 RENEWED
+          关联的新租约，原租约押金自动结转到新租约；新租约沿用当前「到期自动续租」设置，生成后可在新租约详情中调整。
         </Typography.Paragraph>
         <Form<RenewForm>
           form={renewForm}
@@ -709,14 +717,6 @@ export default function LeaseDetailPage() {
               <InputNumber min={0} precision={2} style={{ width: 160 }} />
             </Form.Item>
           </Space>
-          <Form.Item
-            name="autoRenew"
-            label="到期自动续租"
-            valuePropName="checked"
-            extra="开启：新租约到期未退自动转入不定期；关闭：到期转为已到期（缺省沿用旧租约）"
-          >
-            <Switch />
-          </Form.Item>
         </Form>
       </Modal>
     </div>
