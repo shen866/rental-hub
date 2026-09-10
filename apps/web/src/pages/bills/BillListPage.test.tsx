@@ -698,6 +698,23 @@ describe('BillListPage URL 参数', () => {
       await screen.findByText('请选择一笔待收账单后点击「收款」'),
     ).toBeInTheDocument();
   });
+
+  it('?leaseId= 仅展示该租约的账单，关闭标签后恢复', async () => {
+    const { billA, billB, billC } = buildBills();
+    setupPage([billA, billB, billC], '/bills?collect=1&leaseId=lease-2');
+
+    // 按房间视图（默认）：仅剩 202 分组，筛选栏出现租约标签
+    expect(screen.getByText('202')).toBeInTheDocument();
+    expect(screen.queryByText('101')).not.toBeInTheDocument();
+    expect(screen.getByText('仅显示该租约的账单')).toBeInTheDocument();
+
+    // 关闭租约标签 → 恢复全部
+    await userEvent.click(
+      document.querySelector('.ant-tag-close-icon') as HTMLElement,
+    );
+    expect(screen.getByText('101')).toBeInTheDocument();
+    expect(screen.queryByText('仅显示该租约的账单')).not.toBeInTheDocument();
+  });
 });
 
 describe('BillListPage 明细抽屉', () => {

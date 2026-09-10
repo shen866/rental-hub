@@ -163,6 +163,10 @@ export default function CheckoutDetailPage() {
   const isVoided = checkout.status === 'VOID';
   const endDate = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
 
+  // 跳到账单列表收该租约的待收账单（按房间视图一键收款，含结算轧差单）
+  const goCollectBills = () =>
+    void navigate(`/bills?collect=1&leaseId=${checkout.leaseId ?? ''}`);
+
   // 关联对象摘要
   const targetLabel = isTenantSide
     ? `${checkout.lease?.room?.apartment?.name ?? ''} ${checkout.lease?.room?.roomNo ?? ''} · ${checkout.lease?.tenant?.name ?? ''}`
@@ -453,7 +457,16 @@ export default function CheckoutDetailPage() {
                           title={`结算账单待补收 ${formatAmount(
                             settlementBill.totalAmount -
                               settlementBill.paidAmount,
-                          )} 元，请到账单列表收款。`}
+                          )} 元，可到账单列表收款`}
+                          action={
+                            <Button
+                              type="primary"
+                              size="small"
+                              onClick={goCollectBills}
+                            >
+                              去收款
+                            </Button>
+                          }
                         />
                       )}
                   </>
@@ -468,6 +481,11 @@ export default function CheckoutDetailPage() {
                 style={{ marginBottom: 16 }}
                 title={`周期账单未收 ${formatAmount(settlement.unpaidAmount)} 元`}
                 description="原周期账单保持不变，退租后请到账单列表按原额继续收取。"
+                action={
+                  <Button type="primary" size="small" onClick={goCollectBills}>
+                    去收款
+                  </Button>
+                }
               />
             )}
           </>

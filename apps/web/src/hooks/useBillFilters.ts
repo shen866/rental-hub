@@ -23,7 +23,7 @@ export const BILL_SEGMENT_LABELS: Record<BillSegment, string> = {
 };
 
 /**
- * 账单列表筛选：分段状态 / 视图模式 / 公寓 / 关键词 / 仅看逾期，
+ * 账单列表筛选：分段状态 / 视图模式 / 公寓 / 租约 / 关键词 / 仅看逾期，
  * 客户端过滤 + 排序（逾期行置顶，按逾期天数降序），并消费入口 URL 参数。
  */
 export function useBillFilters(bills: Bill[]) {
@@ -34,14 +34,16 @@ export function useBillFilters(bills: Bill[]) {
   const [apartmentId, setApartmentIdState] = useState<string>();
   const [keyword, setKeywordState] = useState('');
   const [overdueOnly, setOverdueOnlyState] = useState(false);
+  const [leaseId, setLeaseIdState] = useState<string>();
   const [page, setPage] = useState(1);
 
-  // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1
+  // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1 / ?leaseId=租约
   useEffect(() => {
     const overdue = searchParams.get('overdue');
     const unverified = searchParams.get('unverified');
     const due = searchParams.get('due');
     const q = searchParams.get('q');
+    const leaseIdParam = searchParams.get('leaseId');
     if (overdue === '1') {
       setSegmentState('overdue');
       setOverdueOnlyState(true);
@@ -52,13 +54,21 @@ export function useBillFilters(bills: Bill[]) {
       setSegmentState('unpaid');
     }
     if (q) setKeywordState(q);
+    if (leaseIdParam) setLeaseIdState(leaseIdParam);
     if (searchParams.get('collect') === '1') {
       setSegmentState('unpaid');
       message.info('请选择一笔待收账单后点击「收款」');
     }
-    if (overdue || unverified || due || q || searchParams.get('collect')) {
+    if (
+      overdue ||
+      unverified ||
+      due ||
+      q ||
+      leaseIdParam ||
+      searchParams.get('collect')
+    ) {
       const next = new URLSearchParams(searchParams);
-      ['overdue', 'unverified', 'due', 'q', 'collect'].forEach((k) =>
+      ['overdue', 'unverified', 'due', 'q', 'leaseId', 'collect'].forEach((k) =>
         next.delete(k),
       );
       setSearchParams(next, { replace: true });
@@ -81,6 +91,10 @@ export function useBillFilters(bills: Bill[]) {
   };
   const setKeyword = (kw: string) => {
     setKeywordState(kw);
+    setPage(1);
+  };
+  const setLeaseId = (id: string | undefined) => {
+    setLeaseIdState(id);
     setPage(1);
   };
   const toggleOverdueOnly = (next: boolean) => {
@@ -117,6 +131,9 @@ export function useBillFilters(bills: Bill[]) {
     if (apartmentId) {
       list = list.filter((b) => b.lease?.room?.apartment?.id === apartmentId);
     }
+    if (leaseId) {
+      list = list.filter((b) => b.leaseId === leaseId);
+    }
     if (keyword.trim()) {
       const kw = keyword.trim();
       list = list.filter(
@@ -136,13 +153,14 @@ export function useBillFilters(bills: Bill[]) {
       if (!b.dueDate) return -1;
       return dayjs(a.dueDate).valueOf() - dayjs(b.dueDate).valueOf();
     });
-  }, [bills, segment, overdueOnly, apartmentId, keyword]);
+  }, [bills, segment, overdueOnly, apartmentId, keyword, leaseId]);
 
   // 按账单空态区分：无任何筛选时的空列表可引导生成账单；有筛选时仅提示无匹配
   const hasActiveFilter =
     segment !== 'all' ||
     overdueOnly ||
     apartmentId !== undefined ||
+    leaseId !== undefined ||
     keyword.trim() !== '';
 
   return {
@@ -151,6 +169,7 @@ export function useBillFilters(bills: Bill[]) {
     apartmentId,
     keyword,
     overdueOnly,
+    leaseId,
     page,
     counts,
     filtered,
@@ -160,6 +179,7 @@ export function useBillFilters(bills: Bill[]) {
     setViewMode,
     setApartmentId,
     setKeyword,
+    setLeaseId,
     toggleOverdueOnly,
   };
 }
