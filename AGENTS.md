@@ -43,27 +43,6 @@ pnpm dev:api                 # 后端：http://localhost:3006/api，Swagger UI �
 pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api 代理到 3006
 ```
 
-环境变量统一放在 monorepo **根目录**（`.env.local` / `.env`），API（NestJS ConfigModule）与 Web（Vite `envDir`）共享同一份。
-
-## 构建与测试命令
-
-### 根目录（常用）
-
-| 命令                 | 说明                                           |
-| -------------------- | ---------------------------------------------- |
-| `pnpm build`         | 全部包构建                                     |
-| `pnpm test`          | 全部包单测                                     |
-| `pnpm lint:ci`       | 全仓库 ESLint（不带 --fix，CI 同款）           |
-| `pnpm typecheck`     | 全仓库 TypeScript 类型检查                     |
-| `pnpm format:check`  | Prettier 格式检查                              |
-| `pnpm codegen`       | 后端导出 openapi.json → orval 生成前端客户端   |
-| `pnpm codegen:check` | 校验 OpenAPI 契约与生成产物是否最新（CI 门禁） |
-| `pnpm migration:run` | 执行 TypeORM 数据库迁移                        |
-| `pnpm db:dev` 等     | 开发数据库的启动/停止/日志                     |
-| `pnpm prod:up` 等    | 本地 docker compose 验证生产构建               |
-
-端侧专项命令（单测 / e2e / 迁移 / 构建细节）见 `apps/api/AGENTS.md` 与 `apps/web/AGENTS.md`。
-
 ## API 契约工作流（重要）
 
 前端不手写请求代码，链路为：**后端 NestJS 装饰器 → openapi.json → orval → React Query hooks**。
@@ -71,33 +50,6 @@ pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api �
 1. 修改后端接口后运行 `pnpm codegen`（会重建后端、导出 `apps/api/openapi.json`、用 orval 按 tags 拆分生成到 `packages/api-client/src/generated/`）。
 2. `src/generated` 是产物、不入库；手写层是 `custom-instance.ts`（注入 `Authorization: Bearer`，解包统一响应 `{ data: ... }`，401 时清除 token 并跳转 `/login`，错误抛 `ApiError`）。
 3. CI 的 `codegen:check` 会验证契约与产物一致，改接口忘跑 codegen 会导致 CI 失败。
-
-## CI/CD 与部署
-
-流水线基于 GitHub Actions（Node 22、pnpm 10.33.0，与 Dockerfile 的 corepack 版本保持一致）：
-
-| 流水线         | 触发                      | 内容                                                                                                              |
-| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`       | push / PR main            | 静态检查（lint/format/typecheck）、OpenAPI 契约、API/Web 单测、e2e（自带 PostgreSQL service）、迁移守卫、依赖审计 |
-| `cd.yml`       | CI 在 main 通过后自动触发 | 调用 Coolify Deploy Webhook（Secret：`COOLIFY_DEPLOY_WEBHOOK_URL`）                                               |
-| `security.yml` | push / PR main / 每周     | CodeQL、gitleaks 密钥扫描、pnpm audit、Dependabot                                                                 |
-
-本地提交门禁：husky + lint-staged，`git commit` 前对暂存文件执行 `eslint --fix` 与 `prettier --write`。
-
-生产部署由服务器上的 **Coolify** 管理：从 main 源码构建 `docker-compose.yml` 三个服务（postgres / api / web），Traefik 负责域名与 HTTPS，定时任务每日 pg_dump 备份到 `BACKUP_DIR`。详见 `docs/Coolify部署指南.md`、`docs/CICD体系设计.md`。首次部署后访问 Web 进入一次性初始化向导（创建组织与 owner 账号），公网部署应配置 `SETUP_TOKEN`。
-
-## 环境变量
-
-模板见 `.env.example`，统一放在 monorepo 根目录（`.env.local` / `.env`）：
-
-- 前端：`VITE_API_TARGET`（开发期 Vite 代理目标）
-- Docker 部署：`DB_USER` / `DB_PASSWORD` / `DB_NAME` / `BACKUP_DIR` / `DB_PORT`
-- 后端运行时变量（`JWT_SECRET`、`DATABASE_URL`、`CORS_ORIGINS` 等）见 `apps/api/AGENTS.md`
-
-## 安全注意事项
-
-- 密钥、`.env.local`、`.env` 不得入库；仓库配置 gitleaks 扫描。
-- 后端安全清单（helmet / 限流 / CORS 白名单 / 鉴权改动检查项）见 `apps/api/AGENTS.md`。
 
 ## 代码规范
 
