@@ -33,6 +33,10 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
+import {
+  ApplyUtilityReadingsBatchDto,
+  UtilityReadingBatchItemResultDto,
+} from '../dto/utility-reading-batch.dto';
 import { PaymentsService } from './payments.service';
 import { startOfDay } from '../../../common/utils/date.util';
 import {
@@ -908,6 +912,31 @@ export class BillingEngineService {
       where: { id: bill.id },
       relations: { items: true },
     }) as Promise<Bill>;
+  }
+
+  /**
+   * 批量补录水电读数：逐账单独立事务（复用 applyUtilityReadingToBill），
+   * 单期校验失败只标记该条，不影响其他期次。
+   */
+  async applyUtilityReadingsBatch(
+    input: ApplyUtilityReadingsBatchDto,
+  ): Promise<UtilityReadingBatchItemResultDto[]> {
+    const results: UtilityReadingBatchItemResultDto[] = [];
+    for (const item of input.items) {
+      const { billId, ...readings } = item;
+      try {
+        await this.applyUtilityReadingToBill(billId, readings);
+        results.push({ billId, success: true });
+      } catch (error) {
+        if (!(
+          error instanceof BadRequestException ||
+          error instanceof NotFoundException
+        ))
+          throw error;
+        results.push({ billId, success: false, error: error.message });
+      }
+    }
+    return results;
   }
 
   /** 按已有抄表读数重算账单水电条目；读数不足或倒退时保持原状 */

@@ -1,6 +1,15 @@
 import { MeterTransitionDto } from '../dto/meter-transition.dto';
+import {
+  MeterReadingBatchItemResultDto,
+  RecordMeterReadingsBatchDto,
+} from '../dto/record-meter-readings-batch.dto';
 import { saveMeterReading } from '../utils/save-meter-reading';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { Between, DataSource, In } from 'typeorm';
@@ -174,6 +183,34 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
+  }
+
+  /**
+   * 批量录入读数：逐房间独立提交（复用 record 的事务与账单重试），
+   * 单个房间的业务校验失败只标记该条，不影响其他房间。
+   */
+  async recordBatch(
+    input: RecordMeterReadingsBatchDto,
+  ): Promise<MeterReadingBatchItemResultDto[]> {
+    const results: MeterReadingBatchItemResultDto[] = [];
+    for (const item of input.readings) {
+      try {
+        await this.record(item);
+        results.push({ roomId: item.roomId, success: true });
+      } catch (error) {
+        if (!(
+          error instanceof BadRequestException ||
+          error instanceof NotFoundException
+        ))
+          throw error;
+        results.push({
+          roomId: item.roomId,
+          success: false,
+          error: error.message,
+        });
+      }
+    }
+    return results;
   }
 
   /** 有待抄表房间的列表（ACTIVE 租约房间及各房间最新水电读数 + 下次出账日预告） */

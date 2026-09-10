@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Table, Tabs } from 'antd';
+import { App, Button, Space, Table, Tabs } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -16,6 +16,7 @@ import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { mergeReadingsByDate } from '../../lib/meter-reading';
 import {
+  BatchMeterReadingModal,
   EmptyState,
   MeterReadingHistoryModal,
   MeterReadingRecordModal,
@@ -32,6 +33,7 @@ export default function MeterReadingPage() {
   const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
     null,
   );
+  const [batchOpen, setBatchOpen] = useState(false);
 
   const pendingQuery = useMeterReadingsControllerListRooms();
   const pendingRooms: MeterReadingRoomDto[] = pendingQuery.data?.data ?? [];
@@ -187,17 +189,26 @@ export default function MeterReadingPage() {
   ];
 
   const pendingTab = (
-    <Table<MeterReadingRoomDto>
-      rowKey="leaseId"
-      loading={pendingQuery.isLoading}
-      columns={pendingColumns}
-      dataSource={upcomingRooms}
-      scroll={{ x: 'max-content' }}
-      locale={{
-        emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
-      }}
-      pagination={{ pageSize: 20 }}
-    />
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Button
+        type="primary"
+        disabled={upcomingRooms.length === 0}
+        onClick={() => setBatchOpen(true)}
+      >
+        批量录入读数
+      </Button>
+      <Table<MeterReadingRoomDto>
+        rowKey="leaseId"
+        loading={pendingQuery.isLoading}
+        columns={pendingColumns}
+        dataSource={upcomingRooms}
+        scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
+        }}
+        pagination={{ pageSize: 20 }}
+      />
+    </Space>
   );
 
   const allRoomsTab = (
@@ -262,6 +273,17 @@ export default function MeterReadingPage() {
         rows={historyRows}
         onCancel={() => setHistoryRoom(null)}
       />
+      {batchOpen && (
+        <BatchMeterReadingModal
+          rooms={upcomingRooms}
+          onClose={() => setBatchOpen(false)}
+          onAnySaved={() => {
+            void queryClient.invalidateQueries({
+              queryKey: getMeterReadingsControllerListRoomsQueryKey(),
+            });
+          }}
+        />
+      )}
     </>
   );
 }

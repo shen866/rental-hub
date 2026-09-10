@@ -1,0 +1,168 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
+import { useMeterReadingsControllerRecordBatch } from '@rental-hub/api-client';
+import type {
+  MeterReadingBatchItemResultDto,
+  MeterReadingRoomDto,
+} from '@rental-hub/api-client';
+import {
+  createMutationMock,
+  mockHook,
+  renderWithProviders,
+} from '../../test/utils';
+import { BatchMeterReadingModal } from './BatchMeterReadingModal';
+
+vi.mock('@rental-hub/api-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@rental-hub/api-client')>()),
+  useMeterReadingsControllerRecordBatch: vi.fn(),
+}));
+
+const makeRoom = (
+  overrides: Partial<MeterReadingRoomDto>,
+): MeterReadingRoomDto =>
+  ({
+    leaseId: `lease-${overrides.roomId}`,
+    tenantId: 'tenant-1',
+    roomNo: '101',
+    apartmentId: 'apt-1',
+    apartmentName: '公寓A',
+    lastWaterReadingDate: null,
+    lastWaterValue: null,
+    lastPowerReadingDate: null,
+    lastPowerValue: null,
+    nextBillingDate: null,
+    upcoming: true,
+    readingsReady: false,
+    ...overrides,
+  }) as MeterReadingRoomDto;
+
+const rooms = [
+  makeRoom({
+    roomId: 'room-1',
+    roomNo: '101',
+    lastWaterValue: 100,
+    lastPowerValue: 200,
+  }),
+  makeRoom({
+    roomId: 'room-2',
+    roomNo: '102',
+    lastWaterValue: 300,
+    lastPowerValue: 400,
+  }),
+];
+
+function setupModal() {
+  const onClose = vi.fn();
+  const onAnySaved = vi.fn();
+  renderWithProviders(
+    <BatchMeterReadingModal
+      rooms={rooms}
+      onClose={onClose}
+      onAnySaved={onAnySaved}
+    />,
+  );
+  return { onClose, onAnySaved };
+}
+
+/** 表格中第 index 行的读数输入框（先水表后电表） */
+const readingInput = (row: number, column: 'water' | 'power') =>
+  screen.getAllByRole('spinbutton')[row * 2 + (column === 'water' ? 0 : 1)];
+
+async function submit() {
+  await userEvent.click(screen.getByRole('button', { name: /提交全部/ }));
+}
+
+describe('BatchMeterReadingModal', () => {
+  const batch = createMutationMock<{
+    data: MeterReadingBatchItemResultDto[];
+  }>();
+
+  beforeEach(() => {
+    mockHook(useMeterReadingsControllerRecordBatch, batch.hook);
+    batch.mutate.mockClear();
+  });
+
+  it('一行一房展示待抄房间并预填上期读数', () => {
+    setupModal();
+    expect(screen.getByText('公寓A-101')).toBeInTheDocument();
+    expect(screen.getByText('公寓A-102')).toBeInTheDocument();
+    expect(readingInput(0, 'water')).toHaveDisplayValue('100.00');
+    expect(readingInput(0, 'power')).toHaveDisplayValue('200.00');
+    expect(readingInput(1, 'water')).toHaveDisplayValue('300.00');
+  });
+
+  it('提交全部：一次 mutate 提交所有房间的读数载荷', async () => {
+    setupModal();
+    await userEvent.clear(readingInput(0, 'water'));
+    await userEvent.type(readingInput(0, 'water'), '130');
+    await userEvent.clear(readingInput(1, 'power'));
+    await userEvent.type(readingInput(1, 'power'), '460');
+    await submit();
+    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1));
+    expect(batch.mutate).toHaveBeenCalledWith({
+      data: {
+        readings: [
+          {
+            roomId: 'room-1',
+            readingDate: dayjs().format('YYYY-MM-DD'),
+            waterValue: 130,
+            powerValue: 200,
+            note: undefined,
+          },
+          {
+            roomId: 'room-2',
+            readingDate: dayjs().format('YYYY-MM-DD'),
+            waterValue: 300,
+            powerValue: 460,
+            note: undefined,
+          },
+        ],
+      },
+    });
+  });
+
+  it('全部成功：提示并关闭弹窗、刷新待抄列表', async () => {
+    const { onClose, onAnySaved } = setupModal();
+    await submit();
+    batch.triggerSuccess({
+      data: [
+        { roomId: 'room-1', success: true },
+        { roomId: 'room-2', success: true },
+      ],
+    });
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(onAnySaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('部分失败：失败行标注原因，弹窗保留可修正重交', async () => {
+    const { onClose, onAnySaved } = setupModal();
+    await submit();
+    batch.triggerSuccess({
+      data: [
+        { roomId: 'room-1', success: true },
+        { roomId: 'room-2', success: false, error: '该表当日已有读数' },
+      ],
+    });
+    expect(await screen.findByText('该表当日已有读数')).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onAnySaved).toHaveBeenCalledTimes(1);
+  });
+
+  it('读数清空后提交被必填校验拦截', async () => {
+    setupModal();
+    await userEvent.clear(readingInput(0, 'water'));
+    await submit();
+    expect(batch.mutate).not.toHaveBeenCalled();
+  });
+
+  it('移除一行后提交不含该房间', async () => {
+    setupModal();
+    await userEvent.click(screen.getAllByRole('button', { name: /移除/ })[1]);
+    await submit();
+    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1));
+    const payload = batch.mutate.mock.calls[0][0];
+    expect(payload.data.readings).toHaveLength(1);
+    expect(payload.data.readings[0].roomId).toBe('room-1');
+  });
+});

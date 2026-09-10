@@ -12,6 +12,10 @@ import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
+import {
+  MeterReadingBatchItemResultDto,
+  RecordMeterReadingsBatchDto,
+} from '../dto/record-meter-readings-batch.dto';
 import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.dto';
 import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
 import { MeterReading } from '../entities/meter-reading.entity';
@@ -47,5 +51,13 @@ export class MeterReadingsController {
   @ApiBadRequestResponse({ description: '本期读数不能小于上期读数' })
   record(@Body() dto: RecordMeterReadingDto) {
     return this.meterReadingsService.record(dto);
+  }
+
+  @Post('batch')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '批量录入抄表读数（逐房间独立事务，部分成功）' })
+  @ApiCreatedResponse({ type: [MeterReadingBatchItemResultDto] })
+  recordBatch(@Body() dto: RecordMeterReadingsBatchDto) {
+    return this.meterReadingsService.recordBatch(dto);
   }
 }

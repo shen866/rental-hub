@@ -15,5 +15,6 @@ export { default as StatCard } from './StatCard';
 export type { StatTone } from './StatCard';
 export { MeterReadingRecordModal } from './meter-reading/MeterReadingRecordModal';
 export { MeterReadingHistoryModal } from './meter-reading/MeterReadingHistoryModal';
+export { BatchMeterReadingModal } from './meter-reading/BatchMeterReadingModal';
 export { default as LeaseCollectSummary } from './LeaseCollectSummary';
 export { default as VerifyOpeningBillModal } from './VerifyOpeningBillModal';
