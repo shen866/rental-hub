@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Select, Space, Switch, Table, Tooltip } from 'antd';
+import { App, Button, Select, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import {
@@ -67,6 +67,7 @@ export default function BillListPage() {
     apartmentId,
     keyword,
     overdueOnly,
+    leaseId,
     page,
     counts,
     filtered,
@@ -76,6 +77,7 @@ export default function BillListPage() {
     setViewMode,
     setApartmentId,
     setKeyword,
+    setLeaseId,
     toggleOverdueOnly,
   } = useBillFilters(bills);
   const pageSize = 20;
@@ -432,6 +434,15 @@ export default function BillListPage() {
             value={keyword}
             onChange={(value) => setKeyword(value)}
           />
+          {leaseId && (
+            <Tag
+              closable
+              onClose={() => setLeaseId(undefined)}
+              style={{ marginInlineEnd: 0 }}
+            >
+              仅显示该租约的账单
+            </Tag>
+          )}
           <Space style={{ marginLeft: 'auto' }}>
             <Switch
               id="bill-overdue-only"
