@@ -292,13 +292,16 @@ describe('PaymentsService', () => {
     });
 
     it('创建收款记录并刷新账单总额', async () => {
+      const billStub = {
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+      };
       billsRepo.findOne
-        .mockResolvedValueOnce({
-          id: 'b1',
-          status: BillStatus.UNPAID,
-          totalAmount: 1000,
-          paidAmount: 0,
-        })
+        // 第一次为锁行查询，第二次为带租约关系的加载
+        .mockResolvedValueOnce(billStub)
+        .mockResolvedValueOnce(billStub)
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,
@@ -328,13 +331,16 @@ describe('PaymentsService', () => {
     });
 
     it('减免结清尾差后账单为 PAID', async () => {
+      const billStub = {
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+      };
       billsRepo.findOne
-        .mockResolvedValueOnce({
-          id: 'b1',
-          status: BillStatus.UNPAID,
-          totalAmount: 1000,
-          paidAmount: 0,
-        })
+        // 第一次为锁行查询，第二次为带租约关系的加载
+        .mockResolvedValueOnce(billStub)
+        .mockResolvedValueOnce(billStub)
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,

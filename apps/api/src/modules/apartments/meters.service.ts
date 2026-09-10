@@ -66,7 +66,11 @@ export class MetersService {
         where: { id: dto.roomId, apartmentId },
       });
       if (!room) throw new NotFoundException('房间不存在或不属于该公寓');
+      if (await this.findRoomMeter(room.id, dto.type))
+        throw new BadRequestException('该房间已存在此类型的表计');
       roomId = room.id;
+    } else if (await this.findApartmentMeter(apartmentId, dto.type)) {
+      throw new BadRequestException('该公寓已存在此类型的表计');
     }
 
     return this.metersRepository.save(
@@ -116,7 +120,7 @@ export class MetersService {
     });
   }
 
-  /** 解析房间分表，不存在则按需创建（保证抄表/出账链路不中断） */
+  /** 解析房间分表，不存在则按需创建（ON CONFLICT 兜底并发首建，保证抄表/出账链路不中断） */
   async findOrCreateRoomMeter(
     roomId: string,
     type: MeterType,
@@ -125,16 +129,22 @@ export class MetersService {
     const existing = await this.findRoomMeter(roomId, type, manager);
     if (existing) return existing;
     const meters = this.meters(manager);
-    return meters.save(
-      meters.create({
+    await meters
+      .createQueryBuilder()
+      .insert()
+      .into(Meter)
+      .values({
         scope: MeterScope.ROOM,
         type,
         roomId,
         apartmentId: null,
         code: this.autoCode(MeterScope.ROOM, type),
         initialValue: 0,
-      }),
-    );
+      })
+      // 唯一索引冲突（并发首建）时忽略，随后重查必然命中
+      .orIgnore()
+      .execute();
+    return meters.findOneByOrFail({ scope: MeterScope.ROOM, roomId, type });
   }
 
   /** 解析公寓总表，不存在则按需创建 */
@@ -146,16 +156,25 @@ export class MetersService {
     const existing = await this.findApartmentMeter(apartmentId, type, manager);
     if (existing) return existing;
     const meters = this.meters(manager);
-    return meters.save(
-      meters.create({
+    await meters
+      .createQueryBuilder()
+      .insert()
+      .into(Meter)
+      .values({
         scope: MeterScope.APARTMENT,
         type,
         roomId: null,
         apartmentId,
         code: this.autoCode(MeterScope.APARTMENT, type),
         initialValue: 0,
-      }),
-    );
+      })
+      .orIgnore()
+      .execute();
+    return meters.findOneByOrFail({
+      scope: MeterScope.APARTMENT,
+      apartmentId,
+      type,
+    });
   }
 
   private autoCode(scope: MeterScope, type: MeterType): string {

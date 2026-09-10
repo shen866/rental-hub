@@ -512,15 +512,17 @@ export class CheckoutService {
    * 口径：仅回退状态机与押金流水；已发生的收款/退付流水保留留痕。
    */
   async void(id: string, reason: string) {
-    const checkout = await this.dataSource.getRepository(Checkout).findOne({
-      where: { id },
-    });
-    if (!checkout) throw new NotFoundException('验收单不存在');
-    if (checkout.status !== CheckoutStatus.SETTLED) {
-      throw new BadRequestException('仅已结算的验收单可以作废');
-    }
-
     await this.dataSource.transaction(async (manager) => {
+      // 锁定验收单行后再校验状态，拦截并发重复作废（否则押金退付流水会被双倍负冲）
+      const checkout = await manager.getRepository(Checkout).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!checkout) throw new NotFoundException('验收单不存在');
+      if (checkout.status !== CheckoutStatus.SETTLED) {
+        throw new BadRequestException('仅已结算的验收单可以作废');
+      }
+
       const settlementRepo = manager.getRepository(Settlement);
       const settlement = await settlementRepo.findOne({
         where: { checkoutId: id },
@@ -564,8 +566,10 @@ export class CheckoutService {
     }
     await this.reverseDepositRefunds(checkout.id, manager);
 
+    // 锁定租约行后回退，与 terminateLease 的加锁顺序一致，串行化并发结算/作废
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: checkout.leaseId! },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!lease || lease.status !== LeaseStatus.TERMINATED) return;
     // 不定期租约（无结束日）回退为 ACTIVE；固定期限按结束日是否已过判定
@@ -615,9 +619,11 @@ export class CheckoutService {
     checkout: Checkout,
     manager: EntityManager,
   ) {
-    const masterLease = await manager
-      .getRepository(MasterLease)
-      .findOne({ where: { id: checkout.masterLeaseId! } });
+    // 锁定合同行后回退，与终止拿房合同的加锁顺序一致，串行化并发结算/作废
+    const masterLease = await manager.getRepository(MasterLease).findOne({
+      where: { id: checkout.masterLeaseId! },
+      lock: { mode: 'pessimistic_write' },
+    });
     if (!masterLease || masterLease.status !== MasterLeaseStatus.TERMINATED)
       return;
     const restored = startOfDay(masterLease.endDate).isBefore(

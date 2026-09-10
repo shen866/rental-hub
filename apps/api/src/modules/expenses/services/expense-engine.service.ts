@@ -1,5 +1,5 @@
 import { billingValue, utilityAmount } from '../../bills';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
 import { startOfDay } from '../../../common/utils/date.util';
@@ -29,6 +29,8 @@ import { ExpensePaymentsService } from './expense-payments.service';
  */
 @Injectable()
 export class ExpenseEngineService {
+  private readonly logger = new Logger(ExpenseEngineService.name);
+
   constructor(
     private readonly dataSource: DataSource,
     private readonly paymentsService: ExpensePaymentsService,
@@ -301,8 +303,12 @@ export class ExpenseEngineService {
               );
             waterItem.amount = waterAmount;
             powerItem.amount = powerAmount;
-          } catch {
+          } catch (error) {
             // 读数倒退：水电按 0 出账，待人工修正
+            this.logger.warn(
+              `拿房合同 ${masterLease.id} 后付账期 ${periods.postpaid.start.toISOString().slice(0, 10)}~${periods.postpaid.end.toISOString().slice(0, 10)} 总表水电读数倒退，按 0 出账待人工修正`,
+              error as Error,
+            );
           }
         }
       }
@@ -436,7 +442,12 @@ export class ExpenseEngineService {
         powerMeter,
         readings,
       );
-    } catch {
+    } catch (error) {
+      // 读数倒退：无法计算，保持原状并落告警，避免待抄表应付被静默卡死
+      this.logger.warn(
+        `应付账单 ${expense.id}（拿房合同 ${expense.masterLeaseId}）总表水电读数倒退，重算中止保持原状待人工修正`,
+        error as Error,
+      );
       return expense;
     }
 

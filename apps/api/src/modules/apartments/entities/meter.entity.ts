@@ -4,6 +4,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -27,6 +28,15 @@ export enum MeterScope {
 
 /** 表计：分表与总表统一建模，靠 scope 区分 */
 @Entity('meters')
+// 同一房间/公寓同一类型最多一块在用表计（软删后可重建），防止并发按需创建出重复表计
+@Index('uq_meters_room_type', ['scope', 'type', 'roomId'], {
+  unique: true,
+  where: 'scope = \'ROOM\' AND "deletedAt" IS NULL',
+})
+@Index('uq_meters_apartment_type', ['scope', 'type', 'apartmentId'], {
+  unique: true,
+  where: 'scope = \'APARTMENT\' AND "deletedAt" IS NULL',
+})
 export class Meter {
   @PrimaryGeneratedColumn('uuid')
   id: string;
