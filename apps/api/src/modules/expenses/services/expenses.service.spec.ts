@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import { Disbursement } from '../entities/disbursement.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
 import { ExpensesService } from './expenses.service';
 
@@ -106,5 +107,137 @@ describe('ExpensesService.recordUtilityBill', () => {
         powerAmount: 1,
       }),
     ).rejects.toThrow(NotFoundException);
+  });
+});
+
+describe('ExpensesService.void / remove', () => {
+  let service: ExpensesService;
+  let expensesRepo: {
+    findOne: jest.Mock;
+    update: jest.Mock;
+    delete: jest.Mock;
+  };
+  let expenseItemsRepo: { update: jest.Mock };
+  let disbursementsRepo: { existsBy: jest.Mock; delete: jest.Mock };
+  let expensePayments: { refreshExpenseTotals: jest.Mock };
+
+  beforeEach(async () => {
+    expensesRepo = { findOne: jest.fn(), update: jest.fn(), delete: jest.fn() };
+    expenseItemsRepo = { update: jest.fn() };
+    disbursementsRepo = {
+      existsBy: jest.fn().mockResolvedValue(false),
+      delete: jest.fn(),
+    };
+    expensePayments = { refreshExpenseTotals: jest.fn() };
+    const repoMap = new Map<unknown, unknown>([
+      [Expense, expensesRepo],
+      [ExpenseItem, expenseItemsRepo],
+      [Disbursement, disbursementsRepo],
+    ]);
+    const dataSource = {
+      getRepository: (entity: unknown) => repoMap.get(entity),
+      transaction: (cb: (manager: unknown) => unknown) =>
+        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ExpensesService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: ExpensePaymentsService, useValue: expensePayments },
+      ],
+    }).compile();
+    service = module.get(ExpensesService);
+  });
+
+  it('作废：条目清零、状态置 VOID', async () => {
+    expensesRepo.findOne
+      .mockResolvedValueOnce({
+        id: 'e1',
+        status: ExpenseStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+      })
+      .mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.VOID,
+        totalAmount: 0,
+        paidAmount: 0,
+        items: [],
+      });
+    await service.void('e1');
+    expect(expenseItemsRepo.update).toHaveBeenCalledWith(
+      { expenseId: 'e1' },
+      { amount: 0 },
+    );
+    expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+      status: ExpenseStatus.VOID,
+      totalAmount: 0,
+    });
+  });
+
+  it('存在付款流水的应付不允许作废', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.UNPAID,
+      totalAmount: 1000,
+      paidAmount: 500,
+    });
+    disbursementsRepo.existsBy.mockResolvedValue(true);
+    await expect(service.void('e1')).rejects.toThrow(
+      '该应付存在付款流水，不能作废；请先冲正相关流水',
+    );
+    expect(expenseItemsRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('无流水但有已付金额的应付不允许作废', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.UNPAID,
+      totalAmount: 1000,
+      paidAmount: 300,
+    });
+    await expect(service.void('e1')).rejects.toThrow(
+      '该应付存在已付 ¥300.00，不能作废；请先调整已付',
+    );
+  });
+
+  it('零额且无流水的已作废应付可删除，但绝不删除付款流水', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.VOID,
+      totalAmount: 0,
+      paidAmount: 0,
+    });
+    await service.remove('e1');
+    expect(disbursementsRepo.delete).not.toHaveBeenCalled();
+    expect(disbursementsRepo.existsBy).toHaveBeenCalledWith({
+      expenseId: 'e1',
+    });
+    expect(expensesRepo.delete).toHaveBeenCalledWith('e1');
+  });
+
+  it('存在付款流水的零额已作废应付不允许删除（流水不可物理删除）', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.VOID,
+      totalAmount: 0,
+      paidAmount: 0,
+    });
+    disbursementsRepo.existsBy.mockResolvedValue(true);
+    await expect(service.remove('e1')).rejects.toThrow(
+      '该应付存在付款流水，不能删除；请先冲正相关流水',
+    );
+    expect(expensesRepo.delete).not.toHaveBeenCalled();
+  });
+
+  it('仅允许删除零额的 PAID / VOID 应付', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.UNPAID,
+      totalAmount: 1000,
+      paidAmount: 0,
+    });
+    await expect(service.remove('e1')).rejects.toThrow(BadRequestException);
   });
 });

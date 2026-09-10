@@ -11,6 +11,8 @@ export { default as ActionMenu } from './ActionMenu';
 export type { ActionMenuItem } from './ActionMenu';
 export { default as RoomTenantCell } from './RoomTenantCell';
 export { default as PaymentModal } from './PaymentModal';
+export { default as ReverseFlowModal } from './ReverseFlowModal';
+export { default as FlowReversalTag } from './FlowReversalTag';
 export { default as StatCard } from './StatCard';
 export type { StatTone } from './StatCard';
 export { MeterReadingRecordModal } from './meter-reading/MeterReadingRecordModal';

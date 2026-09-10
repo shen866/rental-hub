@@ -15,6 +15,7 @@ type RepoMock = {
   save: jest.Mock;
   update: jest.Mock;
   delete: jest.Mock;
+  existsBy: jest.Mock;
   createQueryBuilder: jest.Mock;
 };
 
@@ -25,6 +26,7 @@ const createRepoMock = (): RepoMock => ({
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
   delete: jest.fn(),
+  existsBy: jest.fn().mockResolvedValue(false),
   createQueryBuilder: jest.fn(),
 });
 
@@ -427,9 +429,22 @@ describe('BillsService', () => {
 
   describe('void', () => {
     it('作废：条目清零、状态置 VOID、未支付押金删除', async () => {
+      const before = {
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+      };
       billsRepo.findOne
-        .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
-        .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
+        .mockResolvedValueOnce(before) // 加锁查询
+        .mockResolvedValueOnce(before) // 加载租约关系
+        .mockResolvedValue({
+          id: 'b1',
+          status: BillStatus.VOID,
+          totalAmount: 0,
+          paidAmount: 0,
+          items: [],
+        });
       depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
@@ -451,9 +466,22 @@ describe('BillsService', () => {
     });
 
     it('押金已支付时不删除押金记录', async () => {
+      const before = {
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+      };
       billsRepo.findOne
-        .mockResolvedValueOnce({ id: 'b1', status: BillStatus.UNPAID })
-        .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce(before)
+        .mockResolvedValue({
+          id: 'b1',
+          status: BillStatus.VOID,
+          totalAmount: 0,
+          paidAmount: 0,
+          items: [],
+        });
       depositService.findByBillId.mockResolvedValue({
         id: 'd1',
         billId: 'b1',
@@ -481,20 +509,54 @@ describe('BillsService', () => {
     });
 
     it('零金额的已结清账单允许作废', async () => {
+      const before = {
+        id: 'b1',
+        status: BillStatus.PAID,
+        totalAmount: 0,
+        paidAmount: 0,
+      };
       billsRepo.findOne
-        .mockResolvedValueOnce({
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce(before)
+        .mockResolvedValue({
           id: 'b1',
-          status: BillStatus.PAID,
+          status: BillStatus.VOID,
           totalAmount: 0,
           paidAmount: 0,
-        })
-        .mockResolvedValue({ id: 'b1', status: BillStatus.VOID, items: [] });
+          items: [],
+        });
       depositService.findByBillId.mockResolvedValue(null);
       await service.void('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         totalAmount: 0,
       });
+    });
+
+    it('部分收款后状态仍为 UNPAID 的账单不允许作废', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 500,
+      });
+      paymentsRepo.existsBy.mockResolvedValue(true);
+      await expect(service.void('b1')).rejects.toThrow(
+        '该账单存在收款/退付流水，不能作废；请先冲正相关流水',
+      );
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('存在期初已收（无流水）的账单不允许作废', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 300,
+      });
+      await expect(service.void('b1')).rejects.toThrow(
+        '该账单存在已收 ¥300.00（含期初已收），不能作废；请先调整已收',
+      );
     });
   });
 
@@ -516,16 +578,44 @@ describe('BillsService', () => {
       await expect(service.remove('b2')).rejects.toThrow(BadRequestException);
     });
 
-    it('删除时同时删除收款记录', async () => {
+    it('零额且无流水的已作废账单可删除，但绝不删除收款流水', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
-        status: BillStatus.PAID,
+        status: BillStatus.VOID,
         totalAmount: 0,
         paidAmount: 0,
       });
       await service.remove('b1');
-      expect(paymentsRepo.delete).toHaveBeenCalledWith({ billId: 'b1' });
+      expect(paymentsRepo.delete).not.toHaveBeenCalled();
+      expect(paymentsRepo.existsBy).toHaveBeenCalledWith({ billId: 'b1' });
       expect(billsRepo.delete).toHaveBeenCalledWith('b1');
+    });
+
+    it('存在收款流水的零额已作废账单不允许删除（流水不可物理删除）', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.VOID,
+        totalAmount: 0,
+        paidAmount: 0,
+      });
+      paymentsRepo.existsBy.mockResolvedValue(true);
+      await expect(service.remove('b1')).rejects.toThrow(
+        '该账单存在收款/退付流水，不能删除；请先冲正相关流水',
+      );
+      expect(billsRepo.delete).not.toHaveBeenCalled();
+    });
+
+    it('存在已收金额（含期初已收）的账单不允许删除', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.VOID,
+        totalAmount: 0,
+        paidAmount: 500,
+      });
+      await expect(service.remove('b1')).rejects.toThrow(
+        '该账单存在已收 ¥500.00（含期初已收），不能删除；请先调整已收',
+      );
+      expect(billsRepo.delete).not.toHaveBeenCalled();
     });
   });
 });

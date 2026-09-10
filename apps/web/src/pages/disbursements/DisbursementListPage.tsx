@@ -1,32 +1,58 @@
 import { useMemo, useState } from 'react';
-import { DatePicker, Select, Table, Typography } from 'antd';
+import {
+  App,
+  Button,
+  DatePicker,
+  Select,
+  Space,
+  Table,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   useDisbursementsControllerList,
+  useDisbursementsControllerReverse,
   type Disbursement,
   type DisbursementsControllerListMethod,
 } from '@rental-hub/api-client';
-import { PAYMENT_METHOD, enumOptions } from '../../constants/enums';
+import { PAYMENT_METHOD, enumLabel, enumOptions } from '../../constants/enums';
+import { flowAmountTone, isReversibleFlow, joinSubject } from '../../lib/flow';
 import { formatDate, formatDateTime } from '../../lib/format';
+import { useErrorMessage } from '../../lib/http';
 import {
   EmptyState,
   EnumStatusTag,
+  FlowReversalTag,
   MoneyText,
   PageCard,
   PageHeader,
+  ReverseFlowModal,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 
 export default function DisbursementListPage() {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<Disbursement | null>(null);
   const { page, pageSize, pagination } = usePagination();
 
-  const { data, isLoading } = useDisbursementsControllerList({
+  const { data, isLoading, refetch } = useDisbursementsControllerList({
     method,
     page,
     pageSize,
+  });
+  const reverseMutation = useDisbursementsControllerReverse({
+    mutation: {
+      onSuccess: () => {
+        message.success('付款流水已冲正');
+        setReverseTarget(null);
+        void refetch();
+      },
+      onError: showError,
+    },
   });
   const disbursements = useMemo(() => {
     const list = data?.data?.items ?? [];
@@ -40,6 +66,13 @@ export default function DisbursementListPage() {
   const total = data?.data?.total ?? 0;
 
   const totalAmount = disbursements.reduce((sum, d) => sum + d.amount, 0);
+  const reverseSubject = reverseTarget
+    ? joinSubject(
+        `应付 ${reverseTarget.expenseId.slice(0, 8)}`,
+        reverseTarget.expense?.masterLease?.apartment?.name,
+        reverseTarget.expense?.masterLease?.landlord?.name,
+      )
+    : '';
 
   const columns: ColumnsType<Disbursement> = [
     {
@@ -70,9 +103,17 @@ export default function DisbursementListPage() {
       title: '实付金额',
       dataIndex: 'amount',
       key: 'amount',
-      width: 110,
+      width: 150,
       align: 'right',
-      render: (value: number) => <MoneyText value={value} tone="red" />,
+      render: (value: number, record) => (
+        <Space size={4}>
+          <MoneyText value={value} tone={flowAmountTone(value, 'red')} />
+          <FlowReversalTag
+            reversalOfId={record.reversalOfId}
+            reversedAt={record.reversedAt}
+          />
+        </Space>
+      ),
     },
     {
       title: '付款方式',
@@ -94,6 +135,25 @@ export default function DisbursementListPage() {
       title: '操作人',
       key: 'paidBy',
       render: (_, record) => record.paidBy?.username ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 80,
+      fixed: 'right',
+      render: (_, record) =>
+        isReversibleFlow(record) ? (
+          <Button
+            type="link"
+            size="small"
+            danger
+            onClick={() => setReverseTarget(record)}
+          >
+            冲正
+          </Button>
+        ) : (
+          '-'
+        ),
     },
   ];
 
@@ -148,11 +208,31 @@ export default function DisbursementListPage() {
               <Table.Summary.Cell index={3} align="right">
                 <MoneyText value={totalAmount} tone="red" />
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={4} colSpan={3} />
+              <Table.Summary.Cell index={4} colSpan={4} />
             </Table.Summary.Row>
           )}
         />
       </PageCard>
+
+      <ReverseFlowModal
+        open={reverseTarget !== null}
+        title="付款流水冲正"
+        subject={reverseSubject}
+        amountLabel="实付金额"
+        amount={reverseTarget?.amount ?? 0}
+        amountTone="red"
+        methodLabel={enumLabel(PAYMENT_METHOD, reverseTarget?.method)}
+        paidAt={reverseTarget?.paidAt ?? ''}
+        confirmLoading={reverseMutation.isPending}
+        onCancel={() => setReverseTarget(null)}
+        onSubmit={(reason) => {
+          if (!reverseTarget) return;
+          reverseMutation.mutate({
+            id: reverseTarget.id,
+            data: { note: reason },
+          });
+        }}
+      />
     </>
   );
 }

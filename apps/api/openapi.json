@@ -2538,6 +2538,51 @@
         "tags": ["Payments"]
       }
     },
+    "/api/v1/staff/payments/{id}/reverse": {
+      "post": {
+        "operationId": "PaymentsController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReversePaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Payment"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "退付/冲正流水不可冲正，或该流水已冲正"
+          },
+          "404": {
+            "description": "收款流水不存在"
+          }
+        },
+        "summary": "收款流水冲正（整笔红冲负向流水，原流水留痕并重算账单状态）",
+        "tags": ["Payments"]
+      }
+    },
     "/api/v1/staff/leases": {
       "get": {
         "operationId": "LeasesController_list",
@@ -4034,6 +4079,51 @@
           }
         },
         "summary": "付款记录列表（可按付款方式筛选）",
+        "tags": ["Disbursements"]
+      }
+    },
+    "/api/v1/staff/disbursements/{id}/reverse": {
+      "post": {
+        "operationId": "DisbursementsController_reverse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverseDisbursementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disbursement"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "冲正流水不可再冲正，或该流水已冲正"
+          },
+          "404": {
+            "description": "付款流水不存在"
+          }
+        },
+        "summary": "付款流水冲正（整笔红冲负向流水，原流水留痕并重算应付状态）",
         "tags": ["Disbursements"]
       }
     },
@@ -6314,8 +6404,33 @@
             "type": "string",
             "nullable": true
           },
+          "reversalOfId": {
+            "type": "string",
+            "nullable": true,
+            "description": "本笔所冲正的原流水 id（本笔为负向红冲流水时非空，唯一约束防重复冲正）"
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "冲正时间：本笔被红冲的时间（未被冲正为 null，原流水上留痕）"
+          },
+          "reversedById": {
+            "type": "string",
+            "nullable": true,
+            "description": "冲正操作人：执行红冲的经办人（原流水上留痕）"
+          },
           "bill": {
             "$ref": "#/components/schemas/Bill"
+          },
+          "reversalOf": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Payment"
+              }
+            ]
           },
           "recordedBy": {
             "$ref": "#/components/schemas/User"
@@ -7512,6 +7627,16 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "ReversePaymentDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": ["note"]
       },
       "PaginatedLease": {
         "type": "object",
@@ -9247,8 +9372,33 @@
             "type": "string",
             "nullable": true
           },
+          "reversalOfId": {
+            "type": "string",
+            "nullable": true,
+            "description": "本笔所冲正的原流水 id（本笔为负向红冲流水时非空，唯一约束防重复冲正）"
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "冲正时间：本笔被红冲的时间（未被冲正为 null，原流水上留痕）"
+          },
+          "reversedById": {
+            "type": "string",
+            "nullable": true,
+            "description": "冲正操作人：执行红冲的经办人（原流水上留痕）"
+          },
           "expense": {
             "$ref": "#/components/schemas/Expense"
+          },
+          "reversalOf": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Disbursement"
+              }
+            ]
           },
           "paidBy": {
             "$ref": "#/components/schemas/User"
@@ -9592,6 +9742,16 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "ReverseDisbursementDto": {
+        "type": "object",
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": ["note"]
       },
       "ApartmentPeriodResultDto": {
         "type": "object",

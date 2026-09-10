@@ -12,9 +12,10 @@ import { User } from '../../identity/entities/user.entity';
 import { Bill } from './bill.entity';
 import { PaymentMethod } from './payment-method.enum';
 
-/** 收款记录：一笔针对账单的实收 */
+/** 收款记录：一笔针对账单的实收（负额为退付或冲正红冲流水） */
 @Entity('payments')
 @Index(['billId', 'paidAt'])
+@Index('uq_payments_reversal_of', ['reversalOfId'], { unique: true })
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -52,9 +53,25 @@ export class Payment {
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 
+  /** 本笔所冲正的原流水 id（本笔为负向红冲流水时非空，唯一约束防重复冲正） */
+  @Column({ type: 'uuid', nullable: true })
+  reversalOfId?: string | null;
+
+  /** 冲正时间：本笔被红冲的时间（未被冲正为 null，原流水上留痕） */
+  @Column({ type: 'timestamptz', nullable: true })
+  reversedAt?: Date | null;
+
+  /** 冲正操作人：执行红冲的经办人（原流水上留痕） */
+  @Column({ type: 'uuid', nullable: true })
+  reversedById?: string | null;
+
   @ManyToOne(() => Bill, (bill) => bill.payments)
   @JoinColumn({ name: 'billId' })
   bill: Bill;
+
+  @ManyToOne(() => Payment, { nullable: true })
+  @JoinColumn({ name: 'reversalOfId' })
+  reversalOf?: Payment | null;
 
   @ManyToOne(() => User)
   @JoinColumn({ name: 'recordedById' })

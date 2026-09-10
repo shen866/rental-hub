@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, SelectQueryBuilder } from 'typeorm';
+import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   addMoney,
@@ -570,30 +570,14 @@ export class BillsService {
     };
   }
 
-  /** 作废账单：条目清零、状态置 VOID，联动删除未支付的押金记录 */
+  /** 作废账单：条目清零、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
   async void(id: string) {
-    const bill = await this.bills().findOne({
-      where: { id },
-      relations: { lease: true },
-    });
-    if (!bill) throw new NotFoundException('账单不存在');
-    if (!isImportedLeaseManaged(bill.lease?.importHandover))
-      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
-
-    // 零金额的已结清账单（如无应收自动结清）允许作废
-    const isZeroAmountPaid =
-      bill.status === BillStatus.PAID &&
-      bill.totalAmount === 0 &&
-      bill.paidAmount === 0;
-    if (
-      !isZeroAmountPaid &&
-      bill.status !== BillStatus.UNPAID &&
-      bill.status !== BillStatus.PENDING
-    ) {
-      throw new BadRequestException('当前账单状态不允许此操作');
-    }
-
     await this.dataSource.transaction(async (manager) => {
+      const bill = await this.loadBillForUpdate(manager, id);
+      this.assertBillNotInImport(bill);
+      this.assertBillVoidable(bill);
+      await this.assertNoBillCashFlow(manager, bill, '作废');
+
       await manager
         .getRepository(BillItem)
         .update({ billId: id }, { amount: 0 });
@@ -635,16 +619,61 @@ export class BillsService {
     return this.bills().findOne({ where: { id } });
   }
 
-  /** 删除账单及其收款记录：仅允许零额的已结清/已作废账单 */
+  /** 删除账单：仅允许零额的已结清/已作废账单，且必须不存在任何收退款流水（流水是只增台账事实） */
   async remove(id: string) {
-    const bill = await this.bills().findOne({
+    await this.dataSource.transaction(async (manager) => {
+      const bill = await this.loadBillForUpdate(manager, id);
+      this.assertBillNotInImport(bill);
+      this.assertBillDeletable(bill);
+      await this.assertNoBillCashFlow(manager, bill, '删除');
+      await manager.getRepository(Bill).delete(id);
+    });
+  }
+
+  /**
+   * 加锁加载账单（含租约）。FOR UPDATE 不能与关系 JOIN 同用：先锁行，再加载关系，
+   * 与收款/冲正共用同一把行锁，避免校验通过后并发写入流水。
+   */
+  private async loadBillForUpdate(
+    manager: EntityManager,
+    id: string,
+  ): Promise<Bill> {
+    const locked = await manager.getRepository(Bill).findOne({
+      where: { id },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!locked) throw new NotFoundException('账单不存在');
+    const bill = await manager.getRepository(Bill).findOne({
       where: { id },
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    return bill;
+  }
+
+  /** 导入模块中的账单由接管流程管理，不允许在此作废/删除 */
+  private assertBillNotInImport(bill: Bill): void {
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
+  }
 
+  /** 作废状态前置：仅未结清账单，以及零金额的已结清账单（如无应收自动结清）可作废 */
+  private assertBillVoidable(bill: Bill): void {
+    const isZeroAmountPaid =
+      bill.status === BillStatus.PAID &&
+      bill.totalAmount === 0 &&
+      bill.paidAmount === 0;
+    if (
+      !isZeroAmountPaid &&
+      bill.status !== BillStatus.UNPAID &&
+      bill.status !== BillStatus.PENDING
+    ) {
+      throw new BadRequestException('当前账单状态不允许此操作');
+    }
+  }
+
+  /** 删除状态前置：仅零额的已结清/已作废账单可删除 */
+  private assertBillDeletable(bill: Bill): void {
     const isZeroAmountDeletable =
       (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
       bill.totalAmount === 0;
@@ -653,10 +682,27 @@ export class BillsService {
         `当前账单状态不允许删除（状态：${bill.status}，金额：${bill.totalAmount}，已付：${bill.paidAmount}）`,
       );
     }
+  }
 
-    await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Payment).delete({ billId: id });
-      await manager.getRepository(Bill).delete(id);
-    });
+  /**
+   * 作废/删除前置：账单存在任何收退款流水或已收金额（含期初已收）时拒绝。
+   * 作废只清应收却留已收、删除更会连带抹掉流水证据，都会造成「账单不显示待收、
+   * 收款记录也查不到」的对账缺口，因此必须先冲正流水再作废/删除。
+   */
+  private async assertNoBillCashFlow(
+    manager: EntityManager,
+    bill: Bill,
+    action: '作废' | '删除',
+  ): Promise<void> {
+    if (await manager.getRepository(Payment).existsBy({ billId: bill.id })) {
+      throw new BadRequestException(
+        `该账单存在收款/退付流水，不能${action}；请先冲正相关流水`,
+      );
+    }
+    if (bill.paidAmount !== 0) {
+      throw new BadRequestException(
+        `该账单存在已收 ¥${bill.paidAmount.toFixed(2)}（含期初已收），不能${action}；请先调整已收`,
+      );
+    }
   }
 }

@@ -181,4 +181,90 @@ describe('ExpensePaymentsService', () => {
       );
     });
   });
+
+  describe('reverseDisbursement', () => {
+    const original = {
+      id: 'd1',
+      expenseId: 'e1',
+      amount: 400,
+      method: PaymentMethod.BANK_TRANSFER,
+      paidAt: new Date('2026-01-01T00:00:00Z'),
+      reversalOfId: null,
+      reversedAt: null,
+      reversedById: null,
+    };
+
+    beforeEach(() => {
+      disbursementsRepo.findOne.mockResolvedValue(original);
+      // 第一次是冲正前的应付加锁查询，第二次是 refreshExpenseTotals 的关联加载
+      expensesRepo.findOne
+        .mockResolvedValueOnce({ id: 'e1' })
+        .mockResolvedValue({
+          id: 'e1',
+          status: ExpenseStatus.PAID,
+          items: [{ amount: 1000 }],
+          disbursements: [{ amount: 1000 }, { amount: -1000 }],
+        });
+    });
+
+    it('生成等额负向红冲流水，并在原流水上留痕', async () => {
+      const reversal = await service.reverseDisbursement(
+        'd1',
+        'u1',
+        '金额记错',
+      );
+      expect(disbursementsRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expenseId: 'e1',
+          paidById: 'u1',
+          amount: -400,
+          method: PaymentMethod.BANK_TRANSFER,
+          reversalOfId: 'd1',
+          note: '付款冲正：金额记错',
+        }),
+      );
+      expect(disbursementsRepo.update).toHaveBeenCalledWith('d1', {
+        reversedAt: expect.any(Date),
+        reversedById: 'u1',
+      });
+      expect(reversal).toEqual(expect.objectContaining({ expenseId: 'e1' }));
+    });
+
+    it('回写应付已付与状态', async () => {
+      await service.reverseDisbursement('d1', 'u1', '金额记错');
+      expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+        totalAmount: 1000,
+        paidAmount: 0,
+        status: ExpenseStatus.UNPAID,
+      });
+    });
+
+    it('已冲正的流水不能重复冲正', async () => {
+      disbursementsRepo.findOne.mockResolvedValue({
+        ...original,
+        reversedAt: new Date(),
+      });
+      await expect(
+        service.reverseDisbursement('d1', 'u1', '重复冲正'),
+      ).rejects.toThrow('该付款流水已冲正，不能重复冲正');
+      expect(disbursementsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('负向红冲流水不可再冲正', async () => {
+      disbursementsRepo.findOne.mockResolvedValue({
+        ...original,
+        amount: -400,
+      });
+      await expect(
+        service.reverseDisbursement('d1', 'u1', '再冲正'),
+      ).rejects.toThrow('仅正向付款流水可冲正，冲正流水不可再冲正');
+    });
+
+    it('流水不存在时抛出 404', async () => {
+      disbursementsRepo.findOne.mockResolvedValue(null);
+      await expect(
+        service.reverseDisbursement('d1', 'u1', '不存在'),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
 });

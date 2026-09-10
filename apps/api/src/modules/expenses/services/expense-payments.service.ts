@@ -56,6 +56,19 @@ export const assertExpensePaymentAllowed = (
     );
 };
 
+/**
+ * 校验付款流水是否可冲正：仅正向付款流水可冲正，且同一笔只能冲正一次。
+ * 红冲流水本身已是负向事实，再冲正语义不成立。
+ */
+export const assertDisbursementReversible = (
+  disbursement: Pick<Disbursement, 'amount' | 'reversedAt'>,
+): void => {
+  if (disbursement.amount <= 0)
+    throw new BadRequestException('仅正向付款流水可冲正，冲正流水不可再冲正');
+  if (disbursement.reversedAt)
+    throw new BadRequestException('该付款流水已冲正，不能重复冲正');
+};
+
 /** 付款服务：单应付付款、合同级分摊付款、应付总额回写（与收款服务同构，无抹零） */
 @Injectable()
 export class ExpensePaymentsService {
@@ -154,6 +167,56 @@ export class ExpensePaymentsService {
     );
     await this.refreshExpenseTotals(expense.id, manager);
     return disbursement;
+  }
+
+  /**
+   * 冲正付款流水（整笔全额红冲）：生成等额负向红冲流水并在原流水上留痕，再重算应付已付与状态。
+   * 流水只增不改，冲正本身也是一条可追溯的现金事实。
+   *
+   * 仅正向付款可冲正，同一笔原流水只能冲正一次（reversedAt 前置校验 + reversalOfId 唯一索引兜底）。
+   * 不限制应付状态：应付一旦被误作废，更需要能冲正其中的流水来纠正台账。
+   */
+  async reverseDisbursement(
+    disbursementId: string,
+    userId: string,
+    note: string,
+  ): Promise<Disbursement> {
+    return this.dataSource.transaction(async (manager) => {
+      const target = await this.disbursements(manager).findOne({
+        where: { id: disbursementId },
+      });
+      if (!target) throw new NotFoundException('付款流水不存在');
+      // 先锁应付行（与付款路径同一把锁），再锁流水行，避免并发冲正/付款丢写应付金额
+      const lockedExpense = await this.expenses(manager).findOne({
+        where: { id: target.expenseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedExpense) throw new NotFoundException('应付账单不存在');
+      const disbursement = await this.disbursements(manager).findOne({
+        where: { id: disbursementId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!disbursement) throw new NotFoundException('付款流水不存在');
+      assertDisbursementReversible(disbursement);
+
+      const reversal = await this.disbursements(manager).save(
+        this.disbursements(manager).create({
+          expenseId: disbursement.expenseId,
+          paidById: userId,
+          amount: -disbursement.amount,
+          method: disbursement.method,
+          paidAt: new Date(),
+          note: `付款冲正：${note}`,
+          reversalOfId: disbursement.id,
+        }),
+      );
+      await this.disbursements(manager).update(disbursement.id, {
+        reversedAt: new Date(),
+        reversedById: userId,
+      });
+      await this.refreshExpenseTotals(disbursement.expenseId, manager);
+      return reversal;
+    });
   }
 
   /** 合同级付款：按账期从旧到新分摊到该合同各未结清应付（镜像租约级收款） */

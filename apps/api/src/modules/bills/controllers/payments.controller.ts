@@ -1,13 +1,31 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
+import { User } from '../../identity/entities/user.entity';
 import { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
+import { ReversePaymentDto } from '../dto/reverse-payment.dto';
 import { Payment } from '../entities/payment.entity';
 import { PaymentsService } from '../services/payments.service';
 
-/** 收款记录接口（查看需 bill:view） */
+/** 收款记录接口（查看需 bill:view，冲正需 bill:manage） */
 @ApiTags('Payments')
 @Controller('staff/payments')
 export class PaymentsController {
@@ -19,5 +37,23 @@ export class PaymentsController {
   @ApiOkResponse({ type: PaginatedResponse(Payment) })
   list(@Query() query: ListPaymentsQueryDto) {
     return this.paymentsService.list(query.method, query.page, query.pageSize);
+  }
+
+  @Post(':id/reverse')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({
+    summary: '收款流水冲正（整笔红冲负向流水，原流水留痕并重算账单状态）',
+  })
+  @ApiCreatedResponse({ type: Payment })
+  @ApiNotFoundResponse({ description: '收款流水不存在' })
+  @ApiBadRequestResponse({
+    description: '退付/冲正流水不可冲正，或该流水已冲正',
+  })
+  reverse(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: ReversePaymentDto,
+  ) {
+    return this.paymentsService.reversePayment(id, user.id, dto.note);
   }
 }

@@ -1,5 +1,11 @@
 import dayjs from 'dayjs';
-import type { Bill, Lease, Payment } from '@rental-hub/api-client';
+import type {
+  Bill,
+  Disbursement,
+  Expense,
+  Lease,
+  Payment,
+} from '@rental-hub/api-client';
 
 /** N 天前的 YYYY-MM-DD（逾期 fixture 用，相对今天保证稳定） */
 export function daysAgo(n: number): string {
@@ -96,6 +102,51 @@ export function makePayment(overrides: Partial<Payment> = {}): Payment {
     note: null,
     bill: makeBill(),
     recordedBy: { id: 'user-1', username: 'admin' } as Payment['recordedBy'],
+    createdAt: daysAgo(1),
+    ...overrides,
+  };
+}
+
+/** 基础应付 fixture：UNPAID、无付款、下月截止 */
+export function makeExpense(overrides: Partial<Expense> = {}): Expense {
+  return {
+    id: 'exp-1',
+    masterLeaseId: 'ml-1',
+    billingDate: daysAgo(10),
+    dueDate: daysFromNow(5),
+    status: 'UNPAID',
+    totalAmount: 3000,
+    paidAmount: 0,
+    note: null,
+    masterLease: {
+      id: 'ml-1',
+      apartmentId: 'apt-1',
+      landlordId: 'landlord-1',
+      apartment: { id: 'apt-1', name: '幸福公寓' },
+      landlord: { id: 'landlord-1', name: '房东王' },
+    } as Expense['masterLease'],
+    items: [],
+    disbursements: [],
+    createdAt: daysAgo(10),
+    updatedAt: daysAgo(10),
+    ...overrides,
+  };
+}
+
+/** 基础付款流水 fixture */
+export function makeDisbursement(
+  overrides: Partial<Disbursement> = {},
+): Disbursement {
+  return {
+    id: 'disb-1',
+    expenseId: 'exp-1',
+    paidById: 'user-1',
+    amount: 1000,
+    method: 'BANK_TRANSFER',
+    paidAt: daysAgo(1),
+    note: null,
+    expense: makeExpense(),
+    paidBy: { id: 'user-1', username: 'admin' } as Disbursement['paidBy'],
     createdAt: daysAgo(1),
     ...overrides,
   };

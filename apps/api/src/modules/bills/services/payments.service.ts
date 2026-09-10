@@ -67,6 +67,21 @@ export const assertBillPaymentAllowed = (
     );
 };
 
+/**
+ * 校验流水是否可冲正：仅正向收款流水可冲正，且同一笔只能冲正一次。
+ * 退付与红冲流水本身已是负向事实，再冲正语义不成立。
+ */
+export const assertPaymentReversible = (
+  payment: Pick<Payment, 'amount' | 'reversedAt'>,
+): void => {
+  if (payment.amount <= 0)
+    throw new BadRequestException(
+      '仅正向收款流水可冲正，退付与冲正流水不可再冲正',
+    );
+  if (payment.reversedAt)
+    throw new BadRequestException('该收款流水已冲正，不能重复冲正');
+};
+
 /** 收款服务：单账单收款、租约级分摊收款、账单总额回写 */
 @Injectable()
 export class PaymentsService {
@@ -234,6 +249,67 @@ export class PaymentsService {
       manager,
     );
     return payment;
+  }
+
+  /**
+   * 冲正收款流水（整笔全额红冲）：生成等额负向红冲流水并在原流水上留痕，
+   * 再重算账单已收与状态；流水只增不改，冲正本身也是一条可追溯的现金事实。
+   *
+   * 仅正向收款可冲正（退付与红冲流水不可再冲正），同一笔原流水只能冲正一次
+   * （reversedAt 前置校验 + reversalOfId 唯一索引兜底）。
+   * 不限制账单状态：账单一旦被误作废/核销，更需要能冲正其中的流水来纠正台账。
+   */
+  async reversePayment(
+    paymentId: string,
+    userId: string,
+    note: string,
+  ): Promise<Payment> {
+    return this.dataSource.transaction(async (manager) => {
+      const target = await this.payments(manager).findOne({
+        where: { id: paymentId },
+      });
+      if (!target) throw new NotFoundException('收款流水不存在');
+      // 先锁账单行（与收款路径同一把锁），再锁流水行，避免并发冲正/收款丢写账单金额
+      const lockedBill = await this.bills(manager).findOne({
+        where: { id: target.billId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lockedBill) throw new NotFoundException('账单不存在');
+      const payment = await this.payments(manager).findOne({
+        where: { id: paymentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!payment) throw new NotFoundException('收款流水不存在');
+      assertPaymentReversible(payment);
+
+      const reversal = await this.payments(manager).save(
+        this.payments(manager).create({
+          billId: payment.billId,
+          recordedById: userId,
+          amount: -payment.amount,
+          discountAmount: -payment.discountAmount,
+          method: payment.method,
+          paidAt: new Date(),
+          note: `收款冲正：${note}`,
+          reversalOfId: payment.id,
+        }),
+      );
+      await this.payments(manager).update(payment.id, {
+        reversedAt: new Date(),
+        reversedById: userId,
+      });
+      await this.refreshBillTotals(payment.billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentReversed,
+          aggregateType: AggregateType.Payment,
+          aggregateId: reversal.id,
+          payload: { paymentId: reversal.id, billId: payment.billId },
+        },
+        manager,
+      );
+      return reversal;
+    });
   }
 
   /** 锁定账单后登记退租结算的实际退付；仅净额为负的结算账单可退付，重复退付受可退额约束。 */

@@ -12,13 +12,20 @@ import {
   useBillsControllerStatusCounts,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
+  usePaymentsControllerReverse,
 } from '@rental-hub/api-client';
 import type {
   Bill,
   LeaseBillGroupDto,
+  Payment,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { BILL_SOURCE, BILL_STATUS, enumLabel } from '../../constants/enums';
+import {
+  BILL_SOURCE,
+  BILL_STATUS,
+  PAYMENT_METHOD,
+  enumLabel,
+} from '../../constants/enums';
 import {
   DICTIONARY_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
@@ -33,6 +40,7 @@ import {
   PageHeader,
   PaymentModal,
   RoomTenantCell,
+  ReverseFlowModal,
   SearchInput,
   SegmentedFilter,
   StatusTag,
@@ -47,6 +55,7 @@ import {
   renderBillContent,
 } from '../../lib/bill';
 import { formatAmount, formatDate } from '../../lib/format';
+import { joinSubject } from '../../lib/flow';
 import { useErrorMessage } from '../../lib/http';
 import {
   BILL_SEGMENT_LABELS,
@@ -157,12 +166,25 @@ export default function BillListPage() {
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
   const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
 
   const paymentMutation = useBillsControllerRecordPayment({
     mutation: {
       onSuccess: () => {
         message.success('收款成功');
         setPaymentBill(null);
+        refresh();
+      },
+      onError: showError,
+    },
+  });
+  // 收款冲正：生成等额负向红冲流水并重算账单，成功后关闭明细抽屉避免展示过期流水
+  const reversePaymentMutation = usePaymentsControllerReverse({
+    mutation: {
+      onSuccess: () => {
+        message.success('收款流水已冲正');
+        setReverseTarget(null);
+        setDetailBill(null);
         refresh();
       },
       onError: showError,
@@ -418,6 +440,15 @@ export default function BillListPage() {
     },
   ];
 
+  // 冲正对象摘要取自明细抽屉对应的账单（嵌套在账单里的流水不带 bill 反向关联）
+  const reverseSubject = detailBill
+    ? joinSubject(
+        `账单 ${detailBill.id.slice(0, 8)}`,
+        detailBill.lease?.room?.roomNo,
+        detailBill.lease?.tenant?.name,
+      )
+    : '';
+
   return (
     <div>
       {/* 页面头：统一 PageHeader */}
@@ -672,6 +703,7 @@ export default function BillListPage() {
         onEditReading={(bill) => setReadingBill(bill)}
         onWriteOff={(bill) => setWriteOffBill(bill)}
         onVerify={(bill) => setVerifyBill(bill)}
+        onReverse={(payment) => setReverseTarget(payment)}
       />
 
       <VerifyOpeningBillModal
@@ -703,6 +735,26 @@ export default function BillListPage() {
         bill={writeOffBill}
         onClose={() => setWriteOffBill(null)}
         onSaved={refresh}
+      />
+
+      <ReverseFlowModal
+        open={reverseTarget !== null}
+        title="收款流水冲正"
+        subject={reverseSubject}
+        amountLabel="实收金额"
+        amount={reverseTarget?.amount ?? 0}
+        amountTone="green"
+        methodLabel={enumLabel(PAYMENT_METHOD, reverseTarget?.method)}
+        paidAt={reverseTarget?.paidAt ?? ''}
+        confirmLoading={reversePaymentMutation.isPending}
+        onCancel={() => setReverseTarget(null)}
+        onSubmit={(reason) => {
+          if (!reverseTarget) return;
+          reversePaymentMutation.mutate({
+            id: reverseTarget.id,
+            data: { note: reason },
+          });
+        }}
       />
     </div>
   );
