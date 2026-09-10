@@ -544,7 +544,7 @@ export default function LeaseDetailPage() {
                 onRow={() => ({
                   style: { cursor: 'pointer' },
                   onClick: () => {
-                    void navigate('/bills');
+                    void navigate(`/bills?leaseId=${id}`);
                   },
                 })}
                 columns={[

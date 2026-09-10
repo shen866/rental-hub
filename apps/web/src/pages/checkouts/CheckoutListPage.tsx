@@ -1,8 +1,8 @@
 import { Button, Select, Space, Switch, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useCheckoutsControllerList } from '@rental-hub/api-client';
 import type { Checkout } from '@rental-hub/api-client';
 import { CHECKOUT_STATUS } from '../../constants/enums';
@@ -56,7 +56,20 @@ export default function CheckoutListPage() {
   const [keyword, setKeyword] = useState('');
   const [earlyOnly, setEarlyOnly] = useState(false);
   const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
   const pageSize = 20;
+
+  // 消费入口 URL 参数：?status=PENDING 等合法状态定位到对应分段，随后清除参数
+  useEffect(() => {
+    const statusParam = searchParams.get('status') as Segment | null;
+    if (statusParam && statusParam !== 'all' && statusParam in SEG_LABELS) {
+      setSegment(statusParam);
+      const next = new URLSearchParams(searchParams);
+      next.delete('status');
+      setSearchParams(next, { replace: true });
+    }
+    // 仅在首次挂载时消费 URL 参数
+  }, []);
 
   // 服务端分页 + 状态筛选，其他筛选在客户端完成（当前页）
   const { data, isLoading } = useCheckoutsControllerList({
