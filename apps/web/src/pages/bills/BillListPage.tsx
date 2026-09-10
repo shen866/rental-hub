@@ -29,6 +29,7 @@ import {
 import {
   billRemaining,
   depositBillName,
+  isBackfillablePendingBill,
   isOverdueBill,
   overdueDays,
   renderBillContent,
@@ -47,6 +48,7 @@ import {
 import { BillDetailDrawer } from './BillDetailDrawer';
 import { GenerateBillsModal } from './GenerateBillsModal';
 import { ReadingBackfillModal } from './ReadingBackfillModal';
+import { RoomReadingBackfillModal } from './RoomReadingBackfillModal';
 import { WriteOffBillModal } from './WriteOffBillModal';
 
 export default function BillListPage() {
@@ -104,6 +106,7 @@ export default function BillListPage() {
   const [paymentBill, setPaymentBill] = useState<Bill | null>(null);
   const [paymentGroup, setPaymentGroup] = useState<LeaseBillGroup | null>(null);
   const [readingBill, setReadingBill] = useState<Bill | null>(null);
+  const [readingGroup, setReadingGroup] = useState<LeaseBillGroup | null>(null);
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
   const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
@@ -213,23 +216,32 @@ export default function BillListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 120,
+      width: 180,
       align: 'right',
       fixed: 'right',
       render: (_, group) => (
-        <Button
-          type="primary"
-          size="small"
-          disabled={group.collectibleRemaining <= 0}
-          title={
-            group.collectibleRemaining <= 0
-              ? '账单均待抄表，补录读数后才能收款'
-              : '一键收款该房间全部未结费用'
-          }
-          onClick={() => setPaymentGroup(group)}
-        >
-          一键收款
-        </Button>
+        <div style={{ display: 'inline-flex', gap: 6 }}>
+          {group.unsettled.some(isBackfillablePendingBill) && (
+            <Tooltip title="该房间有待抄表账单，补录水电读数后自动计算金额并转待收">
+              <Button size="small" onClick={() => setReadingGroup(group)}>
+                补读数
+              </Button>
+            </Tooltip>
+          )}
+          <Button
+            type="primary"
+            size="small"
+            disabled={group.collectibleRemaining <= 0}
+            title={
+              group.collectibleRemaining <= 0
+                ? '账单均待抄表，补录读数后才能收款'
+                : '一键收款该房间全部未结费用'
+            }
+            onClick={() => setPaymentGroup(group)}
+          >
+            一键收款
+          </Button>
+        </div>
       ),
     },
   ];
@@ -640,6 +652,12 @@ export default function BillListPage() {
       <ReadingBackfillModal
         bill={readingBill}
         onClose={() => setReadingBill(null)}
+        onSaved={() => void refetch()}
+      />
+
+      <RoomReadingBackfillModal
+        group={readingGroup}
+        onClose={() => setReadingGroup(null)}
         onSaved={() => void refetch()}
       />
 

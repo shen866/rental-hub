@@ -20,6 +20,16 @@ export function isUnverifiedBill(bill: Bill): boolean {
   return bill.status === BillStatus.UNVERIFIED;
 }
 
+/** 账单是否可补录读数：PENDING 待抄表且含水电条目（补录需要按水电条目的计费区间写读数） */
+export function isBackfillablePendingBill(bill: Bill): boolean {
+  return (
+    bill.status === BillStatus.PENDING &&
+    (bill.items ?? []).some(
+      (item) => item.category === BillItemCategory.UTILITY,
+    )
+  );
+}
+
 /** 账单是否逾期（派生：截止日已过且未结清）；无截止日的账单不参与逾期判断 */
 export function isOverdueBill(bill: Bill): boolean {
   if (!bill.dueDate) return false;

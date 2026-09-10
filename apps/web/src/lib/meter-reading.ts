@@ -24,6 +24,43 @@ export interface MeterReadingPayload {
   note?: string;
 }
 
+/** 水电用量与金额的实时预览（金额 = 用量 × 单价；读数或单价缺失的表计为 null） */
+export interface UtilityUsagePreview {
+  waterUsage: number | null;
+  powerUsage: number | null;
+  waterAmount: number | null;
+  powerAmount: number | null;
+}
+
+/** 由补录表单的上下期读数与租约单价计算实时预览（读数倒退时用量为负，由展示层标红） */
+export function computeUtilityUsagePreview(input: {
+  previousWater?: number | null;
+  currentWater?: number | null;
+  previousPower?: number | null;
+  currentPower?: number | null;
+  waterUnitPrice?: number | null;
+  powerUnitPrice?: number | null;
+}): UtilityUsagePreview {
+  const usage = (previous?: number | null, current?: number | null) =>
+    typeof previous === 'number' && typeof current === 'number'
+      ? current - previous
+      : null;
+  const waterUsage = usage(input.previousWater, input.currentWater);
+  const powerUsage = usage(input.previousPower, input.currentPower);
+  return {
+    waterUsage,
+    powerUsage,
+    waterAmount:
+      waterUsage !== null && input.waterUnitPrice != null
+        ? waterUsage * input.waterUnitPrice
+        : null,
+    powerAmount:
+      powerUsage !== null && input.powerUnitPrice != null
+        ? powerUsage * input.powerUnitPrice
+        : null,
+  };
+}
+
 /** 已校验表单值 → 提交载荷：日期格式化、换表/回零字段未选类型时剔除、空备注剔除 */
 export function buildReadingPayload(
   values: MeterReadingFormValues,

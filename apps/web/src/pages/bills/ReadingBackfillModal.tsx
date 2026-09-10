@@ -7,8 +7,9 @@ import {
   useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
 import type { Bill } from '@rental-hub/api-client';
-import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { computeUtilityUsagePreview } from '../../lib/meter-reading';
+import UtilityAmountPreview from './UtilityAmountPreview';
 
 interface ReadingFormValues {
   previousWater: number;
@@ -77,26 +78,14 @@ export function ReadingBackfillModal({
   }, [bill, readingsData, periodStart, form]);
 
   // 实时金额：读数 × 租约单价，缺读数不显示，本期 < 上期红字提示
-  const prevWaterVal = Form.useWatch('previousWater', form);
-  const curWaterVal = Form.useWatch('currentWater', form);
-  const prevPowerVal = Form.useWatch('previousPower', form);
-  const curPowerVal = Form.useWatch('currentPower', form);
-  const waterUsage =
-    typeof prevWaterVal === 'number' && typeof curWaterVal === 'number'
-      ? curWaterVal - prevWaterVal
-      : null;
-  const powerUsage =
-    typeof prevPowerVal === 'number' && typeof curPowerVal === 'number'
-      ? curPowerVal - prevPowerVal
-      : null;
-  const waterAmount =
-    waterUsage !== null && bill?.lease?.waterUnitPrice != null
-      ? waterUsage * bill.lease.waterUnitPrice
-      : null;
-  const powerAmount =
-    powerUsage !== null && bill?.lease?.powerUnitPrice != null
-      ? powerUsage * bill.lease.powerUnitPrice
-      : null;
+  const preview = computeUtilityUsagePreview({
+    previousWater: Form.useWatch('previousWater', form),
+    currentWater: Form.useWatch('currentWater', form),
+    previousPower: Form.useWatch('previousPower', form),
+    currentPower: Form.useWatch('currentPower', form),
+    waterUnitPrice: bill?.lease?.waterUnitPrice,
+    powerUnitPrice: bill?.lease?.powerUnitPrice,
+  });
 
   const readingMutation = useBillsControllerApplyUtilityReading({
     mutation: {
@@ -167,30 +156,7 @@ export function ReadingBackfillModal({
         </Form.Item>
       </Form>
       {/* 实时计算金额：读数 × 租约单价；本期 < 上期红字提示 */}
-      {(waterAmount !== null || powerAmount !== null) && (
-        <div className="ux-note" style={{ marginTop: 12 }}>
-          {waterAmount !== null && (
-            <div
-              style={{
-                color: waterUsage < 0 ? 'var(--danger)' : undefined,
-              }}
-            >
-              水费：{formatAmount(waterUsage < 0 ? 0 : waterAmount)}
-              {waterUsage < 0 && '（本期读数小于上期）'}
-            </div>
-          )}
-          {powerAmount !== null && (
-            <div
-              style={{
-                color: powerUsage < 0 ? 'var(--danger)' : undefined,
-              }}
-            >
-              电费：{formatAmount(powerUsage < 0 ? 0 : powerAmount)}
-              {powerUsage < 0 && '（本期读数小于上期）'}
-            </div>
-          )}
-        </div>
-      )}
+      <UtilityAmountPreview preview={preview} />
     </Modal>
   );
 }
