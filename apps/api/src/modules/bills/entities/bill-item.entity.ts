@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -31,6 +32,15 @@ export const UTILITY_ITEM_NAMES = {
 
 /** 账单条目：账单内的一项费用明细 */
 @Entity('bill_items')
+// 退租结算调整条目幂等防重（与迁移 1788660000000 的索引定义保持一致，名称须完全相同）
+@Index(
+  'UQ_checkout_rent_adjustment',
+  ['adjustmentCheckoutId', 'adjustsItemId'],
+  {
+    unique: true,
+    where: '"adjustmentCheckoutId" IS NOT NULL AND "deletedAt" IS NULL',
+  },
+)
 export class BillItem {
   @PrimaryGeneratedColumn('uuid')
   id: string;
