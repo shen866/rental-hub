@@ -1,10 +1,13 @@
 import { MeterTransitionDto } from '../dto/meter-transition.dto';
+import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
+import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
 import {
   MeterReadingBatchItemResultDto,
   RecordMeterReadingsBatchDto,
 } from '../dto/record-meter-readings-batch.dto';
 import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
+import { correctMeterReading } from '../utils/correct-meter-reading';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import {
   BadRequestException,
@@ -189,6 +192,46 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
+  }
+
+  /**
+   * 更正房间分表读数（限改表盘读数/抄表日期）：留痕后重算该房间受影响账单，
+   * 已收款或已退租结算的账单同样重算并回写状态，不按账单状态阻断。
+   */
+  async correct(
+    readingId: string,
+    input: CorrectMeterReadingDto,
+    userId: string,
+  ): Promise<CorrectMeterReadingResultDto> {
+    if (input.value === undefined && input.readingDate === undefined)
+      throw new BadRequestException('请至少修改读数或抄表日期');
+
+    const target = await this.meterReadings().findOne({
+      where: { id: readingId },
+      relations: { meter: true },
+    });
+    if (!target) throw new NotFoundException('抄表读数不存在');
+    if (target.masterLeaseId || !target.meter?.roomId)
+      throw new BadRequestException('仅房间分表读数支持更正');
+    const roomId = target.meter.roomId;
+    const readingDate = input.readingDate
+      ? dayjs.utc(input.readingDate).startOf('day').toDate()
+      : target.readingDate;
+    // 更正日期后读数可能落到另一份租约的账期内，按新日期重新归属
+    const lease = await this.leaseQueries.findByRoomOnDate(roomId, readingDate);
+
+    return this.dataSource.transaction(async (manager) => {
+      const reading = await correctMeterReading(manager, readingId, {
+        value: input.value,
+        readingDate: input.readingDate ? readingDate : undefined,
+        reason: input.reason,
+        userId,
+        leaseId: lease?.id ?? null,
+      });
+      const recalculatedBillIds =
+        await this.billingEngine.recalculateRoomUtilityBills(roomId, manager);
+      return { reading, recalculatedBillIds };
+    });
   }
 
   /**

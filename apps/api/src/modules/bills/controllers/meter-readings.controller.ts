@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
@@ -7,9 +16,13 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
+import { User } from '../../identity/entities/user.entity';
+import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
+import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
@@ -62,5 +75,24 @@ export class MeterReadingsController {
   @ApiCreatedResponse({ type: [MeterReadingBatchItemResultDto] })
   recordBatch(@Body() dto: RecordMeterReadingsBatchDto) {
     return this.meterReadingsService.recordBatch(dto);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({
+    summary:
+      '更正房间分表读数（限改读数/抄表日期，原因必填留痕，并重算受影响账单）',
+  })
+  @ApiOkResponse({ type: CorrectMeterReadingResultDto })
+  @ApiNotFoundResponse({ description: '抄表读数不存在' })
+  @ApiBadRequestResponse({
+    description: '同日已有读数、前后读数顺序不合法，或该读数不支持更正',
+  })
+  correct(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: CorrectMeterReadingDto,
+  ) {
+    return this.meterReadingsService.correct(id, dto, user.id);
   }
 }

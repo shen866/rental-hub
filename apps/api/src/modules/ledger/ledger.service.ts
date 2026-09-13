@@ -18,6 +18,7 @@ import {
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
+import { BillCategory } from '../bills/entities/bill-item.entity';
 import { Expense, ExpenseStatus } from '../expenses/entities/expense.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import {
@@ -85,7 +86,7 @@ export class LedgerService {
         order: { createdAt: 'DESC' },
       });
 
-    // 应收 = Σ账单（source ∈ {PERIODIC, SETTLEMENT}，剔除 VOID/WRITTEN_OFF，账期 = billingDate 落在 [start, end)）
+    // 应收按出账日归期，剔除押金账单及混合账单内的押金条目（退租负项不冲减经营收入）。
     const bills = await this.dataSource.getRepository(Bill).find({
       where: {
         source: In([
@@ -98,7 +99,7 @@ export class LedgerService {
         ),
         lease: { room: { apartmentId } },
       },
-      relations: { lease: true },
+      relations: { lease: true, items: true },
     });
     const receivable = addMoney(
       ...bills
@@ -107,7 +108,16 @@ export class LedgerService {
             isImportedLeaseManaged(bill.lease?.importHandover) &&
             this.inPeriod(bill.billingDate, start, end),
         )
-        .map((bill) => bill.totalAmount),
+        .map((bill) =>
+          subMoney(
+            bill.totalAmount,
+            addMoney(
+              ...bill.items
+                .filter((item) => item.category === BillCategory.DEPOSIT)
+                .map((item) => item.amount),
+            ),
+          ),
+        ),
     );
 
     // 应付 = Σ应付（剔除 VOID，账期 = billingDate 落在 [start, end)）

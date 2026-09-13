@@ -785,4 +785,98 @@ describe('BillingEngineService', () => {
       );
     });
   });
+
+  describe('recalculateRoomUtilityBills', () => {
+    const utilityItem = (id: string, name: string, amount: number): BillItem =>
+      ({
+        id,
+        category: BillCategory.UTILITY,
+        name,
+        amount,
+        periodStart: utc('2025-01-01'),
+        periodEnd: utc('2025-01-31'),
+      }) as BillItem;
+
+    const billWith = (items: BillItem[], status = BillStatus.PENDING) => ({
+      id: 'b1',
+      leaseId: 'l1',
+      status,
+      lease: buildLease(),
+      items,
+    });
+
+    const completeReadings = () => {
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 130 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+    };
+
+    it('周期账单金额变化时返回该账单 id', async () => {
+      billsRepo.find.mockResolvedValue([
+        billWith([utilityItem('i1', '水费', 0), utilityItem('i2', '电费', 0)]),
+      ]);
+      billsRepo.findOne
+        .mockResolvedValueOnce(
+          billWith([
+            utilityItem('i1', '水费', 0),
+            utilityItem('i2', '电费', 0),
+          ]),
+        )
+        .mockResolvedValueOnce(
+          billWith([
+            utilityItem('i1', '水费', 150),
+            utilityItem('i2', '电费', 60),
+          ]),
+        );
+      completeReadings();
+
+      await expect(service.recalculateRoomUtilityBills('r1')).resolves.toEqual([
+        'b1',
+      ]);
+      expect(billsRepo.find).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ lease: { roomId: 'r1' } }),
+        }),
+      );
+    });
+
+    it('退租结算单只登记水费条目时同样重算', async () => {
+      billsRepo.find.mockResolvedValue([
+        billWith([utilityItem('i1', '水费（尾期实算）', 0)]),
+      ]);
+      billsRepo.findOne
+        .mockResolvedValueOnce(
+          billWith([utilityItem('i1', '水费（尾期实算）', 0)]),
+        )
+        .mockResolvedValueOnce(
+          billWith([utilityItem('i1', '水费（尾期实算）', 150)]),
+        );
+      completeReadings();
+
+      await expect(service.recalculateRoomUtilityBills('r1')).resolves.toEqual([
+        'b1',
+      ]);
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
+      expect(billItemsRepo.update).not.toHaveBeenCalledWith('i2', {
+        amount: 60,
+      });
+    });
+
+    it('读数不足时保持原状且不列入重算结果', async () => {
+      const unchanged = billWith([
+        utilityItem('i1', '水费', 0),
+        utilityItem('i2', '电费', 0),
+      ]);
+      billsRepo.find.mockResolvedValue([unchanged]);
+      billsRepo.findOne.mockResolvedValue(unchanged);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+
+      await expect(service.recalculateRoomUtilityBills('r1')).resolves.toEqual(
+        [],
+      );
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
+    });
+  });
 });

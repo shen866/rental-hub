@@ -93,14 +93,25 @@ export function readingRegressionWarning(
   };
 }
 
-/** 历史读数行：同一天的水/电两条记录合并为一行 */
+/** 历史读数行：同一天的水/电两条记录合并为一行（保留各自记录 id 供更正） */
 export interface MergedReadingRow {
   key: string;
   readingDate: string;
   waterValue?: number;
   powerValue?: number;
+  waterReadingId?: string;
+  powerReadingId?: string;
+  /** 该日任一读数最近一次被更正的时间（未被更正为空） */
+  correctedAt?: string | null;
   note?: string | null;
 }
+
+/** 取两个可空时间中较晚的一个，用于合并同一天两条读数的更正时间 */
+const latestInstant = (a?: string | null, b?: string | null): string | null => {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return a >= b ? a : b;
+};
 
 /** 按抄表日期合并水电读数（备注以「；」连接），按日期倒序返回 */
 export function mergeReadingsByDate(
@@ -114,15 +125,67 @@ export function mergeReadingsByDate(
     };
     if (reading.meter?.type === 'WATER') {
       row.waterValue = reading.value;
+      row.waterReadingId = reading.id;
     } else if (reading.meter?.type === 'POWER') {
       row.powerValue = reading.value;
+      row.powerReadingId = reading.id;
     }
-    row.note = [row.note, reading.note].filter(Boolean).join('；') || null;
+    row.correctedAt = latestInstant(row.correctedAt, reading.correctedAt);
+    row.note =
+      [
+        row.note,
+        reading.note,
+        reading.correctionNote ? `更正原因：${reading.correctionNote}` : null,
+      ]
+        .filter(Boolean)
+        .join('；') || null;
     rows.set(reading.readingDate, row);
   }
   return [...rows.values()].sort((a, b) =>
     b.readingDate.localeCompare(a.readingDate),
   );
+}
+
+/** 更正表单值（房间分表；水电读数可能只有一项有记录） */
+export interface ReadingCorrectionValues {
+  readingDate: Dayjs;
+  waterValue?: number;
+  powerValue?: number;
+  reason: string;
+}
+
+/** 单条读数的更正提交项（仅有改动的读数才会出现在提交列表里） */
+export interface ReadingCorrectionItem {
+  readingId: string;
+  value: number;
+  /** 仅当抄表日期也被改动时携带 */
+  readingDate?: string;
+}
+
+/** 对比历史行与更正表单，产出实际改动的 PATCH 提交项（无改动返回空数组） */
+export function buildReadingCorrection(
+  row: MergedReadingRow,
+  values: Partial<ReadingCorrectionValues>,
+): ReadingCorrectionItem[] {
+  const dateKey = values.readingDate?.format('YYYY-MM-DD');
+  const dateChanged = !!dateKey && dateKey !== formatDate(row.readingDate);
+  const items: ReadingCorrectionItem[] = [];
+  const push = (
+    readingId: string | undefined,
+    originalValue: number | undefined,
+    nextValue: number | undefined,
+  ) => {
+    if (!readingId || nextValue === undefined) return;
+    if (!dateChanged && nextValue === originalValue) return;
+    items.push({
+      readingId,
+      value: nextValue,
+      ...(dateChanged ? { readingDate: dateKey } : {}),
+    });
+  };
+  push(row.waterReadingId, row.waterValue, values.waterValue);
+  push(row.powerReadingId, row.powerValue, values.powerValue);
+  return items;
 }
 
 /** 历史读数表格列（抄表管理 / 总表抄表 / 拿房合同抄表 Tab 共用） */

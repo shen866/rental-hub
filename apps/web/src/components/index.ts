@@ -16,6 +16,7 @@ export { default as FlowReversalTag } from './FlowReversalTag';
 export { default as StatCard } from './StatCard';
 export type { StatTone } from './StatCard';
 export { MeterReadingRecordModal } from './meter-reading/MeterReadingRecordModal';
+export { MeterReadingCorrectModal } from './meter-reading/MeterReadingCorrectModal';
 export { MeterReadingHistoryModal } from './meter-reading/MeterReadingHistoryModal';
 export { BatchMeterReadingModal } from './meter-reading/BatchMeterReadingModal';
 export { default as LeaseCollectSummary } from './LeaseCollectSummary';

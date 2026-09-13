@@ -6,6 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMeterReadingsControllerListRoomsQueryKey,
+  useMeterReadingsControllerCorrect,
   useMeterReadingsControllerList,
   useMeterReadingsControllerListRooms,
   useMeterReadingsControllerRecord,
@@ -16,10 +17,15 @@ import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-import { mergeReadingsByDate } from '../../lib/meter-reading';
+import {
+  mergeReadingsByDate,
+  type MergedReadingRow,
+  type ReadingCorrectionItem,
+} from '../../lib/meter-reading';
 import {
   BatchMeterReadingModal,
   EmptyState,
+  MeterReadingCorrectModal,
   MeterReadingHistoryModal,
   MeterReadingRecordModal,
   PageCard,
@@ -35,6 +41,7 @@ export default function MeterReadingPage() {
   const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
     null,
   );
+  const [correcting, setCorrecting] = useState<MergedReadingRow | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
 
   const pendingPagination = usePagination();
@@ -83,6 +90,44 @@ export default function MeterReadingPage() {
       onError: showError,
     },
   });
+
+  const correctMutation = useMeterReadingsControllerCorrect();
+
+  /** 更正读数：逐条提交实际改动的读数（同日水电各一条），汇总被重算的账单数 */
+  const handleCorrectSubmit = async (
+    items: ReadingCorrectionItem[],
+    reason: string,
+  ) => {
+    try {
+      let recalculated = 0;
+      for (const item of items) {
+        const response = await correctMutation.mutateAsync({
+          id: item.readingId,
+          data: {
+            value: item.value,
+            readingDate: item.readingDate,
+            reason,
+          },
+        });
+        if (response.status === 200)
+          recalculated += response.data.recalculatedBillIds.length;
+      }
+      message.success(
+        recalculated > 0
+          ? `读数已更正，并重算了 ${recalculated} 张账单`
+          : '读数已更正',
+      );
+      setCorrecting(null);
+      void historyQuery.refetch();
+      void queryClient.invalidateQueries({
+        queryKey: getMeterReadingsControllerListRoomsQueryKey(),
+      });
+    } catch (error) {
+      // 部分读数可能已更正成功，刷新历史让界面回到真实状态
+      showError(error);
+      void historyQuery.refetch();
+    }
+  };
 
   /** 距出账天数文案：0 天显示「今天出账」 */
   const upcomingDaysText = (date: string | null): string => {
@@ -285,7 +330,16 @@ export default function MeterReadingPage() {
         title={`历史读数${historyRoom ? `（${historyRoom.apartmentName}-${historyRoom.roomNo}）` : ''}`}
         loading={historyQuery.isLoading}
         rows={historyRows}
+        onCorrect={setCorrecting}
         onCancel={() => setHistoryRoom(null)}
+      />
+      <MeterReadingCorrectModal
+        open={!!correcting}
+        title={`更正读数${historyRoom ? `（${historyRoom.apartmentName}-${historyRoom.roomNo}）` : ''}`}
+        row={correcting}
+        confirmLoading={correctMutation.isPending}
+        onCancel={() => setCorrecting(null)}
+        onSubmit={(items, reason) => void handleCorrectSubmit(items, reason)}
       />
       {batchOpen && (
         <BatchMeterReadingModal
