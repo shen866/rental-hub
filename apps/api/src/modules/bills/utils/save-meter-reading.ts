@@ -43,7 +43,7 @@ export async function saveMeterReading(
   if (existing) {
     if (existing.value === input.value && !transition) return existing;
     throw new BadRequestException(
-      '该表当日已有读数，请勿重复录入或覆盖；换表/回零请按日期顺序登记',
+      '该表当日已有读数；如需修改，请在「查看历史」中更正该条读数（换表/回零请按日期顺序登记）',
     );
   }
   const previous = await repo.findOne({

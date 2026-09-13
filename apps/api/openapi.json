@@ -2430,6 +2430,51 @@
         "tags": ["MeterReadings"]
       }
     },
+    "/api/v1/staff/meter-readings/{id}": {
+      "patch": {
+        "operationId": "MeterReadingsController_correct",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectMeterReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectMeterReadingResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "同日已有读数、前后读数顺序不合法，或该读数不支持更正"
+          },
+          "404": {
+            "description": "抄表读数不存在"
+          }
+        },
+        "summary": "更正房间分表读数（限改读数/抄表日期，原因必填留痕，并重算受影响账单）",
+        "tags": ["MeterReadings"]
+      }
+    },
     "/api/v1/staff/leases/{id}/payments": {
       "post": {
         "operationId": "LeasePaymentsController_recordLeasePayment",
@@ -7354,6 +7399,33 @@
             "type": "string",
             "nullable": true
           },
+          "correctedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正时间（未更正为 null）"
+          },
+          "correctedById": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正的操作人"
+          },
+          "correctionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正原因（必填，随读数留痕）"
+          },
+          "previousValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "更正前的表盘读数（审计：本次更正改掉的原值）"
+          },
+          "previousReadingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "更正前的抄表日期（审计：本次更正改掉的原日期）"
+          },
           "meter": {
             "$ref": "#/components/schemas/Meter"
           },
@@ -7612,6 +7684,44 @@
           }
         },
         "required": ["roomId", "success"]
+      },
+      "CorrectMeterReadingDto": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0
+          },
+          "readingDate": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": ["reason"]
+      },
+      "CorrectMeterReadingResultDto": {
+        "type": "object",
+        "properties": {
+          "reading": {
+            "description": "更正后的读数记录（含更正审计字段）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "recalculatedBillIds": {
+            "description": "水电金额因此发生变化的账单 id 列表（已自动重算并回写状态）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["reading", "recalculatedBillIds"]
       },
       "PaginatedPayment": {
         "type": "object",

@@ -217,6 +217,58 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bill.totalAmount).toBe(RENT + FEE + 150 + 60);
     });
 
+    it('更正抄表读数：留痕并重算账单，改回后金额还原', async () => {
+      const readings = await http()
+        .get('/api/v1/staff/meter-readings')
+        .query({ roomId, pageSize: 100 })
+        .set(account.headers)
+        .expect(200);
+      const powerReading = (readings.body.data.items as any[]).find(
+        (reading) => reading.meter?.type === 'POWER' && reading.value === 260,
+      );
+      expect(powerReading).toBeTruthy();
+
+      const corrected = await http()
+        .patch(`/api/v1/staff/meter-readings/${powerReading.id}`)
+        .set(account.headers)
+        .send({ value: 230, reason: '电表末位多录一个 0' })
+        .expect(200);
+      expect(corrected.body.data.recalculatedBillIds).toContain(secondBillId);
+      expect(corrected.body.data.reading).toMatchObject({
+        value: 230,
+        previousValue: 260,
+        correctionNote: '电表末位多录一个 0',
+      });
+      expect(corrected.body.data.reading.correctedAt).toBeTruthy();
+
+      const bill = await getBill(secondBillId);
+      expect(bill.items.find((i: any) => i.name === '电费').amount).toBe(30);
+      expect(bill.totalAmount).toBe(RENT + FEE + 150 + 30);
+
+      // 只改数值不得移动抄表日期（date 列往返不能少一天）
+      const reread = await http()
+        .get('/api/v1/staff/meter-readings')
+        .query({ roomId, pageSize: 100 })
+        .set(account.headers)
+        .expect(200);
+      const stored = (reread.body.data.items as any[]).find(
+        (reading) => reading.id === powerReading.id,
+      );
+      expect(dayjs(stored.readingDate).format('YYYY-MM-DD')).toBe(periodEnd);
+
+      // 改回实际读数，保证后续用例金额口径不变
+      await http()
+        .patch(`/api/v1/staff/meter-readings/${powerReading.id}`)
+        .set(account.headers)
+        .send({ value: 260, reason: '更正有误，改回实际读数' })
+        .expect(200);
+      const restored = await getBill(secondBillId);
+      expect(restored.items.find((i: any) => i.name === '电费').amount).toBe(
+        60,
+      );
+      expect(restored.totalAmount).toBe(RENT + FEE + 150 + 60);
+    });
+
     it('收款含减免：账单结清为 PAID', async () => {
       const total = RENT + FEE + 150 + 60; // 2310
       await http()

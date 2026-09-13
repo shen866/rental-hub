@@ -60,6 +60,31 @@ export class MeterReading {
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 
+  /** 最近一次更正时间（未更正为 null） */
+  @Column({ type: 'timestamptz', nullable: true })
+  correctedAt?: Date | null;
+
+  /** 最近一次更正的操作人 */
+  @Column({ type: 'uuid', nullable: true })
+  correctedById?: string | null;
+
+  /** 最近一次更正原因（必填，随读数留痕） */
+  @Column({ type: 'varchar', nullable: true })
+  correctionNote?: string | null;
+
+  /** 更正前的表盘读数（审计：本次更正改掉的原值） */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  previousValue?: number | null;
+
+  /** 更正前的抄表日期（审计：本次更正改掉的原日期） */
+  @Column({ type: 'date', nullable: true })
+  previousReadingDate?: Date | null;
+
   @ManyToOne(() => Meter)
   @JoinColumn({ name: 'meterId' })
   meter: Meter;

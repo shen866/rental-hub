@@ -40,10 +40,12 @@ const createRepoMock = (): RepoMock => ({
 describe('MeterReadingsService', () => {
   let service: MeterReadingsService;
   let meterReadingsRepo: RepoMock;
+  let meterRepo: RepoMock;
   let roomsRepo: RepoMock;
   let billsRepo: RepoMock;
   let billingEngine: {
     retryBillBilling: jest.Mock;
+    recalculateRoomUtilityBills: jest.Mock;
     getNextBillingDate: jest.Mock;
     hasCompleteReadingsForBillingDate: jest.Mock;
   };
@@ -69,10 +71,12 @@ describe('MeterReadingsService', () => {
 
   beforeEach(async () => {
     meterReadingsRepo = createRepoMock();
+    meterRepo = createRepoMock();
     roomsRepo = createRepoMock();
     billsRepo = createRepoMock();
     billingEngine = {
       retryBillBilling: jest.fn(),
+      recalculateRoomUtilityBills: jest.fn().mockResolvedValue([]),
       getNextBillingDate: jest.fn().mockReturnValue(null),
       hasCompleteReadingsForBillingDate: jest.fn().mockResolvedValue(false),
     };
@@ -91,7 +95,7 @@ describe('MeterReadingsService', () => {
 
     const repoMap = new Map<unknown, RepoMock>([
       [MeterReading, meterReadingsRepo],
-      [Meter, createRepoMock()],
+      [Meter, meterRepo],
       [Room, roomsRepo],
       [Bill, billsRepo],
     ]);
@@ -168,6 +172,113 @@ describe('MeterReadingsService', () => {
       expect(billingEngine.retryBillBilling).toHaveBeenCalledWith('b1');
       expect(result.pendingBillCount).toBe(2);
       expect(result.completedBillIds).toEqual(['b1']);
+    });
+  });
+
+  describe('correct', () => {
+    const reading = (overrides: Record<string, unknown> = {}) => ({
+      id: 'mr1',
+      meterId: 'mw1',
+      meter: { id: 'mw1', roomId: 'r1' },
+      leaseId: 'l1',
+      readingDate: new Date('2025-02-01T00:00:00Z'),
+      value: 130,
+      usageOffset: 0,
+      transition: null,
+      masterLeaseId: null,
+      ...overrides,
+    });
+
+    it('未提供任何修改项时抛出 400', async () => {
+      await expect(
+        service.correct('mr1', { reason: '录错' }, 'u1'),
+      ).rejects.toThrow('请至少修改读数或抄表日期');
+      expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('非房间分表读数（总表）拒绝更正', async () => {
+      meterReadingsRepo.findOne.mockResolvedValueOnce(
+        reading({ meter: { id: 'ma1' }, masterLeaseId: 'ml1', leaseId: null }),
+      );
+      await expect(
+        service.correct('mr1', { value: 100, reason: '录错' }, 'u1'),
+      ).rejects.toThrow('仅房间分表读数支持更正');
+    });
+
+    it('换表/回零衔接记录拒绝更正', async () => {
+      const withTransition = reading({ transition: { kind: 'RESET' } });
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(withTransition)
+        .mockResolvedValueOnce(withTransition);
+      await expect(
+        service.correct('mr1', { value: 100, reason: '录错' }, 'u1'),
+      ).rejects.toThrow('换表/回零衔接记录不支持直接更正');
+    });
+
+    it('目标日期已有读数时拒绝更正', async () => {
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(reading())
+        .mockResolvedValueOnce(reading())
+        .mockResolvedValueOnce({ id: 'dup', value: 1 });
+      leaseQueryService.findByRoomOnDate.mockResolvedValue(null);
+      await expect(
+        service.correct(
+          'mr1',
+          { readingDate: '2025-02-03', reason: '录错' },
+          'u1',
+        ),
+      ).rejects.toThrow('该表在目标日期已有读数');
+    });
+
+    it('更正后读数小于上一期时拒绝更正', async () => {
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(reading())
+        .mockResolvedValueOnce(reading())
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ id: 'p1', value: 400, usageOffset: 0 });
+      leaseQueryService.findByRoomOnDate.mockResolvedValue(null);
+      await expect(
+        service.correct('mr1', { value: 300, reason: '录错' }, 'u1'),
+      ).rejects.toThrow('不能小于上一期累计读数 400');
+    });
+
+    it('更正读数/日期并留痕，同时重算该房间受影响账单', async () => {
+      const target = reading();
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(target)
+        .mockResolvedValueOnce(target)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null);
+      meterReadingsRepo.findOneOrFail.mockResolvedValue(target);
+      leaseQueryService.findByRoomOnDate.mockResolvedValue({ id: 'l1' });
+      billingEngine.recalculateRoomUtilityBills.mockResolvedValue(['b1', 'b2']);
+
+      const result = await service.correct(
+        'mr1',
+        { value: 125, readingDate: '2025-02-02', reason: '末位多录一个 0' },
+        'u1',
+      );
+
+      expect(leaseQueryService.findByRoomOnDate).toHaveBeenCalledWith(
+        'r1',
+        new Date('2025-02-02T00:00:00Z'),
+      );
+      expect(meterReadingsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          value: 125,
+          readingDate: new Date('2025-02-02T00:00:00Z'),
+          leaseId: 'l1',
+          correctedById: 'u1',
+          correctionNote: '末位多录一个 0',
+          previousValue: 130,
+        }),
+      );
+      expect(billingEngine.recalculateRoomUtilityBills).toHaveBeenCalledWith(
+        'r1',
+        expect.objectContaining({ getRepository: expect.any(Function) }),
+      );
+      expect(result.recalculatedBillIds).toEqual(['b1', 'b2']);
     });
   });
 

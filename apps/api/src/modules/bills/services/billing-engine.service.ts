@@ -5,6 +5,7 @@ import {
 } from '../utils/rent-calculator';
 import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
+import { findUtilityItems } from '../utils/utility-items';
 import {
   BadRequestException,
   Injectable,
@@ -14,6 +15,7 @@ import {
 import {
   DataSource,
   EntityManager,
+  In,
   Not,
   MoreThan,
   LessThanOrEqual,
@@ -73,6 +75,23 @@ export const calculateUtilityLineAmounts = (input: UtilityAmountInput) => {
     ),
   };
 };
+
+/**
+ * 单个表计的用量金额：起止读数缺一或为同一条时不可算，返回 null 由调用方保持原金额待补抄；
+ * 读数倒退仍抛 400，由调用方按「保持原状」处理。
+ */
+function lineUtilityAmount(
+  previous: MeterReading | null,
+  current: MeterReading | null,
+  unitPrice: number,
+): number | null {
+  if (!previous || !current || previous.id === current.id) return null;
+  return utilityAmount(
+    billingValue(previous),
+    billingValue(current),
+    unitPrice,
+  );
+}
 
 type BillingPeriods = ReturnType<
   BillingEngineService['calculateBillingPeriods']
@@ -837,12 +856,7 @@ export class BillingEngineService {
     if (!bill) throw new NotFoundException('账单不存在');
     if (bill.source === BillSource.HISTORY || bill.lease.importHandover)
       return bill;
-    const waterItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '水费',
-    );
-    const powerItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '电费',
-    );
+    const { waterItem, powerItem } = findUtilityItems(bill.items);
     if (!waterItem || !powerItem)
       throw new BadRequestException('账单缺少水电项目');
 
@@ -955,32 +969,37 @@ export class BillingEngineService {
     if (!bill) throw new NotFoundException('账单不存在');
     if (bill.source === BillSource.HISTORY || bill.lease.importHandover)
       return bill;
-    const waterItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '水费',
-    );
-    const powerItem = bill.items.find(
-      (item) => item.category === BillCategory.UTILITY && item.name === '电费',
-    );
-    if (!waterItem || !powerItem) return bill;
+    const { waterItem, powerItem } = findUtilityItems(bill.items);
+    if (!waterItem && !powerItem) return bill;
+    const period = waterItem ?? powerItem!;
 
     const readings = await this.findUtilityReadingsForPeriod(
       bill.lease.roomId,
-      waterItem.periodStart,
-      waterItem.periodEnd,
+      period.periodStart,
+      period.periodEnd,
       manager,
     );
-    if (!hasCompleteUtilityReadings(readings)) return bill;
-
-    let amounts: { waterAmount: number; powerAmount: number };
+    let amounts: Array<{ itemId: string; amount: number }>;
     try {
-      amounts = calculateUtilityLineAmounts({
-        previousWater: billingValue(readings.previousWater!),
-        currentWater: billingValue(readings.currentWater!),
-        waterUnitPrice: bill.lease.waterUnitPrice,
-        previousPower: billingValue(readings.previousPower!),
-        currentPower: billingValue(readings.currentPower!),
-        powerUnitPrice: bill.lease.powerUnitPrice,
-      });
+      amounts = [];
+      if (waterItem) {
+        const amount = lineUtilityAmount(
+          readings.previousWater,
+          readings.currentWater,
+          bill.lease.waterUnitPrice,
+        );
+        if (amount === null) return bill;
+        amounts.push({ itemId: waterItem.id, amount });
+      }
+      if (powerItem) {
+        const amount = lineUtilityAmount(
+          readings.previousPower,
+          readings.currentPower,
+          bill.lease.powerUnitPrice,
+        );
+        if (amount === null) return bill;
+        amounts.push({ itemId: powerItem.id, amount });
+      }
     } catch (error) {
       // 读数倒退：无法计算，保持原状并落告警，避免待抄表账单被静默卡死
       this.logger.warn(
@@ -990,12 +1009,8 @@ export class BillingEngineService {
       return bill;
     }
 
-    await this.billItems(manager).update(waterItem.id, {
-      amount: amounts.waterAmount,
-    });
-    await this.billItems(manager).update(powerItem.id, {
-      amount: amounts.powerAmount,
-    });
+    for (const { itemId, amount } of amounts)
+      await this.billItems(manager).update(itemId, { amount });
     await this.bills(manager).update(bill.id, { status: BillStatus.UNPAID });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     return this.bills(manager).findOne({
@@ -1003,4 +1018,51 @@ export class BillingEngineService {
       relations: { items: true },
     }) as Promise<Bill>;
   }
+
+  /**
+   * 更正房间读数后重算该房间全部可重算账单的水电条目（周期账单 + 退租结算），
+   * 返回水电金额实际发生变化的账单 id；读数不足或倒退的账单保持原状。
+   * 已作废与已核销（终态）账单不回写，避免改动静默改写核销口径。
+   */
+  async recalculateRoomUtilityBills(
+    roomId: string,
+    manager?: EntityManager,
+  ): Promise<string[]> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.recalculateRoomUtilityBills(roomId, transaction),
+      );
+    const candidates = await this.bills(manager).find({
+      where: {
+        status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
+        source: Not(BillSource.HISTORY),
+        lease: { roomId },
+      },
+      relations: { items: true },
+    });
+    const recalculated: string[] = [];
+    for (const candidate of candidates) {
+      const before = utilityLineAmounts(candidate.items ?? []);
+      if (!before) continue;
+      const updated = await this.retryBillBilling(candidate.id, manager);
+      const after = utilityLineAmounts(updated.items ?? []);
+      if (after && !sameLineAmounts(before, after))
+        recalculated.push(candidate.id);
+    }
+    return recalculated;
+  }
 }
+
+/** 账单现有水电条目金额（两者皆缺时为 null） */
+function utilityLineAmounts(
+  items: BillItem[],
+): { water: number; power: number } | null {
+  const { waterItem, powerItem } = findUtilityItems(items);
+  if (!waterItem && !powerItem) return null;
+  return { water: waterItem?.amount ?? 0, power: powerItem?.amount ?? 0 };
+}
+
+const sameLineAmounts = (
+  a: { water: number; power: number },
+  b: { water: number; power: number },
+): boolean => a.water === b.water && a.power === b.power;
