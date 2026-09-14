@@ -64,7 +64,7 @@ export const EFFECTIVE_LEASE_STATUSES = [
   where: "status IN ('ACTIVE','EXPIRED')",
 })
 export class Lease {
-  /** 导入接管范围；普通签约为 null。 */
+  /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
   @Column({ type: 'jsonb', nullable: true })
   importHandover?: ImportHandover | null;

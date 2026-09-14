@@ -5,7 +5,8 @@ export interface ImportHandover {
   revokedAt?: string | null;
   leaseRef: string;
   batchId: string;
-  takeoverDate: string;
+  /** 数据截止日：旧台账收款快照锚点与计费接续默认起点 */
+  cutoffDate: string;
   termType: string;
   occupancy: string;
   rentKnown: boolean;
@@ -19,7 +20,7 @@ export interface ImportHandover {
   powerReadingId: string | null;
   waterBillingMode: 'METERED' | 'FIXED' | 'INCLUDED' | null;
   powerBillingMode: 'METERED' | 'FIXED' | 'INCLUDED' | null;
-  /** STAGED 数据仅在导入模块可见；完成全部接管检查后才发布到经营域。 */
+  /** STAGED 数据仅在导入模块可见；完成全部迁入检查后才启用经营。 */
   managementStatus: 'STAGED' | 'MANAGED';
   managedAt: string | null;
 }

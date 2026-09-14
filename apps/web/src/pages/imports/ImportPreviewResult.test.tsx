@@ -10,7 +10,7 @@ const preview = {
   errors: [{ row: '租约台账 第3行', message: '租金错误' }],
   warnings: [],
   stats: {},
-  options: { sourceName: '台账', takeoverDate: '2026-09-01', mode: 'INITIAL' },
+  options: { sourceName: '台账', cutoffDate: '2026-09-01', mode: 'INITIAL' },
 };
 it('错误及依赖行不会禁用其他完整数据的保存入口', () => {
   renderWithProviders(

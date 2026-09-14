@@ -108,7 +108,7 @@ export default function DashboardPage() {
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
-  // 待接管租约（待办）：导入在住租约完成接管检查后才启用出账
+  // 待启用租约（待办）：导入在住租约完成迁入确认后才启用出账
   const handoverQuery = useImportsControllerHandovers();
   const pendingHandovers = useMemo(
     () =>
@@ -410,7 +410,7 @@ export default function DashboardPage() {
           <TodoItem
             tone="amber"
             icon={<ExportOutlined />}
-            title={`${pendingHandovers.length} 份在住租约待接管`}
+            title={`${pendingHandovers.length} 份在住租约待启用`}
             sub="补齐收费规则、起算读数与期初已收后，系统才自动出账"
             goText="去办理 →"
             onClick={() => void navigate('/imports/handover')}

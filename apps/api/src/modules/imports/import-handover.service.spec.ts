@@ -1,6 +1,9 @@
 import { BadRequestException } from '@nestjs/common';
 import type { DataSource, EntityManager } from 'typeorm';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
+import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
+import { MeterReading } from '../bills/entities/meter-reading.entity';
+import { MeterType } from '../apartments/entities/meter.entity';
 import { Lease, LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
 import {
   Deposit,
@@ -20,7 +23,7 @@ const handover = (overrides: Partial<ImportHandover> = {}): ImportHandover => ({
   sourceName: '台账',
   leaseRef: 'L1',
   batchId: 'b1',
-  takeoverDate: '2026-09-01',
+  cutoffDate: '2026-09-01',
   termType: '待核实',
   occupancy: '在住',
   rentKnown: true,
@@ -75,6 +78,8 @@ const setup = (target: Lease) => {
   const leaseFeeRepo = {
     save: jest.fn((value) => Promise.resolve({ id: 'fee-1', ...value })),
   };
+  const billItemRepo = { find: jest.fn().mockResolvedValue([]) };
+  const meterReadingRepo = { findOne: jest.fn().mockResolvedValue(null) };
   const manager = {
     getRepository: (entity: unknown) =>
       entity === Lease
@@ -85,9 +90,13 @@ const setup = (target: Lease) => {
             ? transactionRepo
             : entity === LeaseFee
               ? leaseFeeRepo
-              : (() => {
-                  throw new Error('unexpected repository');
-                })(),
+              : entity === BillItem
+                ? billItemRepo
+                : entity === MeterReading
+                  ? meterReadingRepo
+                  : (() => {
+                      throw new Error('unexpected repository');
+                    })(),
   } as unknown as EntityManager;
   const dataSource = {
     transaction: (run: (m: EntityManager) => unknown) => run(manager),
@@ -98,6 +107,8 @@ const setup = (target: Lease) => {
     depositRepo,
     transactionRepo,
     leaseFeeRepo,
+    billItemRepo,
+    meterReadingRepo,
   };
 };
 
@@ -113,7 +124,7 @@ const confirm = (target: Lease, input: Partial<ImportHandoverDto>) => {
   };
 };
 
-describe('接管期限核实', () => {
+describe('迁入期限核实', () => {
   it('非待核实期限不能重复修改', async () => {
     const { result } = confirm(lease(handover({ termType: '固定期限' })), {
       termType: '不定期',
@@ -156,7 +167,7 @@ describe('接管期限核实', () => {
   });
 });
 
-describe('水电计费方式接管', () => {
+describe('水电计费方式接续', () => {
   it('含租模式不要求虚构表计读数', async () => {
     const target = lease(handover({ termType: '固定期限' }));
     await confirm(target, { waterBillingMode: 'INCLUDED' }).result;
@@ -181,7 +192,7 @@ describe('水电计费方式接管', () => {
   });
 });
 
-describe('接管押金期初核实', () => {
+describe('迁入押金期初核实', () => {
   it('已确认的押金不能重复入账', async () => {
     const { result } = confirm(lease(handover({ depositKnown: true })), {
       depositPaid: 1800,
@@ -249,5 +260,100 @@ describe('接管押金期初核实', () => {
     expect(depositRepo.existsBy).not.toHaveBeenCalled();
     expect(transactionRepo.save).not.toHaveBeenCalled();
     expect(target.importHandover!.depositKnown).toBe(false);
+  });
+});
+
+describe('迁入居住情况核实', () => {
+  it('数据截止日之后的退租日期仍可确认', async () => {
+    const target = lease(handover({ occupancy: '待核实' }));
+    await confirm(target, {
+      occupancy: '已退租',
+      terminatedDate: '2026-09-05',
+    }).result;
+    expect(target.terminatedAt).toEqual(new Date('2026-09-05T00:00:00Z'));
+    expect(target.status).toBe(LeaseStatus.TERMINATED);
+    expect(target.importHandover!.occupancy).toBe('已退租');
+  });
+  it('未来退租日期被拒绝', async () => {
+    const { result } = confirm(lease(handover({ occupancy: '待核实' })), {
+      occupancy: '已退租',
+      terminatedDate: '2099-12-31',
+    });
+    await expect(result).rejects.toThrow(
+      new BadRequestException('退租日期不能是未来日期'),
+    );
+  });
+  it('退租日期不能早于起租日期', async () => {
+    const { result } = confirm(lease(handover({ occupancy: '待核实' })), {
+      occupancy: '已退租',
+      terminatedDate: '2025-12-31',
+    });
+    await expect(result).rejects.toThrow(
+      new BadRequestException('已退租需提供起租日之后的实际退租日期'),
+    );
+  });
+});
+
+describe('迁入租金接续确认', () => {
+  const rentFrom = { rentFrom: '2026-08-01' };
+  it('首个租金账期早于数据截止日仍可确认', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    const { service } = setup(target);
+    await service.confirm(target.id, { confirmed: true, ...rentFrom }, 'op-1');
+    expect(target.importHandover!.rentFrom).toBe('2026-08-01');
+  });
+  it('旧账已覆盖的期间仍拒绝重复接续', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    const { service, billItemRepo } = setup(target);
+    billItemRepo.find.mockResolvedValue([
+      {
+        name: '房租',
+        category: BillCategory.RENT,
+        periodEnd: new Date('2026-08-31T00:00:00Z'),
+      },
+    ]);
+    await expect(
+      service.confirm(target.id, { confirmed: true, ...rentFrom }, 'op-1'),
+    ).rejects.toThrow(
+      new BadRequestException('租金或固定费已被旧账覆盖，不能重复接续该期间'),
+    );
+  });
+});
+
+describe('迁入水电起算读数', () => {
+  const baseline = {
+    id: 'reading-1',
+    readingDate: new Date('2026-09-05T00:00:00Z'),
+    leaseId: 'lease-1',
+    meter: { roomId: 'room-1', type: MeterType.WATER },
+  };
+  const input = {
+    confirmed: true,
+    waterBillingMode: 'METERED' as const,
+    waterReadingId: 'reading-1',
+  };
+  it('起算读数晚于数据截止日但期末一致仍可确认', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    const { service, billItemRepo, meterReadingRepo } = setup(target);
+    meterReadingRepo.findOne.mockResolvedValue(baseline);
+    billItemRepo.find.mockResolvedValue([
+      { periodEnd: new Date('2026-09-05T00:00:00Z') },
+    ]);
+    await service.confirm(target.id, input, 'op-1');
+    expect(target.importHandover!.waterReadingId).toBe('reading-1');
+    expect(target.importHandover!.waterBillingMode).toBe('METERED');
+  });
+  it('起算读数日期与最后一笔历史水电期末不一致被拒绝', async () => {
+    const target = lease(handover({ termType: '固定期限' }));
+    const { service, billItemRepo, meterReadingRepo } = setup(target);
+    meterReadingRepo.findOne.mockResolvedValue(baseline);
+    billItemRepo.find.mockResolvedValue([
+      { periodEnd: new Date('2026-08-31T00:00:00Z') },
+    ]);
+    await expect(service.confirm(target.id, input, 'op-1')).rejects.toThrow(
+      new BadRequestException(
+        '所选读数日期应与最后一笔历史水电费用结束日一致，请核对已结算区间',
+      ),
+    );
   });
 });

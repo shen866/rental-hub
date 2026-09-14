@@ -7,6 +7,7 @@ import {
   Apartment,
   ApartmentStatus,
 } from '../src/modules/apartments/entities/apartment.entity';
+import { Room } from '../src/modules/apartments/entities/room.entity';
 import {
   Lease,
   LeaseStatus,
@@ -25,6 +26,7 @@ import {
 } from '../src/modules/imports/parsers/history-excel.parser';
 import type { HistoryParseResult } from '../src/modules/imports/types/history-row.type';
 import { createTestApp, createUserAndOrg, type TestAccount } from './helpers';
+import { dateKeyOf } from '../src/common/utils/date.util';
 
 /** 按公开模板列构造三表工作簿，避免测试绕过解析器。 */
 function workbook(data: Partial<HistoryParseResult>) {
@@ -52,14 +54,14 @@ function workbook(data: Partial<HistoryParseResult>) {
   return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
 }
 
-describe('历史事实导入与经营接管 (e2e)', () => {
+describe('历史事实导入与经营接续 (e2e)', () => {
   let app: INestApplication;
   let account: TestAccount;
   let db: DataSource;
   const sourceName = `来源-${randomUUID()}`;
   const apartmentName = `导入-${randomUUID()}`;
   const leaseRef = 'L001';
-  const takeoverDate = '2026-09-07';
+  const cutoffDate = '2026-09-07';
   let batchId: string;
   let lease: Lease;
   let historical: Bill;
@@ -115,7 +117,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .post('/api/v1/staff/imports/history/preview')
       .set(account.headers)
       .field('sourceName', sourceName)
-      .field('takeoverDate', takeoverDate)
+      .field('cutoffDate', cutoffDate)
       .field('mode', 'INITIAL')
       .attach('file', workbook(data), 'history.xlsx');
   const confirm = (id: string) =>
@@ -124,7 +126,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .set(account.headers)
       .send({ batchId: id });
 
-  it('预览不写业务记录，展示原应收、已收、欠款及待接管', async () => {
+  it('预览不写业务记录，展示原应收、已收、欠款及待迁入', async () => {
     const result = await preview({
       leases: [leaseRow],
       bills: [billRow],
@@ -193,7 +195,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       expect.arrayContaining([expect.objectContaining({ id: historical.id })]),
     );
   });
-  it('接管发布前不能在正常收款入口追收历史欠款', async () => {
+  it('启用经营前不能在正常收款入口追收历史欠款', async () => {
     await expect(
       app
         .get(PaymentsService)
@@ -201,7 +203,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
           amount: 300,
           method: 'CASH' as never,
         }),
-    ).rejects.toThrow('接管检查');
+    ).rejects.toThrow('迁入确认');
   });
   it('重复文件跳过相同事实；相同来源编号不同金额拒绝', async () => {
     const duplicate = await preview({
@@ -216,7 +218,7 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     }).expect(200);
     expect(conflict.body.data.errors[0].message).toContain('不同内容');
   });
-  it('完成全部接管后一次性发布，使用已结算终值并开放经营入口', async () => {
+  it('完成全部接续确认后一次性启用，使用已结算终值并开放经营入口', async () => {
     const result = await preview({
       readings: [
         {
@@ -571,7 +573,12 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     await http()
       .post(`${endpoint}/readings`)
       .set(account.headers)
-      .send({ readingDate: '2026-09-07', waterValue: 160 })
+      .send({ readingDate: '2026-09-08', waterValue: 160 })
+      .expect(201);
+    await http()
+      .post(`${endpoint}/readings`)
+      .set(account.headers)
+      .send({ readingDate: '2099-12-31', waterValue: 170 })
       .expect(400);
     const bill = await db.getRepository(Bill).findOneByOrFail({ leaseId });
     const values = {
@@ -820,5 +827,567 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       (await db.getRepository(Lease).findOneByOrFail({ roomId: target.roomId }))
         .id,
     ).not.toBe(target.id);
+  });
+  it('数据截止日之后发生的事实如实迁入：读数、退租与账单都不受截止日切割', async () => {
+    const apartmentName2 = `导入后续-${randomUUID()}`;
+    await db.getRepository(Apartment).save({
+      name: apartmentName2,
+      address: '测试地址',
+      status: ApartmentStatus.DELIVERED,
+    });
+    const result = await http()
+      .post('/api/v1/staff/imports/history/preview')
+      .set(account.headers)
+      .field('sourceName', `来源后续-${randomUUID()}`)
+      .field('cutoffDate', '2026-09-01')
+      .field('mode', 'INITIAL')
+      .attach(
+        'file',
+        workbook({
+          leases: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName2,
+              roomNo: '101',
+              leaseRef: 'L101',
+              tenantName: '后迁租客',
+              tenantPhone: '13800000011',
+              startDate: '2026-01-01',
+              endDate: '2026-12-31',
+              termType: '固定期限',
+              occupancy: '已退租',
+              terminatedDate: '2026-09-05',
+              rentCycle: '月付',
+              rentAmount: 1800,
+              depositAmount: 1000,
+              depositPaid: 1000,
+              keyDepositAmount: 0,
+              keyDepositPaid: 0,
+            },
+          ],
+          bills: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName2,
+              leaseRef: 'L101',
+              billRef: 'B101',
+              billingDate: '2026-09-03',
+              dueDate: '2026-09-05',
+              periodStart: '2026-09-01',
+              periodEnd: '2026-09-30',
+              rentAmount: 1800,
+              totalAmount: 1800,
+              paidAmount: 0,
+            },
+          ],
+          readings: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName2,
+              roomNo: '101',
+              leaseRef: 'L101',
+              readingDate: '2026-09-05',
+              waterValue: 150,
+              powerValue: 300,
+            },
+          ],
+        }),
+        'history.xlsx',
+      )
+      .expect(200);
+    expect(result.body.data.errors).toEqual([]);
+    await confirm(result.body.data.batchId).expect(201);
+    const room = await db.getRepository(Room).findOneByOrFail({
+      apartment: { name: apartmentName2 },
+      roomNo: '101',
+    });
+    const archived = await db.getRepository(Lease).findOneByOrFail({
+      roomId: room.id,
+    });
+    expect(archived.status).toBe(LeaseStatus.TERMINATED);
+    expect(dateKeyOf(archived.terminatedAt!)).toBe('2026-09-05');
+    const importedBill = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: archived.id });
+    expect(dateKeyOf(importedBill.billingDate)).toBe('2026-09-03');
+    expect(Number(importedBill.totalAmount)).toBe(1800);
+    const importedReading = await db
+      .getRepository(MeterReading)
+      .findOneByOrFail({
+        meter: { roomId: room.id, type: 'WATER' as never },
+        readingDate: new Date('2026-09-05'),
+      });
+    expect(Number(importedReading.value)).toBe(150);
+  });
+  it('未来日期被拒绝：起租、退租、抄表以及未来的数据截止日', async () => {
+    const apartmentName3 = `导入未来-${randomUUID()}`;
+    await db.getRepository(Apartment).save({
+      name: apartmentName3,
+      address: '测试地址',
+      status: ApartmentStatus.DELIVERED,
+    });
+    const future = await http()
+      .post('/api/v1/staff/imports/history/preview')
+      .set(account.headers)
+      .field('sourceName', `来源未来-${randomUUID()}`)
+      .field('cutoffDate', '2026-09-01')
+      .field('mode', 'INITIAL')
+      .attach(
+        'file',
+        workbook({
+          leases: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName3,
+              roomNo: '201',
+              leaseRef: 'L201',
+              tenantName: '未来起租',
+              tenantPhone: '13800000012',
+              startDate: '2099-01-01',
+              endDate: '2099-12-31',
+              termType: '固定期限',
+              occupancy: '在住',
+              rentCycle: '月付',
+              rentAmount: 1800,
+            },
+            {
+              rowNumber: 3,
+              apartmentName: apartmentName3,
+              roomNo: '202',
+              leaseRef: 'L202',
+              tenantName: '未来退租',
+              tenantPhone: '13800000013',
+              startDate: '2026-01-01',
+              endDate: '2026-12-31',
+              termType: '固定期限',
+              occupancy: '已退租',
+              terminatedDate: '2099-01-02',
+              rentCycle: '月付',
+              rentAmount: 1800,
+            },
+          ],
+          readings: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName3,
+              roomNo: '201',
+              readingDate: '2099-01-03',
+              waterValue: 1,
+            },
+          ],
+        }),
+        'future.xlsx',
+      )
+      .expect(200);
+    const messages: string[] = future.body.data.errors.map(
+      (item: { message: string }) => item.message,
+    );
+    expect(messages).toContain('起租日期在未来；尚未起租的合同请走正常签约');
+    expect(messages).toContain('退租日期不能是未来日期');
+    expect(messages).toContain('抄表日期不能是未来日期');
+    await http()
+      .post('/api/v1/staff/imports/history/preview')
+      .set(account.headers)
+      .field('sourceName', `来源未来截止-${randomUUID()}`)
+      .field('cutoffDate', '2099-01-01')
+      .field('mode', 'INITIAL')
+      .attach(
+        'file',
+        workbook({
+          leases: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName3,
+              roomNo: '203',
+              leaseRef: 'L203',
+              tenantName: '正常租客',
+              tenantPhone: '13800000014',
+              startDate: '2026-01-01',
+              endDate: '2026-12-31',
+              termType: '固定期限',
+              occupancy: '在住',
+              rentCycle: '月付',
+              rentAmount: 1800,
+            },
+          ],
+        }),
+        'future-cutoff.xlsx',
+      )
+      .expect(400);
+  });
+  it('首个新账期可早于数据截止日，截止日当天的读数可作为起算点', async () => {
+    const apartmentName4 = `导入接续-${randomUUID()}`;
+    await db.getRepository(Apartment).save({
+      name: apartmentName4,
+      address: '测试地址',
+      status: ApartmentStatus.DELIVERED,
+    });
+    const result = await http()
+      .post('/api/v1/staff/imports/history/preview')
+      .set(account.headers)
+      .field('sourceName', `来源接续-${randomUUID()}`)
+      .field('cutoffDate', '2026-09-01')
+      .field('mode', 'INITIAL')
+      .attach(
+        'file',
+        workbook({
+          leases: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName4,
+              roomNo: '301',
+              leaseRef: 'L301',
+              tenantName: '接续租客',
+              tenantPhone: '13800000021',
+              startDate: '2026-01-01',
+              endDate: '2026-12-31',
+              termType: '固定期限',
+              occupancy: '在住',
+              rentCycle: '月付',
+              rentAmount: 1800,
+              depositAmount: 1000,
+              depositPaid: 1000,
+              keyDepositAmount: 0,
+              keyDepositPaid: 0,
+              waterUnitPrice: 5,
+              powerUnitPrice: 1,
+            },
+          ],
+          bills: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName4,
+              leaseRef: 'L301',
+              billRef: 'B301',
+              billingDate: '2026-06-01',
+              dueDate: '2026-06-05',
+              periodStart: '2026-06-01',
+              periodEnd: '2026-06-30',
+              rentAmount: 1800,
+              totalAmount: 1800,
+              paidAmount: 1800,
+            },
+          ],
+          readings: [
+            {
+              rowNumber: 2,
+              apartmentName: apartmentName4,
+              roomNo: '301',
+              readingDate: '2026-09-01',
+              waterValue: 120,
+              powerValue: 200,
+            },
+          ],
+        }),
+        'active.xlsx',
+      )
+      .expect(200);
+    expect(result.body.data.errors).toEqual([]);
+    await confirm(result.body.data.batchId).expect(201);
+    const room = await db.getRepository(Room).findOneByOrFail({
+      apartment: { name: apartmentName4 },
+      roomNo: '301',
+    });
+    const target = await db.getRepository(Lease).findOneByOrFail({
+      roomId: room.id,
+    });
+    const waterBaseline = await db.getRepository(MeterReading).findOneByOrFail({
+      meter: { roomId: room.id, type: 'WATER' as never },
+      readingDate: new Date('2026-09-01'),
+    });
+    const powerBaseline = await db.getRepository(MeterReading).findOneByOrFail({
+      meter: { roomId: room.id, type: 'POWER' as never },
+      readingDate: new Date('2026-09-01'),
+    });
+    const handoverResponse = await http()
+      .post(`/api/v1/staff/imports/history/handover/${target.id}`)
+      .set(account.headers)
+      .send({
+        rentFrom: '2026-07-01',
+        rentAmount: 1800,
+        rentCycle: 'MONTHLY',
+        waterBillingMode: 'METERED',
+        waterUnitPrice: 5,
+        waterReadingId: waterBaseline.id,
+        powerBillingMode: 'METERED',
+        powerUnitPrice: 1,
+        powerReadingId: powerBaseline.id,
+        confirmed: true,
+      });
+    expect(handoverResponse.status).toBe(201);
+    const confirmed = await db.getRepository(Lease).findOneByOrFail({
+      id: target.id,
+    });
+    expect(confirmed.importHandover).toMatchObject({
+      rentFrom: '2026-07-01',
+      waterReadingId: waterBaseline.id,
+      powerReadingId: powerBaseline.id,
+    });
+    await http()
+      .post(`/api/v1/staff/imports/history/handover/${target.id}/publish`)
+      .set(account.headers)
+      .expect(201);
+    expect(
+      (await db.getRepository(Lease).findOneByOrFail({ id: target.id })).status,
+    ).toBe(LeaseStatus.ACTIVE);
+  });
+
+  it('跨租约批量核实期初已收：只提交部分账单、超额失败、结果可回查、阻塞项减少', async () => {
+    const openingSource = `核实来源-${randomUUID()}`;
+    const previewed = await http()
+      .post('/api/v1/staff/imports/history/preview')
+      .set(account.headers)
+      .field('sourceName', openingSource)
+      .field('cutoffDate', cutoffDate)
+      .field('mode', 'INITIAL')
+      .attach(
+        'file',
+        workbook({
+          leases: [
+            {
+              ...leaseRow,
+              roomNo: 'opening-a',
+              leaseRef: 'OPEN-A',
+              tenantPhone: '13800000301',
+            },
+            {
+              ...leaseRow,
+              roomNo: 'opening-b',
+              leaseRef: 'OPEN-B',
+              tenantPhone: '13800000302',
+            },
+          ],
+          bills: (
+            [
+              ['OPEN-A', 'OPEN-A1', '2026-05'],
+              ['OPEN-A', 'OPEN-A2', '2026-06'],
+              ['OPEN-A', 'OPEN-A3', '2026-07'],
+              ['OPEN-B', 'OPEN-B1', '2026-05'],
+            ] as const
+          ).map(([ref, billRef, month]) => ({
+            ...billRow,
+            leaseRef: ref,
+            billRef,
+            billingDate: `${month}-01`,
+            dueDate: `${month}-05`,
+            periodStart: `${month}-01`,
+            periodEnd: `${month}-30`,
+            paidAmount: undefined,
+          })),
+        }),
+        'opening.xlsx',
+      )
+      .expect(200);
+    expect(previewed.body.data.errors).toEqual([]);
+    const openingBatchId = previewed.body.data.batchId;
+    await confirm(openingBatchId).expect(201);
+    const targetA = await db.getRepository(Lease).findOneByOrFail({
+      room: { roomNo: 'opening-a', apartment: { name: apartmentName } },
+    });
+    const targetB = await db.getRepository(Lease).findOneByOrFail({
+      room: { roomNo: 'opening-b', apartment: { name: apartmentName } },
+    });
+    const billOf = (ref: string) =>
+      db.getRepository(Bill).findOneByOrFail({ historicalRef: ref });
+    const [a1, a2, a3, b1] = await Promise.all(
+      ['OPEN-A1', 'OPEN-A2', 'OPEN-A3', 'OPEN-B1'].map(billOf),
+    );
+
+    const list = await http()
+      .get(
+        `/api/v1/staff/imports/history/opening-bills?leaseId=${targetA.id}&pageSize=100`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(list.body.data.summary).toEqual({
+      billCount: 3,
+      amountTotal: 5400,
+      leaseCount: 1,
+    });
+    expect(list.body.data.total).toBe(3);
+    expect(
+      list.body.data.items.map((item: { billRef: string }) => item.billRef),
+    ).toEqual(['OPEN-A1', 'OPEN-A2', 'OPEN-A3']);
+    expect(
+      list.body.data.items.find(
+        (item: { billRef: string }) => item.billRef === 'OPEN-A1',
+      ),
+    ).toMatchObject({
+      apartmentName,
+      roomNo: 'opening-a',
+      tenantName: '导入租客',
+      leaseId: targetA.id,
+      leaseRef: 'OPEN-A',
+      periodStart: '2026-05-01',
+      periodEnd: '2026-05-30',
+      dueDate: '2026-05-05',
+      totalAmount: 1800,
+      openingPaidAmount: 0,
+      managementStatus: 'STAGED',
+    });
+    const byKeyword = await http()
+      .get(
+        '/api/v1/staff/imports/history/opening-bills?keyword=OPEN-B1&pageSize=100',
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(
+      byKeyword.body.data.items.map(
+        (item: { billRef: string }) => item.billRef,
+      ),
+    ).toEqual(['OPEN-B1']);
+    const bySource = await http()
+      .get(
+        `/api/v1/staff/imports/history/opening-bills?sourceName=${encodeURIComponent(openingSource)}&pageSize=100`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(bySource.body.data.summary).toEqual({
+      billCount: 4,
+      amountTotal: 7200,
+      leaseCount: 2,
+    });
+
+    const blockersOf = async () => {
+      const response = await http()
+        .get(`/api/v1/staff/imports/history/handover?batchId=${openingBatchId}`)
+        .set(account.headers)
+        .expect(200);
+      return response.body.data.find(
+        (item: { lease: { id: string } }) => item.lease.id === targetA.id,
+      ).blockers as string[];
+    };
+    expect(await blockersOf()).toContain('核实 3 笔账单期初已收');
+
+    const verified = await http()
+      .post('/api/v1/staff/imports/history/opening-bills/verify')
+      .set(account.headers)
+      .send({
+        items: [
+          { billId: a1.id, paidAmount: 1500 },
+          { billId: a2.id, paidAmount: 2000 },
+          { billId: b1.id, paidAmount: 1800 },
+        ],
+      })
+      .expect(201);
+    const runId = verified.body.data[0].runId;
+    expect(verified.body.data).toEqual([
+      { billId: a1.id, success: true, runId },
+      {
+        billId: a2.id,
+        success: false,
+        error: '期初已收不能超过减免后应收',
+        runId,
+      },
+      { billId: b1.id, success: true, runId },
+    ]);
+
+    expect(await billOf('OPEN-A1')).toMatchObject({
+      openingPaidAmount: 1500,
+      paidAmount: 1500,
+      status: BillStatus.UNPAID,
+    });
+    // 超额的账单被拒绝后保持原样，未提交的账单不补零
+    expect(await billOf('OPEN-A2')).toMatchObject({
+      openingPaidAmount: 0,
+      paidAmount: 0,
+      status: BillStatus.UNVERIFIED,
+    });
+    expect(await billOf('OPEN-A3')).toMatchObject({
+      openingPaidAmount: 0,
+      paidAmount: 0,
+      status: BillStatus.UNVERIFIED,
+    });
+    expect(await billOf('OPEN-B1')).toMatchObject({
+      openingPaidAmount: 1800,
+      paidAmount: 1800,
+      status: BillStatus.PAID,
+    });
+    expect(await db.getRepository(Payment).countBy({ billId: a1.id })).toBe(0);
+
+    const outcomes = await http()
+      .get('/api/v1/staff/imports/history/bulk/results')
+      .set(account.headers)
+      .expect(200);
+    expect(
+      outcomes.body.data.filter(
+        (row: { runId: string }) => row.runId === runId,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          billId: a1.id,
+          leaseId: targetA.id,
+          action: 'VERIFY_OPENING',
+          status: 'SUCCESS',
+        }),
+        expect.objectContaining({
+          billId: a2.id,
+          leaseId: targetA.id,
+          action: 'VERIFY_OPENING',
+          status: 'FAILED',
+          error: '期初已收不能超过减免后应收',
+        }),
+        expect.objectContaining({
+          billId: b1.id,
+          leaseId: targetB.id,
+          action: 'VERIFY_OPENING',
+          status: 'SUCCESS',
+        }),
+      ]),
+    );
+
+    // 重复提交与非法金额：该条失败并说明原因，其它项不受影响
+    const repeated = await http()
+      .post('/api/v1/staff/imports/history/opening-bills/verify')
+      .set(account.headers)
+      .send({ items: [{ billId: a1.id, paidAmount: 1500 }] })
+      .expect(201);
+    expect(repeated.body.data).toMatchObject([
+      {
+        billId: a1.id,
+        success: false,
+        error: '仅尚未核实且无后续收款的历史账单可核实期初已收',
+      },
+    ]);
+    await http()
+      .post('/api/v1/staff/imports/history/opening-bills/verify')
+      .set(account.headers)
+      .send({ items: [{ billId: a3.id, paidAmount: -1 }] })
+      .expect(400);
+    await http()
+      .post('/api/v1/staff/imports/history/opening-bills/verify')
+      .set(account.headers)
+      .send({ items: [] })
+      .expect(400);
+
+    const finished = await http()
+      .post('/api/v1/staff/imports/history/opening-bills/verify')
+      .set(account.headers)
+      .send({
+        items: [
+          { billId: a2.id, paidAmount: 1000 },
+          { billId: a3.id, paidAmount: 1000 },
+        ],
+      })
+      .expect(201);
+    expect(finished.body.data).toMatchObject([
+      { billId: a2.id, success: true },
+      { billId: a3.id, success: true },
+    ]);
+    expect(
+      (await blockersOf()).some((blocker) => blocker.includes('账单期初已收')),
+    ).toBe(false);
+    const remaining = await http()
+      .get(
+        `/api/v1/staff/imports/history/opening-bills?leaseId=${targetA.id}&pageSize=100`,
+      )
+      .set(account.headers)
+      .expect(200);
+    expect(remaining.body.data).toMatchObject({
+      items: [],
+      total: 0,
+      summary: { billCount: 0, amountTotal: 0, leaseCount: 0 },
+    });
   });
 });

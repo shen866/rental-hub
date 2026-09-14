@@ -83,11 +83,11 @@ export function ImportBatchTable({
         record.options ? (MODE_LABELS[record.options.mode] ?? '-') : '-',
     },
     {
-      title: '接管日',
-      key: 'takeoverDate',
+      title: '数据截止日',
+      key: 'cutoffDate',
       width: 110,
       align: 'right',
-      render: (_, record) => formatDate(record.options?.takeoverDate),
+      render: (_, record) => formatDate(record.options?.cutoffDate),
     },
     {
       title: '状态',

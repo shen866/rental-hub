@@ -44,7 +44,7 @@ const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
 interface TaskFormValues {
   mode: 'INITIAL' | 'SUPPLEMENT';
   sourceName: string;
-  takeoverDate: Dayjs;
+  cutoffDate: Dayjs;
 }
 
 /** 上传即保存可用资料，随后在同一任务中检查、补充并明确启用。 */
@@ -133,7 +133,7 @@ export default function ImportHistoryPage() {
         data: {
           file,
           sourceName: values.sourceName,
-          takeoverDate: values.takeoverDate.format('YYYY-MM-DD'),
+          cutoffDate: values.cutoffDate.format('YYYY-MM-DD'),
           mode: values.mode,
         },
       });
@@ -183,7 +183,7 @@ export default function ImportHistoryPage() {
     if (batch.options)
       form.setFieldsValue({
         ...batch.options,
-        takeoverDate: dayjs(batch.options.takeoverDate),
+        cutoffDate: dayjs(batch.options.cutoffDate),
       });
     setParams({});
     setFile(null);
@@ -198,7 +198,7 @@ export default function ImportHistoryPage() {
     form.setFieldsValue({
       ...options,
       mode: 'SUPPLEMENT',
-      takeoverDate: dayjs(options.takeoverDate),
+      cutoffDate: dayjs(options.cutoffDate),
     });
   };
   /** 业务状态变化后重新校验，保留原文件及填写信息。 */
@@ -329,7 +329,7 @@ export default function ImportHistoryPage() {
               <Radio.Group
                 onChange={() => {
                   form.setFieldValue('sourceName', undefined);
-                  form.setFieldValue('takeoverDate', undefined);
+                  form.setFieldValue('cutoffDate', undefined);
                 }}
               >
                 <Radio value="INITIAL">导入已有台账</Radio>
@@ -364,8 +364,8 @@ export default function ImportHistoryPage() {
                     );
                     if (batch?.options)
                       form.setFieldValue(
-                        'takeoverDate',
-                        dayjs(batch.options.takeoverDate),
+                        'cutoffDate',
+                        dayjs(batch.options.cutoffDate),
                       );
                   }}
                 />
@@ -374,14 +374,14 @@ export default function ImportHistoryPage() {
               )}
             </Form.Item>
             <Form.Item
-              name="takeoverDate"
-              label="从哪天开始用本系统管理"
+              name="cutoffDate"
+              label="数据截止日"
               extra={
                 mode === 'SUPPLEMENT'
-                  ? '补充资料沿用原台账的开始管理日期。'
-                  : '此前的收款属于旧台账，新系统从这一天接续收费。'
+                  ? '补充资料沿用原任务的数据截止日。'
+                  : '旧台账的收款快照截至这一天；新系统从这一天起接续计费，台账中这一天之后发生的事实也会如实迁入。'
               }
-              rules={[{ required: true, message: '请选择开始管理日期' }]}
+              rules={[{ required: true, message: '请选择数据截止日' }]}
             >
               <DatePicker
                 disabled={busy || mode === 'SUPPLEMENT'}
@@ -410,7 +410,7 @@ export default function ImportHistoryPage() {
                   label: '模板填写说明',
                   children: (
                     <Typography.Paragraph>
-                      模板包含租约台账、历史账单和抄表记录，可按现有资料选填。租约编号和账单编号应保持稳定。累计已收填写截至开始管理日前一日的金额，空白表示待核实，不会自动补零或生成现金流水。
+                      模板包含租约台账、历史账单和抄表记录，可按现有资料选填。租约编号和账单编号应保持稳定。累计已收填写截至数据截止日前一日的金额，空白表示待核实，不会自动补零或生成现金流水。
                     </Typography.Paragraph>
                   ),
                 },

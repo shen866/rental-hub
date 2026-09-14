@@ -97,7 +97,7 @@ export default function VerifyOpeningBillModal({
           >
             <Form.Item
               name="paidAmount"
-              label="截至接管日前一日的累计已收"
+              label="截至数据截止日前一日的累计已收"
               rules={[
                 { required: true, message: '请输入累计已收金额' },
                 {

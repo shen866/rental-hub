@@ -311,7 +311,7 @@ export default function LeaseDetailPage() {
             {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
             {isOpenEnded && <StatusTag tone="blue">自动续租中</StatusTag>}
             {isHandoverPending(lease) && (
-              <StatusTag tone="amber">待接管</StatusTag>
+              <StatusTag tone="amber">待启用</StatusTag>
             )}
           </>
         }
@@ -367,7 +367,7 @@ export default function LeaseDetailPage() {
         <Alert
           type="warning"
           showIcon
-          message="该租约尚未完成接管检查"
+          message="该租约尚未完成迁入确认"
           description={`待确认：${handoverMissingItems(lease.importHandover)
             .map((key) => HANDOVER_MISSING_LABELS[key])
             .join('、')}。确认完成前，系统不会为该租约自动出账。`}
@@ -378,7 +378,7 @@ export default function LeaseDetailPage() {
                 void navigate(`/imports/handover?leaseId=${lease.id}`)
               }
             >
-              前往接管检查
+              前往迁入确认
             </Button>
           }
           style={{ marginBottom: 16 }}

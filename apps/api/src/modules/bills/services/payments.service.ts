@@ -253,7 +253,7 @@ export class PaymentsService {
     });
     if (!bill) throw new NotFoundException('账单不存在');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
-      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
+      throw new BadRequestException('该账单仍在导入模块中，请先完成迁入确认');
     assertBillPaymentAllowed(bill, input.amount, input.discountAmount ?? 0);
 
     const payment = await this.payments(manager).save(

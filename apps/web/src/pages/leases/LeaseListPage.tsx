@@ -88,7 +88,7 @@ export default function LeaseListPage() {
     setPage(nextPage),
   );
 
-  // 接管抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
+  // 迁入确认抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
   const handoverLease = leases.find((l) => l.id === handoverLeaseId) ?? null;
   // 一键收款分组：打开收款时按租约从服务端聚合（含组内未结账单明细）
   const paymentGroupQuery = useBillsControllerLeaseGroups(
@@ -230,7 +230,7 @@ export default function LeaseListPage() {
             <StatusTag tone="red">逾期</StatusTag>
           )}
           {isHandoverPending(record) && (
-            <StatusTag tone="amber">待接管</StatusTag>
+            <StatusTag tone="amber">待启用</StatusTag>
           )}
         </div>
       ),
@@ -266,7 +266,7 @@ export default function LeaseListPage() {
           )}
           {isHandoverPending(record) && (
             <Button size="small" onClick={() => setHandoverLeaseId(record.id)}>
-              接管检查
+              迁入确认
             </Button>
           )}
           <Link to={`/leases/${record.id}`}>

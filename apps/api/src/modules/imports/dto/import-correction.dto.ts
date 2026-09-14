@@ -43,6 +43,7 @@ export class ImportCorrectionDto {
   @IsOptional() @IsDateString() endDate?: string;
   @IsOptional() @IsIn(['固定期限', '不定期', '待核实']) termType?: string;
   @IsOptional() @IsIn(['在住', '已退租', '待核实']) occupancy?: string;
+  @IsOptional() @IsDateString() terminatedDate?: string;
   @IsOptional() @IsEnum(RentCycle) rentCycle?: RentCycle;
   @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) rentAmount?: number;
   @IsOptional()

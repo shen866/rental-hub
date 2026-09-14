@@ -21,7 +21,7 @@ export class BillStatusCountsQueryDto {
 
 /**
  * 账单列表分段计数：全部 / 逾期 / 待收 / 待核实 / 已结清。
- * 待核实账单归属导入接管流程（不计入账单列表），此处恒为 0。
+ * 待核实账单归属迁入流程（不计入账单列表），此处恒为 0。
  */
 export class BillStatusCountsDto {
   /** 全部账单数（不含待核实） */

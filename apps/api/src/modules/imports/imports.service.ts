@@ -94,7 +94,7 @@ export class ImportsService {
         ],
         [
           '累计已收',
-          '填写截至接管日前一日累计已收；空白为待核实，不生成虚构现金流水。',
+          '填写截至数据截止日前一日累计已收；空白为待核实，不生成虚构现金流水。',
         ],
         [
           '押金',
@@ -105,12 +105,12 @@ export class ImportsService {
           '水电至少一项；多表或换表请先核对表号；缺月份允许补录，不补零，不重算旧账。',
         ],
         [
-          '接管',
+          '接续',
           '可在租约表填写首个新租金账期和水电计费方式（按表计费 / 固定费用 / 包含在租金内）。按表计费填写已结算基准日期，并在抄表表中填写本租约对应读数；空白可在页面补充。',
         ],
         [
           '历史日期',
-          '历史起租、退租、出账和读数日期须早于接管日；旧账可覆盖接管日之后的期间。',
+          '起租、退租、出账和读数日期按旧台账如实填写，必须是已发生的真实日期，不能填未来日期。',
         ],
         [
           '限制',
@@ -122,16 +122,16 @@ export class ImportsService {
     return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
-  /** 来源与截止口径在整个任务内固定；补录必须复用原接管日期。 */
+  /** 来源与数据截止日在整个任务内固定；补录必须复用原数据截止日。 */
   private validateOptions(options: ImportOptions) {
-    const takeoverDate = normalizeHistoryDate(options.takeoverDate ?? '');
+    const cutoffDate = normalizeHistoryDate(options.cutoffDate ?? '');
     if (!options.sourceName?.trim() || options.sourceName.trim().length > 100)
       throw new BadRequestException('来源台账名称必填，最多 100 字');
-    if (!takeoverDate || takeoverDate > businessToday())
-      throw new BadRequestException('接管日期须为不晚于今天的有效日期');
+    if (!cutoffDate || cutoffDate > businessToday())
+      throw new BadRequestException('数据截止日须为不晚于今天的有效日期');
     if (!['INITIAL', 'SUPPLEMENT'].includes(options.mode))
       throw new BadRequestException('请选择首次迁入或历史补录');
-    return { ...options, takeoverDate, sourceName: options.sourceName.trim() };
+    return { ...options, cutoffDate, sourceName: options.sourceName.trim() };
   }
 
   /** 保存原文件并生成完整预览；即使有行错误也保留草稿，便于下载修正。 */
@@ -232,7 +232,7 @@ export class ImportsService {
         : [],
     );
 
-    // 执行路径读取的租约：同来源接管链、引用房间的占用区间、文件以 UUID 引用的系统租约
+    // 执行路径读取的租约：同来源接续链、引用房间的占用区间、文件以 UUID 引用的系统租约
     const leaseConditions = [
       'lease."importHandover" ->> \'sourceName\' = :sourceName',
     ];
@@ -317,7 +317,7 @@ export class ImportsService {
     operatorId: string,
   ) {
     const stats = emptyStats();
-    const warnings: HistoryValidationError[] = [];
+    const warnings: HistoryValidationError[] = [...validation.warnings];
     const errors: HistoryValidationError[] = [];
     let failedRows = 0;
     const existingLeases = await manager

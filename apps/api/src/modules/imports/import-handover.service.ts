@@ -4,12 +4,28 @@ import { ImportBulkResult } from './entities/import-bulk-result.entity';
 import { ImportLink } from './entities/import-link.entity';
 import {
   BadRequestException,
+  HttpException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, Not, In } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  Not,
+  In,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
-import { paginate } from '../../common/utils/paginate';
+import { paginate, resolvePagination } from '../../common/utils/paginate';
+import {
+  OpeningBillItemDto,
+  OpeningBillsQueryDto,
+  OpeningBillsResultDto,
+  OpeningBillVerifyResultDto,
+  VerifyOpeningBillsDto,
+  VerifyOpeningBillsItemDto,
+} from './dto/import-opening-bills.dto';
 import { ImportBillsQueryDto } from './dto/import-bills-query.dto';
 import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
@@ -66,7 +82,7 @@ const openingDepositStatus = (
 export class ImportHandoverService {
   constructor(private readonly dataSource: DataSource) {}
 
-  /** 接管列表包含历史来源、已确认边界与欠缺项，并汇总各租约待核实的期初账单；归档后可继续办理。 */
+  /** 迁入列表包含历史来源、已确认边界与欠缺项，并汇总各租约待核实的期初账单；归档后可继续办理。 */
   async list(batchId?: string): Promise<ImportHandoverItemDto[]> {
     const allLeases = await this.dataSource
       .getRepository(Lease)
@@ -202,7 +218,7 @@ export class ImportHandoverService {
       if (lease.importHandover.occupancy === '已退租')
         return manager.getRepository(Lease).save(lease);
       if (lease.importHandover.occupancy !== '在住')
-        throw new BadRequestException('仅在住租约可启用收费接管');
+        throw new BadRequestException('仅在住租约可启用收费接续');
       const withRoom = await manager.getRepository(Lease).findOneOrFail({
         where: { id: leaseId },
         relations: { room: { apartment: true } },
@@ -318,6 +334,174 @@ export class ImportHandoverService {
     });
   }
 
+  /** 跨租约列出待核实的历史账单：汇总按筛选后的全量统计，不受分页影响。 */
+  async openingBills(
+    query: OpeningBillsQueryDto,
+  ): Promise<OpeningBillsResultDto> {
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    const [bills, total] = await this.filterOpeningBills(
+      this.dataSource
+        .getRepository(Bill)
+        .createQueryBuilder('bill')
+        .innerJoinAndSelect('bill.lease', 'lease')
+        .innerJoinAndSelect('lease.room', 'room')
+        .innerJoinAndSelect('room.apartment', 'apartment')
+        .leftJoinAndSelect('lease.tenant', 'tenant')
+        .leftJoinAndSelect('bill.items', 'item'),
+      query,
+    )
+      .orderBy('apartment.name', 'ASC')
+      .addOrderBy('room.roomNo', 'ASC')
+      .addOrderBy('bill.billingDate', 'ASC')
+      .addOrderBy('bill.id', 'ASC')
+      .skip(skip)
+      .take(take)
+      .getManyAndCount();
+    const totals = await this.filterOpeningBills(
+      this.dataSource
+        .getRepository(Bill)
+        .createQueryBuilder('bill')
+        .innerJoin('bill.lease', 'lease')
+        .innerJoin('lease.room', 'room')
+        .innerJoin('room.apartment', 'apartment')
+        .leftJoin('lease.tenant', 'tenant')
+        .select('COUNT(bill.id)', 'billCount')
+        .addSelect('COALESCE(SUM(bill.totalAmount), 0)', 'amountTotal')
+        .addSelect('COUNT(DISTINCT bill.leaseId)', 'leaseCount'),
+      query,
+    ).getRawOne<{
+      billCount: string;
+      amountTotal: string;
+      leaseCount: string;
+    }>();
+    return {
+      items: bills.map((bill) => this.openingBillItem(bill)),
+      total,
+      summary: {
+        billCount: Number(totals?.billCount ?? 0),
+        amountTotal: Math.round(Number(totals?.amountTotal ?? 0) * 100) / 100,
+        leaseCount: Number(totals?.leaseCount ?? 0),
+      },
+    };
+  }
+
+  /** 待核实账单的筛选条件由列表与汇总共用，避免两处口径分叉。 */
+  private filterOpeningBills(
+    builder: SelectQueryBuilder<Bill>,
+    query: OpeningBillsQueryDto,
+  ): SelectQueryBuilder<Bill> {
+    builder
+      .where('bill.source = :source', { source: BillSource.HISTORY })
+      .andWhere('bill.status = :status', { status: BillStatus.UNVERIFIED });
+    if (query.batchId)
+      builder.andWhere('bill."importBatchId" = :batchId', {
+        batchId: query.batchId,
+      });
+    if (query.leaseId)
+      builder.andWhere('bill."leaseId" = :leaseId', { leaseId: query.leaseId });
+    if (query.sourceName)
+      builder.andWhere(
+        `lease."importHandover" ->> 'sourceName' = :sourceName`,
+        { sourceName: query.sourceName },
+      );
+    if (query.keyword)
+      builder.andWhere(
+        `(room."roomNo" ILIKE :keyword OR tenant.name ILIKE :keyword OR bill."historicalRef" ILIKE :keyword)`,
+        { keyword: `%${query.keyword}%` },
+      );
+    return builder;
+  }
+
+  /** 账单的费用期间取全部明细项的并集，未拆分的历史费用只有一项。 */
+  private openingBillItem(bill: Bill): OpeningBillItemDto {
+    const items = bill.items ?? [];
+    const starts = items.map((item) => dateKeyOf(item.periodStart)).sort();
+    const ends = items.map((item) => dateKeyOf(item.periodEnd)).sort();
+    const lease = bill.lease;
+    return {
+      billId: bill.id,
+      billRef: bill.historicalRef ?? null,
+      leaseId: bill.leaseId,
+      leaseRef: lease?.importHandover?.leaseRef ?? null,
+      apartmentName: lease?.room?.apartment?.name ?? '',
+      roomNo: lease?.room?.roomNo ?? '',
+      tenantName: lease?.tenant?.name ?? null,
+      managementStatus: lease?.importHandover?.managementStatus ?? '',
+      periodStart: starts[0] ?? null,
+      periodEnd: ends[ends.length - 1] ?? null,
+      dueDate: bill.dueDate ? dateKeyOf(bill.dueDate) : null,
+      totalAmount: bill.totalAmount,
+      reductionAmount: bill.openingReductionAmount,
+      openingPaidAmount: bill.openingPaidAmount,
+    };
+  }
+
+  /** 逐账单独立事务核实；单条失败不影响其它条，逐项结果按 runId 落库可回查。 */
+  async verifyOpeningBills(
+    input: VerifyOpeningBillsDto,
+    operatorId: string,
+  ): Promise<OpeningBillVerifyResultDto[]> {
+    const runId = randomUUID();
+    const repo = this.dataSource.getRepository(ImportBulkResult);
+    const results: OpeningBillVerifyResultDto[] = [];
+    for (const item of input.items)
+      results.push(await this.verifyOpeningBill(item, operatorId, runId, repo));
+    return results;
+  }
+
+  /** 先登记待完成结果再核实，进程中断后仍能查到未完成项；未提交的账单不补零。 */
+  private async verifyOpeningBill(
+    item: VerifyOpeningBillsItemDto,
+    operatorId: string,
+    runId: string,
+    repo: Repository<ImportBulkResult>,
+  ): Promise<OpeningBillVerifyResultDto> {
+    const bill = await this.dataSource
+      .getRepository(Bill)
+      .findOneBy({ id: item.billId });
+    if (!bill)
+      return {
+        billId: item.billId,
+        success: false,
+        error: '历史账单不存在',
+        runId,
+      };
+    const outcome = await repo.save({
+      runId,
+      billId: bill.id,
+      leaseId: bill.leaseId,
+      operatorId,
+      action: 'VERIFY_OPENING',
+      status: 'PENDING',
+      error: null,
+    });
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const lease = await manager.getRepository(Lease).findOne({
+          where: { id: bill.leaseId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!lease?.importHandover)
+          throw new BadRequestException('仅导入租约可核实期初已收');
+        await this.verifyBillInTransaction(manager, bill.id, item, lease.id);
+        lease.importHandover.revision =
+          (lease.importHandover.revision ?? 0) + 1;
+        await manager.getRepository(Lease).save(lease);
+        await manager
+          .getRepository(ImportBulkResult)
+          .update(outcome.id, { status: 'SUCCESS' });
+      });
+      return { billId: bill.id, success: true, runId };
+    } catch (error) {
+      const message =
+        error instanceof HttpException
+          ? error.message
+          : '系统错误，请重试该账单';
+      await repo.update(outcome.id, { status: 'FAILED', error: message });
+      return { billId: bill.id, success: false, error: message, runId };
+    }
+  }
+
   /** 待核实的居住情况必须由用户明确落定，不能从合同结束日推断。 */
   private confirmOccupancy(lease: Lease, input: ImportHandoverDto) {
     if (!input.occupancy) return;
@@ -328,14 +512,10 @@ export class ImportHandoverService {
       const terminatedDate = input.terminatedDate
         ? normalizeHistoryDate(input.terminatedDate)
         : null;
-      if (
-        !terminatedDate ||
-        terminatedDate < dateKeyOf(lease.startDate) ||
-        terminatedDate >= handover.takeoverDate
-      )
-        throw new BadRequestException(
-          '已退租需提供起租日之后、接管日之前的实际退租日期',
-        );
+      if (!terminatedDate || terminatedDate < dateKeyOf(lease.startDate))
+        throw new BadRequestException('已退租需提供起租日之后的实际退租日期');
+      if (terminatedDate > businessToday())
+        throw new BadRequestException('退租日期不能是未来日期');
       lease.terminatedAt = new Date(`${terminatedDate}T00:00:00Z`);
       lease.status = LeaseStatus.TERMINATED;
     } else {
@@ -371,14 +551,10 @@ export class ImportHandoverService {
     if (!input.rentFrom) return;
     const handover = lease.importHandover!;
     if (handover.rentFrom)
-      throw new BadRequestException('租金已接管，不能再次修改起算范围');
+      throw new BadRequestException('租金接续点已确认，不能再次修改起算范围');
     const rentFrom = normalizeHistoryDate(input.rentFrom);
-    if (
-      !rentFrom ||
-      rentFrom < handover.takeoverDate ||
-      rentFrom < dateKeyOf(lease.startDate)
-    )
-      throw new BadRequestException('租金接管日不能早于接管日期或起租日期');
+    if (!rentFrom || rentFrom < dateKeyOf(lease.startDate))
+      throw new BadRequestException('首个租金账期不能早于起租日期');
     if (handover.termType === '待核实')
       throw new BadRequestException('合同期限待核实，请先核实期限后再启用收费');
     if (
@@ -415,7 +591,7 @@ export class ImportHandoverService {
       )
     )
       throw new BadRequestException(
-        '租金或固定费已被旧账覆盖，不能重复接管该期间',
+        '租金或固定费已被旧账覆盖，不能重复接续该期间',
       );
     if (items.some((item) => item.name === '历史费用未拆分'))
       throw new BadRequestException(
@@ -434,7 +610,7 @@ export class ImportHandoverService {
   }
 
   /**
-   * 完成接管并发布到经营域。发布前数据只在导入模块可见；在住租约发布时才真正占用房间。
+   * 完成迁入确认并启用经营。启用前数据只在导入模块可见；在住租约启用时才真正占用房间。
    */
   async publish(leaseId: string, transactionManager?: EntityManager) {
     const apply = async (manager: EntityManager) => {
@@ -522,7 +698,7 @@ export class ImportHandoverService {
     if (!id && !requestedMode) return;
     const handover = lease.importHandover!;
     if (handover[`${kind}BillingMode`])
-      throw new BadRequestException('该项水电收费方式已接管，不能重复修改');
+      throw new BadRequestException('该项水电收费方式已确认，不能重复修改');
     const mode = requestedMode ?? 'METERED';
     if (mode === 'INCLUDED') {
       handover[`${kind}BillingMode`] = mode;
@@ -557,12 +733,9 @@ export class ImportHandoverService {
       throw new BadRequestException('起算读数不属于该房间和表计');
     if (
       dateKeyOf(reading.readingDate) < dateKeyOf(lease.startDate) ||
-      dateKeyOf(reading.readingDate) > handover.takeoverDate ||
       (reading.leaseId && reading.leaseId !== lease.id)
     )
-      throw new BadRequestException(
-        '请选择本租约起租后、接管日及之前的已结算终值或入住初值',
-      );
+      throw new BadRequestException('请选择本租约起租后的已结算终值或入住初值');
     const items = await manager.getRepository(BillItem).find({
       where: {
         name: kind === 'water' ? '水费' : '电费',
@@ -615,7 +788,7 @@ export class ImportHandoverService {
       refundedAmount: refunded,
       deductedAmount: deducted,
       status,
-      note: `历史期初余额，截至 ${handover.takeoverDate} 前一日`,
+      note: `历史期初余额，截至 ${handover.cutoffDate} 前一日`,
     });
     for (const [transactionType, value] of [
       [DepositTransactionType.CHARGE, paid],
@@ -657,7 +830,7 @@ export class ImportHandoverService {
     });
   }
 
-  /** 同份租约的接管与账单核实在同一事务提交，拒绝混入其他租约的账单。 */
+  /** 同份租约的接续确认与账单核实在同一事务提交，拒绝混入其他租约的账单。 */
   private async verifyBillInTransaction(
     manager: EntityManager,
     billId: string,

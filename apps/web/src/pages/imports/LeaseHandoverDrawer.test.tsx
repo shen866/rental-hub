@@ -45,7 +45,7 @@ const lease = {
     sourceName: '旧台账',
     leaseRef: 'L1',
     batchId: 'batch',
-    takeoverDate: '2026-09-01',
+    cutoffDate: '2026-09-01',
     termType: '待核实',
     occupancy: '在住',
     managementStatus: 'STAGED',
@@ -177,7 +177,7 @@ it('只填写账单时可以先保存，其他未填写的项目保留待完善'
   );
 });
 
-it('水电分别默认选中本租约最后一次可用读数，直接保存会提交默认值', async () => {
+it('水电分别默认选中本租约最后一次可用读数，截止日之后的读数仍可选，直接保存会提交默认值', async () => {
   const user = userEvent.setup();
   const target = {
     ...lease,
@@ -214,7 +214,7 @@ it('水电分别默认选中本租约最后一次可用读数，直接保存会�
                   value: 999,
                 },
                 {
-                  id: 'water-after-takeover',
+                  id: 'water-after-cutoff',
                   leaseId: lease.id,
                   readingDate: '2026-09-02',
                   value: 130,
@@ -248,6 +248,10 @@ it('水电分别默认选中本租约最后一次可用读数，直接保存会�
   );
   await screen.findByText('2026-08-31 · 读数 120（水表）');
   await screen.findByText('2026-08-30 · 读数 500（电表）');
+  await user.click(screen.getAllByLabelText('起算读数（最后已结算终值）')[0]);
+  expect(
+    screen.getByTitle('2026-09-02 · 读数 130（水表）'),
+  ).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: '保存全部资料' }));
   await waitFor(() =>
     expect(mutateAsync).toHaveBeenCalledWith({
@@ -262,7 +266,7 @@ it('水电分别默认选中本租约最后一次可用读数，直接保存会�
   );
 });
 
-it('4月10日起租、9月1日接管默认9月10日，未手动修改也可保存默认账期', async () => {
+it('4月10日起租、9月1日数据截止默认9月10日，未手动修改也可保存默认账期', async () => {
   const user = userEvent.setup();
   const target = {
     ...lease,
@@ -287,4 +291,31 @@ it('4月10日起租、9月1日接管默认9月10日，未手动修改也可保�
       data: expect.objectContaining({ rentFrom: '2026-09-10' }),
     }),
   );
+});
+
+it('首个新账期早于数据截止日时提示将为该期间补出账单', async () => {
+  const user = userEvent.setup();
+  const target = {
+    ...lease,
+    startDate: '2026-04-10',
+    rentCycle: 'MONTHLY',
+    importHandover: { ...lease.importHandover!, termType: '固定期限' },
+  } as HandoverLease;
+  mockHook(
+    useImportsControllerHandoverBills,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
+  renderWithProviders(
+    <LeaseHandoverDrawer lease={target} blockers={[]} onClose={vi.fn()} />,
+  );
+  const rentFrom = screen.getByLabelText('首个新账期开始日');
+  await waitFor(() => expect(rentFrom).toHaveValue('2026-09-10'));
+  expect(screen.queryByText(/该日期早于数据截止日/)).not.toBeInTheDocument();
+  await user.clear(rentFrom);
+  await user.type(rentFrom, '2026-05-10{Enter}');
+  expect(
+    await screen.findByText(
+      '该日期早于数据截止日，系统将为截止日之前的期间补出账单，请确认旧台账该期间未收费',
+    ),
+  ).toBeInTheDocument();
 });

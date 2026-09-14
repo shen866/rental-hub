@@ -6,10 +6,10 @@ import {
 } from '@rental-hub/api-client';
 import { formatDateTime } from '../../lib/format';
 
-/** 请求中断后恢复已提交的批量办理结果；失败项目可回接管列表逐项处理。 */
+/** 请求中断后恢复已提交的批量办理结果；失败项目可回迁入列表逐项处理。 */
 export function ImportBulkHistory() {
   const [open, setOpen] = useState(false);
-  const results = useImportsControllerBulkResults({
+  const results = useImportsControllerBulkResults(undefined, {
     query: { enabled: open, staleTime: 0 },
   });
   const leases = useImportsControllerHandovers(undefined, {
@@ -44,7 +44,11 @@ export function ImportBulkHistory() {
               title: '操作',
               dataIndex: 'action',
               render: (value: string) =>
-                value === 'PUBLISH' ? '启用' : '补充接管规则',
+                ({
+                  PUBLISH: '启用',
+                  HANDOVER: '补充接续规则',
+                  VERIFY_OPENING: '核实期初已收',
+                })[value] ?? value,
             },
             {
               title: '结果',

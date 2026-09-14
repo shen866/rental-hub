@@ -39,6 +39,7 @@ import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 import { LeaseHandoverDrawer } from './LeaseHandoverDrawer';
 import { ImportBulkSaveModal } from './ImportBulkSaveModal';
+import { ImportOpeningBillsModal } from './ImportOpeningBillsModal';
 
 type Segment = 'pending' | 'ready' | 'managed' | 'all';
 const LABELS: Record<Segment, string> = {
@@ -77,6 +78,7 @@ export function ImportHandoverPanel({
   const [rulesOpen, setRulesOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [openingOpen, setOpeningOpen] = useState(false);
   const [results, setResults] = useState<ImportBulkItemDto[]>([]);
   const [rulesForm] = Form.useForm<ImportHandoverDto>();
   const { data, isLoading, isError, refetch } = useImportsControllerHandovers(
@@ -116,6 +118,10 @@ export function ImportHandoverPanel({
       item.lease.importHandover?.occupancy === '在住',
   );
   const selectedItem = items.find((item) => item.lease.id === selectedId);
+  const unverifiedTotal = items.reduce(
+    (sum, item) => sum + item.unverifiedBillCount,
+    0,
+  );
   const pendingSelected = selected.filter(
     (item) =>
       matchesSegment(item, 'pending') &&
@@ -334,6 +340,12 @@ export function ImportHandoverPanel({
           批量填写水电规则（{editable.length}）
         </Button>
         <Button
+          disabled={isLoading || isError}
+          onClick={() => setOpeningOpen(true)}
+        >
+          批量核实期初已收（{unverifiedTotal}）
+        </Button>
+        <Button
           type="primary"
           disabled={!ready.length || isLoading || isError || busy}
           onClick={() => setPublishOpen(true)}
@@ -383,6 +395,13 @@ export function ImportHandoverPanel({
           items={pendingSelected}
           onClose={() => setSaveOpen(false)}
           onFinish={finish}
+        />
+      )}
+      {openingOpen && (
+        <ImportOpeningBillsModal
+          leases={items}
+          batchId={batchId}
+          onClose={() => setOpeningOpen(false)}
         />
       )}
       <Modal

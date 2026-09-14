@@ -4691,7 +4691,7 @@
             }
           }
         },
-        "summary": "修正暂存资料并使受影响的接管确认失效",
+        "summary": "修正暂存资料并使受影响的接续确认失效",
         "tags": ["history-imports"]
       }
     },
@@ -4860,14 +4860,23 @@
             }
           }
         },
-        "summary": "历史租约接管检查列表",
+        "summary": "历史租约迁入检查列表",
         "tags": ["history-imports"]
       }
     },
     "/api/v1/staff/imports/history/bulk/results": {
       "get": {
         "operationId": "ImportsController_bulkResults",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "runId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -4883,7 +4892,124 @@
             }
           }
         },
-        "summary": "恢复最近批量办理结果",
+        "summary": "恢复最近批量办理结果，可按 runId 回查单次批量操作",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/opening-bills": {
+      "get": {
+        "operationId": "ImportsController_openingBills",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sourceName",
+            "required": false,
+            "in": "query",
+            "description": "只查看该来源台账导入的账单",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "batchId",
+            "required": false,
+            "in": "query",
+            "description": "只查看该次导入任务产生的账单",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "只查看该租约的待核实账单",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "按房间号、租客姓名或来源账单编号搜索",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningBillsResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "跨租约列出待核实期初已收的历史账单",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/opening-bills/verify": {
+      "post": {
+        "operationId": "ImportsController_verifyOpeningBills",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyOpeningBillsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpeningBillVerifyResultDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "批量核实期初已收：只处理提交的账单，未提交的保持待核实",
         "tags": ["history-imports"]
       }
     },
@@ -4988,7 +5114,7 @@
             }
           }
         },
-        "summary": "确认历史租约收费接管范围",
+        "summary": "确认历史租约收费接续范围",
         "tags": ["history-imports"]
       }
     },
@@ -5017,7 +5143,7 @@
             }
           }
         },
-        "summary": "完成接管并将历史租约发布到正常经营域",
+        "summary": "完成接续确认并将历史租约启用为正常经营",
         "tags": ["history-imports"]
       }
     },
@@ -5135,13 +5261,13 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["file", "sourceName", "takeoverDate", "mode"],
+                "required": ["file", "sourceName", "cutoffDate", "mode"],
                 "properties": {
                   "sourceName": {
                     "type": "string",
                     "description": "来源台账名称，补录沿用"
                   },
-                  "takeoverDate": {
+                  "cutoffDate": {
                     "type": "string",
                     "format": "date"
                   },
@@ -6546,9 +6672,9 @@
             "type": "string",
             "description": "导入批次 ID"
           },
-          "takeoverDate": {
+          "cutoffDate": {
             "type": "string",
-            "description": "接管日期"
+            "description": "数据截止日：旧台账收款快照锚点与计费接续默认起点"
           },
           "termType": {
             "type": "string",
@@ -6585,29 +6711,29 @@
           "rentFrom": {
             "type": "string",
             "nullable": true,
-            "description": "首个未由旧账覆盖的租金账期开始日；null 待接管"
+            "description": "首个未由旧账覆盖的租金账期开始日；null 待确认"
           },
           "waterReadingId": {
             "type": "string",
             "nullable": true,
-            "description": "最后已结算水表读数 ID；null 待接管"
+            "description": "最后已结算水表读数 ID；null 待确认"
           },
           "powerReadingId": {
             "type": "string",
             "nullable": true,
-            "description": "最后已结算电表读数 ID；null 待接管"
+            "description": "最后已结算电表读数 ID；null 待确认"
           },
           "waterBillingMode": {
             "nullable": true,
             "enum": ["METERED", "FIXED", "INCLUDED"],
             "type": "string",
-            "description": "水费计费方式；null 待接管"
+            "description": "水费计费方式；null 待确认"
           },
           "powerBillingMode": {
             "nullable": true,
             "enum": ["METERED", "FIXED", "INCLUDED"],
             "type": "string",
-            "description": "电费计费方式；null 待接管"
+            "description": "电费计费方式；null 待确认"
           },
           "managementStatus": {
             "enum": ["STAGED", "MANAGED"],
@@ -6617,14 +6743,14 @@
           "managedAt": {
             "type": "string",
             "nullable": true,
-            "description": "完成接管并发布到经营域的时间"
+            "description": "完成迁入确认并启用经营的时间"
           }
         },
         "required": [
           "sourceName",
           "leaseRef",
           "batchId",
-          "takeoverDate",
+          "cutoffDate",
           "termType",
           "occupancy",
           "rentKnown",
@@ -6839,7 +6965,7 @@
         "properties": {
           "importHandover": {
             "nullable": true,
-            "description": "导入接管范围；普通签约为 null。",
+            "description": "导入收费接续范围；普通签约为 null。",
             "type": "object",
             "allOf": [
               {
@@ -8735,7 +8861,7 @@
         "properties": {
           "importHandover": {
             "nullable": true,
-            "description": "历史来源与收费接管范围，未确认项为 null",
+            "description": "历史来源与收费接续范围，未确认项为 null",
             "type": "object",
             "allOf": [
               {
@@ -11173,6 +11299,9 @@
             "type": "string",
             "enum": ["在住", "已退租", "待核实"]
           },
+          "terminatedDate": {
+            "type": "string"
+          },
           "rentCycle": {
             "type": "string",
             "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
@@ -11329,7 +11458,7 @@
         "properties": {
           "importHandover": {
             "nullable": true,
-            "description": "历史来源与收费接管范围，未确认项为 null",
+            "description": "历史来源与收费接续范围，未确认项为 null",
             "type": "object",
             "allOf": [
               {
@@ -11521,6 +11650,11 @@
           "leaseId": {
             "type": "string"
           },
+          "billId": {
+            "type": "string",
+            "nullable": true,
+            "description": "逐账单批量操作（如核实期初已收）的结果回指账单；按租约的批量操作留空"
+          },
           "operatorId": {
             "type": "string"
           },
@@ -11543,12 +11677,178 @@
           "id",
           "runId",
           "leaseId",
+          "billId",
           "operatorId",
           "action",
           "status",
           "error",
           "createdAt"
         ]
+      },
+      "OpeningBillItemDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string"
+          },
+          "billRef": {
+            "type": "string",
+            "nullable": true,
+            "description": "来源台账中的账单编号"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "leaseRef": {
+            "type": "string",
+            "nullable": true,
+            "description": "来源台账中的租约编号"
+          },
+          "apartmentName": {
+            "type": "string",
+            "description": "所属公寓名称"
+          },
+          "roomNo": {
+            "type": "string",
+            "description": "房间号"
+          },
+          "tenantName": {
+            "type": "string",
+            "nullable": true,
+            "description": "租客姓名，待补录时为空"
+          },
+          "managementStatus": {
+            "type": "string",
+            "description": "STAGED 仍在导入模块，MANAGED 已启用经营"
+          },
+          "periodStart": {
+            "type": "string",
+            "nullable": true,
+            "description": "费用期间开始日"
+          },
+          "periodEnd": {
+            "type": "string",
+            "nullable": true,
+            "description": "费用期间结束日"
+          },
+          "dueDate": {
+            "type": "string",
+            "nullable": true,
+            "description": "应付日期，缺失时不参与逾期判断"
+          },
+          "totalAmount": {
+            "type": "number",
+            "description": "来源台账的减免后应收"
+          },
+          "reductionAmount": {
+            "type": "number",
+            "description": "来源台账的减免合计"
+          },
+          "openingPaidAmount": {
+            "type": "number",
+            "description": "当前期初已收"
+          }
+        },
+        "required": [
+          "billId",
+          "leaseId",
+          "apartmentName",
+          "roomNo",
+          "managementStatus",
+          "totalAmount",
+          "reductionAmount",
+          "openingPaidAmount"
+        ]
+      },
+      "OpeningBillsSummaryDto": {
+        "type": "object",
+        "properties": {
+          "billCount": {
+            "type": "number",
+            "description": "待核实账单数"
+          },
+          "amountTotal": {
+            "type": "number",
+            "description": "待核实账单的应收合计"
+          },
+          "leaseCount": {
+            "type": "number",
+            "description": "涉及租约数"
+          }
+        },
+        "required": ["billCount", "amountTotal", "leaseCount"]
+      },
+      "OpeningBillsResultDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpeningBillItemDto"
+            }
+          },
+          "total": {
+            "type": "number",
+            "description": "筛选后的待核实账单总数"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/OpeningBillsSummaryDto"
+          }
+        },
+        "required": ["items", "total", "summary"]
+      },
+      "VerifyOpeningBillsItemDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "待核实的历史账单 ID"
+          },
+          "paidAmount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 9999999999,
+            "description": "截至数据截止日前一日的累计已收"
+          }
+        },
+        "required": ["billId", "paidAmount"]
+      },
+      "VerifyOpeningBillsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 200,
+            "description": "逐张明确金额的账单，最多 200 张；金额为截至数据截止日前一日的累计已收，未提交的账单不补零",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VerifyOpeningBillsItemDto"
+            }
+          }
+        },
+        "required": ["items"]
+      },
+      "OpeningBillVerifyResultDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "该账单是否核实成功"
+          },
+          "error": {
+            "type": "string",
+            "description": "失败原因，可直接展示给用户"
+          },
+          "runId": {
+            "type": "string",
+            "description": "本次批量核实批次，可用 bulk/results 回查"
+          }
+        },
+        "required": ["billId", "success", "runId"]
       },
       "OpeningBillValueDto": {
         "type": "object",
@@ -11605,7 +11905,7 @@
           },
           "terminatedDate": {
             "type": "string",
-            "description": "已退租时的实际退租日期"
+            "description": "已退租时的实际退租日期：不早于起租日且不晚于今天"
           },
           "termType": {
             "enum": ["固定期限", "不定期"],
@@ -11653,37 +11953,37 @@
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "房租押金截至接管日前一日的累计已收"
+            "description": "房租押金截至数据截止日前一日的累计已收"
           },
           "depositRefunded": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "房租押金截至接管日前一日的累计已退"
+            "description": "房租押金截至数据截止日前一日的累计已退"
           },
           "depositDeducted": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "房租押金截至接管日前一日的累计已抵扣"
+            "description": "房租押金截至数据截止日前一日的累计已抵扣"
           },
           "keyDepositPaid": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "钥匙押金截至接管日前一日的累计已收"
+            "description": "钥匙押金截至数据截止日前一日的累计已收"
           },
           "keyDepositRefunded": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "钥匙押金截至接管日前一日的累计已退"
+            "description": "钥匙押金截至数据截止日前一日的累计已退"
           },
           "keyDepositDeducted": {
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "钥匙押金截至接管日前一日的累计已抵扣"
+            "description": "钥匙押金截至数据截止日前一日的累计已抵扣"
           },
           "confirmed": {
             "type": "boolean",
@@ -11742,7 +12042,7 @@
             "type": "number",
             "minimum": 0,
             "maximum": 9999999999,
-            "description": "截至接管日前一日的累计已收"
+            "description": "截至数据截止日前一日的累计已收"
           },
           "dueDate": {
             "type": "string"
@@ -11909,7 +12209,7 @@
               "sourceName": {
                 "type": "string"
               },
-              "takeoverDate": {
+              "cutoffDate": {
                 "type": "string"
               },
               "mode": {
@@ -11917,7 +12217,7 @@
                 "type": "string"
               }
             },
-            "required": ["sourceName", "takeoverDate", "mode"]
+            "required": ["sourceName", "cutoffDate", "mode"]
           },
           "contextHash": {
             "type": "string",

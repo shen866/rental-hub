@@ -71,7 +71,9 @@ export class ImportHandoverDto {
   @IsIn(['在住', '已退租'])
   occupancy?: '在住' | '已退租';
 
-  @ApiPropertyOptional({ description: '已退租时的实际退租日期' })
+  @ApiPropertyOptional({
+    description: '已退租时的实际退租日期：不早于起租日且不晚于今天',
+  })
   @IsOptional()
   @IsDateString()
   terminatedDate?: string;
@@ -118,37 +120,49 @@ export class ImportHandoverDto {
   @Min(0)
   @Max(99999999)
   powerUnitPrice?: number;
-  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已收' })
+  @ApiPropertyOptional({
+    description: '房租押金截至数据截止日前一日的累计已收',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)
   depositPaid?: number;
-  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已退' })
+  @ApiPropertyOptional({
+    description: '房租押金截至数据截止日前一日的累计已退',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)
   depositRefunded?: number;
-  @ApiPropertyOptional({ description: '房租押金截至接管日前一日的累计已抵扣' })
+  @ApiPropertyOptional({
+    description: '房租押金截至数据截止日前一日的累计已抵扣',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)
   depositDeducted?: number;
-  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已收' })
+  @ApiPropertyOptional({
+    description: '钥匙押金截至数据截止日前一日的累计已收',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)
   keyDepositPaid?: number;
-  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已退' })
+  @ApiPropertyOptional({
+    description: '钥匙押金截至数据截止日前一日的累计已退',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)
   keyDepositRefunded?: number;
-  @ApiPropertyOptional({ description: '钥匙押金截至接管日前一日的累计已抵扣' })
+  @ApiPropertyOptional({
+    description: '钥匙押金截至数据截止日前一日的累计已抵扣',
+  })
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
@@ -161,7 +175,7 @@ export class ImportHandoverDto {
   confirmed: boolean;
 }
 export class VerifyOpeningBillDto {
-  @ApiProperty({ description: '截至接管日前一日的累计已收' })
+  @ApiProperty({ description: '截至数据截止日前一日的累计已收' })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(9999999999)

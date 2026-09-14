@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { businessToday } from '../../../common/utils/date.util';
 import {
   BILL_COLUMNS,
   LEASE_COLUMNS,
@@ -32,23 +33,29 @@ export const roomKeyOf = (apartment: string, room: string) =>
 
 @Injectable()
 export class HistoryRowValidator {
-  /** 保留未知字段，不补期限、不补价格、不推断租约状态。 */
-  validate(parsed: HistoryParseResult) {
+  /** 保留未知字段，不补期限、不补价格、不推断租约状态；today 用于拒绝尚未发生的事实。 */
+  validate(parsed: HistoryParseResult, today: string = businessToday()) {
     const data = structuredClone(parsed);
     const errors: HistoryValidationError[] = [];
+    const warnings: HistoryValidationError[] = [];
     this.validateColumns(data.leases, LEASE_COLUMNS, '租约台账', errors);
     this.validateColumns(data.bills, BILL_COLUMNS, '历史账单', errors);
     this.validateColumns(data.readings, READING_COLUMNS, '抄表记录', errors);
-    for (const row of data.leases) this.validateLease(row, errors);
-    for (const row of data.bills) this.validateBill(row, errors);
+    for (const row of data.leases) this.validateLease(row, errors, today);
+    for (const row of data.bills)
+      this.validateBill(row, errors, warnings, today);
     for (const row of data.readings) {
+      const location = `抄表记录 第${row.rowNumber}行`;
       if (row.waterValue === undefined && row.powerValue === undefined)
+        errors.push({ row: location, message: '水表和电表读数至少填写一项' });
+      if (row.readingDate && row.readingDate > today)
         errors.push({
-          row: `抄表记录 第${row.rowNumber}行`,
-          message: '水表和电表读数至少填写一项',
+          row: location,
+          column: '抄表日期',
+          message: '抄表日期不能是未来日期',
         });
     }
-    return { data, errors };
+    return { data, errors, warnings };
   }
 
   /** 统一校验必填、精度与日期，并保留具体行列位置。 */
@@ -102,6 +109,7 @@ export class HistoryRowValidator {
   private validateLease(
     row: HistoryParseResult['leases'][number],
     errors: HistoryValidationError[],
+    today: string,
   ) {
     const add = (column: string, message: string) =>
       errors.push({ row: `租约台账 第${row.rowNumber}行`, column, message });
@@ -118,6 +126,8 @@ export class HistoryRowValidator {
       add('期限类型', '不定期不能同时填写固定结束日期');
     if (row.endDate && row.startDate && row.endDate < row.startDate)
       add('租约结束日期', '不能早于起租日期');
+    if (row.startDate && row.startDate > today)
+      add('租约开始日期', '起租日期在未来；尚未起租的合同请走正常签约');
     if (row.occupancy === '已退租' && !row.terminatedDate)
       add('实际退租日期', '已退租需提供实际退租日期');
     if (
@@ -125,6 +135,8 @@ export class HistoryRowValidator {
       (row.occupancy !== '已退租' || row.terminatedDate < (row.startDate ?? ''))
     )
       add('实际退租日期', '退租日期与居住情况或起租日期不一致');
+    if (row.terminatedDate && row.terminatedDate > today)
+      add('实际退租日期', '退租日期不能是未来日期');
     for (const [prefix, label] of [
       ['water', '水'],
       ['power', '电'],
@@ -158,15 +170,23 @@ export class HistoryRowValidator {
     }
   }
 
-  /** 原应收、减免和累计已收独立校验，空白收款保留未知状态。 */
+  /** 原应收、减免和累计已收独立校验，空白收款保留未知状态；未来费用期间仅提示。 */
   private validateBill(
     row: HistoryParseResult['bills'][number],
     errors: HistoryValidationError[],
+    warnings: HistoryValidationError[],
+    today: string,
   ) {
     const add = (column: string, message: string) =>
       errors.push({ row: `历史账单 第${row.rowNumber}行`, column, message });
     if (row.periodStart && row.periodEnd && row.periodEnd < row.periodStart)
       add('费用结束日期', '不能早于费用开始日期');
+    if (row.periodEnd && row.periodEnd > today)
+      warnings.push({
+        row: `历史账单 第${row.rowNumber}行`,
+        column: '费用结束日期',
+        message: '该账单费用期间在未来，请核对是否填错年份',
+      });
     const amounts = [
       row.rentAmount,
       row.waterAmount,

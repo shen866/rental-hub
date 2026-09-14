@@ -590,7 +590,7 @@ export class BillingEngineService {
     return generated;
   }
 
-  /** 导入租约水电独立接管：从已结算终值接续，缺少起算点不补零、不影响收租。 */
+  /** 导入租约水电独立接续：从已结算终值接续，缺少起算点不补零、不影响收租。 */
   private async generateImportedUtilities(
     leaseId: string,
     today: Date,
@@ -606,11 +606,7 @@ export class BillingEngineService {
     if (
       !lease?.importHandover ||
       lease.importHandover.managementStatus !== 'MANAGED' ||
-      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status) ||
-      startOfDay(today).isBefore(
-        startOfDay(lease.importHandover.takeoverDate),
-        'day',
-      )
+      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status)
     )
       return [];
     const result: Bill[] = [];

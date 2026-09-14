@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { DataSource, EntityManager, In, Not } from 'typeorm';
-import { Lease } from '../leases/entities/lease.entity';
+import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { Bill, BillStatus, BillSource } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { Payment } from '../bills/entities/payment.entity';
@@ -23,7 +23,11 @@ import {
   ImportRevokeDto,
 } from './dto/import-correction.dto';
 import { addMoney } from '../../common/utils/money.util';
-import { dateKeyOf } from './validators/history-row.validator';
+import { businessToday } from '../../common/utils/date.util';
+import {
+  dateKeyOf,
+  normalizeHistoryDate,
+} from './validators/history-row.validator';
 
 @Injectable()
 export class ImportCorrectionsService {
@@ -157,7 +161,15 @@ export class ImportCorrectionsService {
           throw new BadRequestException('租客不存在');
         lease.tenantId = input.tenantId;
       }
-      if (input.startDate) lease.startDate = new Date(input.startDate);
+      if (input.startDate) {
+        const startDate = normalizeHistoryDate(input.startDate);
+        if (!startDate) throw new BadRequestException('起租日期无效');
+        if (startDate > businessToday())
+          throw new BadRequestException(
+            '起租日期在未来；尚未起租的合同请走正常签约',
+          );
+        lease.startDate = new Date(`${startDate}T00:00:00Z`);
+      }
       if (input.endDate) lease.endDate = new Date(input.endDate);
       if (input.termType) lease.importHandover!.termType = input.termType;
       if (input.occupancy) lease.importHandover!.occupancy = input.occupancy;
@@ -169,6 +181,7 @@ export class ImportCorrectionsService {
         dateKeyOf(lease.endDate) < dateKeyOf(lease.startDate)
       )
         throw new BadRequestException('结束日期不能早于起租日期');
+      this.correctTerminated(lease, input);
       if (input.rentAmount !== undefined) lease.rentAmount = input.rentAmount;
       if (input.rentCycle) lease.rentCycle = input.rentCycle;
       for (const bill of input.bills ?? [])
@@ -194,6 +207,37 @@ export class ImportCorrectionsService {
       });
       return lease;
     });
+  }
+
+  /** 退租事实必须与居住情况一致：已退租须有退租日，在住须清除退租事实。 */
+  private correctTerminated(lease: Lease, input: ImportCorrectionDto) {
+    const handover = lease.importHandover!;
+    const occupancy = input.occupancy ?? handover.occupancy;
+    if (input.terminatedDate !== undefined) {
+      if (occupancy !== '已退租')
+        throw new BadRequestException('仅已退租租约可以填写退租日期');
+      const terminatedDate = normalizeHistoryDate(input.terminatedDate);
+      if (!terminatedDate) throw new BadRequestException('退租日期无效');
+      if (terminatedDate < dateKeyOf(lease.startDate))
+        throw new BadRequestException('退租日期不能早于起租日期');
+      if (terminatedDate > businessToday())
+        throw new BadRequestException('退租日期不能是未来日期');
+      lease.terminatedAt = new Date(`${terminatedDate}T00:00:00Z`);
+      lease.status = LeaseStatus.TERMINATED;
+      return;
+    }
+    if (occupancy === '已退租') {
+      if (!lease.terminatedAt)
+        throw new BadRequestException('已退租需提供起租日之后的实际退租日期');
+      if (dateKeyOf(lease.startDate) > dateKeyOf(lease.terminatedAt))
+        throw new BadRequestException('起租日期不能晚于退租日期');
+      return;
+    }
+    if (occupancy === '在住') {
+      lease.terminatedAt = null;
+      if (lease.status === LeaseStatus.TERMINATED)
+        lease.status = LeaseStatus.DRAFT;
+    }
   }
 
   history(leaseId: string) {

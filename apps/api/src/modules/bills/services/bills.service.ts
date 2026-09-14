@@ -308,7 +308,7 @@ export class BillsService {
         .andWhere('bill.status = :paidStatus', { paidStatus: BillStatus.PAID })
         .getCount(),
     ]);
-    // 待核实账单归属导入接管流程，账单列表不展示，计数恒为 0
+    // 待核实账单归属迁入流程，账单列表不展示，计数恒为 0
     return { all, overdue, unpaid, unverified: 0, paid };
   }
 
@@ -709,10 +709,10 @@ export class BillsService {
     return bill;
   }
 
-  /** 导入模块中的账单由接管流程管理，不允许在此作废/删除 */
+  /** 导入模块中的账单由接续流程管理，不允许在此作废/删除 */
   private assertBillNotInImport(bill: Bill): void {
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
-      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
+      throw new BadRequestException('该账单仍在导入模块中，请先完成迁入确认');
   }
 
   /** 作废状态前置：仅未结清账单，以及零金额的已结清账单（如无应收自动结清）可作废 */

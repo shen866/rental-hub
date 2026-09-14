@@ -56,6 +56,12 @@ import {
 } from './dto/import-history-result.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportBillsQueryDto } from './dto/import-bills-query.dto';
+import {
+  OpeningBillsQueryDto,
+  OpeningBillsResultDto,
+  OpeningBillVerifyResultDto,
+  VerifyOpeningBillsDto,
+} from './dto/import-opening-bills.dto';
 import { ImportBatch } from './entities/import-batch.entity';
 import type { ImportOptions } from './types/history-row.type';
 import { ImportsService } from './imports.service';
@@ -75,7 +81,7 @@ export class ImportsController {
   ) {}
 
   @Post('handover/:leaseId/corrections')
-  @ApiOperation({ summary: '修正暂存资料并使受影响的接管确认失效' })
+  @ApiOperation({ summary: '修正暂存资料并使受影响的接续确认失效' })
   @ApiOkResponse({ type: Lease })
   correct(
     @Param('leaseId', ParseUUIDPipe) id: string,
@@ -121,7 +127,7 @@ export class ImportsController {
   }
 
   @Get('handover')
-  @ApiOperation({ summary: '历史租约接管检查列表' })
+  @ApiOperation({ summary: '历史租约迁入检查列表' })
   @ApiOkResponse({ type: [ImportHandoverItemDto] })
   handovers(
     @Query() query: ImportTaskQueryDto,
@@ -130,10 +136,33 @@ export class ImportsController {
   }
 
   @Get('bulk/results')
-  @ApiOperation({ summary: '恢复最近批量办理结果' })
+  @ApiOperation({
+    summary: '恢复最近批量办理结果，可按 runId 回查单次批量操作',
+  })
   @ApiOkResponse({ type: [ImportBulkResult] })
-  bulkResults() {
-    return this.handoverService.bulkResults();
+  bulkResults(@Query('runId') runId?: string) {
+    return this.handoverService.bulkResults(runId);
+  }
+
+  @Get('opening-bills')
+  @ApiOperation({ summary: '跨租约列出待核实期初已收的历史账单' })
+  @ApiOkResponse({ type: OpeningBillsResultDto })
+  openingBills(
+    @Query() query: OpeningBillsQueryDto,
+  ): Promise<OpeningBillsResultDto> {
+    return this.handoverService.openingBills(query);
+  }
+
+  @Post('opening-bills/verify')
+  @ApiOperation({
+    summary: '批量核实期初已收：只处理提交的账单，未提交的保持待核实',
+  })
+  @ApiOkResponse({ type: [OpeningBillVerifyResultDto] })
+  verifyOpeningBills(
+    @Body() input: VerifyOpeningBillsDto,
+    @CurrentUser() user: User,
+  ): Promise<OpeningBillVerifyResultDto[]> {
+    return this.handoverService.verifyOpeningBills(input, user.id);
   }
 
   @Post('bulk/publish')
@@ -151,7 +180,7 @@ export class ImportsController {
   }
 
   @Post('handover/:leaseId')
-  @ApiOperation({ summary: '确认历史租约收费接管范围' })
+  @ApiOperation({ summary: '确认历史租约收费接续范围' })
   handover(
     @Param('leaseId', ParseUUIDPipe) leaseId: string,
     @Body() input: ImportHandoverDto,
@@ -161,7 +190,7 @@ export class ImportsController {
   }
 
   @Post('handover/:leaseId/publish')
-  @ApiOperation({ summary: '完成接管并将历史租约发布到正常经营域' })
+  @ApiOperation({ summary: '完成接续确认并将历史租约启用为正常经营' })
   publish(@Param('leaseId', ParseUUIDPipe) leaseId: string): Promise<Lease> {
     return this.handoverService.publish(leaseId);
   }
@@ -210,10 +239,10 @@ export class ImportsController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['file', 'sourceName', 'takeoverDate', 'mode'],
+      required: ['file', 'sourceName', 'cutoffDate', 'mode'],
       properties: {
         sourceName: { type: 'string', description: '来源台账名称，补录沿用' },
-        takeoverDate: { type: 'string', format: 'date' },
+        cutoffDate: { type: 'string', format: 'date' },
         mode: { type: 'string', enum: ['INITIAL', 'SUPPLEMENT'] },
         file: {
           type: 'string',

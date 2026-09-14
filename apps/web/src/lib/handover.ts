@@ -17,15 +17,15 @@ export type HandoverMissingKey =
 export const HANDOVER_MISSING_LABELS: Record<HandoverMissingKey, string> = {
   term: '期限待核实',
   occupancy: '居住情况待核实',
-  rent: '租金待接管',
-  water: '水费待接管',
-  power: '电费待接管',
+  rent: '租金待接续',
+  water: '水费待接续',
+  power: '电费待接续',
   deposit: '押金待核实',
   bills: '账单待核实',
   publish: '待发布到经营域',
 };
 
-/** 接管检查的欠缺项清单：从 importHandover 的已知标志与空边界推导，确认规则在服务端。 */
+/** 迁入确认的欠缺项清单：从 importHandover 的已知标志与空边界推导，确认规则在服务端。 */
 export function handoverMissingItems(
   handover: ImportHandoverStateDto,
   unverifiedBillCount = 0,
@@ -58,7 +58,7 @@ export function handoverMissingItems(
   return items;
 }
 
-/** 在住租约存在未完成的接管项；已退租归档只关注待核实账单。 */
+/** 在住租约存在未完成的接续项；已退租归档只关注待核实账单。 */
 export function isHandoverPending(lease: {
   importHandover?: ImportHandoverStateDto | null;
   status: LeaseStatus;
@@ -69,7 +69,7 @@ export function isHandoverPending(lease: {
   return handoverMissingItems(handover).length > 0;
 }
 
-/** 在住租约接管检查全部就绪（无欠缺项）。 */
+/** 在住租约迁入确认全部就绪（无欠缺项）。 */
 export function isHandoverReady(item: ImportHandoverItemDto): boolean {
   const handover = item.lease.importHandover;
   if (!handover) return false;

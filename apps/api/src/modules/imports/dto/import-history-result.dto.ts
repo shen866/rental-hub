@@ -32,7 +32,7 @@ export class ImportHistoryPreviewResultDto {
   warnings: ImportHistoryErrorDto[];
 
   @ApiProperty({ type: Object })
-  options: { sourceName: string; takeoverDate: string; mode: string };
+  options: { sourceName: string; cutoffDate: string; mode: string };
 
   @ApiProperty({ description: '批次 ID，确认导入时回传' })
   batchId: string;
