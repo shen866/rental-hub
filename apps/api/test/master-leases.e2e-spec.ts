@@ -466,4 +466,45 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       );
     });
   });
+
+  describe('到期看板（未来 30 天到期 + 已到期）', () => {
+    it('30 天内到期的 ACTIVE 合同进入 expiringSoon，已到期不混入', async () => {
+      const landlordId = await createLandlord('到期看板房东');
+      const { apartmentId } = await createApartmentWithRoom(
+        '到期看板公寓-' + Date.now(),
+      );
+      // 20 天后到期的生效合同
+      const res = await http()
+        .post('/api/v1/staff/master-leases')
+        .set(account.headers)
+        .send({
+          apartmentId,
+          landlordId,
+          startDate: today().format('YYYY-MM-DD'),
+          endDate: today().add(20, 'day').format('YYYY-MM-DD'),
+          rentCycle: 'MONTHLY',
+          rentAmount: 2500,
+          waterUnitPrice: 4,
+          powerUnitPrice: 0.8,
+          status: 'ACTIVE',
+        })
+        .expect(201);
+      const expiringId = res.body.data.id;
+
+      const list = await http()
+        .get('/api/v1/staff/master-leases/expiring')
+        .set(account.headers)
+        .expect(200);
+      const { expiringSoon, expired } = list.body.data as {
+        expiringSoon: any[];
+        expired: any[];
+      };
+      expect(expiringSoon.some((m) => m.id === expiringId)).toBe(true);
+      const found = expiringSoon.find((m) => m.id === expiringId);
+      expect(found.apartment?.id).toBe(apartmentId);
+      expect(found.landlord?.id).toBe(landlordId);
+      // ACTIVE 合同不得出现在已到期分组
+      expect(expired.some((m) => m.id === expiringId)).toBe(false);
+    });
+  });
 });

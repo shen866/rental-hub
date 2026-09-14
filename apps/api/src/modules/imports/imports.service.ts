@@ -1,3 +1,4 @@
+import { businessToday } from '../../common/utils/date.util';
 import {
   BadRequestException,
   ConflictException,
@@ -123,7 +124,7 @@ export class ImportsService {
     const takeoverDate = normalizeHistoryDate(options.takeoverDate ?? '');
     if (!options.sourceName?.trim() || options.sourceName.trim().length > 100)
       throw new BadRequestException('来源台账名称必填，最多 100 字');
-    if (!takeoverDate || takeoverDate > new Date().toISOString().slice(0, 10))
+    if (!takeoverDate || takeoverDate > businessToday())
       throw new BadRequestException('接管日期须为不晚于今天的有效日期');
     if (!['INITIAL', 'SUPPLEMENT'].includes(options.mode))
       throw new BadRequestException('请选择首次迁入或历史补录');

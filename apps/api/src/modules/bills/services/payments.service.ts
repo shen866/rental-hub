@@ -3,7 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, Raw } from 'typeorm';
+import { BillRefund } from '../entities/bill-refund.entity';
+import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
+import { Deposit } from '../../leases/entities/deposit.entity';
+import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
+import { DataSource, EntityManager, Raw, In } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import {
@@ -40,11 +44,17 @@ export type RecordPaymentInput = {
  * 金额必须大于 0；减免 0~10 元，实收+减免不超过剩余应收
  */
 export const assertBillPaymentAllowed = (
-  bill: { status: BillStatus; totalAmount: number; paidAmount: number },
+  bill: {
+    status: BillStatus;
+    totalAmount: number;
+    paidAmount: number;
+    confirmedAmount?: number;
+  },
   amount: number,
   discountAmount = 0,
 ): void => {
   if (
+    bill.status === BillStatus.REFUND_PENDING ||
     bill.status === BillStatus.PAID ||
     bill.status === BillStatus.VOID ||
     bill.status === BillStatus.WRITTEN_OFF
@@ -52,14 +62,15 @@ export const assertBillPaymentAllowed = (
     throw new BadRequestException('该账单已结清或作废，不能继续收款');
   if (bill.status === BillStatus.UNVERIFIED)
     throw new BadRequestException('历史已收尚未核实，请先核实期初金额');
-  if (bill.status === BillStatus.PENDING)
-    throw new BadRequestException('该账单水电数据待补齐，暂时不能收款');
   if (bill.totalAmount < 0)
     throw new BadRequestException('该账单为退付单，不能收款，请登记退付');
   if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
-  if (discountAmount < 0 || discountAmount > 10)
+  if (discountAmount < 0 || discountAmount > MAX_DISCOUNT_AMOUNT)
     throw new BadRequestException('减免金额必须在 0~10 元之间');
-  const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+  const remaining = subMoney(
+    bill.confirmedAmount ?? bill.totalAmount,
+    bill.paidAmount,
+  );
   const total = addMoney(amount, discountAmount);
   if (total > remaining)
     throw new BadRequestException(
@@ -155,26 +166,44 @@ export class PaymentsService {
         addMoney(payment.amount, payment.discountAmount),
       ),
     );
-    // 正总额收满结清；负总额（退付单）退付满额结清；零额自动结清
-    const settled =
-      totalAmount > 0
-        ? netPaidAmount >= totalAmount
-        : netPaidAmount <= totalAmount;
-    const status =
-      bill.status === BillStatus.VOID ||
-      bill.status === BillStatus.UNVERIFIED ||
-      bill.status === BillStatus.PENDING ||
-      bill.status === BillStatus.WRITTEN_OFF
-        ? bill.status
-        : settled
-          ? BillStatus.PAID
-          : BillStatus.UNPAID;
+    const confirmedAmount = confirmedTotal(bill.items);
+    const pending = bill.items.some((item) => !isAmountConfirmed(item));
+    const frozen = [
+      BillStatus.VOID,
+      BillStatus.UNVERIFIED,
+      BillStatus.WRITTEN_OFF,
+    ].includes(bill.status);
+    const status = frozen
+      ? bill.status
+      : pending
+        ? BillStatus.PENDING
+        : netPaidAmount > totalAmount
+          ? totalAmount < 0
+            ? BillStatus.UNPAID
+            : BillStatus.REFUND_PENDING
+          : netPaidAmount === totalAmount
+            ? BillStatus.PAID
+            : BillStatus.UNPAID;
 
     await this.bills(manager).update(bill.id, {
       totalAmount,
+      confirmedAmount,
       paidAmount: netPaidAmount,
       status,
     });
+
+    if (bill.source !== BillSource.DEPOSIT) {
+      const refundRepo = (manager ?? this.dataSource).getRepository(BillRefund);
+      const pendingRefund = await refundRepo.findOneBy({ billId });
+      const remainingAmount =
+        status === BillStatus.REFUND_PENDING
+          ? subMoney(netPaidAmount, totalAmount)
+          : 0;
+      if (pendingRefund)
+        await refundRepo.update(pendingRefund.id, { remainingAmount });
+      else if (remainingAmount > 0)
+        await refundRepo.save({ billId, remainingAmount, auditId: null });
+    }
 
     // 押金实收同步为 CHARGE 流水（流水是唯一事实源）；已退/已抵扣后不再随账单联动
     const deposit = await this.depositService.findByBillId(bill.id, manager);
@@ -187,7 +216,6 @@ export class PaymentsService {
       // relations 未保证顺序，按付款时间取最新一笔作为押金流水的操作人来源
       const lastPayment = [...bill.payments].sort(
         (a, b) =>
-          new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime() ||
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       )[0];
       await this.depositService.syncChargeFromBill(
@@ -195,6 +223,7 @@ export class PaymentsService {
         netPaidAmount,
         manager,
         lastPayment?.recordedById ?? null,
+        lastPayment?.id ?? null,
       );
     }
   }
@@ -281,6 +310,21 @@ export class PaymentsService {
       });
       if (!payment) throw new NotFoundException('收款流水不存在');
       assertPaymentReversible(payment);
+      const hasRefund = await this.payments(manager).find({
+        where: { billId: payment.billId },
+      });
+      if (hasRefund.some((flow) => flow.amount < 0 && !flow.reversalOfId))
+        throw new BadRequestException(
+          '该账单已登记实际退款，请通过退款纠错处理原收款',
+        );
+      const deposit = await manager.getRepository(Deposit).findOne({
+        where: { billId: payment.billId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (deposit && (deposit.refundedAmount > 0 || deposit.deductedAmount > 0))
+        throw new BadRequestException(
+          '押金已退付或结转，请先撤销对应处置后再冲正原收款',
+        );
 
       const reversal = await this.payments(manager).save(
         this.payments(manager).create({
@@ -316,7 +360,7 @@ export class PaymentsService {
   async recordRefund(
     billId: string,
     userId: string,
-    input: { amount: number; method: PaymentMethod },
+    input: { amount: number; method: PaymentMethod; requestId?: string },
   ) {
     return this.dataSource.transaction(async (manager) => {
       const bill = await this.bills(manager).findOne({
@@ -324,9 +368,29 @@ export class PaymentsService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!bill) throw new NotFoundException('账单不存在');
+      if (input.requestId) {
+        const previous = await this.payments(manager).findOneBy({
+          billId,
+          requestId: input.requestId,
+        });
+        if (previous) {
+          if (
+            previous.amount !== -input.amount ||
+            previous.method !== input.method
+          )
+            throw new BadRequestException('同一退款请求不能更改金额或方式');
+          return previous;
+        }
+      }
+      const refund = await manager
+        .getRepository(BillRefund)
+        .findOneBy({ billId });
+
       if (
-        bill.source !== BillSource.SETTLEMENT ||
-        bill.totalAmount >= 0 ||
+        !(
+          (bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
+          bill.status === BillStatus.REFUND_PENDING
+        ) ||
         input.method === PaymentMethod.DEPOSIT_DEDUCT
       ) {
         throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
@@ -349,6 +413,8 @@ export class PaymentsService {
           billId,
           recordedById: userId,
           amount: -amount,
+          requestId: input.requestId ?? null,
+          refundId: refund?.id ?? null,
           discountAmount: 0,
           method: input.method,
           paidAt: new Date(),
@@ -381,7 +447,7 @@ export class PaymentsService {
     const paymentAmount = roundMoney(input.amount);
     const discount = roundMoney(input.discountAmount ?? 0);
     if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
-    if (discount < 0 || discount > 10)
+    if (discount < 0 || discount > MAX_DISCOUNT_AMOUNT)
       throw new BadRequestException('减免金额必须在 0~10 元之间');
 
     return this.dataSource.transaction(async (manager) => {
@@ -389,13 +455,17 @@ export class PaymentsService {
       const bills = await this.bills(manager).find({
         where: {
           leaseId,
-          status: BillStatus.UNPAID,
+          status: In([BillStatus.UNPAID, BillStatus.PENDING]),
         },
         order: { billingDate: 'ASC' },
         lock: { mode: 'pessimistic_write' },
       });
 
-      const totalRemaining = sumTotalRemaining(bills);
+      const allocatable = bills.map((bill) => ({
+        ...bill,
+        totalAmount: bill.confirmedAmount ?? bill.totalAmount,
+      }));
+      const totalRemaining = sumTotalRemaining(allocatable);
       const totalSettlement = addMoney(paymentAmount, discount);
       if (totalSettlement > totalRemaining)
         throw new BadRequestException(
@@ -404,7 +474,7 @@ export class PaymentsService {
 
       // 分摊：实收优先填满旧账单，减免只补最后一笔尾差
       const { allocations, fullyPaidBillIds } = allocatePayment(
-        bills,
+        allocatable,
         paymentAmount,
         discount,
       );
@@ -434,18 +504,8 @@ export class PaymentsService {
           manager,
         );
       }
-      // 修正剩余应收为 0 但状态未结清的账单
-      for (const billId of fullyPaidBillIds) {
-        const bill = await this.bills(manager).findOne({
-          where: { id: billId },
-        });
-        if (bill && bill.status !== BillStatus.PAID) {
-          await this.bills(manager).update(billId, {
-            paidAmount: bill.totalAmount,
-            status: BillStatus.PAID,
-          });
-        }
-      }
+      for (const billId of fullyPaidBillIds)
+        await this.refreshBillTotals(billId, manager);
       return created;
     });
   }

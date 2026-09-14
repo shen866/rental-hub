@@ -24,7 +24,6 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   useAuthControllerChangePassword,
   useBillsControllerOverdueSummary,
-  useCheckoutsControllerList,
   useImportsControllerHandovers,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
@@ -150,20 +149,14 @@ export default function AdminLayout() {
     };
   }, []);
 
-  /** 侧边栏徽标：账单逾期（红）/ 退房待验收（琥珀）/ 接管待办理（琥珀） */
+  /** 侧边栏徽标：账单逾期（红）/ 接管待办理（琥珀）。退房验收在结算事务内闭环，无可办理的独立待办，不设徽标 */
   const overdueQuery = useBillsControllerOverdueSummary({
     query: { refetchInterval: 60_000 },
   });
-  const pendingCheckoutQuery = useCheckoutsControllerList(
-    { status: 'PENDING' },
-    { query: { refetchInterval: 60_000 } },
-  );
   const handoverQuery = useImportsControllerHandovers(undefined, {
     query: { refetchInterval: 60_000 },
   });
   const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
-  const pendingCheckoutCount =
-    (pendingCheckoutQuery.data?.data?.total ?? 0) || 0;
   const handoverPendingCount = (handoverQuery.data?.data ?? []).filter(
     (item) => item.lease.importHandover?.managementStatus !== 'MANAGED',
   ).length;
@@ -244,8 +237,6 @@ export default function AdminLayout() {
             icon: <ExportOutlined />,
             label: '退房结算',
             path: '/checkouts',
-            badge: pendingCheckoutCount || undefined,
-            badgeTone: 'warn',
           },
         ],
       },
@@ -304,7 +295,7 @@ export default function AdminLayout() {
         ],
       },
     ],
-    [overdueCount, pendingCheckoutCount, handoverPendingCount],
+    [overdueCount, handoverPendingCount],
   );
 
   const activeKey = matchedMenuKey(location.pathname);

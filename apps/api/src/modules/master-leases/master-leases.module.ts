@@ -12,6 +12,7 @@ import { MasterLeasesController } from './master-leases.controller';
 import { LandlordDepositsController } from './controllers/landlord-deposits.controller';
 import { MasterLease } from './entities/master-lease.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
+import { ExpireMasterLeasesService } from './services/expire-master-leases.service';
 import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
 import { MasterLeasesService } from './services/master-leases.service';
 import { RenewMasterLeaseService } from './services/renew-master-lease.service';
@@ -43,7 +44,8 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     TerminateMasterLeaseService,
     ForceTerminateMasterLeaseService,
     SettleLandlordDepositService,
+    ExpireMasterLeasesService,
   ],
-  exports: [MasterLeasesService],
+  exports: [MasterLeasesService, ExpireMasterLeasesService],
 })
 export class MasterLeasesModule {}

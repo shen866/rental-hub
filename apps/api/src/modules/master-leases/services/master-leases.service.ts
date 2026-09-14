@@ -4,9 +4,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { Between, DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { startOfDay } from '../../../common/utils/date.util';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { ApartmentsService } from '../../apartments';
 import { LandlordsService } from '../../landlords';
@@ -23,6 +23,9 @@ export const computeRentStartDate = (
   startDate: Date | string,
   freeRentMonths: number,
 ): Date => startOfDay(startDate).add(freeRentMonths, 'month').toDate();
+
+/** 到期看板默认窗口：未来 30 天 */
+export const MASTER_LEASE_EXPIRING_WINDOW_DAYS = 30;
 
 /**
  * 拿房合同域服务：只负责合同自身的规则——校验、状态机、公寓排他、CRUD。
@@ -72,6 +75,34 @@ export class MasterLeasesService {
     });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
     return masterLease;
+  }
+
+  /**
+   * 到期看板：未来 withinDays 天内到期（含今日）的 ACTIVE 合同，
+   * 以及已到期（EXPIRED、仍占用公寓等待续租或退房）的合同。
+   */
+  async findExpiring(withinDays = MASTER_LEASE_EXPIRING_WINDOW_DAYS): Promise<{
+    expiringSoon: MasterLease[];
+    expired: MasterLease[];
+  }> {
+    const today = startOfDay(businessDateStart());
+    const horizon = today.add(withinDays, 'day').toDate();
+    const [expiringSoon, expired] = await Promise.all([
+      this.masterLeasesRepository.find({
+        where: {
+          status: MasterLeaseStatus.ACTIVE,
+          endDate: Between(today.toDate(), horizon),
+        },
+        relations: { apartment: true, landlord: true },
+        order: { endDate: 'ASC' },
+      }),
+      this.masterLeasesRepository.find({
+        where: { status: MasterLeaseStatus.EXPIRED },
+        relations: { apartment: true, landlord: true },
+        order: { endDate: 'ASC' },
+      }),
+    ]);
+    return { expiringSoon, expired };
   }
 
   /** 签约前置校验：公寓与房东属于本组织；直接生效时校验公寓排他 */

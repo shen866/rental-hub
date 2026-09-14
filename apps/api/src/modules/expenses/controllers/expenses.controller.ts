@@ -1,3 +1,10 @@
+import { ExpenseAudit } from '../entities/expense-audit.entity';
+import {
+  ManualExpenseDto,
+  AdjustManualExpenseDto,
+} from '../dto/manual-expense.dto';
+import { ManualExpensesService } from '../services/manual-expenses.service';
+import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import {
   Body,
   Controller,
@@ -38,6 +45,7 @@ import { ExpensesService } from '../services/expenses.service';
 @Controller('staff/expenses')
 export class ExpensesController {
   constructor(
+    private readonly manualExpenses: ManualExpensesService,
     private readonly expensesService: ExpensesService,
     private readonly expenseEngine: ExpenseEngineService,
     private readonly expensePayments: ExpensePaymentsService,
@@ -51,6 +59,31 @@ export class ExpensesController {
     return this.expensesService.list(query, query.page, query.pageSize);
   }
 
+  @Post('manual')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiCreatedResponse({ type: Expense })
+  createManual(@Body() input: ManualExpenseDto, @CurrentUser() user: User) {
+    return this.manualExpenses.create(input, user.id);
+  }
+
+  @Post(':id/adjust')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiOkResponse({ type: Expense })
+  adjustManual(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: AdjustManualExpenseDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.manualExpenses.adjust(id, input, user.id);
+  }
+
+  @Get(':id/history')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiOkResponse({ type: [ExpenseAudit] })
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.manualExpenses.history(id);
+  }
+
   @Post('generate')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   @ApiOperation({ summary: '生成到期应付（幂等；作用域为生效拿房合同）' })
@@ -60,6 +93,19 @@ export class ExpensesController {
       masterLeaseId: dto.masterLeaseId,
       today: dto.today ? new Date(dto.today) : undefined,
     });
+  }
+
+  @Get('failures')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiOkResponse({ type: [BillingAttempt] })
+  failures() {
+    return this.expenseEngine.failures();
+  }
+
+  @Post('failures/:id/retry')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  retryFailure(@Param('id', ParseUUIDPipe) id: string) {
+    return this.expenseEngine.retryFailure(id);
   }
 
   @Get(':id')
@@ -105,8 +151,8 @@ export class ExpensesController {
   @ApiCreatedResponse({ type: VoidExpenseResponseDto })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
-  void(@Param('id', ParseUUIDPipe) id: string) {
-    return this.expensesService.void(id);
+  void(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.expensesService.void(id, user.id);
   }
 
   @Delete(':id')

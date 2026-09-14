@@ -18,7 +18,7 @@ export class BillingScheduleService {
   constructor(private readonly bus: DomainEventBus) {}
 
   /** 每日 00:05 发布出账触发事件（出账日当天出账）；订阅者异常仅记录不中断触发方 */
-  @Cron('5 0 * * *')
+  @Cron('5 0 * * *', { timeZone: 'Asia/Shanghai' })
   async generateDaily(): Promise<void> {
     try {
       await this.bus.publish(ApplicationEventType.MonthlyBillingDue, {

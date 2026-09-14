@@ -281,7 +281,7 @@ export default function LeaseListPage() {
     <div>
       <PageHeader
         title="租约管理"
-        sub="押金默认自动带出「两个月房租」，可直接改。续租 / 换房时押金自动结转。"
+        sub="押金默认自动带出「两个月房租」，可直接改。续租时押金自动结转。"
         actions={
           <Button
             type="primary"

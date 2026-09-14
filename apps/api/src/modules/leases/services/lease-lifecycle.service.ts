@@ -1,3 +1,4 @@
+import { businessDateStart } from '../../../common/utils/date.util';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThan, Repository, Raw } from 'typeorm';
@@ -27,7 +28,10 @@ export class LeaseLifecycleService {
   ) {}
 
   /** 已过期判定：仅「有固定结束日且已过结束日」的生效租约；不定期租约（endDate 为 null）永不过期 */
-  hasExpired(lease: ExpirableLease, today: Date = new Date()): boolean {
+  hasExpired(
+    lease: ExpirableLease,
+    today: Date = businessDateStart(),
+  ): boolean {
     if (lease.endDate === null) return false;
     return (
       lease.status === LeaseStatus.ACTIVE &&
@@ -37,7 +41,7 @@ export class LeaseLifecycleService {
 
   withLeaseExpiredFlag<T extends ExpirableLease>(
     leases: T[],
-    today: Date = new Date(),
+    today: Date = businessDateStart(),
   ): LeaseWithExpiredFlag<T>[] {
     return leases.map((lease) => ({
       ...lease,
@@ -50,7 +54,7 @@ export class LeaseLifecycleService {
    * 不定期租约 endDate 为 null，不会再次命中；停机跨天后补跑同样只处理一次。
    */
   async autoRenewExpiredLeases(
-    today: Date = new Date(),
+    today: Date = businessDateStart(),
   ): Promise<{ renewedCount: number; leaseIds: string[] }> {
     const candidates = await this.leasesRepository.find({
       where: {
@@ -98,7 +102,7 @@ export class LeaseLifecycleService {
    * （仍占用房间、继续出账，等待退租结算释放）。
    */
   async expireLeases(
-    today: Date = new Date(),
+    today: Date = businessDateStart(),
   ): Promise<{ expiredCount: number }> {
     const result = await this.leasesRepository.update(
       {

@@ -33,12 +33,16 @@ export function isBackfillablePendingBill(bill: Bill): boolean {
 /** 账单是否逾期（派生：截止日已过且未结清）；无截止日的账单不参与逾期判断 */
 export function isOverdueBill(bill: Bill): boolean {
   if (!bill.dueDate) return false;
-  return isUnsettled(bill) && dayjs(bill.dueDate).isBefore(dayjs(), 'day');
+  return (
+    isUnsettled(bill) &&
+    billRemaining(bill) > 0 &&
+    dayjs(bill.dueDate).isBefore(dayjs(), 'day')
+  );
 }
 
 /** 账单剩余待收（负值表示净退付） */
 export function billRemaining(bill: Bill): number {
-  return bill.totalAmount - bill.paidAmount;
+  return (bill.confirmedAmount ?? bill.totalAmount) - bill.paidAmount;
 }
 
 /** 账单逾期天数（未逾期为负数）；无截止日时返回 0 */

@@ -414,15 +414,22 @@ export default function BillListPage() {
               </Button>
             </Tooltip>
           ) : record.status === BillStatus.PENDING ? (
-            <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
-              <Button
-                type="primary"
-                size="small"
-                onClick={() => setReadingBill(record)}
-              >
-                补读数
-              </Button>
-            </Tooltip>
+            <Space>
+              {billRemaining(record) > 0 && (
+                <Button size="small" onClick={() => setPaymentBill(record)}>
+                  收款
+                </Button>
+              )}
+              <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
+                <Button
+                  type="primary"
+                  size="small"
+                  onClick={() => setReadingBill(record)}
+                >
+                  补读数
+                </Button>
+              </Tooltip>
+            </Space>
           ) : record.status === BillStatus.UNPAID ? (
             <Button
               type="primary"

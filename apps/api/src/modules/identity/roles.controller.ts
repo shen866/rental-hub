@@ -1,3 +1,7 @@
+import { RepairRolePermissionsDto } from './dto/repair-role-permissions.dto';
+import { RolePermissionHistory } from './entities/role-permission-history.entity';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from './entities/user.entity';
 import {
   Body,
   Controller,
@@ -43,6 +47,37 @@ export class RolesController {
     return this.rolesService.listRoles(query);
   }
 
+  @Get('permissions')
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
+  @ApiOkResponse({ type: String, isArray: true })
+  permissionCatalog(): string[] {
+    return this.rolesService.permissionCatalog();
+  }
+
+  @Get('invalid-permissions')
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
+  @ApiOkResponse({ type: [Role] })
+  invalidPermissions() {
+    return this.rolesService.invalidPermissions();
+  }
+
+  @Post(':id/repair-permissions')
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
+  repairPermissions(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() input: RepairRolePermissionsDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.rolesService.repairPermissions(id, input, user.id);
+  }
+
+  @Get(':id/permission-history')
+  @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
+  @ApiOkResponse({ type: [RolePermissionHistory] })
+  permissionHistory(@Param('id', ParseUUIDPipe) id: string) {
+    return this.rolesService.permissionHistory(id);
+  }
+
   @Post()
   @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @ApiOperation({ summary: '创建自定义角色' })
@@ -59,8 +94,9 @@ export class RolesController {
   async updateRole(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateRoleDto,
+    @CurrentUser() user: User,
   ) {
-    await this.rolesService.updateRole(id, dto);
+    await this.rolesService.updateRole(id, dto, user.id);
     return { success: true };
   }
 

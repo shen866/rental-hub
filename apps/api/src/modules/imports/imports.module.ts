@@ -1,3 +1,8 @@
+import { ImportBulkResult } from './entities/import-bulk-result.entity';
+import { ImportCorrectionsService } from './import-corrections.service';
+import { ImportLink } from './entities/import-link.entity';
+import { ImportSource } from './entities/import-source.entity';
+import { ImportRevision } from './entities/import-revision.entity';
 import { ImportHandoverService } from './import-handover.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -15,13 +20,21 @@ import { ImportReadingService } from './import-reading.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([ImportBatch, ImportRecord]),
+    TypeOrmModule.forFeature([
+      ImportBulkResult,
+      ImportBatch,
+      ImportRecord,
+      ImportLink,
+      ImportSource,
+      ImportRevision,
+    ]),
     BillsModule,
     ApartmentsModule,
     LeaseDataModule,
   ],
   controllers: [ImportsController],
   providers: [
+    ImportCorrectionsService,
     ImportReadingService,
     ImportsService,
     ImportHandoverService,

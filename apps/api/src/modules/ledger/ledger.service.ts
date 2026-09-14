@@ -122,10 +122,14 @@ export class LedgerService {
 
     // 应付 = Σ应付（剔除 VOID，账期 = billingDate 落在 [start, end)）
     const expenses = await this.dataSource.getRepository(Expense).find({
-      where: {
-        status: Not(ExpenseStatus.VOID),
-        masterLease: { apartmentId },
-      },
+      where: [
+        {
+          status: Not(ExpenseStatus.VOID),
+          source: 'CONTRACT',
+          masterLease: { apartmentId },
+        },
+        { status: Not(ExpenseStatus.VOID), source: 'MANUAL', apartmentId },
+      ],
     });
     const payable = addMoney(
       ...expenses

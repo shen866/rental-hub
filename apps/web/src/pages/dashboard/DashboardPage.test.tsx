@@ -6,20 +6,14 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
-  useCheckoutsControllerList,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useLeasesControllerList,
+  useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
-import {
-  daysAgo,
-  makeBill,
-  makeLease,
-  makePayment,
-  today,
-} from '../../test/factories';
+import { daysAgo, makeBill, makePayment, today } from '../../test/factories';
 import {
   createQueryMock,
   mockHook,
@@ -38,7 +32,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerOverdueSummary: vi.fn(),
     useBillsControllerPendingSummary: vi.fn(),
     useBillsControllerList: vi.fn(),
-    useCheckoutsControllerList: vi.fn(),
+    useMasterLeasesControllerExpiring: vi.fn(),
     useLeasesControllerList: vi.fn(),
     useMeterReadingsControllerListRooms: vi.fn(),
     usePaymentsControllerList: vi.fn(),
@@ -154,7 +148,11 @@ const pendingSummaryQuery = createQueryMock({
 });
 // 最早逾期账单（overdue=true&pageSize=1，列表按逾期在前+截止日升序）
 const billsQuery = createQueryMock({ items: [], total: 0 });
-const checkoutsQuery = createQueryMock({ items: [], total: 0 });
+// 拿房合同到期看板：1 份 30 天内到期 + 1 份已到期
+const expiringMasterLeasesQuery = createQueryMock({
+  expiringSoon: [{ id: 'ml-1' }],
+  expired: [{ id: 'ml-2' }],
+});
 const leasesQuery = createQueryMock({ items: [], total: 5 });
 const meterRoomsQuery = createQueryMock({
   items: [
@@ -180,17 +178,6 @@ function setupDashboard() {
     isSuccess: true,
     refetch: billsQuery.refetch,
   }));
-  checkoutsQuery.hook.mockImplementation(() => ({
-    data: {
-      data: {
-        items: [{ id: 'co-1', status: 'PENDING', lease: makeLease() }],
-        total: 1,
-      },
-    },
-    isLoading: false,
-    isSuccess: true,
-    refetch: checkoutsQuery.refetch,
-  }));
   paymentsQuery.hook.mockImplementation(() => ({
     data: {
       data: {
@@ -206,7 +193,7 @@ function setupDashboard() {
     <Routes>
       <Route path="/" element={<DashboardPage />} />
       <Route path="/bills" element={<RouteProbe />} />
-      <Route path="/checkouts" element={<RouteProbe />} />
+      <Route path="/master-leases" element={<RouteProbe />} />
       <Route path="/meter-readings" element={<RouteProbe />} />
     </Routes>,
   );
@@ -219,7 +206,7 @@ beforeEach(() => {
   mockHook(useBillsControllerOverdueSummary, overdueQuery.hook);
   mockHook(useBillsControllerPendingSummary, pendingSummaryQuery.hook);
   mockHook(useBillsControllerList, billsQuery.hook);
-  mockHook(useCheckoutsControllerList, checkoutsQuery.hook);
+  mockHook(useMasterLeasesControllerExpiring, expiringMasterLeasesQuery.hook);
   mockHook(useLeasesControllerList, leasesQuery.hook);
   mockHook(useMeterReadingsControllerListRooms, meterRoomsQuery.hook);
   mockHook(usePaymentsControllerList, paymentsQuery.hook);
@@ -287,18 +274,17 @@ describe('DashboardPage 逾期提醒与待办', () => {
     ).toBeInTheDocument();
   });
 
-  it('退房待验收待办展示租客并跳转验收列表', async () => {
+  it('拿房合同到期待办展示数量并跳转拿房合同列表', async () => {
     setupDashboard();
 
-    const item = screen
-      .getByText('1 单退房待验收')
-      .closest('.ux-todo-item') as HTMLElement;
-    expect(within(item).getByText(/张三（101）/)).toBeInTheDocument();
-
-    await userEvent.click(within(item).getByText('1 单退房待验收'));
     expect(
-      await screen.findByText('探测:/checkouts?status=PENDING'),
+      screen.getByText('1 份拿房合同 30 天内到期，1 份已到期'),
     ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByText('1 份拿房合同 30 天内到期，1 份已到期'),
+    );
+    expect(await screen.findByText('探测:/master-leases')).toBeInTheDocument();
   });
 
   it('今日到期待办跳转带 due 参数', async () => {

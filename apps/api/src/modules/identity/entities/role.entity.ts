@@ -30,10 +30,6 @@ export class Role {
   @Column({ default: false })
   system: boolean;
 
-  /** @deprecated 分工模板功能已移除，该字段保留仅用于兼容历史数据 */
-  @Column({ default: false })
-  isTemplate: boolean;
-
   @CreateDateColumn()
   createdAt: Date;
 

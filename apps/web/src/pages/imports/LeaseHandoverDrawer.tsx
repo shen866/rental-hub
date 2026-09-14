@@ -1,3 +1,4 @@
+import { ImportCorrectionActions } from './ImportCorrectionActions';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -23,6 +24,7 @@ import {
   getImportsControllerHandoverBillsQueryKey,
   getImportsControllerHandoversQueryKey,
   useImportsControllerHandover,
+  useImportsControllerHandovers,
   useImportsControllerHandoverBills,
   useImportsControllerPublish,
   useMeterReadingsControllerList,
@@ -246,6 +248,12 @@ export function LeaseHandoverDrawer({
 
   const occupancyValue = Form.useWatch('occupancy', occupancyForm);
   const rentCycleValue = Form.useWatch('rentCycle', rentForm);
+  const readiness = useImportsControllerHandovers(undefined, {
+    query: { enabled: !!lease && blockers === undefined },
+  });
+  const serverBlockers =
+    blockers ??
+    readiness.data?.data.find((item) => item.lease.id === lease?.id)?.blockers;
   const handover = lease?.importHandover;
   const leaseId = lease?.id;
 
@@ -509,22 +517,8 @@ export function LeaseHandoverDrawer({
       : undefined;
 
   const isPublished = handover?.managementStatus === 'MANAGED';
-  const canPublish = blockers
-    ? blockers.length === 0
-    : handover?.occupancy === '已退租'
-      ? unverifiedBills.length === 0
-      : handover?.occupancy === '在住' &&
-        handover.termType !== '待核实' &&
-        !!handover.rentFrom &&
-        !!handover.waterBillingMode &&
-        (handover.waterBillingMode !== 'METERED' ||
-          !!handover.waterReadingId) &&
-        !!handover.powerBillingMode &&
-        (handover.powerBillingMode !== 'METERED' ||
-          !!handover.powerReadingId) &&
-        handover.depositKnown &&
-        handover.keyDepositKnown &&
-        unverifiedBills.length === 0;
+  const canPublish =
+    serverBlockers !== undefined && serverBlockers.length === 0;
 
   return (
     <Drawer
@@ -576,6 +570,13 @@ export function LeaseHandoverDrawer({
         </Typography.Paragraph>
       )}
 
+      {lease && (
+        <ImportCorrectionActions
+          lease={lease}
+          bills={billsData?.data.items ?? []}
+          onRevoked={onClose}
+        />
+      )}
       {summary && (
         <Card
           size="small"

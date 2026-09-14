@@ -15,7 +15,6 @@ const ownerRole: Role = {
   description: null,
   permissions: ['*'],
   system: true,
-  isTemplate: false,
   createdAt: new Date(),
   updatedAt: new Date(),
 };

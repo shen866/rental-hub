@@ -1,3 +1,4 @@
+import { RolePermissionHistory } from './entities/role-permission-history.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Role } from './entities/role.entity';
@@ -8,7 +9,7 @@ import { UsersController } from './users.controller';
 import { UsersService } from './users.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, Role])],
+  imports: [TypeOrmModule.forFeature([RolePermissionHistory, User, Role])],
   controllers: [UsersController, RolesController],
   providers: [UsersService, RolesService],
   exports: [UsersService, RolesService],

@@ -473,10 +473,29 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .set(account.headers)
       .send({ leaseIds: [leaseId, missingId] })
       .expect(201);
-    expect(published.body.data).toEqual([
+    expect(published.body.data).toMatchObject([
       { leaseId, success: true },
       { leaseId: missingId, success: false, error: '导入租约不存在' },
     ]);
+    const outcomes = await http()
+      .get('/api/v1/staff/imports/history/bulk/results')
+      .set(account.headers)
+      .expect(200);
+    expect(outcomes.body.data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          leaseId,
+          status: 'SUCCESS',
+          runId: published.body.data[0].runId,
+        }),
+        expect.objectContaining({
+          leaseId: missingId,
+          status: 'FAILED',
+          error: '导入租约不存在',
+        }),
+      ]),
+    );
+
     await http()
       .post('/api/v1/staff/imports/history/bulk/publish')
       .set(account.headers)
@@ -599,7 +618,9 @@ describe('历史事实导入与经营接管 (e2e)', () => {
         .set(account.headers)
         .send(body)
         .expect(201);
-      expect(result.body.data).toEqual([{ leaseId: target.id, success: true }]);
+      expect(result.body.data).toMatchObject([
+        { leaseId: target.id, success: true },
+      ]);
     }
     await http()
       .post('/api/v1/staff/imports/history/bulk/handover')
@@ -657,5 +678,125 @@ describe('历史事实导入与经营接管 (e2e)', () => {
     expect(list.body.data[0].summary.join(' ')).toContain(
       '2026-08-31 · 读数 120',
     );
+  });
+  it('暂存账单拆分守恒、金额纠错重新核实、版本冲突不覆盖；撤销保留来源与共享房间租客', async () => {
+    const ref = 'CORRECTION';
+    const original = {
+      leases: [{ ...leaseRow, leaseRef: ref, roomNo: 'CORR' }],
+      bills: [
+        { ...billRow, leaseRef: ref, billRef: 'CORR-B', rentAmount: undefined },
+      ],
+    };
+    const previewed = await preview(original).expect(200);
+    expect(previewed.body.data.errors).toEqual([]);
+    await confirm(previewed.body.data.batchId).expect(201);
+    const target = await db.getRepository(Lease).findOneByOrFail({
+      room: { roomNo: 'CORR', apartment: { name: apartmentName } },
+    });
+    const bill = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: target.id });
+    const version = target.importHandover?.revision ?? 0;
+    const path = `/api/v1/staff/imports/history/handover/${target.id}`;
+    const items = [
+      {
+        category: 'RENT',
+        name: '租金',
+        amount: 1700,
+        periodStart: '2026-08-01',
+        periodEnd: '2026-08-31',
+      },
+      {
+        category: 'OTHER',
+        name: '管理费',
+        amount: 100,
+        periodStart: '2026-08-01',
+        periodEnd: '2026-08-31',
+      },
+    ];
+    await http()
+      .post(`${path}/corrections`)
+      .set(account.headers)
+      .send({
+        version,
+        reason: '拆分原始合计',
+        bills: [{ billId: bill.id, mode: 'SPLIT', items }],
+      })
+      .expect(201);
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: bill.id }),
+    ).toMatchObject({ totalAmount: 1800, openingPaidAmount: 1500 });
+    await http()
+      .post(`${path}/corrections`)
+      .set(account.headers)
+      .send({ version, reason: '旧页面提交', rentAmount: 999 })
+      .expect(409);
+    await http()
+      .post(`${path}/corrections`)
+      .set(account.headers)
+      .send({
+        version: version + 1,
+        reason: '账单原额录错',
+        bills: [
+          {
+            billId: bill.id,
+            mode: 'REPLACE',
+            items: [{ ...items[0], amount: 1400 }],
+          },
+        ],
+      })
+      .expect(201);
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: bill.id }),
+    ).toMatchObject({
+      status: BillStatus.UNVERIFIED,
+      totalAmount: 1400,
+      openingPaidAmount: 1500,
+    });
+    await http()
+      .post(`/api/v1/staff/imports/history/bills/${bill.id}/verify`)
+      .set(account.headers)
+      .send({ paidAmount: 1300 })
+      .expect(201);
+    const history = await http()
+      .get(`${path}/history`)
+      .set(account.headers)
+      .expect(200);
+    expect(history.body.data).toHaveLength(2);
+    const impact = await http()
+      .get(`${path}/revoke-preview`)
+      .set(account.headers)
+      .expect(200);
+    expect(impact.body.data.blockers).toEqual([]);
+    await http()
+      .post(`${path}/revoke`)
+      .set(account.headers)
+      .send({
+        version: impact.body.data.version,
+        scopeToken: impact.body.data.scopeToken,
+        reason: '错误关联重导',
+      })
+      .expect(201);
+    expect(
+      await db.getRepository(Lease).findOneBy({ id: target.id }),
+    ).toBeNull();
+    const retained = await db.getRepository(Lease).findOne({
+      where: { id: target.id },
+      withDeleted: true,
+      relations: { room: true, tenant: true },
+    });
+    expect(retained?.room).toBeTruthy();
+    expect(retained?.tenant).toBeTruthy();
+    expect(
+      (await http().get(`${path}/history`).set(account.headers).expect(200))
+        .body.data,
+    ).toHaveLength(3);
+    const repeated = await preview(original).expect(200);
+    expect(repeated.body.data.errors).toEqual([]);
+    await confirm(repeated.body.data.batchId).expect(201);
+    expect(
+      (await db.getRepository(Lease).findOneByOrFail({ roomId: target.roomId }))
+        .id,
+    ).not.toBe(target.id);
   });
 });

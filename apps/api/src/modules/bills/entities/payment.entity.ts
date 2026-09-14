@@ -15,6 +15,7 @@ import { PaymentMethod } from './payment-method.enum';
 /** 收款记录：一笔针对账单的实收（负额为退付或冲正红冲流水） */
 @Entity('payments')
 @Index(['billId', 'paidAt'])
+@Index('UQ_payment_request', ['billId', 'requestId'], { unique: true })
 @Index('uq_payments_reversal_of', ['reversalOfId'], { unique: true })
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
@@ -22,6 +23,12 @@ export class Payment {
 
   @Column()
   billId: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  requestId?: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  refundId?: string | null;
 
   /** 操作人 */
   @Column()

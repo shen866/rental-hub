@@ -1,3 +1,5 @@
+import { AggregateType, DomainEventType } from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   BadRequestException,
   Injectable,
@@ -75,6 +77,7 @@ export class ExpensePaymentsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly masterLeaseQueries: MasterLeaseQueryService,
+    private readonly outbox: OutboxPublisher,
   ) {}
 
   private expenses(manager?: EntityManager) {
@@ -117,6 +120,14 @@ export class ExpensePaymentsService {
     expenseId: string,
     manager?: EntityManager,
   ): Promise<void> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.refreshExpenseTotals(expenseId, transaction),
+      );
+    await this.expenses(manager).findOne({
+      where: { id: expenseId },
+      lock: { mode: 'pessimistic_write' },
+    });
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
       relations: { items: true, disbursements: true },
@@ -149,8 +160,13 @@ export class ExpensePaymentsService {
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.recordExpensePayment(expenseId, userId, input, transaction),
+      );
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
+      lock: { mode: 'pessimistic_write' },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     assertExpensePaymentAllowed(expense, input.amount);
@@ -166,6 +182,11 @@ export class ExpensePaymentsService {
       }),
     );
     await this.refreshExpenseTotals(expense.id, manager);
+    await this.recordEvent(
+      disbursement,
+      DomainEventType.DisbursementRecorded,
+      manager,
+    );
     return disbursement;
   }
 
@@ -215,6 +236,11 @@ export class ExpensePaymentsService {
         reversedById: userId,
       });
       await this.refreshExpenseTotals(disbursement.expenseId, manager);
+      await this.recordEvent(
+        reversal,
+        DomainEventType.DisbursementReversed,
+        manager,
+      );
       return reversal;
     });
   }
@@ -226,15 +252,26 @@ export class ExpensePaymentsService {
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement[]> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.recordMasterLeasePayment(
+          masterLeaseId,
+          userId,
+          input,
+          transaction,
+        ),
+      );
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
 
     const expenses = await this.expenses(manager).find({
       where: {
         masterLeaseId,
+        source: 'CONTRACT',
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PENDING])),
       },
-      order: { billingDate: 'ASC' },
+      order: { billingDate: 'ASC', id: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
     });
 
     const paymentAmount = roundMoney(input.amount);
@@ -259,26 +296,38 @@ export class ExpensePaymentsService {
       paymentAmount,
     );
 
-    const execute = async (m?: EntityManager) => {
-      const created: Disbursement[] = [];
-      for (const allocation of allocations) {
-        const disbursement = await this.disbursements(m).save(
-          this.disbursements(m).create({
-            expenseId: allocation.targetId,
-            paidById: userId,
-            amount: allocation.amount,
-            method: input.method,
-            note: input.note ?? null,
-            paidAt: input.paidAt ? new Date(input.paidAt) : new Date(),
-          }),
-        );
-        created.push(disbursement);
-        await this.refreshExpenseTotals(allocation.targetId, m);
-      }
-      return created;
-    };
-    // 已在事务内（如退房编排）则沿用外部事务，否则自建事务
-    if (manager) return execute(manager);
-    return this.dataSource.transaction((m) => execute(m));
+    const created: Disbursement[] = [];
+    for (const allocation of allocations) {
+      created.push(
+        await this.recordExpensePayment(
+          allocation.targetId,
+          userId,
+          { ...input, amount: allocation.amount },
+          manager,
+        ),
+      );
+    }
+    return created;
+  }
+
+  private recordEvent(
+    disbursement: Disbursement,
+    eventType:
+      | typeof DomainEventType.DisbursementRecorded
+      | typeof DomainEventType.DisbursementReversed,
+    manager: EntityManager,
+  ) {
+    return this.outbox.record(
+      {
+        eventType,
+        aggregateType: AggregateType.Disbursement,
+        aggregateId: disbursement.id,
+        payload: {
+          disbursementId: disbursement.id,
+          expenseId: disbursement.expenseId,
+        },
+      },
+      manager,
+    );
   }
 }

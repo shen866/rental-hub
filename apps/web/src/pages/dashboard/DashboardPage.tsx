@@ -1,8 +1,10 @@
+import BillingFailures from '../../components/BillingFailures';
 import {
   AlertOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
   ExportOutlined,
+  FileTextOutlined,
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
@@ -25,11 +27,11 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
-  useCheckoutsControllerList,
   useImportsControllerHandovers,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useLeasesControllerList,
+  useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
@@ -106,13 +108,6 @@ export default function DashboardPage() {
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
-  // 待验收退房（待办）
-  const pendingCheckoutQuery = useCheckoutsControllerList({
-    status: 'PENDING',
-    pageSize: 1000,
-  });
-  const pendingCheckouts = pendingCheckoutQuery.data?.data?.items ?? [];
-
   // 待接管租约（待办）：导入在住租约完成接管检查后才启用出账
   const handoverQuery = useImportsControllerHandovers();
   const pendingHandovers = useMemo(
@@ -127,6 +122,15 @@ export default function DashboardPage() {
       ),
     [handoverQuery.data],
   );
+
+  // 拿房合同到期（待办）：未来 30 天内到期 + 已到期仍未处置；续租/退房由经办人处理
+  const expiringMasterLeasesQuery = useMasterLeasesControllerExpiring();
+  const expiringMasterLeases = useMemo(() => {
+    const expiringSoon =
+      expiringMasterLeasesQuery.data?.data?.expiringSoon ?? [];
+    const expired = expiringMasterLeasesQuery.data?.data?.expired ?? [];
+    return { expiringSoon, expired };
+  }, [expiringMasterLeasesQuery.data]);
 
   // 本月待抄表：以生效租约数作为需抄表房间数近似
   const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
@@ -331,6 +335,7 @@ export default function DashboardPage() {
 
   return (
     <Spin spinning={overviewQuery.isLoading}>
+      <BillingFailures />
       {/* 页面头：统一 PageHeader */}
       <PageHeader
         title="工作台"
@@ -345,18 +350,7 @@ export default function DashboardPage() {
                 </b>
               </>
             )}
-            {overdueSummary &&
-              overdueSummary.totalCount > 0 &&
-              pendingCheckouts.length > 0 &&
-              '、'}
-            {pendingCheckouts.length > 0 && (
-              <b style={{ color: 'var(--warn)' }}>
-                {pendingCheckouts.length} 单待验收退房
-              </b>
-            )}
-            {((overdueSummary?.totalCount ?? 0) > 0 ||
-              pendingCheckouts.length > 0) &&
-              ' 需要处理。'}
+            {overdueSummary && overdueSummary.totalCount > 0 && ' 需要处理。'}
           </>
         }
         actions={
@@ -411,18 +405,7 @@ export default function DashboardPage() {
       )}
 
       {/* 今日待办：PageCard + TodoItem */}
-      <PageCard
-        title="今日待办"
-        extra={
-          <a
-            style={{ cursor: 'pointer', color: 'var(--primary)' }}
-            onClick={() => void navigate('/checkouts')}
-          >
-            查看全部 →
-          </a>
-        }
-        bodyStyle={{ padding: 0 }}
-      >
+      <PageCard title="今日待办" bodyStyle={{ padding: 0 }}>
         <div className="ux-todo-list">
           <TodoItem
             tone="amber"
@@ -435,24 +418,21 @@ export default function DashboardPage() {
           />
           <TodoItem
             tone="amber"
-            icon={<ExportOutlined />}
-            title={`${pendingCheckouts.length} 单退房待验收`}
-            sub={
-              pendingCheckouts.length > 0
-                ? pendingCheckouts
-                    .slice(0, 2)
-                    .map((c) =>
-                      c.lease
-                        ? `${c.lease.tenant?.name ?? ''}（${c.lease.room?.roomNo ?? ''}）`
-                        : `${c.masterLease?.apartment?.name ?? ''}（房东：${c.masterLease?.landlord?.name ?? ''}）`,
-                    )
-                    .join(' · ')
-                    .concat(' —— 点击进入验收流程')
-                : '暂无待验收退房'
+            icon={<FileTextOutlined />}
+            title={`${
+              expiringMasterLeases.expiringSoon.length
+            } 份拿房合同 30 天内到期${
+              expiringMasterLeases.expired.length
+                ? `，${expiringMasterLeases.expired.length} 份已到期`
+                : ''
+            }`}
+            sub="到期后公寓占用与合同保留，请及时办理续租或退房"
+            goText="去处理 →"
+            onClick={() => void navigate('/master-leases')}
+            hidden={
+              expiringMasterLeases.expiringSoon.length === 0 &&
+              expiringMasterLeases.expired.length === 0
             }
-            goText="去办理 →"
-            onClick={() => void navigate('/checkouts?status=PENDING')}
-            hidden={pendingCheckouts.length === 0}
           />
           <TodoItem
             tone="red"

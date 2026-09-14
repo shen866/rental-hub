@@ -65,6 +65,8 @@ export class ImportReadingService {
         state.batchId,
         operatorId,
       );
+      state.revision = (state.revision ?? 0) + 1;
+      await manager.getRepository(Lease).save(lease);
       return manager
         .getRepository(MeterReading)
         .find({ where: { leaseId }, order: { readingDate: 'DESC' } });

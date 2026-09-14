@@ -1,3 +1,4 @@
+import { ImportBulkHistory } from './ImportBulkHistory';
 import { useMemo, useState } from 'react';
 import {
   Alert,
@@ -489,6 +490,7 @@ export default function ImportHandoverPage() {
   const [params] = useSearchParams();
   return (
     <div>
+      <ImportBulkHistory />
       <PageHeader
         title="检查并启用"
         sub="集中补齐缺失资料，确认后开始日常管理。"

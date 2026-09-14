@@ -19,9 +19,10 @@ describe('enumLabel', () => {
 describe('enumOptions', () => {
   it('生成 antd Select 的 label/value 选项', () => {
     expect(enumOptions(BILL_STATUS)).toEqual([
+      { label: '待退款', value: 'REFUND_PENDING' },
       { label: '待核实', value: 'UNVERIFIED' },
       { label: '未收', value: 'UNPAID' },
-      { label: '待确认', value: 'PENDING' },
+      { label: '待抄表', value: 'PENDING' },
       { label: '已收', value: 'PAID' },
       { label: '已作废', value: 'VOID' },
       { label: '已核销', value: 'WRITTEN_OFF' },

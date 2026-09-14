@@ -1,3 +1,11 @@
+import { ImportBulkResult } from './entities/import-bulk-result.entity';
+import { ImportCorrectionsService } from './import-corrections.service';
+import {
+  ImportCorrectionDto,
+  ImportRevokeDto,
+  ImportRevokePreviewDto,
+} from './dto/import-correction.dto';
+import { ImportRevision } from './entities/import-revision.entity';
 import { ImportHandoverService } from './import-handover.service';
 import {
   ImportHandoverDto,
@@ -60,10 +68,46 @@ import { MeterReading } from '../bills/entities/meter-reading.entity';
 @RequirePermissions(PERMISSIONS.IMPORT_MANAGE)
 export class ImportsController {
   constructor(
+    private readonly corrections: ImportCorrectionsService,
     private readonly importsService: ImportsService,
     private readonly handoverService: ImportHandoverService,
     private readonly readingService: ImportReadingService,
   ) {}
+
+  @Post('handover/:leaseId/corrections')
+  @ApiOperation({ summary: '修正暂存资料并使受影响的接管确认失效' })
+  @ApiOkResponse({ type: Lease })
+  correct(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @Body() input: ImportCorrectionDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.correct(id, input, user.id);
+  }
+
+  @Get('handover/:leaseId/history')
+  @ApiOperation({ summary: '查询导入纠错与撤销历史' })
+  @ApiOkResponse({ type: [ImportRevision] })
+  correctionHistory(@Param('leaseId', ParseUUIDPipe) id: string) {
+    return this.corrections.history(id);
+  }
+
+  @Get('handover/:leaseId/revoke-preview')
+  @ApiOperation({ summary: '预览撤销的依赖范围及阻塞原因' })
+  @ApiOkResponse({ type: ImportRevokePreviewDto })
+  revokePreview(@Param('leaseId', ParseUUIDPipe) id: string) {
+    return this.corrections.previewRevoke(id);
+  }
+
+  @Post('handover/:leaseId/revoke')
+  @ApiOperation({ summary: '撤销未发布导入数据，保留来源及历史' })
+  revoke(
+    @Param('leaseId', ParseUUIDPipe) id: string,
+    @Body() input: ImportRevokeDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.corrections.revoke(id, input, user.id);
+  }
 
   @Post('handover/:leaseId/readings')
   @ApiOperation({ summary: '在当前导入租约中补充历史读数' })
@@ -83,6 +127,13 @@ export class ImportsController {
     @Query() query: ImportTaskQueryDto,
   ): Promise<ImportHandoverItemDto[]> {
     return this.handoverService.list(query.batchId);
+  }
+
+  @Get('bulk/results')
+  @ApiOperation({ summary: '恢复最近批量办理结果' })
+  @ApiOkResponse({ type: [ImportBulkResult] })
+  bulkResults() {
+    return this.handoverService.bulkResults();
   }
 
   @Post('bulk/publish')

@@ -31,6 +31,7 @@ export class ImportBulkDto {
 }
 
 export class ImportBulkItemDto {
+  @ApiPropertyOptional() runId?: string;
   @ApiProperty() leaseId: string;
   @ApiProperty() success: boolean;
   @ApiPropertyOptional() error?: string;

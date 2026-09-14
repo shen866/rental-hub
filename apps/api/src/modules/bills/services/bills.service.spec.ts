@@ -1,3 +1,4 @@
+import { BillAudit } from '../entities/bill-audit.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -35,8 +36,8 @@ const createQbMock = () => {
   const qb: Record<string, jest.Mock> = {};
   const chainable = [
     'leftJoinAndSelect',
-    'leftJoin',
     'innerJoin',
+    'leftJoin',
     'where',
     'andWhere',
     'orderBy',
@@ -44,6 +45,7 @@ const createQbMock = () => {
     'select',
     'addSelect',
     'groupBy',
+    'addGroupBy',
     'setParameter',
     'setParameters',
     'skip',
@@ -79,6 +81,7 @@ describe('BillsService', () => {
     qb = createQbMock();
 
     const repoMap = new Map<unknown, RepoMock>([
+      [BillAudit, createRepoMock()],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
@@ -272,7 +275,7 @@ describe('BillsService', () => {
         tenantName: '张三',
         pendingCount: 1,
         totalRemaining: 1600,
-        collectibleRemaining: 1500,
+        collectibleRemaining: 1600,
         hasOverdue: true,
         earliestDueDate: '2000-01-01',
       });
@@ -378,32 +381,22 @@ describe('BillsService', () => {
 
   describe('overdueSummary', () => {
     it('汇总逾期单数与金额，按租客/公寓分组', async () => {
-      billsRepo.find.mockResolvedValue([
+      qb.getRawMany.mockResolvedValue([
         {
-          id: 'b1',
-          dueDate: '2000-01-01',
-          status: BillStatus.UNPAID,
-          totalAmount: 100,
-          paidAmount: 30,
-          lease: {
-            tenantId: 't1',
-            tenant: { name: '张三' },
-            roomId: 'r1',
-            room: { apartmentId: 'a1', apartment: { name: '阳光公寓' } },
-          },
+          tenantId: 't1',
+          tenantName: '张三',
+          apartmentId: 'a1',
+          apartmentName: '阳光公寓',
+          count: '1',
+          amount: '70',
         },
         {
-          id: 'b2',
-          dueDate: '2000-01-01',
-          status: BillStatus.UNPAID,
-          totalAmount: 50,
-          paidAmount: 0,
-          lease: {
-            tenantId: 't2',
-            tenant: { name: '李四' },
-            roomId: 'r2',
-            room: { apartmentId: 'a1', apartment: { name: '阳光公寓' } },
-          },
+          tenantId: 't2',
+          tenantName: '李四',
+          apartmentId: 'a1',
+          apartmentName: '阳光公寓',
+          count: '1',
+          amount: '50',
         },
       ]);
       const summary = await service.overdueSummary();
@@ -428,7 +421,7 @@ describe('BillsService', () => {
   });
 
   describe('void', () => {
-    it('作废：条目清零、状态置 VOID、未支付押金删除', async () => {
+    it('作废保留条目和金额、状态置 VOID、未支付押金删除', async () => {
       const before = {
         id: 'b1',
         status: BillStatus.UNPAID,
@@ -451,13 +444,10 @@ describe('BillsService', () => {
         status: DepositStatus.UNPAID,
       });
       await service.void('b1');
-      expect(billItemsRepo.update).toHaveBeenCalledWith(
-        { billId: 'b1' },
-        { amount: 0 },
-      );
+      expect(billItemsRepo.update).not.toHaveBeenCalled();
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
-        totalAmount: 0,
+        revision: 1,
       });
       expect(depositService.remove).toHaveBeenCalledWith(
         'd1',
@@ -529,7 +519,7 @@ describe('BillsService', () => {
       await service.void('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
-        totalAmount: 0,
+        revision: 1,
       });
     });
 
@@ -542,7 +532,7 @@ describe('BillsService', () => {
       });
       paymentsRepo.existsBy.mockResolvedValue(true);
       await expect(service.void('b1')).rejects.toThrow(
-        '该账单存在收款/退付流水，不能作废；请先冲正相关流水',
+        '该账单存在收款/退付流水，不能作废；请通过保留流水的账单调整处理',
       );
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -600,7 +590,7 @@ describe('BillsService', () => {
       });
       paymentsRepo.existsBy.mockResolvedValue(true);
       await expect(service.remove('b1')).rejects.toThrow(
-        '该账单存在收款/退付流水，不能删除；请先冲正相关流水',
+        '该账单存在收款/退付流水，不能删除；请通过保留流水的账单调整处理',
       );
       expect(billsRepo.delete).not.toHaveBeenCalled();
     });

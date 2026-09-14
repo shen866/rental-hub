@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { DataSource, In, LessThanOrEqual } from 'typeorm';
+import {
+  BUSINESS_TIME_ZONE,
+  businessDateStart,
+} from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
@@ -19,10 +23,11 @@ export class ApartmentDeliveryOverdueJob {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 每日 00:10 检测交付逾期（晚于出账触发 5 分钟，避免并发） */
-  @Cron('10 0 * * *')
+  /** 每日 00:10 检测交付逾期（上海时区，晚于出账触发 5 分钟，避免并发） */
+  @Cron('10 0 * * *', { timeZone: BUSINESS_TIME_ZONE })
   async checkOverdue(): Promise<void> {
-    const overdueApartments = await this.findOverdueApartments(new Date());
+    const overdueApartments =
+      await this.findOverdueApartments(businessDateStart());
     for (const apartment of overdueApartments) {
       await this.markOverdue(apartment);
     }

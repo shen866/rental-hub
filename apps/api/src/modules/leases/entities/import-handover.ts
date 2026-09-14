@@ -1,6 +1,8 @@
 /** 导入租约的事实与收费边界；null 表示尚未确认，不能使用默认值计费。 */
 export interface ImportHandover {
   sourceName: string;
+  revision?: number;
+  revokedAt?: string | null;
   leaseRef: string;
   batchId: string;
   takeoverDate: string;

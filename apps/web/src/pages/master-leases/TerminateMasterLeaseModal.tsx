@@ -162,7 +162,7 @@ export function TerminateMasterLeaseModal({
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="强制清退将逐个办理在住租约退租，再终止拿房合同。清退损失需另行人工补记。"
+          message="强制清退将逐个办理在住租约退租，再终止拿房合同。清退损失可在退房结算页「登记清退损失」登记为经营支出。"
         />
       )}
       <Typography.Paragraph type="secondary">

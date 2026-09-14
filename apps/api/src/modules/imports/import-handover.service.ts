@@ -1,3 +1,7 @@
+import { businessToday } from '../../common/utils/date.util';
+import { randomUUID } from 'node:crypto';
+import { ImportBulkResult } from './entities/import-bulk-result.entity';
+import { ImportLink } from './entities/import-link.entity';
 import {
   BadRequestException,
   Injectable,
@@ -38,7 +42,6 @@ import { getPublishBlockers } from './publish-readiness';
 import { ImportHandoverItemDto } from './dto/import-handover-item.dto';
 import { ImportBulkDto, ImportBulkItemDto } from './dto/import-bulk.dto';
 import { ImportBatch } from './entities/import-batch.entity';
-import { HistoryExcelParser } from './parsers/history-excel.parser';
 import {
   normalizeHistoryDate,
   dateKeyOf,
@@ -111,7 +114,7 @@ export class ImportHandoverService {
         `${dateKeyOf(reading.readingDate)} · 读数 ${reading.value}`,
       ]),
     );
-    const today = dateKeyOf(new Date());
+    const today = businessToday();
     return leases.map((lease) => {
       const row = totals.get(lease.id);
       const blockers = getPublishBlockers(lease, Number(row?.count ?? 0));
@@ -155,33 +158,17 @@ export class ImportHandoverService {
     return summary;
   }
 
-  /** 按原文件中的来源编号恢复任务范围，也包含补录和重复上传关联到的旧租约。 */
+  /** 按持久化来源关联恢复任务范围，包含重复导入复用的租约。 */
   private async taskLeases(leases: Lease[], batchId: string) {
     const batch = await this.dataSource
       .getRepository(ImportBatch)
       .findOneBy({ id: batchId });
-    if (!batch?.options || !batch.filePath)
-      throw new NotFoundException('导入任务不存在或缺少原文件');
-    const parsed = new HistoryExcelParser().parse(
-      Buffer.from(batch.filePath, 'base64'),
-    );
-    const rows = [...parsed.leases, ...parsed.bills, ...parsed.readings];
-    return leases.filter((lease) => {
-      const state = lease.importHandover!;
-      if (
-        state.sourceName !== batch.options!.sourceName ||
-        state.takeoverDate !== batch.options!.takeoverDate
-      )
-        return false;
-      return rows.some(
-        (row) =>
-          row.apartmentName?.toLowerCase() ===
-            lease.room?.apartment?.name.toLowerCase() &&
-          (row.leaseRef
-            ? row.leaseRef === state.leaseRef
-            : 'roomNo' in row && row.roomNo === lease.room?.roomNo),
-      );
-    });
+    if (!batch) throw new NotFoundException('导入任务不存在');
+    const links = await this.dataSource
+      .getRepository(ImportLink)
+      .findBy({ batchId });
+    const ids = new Set(links.map((link) => link.leaseId).filter(Boolean));
+    return leases.filter((lease) => ids.has(lease.id));
   }
 
   /** 每项只能首次确认，避免已出账后移动边界造成漏收或重收；期限先于租金核实。 */
@@ -204,6 +191,7 @@ export class ImportHandoverService {
         throw new BadRequestException(
           '该租约已进入正常经营，请在租约管理中办理',
         );
+      lease.importHandover.revision = (lease.importHandover.revision ?? 0) + 1;
       if (fillMissing) input = this.onlyMissingMeterValues(lease, input);
       this.confirmOccupancy(lease, input);
       for (const bill of [...(input.openingBills ?? [])].sort((a, b) =>
@@ -282,22 +270,52 @@ export class ImportHandoverService {
       throw new BadRequestException(
         '按表计费请逐房核实起算读数，不能共用同一个读数',
       );
+    const runId = randomUUID();
+    const repo = this.dataSource.getRepository(ImportBulkResult);
     const results: ImportBulkItemDto[] = [];
     for (const leaseId of input.leaseIds) {
+      const outcome = await repo.save({
+        runId,
+        leaseId,
+        operatorId,
+        action: publish ? 'PUBLISH' : 'HANDOVER',
+        status: 'PENDING',
+        error: null,
+      });
       try {
-        if (publish) await this.publish(leaseId);
-        else await this.confirm(leaseId, input.values!, operatorId, true);
-        results.push({ leaseId, success: true });
+        await this.dataSource.transaction(async (manager) => {
+          if (publish) await this.publish(leaseId, manager);
+          else
+            await this.confirm(
+              leaseId,
+              input.values!,
+              operatorId,
+              true,
+              manager,
+            );
+          await manager
+            .getRepository(ImportBulkResult)
+            .update(outcome.id, { status: 'SUCCESS' });
+        });
+        results.push({ leaseId, success: true, runId });
       } catch (error) {
-        if (!(
-          error instanceof BadRequestException ||
-          error instanceof NotFoundException
-        ))
-          throw error;
-        results.push({ leaseId, success: false, error: error.message });
+        const message =
+          error instanceof Error
+            ? error.message
+            : '系统错误，请刷新后重试该租约';
+        await repo.update(outcome.id, { status: 'FAILED', error: message });
+        results.push({ leaseId, success: false, error: message, runId });
       }
     }
     return results;
+  }
+
+  bulkResults(runId?: string) {
+    return this.dataSource.getRepository(ImportBulkResult).find({
+      where: runId ? { runId } : {},
+      order: { createdAt: 'DESC' },
+      take: 100,
+    });
   }
 
   /** 待核实的居住情况必须由用户明确落定，不能从合同结束日推断。 */
@@ -418,8 +436,8 @@ export class ImportHandoverService {
   /**
    * 完成接管并发布到经营域。发布前数据只在导入模块可见；在住租约发布时才真正占用房间。
    */
-  async publish(leaseId: string) {
-    return this.dataSource.transaction(async (manager) => {
+  async publish(leaseId: string, transactionManager?: EntityManager) {
+    const apply = async (manager: EntityManager) => {
       const lease = await manager.getRepository(Lease).findOne({
         where: { id: leaseId },
         lock: { mode: 'pessimistic_write' },
@@ -446,7 +464,7 @@ export class ImportHandoverService {
       );
       if (blockers.length) throw new BadRequestException(blockers.join('；'));
       if (handover.occupancy === '在住') {
-        const today = dateKeyOf(new Date());
+        const today = businessToday();
         lease.status =
           lease.endDate && dateKeyOf(lease.endDate) < today
             ? LeaseStatus.EXPIRED
@@ -458,6 +476,7 @@ export class ImportHandoverService {
         lease.status = LeaseStatus.TERMINATED;
       }
 
+      handover.revision = (handover.revision ?? 0) + 1;
       handover.managementStatus = 'MANAGED';
       handover.managedAt = new Date().toISOString();
       const managedAt = new Date(handover.managedAt);
@@ -468,7 +487,10 @@ export class ImportHandoverService {
         .getRepository(Tenant)
         .update({ id: lease.tenantId }, { managedAt });
       return manager.getRepository(Lease).save(lease);
-    });
+    };
+    return transactionManager
+      ? apply(transactionManager)
+      : this.dataSource.transaction(apply);
   }
 
   /** 导入模块专用账单读取（分页），不经过经营域列表过滤。 */
@@ -535,11 +557,11 @@ export class ImportHandoverService {
       throw new BadRequestException('起算读数不属于该房间和表计');
     if (
       dateKeyOf(reading.readingDate) < dateKeyOf(lease.startDate) ||
-      dateKeyOf(reading.readingDate) >= handover.takeoverDate ||
+      dateKeyOf(reading.readingDate) > handover.takeoverDate ||
       (reading.leaseId && reading.leaseId !== lease.id)
     )
       throw new BadRequestException(
-        '请选择本租约起租后、接管日前的已结算终值或入住初值',
+        '请选择本租约起租后、接管日及之前的已结算终值或入住初值',
       );
     const items = await manager.getRepository(BillItem).find({
       where: {
@@ -614,9 +636,25 @@ export class ImportHandoverService {
 
   /** 核实期初已收只更新期初事实，无 Payment 现金流水；已发生后续收款则禁止覆盖。 */
   async verifyBill(billId: string, input: VerifyOpeningBillDto) {
-    return this.dataSource.transaction((manager) =>
-      this.verifyBillInTransaction(manager, billId, input),
-    );
+    return this.dataSource.transaction(async (manager) => {
+      const bill = await manager.getRepository(Bill).findOneBy({ id: billId });
+      if (!bill) throw new NotFoundException('历史账单不存在');
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id: bill.leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lease?.importHandover)
+        throw new BadRequestException('仅导入租约可核实期初已收');
+      const result = await this.verifyBillInTransaction(
+        manager,
+        billId,
+        input,
+        lease.id,
+      );
+      lease.importHandover.revision = (lease.importHandover.revision ?? 0) + 1;
+      await manager.getRepository(Lease).save(lease);
+      return result;
+    });
   }
 
   /** 同份租约的接管与账单核实在同一事务提交，拒绝混入其他租约的账单。 */

@@ -313,6 +313,132 @@
         "tags": ["Roles"]
       }
     },
+    "/api/v1/staff/roles/permissions": {
+      "get": {
+        "operationId": "RolesController_permissionCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["Roles"]
+      }
+    },
+    "/api/v1/staff/roles/invalid-permissions": {
+      "get": {
+        "operationId": "RolesController_invalidPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Role"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["Roles"]
+      }
+    },
+    "/api/v1/staff/roles/{id}/repair-permissions": {
+      "post": {
+        "operationId": "RolesController_repairPermissions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairRolePermissionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["Roles"]
+      }
+    },
+    "/api/v1/staff/roles/{id}/permission-history": {
+      "get": {
+        "operationId": "RolesController_permissionHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RolePermissionHistory"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": ["Roles"]
+      }
+    },
     "/api/v1/staff/roles/{id}": {
       "patch": {
         "operationId": "RolesController_updateRole",
@@ -1564,6 +1690,7 @@
                 "UNVERIFIED",
                 "UNPAID",
                 "PENDING",
+                "REFUND_PENDING",
                 "PAID",
                 "VOID",
                 "WRITTEN_OFF"
@@ -1862,6 +1989,49 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/failures": {
+      "get": {
+        "operationId": "BillsController_failures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillingAttempt"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/failures/{id}/retry": {
+      "post": {
+        "operationId": "BillsController_retryFailure",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/{id}": {
       "get": {
         "operationId": "BillsController_getById",
@@ -1924,6 +2094,75 @@
           }
         },
         "summary": "删除账单",
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/{id}/adjustments": {
+      "post": {
+        "operationId": "BillsController_adjust",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustBillDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/{id}/history": {
+      "get": {
+        "operationId": "BillsController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillAudit"
+                  }
+                }
+              }
+            }
+          }
+        },
         "tags": ["Bills"]
       }
     },
@@ -3408,6 +3647,26 @@
         "tags": ["MasterLeases"]
       }
     },
+    "/api/v1/staff/master-leases/expiring": {
+      "get": {
+        "operationId": "MasterLeasesController_expiring",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLeaseExpiringResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "到期看板：未来 30 天内到期 + 已到期的拿房合同（不自动续租）",
+        "tags": ["MasterLeases"]
+      }
+    },
     "/api/v1/staff/master-leases/{id}": {
       "get": {
         "operationId": "MasterLeasesController_getById",
@@ -3771,6 +4030,24 @@
             }
           },
           {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["CONTRACT", "MANUAL"]
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
@@ -3805,6 +4082,104 @@
         "tags": ["Expenses"]
       }
     },
+    "/api/v1/staff/expenses/manual": {
+      "post": {
+        "operationId": "ExpensesController_createManual",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/{id}/adjust": {
+      "post": {
+        "operationId": "ExpensesController_adjustManual",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdjustManualExpenseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/{id}/history": {
+      "get": {
+        "operationId": "ExpensesController_history",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExpenseAudit"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
     "/api/v1/staff/expenses/generate": {
       "post": {
         "operationId": "ExpensesController_generate",
@@ -3832,6 +4207,49 @@
           }
         },
         "summary": "生成到期应付（幂等；作用域为生效拿房合同）",
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/failures": {
+      "get": {
+        "operationId": "ExpensesController_failures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BillingAttempt"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Expenses"]
+      }
+    },
+    "/api/v1/staff/expenses/failures/{id}/retry": {
+      "post": {
+        "operationId": "ExpensesController_retryFailure",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
         "tags": ["Expenses"]
       }
     },
@@ -4238,6 +4656,138 @@
         "tags": ["Ledger"]
       }
     },
+    "/api/v1/staff/imports/history/handover/{leaseId}/corrections": {
+      "post": {
+        "operationId": "ImportsController_correct",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportCorrectionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lease"
+                }
+              }
+            }
+          }
+        },
+        "summary": "修正暂存资料并使受影响的接管确认失效",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/handover/{leaseId}/history": {
+      "get": {
+        "operationId": "ImportsController_correctionHistory",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportRevision"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "查询导入纠错与撤销历史",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/handover/{leaseId}/revoke-preview": {
+      "get": {
+        "operationId": "ImportsController_revokePreview",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRevokePreviewDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "预览撤销的依赖范围及阻塞原因",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/handover/{leaseId}/revoke": {
+      "post": {
+        "operationId": "ImportsController_revoke",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRevokeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "summary": "撤销未发布导入数据，保留来源及历史",
+        "tags": ["history-imports"]
+      }
+    },
     "/api/v1/staff/imports/history/handover/{leaseId}/readings": {
       "post": {
         "operationId": "ImportsController_addReading",
@@ -4311,6 +4861,29 @@
           }
         },
         "summary": "历史租约接管检查列表",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/bulk/results": {
+      "get": {
+        "operationId": "ImportsController_bulkResults",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ImportBulkResult"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "恢复最近批量办理结果",
         "tags": ["history-imports"]
       }
     },
@@ -4812,10 +5385,6 @@
             "type": "boolean",
             "description": "是否为系统预置角色（预置角色不可修改/删除）"
           },
-          "isTemplate": {
-            "type": "boolean",
-            "deprecated": true
-          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -4831,7 +5400,6 @@
           "name",
           "permissions",
           "system",
-          "isTemplate",
           "createdAt",
           "updatedAt"
         ]
@@ -4958,6 +5526,65 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "RepairRolePermissionsDto": {
+        "type": "object",
+        "properties": {
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["permissions", "reason"]
+      },
+      "RolePermissionHistory": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "before": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "roleId",
+          "operatorId",
+          "before",
+          "after",
+          "reason",
+          "createdAt"
+        ]
       },
       "CreateRoleDto": {
         "type": "object",
@@ -5903,6 +6530,10 @@
       "ImportHandoverStateDto": {
         "type": "object",
         "properties": {
+          "revision": {
+            "type": "number",
+            "description": "资料版本"
+          },
           "sourceName": {
             "type": "string",
             "description": "来源台账名称"
@@ -6070,6 +6701,11 @@
           },
           "depositId": {
             "type": "string"
+          },
+          "paymentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "对应现金流水（含冲正）；存量及非现金处置可为空。"
           },
           "type": {
             "type": "string",
@@ -6361,6 +6997,14 @@
           "amount": {
             "type": "number"
           },
+          "confirmation": {
+            "type": "string",
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
           "adjustmentCheckoutId": {
             "type": "string",
             "nullable": true,
@@ -6403,6 +7047,7 @@
           "category",
           "name",
           "amount",
+          "confirmation",
           "periodStart",
           "periodEnd",
           "bill",
@@ -6417,6 +7062,14 @@
           },
           "billId": {
             "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundId": {
+            "type": "string",
+            "nullable": true
           },
           "recordedById": {
             "type": "string",
@@ -6538,6 +7191,7 @@
               "UNVERIFIED",
               "UNPAID",
               "PENDING",
+              "REFUND_PENDING",
               "PAID",
               "VOID",
               "WRITTEN_OFF"
@@ -6553,6 +7207,13 @@
             "type": "number"
           },
           "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "description": "已确认项目合计，收款上限的唯一金额来源。"
+          },
+          "revision": {
             "type": "number"
           },
           "note": {
@@ -6599,6 +7260,8 @@
           "source",
           "totalAmount",
           "paidAmount",
+          "confirmedAmount",
+          "revision",
           "lease",
           "items",
           "payments",
@@ -6878,9 +7541,67 @@
         },
         "required": ["leaseCount", "billIds"]
       },
+      "BillingAttempt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "side": {
+            "type": "string"
+          },
+          "targetId": {
+            "type": "string"
+          },
+          "throughDate": {
+            "type": "string"
+          },
+          "generatedIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "side",
+          "targetId",
+          "throughDate",
+          "generatedIds",
+          "error",
+          "resolvedAt",
+          "createdAt"
+        ]
+      },
       "BillDetailResponseDto": {
         "type": "object",
         "properties": {
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "refundAvailable": {
+            "type": "number"
+          },
+          "unconfirmedItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillItem"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
@@ -6935,6 +7656,7 @@
               "UNVERIFIED",
               "UNPAID",
               "PENDING",
+              "REFUND_PENDING",
               "PAID",
               "VOID",
               "WRITTEN_OFF"
@@ -6949,6 +7671,12 @@
             "type": "number"
           },
           "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number"
+          },
+          "revision": {
             "type": "number"
           },
           "note": {
@@ -6970,6 +7698,9 @@
           }
         },
         "required": [
+          "collectibleAmount",
+          "refundAvailable",
+          "unconfirmedItems",
           "items",
           "payments",
           "isOverdue",
@@ -6983,13 +7714,106 @@
           "source",
           "totalAmount",
           "paidAmount",
+          "confirmedAmount",
+          "revision",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "AdjustBillItemDto": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": ["itemId", "amount"]
+      },
+      "AdjustBillDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdjustBillItemDto"
+            }
+          }
+        },
+        "required": ["revision", "reason", "items"]
+      },
+      "BillAudit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "reason": {
+            "type": "string"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "billId",
+          "action",
+          "operatorId",
+          "reason",
+          "before",
+          "after",
+          "createdAt"
         ]
       },
       "VoidBillResponseDto": {
         "type": "object",
         "properties": {
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "refundAvailable": {
+            "type": "number"
+          },
+          "unconfirmedItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillItem"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
@@ -7034,6 +7858,7 @@
               "UNVERIFIED",
               "UNPAID",
               "PENDING",
+              "REFUND_PENDING",
               "PAID",
               "VOID",
               "WRITTEN_OFF"
@@ -7048,6 +7873,12 @@
             "type": "number"
           },
           "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number"
+          },
+          "revision": {
             "type": "number"
           },
           "note": {
@@ -7069,6 +7900,9 @@
           }
         },
         "required": [
+          "collectibleAmount",
+          "refundAvailable",
+          "unconfirmedItems",
           "items",
           "openingPaidAmount",
           "openingReductionAmount",
@@ -7080,6 +7914,8 @@
           "source",
           "totalAmount",
           "paidAmount",
+          "confirmedAmount",
+          "revision",
           "createdAt",
           "updatedAt"
         ]
@@ -7135,6 +7971,7 @@
               "UNVERIFIED",
               "UNPAID",
               "PENDING",
+              "REFUND_PENDING",
               "PAID",
               "VOID",
               "WRITTEN_OFF"
@@ -7149,6 +7986,12 @@
             "type": "number"
           },
           "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number"
+          },
+          "revision": {
             "type": "number"
           },
           "note": {
@@ -7180,6 +8023,8 @@
           "source",
           "totalAmount",
           "paidAmount",
+          "confirmedAmount",
+          "revision",
           "createdAt",
           "updatedAt"
         ]
@@ -7281,6 +8126,11 @@
       "RecordRefundDto": {
         "type": "object",
         "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "一次退款操作的稳定请求 ID，重试时原样使用。",
+            "format": "uuid"
+          },
           "amount": {
             "type": "number",
             "minimum": 0.01
@@ -7437,6 +8287,11 @@
                 "$ref": "#/components/schemas/Lease"
               }
             ]
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "createdAt": {
             "format": "date-time",
@@ -8692,6 +9547,26 @@
         },
         "required": ["items", "total"]
       },
+      "MasterLeaseExpiringResponseDto": {
+        "type": "object",
+        "properties": {
+          "expiringSoon": {
+            "description": "未来 30 天内到期（含今日）的生效合同",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasterLease"
+            }
+          },
+          "expired": {
+            "description": "已到期（EXPIRED）的合同，仍占用公寓等待续租或退房",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasterLease"
+            }
+          }
+        },
+        "required": ["expiringSoon", "expired"]
+      },
       "EscalationStepDto": {
         "type": "object",
         "properties": {
@@ -9537,7 +10412,49 @@
             "type": "string"
           },
           "masterLeaseId": {
+            "type": "string",
+            "nullable": true
+          },
+          "source": {
+            "enum": ["CONTRACT", "MANUAL"],
             "type": "string"
+          },
+          "apartmentId": {
+            "type": "string",
+            "nullable": true
+          },
+          "payee": {
+            "type": "string",
+            "nullable": true
+          },
+          "expenseCategory": {
+            "type": "string",
+            "nullable": true
+          },
+          "occurredDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "voucher": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedById": {
+            "type": "string",
+            "nullable": true
+          },
+          "revision": {
+            "type": "number"
+          },
+          "apartment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Apartment"
+              }
+            ]
           },
           "billingDate": {
             "format": "date-time",
@@ -9564,7 +10481,13 @@
             "nullable": true
           },
           "masterLease": {
-            "$ref": "#/components/schemas/MasterLease"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MasterLease"
+              }
+            ]
           },
           "items": {
             "type": "array",
@@ -9595,6 +10518,14 @@
         "required": [
           "id",
           "masterLeaseId",
+          "source",
+          "apartmentId",
+          "payee",
+          "expenseCategory",
+          "occurredDate",
+          "voucher",
+          "recordedById",
+          "revision",
           "billingDate",
           "dueDate",
           "status",
@@ -9621,6 +10552,158 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "ManualExpenseDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payee": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expenseCategory": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "occurredDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "voucher": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "apartmentId",
+          "payee",
+          "expenseCategory",
+          "amount",
+          "occurredDate",
+          "dueDate"
+        ]
+      },
+      "AdjustManualExpenseDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "payee": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "expenseCategory": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "occurredDate": {
+            "type": "string"
+          },
+          "dueDate": {
+            "type": "string"
+          },
+          "voucher": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": [
+          "apartmentId",
+          "payee",
+          "expenseCategory",
+          "amount",
+          "occurredDate",
+          "dueDate",
+          "revision",
+          "reason"
+        ]
+      },
+      "ExpenseAudit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expenseId": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "action": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expenseId",
+          "operatorId",
+          "action",
+          "reason",
+          "before",
+          "after",
+          "createdAt"
+        ]
       },
       "GenerateExpensesDto": {
         "type": "object",
@@ -10011,6 +11094,209 @@
           "rows"
         ]
       },
+      "ImportCorrectionItemDto": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": ["RENT", "UTILITY", "FEE", "DEPOSIT", "OTHER"]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          }
+        },
+        "required": ["category", "name", "amount", "periodStart", "periodEnd"]
+      },
+      "ImportBillCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "billId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": ["SPLIT", "REPLACE"]
+          },
+          "items": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportCorrectionItemDto"
+            }
+          }
+        },
+        "required": ["billId", "mode", "items"]
+      },
+      "ImportCorrectionDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          },
+          "roomId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "termType": {
+            "type": "string",
+            "enum": ["固定期限", "不定期", "待核实"]
+          },
+          "occupancy": {
+            "type": "string",
+            "enum": ["在住", "已退租", "待核实"]
+          },
+          "rentCycle": {
+            "type": "string",
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
+          },
+          "rentAmount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportBillCorrectionDto"
+            }
+          }
+        },
+        "required": ["version", "reason"]
+      },
+      "ImportRevision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number"
+          },
+          "action": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "before": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "after": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "version",
+          "action",
+          "operatorId",
+          "reason",
+          "before",
+          "after",
+          "createdAt"
+        ]
+      },
+      "ImportRevokePreviewDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number"
+          },
+          "scopeToken": {
+            "type": "string"
+          },
+          "billIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "readingIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "batchIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "blockers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "version",
+          "scopeToken",
+          "billIds",
+          "readingIds",
+          "batchIds",
+          "blockers"
+        ]
+      },
+      "ImportRevokeDto": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "number",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          },
+          "scopeToken": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["version", "reason", "scopeToken"]
+      },
       "ImportReadingDto": {
         "type": "object",
         "properties": {
@@ -10223,6 +11509,47 @@
           "unverifiedAmount"
         ]
       },
+      "ImportBulkResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "runId",
+          "leaseId",
+          "operatorId",
+          "action",
+          "status",
+          "error",
+          "createdAt"
+        ]
+      },
       "OpeningBillValueDto": {
         "type": "object",
         "properties": {
@@ -10393,6 +11720,9 @@
       "ImportBulkItemDto": {
         "type": "object",
         "properties": {
+          "runId": {
+            "type": "string"
+          },
           "leaseId": {
             "type": "string"
           },

@@ -23,6 +23,7 @@ import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { User } from '../identity/entities/user.entity';
 import { ListMasterLeasesQueryDto } from './dto/list-master-leases-query.dto';
+import { MasterLeaseExpiringResponseDto } from './dto/master-lease-expiring-response.dto';
 import { ForceTerminateMasterLeaseResultDto } from './dto/force-terminate-master-lease-result.dto';
 import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease.dto';
 import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
@@ -60,6 +61,16 @@ export class MasterLeasesController {
   @ApiOkResponse({ type: PaginatedResponse(MasterLease) })
   list(@Query() query: ListMasterLeasesQueryDto) {
     return this.masterLeasesService.list(query, query.page, query.pageSize);
+  }
+
+  @Get('expiring')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
+  @ApiOperation({
+    summary: '到期看板：未来 30 天内到期 + 已到期的拿房合同（不自动续租）',
+  })
+  @ApiOkResponse({ type: MasterLeaseExpiringResponseDto })
+  expiring() {
+    return this.masterLeasesService.findExpiring();
   }
 
   @Post()

@@ -1,3 +1,4 @@
+import { RolePermissionHistory } from './entities/role-permission-history.entity';
 import {
   BadRequestException,
   Injectable,
@@ -122,6 +123,7 @@ export class RolesService implements OnApplicationBootstrap {
     description?: string;
     permissions: string[];
   }): Promise<Role> {
+    this.assertPermissions(data.permissions);
     return this.rolesRepository.save(
       this.rolesRepository.create({
         code: `custom_${Date.now()}`,
@@ -137,9 +139,25 @@ export class RolesService implements OnApplicationBootstrap {
   async updateRole(
     id: string,
     data: { name?: string; description?: string; permissions?: string[] },
+    operatorId: string | null = null,
   ): Promise<void> {
+    if (data.permissions) this.assertPermissions(data.permissions);
     const role = await this.assertCustomRole(id, '修改');
-    await this.rolesRepository.update(role.id, data);
+    await this.rolesRepository.manager.transaction(async (manager) => {
+      const current = await manager.getRepository(Role).findOneOrFail({
+        where: { id: role.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (data.permissions)
+        await manager.getRepository(RolePermissionHistory).save({
+          roleId: id,
+          operatorId,
+          before: current.permissions,
+          after: data.permissions,
+          reason: '管理员更新角色权限',
+        });
+      await manager.getRepository(Role).update(id, data);
+    });
   }
 
   /** 删除自定义角色（系统角色、仍有用户使用的角色不可删除） */
@@ -152,6 +170,71 @@ export class RolesService implements OnApplicationBootstrap {
       throw new BadRequestException('该角色下仍有活跃用户，无法删除');
     }
     await this.rolesRepository.delete(role.id);
+  }
+
+  /** 权限来源由后端统一提供；未知旧值不自动映射为更大权限。 */
+  permissionCatalog() {
+    return Object.values(PERMISSIONS);
+  }
+
+  /** 检查不修改任何配置，系统所有者的通配权限属于有效配置。 */
+  async invalidPermissions() {
+    const roles = await this.rolesRepository.find();
+    const allowed: string[] = this.permissionCatalog();
+    return roles.filter((role) =>
+      role.permissions.some(
+        (permission) =>
+          !allowed.includes(permission) &&
+          !(role.code === 'owner' && role.system && permission === '*'),
+      ),
+    );
+  }
+
+  /** 修复必须明确选择有效权限，保留旧配置和经办人。 */
+  async repairPermissions(
+    id: string,
+    input: { permissions: string[]; reason: string },
+    operatorId: string,
+  ) {
+    this.assertPermissions(input.permissions);
+    if (!input.reason.trim()) throw new BadRequestException('请填写修复原因');
+    return this.rolesRepository.manager.transaction(async (manager) => {
+      const role = await manager
+        .getRepository(Role)
+        .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!role) throw new NotFoundException('角色不存在');
+      if (
+        role.code === 'owner' ||
+        !role.permissions.some(
+          (permission) =>
+            !(this.permissionCatalog() as string[]).includes(permission),
+        )
+      )
+        throw new BadRequestException('该角色无需无效权限修复');
+      await manager.getRepository(RolePermissionHistory).save({
+        roleId: id,
+        operatorId,
+        before: role.permissions,
+        after: input.permissions,
+        reason: input.reason.trim(),
+      });
+      await manager
+        .getRepository(Role)
+        .update(id, { permissions: input.permissions });
+      return { success: true };
+    });
+  }
+
+  permissionHistory(roleId: string) {
+    return this.rolesRepository.manager
+      .getRepository(RolePermissionHistory)
+      .find({ where: { roleId }, order: { createdAt: 'DESC' } });
+  }
+
+  private assertPermissions(permissions: string[]) {
+    const allowed: string[] = this.permissionCatalog();
+    if (permissions.some((permission) => !allowed.includes(permission)))
+      throw new BadRequestException('包含无效权限，请从权限目录重新选择');
   }
 
   /** 校验角色存在、非系统角色 */
