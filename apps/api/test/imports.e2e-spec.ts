@@ -351,6 +351,28 @@ describe('历史事实导入与经营接管 (e2e)', () => {
       .expect(201);
     await confirm(result.body.data.batchId).expect(201);
   });
+  it('无关经营数据变化不使预览失效，可直接确认', async () => {
+    // 上下文快照只覆盖本批次的依赖范围：其它公寓的资料变化与本批次无关
+    const unrelated = await db.getRepository(Apartment).save({
+      name: `无关公寓-${randomUUID()}`,
+      address: '无关地址',
+    });
+    const result = await preview({
+      readings: [
+        {
+          rowNumber: 2,
+          apartmentName,
+          roomNo: '001',
+          readingDate: '2026-06-30',
+          waterValue: 100,
+        },
+      ],
+    }).expect(200);
+    await db
+      .getRepository(Apartment)
+      .update(unrelated.id, { address: '预览后变化的地址' });
+    await confirm(result.body.data.batchId).expect(201);
+  });
   it('上下文失败的预览不留下半份租约；退租历史不自动续租', async () => {
     const invalid = await preview({
       leases: [

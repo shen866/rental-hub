@@ -47,6 +47,17 @@ export default async function globalSetup(): Promise<void> {
   await dataSource.initialize();
   try {
     await dataSource.runMigrations();
+    // 清空上一轮运行遗留的业务数据：各套件共享同一个测试库，
+    // 累积数据会突破分页上限、改变统计断言的前提，使运行结果依赖历史。
+    // 保留迁移簿记（migrations）与初始化标记（system_state）本身。
+    const tables = await dataSource.query(
+      `SELECT tablename FROM pg_tables
+       WHERE schemaname = 'public' AND tablename NOT IN ('migrations', 'system_state')`,
+    );
+    if (tables.length) {
+      const list = tables.map((row) => `"${row.tablename}"`).join(', ');
+      await dataSource.query(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+    }
     // 测试库直接视为已完成初始化，使全部业务 e2e 不受 SystemReadyGuard 的 503 影响；
     // setup 自身的 e2e 用例（setup.e2e-spec.ts）会在用例内显式重置该状态
     await dataSource.query(

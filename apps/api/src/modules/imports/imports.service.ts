@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, In } from 'typeorm';
 import * as XLSX from 'xlsx';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
@@ -13,12 +13,13 @@ import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room } from '../apartments/entities/room.entity';
 import { Meter } from '../apartments/entities/meter.entity';
 import { Lease } from '../leases/entities/lease.entity';
-import { Tenant } from '../tenants/entities/tenant.entity';
 import { Bill } from '../bills/entities/bill.entity';
+import { BillItem } from '../bills/entities/bill-item.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
 import { ImportRecord } from './entities/import-record.entity';
+import { ImportSource } from './entities/import-source.entity';
 import {
   HistoryExcelParser,
   LEASE_COLUMNS,
@@ -34,6 +35,8 @@ import { HistoryImporter } from './importers/history-importer';
 import {
   emptyStats,
   historyFingerprint,
+  importContextScope,
+  type ImportContextScope,
 } from './importers/import-context.model';
 import type {
   HistoryParseResult,
@@ -155,27 +158,128 @@ export class ImportsService {
     await manager.query('SELECT pg_advisory_xact_lock(1788800000)');
   }
 
-  /** 业务快照包括新增、修改与删除；任何相关环境变化都要求重新确认预览。 */
-  private async contextHash(manager: EntityManager) {
+  /**
+   * 上下文快照只覆盖该批次的导入依赖，而非全库（评审 P6）：
+   * 同一来源的来源记录与导入记录、文件引用的公寓/房间/表计/读数、
+   * 同来源或被文件以 UUID 引用的租约及其账单与条目。
+   * 范围仍保留并发去重（来源编号、同日读数）与关联一致性
+   * （占用区间、房间状态、费用期间重叠）的失效检测；
+   * 无关经营变动（其他公寓收款、别处签约等）不再使预览失效。
+   */
+  private async contextHash(
+    manager: EntityManager,
+    sourceName: string,
+    scope: ImportContextScope,
+  ) {
     const snapshot: unknown[] = [];
-    for (const entity of [
-      Apartment,
-      Room,
-      Tenant,
-      Lease,
-      Bill,
-      Meter,
-      MeterReading,
-      ImportRecord,
-    ]) {
-      const rows = await manager
-        .getRepository(entity)
-        .createQueryBuilder('entity')
-        .withDeleted()
-        .orderBy('entity.id')
-        .getMany();
-      snapshot.push(rows);
+    snapshot.push(
+      await manager.getRepository(ImportSource).findOneBy({ name: sourceName }),
+      await manager
+        .getRepository(ImportRecord)
+        .find({ where: { sourceName }, order: { id: 'ASC' } }),
+    );
+
+    const apartments = scope.apartmentNames.length
+      ? await manager
+          .getRepository(Apartment)
+          .createQueryBuilder('apartment')
+          .withDeleted()
+          .where('LOWER(apartment.name) IN (:...names)', {
+            names: scope.apartmentNames,
+          })
+          .orderBy('apartment.id', 'ASC')
+          .getMany()
+      : [];
+    snapshot.push(apartments);
+
+    const apartmentIds = apartments.map((apartment) => apartment.id);
+    const rooms =
+      apartmentIds.length && scope.roomNos.length
+        ? await manager.getRepository(Room).find({
+            where: {
+              apartmentId: In(apartmentIds),
+              roomNo: In(scope.roomNos),
+            },
+            withDeleted: true,
+            order: { id: 'ASC' },
+          })
+        : [];
+    snapshot.push(rooms);
+
+    const roomIds = rooms.map((room) => room.id);
+    const meters = roomIds.length
+      ? await manager.getRepository(Meter).find({
+          where: { roomId: In(roomIds) },
+          withDeleted: true,
+          order: { id: 'ASC' },
+        })
+      : [];
+    snapshot.push(meters);
+
+    const meterIds = meters.map((meter) => meter.id);
+    const readingConditions: FindOptionsWhere<MeterReading>[] = [];
+    if (meterIds.length) readingConditions.push({ meterId: In(meterIds) });
+    if (scope.leaseRefIds.length) {
+      readingConditions.push({ leaseId: In(scope.leaseRefIds) });
     }
+    snapshot.push(
+      readingConditions.length
+        ? await manager.getRepository(MeterReading).find({
+            where: readingConditions,
+            withDeleted: true,
+            order: { id: 'ASC' },
+          })
+        : [],
+    );
+
+    // 执行路径读取的租约：同来源接管链、引用房间的占用区间、文件以 UUID 引用的系统租约
+    const leaseConditions = [
+      'lease."importHandover" ->> \'sourceName\' = :sourceName',
+    ];
+    const leaseParams: Record<string, unknown> = { sourceName };
+    if (roomIds.length) {
+      leaseConditions.push('lease."roomId" IN (:...roomIds)');
+      leaseParams.roomIds = roomIds;
+    }
+    if (scope.leaseRefIds.length) {
+      leaseConditions.push('lease."id" IN (:...leaseIds)');
+      leaseParams.leaseIds = scope.leaseRefIds;
+    }
+    const leases = await manager
+      .getRepository(Lease)
+      .createQueryBuilder('lease')
+      .withDeleted()
+      .where(
+        leaseConditions.map((clause) => `(${clause})`).join(' OR '),
+        leaseParams,
+      )
+      .orderBy('lease.id', 'ASC')
+      .getMany();
+    snapshot.push(leases);
+
+    const leaseIds = leases.map((lease) => lease.id);
+    snapshot.push(
+      leaseIds.length
+        ? await manager.getRepository(Bill).find({
+            where: { leaseId: In(leaseIds) },
+            withDeleted: true,
+            order: { id: 'ASC' },
+          })
+        : [],
+    );
+    snapshot.push(
+      leaseIds.length
+        ? await manager
+            .getRepository(BillItem)
+            .createQueryBuilder('item')
+            .withDeleted()
+            .innerJoin('item.bill', 'bill')
+            .where('bill."leaseId" IN (:...leaseIds)', { leaseIds })
+            .orderBy('item.id', 'ASC')
+            .getMany()
+        : [],
+    );
+
     return historyFingerprint(snapshot);
   }
 
@@ -187,7 +291,11 @@ export class ImportsService {
     await runner.startTransaction('REPEATABLE READ');
     try {
       await this.lockImport(runner.manager);
-      const contextHash = await this.contextHash(runner.manager);
+      const contextHash = await this.contextHash(
+        runner.manager,
+        batch.options!.sourceName,
+        importContextScope(parsed),
+      );
       const result = await this.executeGroups(
         runner.manager,
         validation,
@@ -370,13 +478,20 @@ export class ImportsService {
         };
       if (!batch.filePath || !batch.options)
         throw new BadRequestException('任务缺少原始文件，请重新上传');
-      if (batch.contextHash !== (await this.contextHash(manager)))
-        throw new ConflictException(
-          '预览后业务数据已变化，请点击重新校验，再核对提交',
-        );
       const validation = this.validator.validate(
         this.parser.parse(Buffer.from(batch.filePath, 'base64')),
       );
+      if (
+        batch.contextHash !==
+        (await this.contextHash(
+          manager,
+          batch.options.sourceName,
+          importContextScope(validation.data),
+        ))
+      )
+        throw new ConflictException(
+          '预览后业务数据已变化，请点击重新校验，再核对提交',
+        );
       const result = await this.executeGroups(
         manager,
         validation,
