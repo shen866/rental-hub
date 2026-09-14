@@ -85,10 +85,10 @@ describe('租约退租与续租结算（e2e）', () => {
 
   const billsFor = async (leaseId: string): Promise<any[]> => {
     const res = await http()
-      .get('/api/v1/staff/bills?pageSize=1000')
+      .get(`/api/v1/staff/bills?leaseId=${leaseId}&pageSize=1000`)
       .set(account.headers)
       .expect(200);
-    return res.body.data.items.filter((bill: any) => bill.leaseId === leaseId);
+    return res.body.data.items;
   };
 
   it('退租押金足额：应退押金与定损在结算账单轧差，净退 500', async () => {
