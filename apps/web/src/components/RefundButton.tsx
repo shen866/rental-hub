@@ -26,6 +26,7 @@ export default function RefundButton({
   onSuccess?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const [form] = Form.useForm<RecordRefundDto>();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -51,7 +52,13 @@ export default function RefundButton({
   });
   return (
     <>
-      <Button size="small" onClick={() => setOpen(true)}>
+      <Button
+        size="small"
+        onClick={() => {
+          setRequestId(crypto.randomUUID());
+          setOpen(true);
+        }}
+      >
         登记退付
       </Button>
       <Modal
@@ -80,7 +87,7 @@ export default function RefundButton({
               layout="vertical"
               preserve={false}
               onFinish={(values) =>
-                mutation.mutate({ id: billId, data: values })
+                mutation.mutate({ id: billId, data: { ...values, requestId } })
               }
             >
               <Form.Item

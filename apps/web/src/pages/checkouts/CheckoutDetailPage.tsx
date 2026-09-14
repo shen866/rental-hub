@@ -10,6 +10,7 @@ import {
   Form,
   Input,
   Modal,
+  Space,
   Spin,
   Steps,
   Tooltip,
@@ -35,6 +36,7 @@ import {
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 import { isEarlyTermination, terminationReasonLabel } from '../../lib/checkout';
 import { useErrorMessage } from '../../lib/http';
+import { ManualExpenseModal } from '../expenses/ManualExpenseModal';
 
 type CheckoutDetail = {
   id: string;
@@ -66,6 +68,7 @@ type CheckoutDetail = {
   } | null;
   masterLease?: {
     id: string;
+    apartmentId: string;
     startDate: string;
     endDate: string;
     apartment?: { name?: string } | null;
@@ -133,6 +136,7 @@ export default function CheckoutDetailPage() {
 
   const [voidOpen, setVoidOpen] = useState(false);
   const [voidForm] = Form.useForm<{ reason: string }>();
+  const [lossOpen, setLossOpen] = useState(false);
 
   const voidMutation = useCheckoutsControllerVoid({
     mutation: {
@@ -162,6 +166,9 @@ export default function CheckoutDetailPage() {
   const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
   const endDate = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
+  // 房东侧清退完成：提供预填公寓与合同的清退损失登记入口
+  const canRegisterLoss =
+    !isTenantSide && checkout.status === 'SETTLED' && !!checkout.masterLease;
 
   // 跳到账单列表收该租约的待收账单（按房间视图一键收款，含结算轧差单）
   const goCollectBills = () =>
@@ -205,12 +212,21 @@ export default function CheckoutDetailPage() {
           </>
         }
         actions={
-          canVoid ? (
-            <Tooltip title="结算有误时作废这张验收单，退回重新结算">
-              <Button danger onClick={() => setVoidOpen(true)}>
-                作废重算
-              </Button>
-            </Tooltip>
+          canVoid || canRegisterLoss ? (
+            <Space>
+              {canRegisterLoss && (
+                <Tooltip title="清退中发生的赔偿、维修等损失登记为经营支出，按发生月份计入台账">
+                  <Button onClick={() => setLossOpen(true)}>
+                    登记清退损失
+                  </Button>
+                </Tooltip>
+              )}
+              {canVoid && (
+                <Button danger onClick={() => setVoidOpen(true)}>
+                  作废重算
+                </Button>
+              )}
+            </Space>
           ) : undefined
         }
         onBack={() => void navigate('/checkouts')}
@@ -562,6 +578,23 @@ export default function CheckoutDetailPage() {
           </div>
         )}
       </PageCard>
+
+      {/* 登记清退损失：预填公寓、合同与分类，按发生月份计入经营成本 */}
+      {checkout.masterLease && (
+        <ManualExpenseModal
+          open={lossOpen}
+          initial={{
+            apartmentId: checkout.masterLease.apartmentId,
+            masterLeaseId: checkout.masterLease.id,
+            payee: checkout.masterLease.landlord?.name,
+            expenseCategory: '清退损失',
+          }}
+          onClose={() => setLossOpen(false)}
+          onSuccess={() => {
+            setLossOpen(false);
+          }}
+        />
+      )}
 
       {/* 作废重算弹窗 */}
       <Modal

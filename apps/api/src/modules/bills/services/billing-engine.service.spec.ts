@@ -1,3 +1,4 @@
+import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -83,6 +84,8 @@ describe('BillingEngineService', () => {
     id: 'b1',
     leaseId: 'l1',
     status: BillStatus.PENDING,
+    paidAmount: 0,
+    revision: 0,
     lease: buildLease(),
     items: [
       {
@@ -146,6 +149,18 @@ describe('BillingEngineService', () => {
           ...createRepoMock(),
           findOne: jest.fn().mockResolvedValue(buildLease()),
         },
+      ],
+      [
+        BillingAttempt,
+        {
+          ...createRepoMock(),
+          save: jest.fn((data) => Promise.resolve({ id: 'attempt', ...data })),
+          createQueryBuilder: () => ({
+            update: () => ({
+              set: () => ({ where: () => ({ execute: jest.fn() }) }),
+            }),
+          }),
+        } as unknown as RepoMock,
       ],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
@@ -638,8 +653,16 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'm1', value: 100 })
         .mockResolvedValue(null);
       await service.applyUtilityReadingToBill('b1', readings);
-      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
-      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', {
+        amount: 150,
+        confirmation: 'CONFIRMED',
+        confirmationReason: null,
+      });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', {
+        amount: 60,
+        confirmation: 'CONFIRMED',
+        confirmationReason: null,
+      });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.UNPAID,
       });
@@ -706,6 +729,8 @@ describe('BillingEngineService', () => {
       id: 'b1',
       leaseId: 'l1',
       status: BillStatus.PENDING,
+      paidAmount: 0,
+      revision: 0,
       lease: buildLease(),
       items: [
         {
@@ -747,7 +772,15 @@ describe('BillingEngineService', () => {
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.retryBillBilling('b1');
       expect(result.status).toBe(BillStatus.PENDING);
-      expect(billItemsRepo.update).not.toHaveBeenCalled();
+      expect(billItemsRepo.update).toHaveBeenCalledWith(
+        'i1',
+        expect.objectContaining({
+          amount: 0,
+          confirmation: expect.stringMatching(
+            /MISSING_READING|INVALID_READING/,
+          ),
+        }),
+      );
     });
 
     it('读数倒退时保持原状', async () => {
@@ -759,7 +792,15 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'p2', value: 260 });
       const result = await service.retryBillBilling('b1');
       expect(result.status).toBe(BillStatus.PENDING);
-      expect(billItemsRepo.update).not.toHaveBeenCalled();
+      expect(billItemsRepo.update).toHaveBeenCalledWith(
+        'i1',
+        expect.objectContaining({
+          amount: 0,
+          confirmation: expect.stringMatching(
+            /MISSING_READING|INVALID_READING/,
+          ),
+        }),
+      );
     });
 
     it('按已有读数重算水电条目并置为 UNPAID', async () => {
@@ -773,10 +814,18 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'p1', value: 200 })
         .mockResolvedValueOnce({ id: 'p2', value: 260 });
       await service.retryBillBilling('b1');
-      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
-      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', { amount: 60 });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', {
+        amount: 150,
+        confirmation: 'CONFIRMED',
+        confirmationReason: null,
+      });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i2', {
+        amount: 60,
+        confirmation: 'CONFIRMED',
+        confirmationReason: null,
+      });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
-        status: BillStatus.UNPAID,
+        revision: 1,
       });
       // 无外部事务时自包事务，回写收到事务 manager
       expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
@@ -826,6 +875,18 @@ describe('BillingEngineService', () => {
         )
         .mockResolvedValueOnce(
           billWith([
+            utilityItem('i1', '水费', 0),
+            utilityItem('i2', '电费', 0),
+          ]),
+        )
+        .mockResolvedValueOnce(
+          billWith([
+            utilityItem('i1', '水费', 0),
+            utilityItem('i2', '电费', 0),
+          ]),
+        )
+        .mockResolvedValueOnce(
+          billWith([
             utilityItem('i1', '水费', 150),
             utilityItem('i2', '电费', 60),
           ]),
@@ -851,6 +912,12 @@ describe('BillingEngineService', () => {
           billWith([utilityItem('i1', '水费（尾期实算）', 0)]),
         )
         .mockResolvedValueOnce(
+          billWith([utilityItem('i1', '水费（尾期实算）', 0)]),
+        )
+        .mockResolvedValueOnce(
+          billWith([utilityItem('i1', '水费（尾期实算）', 0)]),
+        )
+        .mockResolvedValueOnce(
           billWith([utilityItem('i1', '水费（尾期实算）', 150)]),
         );
       completeReadings();
@@ -858,7 +925,11 @@ describe('BillingEngineService', () => {
       await expect(service.recalculateRoomUtilityBills('r1')).resolves.toEqual([
         'b1',
       ]);
-      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', { amount: 150 });
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i1', {
+        amount: 150,
+        confirmation: 'CONFIRMED',
+        confirmationReason: null,
+      });
       expect(billItemsRepo.update).not.toHaveBeenCalledWith('i2', {
         amount: 60,
       });
@@ -876,7 +947,10 @@ describe('BillingEngineService', () => {
       await expect(service.recalculateRoomUtilityBills('r1')).resolves.toEqual(
         [],
       );
-      expect(billItemsRepo.update).not.toHaveBeenCalled();
+      expect(billItemsRepo.update).toHaveBeenCalledWith(
+        'i1',
+        expect.objectContaining({ confirmation: 'MISSING_READING' }),
+      );
     });
   });
 });

@@ -22,12 +22,16 @@ export const DomainEventType = {
   PaymentRecorded: 'payment.recorded',
   /** 收款流水冲正（负向红冲流水，原流水留痕 reversedAt/reversedById） */
   PaymentReversed: 'payment.reversed',
+  DisbursementRecorded: 'disbursement.recorded',
+  DisbursementReversed: 'disbursement.reversed',
   /** 退房结算完成（租客侧 / 房东侧） */
   CheckoutSettled: 'checkout.settled',
   /** 押金清算完成（扣款或退还落定） */
   DepositSettled: 'deposit.settled',
   /** 拿房合同终止（含强制清退） */
   MasterLeaseTerminated: 'master-lease.terminated',
+  /** 拿房合同到期（定时任务检测到结束日已过，状态转 EXPIRED，占用与合同指针保留） */
+  MasterLeaseExpired: 'master-lease.expired',
   /** 公寓交付逾期（定时任务检测到约定交付日到期） */
   ApartmentDeliveryOverdue: 'apartment.delivery-overdue',
 } as const;
@@ -42,6 +46,7 @@ export const AggregateType = {
   Apartment: 'apartment',
   Bill: 'bill',
   Payment: 'payment',
+  Disbursement: 'disbursement',
   Checkout: 'checkout',
   Deposit: 'deposit',
 } as const;
@@ -55,6 +60,7 @@ export type DomainEventPayload =
   | { apartmentId: string; masterLeaseId: string }
   | { billId: string; leaseId: string }
   | { paymentId: string; billId: string }
+  | { disbursementId: string; expenseId: string }
   | {
       checkoutId: string;
       leaseId?: string | null;

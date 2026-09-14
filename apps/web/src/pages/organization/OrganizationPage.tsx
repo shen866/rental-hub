@@ -1,3 +1,4 @@
+import { RolePermissionReview } from './RolePermissionReview';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -21,6 +22,7 @@ import {
   useRolesControllerCreateRole,
   useRolesControllerDeleteRole,
   useRolesControllerListRoles,
+  useRolesControllerPermissionCatalog,
   useRolesControllerUpdateRole,
   useUsersControllerAddMember,
   useUsersControllerListUsers,
@@ -35,7 +37,7 @@ import type {
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageCard, PageHeader } from '../../components';
-import { PERMISSION, enumLabel, enumOptions } from '../../constants/enums';
+import { PERMISSION, enumLabel } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { formatDateTime } from '../../lib/format';
@@ -313,7 +315,17 @@ export default function OrganizationPage() {
     },
   ];
 
-  const permissionOptions = enumOptions(PERMISSION);
+  const { data: catalog } = useRolesControllerPermissionCatalog({
+    query: {
+      enabled: !!currentUser?.role?.permissions.some(
+        (permission) => permission === '*' || permission === 'role:manage',
+      ),
+    },
+  });
+  const permissionOptions = (catalog?.data ?? []).map((value) => ({
+    value,
+    label: enumLabel(PERMISSION, value),
+  }));
 
   const roleFormItems = (
     <>
@@ -343,6 +355,13 @@ export default function OrganizationPage() {
 
   return (
     <div>
+      <RolePermissionReview
+        enabled={
+          !!currentUser?.role?.permissions.some(
+            (permission) => permission === '*' || permission === 'role:manage',
+          )
+        }
+      />
       <PageHeader
         title="用户与角色管理"
         sub="管理团队成员、分配角色与权限；系统预置角色不可删除。"

@@ -1,3 +1,4 @@
+import { BillAdjustmentButton, BillHistory } from './BillAdjustmentButton';
 import { App, Button, Descriptions, Drawer, Space, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import {
@@ -172,6 +173,12 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
+            {bill.source === BillSource.PERIODIC &&
+              bill.status !== BillStatus.VOID &&
+              bill.status !== BillStatus.WRITTEN_OFF &&
+              bill.status !== BillStatus.UNVERIFIED && (
+                <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
+              )}
             {bill.status === BillStatus.UNVERIFIED && (
               <Tooltip title="核实该历史账单截至接管日前一日的累计已收">
                 <Button
@@ -186,15 +193,17 @@ export function BillDetailDrawer({
                 </Button>
               </Tooltip>
             )}
-            {bill.source === BillSource.SETTLEMENT && remaining < 0 && (
-              <RefundButton
-                billId={bill.id}
-                onSuccess={() => {
-                  onClose();
-                  onRefresh();
-                }}
-              />
-            )}
+            {(bill.source === BillSource.SETTLEMENT ||
+              bill.status === BillStatus.REFUND_PENDING) &&
+              remaining < 0 && (
+                <RefundButton
+                  billId={bill.id}
+                  onSuccess={() => {
+                    onClose();
+                    onRefresh();
+                  }}
+                />
+              )}
             {hasUtility && isUnsettled(bill) && (
               <>
                 <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
@@ -220,7 +229,7 @@ export function BillDetailDrawer({
                 </Tooltip>
               </>
             )}
-            {isUnsettled(bill) && remaining > 0 && (
+            {bill.status === BillStatus.UNPAID && remaining > 0 && (
               <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
                 <Button
                   size="small"
@@ -324,6 +333,7 @@ export function BillDetailDrawer({
           />
         </div>
       )}
+      {bill && <BillHistory billId={bill.id} />}
     </Drawer>
   );
 }

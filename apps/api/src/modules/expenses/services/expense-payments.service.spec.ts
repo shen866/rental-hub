@@ -1,3 +1,4 @@
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -80,6 +81,10 @@ describe('ExpensePaymentsService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: OutboxPublisher,
+          useValue: { record: jest.fn().mockResolvedValue(undefined) },
+        },
         ExpensePaymentsService,
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
@@ -120,7 +125,7 @@ describe('ExpensePaymentsService', () => {
           method: PaymentMethod.BANK_TRANSFER,
         }),
       );
-      expect(expensesRepo.findOne).toHaveBeenCalledTimes(2); // 校验 + refresh
+      expect(expensesRepo.findOne).toHaveBeenCalledTimes(3); // 校验、刷新加锁及读取明细
       expect(disbursement.amount).toBe(600);
     });
   });
@@ -165,6 +170,17 @@ describe('ExpensePaymentsService', () => {
           status: ExpenseStatus.UNPAID,
         },
       ]);
+      expensesRepo.findOne.mockImplementation(
+        ({ where }: { where: { id: string } }) =>
+          Promise.resolve({
+            id: where.id,
+            totalAmount: where.id === 'e1' ? 1000 : 800,
+            paidAmount: 0,
+            status: ExpenseStatus.UNPAID,
+            items: [],
+            disbursements: [],
+          }),
+      );
       const disbursements = await service.recordMasterLeasePayment(
         'ml1',
         'u1',

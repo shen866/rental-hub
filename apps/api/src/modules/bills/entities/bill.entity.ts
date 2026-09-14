@@ -20,6 +20,7 @@ export enum BillStatus {
   UNVERIFIED = 'UNVERIFIED',
   UNPAID = 'UNPAID',
   PENDING = 'PENDING',
+  REFUND_PENDING = 'REFUND_PENDING',
   PAID = 'PAID',
   VOID = 'VOID',
   WRITTEN_OFF = 'WRITTEN_OFF',
@@ -96,6 +97,18 @@ export class Bill {
     transformer: decimalTransformer,
   })
   paidAmount: number;
+
+  /** 已确认项目合计，收款上限的唯一金额来源。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  confirmedAmount: number;
+
+  @Column({ type: 'int', default: 0 })
+  revision: number;
 
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;

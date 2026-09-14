@@ -1,3 +1,5 @@
+import { BillRefund } from '../entities/bill-refund.entity';
+import { Deposit } from '../../leases/entities/deposit.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -25,7 +27,7 @@ type RepoMock = {
 };
 
 const createRepoMock = (): RepoMock => ({
-  find: jest.fn(),
+  find: jest.fn().mockResolvedValue([]),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
@@ -45,10 +47,10 @@ describe('assertBillPaymentAllowed', () => {
     ).toThrow(BadRequestException);
   });
 
-  it('待抄表账单暂不能收款', () => {
+  it('待抄表账单允许收取已确认金额', () => {
     expect(() =>
       assertBillPaymentAllowed({ ...bill, status: BillStatus.PENDING }, 1),
-    ).toThrow(BadRequestException);
+    ).not.toThrow();
   });
 
   it('收款金额必须大于 0', () => {
@@ -135,6 +137,8 @@ describe('PaymentsService', () => {
     outbox = { record: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
+      [BillRefund, { ...createRepoMock(), findOneBy: jest.fn() } as RepoMock],
+      [Deposit, createRepoMock()],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
@@ -170,6 +174,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1050,
+        confirmedAmount: 1050,
         paidAmount: 400,
         status: BillStatus.UNPAID,
       });
@@ -186,6 +191,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1000,
+        confirmedAmount: 1000,
         paidAmount: 1000,
         status: BillStatus.PAID,
       });
@@ -195,7 +201,10 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PENDING,
-        items: [{ amount: 100 }],
+        items: [
+          { amount: 100 },
+          { amount: 0, confirmation: 'MISSING_READING' },
+        ],
         payments: [{ amount: 100, discountAmount: 0 }],
       });
       depositService.findByBillId.mockResolvedValue(null);
@@ -225,6 +234,7 @@ describe('PaymentsService', () => {
         'd1',
         1000,
         undefined,
+        null,
         null,
       );
     });
@@ -257,6 +267,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: -800,
+        confirmedAmount: -800,
         paidAmount: 0,
         status: BillStatus.UNPAID,
       });
@@ -270,6 +281,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: -800,
+        confirmedAmount: -800,
         paidAmount: -800,
         status: BillStatus.PAID,
       });
@@ -286,6 +298,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 0,
+        confirmedAmount: 0,
         paidAmount: 0,
         status: BillStatus.PAID,
       });
@@ -306,10 +319,11 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('PENDING 账单拒绝收款', async () => {
+    it('PENDING 账单不能超过已确认余额', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PENDING,
+        confirmedAmount: 0,
         totalAmount: 1000,
         paidAmount: 0,
       });
@@ -662,6 +676,8 @@ describe('PaymentsService', () => {
         method: PaymentMethod.CASH,
       });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: 1000,
+        confirmedAmount: 1000,
         paidAmount: 1000,
         status: BillStatus.PAID,
       });
@@ -699,6 +715,7 @@ describe('PaymentsService', () => {
         'd1',
         1000,
         expect.anything(),
+        null,
         null,
       );
     });
@@ -786,6 +803,7 @@ describe('PaymentsService', () => {
       await service.reversePayment('p1', 'u1', '金额记错');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1000,
+        confirmedAmount: 1000,
         paidAmount: 0,
         status: BillStatus.UNPAID,
       });

@@ -162,7 +162,10 @@ export function RenewMasterLeaseModal({
             )
           }
         </Form.Item>
-        <Form.Item name="freeRentDays" label="免租天数">
+        <Form.Item
+          name="freeRentDays"
+          label="免租天数（仅记录展示，不参与计费）"
+        >
           <InputNumber min={0} precision={0} style={{ width: '100%' }} />
         </Form.Item>
         <EscalationFields />

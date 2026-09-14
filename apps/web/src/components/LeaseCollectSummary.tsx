@@ -36,7 +36,7 @@ export default function LeaseCollectSummary({
           <div className="ux-note" style={{ marginTop: 2 }}>
             {group.unsettled.length} 笔未结账单
             {group.pendingCount > 0 &&
-              `（含 ${group.pendingCount} 笔待抄表，本次不收）`}
+              `（含 ${group.pendingCount} 笔待抄表，先收已确认金额）`}
           </div>
         </div>
         {group.hasOverdue && (
@@ -65,7 +65,7 @@ export default function LeaseCollectSummary({
                   : `${dayjs(b.billingDate).format('YYYY-MM')} 账期`}{' '}
                 · {renderBillContent(b)}
                 {pending && (
-                  <StatusTag tone="gray">待抄表 · 本次不收</StatusTag>
+                  <StatusTag tone="gray">待抄表 · 可先收已确认金额</StatusTag>
                 )}
               </span>
               <span

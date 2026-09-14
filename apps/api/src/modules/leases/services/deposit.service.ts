@@ -34,6 +34,7 @@ export type RecordDepositTransactionInput = {
   operatorId?: string | null;
   /** 退租结算关联的验收单（作废重算时按验收单负冲） */
   checkoutId?: string | null;
+  paymentId?: string | null;
   note?: string | null;
 };
 
@@ -125,6 +126,7 @@ export class DepositService {
         method: input.method ?? null,
         operatorId: input.operatorId ?? null,
         checkoutId: input.checkoutId ?? null,
+        paymentId: input.paymentId ?? null,
         note: input.note ?? null,
       }),
     );
@@ -137,6 +139,7 @@ export class DepositService {
     billPaidAmount: number,
     manager?: EntityManager,
     operatorId?: string | null,
+    paymentId?: string | null,
   ): Promise<void> {
     const deposit = await this.deposits(manager).findOne({
       where: { id: depositId },
@@ -153,14 +156,15 @@ export class DepositService {
         .map((transaction) => transaction.amount),
     );
     const delta = subMoney(billPaidAmount, charged);
-    if (delta > 0) {
+    if (delta !== 0) {
       await this.recordTransaction(
         {
           depositId,
           type: DepositTransactionType.CHARGE,
           amount: delta,
           operatorId: operatorId ?? null,
-          note: '押金账单收款',
+          paymentId,
+          note: delta > 0 ? '押金账单收款' : '押金账单收款冲回',
         },
         manager,
       );

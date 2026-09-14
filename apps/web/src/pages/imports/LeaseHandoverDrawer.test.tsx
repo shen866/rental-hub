@@ -99,7 +99,9 @@ it('姓名和手机号保持占位也可以启用，并保留后续补录入口'
     useImportsControllerHandoverBills,
     createQueryMock({ items: [], total: 0 }).hook,
   );
-  renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
+  renderWithProviders(
+    <LeaseHandoverDrawer lease={target} blockers={[]} onClose={vi.fn()} />,
+  );
   expect(
     screen.getByText('租客信息可稍后补录，不影响启用租约'),
   ).toBeInTheDocument();
@@ -241,7 +243,9 @@ it('水电分别默认选中本租约最后一次可用读数，直接保存会�
       },
     },
   }));
-  renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
+  renderWithProviders(
+    <LeaseHandoverDrawer lease={target} blockers={[]} onClose={vi.fn()} />,
+  );
   await screen.findByText('2026-08-31 · 读数 120（水表）');
   await screen.findByText('2026-08-30 · 读数 500（电表）');
   await user.click(screen.getByRole('button', { name: '保存全部资料' }));
@@ -270,7 +274,9 @@ it('4月10日起租、9月1日接管默认9月10日，未手动修改也可保�
     useImportsControllerHandoverBills,
     createQueryMock({ items: [], total: 0 }).hook,
   );
-  renderWithProviders(<LeaseHandoverDrawer lease={target} onClose={vi.fn()} />);
+  renderWithProviders(
+    <LeaseHandoverDrawer lease={target} blockers={[]} onClose={vi.fn()} />,
+  );
   await waitFor(() =>
     expect(screen.getByLabelText('首个新账期开始日')).toHaveValue('2026-09-10'),
   );

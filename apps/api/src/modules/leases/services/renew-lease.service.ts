@@ -199,6 +199,7 @@ export class RenewLeaseService {
           status: BillStatus.UNPAID,
           source: BillSource.DEPOSIT,
           totalAmount: delta,
+          confirmedAmount: delta,
           paidAmount: 0,
         }),
       );

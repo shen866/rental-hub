@@ -33,6 +33,10 @@ export class DepositTransaction {
   @Column()
   depositId: string;
 
+  /** 对应现金流水（含冲正）；存量及非现金处置可为空。 */
+  @Column({ type: 'uuid', nullable: true })
+  paymentId?: string | null;
+
   @Column({ type: 'enum', enum: DepositTransactionType })
   type: DepositTransactionType;
 

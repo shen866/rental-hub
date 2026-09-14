@@ -11,6 +11,12 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Bill } from './bill.entity';
 
+export enum AmountConfirmation {
+  CONFIRMED = 'CONFIRMED',
+  MISSING_READING = 'MISSING_READING',
+  INVALID_READING = 'INVALID_READING',
+}
+
 /** 账单条目类别 */
 export enum BillCategory {
   RENT = 'RENT',
@@ -62,6 +68,16 @@ export class BillItem {
     transformer: decimalTransformer,
   })
   amount: number;
+
+  @Column({
+    type: 'enum',
+    enum: AmountConfirmation,
+    default: AmountConfirmation.CONFIRMED,
+  })
+  confirmation: AmountConfirmation;
+
+  @Column({ type: 'varchar', nullable: true })
+  confirmationReason?: string | null;
 
   /** 退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废 */
   @Column({ type: 'uuid', nullable: true })

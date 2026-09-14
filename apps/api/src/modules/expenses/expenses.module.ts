@@ -1,3 +1,6 @@
+import { ExpenseAudit } from './entities/expense-audit.entity';
+import { ManualExpensesService } from './services/manual-expenses.service';
+import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
@@ -23,7 +26,13 @@ import { MasterMeterService } from './services/master-meter.service';
   imports: [
     ApartmentsModule,
     MasterLeaseDataModule,
-    TypeOrmModule.forFeature([Expense, ExpenseItem, Disbursement]),
+    TypeOrmModule.forFeature([
+      BillingAttempt,
+      ExpenseAudit,
+      Expense,
+      ExpenseItem,
+      Disbursement,
+    ]),
   ],
   controllers: [
     ExpensesController,
@@ -31,6 +40,7 @@ import { MasterMeterService } from './services/master-meter.service';
     DisbursementsController,
   ],
   providers: [
+    ManualExpensesService,
     ExpenseEngineService,
     ExpensePaymentsService,
     ExpensesService,

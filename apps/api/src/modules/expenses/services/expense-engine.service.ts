@@ -1,5 +1,15 @@
+import { businessDateStart } from '../../../common/utils/date.util';
+import {
+  runBillingTarget,
+  pendingBillingAttempts,
+} from '../../../common/utils/billing-attempt';
 import { billingValue, utilityAmount } from '../../bills';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
 import { startOfDay } from '../../../common/utils/date.util';
@@ -87,7 +97,7 @@ export class ExpenseEngineService {
   /** 起收租日期至 min(today, 结束日) 之间的全部出账日（rentStartDate 之前不产生应付） */
   getBillingDatesThrough(
     masterLease: MasterLease,
-    today: Date = new Date(),
+    today: Date = businessDateStart(),
   ): Date[] {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
     const end = startOfDay(today).isBefore(
@@ -345,7 +355,7 @@ export class ExpenseEngineService {
       masterLease.status === MasterLeaseStatus.TERMINATED
     )
       return [];
-    const today = options?.today ?? new Date();
+    const today = options?.today ?? businessDateStart();
     const billingDates = this.getBillingDatesThrough(masterLease, today);
     const datesToGenerate =
       options?.onlyCurrentPeriod && billingDates.length > 0
@@ -385,12 +395,41 @@ export class ExpenseEngineService {
     const masterLeases = await this.masterLeaseQueries.findEffective();
     const expenseIds: string[] = [];
     for (const masterLease of masterLeases) {
-      const expenses = await this.generateMasterLeaseExpenses(masterLease, {
-        today: options?.today,
-      });
+      const expenses = await runBillingTarget(
+        this.dataSource,
+        'PAYABLE',
+        masterLease.id,
+        options?.today ?? businessDateStart(),
+        () =>
+          this.generateMasterLeaseExpenses(masterLease, {
+            today: options?.today,
+          }),
+      );
       expenseIds.push(...expenses.map((expense) => expense.id));
     }
     return { masterLeaseCount: masterLeases.length, expenseIds };
+  }
+
+  failures() {
+    return pendingBillingAttempts(this.dataSource, 'PAYABLE');
+  }
+
+  /** 只重试该合同，保留前次失败及本次执行的独立记录。 */
+  async retryFailure(id: string) {
+    const failure = (await this.failures()).find((item) => item.id === id);
+    if (!failure) throw new NotFoundException('待处理失败记录不存在');
+    return runBillingTarget(
+      this.dataSource,
+      'PAYABLE',
+      failure.targetId,
+      new Date(),
+      async () => {
+        const result = await this.generateExpenses({
+          masterLeaseId: failure.targetId,
+        });
+        return result.expenseIds.map((expenseId) => ({ id: expenseId }));
+      },
+    );
   }
 
   /** 按已有总表读数重算应付水电条目（PENDING→UNPAID）；读数不足或倒退时保持原状 */
@@ -404,11 +443,21 @@ export class ExpenseEngineService {
         this.retryExpenseBilling(expenseId, transaction),
       );
     }
+    await this.expenses(manager).findOne({
+      where: { id: expenseId },
+      lock: { mode: 'pessimistic_write' },
+    });
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
       relations: { items: true, masterLease: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
+    if (expense.status === ExpenseStatus.VOID)
+      throw new BadRequestException('已作废应付不能重新计费');
+    if (expense.paidAmount > 0)
+      throw new BadRequestException('已有付款的应付不能直接重算金额');
+    if (expense.source === 'MANUAL' || !expense.masterLease)
+      throw new BadRequestException('手工支出不参与周期重算');
     // 房东直缴：读数永不适用，直接返回（同时挡住总表抄表后的自动重试）
     if (
       expense.masterLease.utilityBillingMode ===

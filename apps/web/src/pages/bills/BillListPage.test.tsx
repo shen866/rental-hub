@@ -543,7 +543,7 @@ describe('BillListPage 单笔收款流', () => {
 });
 
 describe('BillListPage 合并收款流（按房间一次收齐）', () => {
-  it('一键收款默认金额排除待抄表账单', async () => {
+  it('一键收款展示待抄表账单的已确认可收口径', async () => {
     const { billA, billB, billC, billE } = buildBills();
     setupPage([billA, billB, billC, billE]);
     await userEvent.click(
@@ -556,9 +556,7 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
     expect(
       within(dialog).getByText(/本次可收（待抄表不计入）/),
     ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(/含 1 笔待抄表，本次不收/),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/含 1 笔待抄表/)).toBeInTheDocument();
     expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1500.00');
   });
 

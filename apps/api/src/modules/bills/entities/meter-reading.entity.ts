@@ -1,6 +1,7 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   Index,
   JoinColumn,
@@ -92,6 +93,9 @@ export class MeterReading {
   @ManyToOne(() => Lease, { nullable: true })
   @JoinColumn({ name: 'leaseId' })
   lease?: Lease | null;
+
+  @DeleteDateColumn()
+  deletedAt?: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;

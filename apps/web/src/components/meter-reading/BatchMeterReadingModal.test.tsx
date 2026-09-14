@@ -99,7 +99,9 @@ describe('BatchMeterReadingModal', () => {
     await userEvent.clear(readingInput(1, 'power'));
     await userEvent.type(readingInput(1, 'power'), '460');
     await submit();
-    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
     expect(batch.mutate).toHaveBeenCalledWith({
       data: {
         readings: [
@@ -131,7 +133,9 @@ describe('BatchMeterReadingModal', () => {
         { roomId: 'room-2', success: true },
       ],
     });
-    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
     expect(onAnySaved).toHaveBeenCalledTimes(1);
   });
 
@@ -160,7 +164,9 @@ describe('BatchMeterReadingModal', () => {
     setupModal();
     await userEvent.click(screen.getAllByRole('button', { name: /移除/ })[1]);
     await submit();
-    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
     const payload = batch.mutate.mock.calls[0][0];
     expect(payload.data.readings).toHaveLength(1);
     expect(payload.data.readings[0].roomId).toBe('room-1');

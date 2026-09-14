@@ -1,3 +1,4 @@
+import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -86,6 +87,18 @@ describe('ExpenseEngineService', () => {
     );
 
     const repoMap = new Map<unknown, RepoMock>([
+      [
+        BillingAttempt,
+        {
+          ...createRepoMock(),
+          save: jest.fn((data) => Promise.resolve({ id: 'attempt', ...data })),
+          createQueryBuilder: () => ({
+            update: () => ({
+              set: () => ({ where: () => ({ execute: jest.fn() }) }),
+            }),
+          }),
+        } as unknown as RepoMock,
+      ],
       [Expense, expensesRepo],
       [ExpenseItem, expenseItemsRepo],
       [MeterReading, meterReadingsRepo],

@@ -7,12 +7,15 @@ import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
   ['sourceName', 'apartmentId', 'kind', 'externalRef'],
   {
     unique: true,
+    where: '"active" = true',
   },
 )
 export class ImportRecord {
   @PrimaryGeneratedColumn('uuid')
   id: string;
   @Column() sourceName: string;
+  @Column({ type: 'uuid', nullable: true }) sourceId: string | null;
+  @Column({ default: true }) active: boolean;
   @Column() apartmentId: string;
   @Column() kind: string;
   @Column() externalRef: string;

@@ -3,6 +3,9 @@ import type { ImportHandover } from '../entities/import-handover';
 
 /** 导入租约的事实与收费边界；null 表示尚未确认，不能使用默认值计费。 */
 export class ImportHandoverStateDto implements ImportHandover {
+  @ApiProperty({ required: false, description: '资料版本' })
+  revision?: number;
+
   @ApiProperty({ description: '来源台账名称' })
   sourceName: string;
 

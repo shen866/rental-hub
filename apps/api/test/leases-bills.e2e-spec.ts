@@ -187,11 +187,21 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bill.totalAmount).toBe(RENT + FEE);
     });
 
-    it('PENDING 账单不能收款（400）', async () => {
+    it('PENDING 账单可先收已确认金额，未确认部分不可超收', async () => {
+      // 租金与管理费已确认可先收；水电缺读数金额未定，超收被拒绝
       await http()
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
         .send({ amount: 1, method: 'CASH' })
+        .expect(201);
+      const afterFirst = await getBill(secondBillId);
+      expect(afterFirst.paidAmount).toBe(1);
+      expect(afterFirst.status).toBe('PENDING');
+
+      await http()
+        .post(`/api/v1/staff/bills/${secondBillId}/payments`)
+        .set(account.headers)
+        .send({ amount: RENT + FEE, method: 'CASH' })
         .expect(400);
     });
 
@@ -271,10 +281,15 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
 
     it('收款含减免：账单结清为 PAID', async () => {
       const total = RENT + FEE + 150 + 60; // 2310
+      const paidBefore = 1; // 待抄表阶段已先收的确认金额
       await http()
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
-        .send({ amount: total - 0.5, discountAmount: 0.5, method: 'WECHAT' })
+        .send({
+          amount: total - paidBefore - 0.5,
+          discountAmount: 0.5,
+          method: 'WECHAT',
+        })
         .expect(201);
 
       const bill = await getBill(secondBillId);

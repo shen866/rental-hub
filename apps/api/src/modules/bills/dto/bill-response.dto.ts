@@ -28,6 +28,8 @@ export class BillResponseDto {
   totalAmount: number;
 
   paidAmount: number;
+  confirmedAmount: number;
+  revision: number;
 
   note?: string | null;
 
@@ -40,6 +42,9 @@ export class BillResponseDto {
 
 /** 账单详情响应（含账单条目、收退款流水与派生逾期标记） */
 export class BillDetailResponseDto extends BillResponseDto {
+  collectibleAmount: number;
+  refundAvailable: number;
+  unconfirmedItems: BillItem[];
   items: BillItem[];
 
   payments: Payment[];
@@ -50,5 +55,8 @@ export class BillDetailResponseDto extends BillResponseDto {
 
 /** 作废账单响应（含清零后的账单条目） */
 export class VoidBillResponseDto extends BillResponseDto {
+  collectibleAmount: number;
+  refundAvailable: number;
+  unconfirmedItems: BillItem[];
   items: BillItem[];
 }

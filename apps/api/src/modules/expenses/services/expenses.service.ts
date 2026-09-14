@@ -1,3 +1,4 @@
+import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
   BadRequestException,
   Injectable,
@@ -27,7 +28,12 @@ export class ExpensesService {
 
   /** 应付列表（可按状态/合同过滤，含条目、付款） */
   list(
-    filters?: { status?: ExpenseStatus; masterLeaseId?: string },
+    filters?: {
+      status?: ExpenseStatus;
+      masterLeaseId?: string;
+      source?: 'CONTRACT' | 'MANUAL';
+      apartmentId?: string;
+    },
     page?: number,
     pageSize?: number,
   ) {
@@ -35,12 +41,19 @@ export class ExpensesService {
       this.expenses(),
       {
         where: {
+          ...(filters?.source ? { source: filters.source } : {}),
+          ...(filters?.apartmentId ? { apartmentId: filters.apartmentId } : {}),
           ...(filters?.status ? { status: filters.status } : {}),
           ...(filters?.masterLeaseId
             ? { masterLeaseId: filters.masterLeaseId }
             : {}),
         },
-        relations: { masterLease: true, items: true, disbursements: true },
+        relations: {
+          apartment: true,
+          masterLease: true,
+          items: true,
+          disbursements: true,
+        },
         order: { dueDate: 'ASC' },
       },
       page,
@@ -52,7 +65,12 @@ export class ExpensesService {
   async getById(id: string) {
     const expense = await this.expenses().findOne({
       where: { id },
-      relations: { masterLease: true, items: true, disbursements: true },
+      relations: {
+        apartment: true,
+        masterLease: true,
+        items: true,
+        disbursements: true,
+      },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     return expense;
@@ -60,69 +78,84 @@ export class ExpensesService {
 
   /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */
   async recordUtilityBill(id: string, dto: RecordUtilityBillDto) {
-    const expense = await this.expenses().findOne({
-      where: { id },
-      relations: { items: true, masterLease: true },
-    });
-    if (!expense) throw new NotFoundException('应付账单不存在');
-    if (expense.status !== ExpenseStatus.PENDING) {
-      throw new BadRequestException('当前应付状态不允许录入水电账单');
-    }
-    if (
-      expense.masterLease.utilityBillingMode !==
-      UtilityBillingMode.LANDLORD_BILL
-    ) {
-      throw new BadRequestException('该合同为抄表结算，请通过抄表补齐水电');
-    }
-
-    const utilityItem = (name: string) =>
-      expense.items.find(
-        (item) =>
-          item.category === ExpenseCategory.UTILITY && item.name === name,
-      );
-    const waterItem = utilityItem(UTILITY_ITEM_NAMES.WATER);
-    const powerItem = utilityItem(UTILITY_ITEM_NAMES.POWER);
-
-    await this.dataSource.transaction(async (manager) => {
-      const items = manager.getRepository(ExpenseItem);
-      if (waterItem) {
-        await items.update(waterItem.id, {
-          amount: dto.waterAmount,
-          ...(dto.note ? { note: dto.note } : {}),
-        });
-      }
-      if (powerItem) {
-        await items.update(powerItem.id, {
-          amount: dto.powerAmount,
-          ...(dto.note ? { note: dto.note } : {}),
-        });
-      }
-      await manager.getRepository(Expense).update(expense.id, {
-        status: ExpenseStatus.UNPAID,
+    return this.dataSource.transaction(async (manager) => {
+      await this.loadExpenseForUpdate(manager, id);
+      const expense = await manager.getRepository(Expense).findOne({
+        where: { id },
+        relations: { items: true, masterLease: true },
       });
-      // 回写总额与状态
-      await this.expensePayments.refreshExpenseTotals(expense.id, manager);
-    });
+      if (!expense) throw new NotFoundException('应付账单不存在');
+      if (expense.status !== ExpenseStatus.PENDING) {
+        throw new BadRequestException('当前应付状态不允许录入水电账单');
+      }
+      if (
+        expense.masterLease?.utilityBillingMode !==
+        UtilityBillingMode.LANDLORD_BILL
+      ) {
+        throw new BadRequestException('该合同为抄表结算，请通过抄表补齐水电');
+      }
 
-    return this.expenses().findOne({
-      where: { id },
-      relations: { items: true },
+      const utilityItem = (name: string) =>
+        expense.items.find(
+          (item) =>
+            item.category === ExpenseCategory.UTILITY && item.name === name,
+        );
+      const waterItem = utilityItem(UTILITY_ITEM_NAMES.WATER);
+      const powerItem = utilityItem(UTILITY_ITEM_NAMES.POWER);
+
+      {
+        const items = manager.getRepository(ExpenseItem);
+        if (waterItem) {
+          await items.update(waterItem.id, {
+            amount: dto.waterAmount,
+            ...(dto.note ? { note: dto.note } : {}),
+          });
+        }
+        if (powerItem) {
+          await items.update(powerItem.id, {
+            amount: dto.powerAmount,
+            ...(dto.note ? { note: dto.note } : {}),
+          });
+        }
+        await manager.getRepository(Expense).update(expense.id, {
+          status: ExpenseStatus.UNPAID,
+        });
+        // 回写总额与状态
+        await this.expensePayments.refreshExpenseTotals(expense.id, manager);
+      }
+
+      return manager.getRepository(Expense).findOne({
+        where: { id },
+        relations: { items: true },
+      });
     });
   }
 
-  /** 作废应付：条目清零、状态置 VOID；已有付款流水的应付不允许作废 */
-  async void(id: string) {
+  /** 作废应付：保留原条目与金额、状态置 VOID；已有付款流水的应付不允许作废 */
+  async void(id: string, operatorId: string | null = null) {
     await this.dataSource.transaction(async (manager) => {
       const expense = await this.loadExpenseForUpdate(manager, id);
       this.assertExpenseVoidable(expense);
       await this.assertNoExpenseCashFlow(manager, expense, '作废');
 
-      await manager
-        .getRepository(ExpenseItem)
-        .update({ expenseId: id }, { amount: 0 });
-      await manager.getRepository(Expense).update(id, {
+      const before = {
+        ...expense,
+        items: await manager
+          .getRepository(ExpenseItem)
+          .findBy({ expenseId: id }),
+      };
+      const after = {
         status: ExpenseStatus.VOID,
-        totalAmount: 0,
+        revision: expense.revision + 1,
+      };
+      await manager.getRepository(Expense).update(id, after);
+      await manager.getRepository(ExpenseAudit).save({
+        expenseId: id,
+        operatorId,
+        action: 'VOID',
+        reason: '经办人作废',
+        before,
+        after: { ...before, ...after },
       });
     });
 

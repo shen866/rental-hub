@@ -204,7 +204,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       totalAmount: 3100,
       status: 'PENDING',
     });
-    await pay(`bills/${secondId}`, 1).expect(400);
+    await pay(`bills/${secondId}`, 3101).expect(400);
     await http()
       .post('/api/v1/staff/meter-readings')
       .set(account.headers)
@@ -312,8 +312,14 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       const current = await billDetail(original.id);
       expect(current.totalAmount).toBe(original.totalAmount);
       expect(current.paidAmount).toBe(original.paidAmount);
-      expect(current.items.map(({ id, amount }) => ({ id, amount }))).toEqual(
-        original.items.map(({ id, amount }) => ({ id, amount })),
+      expect(
+        current.items
+          .map(({ id, amount }) => ({ id, amount }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
+      ).toEqual(
+        original.items
+          .map(({ id, amount }) => ({ id, amount }))
+          .sort((a, b) => a.id.localeCompare(b.id)),
       );
     }
   }

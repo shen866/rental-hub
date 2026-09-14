@@ -1,8 +1,15 @@
 import {
+  businessToday,
+  businessDateStart,
+} from '../../../common/utils/date.util';
+import {
   BadRequestException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { billMoneyView } from '../utils/bill-amounts';
+import { recordBillAudit } from '../utils/bill-audit';
+import { BillAudit } from '../entities/bill-audit.entity';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
@@ -41,31 +48,11 @@ interface BillFilters {
   leaseId?: string;
 }
 
-/** 逾期汇总的分组条目 */
-type OverdueGroupEntry = { name: string | null; count: number; amount: number };
-
-/**
- * 把逾期账单按指定维度分组求和（笔数 + 逾期金额）。
- * 租客/公寓两个维度的汇总共用此实现，差异仅是取分组键与展示名。
- */
-const sumOverdueBy = (
-  bills: Bill[],
-  groupOf: (bill: Bill) => { id: string; name: string | null },
-): Array<{ id: string } & OverdueGroupEntry> => {
-  const groups = new Map<string, OverdueGroupEntry>();
-  for (const bill of bills) {
-    const { id, name } = groupOf(bill);
-    const entry = groups.get(id) ?? { name, count: 0, amount: 0 };
-    entry.count += 1;
-    entry.amount = addMoney(entry.amount, billOverdueAmount(bill));
-    groups.set(id, entry);
-  }
-  return [...groups.entries()].map(([id, entry]) => ({ id, ...entry }));
-};
-
 export const isBillOverdue = (
-  bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'>,
-  today: Date = new Date(),
+  bill: Pick<Bill, 'dueDate' | 'status' | 'paidAmount' | 'totalAmount'> & {
+    confirmedAmount?: number;
+  },
+  today: Date = businessDateStart(),
 ): boolean =>
   bill.dueDate !== null &&
   OPEN_BILL_STATUSES.includes(bill.status) &&
@@ -73,11 +60,14 @@ export const isBillOverdue = (
     .utc(bill.dueDate)
     .startOf('day')
     .isBefore(dayjs.utc(today).startOf('day')) &&
-  subMoney(bill.totalAmount, bill.paidAmount) > 0;
+  subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) > 0;
 
 /** 账单逾期未收金额 */
 export const billOverdueAmount = (bill: Bill): number =>
-  Math.max(0, subMoney(bill.totalAmount, bill.paidAmount));
+  Math.max(
+    0,
+    subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
+  );
 
 /**
  * 汇总单个租约的未结账单为一个分组（bills 需已按未结清/逾期口径过滤）。
@@ -87,7 +77,7 @@ const summarizeLeaseGroup = (
   leaseId: string,
   bills: Bill[],
 ): LeaseBillGroupDto => {
-  const today = dayjs.utc().startOf('day');
+  const today = dayjs.utc(businessToday()).startOf('day');
   const group: LeaseBillGroupDto = {
     leaseId,
     roomNo: bills[0]?.lease?.room?.roomNo ?? `租约 ${leaseId.slice(0, 8)}`,
@@ -102,11 +92,15 @@ const summarizeLeaseGroup = (
     earliestDueDate: null,
   };
   for (const bill of bills) {
-    const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+    const remaining = subMoney(
+      bill.confirmedAmount ?? bill.totalAmount,
+      bill.paidAmount,
+    );
     group.totalRemaining = addMoney(group.totalRemaining, remaining);
     if (bill.status === BillStatus.PENDING) {
       group.pendingCount += 1;
-    } else {
+    }
+    {
       group.collectibleRemaining = addMoney(
         group.collectibleRemaining,
         remaining,
@@ -148,10 +142,13 @@ export class BillsService {
    */
   private overdueCondition(paramPrefix: string) {
     return {
-      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND bill."dueDate" < :${paramPrefix}Today AND (bill."totalAmount" - bill."paidAmount") > 0`,
+      sql: `bill.status IN (:...${paramPrefix}OpenStatuses) AND bill."dueDate" < :${paramPrefix}Today AND (bill."confirmedAmount" - bill."paidAmount") > 0`,
       params: {
         [`${paramPrefix}OpenStatuses`]: OPEN_BILL_STATUSES,
-        [`${paramPrefix}Today`]: dayjs.utc().startOf('day').toDate(),
+        [`${paramPrefix}Today`]: dayjs
+          .utc(businessToday())
+          .startOf('day')
+          .toDate(),
       },
     };
   }
@@ -271,7 +268,10 @@ export class BillsService {
       items: ids
         .map((id) => byId.get(id))
         .filter((bill): bill is Bill => !!bill)
-        .map((bill) => ({ ...bill, isOverdue: isBillOverdue(bill) })),
+        .map((bill) => ({
+          ...billMoneyView(bill),
+          isOverdue: isBillOverdue(bill),
+        })),
       total,
     };
   }
@@ -320,10 +320,10 @@ export class BillsService {
     query: LeaseBillGroupsQueryDto,
   ): Promise<PaginatedResult<LeaseBillGroupDto>> {
     const { skip, take } = resolvePagination(query.page, query.pageSize);
-    const today = dayjs.utc().startOf('day').toDate();
+    const today = dayjs.utc(businessToday()).startOf('day').toDate();
 
     /** 组内逾期判定（基础查询已限定未结清状态，只需截止日与余额条件） */
-    const groupOverdueSql = `bill."dueDate" < :groupToday AND (bill."totalAmount" - bill."paidAmount") > 0`;
+    const groupOverdueSql = `bill."dueDate" < :groupToday AND (bill."confirmedAmount" - bill."paidAmount") > 0`;
 
     const base = () => {
       const qb = this.bills()
@@ -412,7 +412,10 @@ export class BillsService {
    * 金额沿用仪表盘原口径：直接轧差求和（净退付负值也计入）。
    */
   async pendingSummary(): Promise<PendingSummaryDto> {
-    const today = dayjs.utc().startOf('day').format('YYYY-MM-DD');
+    const today = dayjs
+      .utc(businessToday())
+      .startOf('day')
+      .format('YYYY-MM-DD');
     const row = await this.bills()
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
@@ -424,7 +427,7 @@ export class BillsService {
       })
       .select('COUNT(bill.id)', 'pendingCount')
       .addSelect(
-        'COALESCE(SUM(bill."totalAmount" - bill."paidAmount"), 0)',
+        'COALESCE(SUM(bill."confirmedAmount" - bill."paidAmount"), 0)',
         'pendingAmount',
       )
       .addSelect(
@@ -432,7 +435,7 @@ export class BillsService {
         'dueTodayCount',
       )
       .addSelect(
-        `COALESCE(SUM(bill."totalAmount" - bill."paidAmount") FILTER (WHERE bill."dueDate" = :today), 0)`,
+        `COALESCE(SUM(bill."confirmedAmount" - bill."paidAmount") FILTER (WHERE bill."dueDate" = :today), 0)`,
         'dueTodayAmount',
       )
       .setParameter('today', today)
@@ -455,8 +458,8 @@ export class BillsService {
    * 逾期标记与最大逾期天数。一行一个租约的紧凑聚合，替代全量拉账单。
    */
   async pendingByLease(): Promise<LeasePendingSummaryDto[]> {
-    const today = dayjs.utc().startOf('day');
-    const overdueDueSql = `CASE WHEN bill."dueDate" < :today AND (bill."totalAmount" - bill."paidAmount") > 0 THEN bill."dueDate" END`;
+    const today = dayjs.utc(businessToday()).startOf('day');
+    const overdueDueSql = `CASE WHEN bill."dueDate" < :today AND (bill."confirmedAmount" - bill."paidAmount") > 0 THEN bill."dueDate" END`;
     const rows = await this.bills()
       .createQueryBuilder('bill')
       .innerJoin('bill.lease', 'lease')
@@ -468,11 +471,11 @@ export class BillsService {
       })
       .select('bill."leaseId"', 'leaseId')
       .addSelect(
-        'SUM(GREATEST(bill."totalAmount" - bill."paidAmount", 0))',
+        'SUM(GREATEST(bill."confirmedAmount" - bill."paidAmount", 0))',
         'pending',
       )
       .addSelect(
-        `SUM(CASE WHEN bill.status = :unpaidStatus THEN GREATEST(bill."totalAmount" - bill."paidAmount", 0) ELSE 0 END)`,
+        `SUM(GREATEST(bill."confirmedAmount" - bill."paidAmount", 0))`,
         'collectible',
       )
       .addSelect(`MIN(${overdueDueSql})`, 'overdueDue')
@@ -510,7 +513,7 @@ export class BillsService {
       throw new NotFoundException('账单不存在');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new NotFoundException('账单不存在');
-    return { ...bill, isOverdue: isBillOverdue(bill) };
+    return { ...billMoneyView(bill), isOverdue: isBillOverdue(bill) };
   }
 
   /**
@@ -533,57 +536,107 @@ export class BillsService {
       amount: number;
     }>;
   }> {
-    const bills = await this.bills().find({
-      relations: { lease: { room: { apartment: true }, tenant: true } },
-    });
-    const overdueBills = bills.filter(
-      (bill) =>
-        isImportedLeaseManaged(bill.lease?.importHandover) &&
-        isBillOverdue(bill),
-    );
-
-    const byTenant = sumOverdueBy(overdueBills, (bill) => ({
-      id: bill.lease?.tenantId ?? 'unknown',
-      name: bill.lease?.tenant?.name ?? null,
-    })).map(({ id, name, count, amount }) => ({
-      tenantId: id,
-      tenantName: name,
-      count,
-      amount,
-    }));
-    const byApartment = sumOverdueBy(overdueBills, (bill) => ({
-      id: bill.lease?.room?.apartmentId ?? 'unknown',
-      name: bill.lease?.room?.apartment?.name ?? null,
-    })).map(({ id, name, count, amount }) => ({
-      apartmentId: id,
-      apartmentName: name,
-      count,
-      amount,
-    }));
+    const condition = this.overdueCondition('summary');
+    const rows = await this.bills()
+      .createQueryBuilder('bill')
+      .innerJoin('bill.lease', 'lease')
+      .leftJoin('lease.tenant', 'tenant')
+      .leftJoin('lease.room', 'room')
+      .leftJoin('room.apartment', 'apartment')
+      .select('lease.tenantId', 'tenantId')
+      .addSelect('tenant.name', 'tenantName')
+      .addSelect('room.apartmentId', 'apartmentId')
+      .addSelect('apartment.name', 'apartmentName')
+      .addSelect('COUNT(bill.id)', 'count')
+      .addSelect('SUM(bill."confirmedAmount" - bill."paidAmount")', 'amount')
+      .where(condition.sql, condition.params)
+      .andWhere(
+        `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
+      )
+      .groupBy('lease.tenantId')
+      .addGroupBy('tenant.name')
+      .addGroupBy('room.apartmentId')
+      .addGroupBy('apartment.name')
+      .getRawMany<{
+        tenantId: string;
+        tenantName: string | null;
+        apartmentId: string;
+        apartmentName: string | null;
+        count: string;
+        amount: string;
+      }>();
+    const tenants = new Map<
+      string,
+      {
+        tenantId: string;
+        tenantName: string | null;
+        count: number;
+        amount: number;
+      }
+    >();
+    const apartments = new Map<
+      string,
+      {
+        apartmentId: string;
+        apartmentName: string | null;
+        count: number;
+        amount: number;
+      }
+    >();
+    for (const row of rows) {
+      const tenant = tenants.get(row.tenantId) ?? {
+        tenantId: row.tenantId,
+        tenantName: row.tenantName,
+        count: 0,
+        amount: 0,
+      };
+      tenant.count += Number(row.count);
+      tenant.amount = addMoney(tenant.amount, Number(row.amount));
+      tenants.set(row.tenantId, tenant);
+      const apartment = apartments.get(row.apartmentId) ?? {
+        apartmentId: row.apartmentId,
+        apartmentName: row.apartmentName,
+        count: 0,
+        amount: 0,
+      };
+      apartment.count += Number(row.count);
+      apartment.amount = addMoney(apartment.amount, Number(row.amount));
+      apartments.set(row.apartmentId, apartment);
+    }
     return {
-      totalCount: overdueBills.length,
-      totalAmount: addMoney(
-        ...overdueBills.map((bill) => billOverdueAmount(bill)),
-      ),
-      byTenant,
-      byApartment,
+      totalCount: rows.reduce((sum, row) => sum + Number(row.count), 0),
+      totalAmount: addMoney(...rows.map((row) => Number(row.amount))),
+      byTenant: [...tenants.values()],
+      byApartment: [...apartments.values()],
     };
   }
 
-  /** 作废账单：条目清零、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
-  async void(id: string) {
+  /** 作废账单：保留原金额与条目、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
+  async void(
+    id: string,
+    operatorId: string | null = null,
+    reason = '经办人作废',
+  ) {
     await this.dataSource.transaction(async (manager) => {
       const bill = await this.loadBillForUpdate(manager, id);
       this.assertBillNotInImport(bill);
       this.assertBillVoidable(bill);
       await this.assertNoBillCashFlow(manager, bill, '作废');
 
-      await manager
+      const items = await manager
         .getRepository(BillItem)
-        .update({ billId: id }, { amount: 0 });
+        .find({ where: { billId: id } });
+      await recordBillAudit(
+        manager,
+        { ...bill, items },
+        'VOID',
+        reason,
+        operatorId,
+        { status: BillStatus.VOID },
+      );
       await manager.getRepository(Bill).update(id, {
         status: BillStatus.VOID,
-        totalAmount: 0,
+        revision: (bill.revision ?? 0) + 1,
       });
       const deposit = await this.depositService.findByBillId(id, manager);
       if (deposit && deposit.status === DepositStatus.UNPAID) {
@@ -595,28 +648,33 @@ export class BillsService {
   }
 
   /** 核销账单：确认收不回的尾账转 WRITTEN_OFF（保留应收事实与追缴历史，仅不再计入未收） */
-  async writeOff(id: string, note: string) {
-    const bill = await this.bills().findOne({
-      where: { id },
-      relations: { lease: true },
+  async writeOff(id: string, note: string, operatorId: string | null = null) {
+    return this.dataSource.transaction(async (manager) => {
+      const bill = await this.loadBillForUpdate(manager, id);
+      this.assertBillNotInImport(bill);
+      if (bill.status !== BillStatus.UNPAID)
+        throw new BadRequestException('仅金额已确认的未结清账单可以核销');
+      if (
+        subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) <= 0
+      )
+        throw new BadRequestException('账单已无未收余额，无需核销');
+      await recordBillAudit(manager, bill, 'WRITE_OFF', note, operatorId, {
+        status: BillStatus.WRITTEN_OFF,
+      });
+      await manager.getRepository(Bill).update(id, {
+        status: BillStatus.WRITTEN_OFF,
+        revision: (bill.revision ?? 0) + 1,
+      });
+      return manager.getRepository(Bill).findOneBy({ id });
     });
-    if (!bill) throw new NotFoundException('账单不存在');
-    if (!isImportedLeaseManaged(bill.lease?.importHandover))
-      throw new BadRequestException('该账单仍在导入模块中，请先完成接管检查');
-    if (
-      bill.status !== BillStatus.UNPAID &&
-      bill.status !== BillStatus.PENDING
-    ) {
-      throw new BadRequestException('仅未结清账单可以核销');
-    }
-    if (subMoney(bill.totalAmount, bill.paidAmount) <= 0) {
-      throw new BadRequestException('账单已无未收余额，无需核销');
-    }
-    await this.bills().update(id, {
-      status: BillStatus.WRITTEN_OFF,
-      note: `核销：${note}`,
-    });
-    return this.bills().findOne({ where: { id } });
+  }
+
+  /** 按时间查看原始账单与后续调整事实。 */
+  async history(id: string) {
+    await this.getById(id);
+    return this.dataSource
+      .getRepository(BillAudit)
+      .find({ where: { billId: id }, order: { createdAt: 'DESC' } });
   }
 
   /** 删除账单：仅允许零额的已结清/已作废账单，且必须不存在任何收退款流水（流水是只增台账事实） */
@@ -696,7 +754,7 @@ export class BillsService {
   ): Promise<void> {
     if (await manager.getRepository(Payment).existsBy({ billId: bill.id })) {
       throw new BadRequestException(
-        `该账单存在收款/退付流水，不能${action}；请先冲正相关流水`,
+        `该账单存在收款/退付流水，不能${action}；请通过保留流水的账单调整处理`,
       );
     }
     if (bill.paidAmount !== 0) {

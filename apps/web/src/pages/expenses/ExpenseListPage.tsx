@@ -16,6 +16,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
+  useApartmentsControllerListOptions,
   useExpensesControllerGenerate,
   useExpensesControllerList,
   useExpensesControllerPay,
@@ -24,15 +25,18 @@ import {
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
   type Expense,
+  type ExpensesControllerListSource,
   type ExpensesControllerListStatus,
   type RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
 import {
   enumOptions,
   EXPENSE_CATEGORY,
+  EXPENSE_SOURCE,
   EXPENSE_STATUS,
   PAYMENT_METHOD,
 } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
@@ -45,6 +49,11 @@ import {
   PaymentModal,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import {
+  ExpenseHistoryModal,
+  ManualExpenseAdjustModal,
+  ManualExpenseModal,
+} from './ManualExpenseModal';
 
 interface GenerateFormValues {
   masterLeaseId?: string;
@@ -63,13 +72,18 @@ export default function ExpenseListPage() {
   const showError = useErrorMessage();
 
   const [status, setStatus] = useState<ExpensesControllerListStatus>();
+  const [source, setSource] = useState<ExpensesControllerListSource>();
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
+  const [apartmentId, setApartmentId] = useState<string>();
   const { page, pageSize, setPage, pagination } = usePagination();
   const [generateOpen, setGenerateOpen] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Expense | null>(null);
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
     null,
   );
+  const [adjustTarget, setAdjustTarget] = useState<Expense | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<Expense | null>(null);
 
   const [generateForm] = Form.useForm<GenerateFormValues>();
   const [utilityBillForm] = Form.useForm<UtilityBillFormValues>();
@@ -77,11 +91,13 @@ export default function ExpenseListPage() {
   const params = useMemo(
     () => ({
       ...(status ? { status } : {}),
+      ...(source ? { source } : {}),
       ...(masterLeaseId ? { masterLeaseId } : {}),
+      ...(apartmentId ? { apartmentId } : {}),
       page,
       pageSize,
     }),
-    [status, masterLeaseId, page, pageSize],
+    [status, source, masterLeaseId, apartmentId, page, pageSize],
   );
 
   const { data, isLoading, refetch } = useExpensesControllerList(params);
@@ -92,6 +108,13 @@ export default function ExpenseListPage() {
     pageSize: 1000,
   });
   const masterLeases = masterLeaseData?.data?.items ?? [];
+
+  const { data: apartmentData } = useApartmentsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const apartmentOptions = (apartmentData?.data?.items ?? []).map(
+    (apartment) => ({ label: apartment.name, value: apartment.id }),
+  );
 
   const masterLeaseMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -233,13 +256,28 @@ export default function ExpenseListPage() {
       render: (_, record) => renderPeriod(record),
     },
     {
-      title: '拿房合同',
+      title: '来源',
+      dataIndex: 'source',
+      key: 'source',
+      width: 90,
+      render: (value: string) => (
+        <EnumStatusTag map={EXPENSE_SOURCE} value={value} />
+      ),
+    },
+    {
+      title: '拿房合同 / 收款方',
       key: 'masterLease',
-      render: (_, record) =>
-        masterLeaseMap.get(record.masterLeaseId) ??
-        (record.masterLease
-          ? `${record.masterLease.apartment?.name ?? ''} - ${record.masterLease.landlord?.name ?? ''}`
-          : '-'),
+      render: (_, record) => {
+        if (record.source === 'MANUAL') {
+          return record.payee ?? '-';
+        }
+        return (
+          masterLeaseMap.get(record.masterLeaseId) ??
+          (record.masterLease
+            ? `${record.masterLease.apartment?.name ?? ''} - ${record.masterLease.landlord?.name ?? ''}`
+            : (record.apartment?.name ?? '-'))
+        );
+      },
     },
     {
       title: '类别',
@@ -317,6 +355,9 @@ export default function ExpenseListPage() {
         const canRecordUtilityBill =
           record.status === 'PENDING' &&
           record.masterLease?.utilityBillingMode === 'LANDLORD_BILL';
+        // 手工支出走带版本与原因的调整流程，不走普通覆盖
+        const canAdjust =
+          record.source === 'MANUAL' && record.status !== 'VOID';
         return (
           <Space size={4}>
             {canRecordUtilityBill && (
@@ -326,6 +367,15 @@ export default function ExpenseListPage() {
                 onClick={() => setUtilityBillTarget(record)}
               >
                 录入水电账单
+              </Button>
+            )}
+            {canAdjust && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setAdjustTarget(record)}
+              >
+                调整
               </Button>
             )}
             {canPay && (
@@ -340,7 +390,7 @@ export default function ExpenseListPage() {
             {canVoid && (
               <ConfirmButton
                 title="确认作废该应付？"
-                description="作废后条目金额将清零。"
+                description="作废保留原金额与条目并记录操作留痕，作废后不参与经营计算。"
                 variant="link"
                 danger
                 onConfirm={() => voidMutation.mutate({ id: record.id })}
@@ -359,7 +409,15 @@ export default function ExpenseListPage() {
                 删除
               </ConfirmButton>
             )}
-            {!canRecordUtilityBill && !canPay && !canVoid && !canDelete && '-'}
+            {record.source === 'MANUAL' && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setHistoryTarget(record)}
+              >
+                历史
+              </Button>
+            )}
           </Space>
         );
       },
@@ -370,15 +428,20 @@ export default function ExpenseListPage() {
     <>
       <PageHeader
         title="应付管理"
-        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与房东直缴水电录入。"
+        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与房东直缴水电录入；清退、维修等手工经营支出一并登记。"
         actions={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => setGenerateOpen(true)}
-          >
-            生成应付
-          </Button>
+          <>
+            <Button icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>
+              登记支出
+            </Button>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => setGenerateOpen(true)}
+            >
+              生成应付
+            </Button>
+          </>
         }
       />
       <PageCard>
@@ -391,6 +454,30 @@ export default function ExpenseListPage() {
             value={status}
             onChange={(value) => {
               setStatus(value);
+              setPage(1);
+            }}
+          />
+          <Select
+            allowClear
+            placeholder="请选择来源"
+            style={{ width: 140 }}
+            options={enumOptions(EXPENSE_SOURCE)}
+            value={source}
+            onChange={(value) => {
+              setSource(value);
+              setPage(1);
+            }}
+          />
+          <Select
+            allowClear
+            showSearch
+            optionFilterProp="label"
+            placeholder="请选择公寓"
+            style={{ width: 200 }}
+            options={apartmentOptions}
+            value={apartmentId}
+            onChange={(value) => {
+              setApartmentId(value);
               setPage(1);
             }}
           />
@@ -417,7 +504,7 @@ export default function ExpenseListPage() {
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:
-              status || masterLeaseId ? (
+              status || source || masterLeaseId || apartmentId ? (
                 <EmptyState text="没有符合条件的应付记录" />
               ) : (
                 <EmptyState
@@ -437,6 +524,34 @@ export default function ExpenseListPage() {
           pagination={{ ...pagination, total }}
         />
       </PageCard>
+
+      <ManualExpenseModal
+        open={manualOpen}
+        onClose={() => setManualOpen(false)}
+        onSuccess={() => {
+          void refetch();
+        }}
+      />
+
+      {adjustTarget && (
+        <ManualExpenseAdjustModal
+          expense={adjustTarget}
+          open={adjustTarget !== null}
+          onClose={() => setAdjustTarget(null)}
+          onSuccess={() => {
+            setAdjustTarget(null);
+            void refetch();
+          }}
+        />
+      )}
+
+      {historyTarget && (
+        <ExpenseHistoryModal
+          expense={historyTarget}
+          open={historyTarget !== null}
+          onClose={() => setHistoryTarget(null)}
+        />
+      )}
 
       <Modal
         title="生成应付"

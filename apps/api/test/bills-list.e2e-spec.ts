@@ -244,7 +244,8 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
     expect(group.unsettled).toHaveLength(2);
     expect(group.pendingCount).toBe(1);
     expect(group.totalRemaining).toBe(3000);
-    expect(group.collectibleRemaining).toBe(1500);
+    // 可收口径与收款一致：待抄表账单的已确认租金（1500）可先收，缺读数水电不计入
+    expect(group.collectibleRemaining).toBe(3000);
     expect(group.hasOverdue).toBe(true);
     expect(group.maxOverdueDays).toBeGreaterThanOrEqual(45);
   });
@@ -289,7 +290,8 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
     const oldRow = rows.find((r) => r.leaseId === oldLeaseId);
     expect(oldRow).toMatchObject({
       pending: 3000,
-      collectible: 1500,
+      // 可收=已确认应收−已收：待抄表账单的已确认租金（1500）可先收
+      collectible: 3000,
       hasOverdue: true,
     });
     expect(oldRow?.overdueDays).toBeGreaterThanOrEqual(45);
@@ -297,7 +299,7 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
     const newRow = rows.find((r) => r.leaseId === newLeaseId);
     expect(newRow).toMatchObject({
       pending: 800,
-      collectible: 0, // 待抄表不参与可收
+      collectible: 800, // 待抄表账单的已确认租金可先收
       hasOverdue: false,
       overdueDays: 0,
     });

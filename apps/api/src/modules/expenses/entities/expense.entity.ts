@@ -1,5 +1,7 @@
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import {
   Column,
+  Check,
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
@@ -25,13 +27,34 @@ export enum ExpenseStatus {
 
 /** 应付账单：某个账期应付给房东的一笔款项（与应收账单同构） */
 @Entity('expenses')
+@Check(
+  'CHK_expense_source',
+  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND payee IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL)`,
+)
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  masterLeaseId: string;
+  @Column({ type: 'uuid', nullable: true })
+  masterLeaseId: string | null;
+
+  @Column({ type: 'varchar', default: 'CONTRACT' })
+  source: 'CONTRACT' | 'MANUAL';
+  @Column({ type: 'uuid', nullable: true }) apartmentId: string | null;
+  @Column({ type: 'varchar', nullable: true }) payee: string | null;
+  @Column({ type: 'varchar', nullable: true }) expenseCategory: string | null;
+  @Column({ type: 'date', nullable: true }) occurredDate: Date | null;
+  @Column({ type: 'varchar', nullable: true }) voucher: string | null;
+  @Column({ type: 'uuid', nullable: true }) recordedById: string | null;
+  @Column({ default: 0 }) revision: number;
+
+  @ManyToOne(() => Apartment, { nullable: true })
+  @JoinColumn({
+    name: 'apartmentId',
+    foreignKeyConstraintName: 'FK_expense_apartment',
+  })
+  apartment?: Apartment | null;
 
   /** 出账日期（预付账期开始日） */
   @Column({ type: 'date' })
@@ -63,9 +86,9 @@ export class Expense {
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 
-  @ManyToOne(() => MasterLease)
+  @ManyToOne(() => MasterLease, { nullable: true })
   @JoinColumn({ name: 'masterLeaseId' })
-  masterLease: MasterLease;
+  masterLease: MasterLease | null;
 
   @OneToMany(() => ExpenseItem, (item) => item.expense)
   items: ExpenseItem[];

@@ -20,7 +20,6 @@ describe('RolesService', () => {
     description: null,
     permissions: [PERMISSIONS.APARTMENT_VIEW],
     system: false,
-    isTemplate: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -32,7 +31,6 @@ describe('RolesService', () => {
     description: '全部系统权限',
     permissions: ['*'],
     system: true,
-    isTemplate: false,
     createdAt: new Date(),
     updatedAt: new Date(),
   };
@@ -44,11 +42,19 @@ describe('RolesService', () => {
         Promise.resolve({ id: 'generated-id', ...data }),
       ) as never,
       findOneBy: jest.fn(),
+      findOneOrFail: jest.fn().mockResolvedValue(customRole),
       find: jest.fn(),
       findAndCount: jest.fn(),
       update: jest.fn(),
       delete: jest.fn(),
     } as unknown as jest.Mocked<Repository<Role>>;
+
+    Object.defineProperty(rolesRepo, 'manager', {
+      value: {
+        transaction: (callback: (manager: unknown) => Promise<unknown>) =>
+          callback({ getRepository: () => rolesRepo }),
+      },
+    });
 
     usersRepo = {
       count: jest.fn(),

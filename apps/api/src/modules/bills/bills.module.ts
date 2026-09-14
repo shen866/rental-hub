@@ -1,3 +1,7 @@
+import { BillRefund } from './entities/bill-refund.entity';
+import { BillAdjustmentsService } from './services/bill-adjustments.service';
+import { BillAudit } from './entities/bill-audit.entity';
+import { BillingAttempt } from '../../shared/database/billing-attempt.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
@@ -26,7 +30,16 @@ import { PaymentsController } from './controllers/payments.controller';
   imports: [
     ApartmentsModule,
     LeaseDataModule,
-    TypeOrmModule.forFeature([Bill, BillItem, Payment, MeterReading, Room]),
+    TypeOrmModule.forFeature([
+      BillingAttempt,
+      BillRefund,
+      BillAudit,
+      Bill,
+      BillItem,
+      Payment,
+      MeterReading,
+      Room,
+    ]),
   ],
   controllers: [
     BillsController,
@@ -35,6 +48,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsController,
   ],
   providers: [
+    BillAdjustmentsService,
     BillingEngineService,
     PaymentsService,
     BillsService,

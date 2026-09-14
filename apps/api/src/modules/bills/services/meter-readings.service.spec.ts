@@ -277,6 +277,7 @@ describe('MeterReadingsService', () => {
       expect(billingEngine.recalculateRoomUtilityBills).toHaveBeenCalledWith(
         'r1',
         expect.objectContaining({ getRepository: expect.any(Function) }),
+        { reason: '末位多录一个 0', userId: 'u1' },
       );
       expect(result.recalculatedBillIds).toEqual(['b1', 'b2']);
     });

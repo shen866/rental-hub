@@ -1,3 +1,4 @@
+import { businessToday } from '../../../common/utils/date.util';
 import { MeterTransitionDto } from '../dto/meter-transition.dto';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
@@ -7,6 +8,7 @@ import {
 } from '../dto/record-meter-readings-batch.dto';
 import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
+import { lockRoomMeters } from '../utils/lock-meter-bills';
 import { correctMeterReading } from '../utils/correct-meter-reading';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import {
@@ -221,6 +223,7 @@ export class MeterReadingsService {
     const lease = await this.leaseQueries.findByRoomOnDate(roomId, readingDate);
 
     return this.dataSource.transaction(async (manager) => {
+      await lockRoomMeters(manager, roomId);
       const reading = await correctMeterReading(manager, readingId, {
         value: input.value,
         readingDate: input.readingDate ? readingDate : undefined,
@@ -229,7 +232,10 @@ export class MeterReadingsService {
         leaseId: lease?.id ?? null,
       });
       const recalculatedBillIds =
-        await this.billingEngine.recalculateRoomUtilityBills(roomId, manager);
+        await this.billingEngine.recalculateRoomUtilityBills(roomId, manager, {
+          reason: input.reason,
+          userId,
+        });
       return { reading, recalculatedBillIds };
     });
   }
@@ -288,7 +294,7 @@ export class MeterReadingsService {
       latestByRoom.set(roomId, byType);
     }
 
-    const today = dayjs.utc().startOf('day');
+    const today = dayjs.utc(businessToday()).startOf('day');
     const previewEnd = today.add(UPCOMING_BILLING_PREVIEW_DAYS, 'day');
     const items = await Promise.all(
       leases.map(async (lease) => {

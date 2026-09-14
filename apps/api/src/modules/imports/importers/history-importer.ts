@@ -1,3 +1,5 @@
+import { ImportLink } from '../entities/import-link.entity';
+import { ImportSource } from '../entities/import-source.entity';
 import { ImportHandoverService } from '../import-handover.service';
 import type { ImportHandoverDto } from '../dto/import-handover.dto';
 import { isUUID } from 'class-validator';
@@ -213,12 +215,16 @@ export class HistoryImporter {
       apartmentId,
       kind,
       externalRef,
+      active: true,
     });
     if (record && record.fingerprint !== historyFingerprint(row))
       throw new BadRequestException(
         `编号「${externalRef}」已有不同内容，请核对原批次，不能覆盖`,
       );
-    if (record) context.stats.skipped++;
+    if (record) {
+      context.stats.skipped++;
+      await this.linkRecord(context, record);
+    }
     return record;
   }
 
@@ -230,7 +236,13 @@ export class HistoryImporter {
     entityId: string,
     row: object,
   ) {
-    await context.manager.getRepository(ImportRecord).save({
+    const sources = context.manager.getRepository(ImportSource);
+    await sources.upsert({ name: context.options.sourceName }, ['name']);
+    const source = await sources.findOneByOrFail({
+      name: context.options.sourceName,
+    });
+    const record = await context.manager.getRepository(ImportRecord).save({
+      sourceId: source.id,
       sourceName: context.options.sourceName,
       apartmentId,
       kind,
@@ -239,6 +251,33 @@ export class HistoryImporter {
       fingerprint: historyFingerprint(row),
       batchId: context.batchId,
     });
+    await this.linkRecord(context, record);
+  }
+
+  /** 记录批次真实引用的租约；租客记录不反推房间或租约归属。 */
+  private async linkRecord(context: Context, record: ImportRecord) {
+    let leaseId: string | null =
+      record.kind === 'lease' ? record.entityId : null;
+    if (record.kind === 'bill')
+      leaseId =
+        (
+          await context.manager
+            .getRepository(Bill)
+            .findOneBy({ id: record.entityId })
+        )?.leaseId ?? null;
+    if (record.kind === 'reading')
+      leaseId =
+        (
+          await context.manager
+            .getRepository(MeterReading)
+            .findOneBy({ id: record.entityId })
+        )?.leaseId ?? null;
+    await context.manager
+      .getRepository(ImportLink)
+      .upsert({ batchId: context.batchId, recordId: record.id, leaseId }, [
+        'batchId',
+        'recordId',
+      ]);
   }
 
   /** 房间集中在预览统计中展示；仅用户确认后提交创建。 */
@@ -482,6 +521,7 @@ export class HistoryImporter {
   private async lease(context: Context, apartmentId: string, ref: string) {
     const record = await context.manager.getRepository(ImportRecord).findOneBy({
       sourceName: context.options.sourceName,
+      active: true,
       apartmentId,
       kind: 'lease',
       externalRef: ref,
@@ -552,6 +592,7 @@ export class HistoryImporter {
       billingDate: date(row.billingDate!),
       dueDate: row.dueDate ? date(row.dueDate) : null,
       totalAmount: total,
+      confirmedAmount: total,
       paidAmount: row.paidAmount ?? 0,
       openingPaidAmount: row.paidAmount ?? 0,
       openingReductionAmount: row.reductionAmount ?? 0,

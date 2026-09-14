@@ -314,6 +314,7 @@ export class TerminateMasterLeaseService {
     const expenses = await manager.getRepository(Expense).find({
       where: {
         masterLeaseId,
+        source: 'CONTRACT',
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
       },
       relations: { items: true },
@@ -333,50 +334,5 @@ export class TerminateMasterLeaseService {
       );
     }
     return { outstanding, utilityOutstanding };
-  }
-
-  /** 未结应付差额合计（结不清的部分由二房东补付） */
-  private async sumOutstanding(
-    masterLeaseId: string,
-    manager: EntityManager,
-  ): Promise<number> {
-    const expenses = await manager.getRepository(Expense).find({
-      where: {
-        masterLeaseId,
-        status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
-      },
-    });
-    return expenses.reduce(
-      (sum, expense) =>
-        addMoney(
-          sum,
-          Math.max(0, subMoney(expense.totalAmount, expense.paidAmount)),
-        ),
-      0,
-    );
-  }
-
-  /** 未结应付中总表水电部分（清算快照口径） */
-  private async sumUtilityOutstanding(
-    masterLeaseId: string,
-    manager: EntityManager,
-  ): Promise<number> {
-    const expenses = await manager.getRepository(Expense).find({
-      where: {
-        masterLeaseId,
-        status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
-      },
-      relations: { items: true },
-    });
-    return expenses.reduce(
-      (sum, expense) =>
-        addMoney(
-          sum,
-          ...expense.items
-            .filter((item) => item.category === ExpenseCategory.UTILITY)
-            .map((item) => item.amount),
-        ),
-      0,
-    );
   }
 }

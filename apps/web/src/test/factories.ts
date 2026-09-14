@@ -57,6 +57,8 @@ export function makeLease(overrides: Partial<Lease> = {}): Lease {
 /** 基础账单 fixture：UNPAID、租金条目、下月截止 */
 export function makeBill(overrides: Partial<Bill> = {}): Bill {
   return {
+    confirmedAmount: overrides.totalAmount ?? 1000,
+    revision: 0,
     id: 'bill-1',
     leaseId: 'lease-1',
     billingDate: daysAgo(10),
@@ -112,6 +114,14 @@ export function makeExpense(overrides: Partial<Expense> = {}): Expense {
   return {
     id: 'exp-1',
     masterLeaseId: 'ml-1',
+    source: 'CONTRACT',
+    apartmentId: 'apt-1',
+    payee: null,
+    expenseCategory: null,
+    occurredDate: null,
+    voucher: null,
+    recordedById: null,
+    revision: 0,
     billingDate: daysAgo(10),
     dueDate: daysFromNow(5),
     status: 'UNPAID',

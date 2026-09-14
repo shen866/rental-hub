@@ -1,3 +1,7 @@
+import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
+import { BillAdjustmentsService } from '../services/bill-adjustments.service';
+import { AdjustBillDto } from '../dto/adjust-bill.dto';
+import { BillAudit } from '../entities/bill-audit.entity';
 import { RecordRefundDto } from '../dto/record-refund.dto';
 import { Payment } from '../entities/payment.entity';
 import {
@@ -62,6 +66,7 @@ import { PaymentsService } from '../services/payments.service';
 @Controller('staff/bills')
 export class BillsController {
   constructor(
+    private readonly adjustments: BillAdjustmentsService,
     private readonly billsService: BillsService,
     private readonly billingEngine: BillingEngineService,
     private readonly paymentsService: PaymentsService,
@@ -140,6 +145,19 @@ export class BillsController {
     });
   }
 
+  @Get('failures')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: [BillingAttempt] })
+  failures() {
+    return this.billingEngine.failures();
+  }
+
+  @Post('failures/:id/retry')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  retryFailure(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billingEngine.retryFailure(id);
+  }
+
   @Get(':id')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '账单详情（附派生 isOverdue）' })
@@ -151,14 +169,32 @@ export class BillsController {
     return this.billsService.getById(id);
   }
 
+  @Post(':id/adjustments')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOkResponse({ type: Bill })
+  adjust(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdjustBillDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.adjustments.adjust(id, dto, user.id);
+  }
+
+  @Get(':id/history')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: [BillAudit] })
+  history(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billsService.history(id);
+  }
+
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '作废账单' })
   @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
   @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  void(@Param('id', ParseUUIDPipe) id: string) {
-    return this.billsService.void(id);
+  void(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.billsService.void(id, user.id);
   }
 
   @Post(':id/write-off')
@@ -170,8 +206,9 @@ export class BillsController {
   writeOff(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: WriteOffBillDto,
+    @CurrentUser() user: User,
   ) {
-    return this.billsService.writeOff(id, dto.note);
+    return this.billsService.writeOff(id, dto.note, user.id);
   }
 
   @Delete(':id')
