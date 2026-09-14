@@ -158,7 +158,7 @@ export class CheckoutService {
           !lease.importHandover.powerReadingId))
     )
       throw new BadRequestException(
-        '历史租约尚未完成收费与押金接管，请先核对接管事项再退租结算',
+        '历史租约尚未完成收费与押金接续确认，请先核对迁入事项再退租结算',
       );
     if (
       lease.status !== LeaseStatus.ACTIVE &&

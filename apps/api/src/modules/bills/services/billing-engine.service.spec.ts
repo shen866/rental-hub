@@ -23,6 +23,7 @@ type RepoMock = {
   find: jest.Mock;
   findOne: jest.Mock;
   findOneOrFail: jest.Mock;
+  findOneByOrFail: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
   update: jest.Mock;
@@ -33,6 +34,7 @@ const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
   findOne: jest.fn(),
   findOneOrFail: jest.fn().mockResolvedValue({ initialValue: 0 }),
+  findOneByOrFail: jest.fn().mockResolvedValue(null),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
@@ -951,6 +953,87 @@ describe('BillingEngineService', () => {
         'i1',
         expect.objectContaining({ confirmation: 'MISSING_READING' }),
       );
+    });
+  });
+
+  describe('导入租约水电接续出账', () => {
+    it('数据截止日尚未到达也按接续点出账', async () => {
+      const imported = buildLease({
+        startDate: utc('2026-09-01'),
+        endDate: utc('2027-08-31'),
+        status: LeaseStatus.ACTIVE,
+        importHandover: {
+          sourceName: '台账',
+          leaseRef: 'L1',
+          batchId: 'b1',
+          cutoffDate: '2026-09-25',
+          termType: '固定期限',
+          occupancy: '在住',
+          rentKnown: true,
+          cycleKnown: true,
+          waterPriceKnown: true,
+          powerPriceKnown: true,
+          depositKnown: true,
+          keyDepositKnown: true,
+          rentFrom: '2026-10-01',
+          waterReadingId: 'reading-base',
+          powerReadingId: null,
+          waterBillingMode: 'METERED',
+          powerBillingMode: 'INCLUDED',
+          managementStatus: 'MANAGED',
+          managedAt: '2026-09-25T00:00:00.000Z',
+        },
+      });
+      const importedLeaseRepo = {
+        ...createRepoMock(),
+        findOne: jest.fn().mockResolvedValue(imported),
+      };
+      const repos = new Map<unknown, RepoMock>([
+        [Lease, importedLeaseRepo],
+        [Bill, billsRepo],
+        [BillItem, billItemsRepo],
+        [MeterReading, meterReadingsRepo],
+      ]);
+      const dataSource = {
+        getRepository: (entity: unknown) => repos.get(entity),
+        transaction: (run: (manager: unknown) => unknown) =>
+          run({ getRepository: (entity: unknown) => repos.get(entity) }),
+      };
+      const engine = new BillingEngineService(
+        dataSource as unknown as DataSource,
+        paymentsService as unknown as PaymentsService,
+        leaseQueryService as unknown as LeaseQueryService,
+        depositService as unknown as DepositService,
+        metersService as unknown as MetersService,
+        { record: jest.fn() } as unknown as OutboxPublisher,
+      );
+      billsRepo.find.mockResolvedValue([]);
+      billItemsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOneByOrFail.mockResolvedValue({
+        id: 'reading-base',
+        meterId: 'mw1',
+        readingDate: utc('2026-08-31'),
+        value: 120,
+      });
+      meterReadingsRepo.findOne.mockResolvedValue({
+        id: 'reading-current',
+        meterId: 'mw1',
+        readingDate: utc('2026-09-05'),
+        value: 123,
+      });
+
+      const bills = await engine.generateLeaseBills(imported, {
+        today: utc('2026-09-20'),
+      });
+
+      expect(bills).toHaveLength(1);
+      expect(bills[0].items).toEqual([
+        expect.objectContaining({
+          name: '水费',
+          amount: 15,
+          periodEnd: utc('2026-09-05'),
+        }),
+      ]);
     });
   });
 });

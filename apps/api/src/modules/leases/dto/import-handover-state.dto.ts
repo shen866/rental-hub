@@ -15,8 +15,10 @@ export class ImportHandoverStateDto implements ImportHandover {
   @ApiProperty({ description: '导入批次 ID' })
   batchId: string;
 
-  @ApiProperty({ description: '接管日期' })
-  takeoverDate: string;
+  @ApiProperty({
+    description: '数据截止日：旧台账收款快照锚点与计费接续默认起点',
+  })
+  cutoffDate: string;
 
   @ApiProperty({ description: '合同期限：固定期限 / 不定期 / 待核实' })
   termType: string;
@@ -45,35 +47,35 @@ export class ImportHandoverStateDto implements ImportHandover {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: '首个未由旧账覆盖的租金账期开始日；null 待接管',
+    description: '首个未由旧账覆盖的租金账期开始日；null 待确认',
   })
   rentFrom: string | null;
 
   @ApiProperty({
     type: String,
     nullable: true,
-    description: '最后已结算水表读数 ID；null 待接管',
+    description: '最后已结算水表读数 ID；null 待确认',
   })
   waterReadingId: string | null;
 
   @ApiProperty({
     type: String,
     nullable: true,
-    description: '最后已结算电表读数 ID；null 待接管',
+    description: '最后已结算电表读数 ID；null 待确认',
   })
   powerReadingId: string | null;
 
   @ApiProperty({
     enum: ['METERED', 'FIXED', 'INCLUDED'],
     nullable: true,
-    description: '水费计费方式；null 待接管',
+    description: '水费计费方式；null 待确认',
   })
   waterBillingMode: ImportHandover['waterBillingMode'];
 
   @ApiProperty({
     enum: ['METERED', 'FIXED', 'INCLUDED'],
     nullable: true,
-    description: '电费计费方式；null 待接管',
+    description: '电费计费方式；null 待确认',
   })
   powerBillingMode: ImportHandover['powerBillingMode'];
 
@@ -83,7 +85,7 @@ export class ImportHandoverStateDto implements ImportHandover {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: '完成接管并发布到经营域的时间',
+    description: '完成迁入确认并启用经营的时间',
   })
   managedAt: string | null;
 }

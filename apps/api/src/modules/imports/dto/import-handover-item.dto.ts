@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { LeaseListItemResponseDto } from '../../leases';
 
-/** 接管检查列表项：导入租约连同待核实历史账单的合计。 */
+/** 迁入检查列表项：导入租约连同待核实历史账单的合计。 */
 export class ImportHandoverItemDto {
   @ApiProperty({
     type: [String],

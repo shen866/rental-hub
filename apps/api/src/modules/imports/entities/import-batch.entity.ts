@@ -19,7 +19,8 @@ export class ImportBatch {
   @Column({ type: 'jsonb', nullable: true })
   options?: {
     sourceName: string;
-    takeoverDate: string;
+    /** 数据截止日：旧台账收款快照锚点与计费接续默认起点 */
+    cutoffDate: string;
     mode: 'INITIAL' | 'SUPPLEMENT';
   } | null;
 

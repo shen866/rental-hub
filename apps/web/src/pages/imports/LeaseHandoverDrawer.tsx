@@ -41,6 +41,7 @@ import type {
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
 import {
   getBaselineReadings,
+  getDefaultBaselineReading,
   getDefaultRentFrom,
 } from '../../lib/import-defaults';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
@@ -93,24 +94,21 @@ function RentFromDefault({ value }: { value?: string }) {
   return null;
 }
 
-/** 根据接管计费方式展示必要字段，避免用虚构的表计读数代表固定费或含租。 */
+/** 根据接续计费方式展示必要字段，避免用虚构的表计读数代表固定费或含租。 */
 function MeterBillingFields({
   form,
   meterLabel,
   priceKnown,
   options,
+  defaultReadingId,
 }: {
   form: FormInstance<MeterFormValues>;
   meterLabel: '水' | '电';
   priceKnown: boolean;
   options: { value: string; label: string; readingDate: string }[];
+  defaultReadingId?: string;
 }) {
   const billingMode = Form.useWatch('billingMode', form);
-  const latest = options[0];
-  const defaultReadingId =
-    latest && options[1]?.readingDate !== latest.readingDate
-      ? latest.value
-      : undefined;
   useEffect(() => {
     if (
       billingMode !== 'METERED' ||
@@ -163,7 +161,7 @@ function MeterBillingFields({
               <Form.Item
                 name="readingId"
                 label="起算读数（最后已结算终值）"
-                extra="默认选择导入的最后一次可用读数，可修改；请核对它是否为最后已结算读数。"
+                extra="默认选择数据截止日前的最后一次可用读数，可修改；请核对它是否为最后已结算读数。"
                 tooltip={`从该读数起算后续用量；须与最后一笔历史${meterLabel}费结束日一致`}
                 rules={[{ required: true, message: '请选择起算读数' }]}
               >
@@ -171,7 +169,7 @@ function MeterBillingFields({
                   showSearch
                   optionFilterProp="label"
                   options={options}
-                  placeholder="选择本租约起租后、接管日前的读数"
+                  placeholder="选择本租约最后已结算读数（与历史账单期末一致）"
                   notFoundContent="无可用读数，请点击下方「补录历史读数」"
                 />
               </Form.Item>
@@ -201,7 +199,7 @@ function MeterBillingFields({
 export type HandoverLease =
   Lease | LeaseListItemResponseDto | LeaseDetailResponseDto;
 
-/** 读数选项：只列本租约起租后、接管日前的读数，排除已归属其他租约的记录。 */
+/** 起算读数候选项与默认值：候选含数据截止日之后如实登记的读数，默认值仍以截止日为锚点。 */
 function useBaselineOptions(
   lease: HandoverLease | null,
   meterType: 'WATER' | 'POWER',
@@ -209,16 +207,25 @@ function useBaselineOptions(
 ) {
   return useMemo(() => {
     const handover = lease?.importHandover;
-    if (!lease || !handover) return [];
-    return getBaselineReadings(lease, readings ?? []).map((r) => ({
-      readingDate: dayjs(r.readingDate).format('YYYY-MM-DD'),
-      value: r.id,
-      label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
-    }));
+    const items = readings ?? [];
+    return {
+      options:
+        lease && handover
+          ? getBaselineReadings(lease, items).map((r) => ({
+              readingDate: dayjs(r.readingDate).format('YYYY-MM-DD'),
+              value: r.id,
+              label: `${formatDate(r.readingDate)} · 读数 ${r.value}（${meterType === 'WATER' ? '水' : '电'}表）`,
+            }))
+          : [],
+      defaultReadingId:
+        lease && handover
+          ? getDefaultBaselineReading(lease, items)?.id
+          : undefined,
+    };
   }, [lease, readings, meterType]);
 }
 
-/** 接管办理抽屉：期限、租金、水电起算读数、押金、待核实账单分区独立确认。 */
+/** 迁入确认抽屉：期限、租金、水电起算读数、押金、待核实账单分区独立确认。 */
 export function LeaseHandoverDrawer({
   lease,
   onClose,
@@ -248,6 +255,7 @@ export function LeaseHandoverDrawer({
 
   const occupancyValue = Form.useWatch('occupancy', occupancyForm);
   const rentCycleValue = Form.useWatch('rentCycle', rentForm);
+  const rentFromValue = Form.useWatch('rentFrom', rentForm);
   const readiness = useImportsControllerHandovers(undefined, {
     query: { enabled: !!lease && blockers === undefined },
   });
@@ -279,7 +287,7 @@ export function LeaseHandoverDrawer({
   const publishMutation = useImportsControllerPublish({
     mutation: {
       onSuccess: () => {
-        message.success('接管完成，租约和账单已进入正常经营管理');
+        message.success('迁入完成，租约和账单已进入正常经营管理');
         void queryClient.invalidateQueries({
           queryKey: getImportsControllerHandoversQueryKey(),
         });
@@ -457,7 +465,7 @@ export function LeaseHandoverDrawer({
       render: (_, record) => formatAmount(record.totalAmount),
     },
     {
-      title: '截至接管日前一日累计已收',
+      title: '截至数据截止日前一日累计已收',
       key: 'openingPaid',
       width: 230,
       render: (_, record) => (
@@ -502,7 +510,7 @@ export function LeaseHandoverDrawer({
     return Promise.resolve();
   };
 
-  // 已退租归档的租约仅核实账单；收费接管只适用于在住租约（后端校验一致）
+  // 已退租归档的租约仅核实账单；收费接续只适用于在住租约（后端校验一致）
   const isActiveLease =
     handover?.occupancy === '在住' ||
     (handover?.occupancy === '待核实' && occupancyValue === '在住');
@@ -510,7 +518,7 @@ export function LeaseHandoverDrawer({
     lease && handover && billsData
       ? getDefaultRentFrom(
           lease.startDate,
-          handover.takeoverDate,
+          handover.cutoffDate,
           handover.cycleKnown ? lease.rentCycle : rentCycleValue,
           billsData.data.items,
         )
@@ -524,8 +532,8 @@ export function LeaseHandoverDrawer({
     <Drawer
       title={
         lease
-          ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''} · ${lease.tenant?.name ?? '租客'} 接管办理`
-          : '接管办理'
+          ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''} · ${lease.tenant?.name ?? '租客'} 迁入确认`
+          : '迁入确认'
       }
       size={720}
       footer={
@@ -560,8 +568,8 @@ export function LeaseHandoverDrawer({
     >
       {lease && handover && (
         <Typography.Paragraph type="secondary">
-          来源台账 {handover.sourceName}（编号 {handover.leaseRef}）· 接管日{' '}
-          {formatDate(handover.takeoverDate)}
+          来源台账 {handover.sourceName}（编号 {handover.leaseRef}）· 数据截止日{' '}
+          {formatDate(handover.cutoffDate)}
           {handover.occupancy === '在住'
             ? '。核对旧账覆盖范围后一次保存已填写资料，未填写项目可稍后补充。'
             : handover.occupancy === '已退租'
@@ -619,7 +627,7 @@ export function LeaseHandoverDrawer({
           showIcon
           title={
             canPublish
-              ? '全部接管检查已完成，可以发布到正常经营管理'
+              ? '全部接续检查已完成，可以启用经营'
               : '当前数据仍隔离在导入模块，不会出现在租约和账单管理中'
           }
           action={
@@ -641,7 +649,7 @@ export function LeaseHandoverDrawer({
           <Form form={occupancyForm} layout="vertical" preserve={false}>
             <Form.Item
               name="occupancy"
-              label="截至接管日的居住情况"
+              label="数据截止日时的居住情况"
               rules={[{ required: true, message: '请选择居住情况' }]}
             >
               <Radio.Group>
@@ -661,7 +669,7 @@ export function LeaseHandoverDrawer({
                       style={{ width: '100%' }}
                       disabledDate={(day) =>
                         day.isBefore(dayjs(lease.startDate), 'day') ||
-                        !day.isBefore(dayjs(handover.takeoverDate), 'day')
+                        day.isAfter(dayjs(), 'day')
                       }
                     />
                   </Form.Item>
@@ -720,7 +728,7 @@ export function LeaseHandoverDrawer({
           )}
 
           {!handover.rentFrom && (
-            <Card size="small" title="租金接管" style={{ marginBottom: 16 }}>
+            <Card size="small" title="租金接续" style={{ marginBottom: 16 }}>
               {handover.termType === '待核实' && (
                 <Alert
                   type="info"
@@ -736,7 +744,7 @@ export function LeaseHandoverDrawer({
                 <Form.Item
                   name="rentFrom"
                   label="首个新账期开始日"
-                  extra="默认沿用起租日和付款周期，选择接管后首个未被旧账覆盖的账期，可手动修改。"
+                  extra="默认沿用起租日和付款周期，选择首个未被旧账覆盖的账期，可手动修改。"
                   tooltip="首个未被旧账覆盖的租金账期开始日，须与起租日和付款周期对齐"
                   rules={[
                     { required: true, message: '请选择首个新账期开始日' },
@@ -745,17 +753,22 @@ export function LeaseHandoverDrawer({
                   <DatePicker
                     style={{ width: '100%' }}
                     disabledDate={(d) =>
-                      d.isBefore(
-                        dayjs(
-                          handover.takeoverDate > lease.startDate
-                            ? handover.takeoverDate
-                            : lease.startDate,
-                        ),
-                        'day',
-                      )
+                      d.isBefore(dayjs(lease.startDate), 'day')
                     }
                   />
                 </Form.Item>
+                {rentFromValue &&
+                  dayjs(rentFromValue).isBefore(
+                    dayjs(handover.cutoffDate),
+                    'day',
+                  ) && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      title="该日期早于数据截止日，系统将为截止日之前的期间补出账单，请确认旧台账该期间未收费"
+                      style={{ marginBottom: 12 }}
+                    />
+                  )}
                 {!handover.rentKnown && (
                   <Form.Item
                     name="rentAmount"
@@ -784,7 +797,7 @@ export function LeaseHandoverDrawer({
           )}
 
           {!handover.waterBillingMode && (
-            <Card size="small" title="水费接管" style={{ marginBottom: 16 }}>
+            <Card size="small" title="水费接续" style={{ marginBottom: 16 }}>
               <Button
                 style={{ marginBottom: 12 }}
                 onClick={() => setReadingModalOpen(true)}
@@ -801,14 +814,15 @@ export function LeaseHandoverDrawer({
                   form={waterForm}
                   meterLabel="水"
                   priceKnown={handover.waterPriceKnown}
-                  options={waterOptions}
+                  options={waterOptions.options}
+                  defaultReadingId={waterOptions.defaultReadingId}
                 />
               </Form>
             </Card>
           )}
 
           {!handover.powerBillingMode && (
-            <Card size="small" title="电费接管" style={{ marginBottom: 16 }}>
+            <Card size="small" title="电费接续" style={{ marginBottom: 16 }}>
               <Button
                 style={{ marginBottom: 12 }}
                 onClick={() => setReadingModalOpen(true)}
@@ -825,7 +839,8 @@ export function LeaseHandoverDrawer({
                   form={powerForm}
                   meterLabel="电"
                   priceKnown={handover.powerPriceKnown}
-                  options={powerOptions}
+                  options={powerOptions.options}
+                  defaultReadingId={powerOptions.defaultReadingId}
                 />
               </Form>
             </Card>
@@ -836,7 +851,7 @@ export function LeaseHandoverDrawer({
               <Alert
                 type="info"
                 showIcon
-                title="填写截至接管日前一日的累计收/退/抵扣，余额 = 已收 − 已退 − 已抵扣"
+                title="填写截至数据截止日前一日的累计收/退/抵扣，余额 = 已收 − 已退 − 已抵扣"
                 style={{ marginBottom: 12 }}
               />
               <Form form={depositForm} layout="vertical" preserve={false}>

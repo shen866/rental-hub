@@ -180,7 +180,7 @@ export function BillDetailDrawer({
                 <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
               )}
             {bill.status === BillStatus.UNVERIFIED && (
-              <Tooltip title="核实该历史账单截至接管日前一日的累计已收">
+              <Tooltip title="核实该历史账单截至数据截止日前一日的累计已收">
                 <Button
                   type="primary"
                   size="small"

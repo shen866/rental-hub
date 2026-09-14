@@ -39,7 +39,7 @@ const previewResult = {
   stats: {},
   options: {
     sourceName: '旧台账',
-    takeoverDate: '2026-09-01',
+    cutoffDate: '2026-09-01',
     mode: 'INITIAL',
   },
 };
@@ -75,10 +75,7 @@ it('文件与日期在同一页，上传后自动保存并进入当前任务检�
   });
   await user.upload(input, file);
   expect(screen.getByLabelText('台账来源')).toHaveValue('旧台账');
-  await user.type(
-    screen.getByLabelText('从哪天开始用本系统管理'),
-    '2026-09-01',
-  );
+  await user.type(screen.getByLabelText('数据截止日'), '2026-09-01');
   await user.tab();
   await user.click(screen.getByRole('button', { name: '上传并检查' }));
   await waitFor(() =>
@@ -86,7 +83,7 @@ it('文件与日期在同一页，上传后自动保存并进入当前任务检�
       data: {
         file,
         sourceName: '旧台账',
-        takeoverDate: '2026-09-01',
+        cutoffDate: '2026-09-01',
         mode: 'INITIAL',
       },
     }),

@@ -23,7 +23,7 @@ const PREVIEW_STATS: { key: string; title: string; money?: boolean }[] = [
   { key: 'reduction', title: '减免', money: true },
   { key: 'outstanding', title: '确定欠款', money: true },
   { key: 'unverified', title: '待核实金额', money: true },
-  { key: 'awaitingHandover', title: '待接管租约' },
+  { key: 'awaitingHandover', title: '待启用租约' },
 ];
 
 /** 单个 Sheet 的预览表：列由首行的中文键动态生成 */

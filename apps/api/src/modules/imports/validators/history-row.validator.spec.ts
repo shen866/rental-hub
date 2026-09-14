@@ -22,13 +22,16 @@ const bill = {
   periodEnd: '2026-08-31',
   totalAmount: 1800,
 };
-const validate = (data: Partial<HistoryParseResult>) =>
-  new HistoryRowValidator().validate({
-    leases: [],
-    bills: [],
-    readings: [],
-    ...data,
-  });
+const validate = (data: Partial<HistoryParseResult>, today = '2026-09-14') =>
+  new HistoryRowValidator().validate(
+    {
+      leases: [],
+      bills: [],
+      readings: [],
+      ...data,
+    },
+    today,
+  );
 describe('历史事实校验', () => {
   it('日期不溢出，不接受非法闰日', () => {
     expect(normalizeHistoryDate('2026-02-29')).toBeNull();
@@ -109,5 +112,64 @@ describe('历史事实校验', () => {
         ],
       }).errors,
     ).toEqual([]);
+  });
+  it('起租、退租、抄表日期在未来直接拒绝', () => {
+    expect(
+      validate({ leases: [{ ...lease, startDate: '2026-09-15' }] }).errors,
+    ).toEqual([
+      expect.objectContaining({
+        column: '租约开始日期',
+        message: '起租日期在未来；尚未起租的合同请走正常签约',
+      }),
+    ]);
+    expect(
+      validate({
+        leases: [
+          { ...lease, occupancy: '已退租', terminatedDate: '2026-09-15' },
+        ],
+      }).errors,
+    ).toEqual([
+      expect.objectContaining({
+        column: '实际退租日期',
+        message: '退租日期不能是未来日期',
+      }),
+    ]);
+    expect(
+      validate({
+        readings: [
+          {
+            rowNumber: 2,
+            apartmentName: '公寓',
+            roomNo: '001',
+            readingDate: '2026-09-15',
+            waterValue: 1,
+          },
+        ],
+      }).errors,
+    ).toEqual([
+      expect.objectContaining({
+        column: '抄表日期',
+        message: '抄表日期不能是未来日期',
+      }),
+    ]);
+  });
+  it('账单费用期间在未来只提示不阻断', () => {
+    const result = validate({
+      bills: [
+        {
+          ...bill,
+          billingDate: '2026-09-01',
+          periodStart: '2026-09-01',
+          periodEnd: '2026-09-30',
+        },
+      ],
+    });
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([
+      expect.objectContaining({
+        row: '历史账单 第2行',
+        message: '该账单费用期间在未来，请核对是否填错年份',
+      }),
+    ]);
   });
 });

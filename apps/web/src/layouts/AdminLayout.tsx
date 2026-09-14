@@ -50,7 +50,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/deposits': '押金台账',
   '/organization': '组织管理',
   '/imports/history': '历史数据导入',
-  '/imports/handover': '接管检查',
+  '/imports/handover': '迁入确认',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -149,7 +149,7 @@ export default function AdminLayout() {
     };
   }, []);
 
-  /** 侧边栏徽标：账单逾期（红）/ 接管待办理（琥珀）。退房验收在结算事务内闭环，无可办理的独立待办，不设徽标 */
+  /** 侧边栏徽标：账单逾期（红）/ 迁入待办理（琥珀）。退房验收在结算事务内闭环，无可办理的独立待办，不设徽标 */
   const overdueQuery = useBillsControllerOverdueSummary({
     query: { refetchInterval: 60_000 },
   });
@@ -287,7 +287,7 @@ export default function AdminLayout() {
           {
             key: '/imports/handover',
             icon: <FileTextOutlined />,
-            label: '接管检查',
+            label: '迁入确认',
             path: '/imports/handover',
             badge: handoverPendingCount || undefined,
             badgeTone: 'warn',

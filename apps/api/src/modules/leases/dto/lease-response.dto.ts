@@ -10,7 +10,7 @@ import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 export class LeaseResponseDto {
   @ApiPropertyOptional({
     type: ImportHandoverStateDto,
-    description: '历史来源与收费接管范围，未确认项为 null',
+    description: '历史来源与收费接续范围，未确认项为 null',
   })
   importHandover?: ImportHandoverStateDto | null;
 

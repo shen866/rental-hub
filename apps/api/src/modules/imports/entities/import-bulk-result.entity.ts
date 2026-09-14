@@ -13,6 +13,8 @@ export class ImportBulkResult {
   @PrimaryGeneratedColumn('uuid') id: string;
   @Column('uuid') runId: string;
   @Column('uuid') leaseId: string;
+  /** 逐账单批量操作（如核实期初已收）的结果回指账单；按租约的批量操作留空 */
+  @Column({ type: 'uuid', nullable: true }) billId: string | null;
   @Column('uuid') operatorId: string;
   @Column() action: string;
   @Column() status: string;

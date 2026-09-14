@@ -59,7 +59,7 @@ export class ImportReadingService {
         parsed.data,
         {
           sourceName: state.sourceName,
-          takeoverDate: state.takeoverDate,
+          cutoffDate: state.cutoffDate,
           mode: 'SUPPLEMENT',
         },
         state.batchId,

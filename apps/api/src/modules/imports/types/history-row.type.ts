@@ -78,7 +78,7 @@ export interface HistoryParseResult {
 export type HistoryImportData = HistoryParseResult;
 export interface ImportOptions {
   sourceName: string;
-  takeoverDate: string;
+  cutoffDate: string;
   mode: 'INITIAL' | 'SUPPLEMENT';
 }
 export interface HistoryValidationError {

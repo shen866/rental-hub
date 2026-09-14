@@ -76,7 +76,7 @@ export function ImportReadingModal({
       onOk={() => void save()}
     >
       <Typography.Paragraph type="secondary">
-        日期须在起租日至开始管理日前一日之间。只填写已有读数，空白不会补零。保存读数不代表已经确认结算。
+        日期须在起租日至今天之间，按实际抄表日期如实记录。只填写已有读数，空白不会补零。保存读数不代表已经确认结算。
       </Typography.Paragraph>
       <Form form={form} layout="vertical">
         <Form.Item
@@ -87,7 +87,7 @@ export function ImportReadingModal({
           <DatePicker
             disabledDate={(date) =>
               date.isBefore(dayjs(lease.startDate), 'day') ||
-              !date.isBefore(dayjs(lease.importHandover?.takeoverDate), 'day')
+              date.isAfter(dayjs(), 'day')
             }
           />
         </Form.Item>

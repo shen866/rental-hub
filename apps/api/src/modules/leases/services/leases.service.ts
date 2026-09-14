@@ -106,7 +106,7 @@ export class LeasesService {
       .getExists();
     if (stagedOccupancy)
       throw new BadRequestException(
-        '该房间存在待接管的导入租约，请先在导入模块处理',
+        '该房间存在待启用的导入租约，请先在导入模块处理',
       );
     await this.apartmentsService.assertApartmentRentable(room.apartmentId);
     const tenant = await this.tenantsRepository.findOne({
@@ -214,7 +214,7 @@ export class LeasesService {
     });
     if (!lease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(lease.importHandover))
-      throw new BadRequestException('该租约仍在导入模块中，请先完成接管检查');
+      throw new BadRequestException('该租约仍在导入模块中，请先完成迁入确认');
     if (lease.status !== LeaseStatus.DRAFT) {
       throw new BadRequestException('仅草稿状态的租约可以激活');
     }

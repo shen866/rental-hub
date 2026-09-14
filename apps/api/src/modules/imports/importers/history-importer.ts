@@ -387,20 +387,13 @@ export class HistoryImporter {
       );
   }
 
-  /** 导入事实后全部保持待接管；运行时数值占位由 known 标记隔离，不参与计费。 */
+  /** 导入事实后全部保持待启用；运行时数值占位由 known 标记隔离，不参与计费。 */
   private async importLease(context: Context, row: HistoryLeaseRow) {
     const apartment = await this.apartment(context, row.apartmentName!);
     if (await this.existing(context, apartment.id, 'lease', row.leaseRef!, row))
       return;
     const room = await this.room(context, apartment.id, row.roomNo!, true);
     await this.assertLeaseInterval(context, room, row);
-    if (
-      row.startDate! >= context.options.takeoverDate ||
-      (row.terminatedDate && row.terminatedDate >= context.options.takeoverDate)
-    )
-      throw new BadRequestException(
-        '历史起租和退租日期须早于接管日；接管后的事件请在日常业务中登记',
-      );
     const tenant = await this.tenant(context, apartment.id, row);
     const lease = await context.manager.getRepository(Lease).save({
       roomId: room.id,
@@ -415,7 +408,7 @@ export class HistoryImporter {
       keyDepositAmount: row.keyDepositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
-      // 与日常签约一致：到期自动续租默认开启（F-21），接管方可逐份关闭
+      // 与日常签约一致：到期自动续租默认开启（F-21），迁入方可逐份关闭
       autoRenew: true,
       status:
         row.occupancy === '已退租' ? LeaseStatus.TERMINATED : LeaseStatus.DRAFT,
@@ -424,7 +417,7 @@ export class HistoryImporter {
         sourceName: context.options.sourceName,
         leaseRef: row.leaseRef!,
         batchId: context.batchId,
-        takeoverDate: context.options.takeoverDate,
+        cutoffDate: context.options.cutoffDate,
         termType: row.termType!,
         occupancy: row.occupancy!,
         rentKnown: row.rentAmount !== undefined,
@@ -495,7 +488,7 @@ export class HistoryImporter {
       refundedAmount: refunded,
       deductedAmount: deducted,
       status,
-      note: `历史期初余额，截至 ${context.options.takeoverDate} 前一日`,
+      note: `历史期初余额，截至 ${context.options.cutoffDate} 前一日`,
     });
     for (const [transactionType, value] of [
       [DepositTransactionType.CHARGE, paid],
@@ -540,9 +533,9 @@ export class HistoryImporter {
       );
     if (
       lease.importHandover &&
-      lease.importHandover.takeoverDate !== context.options.takeoverDate
+      lease.importHandover.cutoffDate !== context.options.cutoffDate
     )
-      throw new BadRequestException('补录必须沿用原租约接管日期');
+      throw new BadRequestException('补录必须沿用原租约数据截止日');
     return lease;
   }
 
@@ -556,10 +549,6 @@ export class HistoryImporter {
       where: { id: lease.id },
       lock: { mode: 'pessimistic_write' },
     });
-    if (row.billingDate! >= context.options.takeoverDate)
-      throw new BadRequestException(
-        '历史账单出账日期须早于接管日；接管后账单请通过日常出账登记',
-      );
     const items = this.billItems(row);
     const existingItems = await context.manager.getRepository(BillItem).find({
       where: { bill: { leaseId: lease.id, status: Not(BillStatus.VOID) } },
@@ -584,7 +573,7 @@ export class HistoryImporter {
       row.periodEnd! >= handover.rentFrom
     )
       throw new BadRequestException(
-        '历史租金或固定费进入已接管期间，请先核对收费范围',
+        '历史租金或固定费进入已接续期间，请先核对收费范围',
       );
     const total = cents(row.totalAmount! - (row.reductionAmount ?? 0));
     const bill = await context.manager.getRepository(Bill).save({
@@ -688,10 +677,6 @@ export class HistoryImporter {
       : null;
     if (lease && lease.roomId !== room.id)
       throw new BadRequestException('读数房间与指定租约不一致');
-    if (row.readingDate! >= context.options.takeoverDate)
-      throw new BadRequestException(
-        '历史读数须早于接管日，之后读数请在抄表管理登记',
-      );
     for (const [type, value, code] of [
       [MeterType.WATER, row.waterValue, row.waterMeterCode],
       [MeterType.POWER, row.powerValue, row.powerMeterCode],
