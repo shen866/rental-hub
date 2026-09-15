@@ -33,10 +33,16 @@ export class PaymentsController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '收款记录列表（可按收款方式筛选）' })
+  @ApiOperation({ summary: '收款记录列表（可按收款方式与收款时间范围筛选）' })
   @ApiOkResponse({ type: PaginatedResponse(Payment) })
   list(@Query() query: ListPaymentsQueryDto) {
-    return this.paymentsService.list(query.method, query.page, query.pageSize);
+    return this.paymentsService.list(
+      query.method,
+      query.paidFrom,
+      query.paidTo,
+      query.page,
+      query.pageSize,
+    );
   }
 
   @Post(':id/reverse')

@@ -2804,6 +2804,24 @@
                 "DEPOSIT_DEDUCT"
               ]
             }
+          },
+          {
+            "name": "paidFrom",
+            "required": false,
+            "in": "query",
+            "description": "收款时间起始日（含当天）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paidTo",
+            "required": false,
+            "in": "query",
+            "description": "收款时间截止日（含当天）",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -2818,7 +2836,7 @@
             }
           }
         },
-        "summary": "收款记录列表（可按收款方式筛选）",
+        "summary": "收款记录列表（可按收款方式与收款时间范围筛选）",
         "tags": ["Payments"]
       }
     },
@@ -4527,6 +4545,24 @@
                 "DEPOSIT_DEDUCT"
               ]
             }
+          },
+          {
+            "name": "paidFrom",
+            "required": false,
+            "in": "query",
+            "description": "付款时间起始日（含当天）",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paidTo",
+            "required": false,
+            "in": "query",
+            "description": "付款时间截止日（含当天）",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4541,7 +4577,7 @@
             }
           }
         },
-        "summary": "付款记录列表（可按付款方式筛选）",
+        "summary": "付款记录列表（可按付款方式与付款时间范围筛选）",
         "tags": ["Disbursements"]
       }
     },

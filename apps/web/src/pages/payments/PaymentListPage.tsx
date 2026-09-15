@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import {
   App,
   Button,
@@ -37,11 +37,16 @@ export default function PaymentListPage() {
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
-  const { page, pageSize, setPage, pagination } = usePagination();
+  const { page, pageSize, pagination } = usePagination({
+    resetDeps: [method, range],
+  });
   const rangeId = useId();
 
-  const { data, isLoading, refetch } = usePaymentsControllerList({
+  const [paidFrom, paidTo] = range ?? [null, null];
+  const { data, isLoading, refetch, isFetching } = usePaymentsControllerList({
     method,
+    paidFrom: paidFrom ? paidFrom.format('YYYY-MM-DD') : undefined,
+    paidTo: paidTo ? paidTo.format('YYYY-MM-DD') : undefined,
     page,
     pageSize,
   });
@@ -55,15 +60,7 @@ export default function PaymentListPage() {
       onError: showError,
     },
   });
-  const payments = useMemo(() => {
-    const list = data?.data?.items ?? [];
-    if (!range?.[0] || !range?.[1]) return list;
-    const [start, end] = range;
-    return list.filter((payment) => {
-      const paidAt = payment.paidAt;
-      return !start.isAfter(paidAt, 'day') && !end.isBefore(paidAt, 'day');
-    });
-  }, [data, range]);
+  const payments = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
 
   const totalAmount = payments.reduce((sum, p) => sum + p.amount, 0);
@@ -181,10 +178,7 @@ export default function PaymentListPage() {
               style={{ width: 160 }}
               options={enumOptions(PAYMENT_METHOD)}
               value={method}
-              onChange={(value) => {
-                setMethod(value);
-                setPage(1);
-              }}
+              onChange={(value) => setMethod(value)}
             />
             <DatePicker.RangePicker
               id={rangeId}
@@ -198,7 +192,7 @@ export default function PaymentListPage() {
       <PageCard>
         <Table<Payment>
           rowKey="id"
-          loading={isLoading}
+          loading={isLoading || isFetching}
           dataSource={payments}
           columns={columns}
           locale={{
