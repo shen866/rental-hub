@@ -26,8 +26,10 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
   Res,
   UploadedFile,
@@ -63,7 +65,16 @@ import {
   VerifyOpeningBillsDto,
 } from './dto/import-opening-bills.dto';
 import { ImportBatch } from './entities/import-batch.entity';
-import type { ImportOptions } from './types/history-row.type';
+import {
+  BILL_SHEET_NAME,
+  LEASE_SHEET_NAME,
+  READING_SHEET_NAME,
+  type ImportOptions,
+} from './types/history-row.type';
+import {
+  ImportRowValuesDto,
+  UpdateImportRowDto,
+} from './dto/import-row-values.dto';
 import { ImportsService } from './imports.service';
 import { ImportReadingService } from './import-reading.service';
 import { ImportReadingDto } from './dto/import-reading.dto';
@@ -314,5 +325,51 @@ export class ImportsController {
   @ApiOkResponse({ type: ImportHistoryPreviewResultDto })
   detail(@Param('batchId', ParseUUIDPipe) batchId: string) {
     return this.importsService.detail(batchId);
+  }
+
+  @Get('batches/:batchId/rows/:sheet/:rowNumber')
+  @ApiOperation({
+    summary: '查看错误行：文件原值、覆盖层合并值与该行修正记录',
+  })
+  @ApiOkResponse({ type: ImportRowValuesDto })
+  rowValues(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('sheet') sheet: string,
+    @Param('rowNumber', ParseIntPipe) rowNumber: number,
+  ): Promise<ImportRowValuesDto> {
+    this.assertBusinessSheet(sheet);
+    return this.importsService.rowValues(batchId, sheet, rowNumber);
+  }
+
+  @Put('batches/:batchId/rows/:sheet/:rowNumber')
+  @ApiOperation({
+    summary: '在线修正错误行：upsert 覆盖层或还原为文件值，不触发重校验',
+  })
+  @ApiOkResponse({ type: ImportRowValuesDto })
+  updateRowValues(
+    @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('sheet') sheet: string,
+    @Param('rowNumber', ParseIntPipe) rowNumber: number,
+    @Body() input: UpdateImportRowDto,
+    @CurrentUser() user: User,
+  ): Promise<Record<string, unknown>> {
+    this.assertBusinessSheet(sheet);
+    return this.importsService.applyRowCorrection(
+      batchId,
+      sheet,
+      rowNumber,
+      input.set,
+      input.revert,
+      user.id,
+      input.reason,
+    );
+  }
+
+  /** :sheet 只允许三张业务工作表（与解析器内部表名一致） */
+  private assertBusinessSheet(sheet: string) {
+    if (
+      ![LEASE_SHEET_NAME, BILL_SHEET_NAME, READING_SHEET_NAME].includes(sheet)
+    )
+      throw new BadRequestException(`未知工作表：${sheet}`);
   }
 }

@@ -18,6 +18,7 @@ import { BillItem } from '../bills/entities/bill-item.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
+import { ImportCorrection } from './entities/import-correction.entity';
 import { ImportRecord } from './entities/import-record.entity';
 import { ImportSource } from './entities/import-source.entity';
 import {
@@ -25,13 +26,15 @@ import {
   LEASE_COLUMNS,
   BILL_COLUMNS,
   READING_COLUMNS,
+  type ColumnDescriptor,
 } from './parsers/history-excel.parser';
 import {
   HistoryRowValidator,
   normalizeHistoryDate,
 } from './validators/history-row.validator';
-import { groupImportRows } from './importers/import-groups';
+import { groupImportRows, IMPORT_SHEET_NAMES } from './importers/import-groups';
 import { HistoryImporter } from './importers/history-importer';
+import { errorCategoryOf } from './utils/error-category';
 import {
   emptyStats,
   historyFingerprint,
@@ -42,11 +45,13 @@ import type {
   HistoryParseResult,
   ImportOptions,
   HistoryValidationError,
+  RowCorrection,
 } from './types/history-row.type';
 import {
   ImportHistoryPreviewResultDto,
   ImportHistoryConfirmResultDto,
 } from './dto/import-history-result.dto';
+import type { ImportRowValuesDto } from './dto/import-row-values.dto';
 
 /** 预览和提交使用相同业务写入路径；预览在数据库事务中验证后回滚。 */
 @Injectable()
@@ -156,6 +161,156 @@ export class ImportsService {
   /** 只锁定实际导入事务的专用通道，防止跨批次并发创建相同来源记录。 */
   private async lockImport(manager: EntityManager) {
     await manager.query('SELECT pg_advisory_xact_lock(1788800000)');
+  }
+
+  /** 批次的在线修正覆盖层；preview/refresh/confirm 三处解析后统一套用，保证预览口径=导入口径。 */
+  private async correctionsOf(
+    batchId: string,
+    manager?: EntityManager,
+  ): Promise<RowCorrection[]> {
+    const rows = await (manager ?? this.dataSource)
+      .getRepository(ImportCorrection)
+      .find({ where: { batchId } });
+    return rows.map(({ sheetName, rowNumber, field, value }) => ({
+      sheetName,
+      rowNumber,
+      field,
+      value,
+    }));
+  }
+
+  /** 工作表名 → 列定义；非三张业务表一律拒绝（与解析器内部表名一致） */
+  private sheetColumns(sheet: string): ColumnDescriptor[] {
+    const columns: Record<string, ColumnDescriptor[]> = {
+      [IMPORT_SHEET_NAMES.leases]: LEASE_COLUMNS,
+      [IMPORT_SHEET_NAMES.bills]: BILL_COLUMNS,
+      [IMPORT_SHEET_NAMES.readings]: READING_COLUMNS,
+    };
+    const found = columns[sheet];
+    if (!found) throw new BadRequestException(`未知工作表：${sheet}`);
+    return found;
+  }
+
+  /** 解析结果中该工作表的行集合 */
+  private sheetRows(parsed: HistoryParseResult, sheet: string) {
+    if (sheet === IMPORT_SHEET_NAMES.leases) return parsed.leases;
+    if (sheet === IMPORT_SHEET_NAMES.bills) return parsed.bills;
+    return parsed.readings;
+  }
+
+  /** 在线修正只允许作用在待确认的草稿批次上 */
+  private async findPendingBatch(id: string) {
+    const batch = await this.findBatch(id);
+    if (batch.status !== ImportBatchStatus.PENDING)
+      throw new BadRequestException('该批次已完成');
+    return batch;
+  }
+
+  private assertRowNumber(rowNumber: number) {
+    if (!Number.isInteger(rowNumber) || rowNumber < 1)
+      throw new BadRequestException('行号须为正整数');
+  }
+
+  /** 该行当前生效的覆盖层（field → value） */
+  private async rowCorrectionMap(
+    batchId: string,
+    sheet: string,
+    rowNumber: number,
+  ): Promise<Record<string, unknown>> {
+    const rows = await this.dataSource.getRepository(ImportCorrection).find({
+      where: { batchId, sheetName: sheet, rowNumber },
+    });
+    return Object.fromEntries(rows.map((item) => [item.field, item.value]));
+  }
+
+  /**
+   * 错误行在线修正：set 逐字段 upsert 覆盖层、revert 逐字段删除覆盖层，
+   * 返回该行最新修正记录。不做重校验（由前端随后调 refresh）。
+   */
+  async applyRowCorrection(
+    batchId: string,
+    sheet: string,
+    rowNumber: number,
+    set: Record<string, unknown> | undefined,
+    revert: string[] | undefined,
+    operatorId: string,
+    reason?: string,
+  ): Promise<Record<string, unknown>> {
+    await this.findPendingBatch(batchId);
+    this.assertRowNumber(rowNumber);
+    const fields = new Set(
+      this.sheetColumns(sheet).map((column) => column.field),
+    );
+    const setEntries = Object.entries(set ?? {});
+    const revertFields = revert ?? [];
+    if (!setEntries.length && !revertFields.length)
+      throw new BadRequestException('请提供要修正的列或要还原的列');
+    for (const field of [
+      ...setEntries.map(([field]) => field),
+      ...revertFields,
+    ]) {
+      if (!fields.has(field)) throw new BadRequestException(`未知列：${field}`);
+    }
+    const repo = this.dataSource.getRepository(ImportCorrection);
+    const trimmedReason = reason?.trim() ? reason.trim() : null;
+    for (const [field, value] of setEntries) {
+      if (typeof value === 'string' && value.length > 1000)
+        throw new BadRequestException('内容过长（最多 1000 字）');
+      const storedValue = value === undefined ? null : value;
+      const existing = await repo.findOneBy({
+        batchId,
+        sheetName: sheet,
+        rowNumber,
+        field,
+      });
+      if (existing) {
+        existing.value = storedValue;
+        existing.operatorId = operatorId;
+        existing.reason = trimmedReason;
+        await repo.save(existing);
+      } else
+        await repo.save({
+          batchId,
+          sheetName: sheet,
+          rowNumber,
+          field,
+          value: storedValue,
+          operatorId,
+          reason: trimmedReason,
+        });
+    }
+    for (const field of revertFields)
+      await repo.delete({ batchId, sheetName: sheet, rowNumber, field });
+    return this.rowCorrectionMap(batchId, sheet, rowNumber);
+  }
+
+  /** 该行文件原值 + 覆盖层合并值 + 当前修正记录；覆盖该表全部列（空值为 null）。 */
+  async rowValues(
+    batchId: string,
+    sheet: string,
+    rowNumber: number,
+  ): Promise<ImportRowValuesDto> {
+    const batch = await this.findPendingBatch(batchId);
+    this.assertRowNumber(rowNumber);
+    const columns = this.sheetColumns(sheet);
+    const parsed = this.parser.parse(Buffer.from(batch.filePath!, 'base64'));
+    const row = this.sheetRows(parsed, sheet).find(
+      (item) => item.rowNumber === rowNumber,
+    );
+    if (!row) throw new NotFoundException(`「${sheet}」第${rowNumber}行不存在`);
+    const corrections = await this.rowCorrectionMap(batchId, sheet, rowNumber);
+    const record = row as unknown as Record<string, unknown>;
+    const fileValues: Record<string, unknown> = {};
+    const values: Record<string, unknown> = {};
+    for (const column of columns) {
+      const fileValue = record[column.field] ?? null;
+      fileValues[column.field] = fileValue;
+      values[column.field] =
+        column.field in corrections
+          ? (corrections[column.field] ?? null)
+          : fileValue;
+    }
+    return { fileValues, values, corrections };
   }
 
   /**
@@ -367,24 +522,89 @@ export class ImportsService {
       }
       if (problems.length) {
         failedRows += group.locations.length;
-        errors.push(...problems);
+        errors.push(
+          ...problems.map((problem) => this.locateGroupError(problem, group)),
+        );
         for (const row of group.locations) {
           if (!problems.some((problem) => problem.row === row))
-            errors.push({
-              row,
-              message: `关联数据存在错误，本行暂不导入。请先处理：${problems[0].row}`,
-            });
+            errors.push(
+              this.locateGroupError(
+                {
+                  row,
+                  message: `关联数据存在错误，本行暂不导入。请先处理：${problems[0].row}`,
+                },
+                group,
+              ),
+            );
         }
       }
     }
     return { stats, warnings, errors, failedRows };
   }
 
+  /** 组级错误尽力补齐结构化定位（sheet/rowNumber）并挂组锚定租约的上下文。 */
+  private locateGroupError(
+    problem: HistoryValidationError,
+    group: { data: HistoryParseResult; locations: string[] },
+  ): HistoryValidationError {
+    const entries = (
+      Object.entries(IMPORT_SHEET_NAMES) as [
+        keyof HistoryParseResult,
+        (typeof IMPORT_SHEET_NAMES)[keyof typeof IMPORT_SHEET_NAMES],
+      ][]
+    ).flatMap(([key, sheet]) =>
+      (group.data[key] as { rowNumber: number }[]).map(
+        (
+          row,
+        ): {
+          sheet: string;
+          rowNumber: number;
+          values: Record<string, unknown>;
+          location: string;
+        } => ({
+          sheet,
+          rowNumber: row.rowNumber,
+          values: row,
+          location: `${sheet} 第${row.rowNumber}行`,
+        }),
+      ),
+    );
+    const entry = entries.find((item) => item.location === problem.row);
+    const anchor =
+      entries.find(
+        (item) =>
+          typeof item.values.tenantName === 'string' && item.values.leaseRef,
+      ) ??
+      entries.find((item) => item.values.leaseRef) ??
+      entries[0];
+    const located: HistoryValidationError = {
+      ...problem,
+      category:
+        problem.category ?? errorCategoryOf(problem.message, problem.field),
+    };
+    if (entry) {
+      located.sheet = entry.sheet;
+      located.rowNumber = entry.rowNumber;
+    }
+    if (anchor) {
+      if (typeof anchor.values.leaseRef === 'string')
+        located.leaseRef ??= anchor.values.leaseRef;
+      if (typeof anchor.values.roomNo === 'string')
+        located.roomNo ??= anchor.values.roomNo;
+      if (typeof anchor.values.tenantName === 'string')
+        located.tenantName ??= anchor.values.tenantName;
+    }
+    return located;
+  }
+
   /** 全量分页由前端完成，预览数量与确认数据来自同一文件版本。 */
   private async previewBatch(
     batch: ImportBatch,
   ): Promise<ImportHistoryPreviewResultDto> {
-    const parsed = this.parser.parse(Buffer.from(batch.filePath!, 'base64'));
+    const parsed = this.parser.parse(
+      Buffer.from(batch.filePath!, 'base64'),
+      await this.correctionsOf(batch.id),
+    );
     const result = await this.inspect(batch, parsed);
     const invalidRows = result.failedRows;
     await this.dataSource.getRepository(ImportBatch).update(batch.id, {
@@ -436,7 +656,10 @@ export class ImportsService {
     const batch = await this.findBatch(batchId);
     if (!batch.filePath || !batch.options)
       throw new BadRequestException('任务缺少原始资料');
-    const parsed = this.parser.parse(Buffer.from(batch.filePath, 'base64'));
+    const parsed = this.parser.parse(
+      Buffer.from(batch.filePath, 'base64'),
+      await this.correctionsOf(batchId),
+    );
     return {
       batchId,
       totalRows: batch.totalRows,
@@ -479,7 +702,10 @@ export class ImportsService {
       if (!batch.filePath || !batch.options)
         throw new BadRequestException('任务缺少原始文件，请重新上传');
       const validation = this.validator.validate(
-        this.parser.parse(Buffer.from(batch.filePath, 'base64')),
+        this.parser.parse(
+          Buffer.from(batch.filePath, 'base64'),
+          await this.correctionsOf(batchId, manager),
+        ),
       );
       if (
         batch.contextHash !==

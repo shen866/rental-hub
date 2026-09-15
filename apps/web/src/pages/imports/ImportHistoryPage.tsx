@@ -270,6 +270,7 @@ export default function ImportHistoryPage() {
                         confirmLoading={busy}
                         onConfirm={() => void savePreview(savedPreview)}
                         onReset={supplement}
+                        onRefreshed={setPreview}
                         saved
                       />
                     ),
@@ -285,6 +286,7 @@ export default function ImportHistoryPage() {
               confirmLoading={busy}
               onConfirm={() => void savePreview(preview)}
               onReset={() => setPreview(null)}
+              onRefreshed={setPreview}
             />
             <Button
               loading={refreshMutation.isPending}

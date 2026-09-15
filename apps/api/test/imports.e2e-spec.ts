@@ -1390,4 +1390,187 @@ describe('历史事实导入与经营接续 (e2e)', () => {
       summary: { billCount: 0, amountTotal: 0, leaseCount: 0 },
     });
   });
+
+  it('错误行在线修正：覆盖层统一三处口径，refresh 感知修正，重传批次不带旧修正', async () => {
+    const fixApartment = `导入修正-${randomUUID()}`;
+    await db.getRepository(Apartment).save({
+      name: fixApartment,
+      address: '测试地址',
+      status: ApartmentStatus.DELIVERED,
+    });
+    const fixLease = {
+      rowNumber: 2,
+      apartmentName: fixApartment,
+      roomNo: 'fix-1',
+      leaseRef: 'FIX-L1',
+      tenantName: '修正租客',
+      tenantPhone: '13800000401',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+      termType: '固定期限',
+      occupancy: '在住',
+      rentCycle: '月付',
+      rentAmount: 1800,
+      depositAmount: 1000,
+      depositPaid: 1000,
+      keyDepositAmount: 0,
+      keyDepositPaid: 0,
+    };
+    const badBill = {
+      rowNumber: 2,
+      apartmentName: fixApartment,
+      leaseRef: 'FIX-L1',
+      billRef: 'FIX-B1',
+      billingDate: '2026-02-30',
+      dueDate: '2026-08-05',
+      periodStart: '2026-08-01',
+      periodEnd: '2026-08-31',
+      rentAmount: 2000,
+      totalAmount: 1800,
+      paidAmount: 0,
+    };
+    const result = await preview({
+      leases: [fixLease],
+      bills: [badBill],
+    }).expect(200);
+    const errors = result.body.data.errors;
+    const dateError = errors.find(
+      (item: { field?: string }) => item.field === 'billingDate',
+    );
+    expect(dateError).toMatchObject({
+      sheet: '历史账单',
+      rowNumber: 2,
+      category: '日期',
+      leaseRef: 'FIX-L1',
+      message: '请输入有效日期，如 2026-09-07',
+    });
+    expect(
+      errors.find((item: { field?: string }) => item.field === 'totalAmount'),
+    ).toMatchObject({
+      category: '金额',
+      message: '费用明细合计与原应收不一致',
+    });
+    const fixBatchId = result.body.data.batchId;
+    const rowPath = `/api/v1/staff/imports/history/batches/${fixBatchId}/rows/${encodeURIComponent('历史账单')}/2`;
+    const refreshPath = `/api/v1/staff/imports/history/${fixBatchId}/refresh`;
+
+    // 行值：文件原值 = 当前值，尚无覆盖层
+    const before = await http().get(rowPath).set(account.headers).expect(200);
+    expect(before.body.data.fileValues.billingDate).toBe('2026-02-30');
+    expect(before.body.data.values.billingDate).toBe('2026-02-30');
+    expect(before.body.data.corrections).toEqual({});
+
+    // 未知列与未知工作表 400
+    await http()
+      .put(rowPath)
+      .set(account.headers)
+      .send({ set: { noSuchColumn: 1 } })
+      .expect(400);
+    await http()
+      .put(
+        `/api/v1/staff/imports/history/batches/${fixBatchId}/rows/${encodeURIComponent('业务表')}/2`,
+      )
+      .set(account.headers)
+      .send({ set: { billingDate: '2026-08-01' } })
+      .expect(400);
+    // set 与 revert 均为空 400
+    await http().put(rowPath).set(account.headers).send({}).expect(400);
+
+    // 在线修正日期（upsert 覆盖层），返回该行最新修正记录
+    const putResult = await http()
+      .put(rowPath)
+      .set(account.headers)
+      .send({ set: { billingDate: '2026-08-01' }, reason: '原台账日期误填' })
+      .expect(200);
+    expect(putResult.body.data).toEqual({ billingDate: '2026-08-01' });
+
+    // refresh 覆盖层感知：日期错误消失，金额错误仍在
+    const refreshed = await http()
+      .post(refreshPath)
+      .set(account.headers)
+      .expect(201);
+    const refreshedErrors = refreshed.body.data.errors;
+    expect(
+      refreshedErrors.some(
+        (item: { field?: string }) => item.field === 'billingDate',
+      ),
+    ).toBe(false);
+    expect(
+      refreshedErrors.find(
+        (item: { field?: string }) => item.field === 'totalAmount',
+      ),
+    ).toMatchObject({
+      category: '金额',
+      message: '费用明细合计与原应收不一致',
+    });
+
+    // 行值：文件原值保留，当前值为覆盖值
+    const after = await http().get(rowPath).set(account.headers).expect(200);
+    expect(after.body.data.fileValues.billingDate).toBe('2026-02-30');
+    expect(after.body.data.values.billingDate).toBe('2026-08-01');
+
+    // 单字段还原：覆盖层删除，恢复文件口径
+    const reverted = await http()
+      .put(rowPath)
+      .set(account.headers)
+      .send({ revert: ['billingDate'] })
+      .expect(200);
+    expect(reverted.body.data).toEqual({});
+    const revertedRow = await http()
+      .get(rowPath)
+      .set(account.headers)
+      .expect(200);
+    expect(revertedRow.body.data.values.billingDate).toBe('2026-02-30');
+    // 还原后错误恢复（同批次 refresh 保留修正、还原同样生效）
+    const restored = await http()
+      .post(refreshPath)
+      .set(account.headers)
+      .expect(201);
+    expect(
+      restored.body.data.errors.some(
+        (item: { field?: string }) => item.field === 'billingDate',
+      ),
+    ).toBe(true);
+
+    // 重新修正日期与金额，清零错误后确认导入的是修正后的值
+    await http()
+      .put(rowPath)
+      .set(account.headers)
+      .send({ set: { billingDate: '2026-08-01' } })
+      .expect(200);
+    await http()
+      .put(rowPath)
+      .set(account.headers)
+      .send({ set: { totalAmount: 2000 } })
+      .expect(200);
+    const clean = await http()
+      .post(refreshPath)
+      .set(account.headers)
+      .expect(201);
+    expect(clean.body.data.errors).toEqual([]);
+    await confirm(fixBatchId).expect(201);
+    const imported = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ historicalRef: 'FIX-B1' });
+    expect(dateKeyOf(imported.billingDate)).toBe('2026-08-01');
+    expect(Number(imported.totalAmount)).toBe(2000);
+
+    // 回归：新上传批次不带旧批次修正，原日期错误复现
+    const reupload = await preview({
+      leases: [fixLease],
+      bills: [badBill],
+    }).expect(200);
+    expect(
+      reupload.body.data.errors.some(
+        (item: { field?: string; message?: string }) =>
+          item.field === 'billingDate' &&
+          item.message === '请输入有效日期，如 2026-09-07',
+      ),
+    ).toBe(true);
+    expect(
+      reupload.body.data.errors.some(
+        (item: { field?: string }) => item.field === 'totalAmount',
+      ),
+    ).toBe(true);
+  });
 });
