@@ -210,16 +210,10 @@ describe('TerminateMasterLeaseService', () => {
   it('退房全流程：Checkout 流转 → 结清应付 → 押金清算 → SETTLED/TERMINATED → 清指针 → 防御性清 OCCUPIED', async () => {
     const result = await service.execute('ml1', dto, 'u1');
 
-    // Checkout PENDING → INSPECTED → SETTLED
+    // Checkout 创建即 INSPECTED → SETTLED
     expect(checkoutRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         masterLeaseId: 'ml1',
-        status: CheckoutStatus.PENDING,
-      }),
-    );
-    expect(checkoutRepo.update).toHaveBeenCalledWith(
-      'c1',
-      expect.objectContaining({
         status: CheckoutStatus.INSPECTED,
         inspectionNote: '墙面轻微污损',
         damageDeduction: 500,

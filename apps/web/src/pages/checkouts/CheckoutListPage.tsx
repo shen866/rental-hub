@@ -21,7 +21,7 @@ import {
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 
-type Segment = 'all' | 'PENDING' | 'INSPECTED' | 'SETTLED' | 'VOID';
+type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
 /** 列表项扩展：派生的提前退租标记 */
 type CheckoutRow = Checkout & { isEarlyTermination?: boolean };
@@ -29,8 +29,6 @@ type CheckoutRow = Checkout & { isEarlyTermination?: boolean };
 /** 流程进度展示：四步流程 + 结算状态 */
 function renderProgress(record: Checkout): React.ReactNode {
   switch (record.status) {
-    case 'PENDING':
-      return <StatusTag tone="amber">① 待验收</StatusTag>;
     case 'INSPECTED':
       return <StatusTag tone="blue">①②③ 已完成 · ④待结算</StatusTag>;
     case 'SETTLED':
@@ -44,7 +42,6 @@ function renderProgress(record: Checkout): React.ReactNode {
 
 const SEG_LABELS: Record<Segment, string> = {
   all: '全部',
-  PENDING: '待验收',
   INSPECTED: '已验收',
   SETTLED: '已结算',
   VOID: '已作废',
@@ -59,7 +56,7 @@ export default function CheckoutListPage() {
   const { page, pageSize, setPage, pagination } = usePagination();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // 消费入口 URL 参数：?status=PENDING 等合法状态定位到对应分段，随后清除参数
+  // 消费入口 URL 参数：?status=INSPECTED 等合法状态定位到对应分段，随后清除参数
   useEffect(() => {
     const statusParam = searchParams.get('status') as Segment | null;
     if (statusParam && statusParam !== 'all' && statusParam in SEG_LABELS) {
@@ -109,14 +106,13 @@ export default function CheckoutListPage() {
   const counts = useMemo(() => {
     return {
       all: total,
-      PENDING: 0,
       INSPECTED: 0,
       SETTLED: 0,
       VOID: 0,
     };
   }, [total]);
 
-  // 客户端过滤 + 排序（待验收置顶、提前退租次之；同优先级按退租日期降序）
+  // 客户端过滤 + 排序（提前退租优先；同优先级按退租日期降序）
   const filtered = useMemo(() => {
     let list = rows;
     if (earlyOnly) list = list.filter((c) => c.isEarlyTermination);
@@ -139,9 +135,8 @@ export default function CheckoutListPage() {
     }
     return [...list].sort((a, b) => {
       const rank = (c: CheckoutRow) => {
-        if (c.status === 'PENDING') return 0;
-        if (c.isEarlyTermination) return 1;
-        return 2;
+        if (c.isEarlyTermination) return 0;
+        return 1;
       };
       const ra = rank(a);
       const rb = rank(b);
@@ -232,11 +227,7 @@ export default function CheckoutListPage() {
       fixed: 'right',
       render: (_, record) => (
         <Link to={`/checkouts/${record.id}`}>
-          {record.status === 'PENDING' ? (
-            <Button type="primary" size="small">
-              去验收 →
-            </Button>
-          ) : record.status === 'INSPECTED' ? (
+          {record.status === 'INSPECTED' ? (
             <Button type="primary" size="small">
               去结算 →
             </Button>

@@ -238,7 +238,6 @@ export const ROOM_FURNISHING: Record<string, EnumMeta> = {
 
 /** 退房验收单状态 */
 export const CHECKOUT_STATUS: Record<CheckoutStatus, EnumMeta> = {
-  PENDING: meta('待验收', 'gold'),
   INSPECTED: meta('已验收', 'processing'),
   SETTLED: meta('已结算', 'green'),
   VOID: meta('已作废', 'default'),

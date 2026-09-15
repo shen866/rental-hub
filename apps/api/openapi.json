@@ -3204,7 +3204,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
+              "enum": ["INSPECTED", "SETTLED", "VOID"]
             }
           }
         ],
@@ -9445,7 +9445,7 @@
           },
           "status": {
             "type": "string",
-            "enum": ["PENDING", "INSPECTED", "SETTLED", "VOID"]
+            "enum": ["INSPECTED", "SETTLED", "VOID"]
           },
           "inspectionNote": {
             "type": "string",
