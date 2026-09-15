@@ -1,12 +1,11 @@
-import { DatePicker, Form, Input, InputNumber, Modal, Typography } from 'antd';
+import { DatePicker, Form, Input, Modal, Typography } from 'antd';
 import dayjs from 'dayjs';
 import {
   buildReadingPayload,
-  readingRegressionWarning,
   type MeterReadingFormValues,
   type MeterReadingPayload,
 } from '../../lib/meter-reading';
-import { MeterTransitionFields } from '../MeterTransitionFields';
+import { MeterReadingFields } from '../MeterReadingFields';
 
 interface MeterReadingRecordModalProps {
   open: boolean;
@@ -20,7 +19,10 @@ interface MeterReadingRecordModalProps {
   onSubmit: (payload: MeterReadingPayload) => void;
 }
 
-/** 抄表录入弹窗（房间分表 / 公寓总表共用）：表单自管，提交时回传组装好的载荷 */
+/**
+ * 抄表录入弹窗（房间分表 / 公寓总表共用）：表单自管，提交时回传组装好的载荷。
+ * 上次读数仅作展示不回填；读数衔接默认正常抄表，换表/回零展开补充字段。
+ */
 export function MeterReadingRecordModal({
   open,
   title,
@@ -59,8 +61,8 @@ export function MeterReadingRecordModal({
         preserve={false}
         initialValues={{
           readingDate: dayjs(),
-          waterValue: lastWaterValue ?? undefined,
-          powerValue: lastPowerValue ?? undefined,
+          waterTransition: { kind: 'NORMAL' },
+          powerTransition: { kind: 'NORMAL' },
         }}
       >
         <Form.Item
@@ -70,28 +72,16 @@ export function MeterReadingRecordModal({
         >
           <DatePicker style={{ width: '100%' }} />
         </Form.Item>
-        <Form.Item
-          name="waterValue"
-          label="水表读数"
-          rules={[
-            { required: true, message: '请输入水表读数' },
-            readingRegressionWarning('水表', lastWaterValue),
-          ]}
-        >
-          <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item
-          name="powerValue"
-          label="电表读数"
-          rules={[
-            { required: true, message: '请输入电表读数' },
-            readingRegressionWarning('电表', lastPowerValue),
-          ]}
-        >
-          <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-        </Form.Item>
-        <MeterTransitionFields name="waterTransition" label="水表" />
-        <MeterTransitionFields name="powerTransition" label="电表" />
+        <MeterReadingFields
+          meter="water"
+          label="水表"
+          lastValue={lastWaterValue}
+        />
+        <MeterReadingFields
+          meter="power"
+          label="电表"
+          lastValue={lastPowerValue}
+        />
         <Form.Item name="note" label="备注">
           <Input.TextArea rows={2} placeholder="选填" />
         </Form.Item>

@@ -30,13 +30,26 @@ export function withinBillingWindow(
   return remaining !== null && remaining <= days;
 }
 
+/** 读数衔接种类（表单）：NORMAL=正常抄表，提交时不携带衔接信息 */
+export type MeterTransitionFormKind = 'NORMAL' | 'REPLACEMENT' | 'RESET';
+
+/** 读数衔接表单值：换表/回零必须提供旧表终值、新表起值与原因（表单必填校验保证） */
+export type MeterTransitionFormValues =
+  | { kind: 'NORMAL' }
+  | {
+      kind: 'REPLACEMENT' | 'RESET';
+      oldFinalValue: number;
+      newInitialValue: number;
+      reason: string;
+    };
+
 /** 抄表录入表单值（房间分表与总表共用） */
 export interface MeterReadingFormValues {
   readingDate: Dayjs;
   waterValue: number;
   powerValue: number;
-  waterTransition?: MeterTransitionDto;
-  powerTransition?: MeterTransitionDto;
+  waterTransition?: MeterTransitionFormValues;
+  powerTransition?: MeterTransitionFormValues;
   note?: string;
 }
 
@@ -87,7 +100,20 @@ export function computeUtilityUsagePreview(input: {
   };
 }
 
-/** 已校验表单值 → 提交载荷：日期格式化、换表/回零字段未选类型时剔除、空备注剔除 */
+/** 表单衔接值 → 提交载荷：正常抄表（含未选择）不携带衔接信息 */
+function buildTransitionPayload(
+  transition?: MeterTransitionFormValues,
+): MeterTransitionDto | undefined {
+  if (!transition || transition.kind === 'NORMAL') return undefined;
+  return {
+    kind: transition.kind,
+    oldFinalValue: transition.oldFinalValue,
+    newInitialValue: transition.newInitialValue,
+    reason: transition.reason,
+  };
+}
+
+/** 已校验表单值 → 提交载荷：日期格式化、正常抄表剔除衔接、空备注剔除 */
 export function buildReadingPayload(
   values: MeterReadingFormValues,
 ): MeterReadingPayload {
@@ -95,12 +121,8 @@ export function buildReadingPayload(
     readingDate: values.readingDate.format('YYYY-MM-DD'),
     waterValue: values.waterValue,
     powerValue: values.powerValue,
-    waterTransition: values.waterTransition?.kind
-      ? values.waterTransition
-      : undefined,
-    powerTransition: values.powerTransition?.kind
-      ? values.powerTransition
-      : undefined,
+    waterTransition: buildTransitionPayload(values.waterTransition),
+    powerTransition: buildTransitionPayload(values.powerTransition),
     note: values.note || undefined,
   };
 }
