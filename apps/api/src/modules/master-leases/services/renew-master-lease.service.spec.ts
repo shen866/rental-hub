@@ -35,7 +35,7 @@ describe('RenewMasterLeaseService', () => {
     recordTransaction: jest.Mock;
     create: jest.Mock;
   };
-  let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
+  let expenseEngine: { billExpensesUpTo: jest.Mock };
   let apartmentsService: { updateStatusFromMasterLease: jest.Mock };
 
   const oldLease = {
@@ -92,7 +92,7 @@ describe('RenewMasterLeaseService', () => {
       ),
       create: jest.fn().mockResolvedValue({ id: 'd2', masterLeaseId: 'ml2' }),
     };
-    expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
+    expenseEngine = { billExpensesUpTo: jest.fn() };
     apartmentsService = { updateStatusFromMasterLease: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -178,11 +178,9 @@ describe('RenewMasterLeaseService', () => {
       expect.anything(),
     );
     // 新合同首期应付
-    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'ml2', status: MasterLeaseStatus.ACTIVE }),
-      { onlyCurrentPeriod: true },
-      expect.anything(),
-    );
+    expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml2', {
+      manager: expect.anything(),
+    });
   });
 
   it('旧押金无可结转余额时不记 DEDUCT，新押金也不记 PAY', async () => {

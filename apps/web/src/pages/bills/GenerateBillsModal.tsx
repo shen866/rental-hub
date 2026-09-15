@@ -1,14 +1,12 @@
-import { App, DatePicker, Form, Modal, Select } from 'antd';
-import type { Dayjs } from 'dayjs';
+import { App, Form, Modal, Select } from 'antd';
 import { useBillsControllerGenerate } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 
 interface GenerateFormValues {
   leaseId?: string;
-  today?: Dayjs;
 }
 
-/** 生成账单弹窗：指定租约或全部生效租约，幂等生成 */
+/** 生成账单弹窗：指定租约或全部生效租约，按各租约自身出账日补出未出账单 */
 export function GenerateBillsModal({
   open,
   leaseOptions,
@@ -40,7 +38,6 @@ export function GenerateBillsModal({
     generateMutation.mutate({
       data: {
         leaseId: values.leaseId,
-        today: values.today?.format('YYYY-MM-DD'),
       },
     });
   };
@@ -59,7 +56,7 @@ export function GenerateBillsModal({
       cancelText="取消"
     >
       <div className="ux-note" style={{ marginBottom: 12 }}>
-        生成是幂等的：重复执行不会重复出账。不选租约时为所有租约生成到期账单。
+        按各租约自身出账日补出未出账单，可安全重复执行。不选租约时为所有生效租约生成。
       </div>
       <Form form={form} layout="vertical" preserve={false}>
         <Form.Item name="leaseId" label="租约（可选）">
@@ -70,9 +67,6 @@ export function GenerateBillsModal({
             placeholder="不选则为全部租约生成"
             options={leaseOptions}
           />
-        </Form.Item>
-        <Form.Item name="today" label="出账基准日（可选）">
-          <DatePicker style={{ width: '100%' }} placeholder="默认今天" />
         </Form.Item>
       </Form>
     </Modal>

@@ -24,8 +24,8 @@ dayjs.extend(utc);
 describe('金额确认、押金冲正和退款（e2e）', () => {
   let app: INestApplication;
   let account: TestAccount;
-  const start = dayjs.utc().startOf('day');
-  const second = start.add(1, 'month');
+  // 起租日前移一个月：签约时出账上界为服务器当天，首期与第二期（出账日 = 今天）一并生成
+  const start = dayjs.utc().startOf('day').subtract(1, 'month');
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
@@ -128,11 +128,13 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
 
   it('待抄表可先收已确认租金，未确认水电不能超收或核销', async () => {
     const { leaseId } = await signLease();
-    await http()
+    // 第二期（PENDING）已在签约补出账时生成；手动 generate 幂等空转
+    const generated = await http()
       .post('/api/v1/staff/bills/generate')
       .set(account.headers)
-      .send({ leaseId, today: second.format('YYYY-MM-DD') })
+      .send({ leaseId })
       .expect(201);
+    expect(generated.body.data.billIds).toHaveLength(0);
     const bill = (await billsFor(leaseId)).find(
       (item) => item.status === BillStatus.PENDING,
     )!;

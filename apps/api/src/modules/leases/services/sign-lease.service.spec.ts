@@ -21,7 +21,7 @@ describe('SignLeaseService', () => {
   let billingEngine: {
     createDepositBill: jest.Mock;
     saveInitialReadings: jest.Mock;
-    generateLeaseBills: jest.Mock;
+    billUpTo: jest.Mock;
   };
 
   const baseDto: CreateLeaseDto = {
@@ -49,7 +49,7 @@ describe('SignLeaseService', () => {
     billingEngine = {
       createDepositBill: jest.fn(),
       saveInitialReadings: jest.fn(),
-      generateLeaseBills: jest.fn().mockResolvedValue([]),
+      billUpTo: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -84,7 +84,7 @@ describe('SignLeaseService', () => {
     expect(billingEngine.createDepositBill).not.toHaveBeenCalled();
     expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
     expect(leasesService.occupyRoom).not.toHaveBeenCalled();
-    expect(billingEngine.generateLeaseBills).not.toHaveBeenCalled();
+    expect(billingEngine.billUpTo).not.toHaveBeenCalled();
     expect(leasesService.getById).toHaveBeenCalledWith('lease1');
     expect(result).toEqual({ id: 'lease1' });
   });
@@ -127,10 +127,6 @@ describe('SignLeaseService', () => {
       manager,
     );
     expect(leasesService.occupyRoom).toHaveBeenCalledWith(manager, 'room1');
-    expect(billingEngine.generateLeaseBills).toHaveBeenCalledWith(
-      { ...lease, fees },
-      { onlyCurrentPeriod: true },
-      manager,
-    );
+    expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease1', { manager });
   });
 });

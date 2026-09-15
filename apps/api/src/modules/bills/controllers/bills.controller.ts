@@ -141,7 +141,6 @@ export class BillsController {
   generate(@Body() dto: GenerateBillsDto) {
     return this.billingEngine.generateBills({
       leaseId: dto.leaseId,
-      today: dto.today ? new Date(dto.today) : undefined,
     });
   }
 

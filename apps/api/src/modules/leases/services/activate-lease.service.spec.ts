@@ -21,7 +21,7 @@ describe('ActivateLeaseService', () => {
     createDepositBill: jest.Mock;
     countLeaseReadings: jest.Mock;
     saveInitialReadings: jest.Mock;
-    generateLeaseBills: jest.Mock;
+    billUpTo: jest.Mock;
   };
 
   const draftLease = {
@@ -55,7 +55,7 @@ describe('ActivateLeaseService', () => {
       createDepositBill: jest.fn(),
       countLeaseReadings: jest.fn().mockResolvedValue(0),
       saveInitialReadings: jest.fn(),
-      generateLeaseBills: jest.fn().mockResolvedValue([]),
+      billUpTo: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -101,11 +101,7 @@ describe('ActivateLeaseService', () => {
       manager,
     );
     expect(leasesService.occupyRoom).toHaveBeenCalledWith(manager, 'room1');
-    expect(billingEngine.generateLeaseBills).toHaveBeenCalledWith(
-      expect.objectContaining({ status: LeaseStatus.ACTIVE }),
-      { onlyCurrentPeriod: true },
-      manager,
-    );
+    expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease1', { manager });
     expect(leasesService.getById).toHaveBeenCalledWith('lease1');
     expect(result).toEqual({ id: 'lease1', status: LeaseStatus.ACTIVE });
   });

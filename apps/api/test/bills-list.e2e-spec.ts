@@ -12,8 +12,6 @@ import {
 
 dayjs.extend(utc);
 
-const utcToday = () => dayjs.utc().format('YYYY-MM-DD');
-
 /**
  * 账单列表服务端分页与筛选（e2e）：
  * 覆盖 page/pageSize、keyword（房间号/租客姓名）、apartmentId、leaseId、
@@ -24,9 +22,9 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
   let app: INestApplication;
   let account: TestAccount;
   const uniq = Date.now().toString(36);
-  // 旧租约：起租 45 天前 → 首期账单已逾期；再生成第二期（待抄表）
+  // 旧租约：起租 45 天前 → 签约补出账直接产出首期（UNPAID，已逾期）与第二期（PENDING 待抄表，也逾期）
   let oldLeaseId: string;
-  // 新租约：今天起租，账单当天截止 → 不逾期；随后全额收款变已结清
+  // 新租约：起租 1 个月前 → 签约产出首期（已逾期）与第二期（今天出账当天截止，不逾期）；首期全额收款变已结清
   let newLeaseId: string;
   let newApartmentId: string;
   const oldRoomNo = `筛${uniq}甲`;
@@ -111,26 +109,29 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
       dayjs.utc().subtract(45, 'day').format('YYYY-MM-DD'),
       1500,
     );
-    // 第二期（待抄表，截止日 15 天前，也逾期）
-    await http()
+    // 起租 45 天前：签约补出账已生成两期（首期 UNPAID + 第二期 PENDING 待抄表，截止日 14 天前，均逾期）；
+    // 手动 generate 无伪上界可传，对已追平游标幂等空转
+    const gen = await http()
       .post('/api/v1/staff/bills/generate')
       .set(account.headers)
-      .send({
-        leaseId: oldLeaseId,
-        today: dayjs.utc().subtract(14, 'day').format('YYYY-MM-DD'),
-      })
+      .send({ leaseId: oldLeaseId })
       .expect(201);
+    expect(gen.body.data.billIds).toHaveLength(0);
 
     newLeaseId = await createLease(
       newApt.roomId,
       await createTenant(newTenantName),
-      utcToday(),
+      // 起租日前移一个月：签约时第二期（出账日 = 今天，当天截止不逾期）一并生成
+      dayjs.utc().subtract(1, 'month').format('YYYY-MM-DD'),
       800,
     );
-    // 新租约账单全额收款 → PAID
+    // 新租约首期账单全额收款 → PAID（第二期 PENDING 未结清，供后续用例）
     const newBills = await listBills({ leaseId: newLeaseId });
+    const firstNewBill = newBills.items.find(
+      (bill) => bill.status === 'UNPAID',
+    )!;
     await http()
-      .post(`/api/v1/staff/bills/${newBills.items[0].id}/payments`)
+      .post(`/api/v1/staff/bills/${firstNewBill.id}/payments`)
       .set(account.headers)
       .send({ amount: 800, method: 'CASH' })
       .expect(201);
@@ -175,13 +176,13 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
     expect(byRoom.items.every((b) => b.leaseId === oldLeaseId)).toBe(true);
 
     const byTenant = await listBills({ keyword: `${uniq}乙` });
-    expect(byTenant.total).toBe(1);
-    expect(byTenant.items[0].leaseId).toBe(newLeaseId);
+    expect(byTenant.total).toBe(2);
+    expect(byTenant.items.every((b) => b.leaseId === newLeaseId)).toBe(true);
   });
 
   it('apartmentId / leaseId 过滤', async () => {
     const byApt = await listBills({ apartmentId: newApartmentId });
-    expect(byApt.total).toBe(1);
+    expect(byApt.total).toBe(2);
     expect(byApt.items[0].leaseId).toBe(newLeaseId);
 
     const byLease = await listBills({ leaseId: oldLeaseId });
@@ -193,7 +194,8 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
       leaseId: newLeaseId,
       unsettled: true,
     });
-    expect(unsettled.total).toBe(0);
+    // 首期已结清；第二期（PENDING 待抄表）未结清
+    expect(unsettled.total).toBe(1);
 
     const paid = await listBills({ leaseId: newLeaseId, status: 'PAID' });
     expect(paid.total).toBe(1);
@@ -224,7 +226,8 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
       .query({ apartmentId: newApartmentId })
       .set(account.headers)
       .expect(200);
-    expect(newRes.body.data).toMatchObject({ all: 1, overdue: 0, paid: 1 });
+    // 首期已 PAID（逾期不计）；第二期 PENDING 当天截止不逾期
+    expect(newRes.body.data).toMatchObject({ all: 2, overdue: 0, paid: 1 });
   });
 
   it('lease-groups：按租约聚合未结账单，逾期分组置顶', async () => {
@@ -234,8 +237,8 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
       .set(account.headers)
       .expect(200);
     const { items, total } = res.body.data as { items: any[]; total: number };
-    // 新租约账单已结清，不进分组
-    expect(total).toBe(1);
+    // 新租约首期已结清；第二期（PENDING 待抄表）未结清也进分组
+    expect(total).toBe(2);
     const group = items[0];
     expect(group.leaseId).toBe(oldLeaseId);
     expect(group.roomNo).toBe(oldRoomNo);
@@ -251,15 +254,13 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
   });
 
   it('lease-groups：分页按组切片，total 为分组数', async () => {
-    // 让新租约也产生未结账单：再生成下一期（今天出账，当天截止不逾期）
-    await http()
+    // 新租约第二期待抄表账单已在签约时生成（今天出账，当天截止不逾期）；generate 幂等空转
+    const gen = await http()
       .post('/api/v1/staff/bills/generate')
       .set(account.headers)
-      .send({
-        leaseId: newLeaseId,
-        today: dayjs.utc().add(1, 'month').format('YYYY-MM-DD'),
-      })
+      .send({ leaseId: newLeaseId })
       .expect(201);
+    expect(gen.body.data.billIds).toHaveLength(0);
 
     const res = await http()
       .get('/api/v1/staff/bills/lease-groups')

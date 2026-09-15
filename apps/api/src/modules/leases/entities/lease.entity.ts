@@ -101,6 +101,13 @@ export class Lease {
   @Column({ type: 'timestamptz', nullable: true })
   autoRenewedAt?: Date | null;
 
+  /**
+   * 出账游标：下一个待出账的出账日（= startDate 对齐的周期序列日）。
+   * null = 尚未收养：首次 billUpTo 时按序列首日（≥ 迁入 rentFrom）懒收养，无需数据回填。
+   */
+  @Column({ type: 'date', nullable: true })
+  nextBillingDate?: Date | null;
+
   /** 每期租金 */
   @Column('decimal', {
     precision: 12,

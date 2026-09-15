@@ -176,11 +176,7 @@ export class TerminateMasterLeaseService {
     operatorId: string,
     manager: EntityManager,
   ): Promise<{ outstanding: number; utilityOutstanding: number }> {
-    await this.expenseEngine.generateMasterLeaseExpenses(
-      masterLease,
-      {},
-      manager,
-    );
+    await this.expenseEngine.billExpensesUpTo(masterLease.id, { manager });
     if (dto.paymentAmount) {
       await this.expensePayments.recordMasterLeasePayment(
         masterLease.id,

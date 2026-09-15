@@ -32,9 +32,10 @@ import {
   LeasePendingSummaryDto,
   PendingSummaryDto,
 } from '../dto/pending-summary.dto';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 
 dayjs.extend(utc);
 
@@ -638,6 +639,23 @@ export class BillsService {
         status: BillStatus.VOID,
         revision: (bill.revision ?? 0) + 1,
       });
+      // 周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
+      if (bill.source === BillSource.PERIODIC) {
+        await manager
+          .getRepository(Lease)
+          .createQueryBuilder()
+          .update()
+          .set({ nextBillingDate: bill.billingDate })
+          .where('id = :leaseId')
+          .andWhere(
+            '"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate',
+          )
+          .setParameters({
+            leaseId: bill.leaseId,
+            billingDate: bill.billingDate,
+          })
+          .execute();
+      }
       const deposit = await this.depositService.findByBillId(id, manager);
       if (deposit && deposit.status === DepositStatus.UNPAID) {
         await this.depositService.remove(deposit.id, manager);

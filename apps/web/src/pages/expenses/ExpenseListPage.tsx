@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import {
   App,
   Button,
-  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -14,7 +13,6 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { Dayjs } from 'dayjs';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerGenerate,
@@ -57,7 +55,6 @@ import {
 
 interface GenerateFormValues {
   masterLeaseId?: string;
-  today?: Dayjs;
 }
 
 /** 房东直缴水电账单录入表单 */
@@ -209,9 +206,6 @@ export default function ExpenseListPage() {
           data: {
             ...(values.masterLeaseId
               ? { masterLeaseId: values.masterLeaseId }
-              : {}),
-            ...(values.today
-              ? { today: values.today.format('YYYY-MM-DD') }
               : {}),
           },
         });
@@ -577,13 +571,6 @@ export default function ExpenseListPage() {
               placeholder="请选择拿房合同"
               options={masterLeaseOptions}
             />
-          </Form.Item>
-          <Form.Item
-            name="today"
-            label="基准日期"
-            extra="不选则按今天计算到期账期"
-          >
-            <DatePicker style={{ width: '100%' }} />
           </Form.Item>
         </Form>
       </Modal>

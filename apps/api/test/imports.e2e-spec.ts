@@ -175,8 +175,8 @@ describe('历史事实导入与经营接续 (e2e)', () => {
     expect(
       await app
         .get(BillingEngineService)
-        .generateLeaseBills(lease, { today: new Date('2026-09-07') }),
-    ).toEqual([]);
+        .billUpTo(lease.id, { horizon: new Date('2026-09-07') }),
+    ).toEqual({ billIds: [] });
     expect(
       await db.getRepository(ImportBatch).findOneByOrFail({ id: batchId }),
     ).toMatchObject({ status: 'COMPLETED' });
@@ -278,19 +278,19 @@ describe('历史事实导入与经营接续 (e2e)', () => {
       openingPaidAmount: 1500,
       status: BillStatus.PAID,
     });
-    const bills = await app
+    const { billIds } = await app
       .get(BillingEngineService)
-      .generateLeaseBills(lease, { today: new Date('2026-09-07') });
-    expect(bills).toHaveLength(1);
+      .billUpTo(lease.id, { horizon: new Date('2026-09-07') });
+    expect(billIds).toHaveLength(1);
     expect(
-      (await db.getRepository(Bill).findOneByOrFail({ id: bills[0].id }))
+      (await db.getRepository(Bill).findOneByOrFail({ id: billIds[0] }))
         .totalAmount,
     ).toBe(15);
     expect(
       await app
         .get(BillingEngineService)
-        .generateLeaseBills(lease, { today: new Date('2026-09-07') }),
-    ).toEqual([]);
+        .billUpTo(lease.id, { horizon: new Date('2026-09-07') }),
+    ).toEqual({ billIds: [] });
   });
   it('缺读数不妨碍导入历史账单，未知已收不允许直接收款', async () => {
     const result = await preview({
@@ -415,9 +415,9 @@ describe('历史事实导入与经营接续 (e2e)', () => {
     });
     expect(old.status).toBe(LeaseStatus.TERMINATED);
     expect(old.endDate).not.toBeNull();
-    expect(await app.get(BillingEngineService).generateLeaseBills(old)).toEqual(
-      [],
-    );
+    expect(await app.get(BillingEngineService).billUpTo(old.id)).toEqual({
+      billIds: [],
+    });
   });
   it('独立有效租约先保存，错误租约及关联账单整组保留且重试幂等', async () => {
     const data = await preview({

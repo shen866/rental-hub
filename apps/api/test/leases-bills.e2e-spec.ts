@@ -13,8 +13,6 @@ import {
 
 dayjs.extend(utc);
 
-const utcToday = () => dayjs.utc().format('YYYY-MM-DD');
-
 /** 主流程金额常量：租金 2000 + 管理费 100；押金 2000 + 钥匙 100；水 5 元/吨、电 1 元/度 */
 const RENT = 2000;
 const FEE = 100;
@@ -29,9 +27,10 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   let roomId: string;
   let tenantId: string;
   let leaseId: string;
-  const startDate = utcToday();
+  // 起租日前移一个月：签约时出账上界为服务器当天，首期与第二期（出账日 = 今天）会一并出账
+  const startDate = dayjs.utc().subtract(1, 'month').format('YYYY-MM-DD');
   const endDate = dayjs.utc(startDate).add(1, 'year').format('YYYY-MM-DD');
-  /** 第二期出账日与上期（后付）账期截止日 */
+  /** 第二期出账日（起租日 + 1 个月 = 今天）与上期（后付）账期截止日 */
   const nextBillingDate = dayjs.utc(startDate).add(1, 'month');
   const periodEnd = nextBillingDate.subtract(1, 'day').format('YYYY-MM-DD');
 
@@ -124,7 +123,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     expect(room.body.data.status).toBe('OCCUPIED');
 
     const bills = await listBills();
-    expect(bills).toHaveLength(3);
+    // 两期租约金账单（首期 UNPAID + 第二期 PENDING 待抄表）+ 两笔押金账单
+    expect(bills).toHaveLength(4);
 
     const depositBills = bills.filter((b) =>
       b.items.every((i: any) => i.category === 'DEPOSIT'),
@@ -134,8 +134,10 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       depositBills.map((b) => b.totalAmount).sort((a, b) => a - b),
     ).toEqual([KEY_DEPOSIT, ROOM_DEPOSIT]);
 
-    const rentBill = bills.find((b) =>
-      b.items.some((i: any) => i.category === 'RENT'),
+    const rentBill = bills.find(
+      (b) =>
+        b.items.some((i: any) => i.category === 'RENT') &&
+        dayjs.utc(b.billingDate).format('YYYY-MM-DD') === startDate,
     );
     expect(rentBill.status).toBe('UNPAID');
     expect(rentBill.totalAmount).toBe(RENT + FEE);
@@ -169,14 +171,18 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   describe('第二期账单：抄表前后状态与金额', () => {
     let secondBillId: string;
 
-    it('读数缺失时生成 PENDING 账单（水电金额 0）', async () => {
+    it('读数缺失时第二期账单为 PENDING（水电金额 0）', async () => {
+      // 第二期（出账日 = 今天）已在签约时随出账上界一并生成；手动 generate 幂等空转
       const gen = await http()
         .post('/api/v1/staff/bills/generate')
         .set(account.headers)
-        .send({ leaseId, today: nextBillingDate.format('YYYY-MM-DD') })
+        .send({ leaseId })
         .expect(201);
-      expect(gen.body.data.billIds).toHaveLength(1);
-      secondBillId = gen.body.data.billIds[0];
+      expect(gen.body.data.billIds).toHaveLength(0);
+
+      const pending = await listBills('PENDING');
+      expect(pending).toHaveLength(1);
+      secondBillId = pending[0].id;
 
       const bill = await getBill(secondBillId);
       expect(bill.status).toBe('PENDING');
@@ -431,7 +437,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bills.filter((b) => b.leaseId === draftLeaseId)).toHaveLength(0);
     });
 
-    it('activate：出账（无押金则只有租金账单）、房间置已租', async () => {
+    it('activate：出账（无押金则只有租金账单；起租一个月补出两期）、房间置已租', async () => {
       const res = await http()
         .post(`/api/v1/staff/leases/${draftLeaseId}/activate`)
         .set(account.headers)
@@ -445,7 +451,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(room.body.data.status).toBe('OCCUPIED');
 
       const bills = await listBills(undefined, draftLeaseId);
-      expect(bills).toHaveLength(1);
+      expect(bills).toHaveLength(2);
       expect(bills[0].status).toBe('UNPAID');
       expect(bills[0].totalAmount).toBe(1200);
 
@@ -469,7 +475,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         false,
       );
       const rentBill = bills.find(
-        (bill: any) => Number(bill.totalAmount) === 1200,
+        (bill: any) =>
+          Number(bill.totalAmount) === 1200 && bill.status === 'UNPAID',
       );
       expect(rentBill.status).toBe('UNPAID');
       await http()
@@ -485,9 +492,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     let batchRoomAId: string;
     let batchRoomBId: string;
     let period2BillId: string;
-    const start = utcToday();
-    const month1 = dayjs.utc(start).add(1, 'month').format('YYYY-MM-DD');
-    const month2 = dayjs.utc(start).add(2, 'month').format('YYYY-MM-DD');
+    // 起租日前移两个月：签约时出账上界（今天）直接补出两期 PENDING 待抄表账单
+    const start = dayjs.utc().subtract(2, 'month').format('YYYY-MM-DD');
     const missingRoomId = '00000000-0000-4000-8000-000000000000';
     const missingBillId = '00000000-0000-4000-8000-000000000001';
 
@@ -542,25 +548,22 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await createLease(batchRoomBId);
     });
 
-    it('生成两期待抄表账单（PENDING、水电金额 0）', async () => {
-      const gen1 = await http()
+    it('两期待抄表账单（PENDING、水电金额 0）在签约时已生成', async () => {
+      // 手动 generate 幂等空转：两期均已在签约补出账时生成
+      const gen = await http()
         .post('/api/v1/staff/bills/generate')
         .set(account.headers)
-        .send({ leaseId: batchLeaseId, today: month1 })
+        .send({ leaseId: batchLeaseId })
         .expect(201);
-      expect(gen1.body.data.billIds).toHaveLength(1);
-      period2BillId = gen1.body.data.billIds[0];
+      expect(gen.body.data.billIds).toHaveLength(0);
 
-      const gen2 = await http()
-        .post('/api/v1/staff/bills/generate')
-        .set(account.headers)
-        .send({ leaseId: batchLeaseId, today: month2 })
-        .expect(201);
-      expect(gen2.body.data.billIds).toHaveLength(1);
-
-      const pending = await listBills('PENDING', batchLeaseId);
+      const pending = (await listBills('PENDING', batchLeaseId)).sort(
+        (a, b) =>
+          dayjs(a.billingDate).valueOf() - dayjs(b.billingDate).valueOf(),
+      );
       expect(pending).toHaveLength(2);
       expect(pending.every((b) => b.totalAmount === 1200)).toBe(true);
+      period2BillId = pending[0].id;
     });
 
     it('批量补录两期读数：逐期算费转待收，金额正确', async () => {

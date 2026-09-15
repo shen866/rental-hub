@@ -24,7 +24,7 @@ describe('SignMasterLeaseService', () => {
     updateStatusFromMasterLease: jest.Mock;
   };
   let landlordDepositService: { create: jest.Mock };
-  let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
+  let expenseEngine: { billExpensesUpTo: jest.Mock };
 
   const dto: SignMasterLeaseDto = {
     apartmentId: 'a1',
@@ -53,7 +53,7 @@ describe('SignMasterLeaseService', () => {
       updateStatusFromMasterLease: jest.fn(),
     };
     landlordDepositService = { create: jest.fn() };
-    expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
+    expenseEngine = { billExpensesUpTo: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -85,7 +85,7 @@ describe('SignMasterLeaseService', () => {
     expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(dto);
     expect(apartmentsService.setCurrentMasterLease).not.toHaveBeenCalled();
     expect(landlordDepositService.create).not.toHaveBeenCalled();
-    expect(expenseEngine.generateMasterLeaseExpenses).not.toHaveBeenCalled();
+    expect(expenseEngine.billExpensesUpTo).not.toHaveBeenCalled();
     expect(result.status).toBe(MasterLeaseStatus.DRAFT);
   });
 
@@ -117,11 +117,9 @@ describe('SignMasterLeaseService', () => {
       },
       manager,
     );
-    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalledWith(
-      activeLease,
-      { onlyCurrentPeriod: true },
+    expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml1', {
       manager,
-    );
+    });
   });
 
   it('押金为 0 时不建押金记录', async () => {
@@ -136,6 +134,6 @@ describe('SignMasterLeaseService', () => {
     await service.execute({ ...dto, status: MasterLeaseStatus.ACTIVE });
 
     expect(landlordDepositService.create).not.toHaveBeenCalled();
-    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalled();
+    expect(expenseEngine.billExpensesUpTo).toHaveBeenCalled();
   });
 });

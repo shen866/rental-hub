@@ -62,7 +62,7 @@ describe('TerminateMasterLeaseService', () => {
   let masterLeasesService: { getById: jest.Mock };
   let apartmentsService: { setCurrentMasterLease: jest.Mock };
   let leaseQueries: { findEffectiveByApartment: jest.Mock };
-  let expenseEngine: { generateMasterLeaseExpenses: jest.Mock };
+  let expenseEngine: { billExpensesUpTo: jest.Mock };
   let expensePayments: { recordMasterLeasePayment: jest.Mock };
   let landlordDepositService: { findByMasterLease: jest.Mock };
   let settleDeposit: { execute: jest.Mock };
@@ -138,7 +138,7 @@ describe('TerminateMasterLeaseService', () => {
     leaseQueries = {
       findEffectiveByApartment: jest.fn().mockResolvedValue([]),
     };
-    expenseEngine = { generateMasterLeaseExpenses: jest.fn() };
+    expenseEngine = { billExpensesUpTo: jest.fn() };
     expensePayments = { recordMasterLeasePayment: jest.fn() };
     landlordDepositService = {
       findByMasterLease: jest.fn().mockResolvedValue({
@@ -230,11 +230,9 @@ describe('TerminateMasterLeaseService', () => {
     });
 
     // 补齐到期应付 + 现场付款分摊
-    expect(expenseEngine.generateMasterLeaseExpenses).toHaveBeenCalledWith(
-      masterLease,
-      {},
-      expect.anything(),
-    );
+    expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml1', {
+      manager: expect.anything(),
+    });
     expect(expensePayments.recordMasterLeasePayment).toHaveBeenCalledWith(
       'ml1',
       'u1',

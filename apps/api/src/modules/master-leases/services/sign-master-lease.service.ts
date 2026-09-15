@@ -77,10 +77,6 @@ export class SignMasterLeaseService {
         manager,
       );
     }
-    await this.expenseEngine.generateMasterLeaseExpenses(
-      masterLease,
-      { onlyCurrentPeriod: true },
-      manager,
-    );
+    await this.expenseEngine.billExpensesUpTo(masterLease.id, { manager });
   }
 }

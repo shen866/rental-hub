@@ -7,7 +7,10 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
-import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
+import {
+  MasterLease,
+  UtilityBillingMode,
+} from '../../master-leases/entities/master-lease.entity';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
@@ -149,6 +152,23 @@ export class ExpensesService {
         revision: expense.revision + 1,
       };
       await manager.getRepository(Expense).update(id, after);
+      // 合同应付作废：出账游标回滚到该出账日，允许后续 billExpensesUpTo 重出（已有付款流水上方已拦截）
+      if (expense.source === 'CONTRACT' && expense.masterLeaseId) {
+        await manager
+          .getRepository(MasterLease)
+          .createQueryBuilder()
+          .update()
+          .set({ nextBillingDate: expense.billingDate })
+          .where('id = :masterLeaseId')
+          .andWhere(
+            '"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate',
+          )
+          .setParameters({
+            masterLeaseId: expense.masterLeaseId,
+            billingDate: expense.billingDate,
+          })
+          .execute();
+      }
       await manager.getRepository(ExpenseAudit).save({
         expenseId: id,
         operatorId,

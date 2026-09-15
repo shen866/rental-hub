@@ -26,7 +26,7 @@ export class SignLeaseService {
     const { room } = await this.leasesService.assertSignable(dto);
 
     const leaseId = await this.dataSource.transaction(async (manager) => {
-      const { lease, fees } = await this.leasesService.createLeaseRecord(
+      const { lease } = await this.leasesService.createLeaseRecord(
         manager,
         dto,
       );
@@ -53,11 +53,7 @@ export class SignLeaseService {
         manager,
       );
       await this.leasesService.occupyRoom(manager, room.id);
-      await this.billingEngine.generateLeaseBills(
-        { ...lease, fees },
-        { onlyCurrentPeriod: true },
-        manager,
-      );
+      await this.billingEngine.billUpTo(lease.id, { manager });
       await this.outbox.record(
         {
           eventType: DomainEventType.LeaseSigned,
