@@ -6,8 +6,20 @@ import utc from 'dayjs/plugin/utc';
 import { DataSource, In } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
+import { businessToday } from '../../../common/utils/date.util';
+import { hasCompleteUtilityReadingsInList } from '../../../common/utils/meter-readings';
+import {
+  readingTaskStatusRank,
+  resolveReadingTaskStatus,
+} from '../../../common/utils/reading-task-status';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import {
+  MasterLease,
+  UtilityBillingMode,
+} from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
+import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { MasterLeaseReadingTaskDto } from '../dto/master-lease-reading-task.dto';
 import { ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
@@ -109,5 +121,177 @@ export class MasterMeterService {
         .filter((expense): expense is Expense => !!expense)
         .map((expense) => expense.id),
     };
+  }
+
+  /**
+   * 判断下次出账的后付周期总表读数是否齐全：首期（出账日未晚于起租日）无上期水电视为齐全，
+   * 其余按总表在周期起止的读数内存判断（与应付出账引擎同口径）。
+   */
+  private isMasterReadyForBillingDate(
+    masterLease: MasterLease,
+    nextBillingDate: Date,
+    waterReadings?: MeterReading[],
+    powerReadings?: MeterReading[],
+  ): boolean {
+    if (
+      !dayjs
+        .utc(nextBillingDate)
+        .isAfter(dayjs.utc(masterLease.startDate), 'day')
+    )
+      return true;
+    const postpaid = this.expenseEngine.calculateBillingPeriods(
+      masterLease,
+      nextBillingDate,
+    ).postpaid;
+    return hasCompleteUtilityReadingsInList({
+      waterReadings,
+      powerReadings,
+      periodStart: postpaid.start,
+      periodEnd: postpaid.end,
+    });
+  }
+
+  /**
+   * 总表抄表任务列表：生效拿房合同（房东直缴无需抄表，排除）+ 最新总表读数 +
+   * 抄表任务状态，按抄表紧急程度排序：缺初始读数 > 任务逾期 > 待抄表（近出账日在前）> 本月已抄。
+   */
+  async listTasks(): Promise<PaginatedResult<MasterLeaseReadingTaskDto>> {
+    const masterLeases = (
+      await this.masterLeaseQueries.findEffective({
+        apartment: true,
+        landlord: true,
+      })
+    ).filter(
+      (masterLease) =>
+        masterLease.utilityBillingMode !== UtilityBillingMode.LANDLORD_BILL,
+    );
+    if (masterLeases.length === 0) return { items: [], total: 0 };
+
+    // 各合同公寓的水/电总表，一次汇总后在内存中按表计分组读数
+    const meters = await Promise.all(
+      masterLeases.flatMap((masterLease) => [
+        this.metersService.findApartmentMeter(
+          masterLease.apartmentId,
+          MeterType.WATER,
+        ),
+        this.metersService.findApartmentMeter(
+          masterLease.apartmentId,
+          MeterType.POWER,
+        ),
+      ]),
+    );
+    const meterIds = meters
+      .filter((meter): meter is NonNullable<typeof meter> => !!meter)
+      .map((meter) => meter.id);
+    const readings =
+      meterIds.length > 0
+        ? await this.meterReadings().find({
+            where: { meterId: In(meterIds) },
+            order: { readingDate: 'DESC' },
+          })
+        : [];
+    const readingsByMeter = new Map<string, MeterReading[]>();
+    for (const reading of readings) {
+      const list = readingsByMeter.get(reading.meterId) ?? [];
+      list.push(reading);
+      readingsByMeter.set(reading.meterId, list);
+    }
+
+    // 缺初始读数：签约以来无任何归属本合同的读数；任务逾期：存在待抄表应付（出账时读数不齐）
+    const [countsByMasterLease, pendingExpenseLeaseIds] = await Promise.all([
+      this.countReadingsByMasterLease(masterLeases.map((ml) => ml.id)),
+      this.findPendingExpenseLeaseIds(masterLeases.map((ml) => ml.id)),
+    ]);
+
+    const today = dayjs.utc(businessToday()).startOf('day');
+    const items = masterLeases.map((masterLease) => {
+      // 同公寓各只有一块水/电总表（唯一索引），按类型各取其一
+      const byMeter = (type: MeterType) => {
+        const meter = meters.find(
+          (m) => m?.apartmentId === masterLease.apartmentId && m?.type === type,
+        );
+        return {
+          readings: meter ? readingsByMeter.get(meter.id) : undefined,
+          latest: meter ? (readingsByMeter.get(meter.id)?.[0] ?? null) : null,
+        };
+      };
+      const waterByMeter = byMeter(MeterType.WATER);
+      const powerByMeter = byMeter(MeterType.POWER);
+      const nextBillingDate = masterLease.nextBillingDate ?? null;
+      const readingsReady =
+        !!nextBillingDate &&
+        this.isMasterReadyForBillingDate(
+          masterLease,
+          nextBillingDate,
+          waterByMeter.readings,
+          powerByMeter.readings,
+        );
+      const missingInitial =
+        !dayjs.utc(masterLease.startDate).isAfter(today, 'day') &&
+        (countsByMasterLease.get(masterLease.id) ?? 0) === 0;
+      return {
+        masterLeaseId: masterLease.id,
+        apartmentId: masterLease.apartmentId,
+        apartmentName: masterLease.apartment?.name ?? '未知公寓',
+        landlordName: masterLease.landlord?.name ?? '未知房东',
+        lastWaterReadingDate: waterByMeter.latest?.readingDate ?? null,
+        lastWaterValue: waterByMeter.latest?.value ?? null,
+        lastPowerReadingDate: powerByMeter.latest?.readingDate ?? null,
+        lastPowerValue: powerByMeter.latest?.value ?? null,
+        nextBillingDate,
+        readingStatus: resolveReadingTaskStatus({
+          missingInitial,
+          overdue: pendingExpenseLeaseIds.has(masterLease.id),
+          ready: readingsReady,
+        }),
+      };
+    });
+
+    items.sort((a, b) => {
+      const byStatus =
+        readingTaskStatusRank(a.readingStatus) -
+        readingTaskStatusRank(b.readingStatus);
+      if (byStatus !== 0) return byStatus;
+      // 同状态按出账日升序（无出账日排最后），其余保持原顺序
+      if (a.nextBillingDate && b.nextBillingDate)
+        return dayjs.utc(a.nextBillingDate).diff(dayjs.utc(b.nextBillingDate));
+      return a.nextBillingDate ? -1 : b.nextBillingDate ? 1 : 0;
+    });
+    return { items, total: items.length };
+  }
+
+  /** 统计归属各拿房合同的读数条数（批量）：条数为 0 即缺初始读数 */
+  private async countReadingsByMasterLease(
+    masterLeaseIds: string[],
+  ): Promise<Map<string, number>> {
+    if (masterLeaseIds.length === 0) return new Map();
+    const rows = await this.meterReadings()
+      .createQueryBuilder('reading')
+      .select('reading.masterLeaseId', 'masterLeaseId')
+      .addSelect('COUNT(*)', 'count')
+      .where('reading.masterLeaseId IN (:...masterLeaseIds)', {
+        masterLeaseIds,
+      })
+      .groupBy('reading.masterLeaseId')
+      .getRawMany<{ masterLeaseId: string; count: string }>();
+    return new Map(rows.map((row) => [row.masterLeaseId, Number(row.count)]));
+  }
+
+  /** 存在待抄表应付（出账时总表读数不齐）的拿房合同集合 */
+  private async findPendingExpenseLeaseIds(
+    masterLeaseIds: string[],
+  ): Promise<Set<string>> {
+    const pending = await this.expenses().find({
+      where: {
+        masterLeaseId: In(masterLeaseIds),
+        status: ExpenseStatus.PENDING,
+      },
+      select: { id: true, masterLeaseId: true },
+    });
+    return new Set(
+      pending
+        .map((expense) => expense.masterLeaseId)
+        .filter((id): id is string => !!id),
+    );
   }
 }

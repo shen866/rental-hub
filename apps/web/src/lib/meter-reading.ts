@@ -1,8 +1,34 @@
 import type { MeterReading, MeterTransitionDto } from '@rental-hub/api-client';
 import type { Rule } from 'antd/es/form';
 import type { ColumnsType } from 'antd/es/table';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { formatDate } from './format';
+
+/** 距出账日天数（负数 = 已过出账日，0 = 今天，null = 无出账日） */
+export function daysUntilBilling(
+  date: string | null | undefined,
+): number | null {
+  if (!date) return null;
+  return dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day');
+}
+
+/** 出账倒计时文案：今天出账 / 明天出账 / N 天后出账（已过出账日归入今天） */
+export function billingCountdownText(days: number | null): string {
+  if (days === null) return '-';
+  if (days <= 0) return '今天出账';
+  if (days === 1) return '明天出账';
+  return `${days} 天后出账`;
+}
+
+/** 是否落在「未来 N 天内出账」窗口（含今天与已逾期；无出账日只在不限窗口时显示） */
+export function withinBillingWindow(
+  nextBillingDate: string | null | undefined,
+  days: number | null,
+): boolean {
+  if (days === null) return true;
+  const remaining = daysUntilBilling(nextBillingDate);
+  return remaining !== null && remaining <= days;
+}
 
 /** 抄表录入表单值（房间分表与总表共用） */
 export interface MeterReadingFormValues {

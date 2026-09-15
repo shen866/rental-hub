@@ -55,7 +55,6 @@ import {
 import { PaymentsService } from './payments.service';
 import { startOfDay } from '../../../common/utils/date.util';
 import {
-  hasCompleteUtilityReadings,
   findReadingAtOrBefore,
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
@@ -252,32 +251,6 @@ export class BillingEngineService {
       (date) => !startOfDay(date).isBefore(startOfDay(today), 'day'),
     );
     return next ?? null;
-  }
-
-  /** 指定出账日的后付周期水电读数是否齐全（齐全则出账当天可直接 UNPAID）；首期无后付周期视为齐全 */
-  async hasCompleteReadingsForBillingDate(
-    lease: Lease,
-    billingDate: Date,
-  ): Promise<boolean> {
-    if (startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day'))
-      return true;
-    const periods = this.calculateBillingPeriods(lease, billingDate);
-    return this.hasCompleteReadings(lease.roomId, periods);
-  }
-
-  /** 后付周期起止的水电读数是否齐全 */
-  private async hasCompleteReadings(
-    roomId: string,
-    periods: BillingPeriods,
-    manager?: EntityManager,
-  ): Promise<boolean> {
-    const readings = await this.findUtilityReadingsForPeriod(
-      roomId,
-      periods.postpaid.start,
-      periods.postpaid.end,
-      manager,
-    );
-    return hasCompleteUtilityReadings(readings);
   }
 
   /** 查询后付周期起止的水电读数（按房间解析分表，向后对齐取读数） */

@@ -1,4 +1,9 @@
 import { businessToday } from '../../../common/utils/date.util';
+import { hasCompleteUtilityReadingsInList } from '../../../common/utils/meter-readings';
+import {
+  readingTaskStatusRank,
+  resolveReadingTaskStatus,
+} from '../../../common/utils/reading-task-status';
 import { MeterTransitionDto } from '../dto/meter-transition.dto';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
@@ -25,6 +30,7 @@ import { paginate } from '../../../common/utils/paginate';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
@@ -54,10 +60,7 @@ export type RecordMeterReadingInput = {
   powerTransition?: MeterTransitionDto;
 };
 
-/** 抄表预告窗口：出账日前 3 天（设计-出账日对齐与抄表预告 v0.1） */
-const UPCOMING_BILLING_PREVIEW_DAYS = 3;
-
-/** 抄表服务：录入读数、查询、待抄表房间列表（读数统一挂在分表 Meter 上） */
+/** 抄表服务：录入读数、查询、可抄表房间任务列表（读数统一挂在分表 Meter 上） */
 @Injectable()
 export class MeterReadingsService {
   private readonly logger = new Logger(MeterReadingsService.name);
@@ -268,7 +271,50 @@ export class MeterReadingsService {
     return results;
   }
 
-  /** 分页列出待抄表房间（ACTIVE 租约房间及各房间最新水电读数 + 下次出账日预告） */
+  /**
+   * 统计租约归属的读数条数（批量）：签约后条数为 0 即缺初始读数。
+   */
+  private async countReadingsByLease(
+    leaseIds: string[],
+  ): Promise<Map<string, number>> {
+    if (leaseIds.length === 0) return new Map();
+    const rows = await this.meterReadings()
+      .createQueryBuilder('reading')
+      .select('reading.leaseId', 'leaseId')
+      .addSelect('COUNT(*)', 'count')
+      .where('reading.leaseId IN (:...leaseIds)', { leaseIds })
+      .groupBy('reading.leaseId')
+      .getRawMany<{ leaseId: string; count: string }>();
+    return new Map(rows.map((row) => [row.leaseId, Number(row.count)]));
+  }
+
+  /**
+   * 判断下次出账的后付周期读数是否齐全：首期（出账日即起租日）视为齐全，
+   * 其余按房间分表在周期起止的读数内存判断（与出账引擎同口径）。
+   */
+  private isRoomReadyForBillingDate(
+    lease: Lease,
+    nextBillingDate: Date,
+    roomHistory: Map<MeterType, MeterReading[]> | undefined,
+  ): boolean {
+    if (dayjs.utc(nextBillingDate).isSame(dayjs.utc(lease.startDate), 'day'))
+      return true;
+    const postpaid = this.billingEngine.calculateBillingPeriods(
+      lease,
+      nextBillingDate,
+    ).postpaid;
+    return hasCompleteUtilityReadingsInList({
+      waterReadings: roomHistory?.get(MeterType.WATER),
+      powerReadings: roomHistory?.get(MeterType.POWER),
+      periodStart: postpaid.start,
+      periodEnd: postpaid.end,
+    });
+  }
+
+  /**
+   * 分页列出可抄表房间任务（ACTIVE 租约房间 + 最新水电读数 + 抄表任务状态），
+   * 按抄表紧急程度排序：缺初始读数 > 任务逾期 > 待抄表（近出账日在前）> 本月已抄。
+   */
   async listRooms(
     query: ListMeterReadingRoomsQueryDto,
   ): Promise<PaginatedResult<MeterReadingRoomDto>> {
@@ -277,61 +323,78 @@ export class MeterReadingsService {
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
     if (roomIds.length === 0) return { items: [], total };
 
-    // 一次取出后按时间倒序，逐房间逐表取第一条即为最新读数
+    // 一次取出全部读数按日期倒序，内存中按房间按表计分组，供最新读数与齐全性判断
     const readings = await this.meterReadings().find({
       where: { meter: { roomId: In(roomIds) } },
       relations: { meter: true },
       order: { readingDate: 'DESC' },
     });
-    const latestByRoom = new Map<string, Map<MeterType, MeterReading>>();
+    const historyByRoom = new Map<string, Map<MeterType, MeterReading[]>>();
     for (const reading of readings) {
       const roomId = reading.meter?.roomId;
       if (!roomId) continue;
       const byType =
-        latestByRoom.get(roomId) ?? new Map<MeterType, MeterReading>();
-      if (!byType.has(reading.meter.type))
-        byType.set(reading.meter.type, reading);
-      latestByRoom.set(roomId, byType);
+        historyByRoom.get(roomId) ?? new Map<MeterType, MeterReading[]>();
+      const list = byType.get(reading.meter.type) ?? [];
+      list.push(reading);
+      byType.set(reading.meter.type, list);
+      historyByRoom.set(roomId, byType);
     }
 
-    const today = dayjs.utc(businessToday()).startOf('day');
-    const previewEnd = today.add(UPCOMING_BILLING_PREVIEW_DAYS, 'day');
-    const items = await Promise.all(
-      leases.map(async (lease) => {
-        const roomReadings = latestByRoom.get(lease.roomId);
-        const water = roomReadings?.get(MeterType.WATER);
-        const power = roomReadings?.get(MeterType.POWER);
-        const nextBillingDate = this.billingEngine.getNextBillingDate(
-          lease,
-          today.toDate(),
-        );
-        const upcoming =
-          !!nextBillingDate &&
-          !dayjs.utc(nextBillingDate).isAfter(previewEnd, 'day');
-        // 仅预告窗口内的房间才查读数齐全性（每期多次读表查询，避免全量开销）
-        const readingsReady = upcoming
-          ? await this.billingEngine.hasCompleteReadingsForBillingDate(
-              lease,
-              nextBillingDate,
-            )
-          : false;
-        return {
-          leaseId: lease.id,
-          tenantId: lease.tenantId,
-          roomId: lease.roomId,
-          roomNo: lease.room.roomNo,
-          apartmentId: lease.room.apartmentId,
-          apartmentName: lease.room.apartment.name,
-          lastWaterReadingDate: water?.readingDate ?? null,
-          lastWaterValue: water?.value ?? null,
-          lastPowerReadingDate: power?.readingDate ?? null,
-          lastPowerValue: power?.value ?? null,
-          nextBillingDate,
-          upcoming,
-          readingsReady,
-        };
-      }),
+    const leaseReadingCounts = await this.countReadingsByLease(
+      leases.map((lease) => lease.id),
     );
+
+    const today = dayjs.utc(businessToday()).startOf('day');
+    const items = leases.map((lease) => {
+      const roomHistory = historyByRoom.get(lease.roomId);
+      const water = roomHistory?.get(MeterType.WATER)?.[0];
+      const power = roomHistory?.get(MeterType.POWER)?.[0];
+      const nextBillingDate = this.billingEngine.getNextBillingDate(
+        lease,
+        today.toDate(),
+      );
+      const readingsReady =
+        !!nextBillingDate &&
+        this.isRoomReadyForBillingDate(lease, nextBillingDate, roomHistory);
+      const missingInitial =
+        !dayjs.utc(lease.startDate).isAfter(today, 'day') &&
+        (leaseReadingCounts.get(lease.id) ?? 0) === 0;
+      const overdue =
+        !!nextBillingDate &&
+        !readingsReady &&
+        dayjs.utc(nextBillingDate).isBefore(today, 'day');
+      return {
+        leaseId: lease.id,
+        tenantId: lease.tenantId,
+        roomId: lease.roomId,
+        roomNo: lease.room.roomNo,
+        apartmentId: lease.room.apartmentId,
+        apartmentName: lease.room.apartment.name,
+        lastWaterReadingDate: water?.readingDate ?? null,
+        lastWaterValue: water?.value ?? null,
+        lastPowerReadingDate: power?.readingDate ?? null,
+        lastPowerValue: power?.value ?? null,
+        nextBillingDate,
+        readingsReady,
+        readingStatus: resolveReadingTaskStatus({
+          missingInitial,
+          overdue,
+          ready: readingsReady,
+        }),
+      };
+    });
+
+    items.sort((a, b) => {
+      const byStatus =
+        readingTaskStatusRank(a.readingStatus) -
+        readingTaskStatusRank(b.readingStatus);
+      if (byStatus !== 0) return byStatus;
+      // 同状态按出账日升序（无出账日排最后），其余保持原顺序
+      if (a.nextBillingDate && b.nextBillingDate)
+        return dayjs.utc(a.nextBillingDate).diff(dayjs.utc(b.nextBillingDate));
+      return a.nextBillingDate ? -1 : b.nextBillingDate ? 1 : 0;
+    });
     return { items, total };
   }
 }

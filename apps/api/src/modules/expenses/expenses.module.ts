@@ -7,6 +7,7 @@ import { ApartmentsModule } from '../apartments/apartments.module';
 import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
 import { DisbursementsController } from './controllers/disbursements.controller';
 import { ExpensesController } from './controllers/expenses.controller';
+import { MasterMeterReadingTasksController } from './controllers/master-meter-reading-tasks.controller';
 import { MasterMeterReadingsController } from './controllers/master-meter-readings.controller';
 import { Disbursement } from './entities/disbursement.entity';
 import { ExpenseItem } from './entities/expense-item.entity';
@@ -37,6 +38,7 @@ import { MasterMeterService } from './services/master-meter.service';
   controllers: [
     ExpensesController,
     MasterMeterReadingsController,
+    MasterMeterReadingTasksController,
     DisbursementsController,
   ],
   providers: [

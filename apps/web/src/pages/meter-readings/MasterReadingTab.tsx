@@ -1,0 +1,198 @@
+import { useMemo, useState } from 'react';
+import { App, Button, Space, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getMasterMeterReadingTasksControllerListTasksQueryKey,
+  useMasterMeterReadingsControllerRecord,
+  useMasterMeterReadingTasksControllerListTasks,
+  useMeterReadingsControllerList,
+  type MasterLeaseReadingTaskDto,
+  type RecordMasterMeterReadingResultDto,
+} from '@rental-hub/api-client';
+import { MAX_PAGE_SIZE } from '../../constants/pagination';
+import { usePagination } from '../../hooks/usePagination';
+import { formatDate } from '../../lib/format';
+import { useErrorMessage } from '../../lib/http';
+import {
+  mergeReadingsByDate,
+  withinBillingWindow,
+} from '../../lib/meter-reading';
+import {
+  BillingCountdownCell,
+  EmptyState,
+  MeterReadingHistoryModal,
+  MeterReadingRecordModal,
+  MeterReadingTaskStatusTag,
+} from '../../components';
+
+/** 总表抄表任务参数：出账窗口（null = 不限） */
+interface MasterReadingTabProps {
+  upcomingDays: number | null;
+}
+
+/** 总表任务行标识：公寓 - 房东 */
+function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
+  return `${task.apartmentName} - ${task.landlordName}`;
+}
+
+/** 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史 */
+export function MasterReadingTab({ upcomingDays }: MasterReadingTabProps) {
+  const { message } = App.useApp();
+  const showError = useErrorMessage();
+  const queryClient = useQueryClient();
+  const [recording, setRecording] = useState<MasterLeaseReadingTaskDto | null>(
+    null,
+  );
+  const [historyLease, setHistoryLease] =
+    useState<MasterLeaseReadingTaskDto | null>(null);
+  const pagination = usePagination({ resetDeps: [upcomingDays] });
+
+  const tasksQuery = useMasterMeterReadingTasksControllerListTasks();
+  const tasks: MasterLeaseReadingTaskDto[] = tasksQuery.data?.data?.items ?? [];
+  const visibleTasks = useMemo(
+    () =>
+      tasks.filter((task) =>
+        withinBillingWindow(task.nextBillingDate, upcomingDays),
+      ),
+    [tasks, upcomingDays],
+  );
+
+  const historyQuery = useMeterReadingsControllerList(
+    historyLease
+      ? { masterLeaseId: historyLease.masterLeaseId, pageSize: MAX_PAGE_SIZE }
+      : undefined,
+    { query: { enabled: !!historyLease } },
+  );
+  const historyRows = useMemo(
+    () => mergeReadingsByDate(historyQuery.data?.data?.items ?? []),
+    [historyQuery.data],
+  );
+
+  const recordMutation = useMasterMeterReadingsControllerRecord({
+    mutation: {
+      onSuccess: (result) => {
+        const detail = result.data as
+          RecordMasterMeterReadingResultDto | undefined;
+        const completed = detail?.completedExpenseIds?.length ?? 0;
+        message.success(
+          completed > 0
+            ? `总表读数已录入，${completed} 笔应付水电已完成出账`
+            : '总表读数已录入',
+        );
+        setRecording(null);
+        void queryClient.invalidateQueries({
+          queryKey: getMasterMeterReadingTasksControllerListTasksQueryKey(),
+        });
+        void historyQuery.refetch();
+      },
+      onError: showError,
+    },
+  });
+
+  const columns: ColumnsType<MasterLeaseReadingTaskDto> = [
+    {
+      title: '公寓-房东',
+      key: 'masterLease',
+      render: (_, row) => masterLeaseLabel(row),
+    },
+    {
+      title: '出账倒计时',
+      key: 'nextBillingDate',
+      width: 105,
+      render: (_, row) => (
+        <BillingCountdownCell nextBillingDate={row.nextBillingDate} />
+      ),
+    },
+    {
+      title: '抄表状态',
+      dataIndex: 'readingStatus',
+      width: 170,
+      render: (_, row) => (
+        <MeterReadingTaskStatusTag
+          status={row.readingStatus}
+          nextBillingDate={row.nextBillingDate}
+        />
+      ),
+    },
+    {
+      title: '最近抄表日',
+      key: 'lastReadingDate',
+      width: 110,
+      render: (_, row) => {
+        const dates = [row.lastWaterReadingDate, row.lastPowerReadingDate]
+          .filter((d): d is string => !!d)
+          .sort();
+        return dates.length ? formatDate(dates[dates.length - 1]) : '-';
+      },
+    },
+    {
+      title: '最近水表读数',
+      dataIndex: 'lastWaterValue',
+      width: 110,
+      align: 'right',
+      render: (v: number | null) => v ?? '-',
+    },
+    {
+      title: '最近电表读数',
+      dataIndex: 'lastPowerValue',
+      width: 110,
+      align: 'right',
+      render: (v: number | null) => v ?? '-',
+    },
+    {
+      title: '操作',
+      key: 'action',
+      width: 130,
+      fixed: 'right',
+      render: (_, row) => (
+        <>
+          <Button type="link" size="small" onClick={() => setRecording(row)}>
+            录入读数
+          </Button>
+          <Button type="link" size="small" onClick={() => setHistoryLease(row)}>
+            历史读数
+          </Button>
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Table<MasterLeaseReadingTaskDto>
+        rowKey="masterLeaseId"
+        loading={tasksQuery.isLoading}
+        columns={columns}
+        dataSource={visibleTasks}
+        scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText: (
+            <EmptyState icon="⚡" text="暂无总表；总表在拿房合同签约后配置" />
+          ),
+        }}
+        pagination={{ ...pagination.pagination, total: visibleTasks.length }}
+      />
+      <MeterReadingRecordModal
+        open={!!recording}
+        title={`录入总表读数${recording ? `（${masterLeaseLabel(recording)}）` : ''}`}
+        confirmLoading={recordMutation.isPending}
+        lastWaterValue={recording?.lastWaterValue}
+        lastPowerValue={recording?.lastPowerValue}
+        descriptionSuffix="；录入后将自动重算待补齐的应付水电。"
+        onCancel={() => setRecording(null)}
+        onSubmit={(payload) => {
+          if (!recording) return;
+          recordMutation.mutate({ id: recording.masterLeaseId, data: payload });
+        }}
+      />
+      <MeterReadingHistoryModal
+        open={!!historyLease}
+        title={`历史读数${historyLease ? `（${masterLeaseLabel(historyLease)}）` : ''}`}
+        loading={historyQuery.isLoading}
+        rows={historyRows}
+        onCancel={() => setHistoryLease(null)}
+      />
+    </Space>
+  );
+}

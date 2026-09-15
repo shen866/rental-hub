@@ -13,7 +13,13 @@ import {
   useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
-import { daysAgo, makeBill, makePayment, today } from '../../test/factories';
+import {
+  daysAgo,
+  daysFromNow,
+  makeBill,
+  makePayment,
+  today,
+} from '../../test/factories';
 import {
   createQueryMock,
   mockHook,
@@ -118,8 +124,9 @@ function makeMeterRoom(overrides: Record<string, unknown> = {}) {
     roomId: 'room-1',
     roomNo: '101',
     apartmentId: 'apt-1',
-    upcoming: true,
+    nextBillingDate: daysFromNow(1),
     readingsReady: true,
+    readingStatus: 'READ',
     ...overrides,
   };
 }
@@ -157,9 +164,13 @@ const leasesQuery = createQueryMock({ items: [], total: 5 });
 const meterRoomsQuery = createQueryMock({
   items: [
     makeMeterRoom(),
-    makeMeterRoom({ roomNo: '202', readingsReady: false }),
+    makeMeterRoom({
+      roomNo: '202',
+      readingsReady: false,
+      readingStatus: 'PENDING',
+    }),
     makeMeterRoom({ roomNo: '303' }),
-    makeMeterRoom({ roomNo: '404', upcoming: false }),
+    makeMeterRoom({ roomNo: '404', nextBillingDate: daysFromNow(10) }),
   ],
   total: 4,
 });
