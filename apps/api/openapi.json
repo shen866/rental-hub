@@ -7107,6 +7107,12 @@
             "nullable": true,
             "description": "最近一次自动续租（转入不定期）的时间"
           },
+          "nextBillingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "出账游标：下一个待出账的出账日（= startDate 对齐的周期序列日）。\nnull = 尚未收养：首次 billUpTo 时按序列首日（≥ 迁入 rentFrom）懒收养，无需数据回填。"
+          },
           "rentAmount": {
             "type": "number",
             "description": "每期租金"
@@ -7742,9 +7748,6 @@
           "leaseId": {
             "type": "string",
             "format": "uuid"
-          },
-          "today": {
-            "type": "string"
           }
         }
       },
@@ -9351,6 +9354,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "nextBillingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "出账游标：下一个待出账的出账日（首个应付账期自 rentStartDate 起算，与计费口径一致）。\nnull = 尚未收养：首次 billExpensesUpTo 时懒收养，无需数据回填。"
+          },
           "endDate": {
             "format": "date-time",
             "type": "string"
@@ -10935,9 +10944,6 @@
           "masterLeaseId": {
             "type": "string",
             "format": "uuid"
-          },
-          "today": {
-            "type": "string"
           }
         }
       },

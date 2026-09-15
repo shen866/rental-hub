@@ -21,6 +21,7 @@ import {
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
+import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import {
   EscalationType,
   MasterLease,
@@ -223,26 +224,90 @@ export class ExpenseEngineService {
   }
 
   /**
-   * 为指定出账日生成应付（幂等）：同合同同出账日已有未作废应付则直接返回。
-   * 首期只有租金条目；后续账期附加上期总表水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
+   * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
+   * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
+   * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
    */
-  async generateExpenseForBillingDate(
-    masterLease: MasterLease,
-    billingDate: Date,
-    manager?: EntityManager,
-  ): Promise<Expense> {
-    const { expense } = await this.createExpenseForBillingDate(
-      masterLease,
-      billingDate,
-      manager,
+  async billExpensesUpTo(
+    masterLeaseId: string,
+    options?: { horizon?: Date; manager?: EntityManager },
+  ): Promise<{ expenseIds: string[] }> {
+    if (!options?.manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.billExpensesUpTo(masterLeaseId, {
+          ...options,
+          manager: transaction,
+        }),
+      );
+    }
+    const manager = options.manager;
+    const masterLease = await manager.getRepository(MasterLease).findOne({
+      where: { id: masterLeaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!masterLease || !this.isExpenseBillable(masterLease)) {
+      return { expenseIds: [] };
+    }
+
+    // 懒收养：游标为空时按起收租日期初始化，存量数据无需回填迁移
+    let cursor = startOfDay(
+      masterLease.nextBillingDate ?? this.resolveRentStart(masterLease),
     );
-    return expense;
+    const bound = startOfDay(
+      this.expenseBillingBound(
+        masterLease,
+        options?.horizon ?? businessDateStart(),
+      ),
+    );
+    const months = CYCLE_MONTHS[masterLease.rentCycle];
+
+    const expenseIds: string[] = [];
+    let processed = 0;
+    while (
+      !cursor.isAfter(bound, 'day') &&
+      processed < BILLING_CATCH_UP_LIMIT
+    ) {
+      const { expense, created } = await this.createExpenseForBillingDate(
+        masterLease,
+        cursor.toDate(),
+        manager,
+      );
+      if (created) expenseIds.push(expense.id);
+      cursor = cursor.add(months, 'month');
+      processed += 1;
+    }
+    await manager.getRepository(MasterLease).update(masterLease.id, {
+      nextBillingDate: cursor.toDate(),
+    });
+    return { expenseIds };
   }
 
+  /** 可出账前置：生效状态（ACTIVE/EXPIRED） */
+  private isExpenseBillable(masterLease: MasterLease): boolean {
+    return ![
+      MasterLeaseStatus.DRAFT,
+      MasterLeaseStatus.RENEWED,
+      MasterLeaseStatus.TERMINATED,
+    ].includes(masterLease.status);
+  }
+
+  /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */
+  private expenseBillingBound(masterLease: MasterLease, horizon: Date): Date {
+    const leaseEnd = startOfDay(masterLease.endDate);
+    return startOfDay(horizon).isAfter(leaseEnd, 'day')
+      ? leaseEnd.toDate()
+      : startOfDay(horizon).toDate();
+  }
+
+  /**
+   * 为指定出账日生成应付（存在性兜底）：同合同同出账日已有未作废应付则跳过。
+   * 合同锁定与可出账校验由 billExpensesUpTo 负责。
+   * 首期只有租金条目；后续账期附加上期总表水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
+   */
   private async createExpenseForBillingDate(
     masterLease: MasterLease,
     billingDate: Date,
-    manager?: EntityManager,
+    manager: EntityManager,
   ): Promise<{ expense: Expense; created: boolean }> {
     const billingDay = startOfDay(billingDate).toDate();
     // 已作废应付允许重新生成
@@ -343,54 +408,19 @@ export class ExpenseEngineService {
     return { expense: { ...expense, items: savedItems }, created: true };
   }
 
-  /** 为拿房合同生成应付，返回本次新生成的应付列表；仅生效（ACTIVE/EXPIRED）合同出账 */
-  async generateMasterLeaseExpenses(
-    masterLease: MasterLease,
-    options?: { today?: Date; onlyCurrentPeriod?: boolean },
-    manager?: EntityManager,
-  ): Promise<Expense[]> {
-    if (
-      masterLease.status === MasterLeaseStatus.DRAFT ||
-      masterLease.status === MasterLeaseStatus.RENEWED ||
-      masterLease.status === MasterLeaseStatus.TERMINATED
-    )
-      return [];
-    const today = options?.today ?? businessDateStart();
-    const billingDates = this.getBillingDatesThrough(masterLease, today);
-    const datesToGenerate =
-      options?.onlyCurrentPeriod && billingDates.length > 0
-        ? [billingDates[billingDates.length - 1]]
-        : billingDates;
-
-    const generated: Expense[] = [];
-    for (const billingDate of datesToGenerate) {
-      const { expense, created } = await this.createExpenseForBillingDate(
-        masterLease,
-        billingDate,
-        manager,
-      );
-      if (created) generated.push(expense);
-    }
-    return generated;
-  }
-
   /** 生成应付入口：指定拿房合同或全部生效合同 */
   async generateExpenses(options?: {
     masterLeaseId?: string;
     today?: Date;
   }): Promise<{ masterLeaseCount: number; expenseIds: string[] }> {
     if (options?.masterLeaseId) {
-      const masterLease = await this.masterLeaseQueries.findById(
+      const { expenseIds } = await this.billExpensesUpTo(
         options.masterLeaseId,
+        {
+          horizon: options.today,
+        },
       );
-      if (!masterLease) throw new NotFoundException('拿房合同不存在');
-      const expenses = await this.generateMasterLeaseExpenses(masterLease, {
-        today: options.today,
-      });
-      return {
-        masterLeaseCount: 1,
-        expenseIds: expenses.map((expense) => expense.id),
-      };
+      return { masterLeaseCount: 1, expenseIds };
     }
     const masterLeases = await this.masterLeaseQueries.findEffective();
     const expenseIds: string[] = [];
@@ -400,10 +430,12 @@ export class ExpenseEngineService {
         'PAYABLE',
         masterLease.id,
         options?.today ?? businessDateStart(),
-        () =>
-          this.generateMasterLeaseExpenses(masterLease, {
-            today: options?.today,
-          }),
+        async () => {
+          const result = await this.billExpensesUpTo(masterLease.id, {
+            horizon: options?.today,
+          });
+          return result.expenseIds.map((expenseId) => ({ id: expenseId }));
+        },
       );
       expenseIds.push(...expenses.map((expense) => expense.id));
     }
@@ -424,9 +456,7 @@ export class ExpenseEngineService {
       failure.targetId,
       new Date(),
       async () => {
-        const result = await this.generateExpenses({
-          masterLeaseId: failure.targetId,
-        });
+        const result = await this.billExpensesUpTo(failure.targetId);
         return result.expenseIds.map((expenseId) => ({ id: expenseId }));
       },
     );

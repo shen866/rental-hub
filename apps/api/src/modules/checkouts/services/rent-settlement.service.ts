@@ -19,11 +19,7 @@ import {
 } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
-import {
-  CYCLE_MONTHS,
-  Lease,
-  LeaseStatus,
-} from '../../leases/entities/lease.entity';
+import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
 
 dayjs.extend(utc);
 
@@ -98,11 +94,10 @@ export class RentSettlementService {
     manager: EntityManager,
   ): Promise<SettlementItemsResult> {
     validateRentSettlement(lease, dto, terminateDate);
-    await this.billingEngine.generateLeaseBills(
-      { ...lease, status: LeaseStatus.EXPIRED },
-      { today: terminateDate },
+    await this.billingEngine.billUpTo(lease.id, {
+      horizon: terminateDate,
       manager,
-    );
+    });
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId: lease.id,

@@ -4,7 +4,11 @@ import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { addMoney } from '../src/common/utils/money.util';
-import { Bill, BillSource } from '../src/modules/bills/entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../src/modules/bills/entities/bill.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import { DepositTransactionType } from '../src/modules/leases/entities/deposit-transaction.entity';
 import {
@@ -20,7 +24,9 @@ dayjs.extend(utc);
 describe('账单资金闭环与台账勾稽（e2e）', () => {
   let app: INestApplication;
   let account: TestAccount;
-  const start = dayjs.utc().startOf('day');
+  const today = dayjs.utc().startOf('day');
+  // 起租日前移一个月：签约时出账上界为服务器当天，首期与第二期（出账日 = 今天）一并生成
+  const start = today.subtract(1, 'month');
   const second = start.add(1, 'month');
   const end = second.add(9, 'day');
   const http = () => request(app.getHttpServer());
@@ -34,7 +40,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
   });
 
   /** 每个场景独立签约，经营租金与押金、水电分别可核对。 */
-  async function signLease() {
+  async function signLease(begin: dayjs.Dayjs = start) {
     const apartment = await http()
       .post('/api/v1/staff/apartments')
       .set(account.headers)
@@ -59,8 +65,8 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       .send({
         roomId,
         tenantId: tenant.body.data.id,
-        startDate: start.format('YYYY-MM-DD'),
-        endDate: start.add(1, 'year').format('YYYY-MM-DD'),
+        startDate: begin.format('YYYY-MM-DD'),
+        endDate: begin.add(1, 'year').format('YYYY-MM-DD'),
         rentCycle: 'MONTHLY',
         rentAmount: 3000,
         fees: [{ type: 'MANAGEMENT', name: '管理费', amount: 100 }],
@@ -176,8 +182,13 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
   /** 验证首期只有租金和管理费，再登记部分收款。 */
   async function collectFirstBill(leaseId: string) {
     const initial = await billsFor(leaseId);
-    expect(initial).toHaveLength(2);
-    const first = initial.find((bill) => bill.source === BillSource.PERIODIC)!;
+    // 签约补出账：押金账单 + 首期（UNPAID）+ 第二期（PENDING，出账日 = 今天）
+    expect(initial).toHaveLength(3);
+    const first = initial.find(
+      (bill) =>
+        bill.source === BillSource.PERIODIC &&
+        bill.status !== BillStatus.PENDING,
+    )!;
     expect(first).toMatchObject({
       totalAmount: 3100,
       paidAmount: 0,
@@ -191,15 +202,18 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     return first;
   }
 
-  /** 生成下一月账单，补读数解除 PENDING 并验证重复生成幂等。 */
+  /** 第二期账单已在签约补出账时生成（PENDING），补读数解除 PENDING 并验证重复生成幂等。 */
   async function completeMonthlyBill(leaseId: string, roomId: string) {
+    // 手动 generate 对已追平游标幂等空转；第二期账单直接取签约产出
     const generated = await http()
       .post('/api/v1/staff/bills/generate')
       .set(account.headers)
-      .send({ leaseId, today: second.format('YYYY-MM-DD') })
+      .send({ leaseId })
       .expect(201);
-    expect(generated.body.data.billIds).toHaveLength(1);
-    const secondId = generated.body.data.billIds[0] as string;
+    expect(generated.body.data.billIds).toHaveLength(0);
+    const secondId = (await billsFor(leaseId)).find(
+      (bill) => bill.status === BillStatus.PENDING,
+    )!.id;
     expect(await billDetail(secondId)).toMatchObject({
       totalAmount: 3100,
       status: 'PENDING',
@@ -223,7 +237,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     const duplicate = await http()
       .post('/api/v1/staff/bills/generate')
       .set(account.headers)
-      .send({ leaseId, today: second.format('YYYY-MM-DD') })
+      .send({ leaseId })
       .expect(201);
     expect(duplicate.body.data.billIds).toHaveLength(0);
     return secondId;
@@ -410,7 +424,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
   ) {
     const result = await http()
       .get(`/api/v1/staff/ledger/apartments/${apartmentId}`)
-      .query({ period: start.format('YYYY-MM') })
+      .query({ period: today.format('YYYY-MM') })
       .set(account.headers)
       .expect(200);
     expect(result.body.data).toMatchObject({
@@ -424,7 +438,8 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
   }
 
   it('部分押金退租只退实收，撤销负冲后重算不重复退押金', async () => {
-    const { apartmentId, leaseId } = await signLease();
+    // 今天起租：只有首期账单，无第二期（该场景不覆盖月周期账单）
+    const { apartmentId, leaseId } = await signLease(today);
     const initial = await billsFor(leaseId);
     const depositBill = initial.find(
       (bill) => bill.source === BillSource.DEPOSIT,
@@ -439,7 +454,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
         .set(account.headers)
         .send({
           terminationReason: 'MUTUAL',
-          terminateDate: start.format('YYYY-MM-DD'),
+          terminateDate: today.format('YYYY-MM-DD'),
           finalWaterReading: 100,
           finalPowerReading: 200,
           damageDeduction: 100,

@@ -51,11 +51,7 @@ export class ActivateLeaseService {
         );
       }
       await this.leasesService.occupyRoom(manager, lease.roomId);
-      await this.billingEngine.generateLeaseBills(
-        activeLease,
-        { onlyCurrentPeriod: true },
-        manager,
-      );
+      await this.billingEngine.billUpTo(lease.id, { manager });
       await this.outbox.record(
         {
           eventType: DomainEventType.LeaseActivated,

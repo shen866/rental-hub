@@ -134,6 +134,13 @@ export class MasterLease {
   @Column({ type: 'date' })
   startDate: Date;
 
+  /**
+   * 出账游标：下一个待出账的出账日（首个应付账期自 rentStartDate 起算，与计费口径一致）。
+   * null = 尚未收养：首次 billExpensesUpTo 时懒收养，无需数据回填。
+   */
+  @Column({ type: 'date', nullable: true })
+  nextBillingDate?: Date | null;
+
   @Column({ type: 'date' })
   endDate: Date;
 

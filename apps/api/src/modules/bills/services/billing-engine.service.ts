@@ -37,6 +37,7 @@ import {
 } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
+import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { lockBillMeters } from '../utils/lock-meter-bills';
@@ -330,66 +331,131 @@ export class BillingEngineService {
   }
 
   /**
-   * 为指定出账日生成账单（幂等）：同租约同出账日已有未作废且含非押金条目的账单则直接返回。
-   * 首期只有预付条目；后续账期附加上期水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
-   * 当 skipIfIncomplete 为 true 时，读数不足的后续账期直接跳过（不生成 PENDING 账单）。
+   * 出账唯一入口（定时/手动/签约/激活/退租共用）：把租约出账推进到 horizon（缺省今天）。
+   * 游标主幂等：账单与游标推进同事务提交，重复调用自然空转；
+   * 存在性检查仅作作废回滚窗口的兜底。上界：ACTIVE 固定期限钳 endDate，EXPIRED/不定期钳 horizon。
    */
-  async generateBillForBillingDate(
-    lease: Lease,
-    billingDate: Date,
-    manager?: EntityManager,
-    skipIfIncomplete = false,
-  ): Promise<Bill | null> {
-    const { bill } = await this.createBillForBillingDate(
-      lease,
-      billingDate,
-      manager,
-      skipIfIncomplete,
+  async billUpTo(
+    leaseId: string,
+    options?: { horizon?: Date; manager?: EntityManager },
+  ): Promise<{ billIds: string[] }> {
+    if (!options?.manager) {
+      return this.dataSource.transaction((transaction) =>
+        this.billUpTo(leaseId, { ...options, manager: transaction }),
+      );
+    }
+    const manager = options.manager;
+    const locked = await manager.getRepository(Lease).findOne({
+      where: { id: leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!locked || !this.isBillable(locked)) return { billIds: [] };
+    // 行锁与关联加载分两步：Postgres 不允许对 LEFT JOIN 可空侧加 FOR UPDATE
+    const lease = await manager.getRepository(Lease).findOne({
+      where: { id: leaseId },
+      relations: { fees: true },
+    });
+    if (!lease) return { billIds: [] };
+
+    // 懒收养：游标为空时按序列首日（≥ 迁入 rentFrom）初始化，存量数据无需回填迁移
+    let cursor = startOfDay(
+      lease.nextBillingDate ?? this.firstBillingDate(lease),
     );
-    return bill;
+    const bound = startOfDay(
+      this.billingBound(lease, options?.horizon ?? businessDateStart()),
+    );
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const rentFrom = lease.importHandover?.rentFrom
+      ? startOfDay(lease.importHandover.rentFrom)
+      : null;
+    let index = Math.max(0, rentalMonthIndex(lease.startDate, cursor.toDate()));
+
+    const billIds: string[] = [];
+    let processed = 0;
+    while (
+      !cursor.isAfter(bound, 'day') &&
+      processed < BILLING_CATCH_UP_LIMIT
+    ) {
+      if (!rentFrom || !cursor.isBefore(rentFrom, 'day')) {
+        const { bill, created } = await this.createBillForBillingDate(
+          lease,
+          cursor.toDate(),
+          manager,
+        );
+        if (bill && created) billIds.push(bill.id);
+      }
+      index += months;
+      cursor = rentMonthStart(lease.startDate, index);
+      processed += 1;
+    }
+    await manager.getRepository(Lease).update(lease.id, {
+      nextBillingDate: cursor.toDate(),
+    });
+    if (lease.importHandover) {
+      const imported = await this.generateImportedUtilities(
+        lease.id,
+        bound.toDate(),
+        manager,
+      );
+      billIds.push(...imported.map((bill) => bill.id));
+    }
+    return { billIds };
   }
 
+  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；迁入租约须已启用且租金起点已确认 */
+  private isBillable(lease: Lease): boolean {
+    if (
+      [LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.RENEWED].includes(
+        lease.status,
+      )
+    )
+      return false;
+    const handover = lease.importHandover;
+    if (
+      handover &&
+      (handover.managementStatus !== 'MANAGED' || !handover.rentFrom)
+    )
+      return false;
+    return true;
+  }
+
+  /** 序列首日出账日：startDate 对齐的首个周期日；迁入租约钳到 rentFrom 起首个周期日 */
+  private firstBillingDate(lease: Lease): Date {
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const rentFrom = lease.importHandover?.rentFrom
+      ? startOfDay(lease.importHandover.rentFrom)
+      : null;
+    let index = 0;
+    let cursor = rentMonthStart(lease.startDate, index);
+    while (rentFrom && cursor.isBefore(rentFrom, 'day')) {
+      index += months;
+      cursor = rentMonthStart(lease.startDate, index);
+    }
+    return cursor.toDate();
+  }
+
+  /** 出账上界：ACTIVE 固定期限钳结束日；EXPIRED 占用中/不定期钳 horizon（持续占用持续出账） */
+  private billingBound(lease: Lease, horizon: Date): Date {
+    const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
+    if (
+      lease.status !== LeaseStatus.EXPIRED &&
+      leaseEnd &&
+      startOfDay(horizon).isAfter(leaseEnd, 'day')
+    ) {
+      return leaseEnd.toDate();
+    }
+    return startOfDay(horizon).toDate();
+  }
+
+  /**
+   * 为指定出账日生成账单（存在性兜底）：同租约同出账日已有未作废且含非押金条目的账单则跳过。
+   * 租约锁定与可出账校验由 billUpTo 负责；读数不齐照样出账置 PENDING，由抄表补录后重算。
+   */
   private async createBillForBillingDate(
     lease: Lease,
     billingDate: Date,
-    manager?: EntityManager,
-    skipIfIncomplete = false,
+    manager: EntityManager,
   ): Promise<{ bill: Bill | null; created: boolean }> {
-    // 无外部事务时自包事务：账单 + Outbox 事件同事务提交（ADR-002「事件不丢」）
-    if (!manager) {
-      return this.dataSource.transaction((transaction) =>
-        this.createBillForBillingDate(
-          lease,
-          billingDate,
-          transaction,
-          skipIfIncomplete,
-        ),
-      );
-    }
-    const currentLease = await manager.getRepository(Lease).findOne({
-      where: { id: lease.id },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (
-      !currentLease ||
-      [LeaseStatus.TERMINATED, LeaseStatus.RENEWED, LeaseStatus.DRAFT].includes(
-        currentLease.status,
-      )
-    ) {
-      return { bill: null, created: false };
-    }
-    if (
-      currentLease.importHandover &&
-      (currentLease.importHandover.managementStatus !== 'MANAGED' ||
-        !currentLease.importHandover.rentFrom ||
-        startOfDay(billingDate).isBefore(
-          startOfDay(currentLease.importHandover.rentFrom),
-          'day',
-        ))
-    )
-      return { bill: null, created: false };
-    // currentLease 未加载 fees 关系，展开会覆盖入参已加载的费用，显式保留
-    lease = { ...lease, ...currentLease, fees: lease.fees };
     const billingDay = startOfDay(billingDate).toDate();
     const existing = await this.findExistingPeriodicBill(
       lease.id,
@@ -402,15 +468,6 @@ export class BillingEngineService {
     const hasPostpaid =
       !lease.importHandover &&
       !startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day');
-    // 非首期且要求跳过读数不足账期时，提前检查读数覆盖
-    if (
-      skipIfIncomplete &&
-      hasPostpaid &&
-      !(await this.hasCompleteReadings(lease.roomId, periods, manager))
-    ) {
-      return { bill: null, created: false };
-    }
-
     const { items, status } = await this.computeBillItems(
       lease,
       periods,
@@ -549,47 +606,6 @@ export class BillingEngineService {
     return { ...bill, items: savedItems };
   }
 
-  /** 为租约生成账单，返回本次新生成的账单列表 */
-  async generateLeaseBills(
-    lease: Lease,
-    options?: {
-      today?: Date;
-      onlyCurrentPeriod?: boolean;
-      skipIncompleteBills?: boolean;
-    },
-    manager?: EntityManager,
-  ): Promise<Bill[]> {
-    // 生效租约（ACTIVE + EXPIRED 占用中）出账；DRAFT/TERMINATED/RENEWED 不出账
-    if (
-      lease.status === LeaseStatus.DRAFT ||
-      lease.status === LeaseStatus.TERMINATED ||
-      lease.status === LeaseStatus.RENEWED
-    )
-      return [];
-    const today = options?.today ?? businessDateStart();
-    const billingDates = this.getBillingDatesThrough(lease, today);
-    const datesToGenerate =
-      options?.onlyCurrentPeriod && billingDates.length > 0
-        ? [billingDates[billingDates.length - 1]]
-        : billingDates;
-
-    const generated: Bill[] = [];
-    for (const billingDate of datesToGenerate) {
-      const { bill, created } = await this.createBillForBillingDate(
-        lease,
-        billingDate,
-        manager,
-        options?.skipIncompleteBills,
-      );
-      if (bill && created) generated.push(bill);
-    }
-    if (lease.importHandover)
-      generated.push(
-        ...(await this.generateImportedUtilities(lease.id, today, manager)),
-      );
-    return generated;
-  }
-
   /** 导入租约水电独立接续：从已结算终值接续，缺少起算点不补零、不影响收租。 */
   private async generateImportedUtilities(
     leaseId: string,
@@ -696,17 +712,13 @@ export class BillingEngineService {
     if (!options?.leaseId) {
       return this.generateCurrentBills(options?.today);
     }
-    const lease = await this.leaseQueries.findById(options.leaseId, {
-      fees: true,
+    const { billIds } = await this.billUpTo(options.leaseId, {
+      horizon: options.today,
     });
-    if (!lease) throw new NotFoundException('租约不存在');
-    const bills = await this.generateLeaseBills(lease, {
-      today: options.today,
-    });
-    return { leaseCount: 1, billIds: bills.map((bill) => bill.id) };
+    return { leaseCount: 1, billIds };
   }
 
-  /** 为所有生效（ACTIVE + EXPIRED 占用中）租约生成当期账单 */
+  /** 为所有生效（ACTIVE + EXPIRED 占用中）租约把出账推进到 today */
   async generateCurrentBills(
     today: Date = businessDateStart(),
   ): Promise<{ leaseCount: number; billIds: string[] }> {
@@ -718,7 +730,10 @@ export class BillingEngineService {
         'RECEIVABLE',
         lease.id,
         today,
-        () => this.generateLeaseBills(lease, { today }),
+        async () => {
+          const result = await this.billUpTo(lease.id, { horizon: today });
+          return result.billIds.map((billId) => ({ id: billId }));
+        },
       );
       billIds.push(...bills.map((bill) => bill.id));
     }
@@ -739,7 +754,7 @@ export class BillingEngineService {
       failure.targetId,
       new Date(),
       async () => {
-        const result = await this.generateBills({ leaseId: failure.targetId });
+        const result = await this.billUpTo(failure.targetId);
         return result.billIds.map((billId) => ({ id: billId }));
       },
     );

@@ -60,12 +60,8 @@ export class RenewMasterLeaseService {
         manager,
       );
       await this.carryOverLandlordDeposit(oldLease, newLease, manager);
-      // 新合同首期应付
-      await this.expenseEngine.generateMasterLeaseExpenses(
-        activeLease,
-        { onlyCurrentPeriod: true },
-        manager,
-      );
+      // 新合同首期应付（游标懒收养：起收租日期起首期，未来起租则空转）
+      await this.expenseEngine.billExpensesUpTo(activeLease.id, { manager });
       return newLease.id;
     });
 

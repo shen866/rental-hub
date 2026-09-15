@@ -91,7 +91,6 @@ export class ExpensesController {
   generate(@Body() dto: GenerateExpensesDto) {
     return this.expenseEngine.generateExpenses({
       masterLeaseId: dto.masterLeaseId,
-      today: dto.today ? new Date(dto.today) : undefined,
     });
   }
 
