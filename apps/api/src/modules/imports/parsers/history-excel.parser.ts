@@ -8,7 +8,21 @@ import {
   HistoryReadingRow,
   LEASE_SHEET_NAME,
   READING_SHEET_NAME,
+  type RowCorrection,
 } from '../types/history-row.type';
+
+/** 模板业务工作表名，识别与报错文案共用 */
+const BUSINESS_SHEET_NAMES = [
+  LEASE_SHEET_NAME,
+  BILL_SHEET_NAME,
+  READING_SHEET_NAME,
+];
+
+/** 辅助工作表：模板的填写说明/示例，以及「下载失败明细」回传的校验问题表 */
+export const AUXILIARY_SHEET_NAMES = ['填写说明', '示例', '校验问题'];
+
+/** 缺列报错最多展示的表头个数，避免消息过长 */
+const MAX_HEADER_HINT = 10;
 
 /** 列描述：Excel 表头 → 行字段 */
 export interface ColumnDescriptor {
@@ -92,9 +106,13 @@ export const BILL_COLUMNS: ColumnDescriptor[] = [
 
 @Injectable()
 export class HistoryExcelParser {
-  /** 三类工作表独立可选；空白模板没有示例业务记录。 */
-  parse(buffer: Buffer): HistoryParseResult {
+  /**
+   * 三类工作表独立可选；工作表名偏离模板、三表全空都指名报出，不静默丢弃。
+   * 解析后可套用在线修正覆盖层：未知工作表/字段/行号安全忽略，不使解析失败。
+   */
+  parse(buffer: Buffer, corrections: RowCorrection[] = []): HistoryParseResult {
     const workbook = this.readWorkbook(buffer);
+    this.assertKnownSheets(workbook);
     const leases = this.optionalSheet<HistoryLeaseRow>(
       workbook,
       LEASE_SHEET_NAME,
@@ -112,9 +130,85 @@ export class HistoryExcelParser {
     );
     if (!leases.length && !bills.length && !readings.length)
       throw new BadRequestException(
-        '没有可导入的数据，请填写租约台账、历史账单或抄表记录',
+        `未找到可用工作表：当前文件的工作表为${this.describeSheetNames(workbook.SheetNames)}，请使用模板中的工作表名：${BUSINESS_SHEET_NAMES.join('、')}`,
       );
-    return { leases, bills, readings };
+    const parsed = { leases, bills, readings };
+    this.applyCorrections(parsed, corrections);
+    return parsed;
+  }
+
+  /**
+   * 覆盖层按 sheetName + rowNumber + field 覆盖行字段值（含 null）。
+   * 读取侧防御：调用方已做写入校验，未知项在此安全忽略。
+   */
+  private applyCorrections(
+    parsed: HistoryParseResult,
+    corrections: RowCorrection[],
+  ): void {
+    const sheets: Record<string, ColumnDescriptor[]> = {
+      [LEASE_SHEET_NAME]: LEASE_COLUMNS,
+      [BILL_SHEET_NAME]: BILL_COLUMNS,
+      [READING_SHEET_NAME]: READING_COLUMNS,
+    };
+    const rowsBySheet: Record<string, { rowNumber: number }[]> = {
+      [LEASE_SHEET_NAME]: parsed.leases,
+      [BILL_SHEET_NAME]: parsed.bills,
+      [READING_SHEET_NAME]: parsed.readings,
+    };
+    for (const { sheetName, rowNumber, field, value } of corrections) {
+      const columns = sheets[sheetName];
+      const rows = rowsBySheet[sheetName];
+      if (!columns || !rows || !columns.some((col) => col.field === field))
+        continue;
+      const row = rows.find((item) => item.rowNumber === rowNumber);
+      if (!row) continue;
+      (row as unknown as Record<string, unknown>)[field] = value;
+    }
+  }
+
+  /** 有内容却不被识别的工作表必须指名报错，否则用户以为导入成功。 */
+  private assertKnownSheets(workbook: XLSX.WorkBook): void {
+    const unknown = workbook.SheetNames.filter((name) =>
+      this.isUnknownSheet(workbook, name),
+    );
+    if (!unknown.length) return;
+    throw new BadRequestException(
+      `未识别的工作表${this.describeSheetNames(unknown)}，请使用模板中的工作表名：${BUSINESS_SHEET_NAMES.join('、')}`,
+    );
+  }
+
+  /** 白名单工作表与业务工作表不参与报错；空白残留 Sheet 也放过，避免误伤。 */
+  private isUnknownSheet(workbook: XLSX.WorkBook, name: string): boolean {
+    const key = name.trim();
+    if (
+      BUSINESS_SHEET_NAMES.includes(key) ||
+      AUXILIARY_SHEET_NAMES.includes(key)
+    )
+      return false;
+    return this.hasContent(workbook.Sheets[name]);
+  }
+
+  /** 至少一行非空内容（Excel 自动创建的空白 Sheet1 排除在外） */
+  private hasContent(worksheet: XLSX.WorkSheet | undefined): boolean {
+    if (!worksheet) return false;
+    const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
+      header: 1,
+      blankrows: false,
+    });
+    return rows.some((row) => row.some((cell) => this.isFilledCell(cell)));
+  }
+
+  /** 空字符串与空单元格不算内容；日期在 cellDates 下是 Date 对象 */
+  private isFilledCell(cell: unknown): boolean {
+    if (typeof cell === 'string') return cell.trim() !== '';
+    if (typeof cell === 'number' || typeof cell === 'boolean') return true;
+    return cell instanceof Date;
+  }
+
+  /** 工作表名统一加引号，多个并列展示 */
+  private describeSheetNames(names: string[]): string {
+    if (!names.length) return '（空）';
+    return names.map((name) => `「${name}」`).join('');
   }
 
   private optionalSheet<T extends { rowNumber: number }>(
@@ -176,7 +270,7 @@ export class HistoryExcelParser {
       .map((col) => col.header);
     if (missingColumns.length > 0) {
       throw new BadRequestException(
-        `「${sheetName}」缺少必填列：${missingColumns.join('、')}`,
+        `「${sheetName}」缺少必填列：${missingColumns.join('、')}${this.describeHeaders(headerRow)}。请使用模板中的列名，不要修改表头`,
       );
     }
 
@@ -198,6 +292,15 @@ export class HistoryExcelParser {
       result.push(this.mapRow<TRow>(i + 1, raw, columns, columnIndexMap));
     }
     return result;
+  }
+
+  /** 缺列报错附带当前表头，用户可自查是哪个字写错；过长时截断 */
+  private describeHeaders(headerRow: string[]): string {
+    const headers = headerRow.filter(Boolean);
+    if (!headers.length) return '（当前表头为空）';
+    const shown = headers.slice(0, MAX_HEADER_HINT).join('、');
+    const omitted = headers.length > MAX_HEADER_HINT ? '…' : '';
+    return `（当前表头：${shown}${omitted}）`;
   }
 
   /** 表头字段 → 列下标 */

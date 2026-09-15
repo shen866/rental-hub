@@ -12,6 +12,31 @@ export class ImportHistoryErrorDto {
 
   @ApiProperty({ description: '错误说明' })
   message: string;
+
+  @ApiPropertyOptional({
+    description: '结构化：工作表名（租约台账/历史账单/抄表记录）',
+  })
+  sheet?: string;
+
+  @ApiPropertyOptional({ description: '结构化：工作表内行号' })
+  rowNumber?: number;
+
+  @ApiPropertyOptional({ description: '结构化：出错字段名' })
+  field?: string;
+
+  @ApiPropertyOptional({
+    description: '结构化：错误类型（日期/金额/选项/必填缺失/关联/其他）',
+  })
+  category?: string;
+
+  @ApiPropertyOptional({ description: '结构化：来源租约编号' })
+  leaseRef?: string;
+
+  @ApiPropertyOptional({ description: '结构化：房间号' })
+  roomNo?: string;
+
+  @ApiPropertyOptional({ description: '结构化：租客姓名' })
+  tenantName?: string;
 }
 
 /** 三类 数据预览（中文键，供前端直接展示） */

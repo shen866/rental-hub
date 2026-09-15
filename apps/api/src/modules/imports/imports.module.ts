@@ -11,6 +11,7 @@ import { BillsModule } from '../bills/bills.module';
 import { LeaseDataModule } from '../leases/lease-data.module';
 import { ImportRecord } from './entities/import-record.entity';
 import { ImportBatch } from './entities/import-batch.entity';
+import { ImportCorrection } from './entities/import-correction.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
 import { HistoryImporter } from './importers/history-importer';
 import { HistoryRowValidator } from './validators/history-row.validator';
@@ -23,6 +24,7 @@ import { ImportReadingService } from './import-reading.service';
     TypeOrmModule.forFeature([
       ImportBulkResult,
       ImportBatch,
+      ImportCorrection,
       ImportRecord,
       ImportLink,
       ImportSource,

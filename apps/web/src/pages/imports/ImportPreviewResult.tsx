@@ -5,6 +5,7 @@ import type { ImportHistoryPreviewResultDto } from '@rental-hub/api-client';
 import { StatCard } from '../../components';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { ImportErrorWorkbench } from './ImportErrorWorkbench';
 import { downloadFile } from './download';
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
@@ -56,6 +57,7 @@ export function ImportPreviewResult({
   confirmLoading,
   onConfirm,
   onReset,
+  onRefreshed,
   saved = false,
 }: {
   saved?: boolean;
@@ -63,6 +65,8 @@ export function ImportPreviewResult({
   confirmLoading: boolean;
   onConfirm: () => void;
   onReset: () => void;
+  /** 在线修正重校验后回传最新预览（父组件据此刷新本地 preview state） */
+  onRefreshed?: (preview: ImportHistoryPreviewResultDto) => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -79,20 +83,6 @@ export function ImportPreviewResult({
     },
     onError: showError,
   });
-
-  const errorColumns = useMemo(
-    () => [
-      { title: '位置', dataIndex: 'row', key: 'row', width: 160 },
-      { title: '列名', dataIndex: 'column', key: 'column', width: 140 },
-      {
-        title: '错误原因',
-        dataIndex: 'message',
-        key: 'message',
-        ellipsis: true,
-      },
-    ],
-    [],
-  );
 
   const warningColumns = useMemo(
     () => [
@@ -143,12 +133,10 @@ export function ImportPreviewResult({
             }
             style={{ marginBottom: 16 }}
           />
-          <Table
-            size="small"
-            rowKey={(row) => `${row.row}-${row.column ?? ''}`}
-            columns={errorColumns}
-            dataSource={preview.errors}
-            pagination={false}
+          <ImportErrorWorkbench
+            batchId={preview.batchId}
+            errors={preview.errors}
+            onRefreshed={onRefreshed}
           />
         </Card>
       )}

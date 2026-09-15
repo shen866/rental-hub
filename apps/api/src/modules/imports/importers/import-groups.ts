@@ -6,6 +6,9 @@ const SHEETS = {
   readings: '抄表记录',
 } as const;
 
+/** 内部行集合键 → 业务工作表名（组级错误定位与服务端覆盖层共用） */
+export const IMPORT_SHEET_NAMES = SHEETS;
+
 /** 将共享租约、房间、租客或来源编号的数据连接为同一提交单元，防止丢弃依赖行。 */
 export function groupImportRows(
   data: HistoryParseResult,

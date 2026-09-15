@@ -5464,6 +5464,104 @@
         "summary": "恢复导入任务原始校验明细",
         "tags": ["history-imports"]
       }
+    },
+    "/api/v1/staff/imports/history/batches/{batchId}/rows/{sheet}/{rowNumber}": {
+      "get": {
+        "operationId": "ImportsController_rowValues",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rowNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRowValuesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "查看错误行：文件原值、覆盖层合并值与该行修正记录",
+        "tags": ["history-imports"]
+      },
+      "put": {
+        "operationId": "ImportsController_updateRowValues",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rowNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateImportRowDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportRowValuesDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "在线修正错误行：upsert 覆盖层或还原为文件值，不触发重校验",
+        "tags": ["history-imports"]
+      }
     }
   },
   "info": {
@@ -12064,6 +12162,34 @@
           "message": {
             "type": "string",
             "description": "错误说明"
+          },
+          "sheet": {
+            "type": "string",
+            "description": "结构化：工作表名（租约台账/历史账单/抄表记录）"
+          },
+          "rowNumber": {
+            "type": "number",
+            "description": "结构化：工作表内行号"
+          },
+          "field": {
+            "type": "string",
+            "description": "结构化：出错字段名"
+          },
+          "category": {
+            "type": "string",
+            "description": "结构化：错误类型（日期/金额/选项/必填缺失/关联/其他）"
+          },
+          "leaseRef": {
+            "type": "string",
+            "description": "结构化：来源租约编号"
+          },
+          "roomNo": {
+            "type": "string",
+            "description": "结构化：房间号"
+          },
+          "tenantName": {
+            "type": "string",
+            "description": "结构化：租客姓名"
           }
         },
         "required": ["row", "message"]
@@ -12308,6 +12434,49 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "ImportRowValuesDto": {
+        "type": "object",
+        "properties": {
+          "fileValues": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "文件原值（该表全部列，空值为 null）"
+          },
+          "values": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "合并覆盖层后的当前值"
+          },
+          "corrections": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "当前生效的覆盖层（field → value）"
+          }
+        },
+        "required": ["fileValues", "values", "corrections"]
+      },
+      "UpdateImportRowDto": {
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "要覆盖的列值（field → value，value 存 jsonb 原值，字符串最多 1000 字；null 表示置空）"
+          },
+          "revert": {
+            "description": "要还原为文件值的列（field，必须是该工作表已知列）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "修正原因"
+          }
+        }
       }
     }
   }

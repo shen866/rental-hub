@@ -85,4 +85,24 @@ export interface HistoryValidationError {
   row: string;
   column?: string;
   message: string;
+  /** 内部业务工作表名（租约台账/历史账单/抄表记录） */
+  sheet?: string;
+  /** 工作表内行号 */
+  rowNumber?: number;
+  /** 行字段名（列定义中的 field），已知列时填充 */
+  field?: string;
+  /** 错误类型（日期/金额/选项/必填缺失/关联/其他），供错误工作台筛选 */
+  category?: string;
+  /** 行级上下文，便于按编号/房间/租客筛选 */
+  leaseRef?: string;
+  roomNo?: string;
+  tenantName?: string;
+}
+
+/** 在线修正覆盖层单元：解析后按 sheetName + rowNumber + field 覆盖行字段值（含 null） */
+export interface RowCorrection {
+  sheetName: string;
+  rowNumber: number;
+  field: string;
+  value: unknown;
 }
