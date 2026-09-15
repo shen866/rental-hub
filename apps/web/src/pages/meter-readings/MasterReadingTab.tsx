@@ -25,11 +25,10 @@ import {
   MeterReadingRecordModal,
   MeterReadingTaskStatusTag,
 } from '../../components';
-
-/** 总表抄表任务参数：出账窗口（null = 不限） */
-interface MasterReadingTabProps {
-  upcomingDays: number | null;
-}
+import {
+  DEFAULT_UPCOMING_DAYS,
+  MeterTaskFilterBar,
+} from './MeterTaskFilterBar';
 
 /** 总表任务行标识：公寓 - 房东 */
 function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
@@ -37,25 +36,32 @@ function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
 }
 
 /** 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史 */
-export function MasterReadingTab({ upcomingDays }: MasterReadingTabProps) {
+export function MasterReadingTab() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+  /** 出账窗口天数，null 表示不限（看全量） */
+  const [upcomingDays, setUpcomingDays] = useState<number | null>(
+    DEFAULT_UPCOMING_DAYS,
+  );
+  const [apartmentId, setApartmentId] = useState<string | undefined>();
   const [recording, setRecording] = useState<MasterLeaseReadingTaskDto | null>(
     null,
   );
   const [historyLease, setHistoryLease] =
     useState<MasterLeaseReadingTaskDto | null>(null);
-  const pagination = usePagination({ resetDeps: [upcomingDays] });
+  const pagination = usePagination({ resetDeps: [upcomingDays, apartmentId] });
 
   const tasksQuery = useMasterMeterReadingTasksControllerListTasks();
   const tasks: MasterLeaseReadingTaskDto[] = tasksQuery.data?.data?.items ?? [];
   const visibleTasks = useMemo(
     () =>
-      tasks.filter((task) =>
-        withinBillingWindow(task.nextBillingDate, upcomingDays),
+      tasks.filter(
+        (task) =>
+          (!apartmentId || task.apartmentId === apartmentId) &&
+          withinBillingWindow(task.nextBillingDate, upcomingDays),
       ),
-    [tasks, upcomingDays],
+    [tasks, apartmentId, upcomingDays],
   );
 
   const historyQuery = useMeterReadingsControllerList(
@@ -160,6 +166,12 @@ export function MasterReadingTab({ upcomingDays }: MasterReadingTabProps) {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <MeterTaskFilterBar
+        upcomingDays={upcomingDays}
+        onUpcomingDaysChange={setUpcomingDays}
+        apartmentId={apartmentId}
+        onApartmentIdChange={setApartmentId}
+      />
       <Table<MasterLeaseReadingTaskDto>
         rowKey="masterLeaseId"
         loading={tasksQuery.isLoading}

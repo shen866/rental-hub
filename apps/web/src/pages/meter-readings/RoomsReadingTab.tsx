@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Key } from 'react';
 import { App, Button, Space, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,44 +31,52 @@ import {
   MeterReadingRecordModal,
   MeterReadingTaskStatusTag,
 } from '../../components';
-
-/** 分表抄表任务参数：出账窗口（null = 不限） */
-interface RoomsReadingTabProps {
-  upcomingDays: number | null;
-}
+import {
+  DEFAULT_UPCOMING_DAYS,
+  MeterTaskFilterBar,
+} from './MeterTaskFilterBar';
 
 /**
- * 分表抄表 Tab：全部生效租约按抄表紧急程度排序，展示最近读数与抄表任务状态，
- * 支持单个/批量录入读数与历史读数查看更正。
+ * 分表抄表 Tab：全部生效租约按抄表紧急程度排序，展示最近读数与抄表任务状态。
+ * 勾选多个待抄任务后可批量录入读数，也支持单个录入与历史读数查看更正。
  */
-export function RoomsReadingTab({ upcomingDays }: RoomsReadingTabProps) {
+export function RoomsReadingTab() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+  /** 出账窗口天数，null 表示不限（看全量） */
+  const [upcomingDays, setUpcomingDays] = useState<number | null>(
+    DEFAULT_UPCOMING_DAYS,
+  );
+  const [apartmentId, setApartmentId] = useState<string | undefined>();
+  const [selectedLeaseIds, setSelectedLeaseIds] = useState<Key[]>([]);
   const [recording, setRecording] = useState<MeterReadingRoomDto | null>(null);
   const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
     null,
   );
   const [correcting, setCorrecting] = useState<MergedReadingRow | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
-  const pagination = usePagination({ resetDeps: [upcomingDays] });
+  const pagination = usePagination({ resetDeps: [upcomingDays, apartmentId] });
 
-  // 一次取满后前端过滤分页：排序与统计都在服务端完成，窗口过滤纯前端即可
+  // 一次取满后前端过滤分页：排序与统计都在服务端完成，窗口/公寓过滤纯前端即可
   const roomsQuery = useMeterReadingsControllerListRooms({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
   const rooms: MeterReadingRoomDto[] = roomsQuery.data?.data?.items ?? [];
   const visibleRooms = useMemo(
     () =>
-      rooms.filter((room) =>
-        withinBillingWindow(room.nextBillingDate, upcomingDays),
+      rooms.filter(
+        (room) =>
+          (!apartmentId || room.apartmentId === apartmentId) &&
+          withinBillingWindow(room.nextBillingDate, upcomingDays),
       ),
-    [rooms, upcomingDays],
+    [rooms, apartmentId, upcomingDays],
   );
-  /** 待抄表任务（缺初始读数/逾期/待抄表），批量录入的对象 */
-  const taskRooms = useMemo(
-    () => visibleRooms.filter((room) => room.readingStatus !== 'READ'),
-    [visibleRooms],
+  /** 勾选且仍在当前筛选结果里的任务，批量录入的对象 */
+  const selectedRooms = useMemo(
+    () =>
+      visibleRooms.filter((room) => selectedLeaseIds.includes(room.leaseId)),
+    [visibleRooms, selectedLeaseIds],
   );
 
   const tenantsQuery = useTenantsControllerList({ pageSize: MAX_PAGE_SIZE });
@@ -142,6 +150,12 @@ export function RoomsReadingTab({ upcomingDays }: RoomsReadingTabProps) {
       showError(error);
       void historyQuery.refetch();
     }
+  };
+
+  /** 关闭批量录入弹窗后清空勾选，避免残留指向已抄完任务的选中态 */
+  const closeBatchModal = () => {
+    setBatchOpen(false);
+    setSelectedLeaseIds([]);
   };
 
   const columns: ColumnsType<MeterReadingRoomDto> = [
@@ -218,20 +232,39 @@ export function RoomsReadingTab({ upcomingDays }: RoomsReadingTabProps) {
     },
   ];
 
+  const batchButton = (
+    <Button
+      type="primary"
+      disabled={selectedRooms.length === 0}
+      onClick={() => setBatchOpen(true)}
+    >
+      批量录入读数
+      {selectedRooms.length > 0 ? `（${selectedRooms.length}）` : ''}
+    </Button>
+  );
+
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      <Button
-        type="primary"
-        disabled={taskRooms.length === 0}
-        onClick={() => setBatchOpen(true)}
-      >
-        批量录入读数
-      </Button>
+      <MeterTaskFilterBar
+        upcomingDays={upcomingDays}
+        onUpcomingDaysChange={setUpcomingDays}
+        apartmentId={apartmentId}
+        onApartmentIdChange={setApartmentId}
+        extra={batchButton}
+      />
       <Table<MeterReadingRoomDto>
         rowKey="leaseId"
         loading={roomsQuery.isLoading}
         columns={columns}
         dataSource={visibleRooms}
+        rowSelection={{
+          selectedRowKeys: selectedLeaseIds,
+          onChange: setSelectedLeaseIds,
+          // 本月已抄的行不参与批量录入，避免误录重复读数
+          getCheckboxProps: (row) => ({
+            disabled: row.readingStatus === 'READ',
+          }),
+        }}
         scroll={{ x: 'max-content' }}
         locale={{
           emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
@@ -270,8 +303,8 @@ export function RoomsReadingTab({ upcomingDays }: RoomsReadingTabProps) {
       />
       {batchOpen && (
         <BatchMeterReadingModal
-          rooms={taskRooms}
-          onClose={() => setBatchOpen(false)}
+          rooms={selectedRooms}
+          onClose={closeBatchModal}
           onAnySaved={() => void refreshRooms()}
         />
       )}
