@@ -35,3 +35,34 @@ export const findReadingAtOrBefore = async (
     order: { readingDate: 'DESC' },
   });
 };
+
+/**
+ * 在已取回的表计读数列表（按抄表日期倒序）中找指定日期前（含）最近一条，
+ * 与 findReadingAtOrBefore 同语义，用于列表场景免逐条查询。
+ */
+export const findReadingAtOrBeforeInList = (
+  readings: MeterReading[] | undefined,
+  date: Date,
+): MeterReading | null => {
+  if (!readings) return null;
+  const day = startOfDay(date).valueOf();
+  return (
+    readings.find((r) => startOfDay(r.readingDate).valueOf() <= day) ?? null
+  );
+};
+
+/** 表计分组读数在指定后付周期起止是否齐全（hasCompleteUtilityReadings 的内存版） */
+export const hasCompleteUtilityReadingsInList = (input: {
+  waterReadings?: MeterReading[];
+  powerReadings?: MeterReading[];
+  periodStart: Date;
+  periodEnd: Date;
+}): boolean => {
+  const { waterReadings, powerReadings, periodStart, periodEnd } = input;
+  return hasCompleteUtilityReadings({
+    previousWater: findReadingAtOrBeforeInList(waterReadings, periodStart),
+    currentWater: findReadingAtOrBeforeInList(waterReadings, periodEnd),
+    previousPower: findReadingAtOrBeforeInList(powerReadings, periodStart),
+    currentPower: findReadingAtOrBeforeInList(powerReadings, periodEnd),
+  });
+};

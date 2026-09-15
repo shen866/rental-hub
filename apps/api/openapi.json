@@ -2632,7 +2632,7 @@
             }
           }
         },
-        "summary": "可抄表房间列表（服务端分页，可按公寓/房间号筛选）",
+        "summary": "可抄表房间任务列表（服务端分页，可按公寓/房间号筛选，按抄表紧急程度排序）",
         "tags": ["MeterReadings"]
       }
     },
@@ -4500,6 +4500,26 @@
           }
         },
         "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
+        "tags": ["MasterMeterReadings"]
+      }
+    },
+    "/api/v1/staff/master-meter-readings/tasks": {
+      "get": {
+        "operationId": "MasterMeterReadingTasksController_listTasks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedMasterLeaseReadingTaskDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "总表抄表任务列表（生效拿房合同 + 最新总表读数 + 抄表任务状态，按紧急程度排序）",
         "tags": ["MasterMeterReadings"]
       }
     },
@@ -8641,13 +8661,14 @@
             "nullable": true,
             "description": "下次出账日（无后续出账日时为 null）"
           },
-          "upcoming": {
-            "type": "boolean",
-            "description": "是否即将出账：下次出账日距今 ≤ 3 天"
-          },
           "readingsReady": {
             "type": "boolean",
-            "description": "下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true；非预告房间为 false）"
+            "description": "下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true）"
+          },
+          "readingStatus": {
+            "type": "string",
+            "description": "抄表任务状态：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄",
+            "enum": ["MISSING_INITIAL", "OVERDUE", "PENDING", "READ"]
           }
         },
         "required": [
@@ -8662,8 +8683,8 @@
           "lastPowerReadingDate",
           "lastPowerValue",
           "nextBillingDate",
-          "upcoming",
-          "readingsReady"
+          "readingsReady",
+          "readingStatus"
         ]
       },
       "PaginatedMeterReadingRoomDto": {
@@ -11186,6 +11207,87 @@
           "pendingExpenseCount",
           "completedExpenseIds"
         ]
+      },
+      "MasterLeaseReadingTaskDto": {
+        "type": "object",
+        "properties": {
+          "masterLeaseId": {
+            "type": "string",
+            "description": "拿房合同 id"
+          },
+          "apartmentId": {
+            "type": "string",
+            "description": "公寓 id"
+          },
+          "apartmentName": {
+            "type": "string",
+            "description": "公寓名称"
+          },
+          "landlordName": {
+            "type": "string",
+            "description": "房东名称"
+          },
+          "lastWaterReadingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次水表读数日期（无读数时为 null）"
+          },
+          "lastWaterValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "最近一次水表读数（无读数时为 null）"
+          },
+          "lastPowerReadingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次电表读数日期（无读数时为 null）"
+          },
+          "lastPowerValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "最近一次电表读数（无读数时为 null）"
+          },
+          "nextBillingDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "下次出账日（出账游标；尚未收养时为 null）"
+          },
+          "readingStatus": {
+            "type": "string",
+            "description": "抄表任务状态：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄",
+            "enum": ["MISSING_INITIAL", "OVERDUE", "PENDING", "READ"]
+          }
+        },
+        "required": [
+          "masterLeaseId",
+          "apartmentId",
+          "apartmentName",
+          "landlordName",
+          "lastWaterReadingDate",
+          "lastWaterValue",
+          "lastPowerReadingDate",
+          "lastPowerValue",
+          "nextBillingDate",
+          "readingStatus"
+        ]
+      },
+      "PaginatedMasterLeaseReadingTaskDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MasterLeaseReadingTaskDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
       },
       "PaginatedDisbursement": {
         "type": "object",

@@ -32,8 +32,8 @@ const makeRoom = (
     lastPowerReadingDate: null,
     lastPowerValue: null,
     nextBillingDate: null,
-    upcoming: true,
     readingsReady: false,
+    readingStatus: 'PENDING',
     ...overrides,
   }) as MeterReadingRoomDto;
 

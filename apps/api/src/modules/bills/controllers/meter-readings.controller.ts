@@ -52,7 +52,8 @@ export class MeterReadingsController {
   @Get('rooms')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
-    summary: '可抄表房间列表（服务端分页，可按公寓/房间号筛选）',
+    summary:
+      '可抄表房间任务列表（服务端分页，可按公寓/房间号筛选，按抄表紧急程度排序）',
   })
   @ApiOkResponse({ type: PaginatedResponse(MeterReadingRoomDto) })
   listRooms(@Query() query: ListMeterReadingRoomsQueryDto) {

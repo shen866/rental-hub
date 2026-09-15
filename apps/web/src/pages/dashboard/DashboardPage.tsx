@@ -144,8 +144,11 @@ export default function DashboardPage() {
   );
   const upcomingSummary = useMemo(() => {
     if (!meterRoomsQuery.isSuccess) return null;
+    const today = dayjs().startOf('day');
     const upcoming = (meterRoomsQuery.data?.data?.items ?? []).filter(
-      (room) => room.upcoming,
+      (room) =>
+        !!room.nextBillingDate &&
+        dayjs(room.nextBillingDate).startOf('day').diff(today, 'day') <= 3,
     );
     if (upcoming.length === 0) return null;
     const ready = upcoming.filter((room) => room.readingsReady).length;

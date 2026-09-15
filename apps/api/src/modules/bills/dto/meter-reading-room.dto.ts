@@ -1,4 +1,6 @@
-/** 可抄表房间（ACTIVE 租约房间 + 各房间最新水电读数） */
+import { MeterReadingTaskStatus } from '../../../common/utils/reading-task-status';
+
+/** 可抄表房间（ACTIVE 租约房间 + 各房间最新水电读数，按抄表紧急程度排序） */
 export class MeterReadingRoomDto {
   /** 租约 id */
   leaseId: string;
@@ -33,9 +35,9 @@ export class MeterReadingRoomDto {
   /** 下次出账日（无后续出账日时为 null） */
   nextBillingDate: Date | null;
 
-  /** 是否即将出账：下次出账日距今 ≤ 3 天 */
-  upcoming: boolean;
-
-  /** 下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true；非预告房间为 false） */
+  /** 下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true） */
   readingsReady: boolean;
+
+  /** 抄表任务状态：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄 */
+  readingStatus: MeterReadingTaskStatus;
 }

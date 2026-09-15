@@ -18,6 +18,10 @@ export type { StatTone } from './StatCard';
 export { MeterReadingRecordModal } from './meter-reading/MeterReadingRecordModal';
 export { MeterReadingCorrectModal } from './meter-reading/MeterReadingCorrectModal';
 export { MeterReadingHistoryModal } from './meter-reading/MeterReadingHistoryModal';
+export {
+  MeterReadingTaskStatusTag,
+  BillingCountdownCell,
+} from './meter-reading/MeterReadingTaskStatusTag';
 export { BatchMeterReadingModal } from './meter-reading/BatchMeterReadingModal';
 export { default as LeaseCollectSummary } from './LeaseCollectSummary';
 export { default as VerifyOpeningBillModal } from './VerifyOpeningBillModal';
