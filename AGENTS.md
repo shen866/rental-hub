@@ -61,6 +61,13 @@ pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api �
 - 提交前 lint-staged 会自动修复与格式化，`pnpm lint:ci` 是 CI 同款检查（告警即失败）。
 - 后端模块间的架构边界规则（`boundaries/dependencies`，error 级强制）见 `apps/api/AGENTS.md`。
 
+## 测试规范
+
+- **不要自动运行全量 e2e 测试。** e2e 耗时长，仅在用户明确要求或发布前验证时执行。
+- **每次修改逻辑代码后，只运行与之对应的单元测试**（按文件路径或测试名过滤），确认通过后即视为验证完成。例如后端 `pnpm --filter @rental-hub/api test -- <pattern>`（Jest）、前端 `pnpm --filter @rental-hub/web test -- <pattern>`（Vitest）。
+- 单元测试同样遵循单一职责：一个测试只验证一个行为。
+- 后端测试命令与约定见 `apps/api/AGENTS.md`；前端测试命令见 `apps/web/AGENTS.md`。
+
 ## 函数设计规则
 
 - **一个函数，一个动作。** 函数应该要么获取数据、要么转换数据、要么渲染、要么处理事件。不要同时做四件事。
