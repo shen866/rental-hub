@@ -149,24 +149,20 @@ export class TerminateMasterLeaseService {
     });
   }
 
-  /** 步骤 1：创建验收单 PENDING → 录入验收与损坏扣款 → INSPECTED */
+  /** 步骤 1：创建验收单并录入验收说明与损坏扣款（创建即已验收） */
   private async createInspectedCheckout(
     masterLeaseId: string,
     dto: TerminateMasterLeaseDto,
     manager: EntityManager,
   ): Promise<Checkout> {
-    const checkout = await manager.getRepository(Checkout).save(
+    return manager.getRepository(Checkout).save(
       manager.getRepository(Checkout).create({
         masterLeaseId,
-        status: CheckoutStatus.PENDING,
+        status: CheckoutStatus.INSPECTED,
+        inspectionNote: dto.inspectionNote ?? null,
+        damageDeduction: dto.damageDeduction ?? 0,
       }),
     );
-    await manager.getRepository(Checkout).update(checkout.id, {
-      status: CheckoutStatus.INSPECTED,
-      inspectionNote: dto.inspectionNote ?? null,
-      damageDeduction: dto.damageDeduction ?? 0,
-    });
-    return { ...checkout, status: CheckoutStatus.INSPECTED };
   }
 
   /** 步骤 2：补齐到期应付（幂等）后按付款参数结清，返回未结差额与其中水电部分 */

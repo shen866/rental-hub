@@ -83,10 +83,6 @@ function stepStatus(
 ): 'wait' | 'process' | 'finish' | 'error' {
   if (status === 'VOID') return stepIdx <= 3 ? 'finish' : 'error';
   switch (status) {
-    case 'PENDING':
-      if (stepIdx === 1) return 'finish';
-      if (stepIdx === 2) return 'process';
-      return 'wait';
     case 'INSPECTED':
       if (stepIdx <= 3) return 'finish';
       return 'process';
@@ -100,11 +96,6 @@ function stepStatus(
 function stepDesc(status: string, stepIdx: 1 | 2 | 3 | 4): string {
   if (status === 'VOID') return stepIdx === 4 ? '已作废' : '已完成';
   switch (status) {
-    case 'PENDING':
-      if (stepIdx === 1) return '已确认';
-      if (stepIdx === 2) return '进行中';
-      if (stepIdx === 3) return '待录入';
-      return '待确认';
     case 'INSPECTED':
       if (stepIdx <= 2) return '已完成';
       if (stepIdx === 3) return '已录入';

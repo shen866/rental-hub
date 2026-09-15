@@ -23,7 +23,7 @@ function makeCheckout(overrides: Partial<Checkout> = {}): Checkout {
     id: 'co-1',
     leaseId: 'lease-1',
     masterLeaseId: null,
-    status: 'PENDING',
+    status: 'INSPECTED',
     inspectionNote: null,
     damageDeduction: 0,
     terminateDate: daysFromNow(10),
@@ -44,7 +44,7 @@ function makeMasterCheckout(overrides: Partial<Checkout> = {}): Checkout {
     id: 'co-master-1',
     leaseId: null,
     masterLeaseId: 'ml-1',
-    status: 'PENDING',
+    status: 'INSPECTED',
     inspectionNote: null,
     damageDeduction: 0,
     terminateDate: daysFromNow(5),
@@ -121,8 +121,8 @@ describe('CheckoutListPage 列表渲染', () => {
   it('展示租客侧退房：房间租客、退租日期、流程进度与操作', () => {
     setupPage([
       makeCheckout({
-        id: 'co-pending',
-        status: 'PENDING',
+        id: 'co-void',
+        status: 'VOID',
         terminateDate: daysFromNow(10),
       }),
       makeCheckout({
@@ -141,10 +141,10 @@ describe('CheckoutListPage 列表渲染', () => {
     const rows = tableRows();
     expect(rows).toHaveLength(3);
 
-    // 待验收置顶
+    // 已作废：同优先级按退租日期降序排在最前（流程进度与状态列同为"已作废"）
     expect(rows[0].textContent).toContain('101');
-    expect(within(rows[0]).getByText('① 待验收')).toBeInTheDocument();
-    expect(within(rows[0]).getByRole('button', { name: '去验收 →' }));
+    expect(rows[0].textContent).toContain('已作废');
+    expect(within(rows[0]).getByRole('button', { name: '查看' }));
 
     // 已验收：流程进度 + 损坏扣款 + 去结算
     expect(rows[1].textContent).toContain('101');
@@ -185,7 +185,7 @@ describe('CheckoutListPage 列表渲染', () => {
     ]);
 
     const rows = tableRows();
-    // 提前退租排在正常之后（rank 1 vs 2）
+    // 提前退租排在正常之后（rank 0 vs 1）
     expect(within(rows[0]).getByText('提前退租')).toBeInTheDocument();
     expect(within(rows[1]).getByText('—')).toBeInTheDocument();
   });
@@ -193,17 +193,27 @@ describe('CheckoutListPage 列表渲染', () => {
 
 describe('CheckoutListPage 筛选与分段', () => {
   it('消费 URL 的 status 参数定位对应分段', () => {
-    setupPage([makeCheckout()], 1, '/checkouts?status=PENDING');
+    setupPage([makeCheckout()], 1, '/checkouts?status=INSPECTED');
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
-      status: 'PENDING',
+      status: 'INSPECTED',
       page: 1,
       pageSize: 20,
     });
-    expect(screen.getByRole('radio', { name: /^待验收/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^已验收/ })).toBeChecked();
   });
 
   it('忽略非法的 status 参数', () => {
     setupPage([makeCheckout()], 1, '/checkouts?status=BOGUS');
+    expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
+      status: undefined,
+      page: 1,
+      pageSize: 20,
+    });
+    expect(screen.getByRole('radio', { name: /^全部/ })).toBeChecked();
+  });
+
+  it('忽略已不可筛选的 PENDING 参数', () => {
+    setupPage([makeCheckout()], 1, '/checkouts?status=PENDING');
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
       status: undefined,
       page: 1,
@@ -220,9 +230,9 @@ describe('CheckoutListPage 筛选与分段', () => {
       pageSize: 20,
     });
 
-    await clickSegment(/待验收/);
+    await clickSegment(/已验收/);
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
-      status: 'PENDING',
+      status: 'INSPECTED',
       page: 1,
       pageSize: 20,
     });
@@ -281,9 +291,9 @@ describe('CheckoutListPage 筛选与分段', () => {
 });
 
 describe('CheckoutListPage 跳转与空态', () => {
-  it('点击去验收跳转详情页', async () => {
-    setupPage([makeCheckout({ id: 'co-pending' })]);
-    await userEvent.click(screen.getByRole('button', { name: '去验收 →' }));
+  it('点击去结算跳转详情页', async () => {
+    setupPage([makeCheckout({ id: 'co-inspected', status: 'INSPECTED' })]);
+    await userEvent.click(screen.getByRole('button', { name: '去结算 →' }));
     expect(await screen.findByText('验收详情探测')).toBeInTheDocument();
   });
 
@@ -298,7 +308,7 @@ describe('CheckoutListPage 跳转与空态', () => {
 
   it('有筛选时空态展示没有符合条件的退房', async () => {
     setupPage([], 0);
-    await clickSegment(/待验收/);
+    await clickSegment(/已验收/);
     expect(screen.getByText('没有符合条件的退房')).toBeInTheDocument();
   });
 });

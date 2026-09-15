@@ -11,9 +11,8 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { Lease } from '../../leases/entities/lease.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 
-/** 验收单状态 */
+/** 验收单状态（创建即已验收，不存在待验收态） */
 export enum CheckoutStatus {
-  PENDING = 'PENDING',
   INSPECTED = 'INSPECTED',
   SETTLED = 'SETTLED',
   /** 已作废（结算被作废，可重新退租/退房生成新验收单） */
@@ -34,11 +33,7 @@ export class Checkout {
   @Column({ type: 'varchar', nullable: true })
   masterLeaseId?: string | null;
 
-  @Column({
-    type: 'enum',
-    enum: CheckoutStatus,
-    default: CheckoutStatus.PENDING,
-  })
+  @Column({ type: 'enum', enum: CheckoutStatus })
   status: CheckoutStatus;
 
   /** 验收说明 */

@@ -113,7 +113,7 @@ export class CheckoutService {
 
   /**
    * 租客侧退租完整结算（lease.terminate 编排）：
-   * 验收单 PENDING→INSPECTED → 租金折算与尾期水电条目 → 押金全额退付条目 →
+   * 验收单 INSPECTED → 租金折算与尾期水电条目 → 押金全额退付条目 →
    * 定损/违约金/赔偿条目 → 轧差结算账单 → 结算单快照 SETTLED →
    * 验收单 SETTLED、房间 VACANT、租约 TERMINATED。
    */
@@ -180,7 +180,7 @@ export class CheckoutService {
     const checkout = await manager.getRepository(Checkout).save(
       manager.getRepository(Checkout).create({
         leaseId,
-        status: CheckoutStatus.PENDING,
+        status: CheckoutStatus.INSPECTED,
         inspectionNote: dto.inspectionNote ?? null,
         damageDeduction: dto.damageDeduction ?? 0,
         terminateDate,
@@ -188,9 +188,6 @@ export class CheckoutService {
         finalPowerReading: dto.finalPowerReading ?? null,
       }),
     );
-    await manager.getRepository(Checkout).update(checkout.id, {
-      status: CheckoutStatus.INSPECTED,
-    });
     return { lease, terminateDate, isEarly, checkout };
   }
 
