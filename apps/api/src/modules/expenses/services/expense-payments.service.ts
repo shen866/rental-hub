@@ -5,8 +5,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
+import {
+  And,
+  DataSource,
+  EntityManager,
+  In,
+  LessThan,
+  MoreThanOrEqual,
+  Not,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { dayRangeOf } from '../../../common/utils/date.util';
 import {
   addMoney,
   roundMoney,
@@ -88,17 +97,28 @@ export class ExpensePaymentsService {
     return (manager ?? this.dataSource).getRepository(Disbursement);
   }
 
-  /** 付款记录列表（分页，按付款时间倒序，含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
+  /** 付款记录列表（分页，按付款时间倒序，可按方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
   async list(
     method?: PaymentMethod,
+    paidFrom?: string,
+    paidTo?: string,
     page?: number,
     pageSize?: number,
   ): Promise<PaginatedResult<Disbursement>> {
+    const paidAtRange = dayRangeOf(paidFrom, paidTo);
     const result = await paginate(
       this.disbursements(),
       {
         where: {
           ...(method ? { method } : {}),
+          ...(paidAtRange
+            ? {
+                paidAt: And(
+                  MoreThanOrEqual(paidAtRange.from),
+                  LessThan(paidAtRange.to),
+                ),
+              }
+            : {}),
         },
         relations: {
           expense: { masterLease: { apartment: true, landlord: true } },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   App,
   Button,
@@ -37,13 +37,19 @@ export default function DisbursementListPage() {
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Disbursement | null>(null);
-  const { page, pageSize, pagination } = usePagination();
-
-  const { data, isLoading, refetch } = useDisbursementsControllerList({
-    method,
-    page,
-    pageSize,
+  const { page, pageSize, pagination } = usePagination({
+    resetDeps: [method, range],
   });
+
+  const [paidFrom, paidTo] = range ?? [null, null];
+  const { data, isLoading, refetch, isFetching } =
+    useDisbursementsControllerList({
+      method,
+      paidFrom: paidFrom ? paidFrom.format('YYYY-MM-DD') : undefined,
+      paidTo: paidTo ? paidTo.format('YYYY-MM-DD') : undefined,
+      page,
+      pageSize,
+    });
   const reverseMutation = useDisbursementsControllerReverse({
     mutation: {
       onSuccess: () => {
@@ -54,15 +60,7 @@ export default function DisbursementListPage() {
       onError: showError,
     },
   });
-  const disbursements = useMemo(() => {
-    const list = data?.data?.items ?? [];
-    if (!range?.[0] || !range?.[1]) return list;
-    const [start, end] = range;
-    return list.filter((disbursement) => {
-      const paidAt = disbursement.paidAt;
-      return !start.isAfter(paidAt, 'day') && !end.isBefore(paidAt, 'day');
-    });
-  }, [data, range]);
+  const disbursements = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
 
   const totalAmount = disbursements.reduce((sum, d) => sum + d.amount, 0);
@@ -183,7 +181,7 @@ export default function DisbursementListPage() {
       <PageCard>
         <Table<Disbursement>
           rowKey="id"
-          loading={isLoading}
+          loading={isLoading || isFetching}
           dataSource={disbursements}
           columns={columns}
           locale={{

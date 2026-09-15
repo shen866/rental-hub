@@ -7,9 +7,18 @@ import { BillRefund } from '../entities/bill-refund.entity';
 import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
-import { DataSource, EntityManager, Raw, In } from 'typeorm';
+import {
+  And,
+  DataSource,
+  EntityManager,
+  Raw,
+  In,
+  LessThan,
+  MoreThanOrEqual,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
+import { dayRangeOf } from '../../../common/utils/date.util';
 import {
   addMoney,
   roundMoney,
@@ -111,17 +120,28 @@ export class PaymentsService {
     return (manager ?? this.dataSource).getRepository(Payment);
   }
 
-  /** 收款记录列表（按收款时间倒序，含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
+  /** 收款记录列表（按收款时间倒序，可按方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
   async list(
     method?: PaymentMethod,
+    paidFrom?: string,
+    paidTo?: string,
     page?: number,
     pageSize?: number,
   ): Promise<PaginatedResult<Payment>> {
+    const paidAtRange = dayRangeOf(paidFrom, paidTo);
     const result = await paginate(
       this.payments(),
       {
         where: {
           ...(method ? { method } : {}),
+          ...(paidAtRange
+            ? {
+                paidAt: And(
+                  MoreThanOrEqual(paidAtRange.from),
+                  LessThan(paidAtRange.to),
+                ),
+              }
+            : {}),
           bill: {
             lease: {
               importHandover: Raw(
