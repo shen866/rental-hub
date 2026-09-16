@@ -35,6 +35,7 @@ packages/api-client/src/generated
 .settings/
 *.sublime-workspace
 .workbuddy/
+.zcode/
 
 # IDE - VSCode
 .vscode/*
