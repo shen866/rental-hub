@@ -57,7 +57,8 @@ export class RoomsService {
       .innerJoinAndSelect('room.apartment', 'apartment')
       // 可见房间：非导入创建，或导入后已确认纳入管理（等价于「导入未确认」的取反）
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      .orderBy('room."createdAt"', 'DESC');
+      // join+分页时 TypeORM 会把 ORDER BY 表达式映射进 distinct 子查询，此处必须用属性名，原生列名会生成非法 SQL
+      .orderBy('room.createdAt', 'DESC');
     if (query.apartmentId) {
       qb.andWhere('room."apartmentId" = :apartmentId', {
         apartmentId: query.apartmentId,
