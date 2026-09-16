@@ -23,6 +23,7 @@ describe('RoomsService', () => {
     save: jest.Mock;
     update: jest.Mock;
     softDelete: jest.Mock;
+    createQueryBuilder: jest.Mock;
   };
   let apartmentsService: {
     getById: jest.Mock;
@@ -40,6 +41,7 @@ describe('RoomsService', () => {
       save: jest.fn((data) => Promise.resolve(data)),
       update: jest.fn(),
       softDelete: jest.fn(),
+      createQueryBuilder: jest.fn(),
     };
     apartmentsService = {
       getById: jest.fn(),
@@ -73,6 +75,28 @@ describe('RoomsService', () => {
       );
       expect(result.items).toHaveLength(1);
       expect(result.total).toBe(1);
+    });
+  });
+
+  describe('listOptions', () => {
+    it('排序必须用属性名：join+分页时原生列名会被 distinct 子查询映射成非法 SQL', async () => {
+      const orderBy = jest.fn().mockReturnThis();
+      roomsRepository.createQueryBuilder.mockReturnValue({
+        innerJoinAndSelect: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        orderBy,
+        skip: jest.fn().mockReturnThis(),
+        take: jest.fn().mockReturnThis(),
+        getManyAndCount: jest
+          .fn()
+          .mockResolvedValue([
+            [{ id: 'r1', apartment: { name: '百福公寓' } }],
+            1,
+          ]),
+      });
+      await service.listOptions({});
+      expect(orderBy).toHaveBeenCalledWith('room.createdAt', 'DESC');
     });
   });
 
