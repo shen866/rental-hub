@@ -23,7 +23,6 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   useAuthControllerChangePassword,
   useBillsControllerOverdueSummary,
-  useImportsControllerHandovers,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { SearchInput } from '../components';
@@ -47,8 +46,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/disbursements': '付款记录',
   '/deposits': '押金台账',
   '/organization': '组织管理',
-  '/imports/history': '历史数据导入',
-  '/imports/handover': '迁入确认',
+  '/imports/history': '历史数据导入 · 迁入确认',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -68,7 +66,6 @@ const MENU_KEYS = [
   '/deposits',
   '/organization',
   '/imports/history',
-  '/imports/handover',
 ];
 
 function matchedMenuKey(pathname: string): string {
@@ -146,17 +143,11 @@ export default function AdminLayout() {
     };
   }, []);
 
-  /** 侧边栏徽标：账单逾期（红）/ 迁入待办理（琥珀）。退房验收在结算事务内闭环，无可办理的独立待办，不设徽标 */
+  /** 侧边栏徽标：账单逾期（红）。退房验收在结算事务内闭环，无可办理的独立待办，不设徽标 */
   const overdueQuery = useBillsControllerOverdueSummary({
     query: { refetchInterval: 60_000 },
   });
-  const handoverQuery = useImportsControllerHandovers(undefined, {
-    query: { refetchInterval: 60_000 },
-  });
   const overdueCount = overdueQuery.data?.data?.totalCount ?? 0;
-  const handoverPendingCount = (handoverQuery.data?.data ?? []).filter(
-    (item) => item.lease.importHandover?.managementStatus !== 'MANAGED',
-  ).length;
 
   const navGroups: NavGroup[] = useMemo(
     () => [
@@ -275,18 +266,10 @@ export default function AdminLayout() {
             label: '历史数据导入',
             path: '/imports/history',
           },
-          {
-            key: '/imports/handover',
-            icon: <FileTextOutlined />,
-            label: '迁入确认',
-            path: '/imports/handover',
-            badge: handoverPendingCount || undefined,
-            badgeTone: 'warn',
-          },
         ],
       },
     ],
-    [overdueCount, handoverPendingCount],
+    [overdueCount],
   );
 
   const activeKey = matchedMenuKey(location.pathname);

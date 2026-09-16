@@ -44,7 +44,6 @@ import {
   SearchInput,
   SegmentedFilter,
   StatusTag,
-  VerifyOpeningBillModal,
 } from '../../components';
 import {
   billRemaining,
@@ -164,7 +163,6 @@ export default function BillListPage() {
     null,
   );
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
-  const [verifyBill, setVerifyBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
 
@@ -403,17 +401,7 @@ export default function BillListPage() {
       fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
-          {record.status === BillStatus.UNVERIFIED ? (
-            <Tooltip title="该历史账单的期初已收尚未核实，核实后才能收款或催收">
-              <Button
-                type="primary"
-                size="small"
-                onClick={() => setVerifyBill(record)}
-              >
-                核实已收
-              </Button>
-            </Tooltip>
-          ) : record.status === BillStatus.PENDING ? (
+          {record.status === BillStatus.PENDING ? (
             <Space>
               {billRemaining(record) > 0 && (
                 <Button size="small" onClick={() => setPaymentBill(record)}>
@@ -709,14 +697,7 @@ export default function BillListPage() {
         onRefresh={refresh}
         onEditReading={(bill) => setReadingBill(bill)}
         onWriteOff={(bill) => setWriteOffBill(bill)}
-        onVerify={(bill) => setVerifyBill(bill)}
         onReverse={(payment) => setReverseTarget(payment)}
-      />
-
-      <VerifyOpeningBillModal
-        bill={verifyBill}
-        onClose={() => setVerifyBill(null)}
-        onVerified={refresh}
       />
 
       <GenerateBillsModal

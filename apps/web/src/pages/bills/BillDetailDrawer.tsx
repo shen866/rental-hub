@@ -42,7 +42,6 @@ export function BillDetailDrawer({
   onRefresh,
   onEditReading,
   onWriteOff,
-  onVerify,
   onReverse,
 }: {
   bill: Bill | null;
@@ -50,7 +49,6 @@ export function BillDetailDrawer({
   onRefresh: () => void;
   onEditReading: (bill: Bill) => void;
   onWriteOff: (bill: Bill) => void;
-  onVerify: (bill: Bill) => void;
   onReverse: (payment: Payment) => void;
 }) {
   const { message } = App.useApp();
@@ -179,20 +177,6 @@ export function BillDetailDrawer({
               bill.status !== BillStatus.UNVERIFIED && (
                 <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
               )}
-            {bill.status === BillStatus.UNVERIFIED && (
-              <Tooltip title="核实该历史账单截至数据截止日前一日的累计已收">
-                <Button
-                  type="primary"
-                  size="small"
-                  onClick={() => {
-                    onVerify(bill);
-                    onClose();
-                  }}
-                >
-                  核实期初已收
-                </Button>
-              </Tooltip>
-            )}
             {(bill.source === BillSource.SETTLEMENT ||
               bill.status === BillStatus.REFUND_PENDING) &&
               remaining < 0 && (

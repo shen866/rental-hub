@@ -1,108 +1,67 @@
-/** 稳定的工作表名称与来源字段。所有日期保留日历日，不隐式推算历史事实。 */
+/** 历史租约迁入：单一工作表、按批次导入。所有日期保留日历日，不隐式推算历史事实。 */
+
+/** 模板唯一的工作表名，识别与报错文案共用 */
 export const LEASE_SHEET_NAME = '租约台账';
-export const BILL_SHEET_NAME = '历史账单';
-export const READING_SHEET_NAME = '抄表记录';
-export interface HistoryLeaseRow {
-  rentFrom?: string;
-  waterBillingMode?: string;
-  powerBillingMode?: string;
-  waterFixedAmount?: number;
-  powerFixedAmount?: number;
-  waterBaselineDate?: string;
-  powerBaselineDate?: string;
-  rowNumber: number;
-  apartmentName?: string;
-  roomNo?: string;
-  leaseRef?: string;
-  tenantRef?: string;
-  tenantName?: string;
-  tenantPhone?: string;
-  startDate?: string;
-  endDate?: string;
-  termType?: string;
-  occupancy?: string;
-  terminatedDate?: string;
-  rentCycle?: string;
-  rentAmount?: number;
-  managementFee?: number;
-  networkFee?: number;
-  sanitationFee?: number;
-  depositAmount?: number;
-  depositPaid?: number;
-  depositRefunded?: number;
-  depositDeducted?: number;
-  keyDepositAmount?: number;
-  keyDepositPaid?: number;
-  keyDepositRefunded?: number;
-  keyDepositDeducted?: number;
-  waterUnitPrice?: number;
-  powerUnitPrice?: number;
-  note?: string;
-}
-export interface HistoryBillRow {
-  rowNumber: number;
-  apartmentName?: string;
-  leaseRef?: string;
-  billRef?: string;
-  billingDate?: string;
-  dueDate?: string;
-  periodStart?: string;
-  periodEnd?: string;
-  rentAmount?: number;
-  waterAmount?: number;
-  powerAmount?: number;
-  feeAmount?: number;
-  otherAmount?: number;
-  totalAmount?: number;
-  paidAmount?: number;
-  reductionAmount?: number;
-  note?: string;
-}
-export interface HistoryReadingRow {
-  rowNumber: number;
-  apartmentName?: string;
-  roomNo?: string;
-  leaseRef?: string;
-  readingDate?: string;
-  waterValue?: number;
-  powerValue?: number;
-  waterMeterCode?: string;
-  powerMeterCode?: string;
-  note?: string;
-}
-export interface HistoryParseResult {
-  leases: HistoryLeaseRow[];
-  bills: HistoryBillRow[];
-  readings: HistoryReadingRow[];
-}
-export type HistoryImportData = HistoryParseResult;
-export interface ImportOptions {
-  sourceName: string;
-  cutoffDate: string;
-  mode: 'INITIAL' | 'SUPPLEMENT';
-}
-export interface HistoryValidationError {
-  row: string;
-  column?: string;
-  message: string;
-  /** 内部业务工作表名（租约台账/历史账单/抄表记录） */
-  sheet?: string;
-  /** 工作表内行号 */
-  rowNumber?: number;
-  /** 行字段名（列定义中的 field），已知列时填充 */
-  field?: string;
-  /** 错误类型（日期/金额/选项/必填缺失/关联/其他），供错误工作台筛选 */
-  category?: string;
-  /** 行级上下文，便于按编号/房间/租客筛选 */
-  leaseRef?: string;
-  roomNo?: string;
-  tenantName?: string;
+
+/** 单批最多租约行数，与模板说明一致 */
+export const MAX_IMPORT_ROWS = 1000;
+
+/** 列描述：Excel 表头 → 行字段（顺序即模板列顺序） */
+export interface ImportColumnDescriptor {
+  header: string;
+  field: keyof ImportBatchRowFields;
+  numeric?: boolean;
+  date?: boolean;
+  required?: boolean;
 }
 
-/** 在线修正覆盖层单元：解析后按 sheetName + rowNumber + field 覆盖行字段值（含 null） */
-export interface RowCorrection {
-  sheetName: string;
+/** 行字段取值类型：字符串字段 / 数字字段，解析后统一为这两种 */
+export interface ImportBatchRowFields {
+  leaseRef: string;
+  apartmentName: string;
+  roomNo: string;
+  tenantName: string;
+  tenantPhone: string;
+  startDate: string;
+  endDate: string;
+  rentAmount: number;
+  managementFee: number;
+  networkFee: number;
+  sanitationFee: number;
+  depositAmount: number;
+  keyDepositAmount: number;
+  waterUnitPrice: number;
+  powerUnitPrice: number;
+  waterBaseline: number;
+  powerBaseline: number;
+  note: string;
+}
+
+export type ImportBatchRowField = keyof ImportBatchRowFields;
+
+/** 批次中的一行租约资料；字段缺省表示 Excel 单元格留空 */
+export type ImportBatchRow = {
   rowNumber: number;
-  field: string;
-  value: unknown;
+} & Partial<ImportBatchRowFields>;
+
+/** 行级校验错误：定位到行 + 可选字段，供在线编辑逐字段标红 */
+export interface ImportRowError {
+  rowNumber: number;
+  field?: ImportBatchRowField;
+  message: string;
+}
+
+/** 行级提示：不影响提交，供用户核对自动规则的处理结果 */
+export interface ImportRowWarning {
+  rowNumber: number;
+  message: string;
+}
+
+/** 提交迁入后每行的落地结果 */
+export interface ImportRowOutcome {
+  rowNumber: number;
+  /** 系统生成或命中的租约编号 */
+  leaseRef: string;
+  leaseId: string;
+  action: 'CREATED' | 'UPDATED' | 'UNCHANGED';
 }

@@ -1,33 +1,73 @@
 import type { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { Meter, MeterType } from '../../apartments/entities/meter.entity';
+import { Meter } from '../../apartments/entities/meter.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
-import { LeaseFee } from '../../leases/entities/lease-fee.entity';
+import {
+  Lease,
+  LeaseStatus,
+  RentCycle,
+} from '../../leases/entities/lease.entity';
+import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
-import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
+import {
+  DepositTransaction,
+  DepositTransactionType,
+} from '../../leases/entities/deposit-transaction.entity';
 import { Bill } from '../../bills/entities/bill.entity';
-import { BillItem } from '../../bills/entities/bill-item.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import type { ImportHandoverService } from '../import-handover.service';
-import { ImportRecord } from '../entities/import-record.entity';
-import { ImportSource } from '../entities/import-source.entity';
-import { ImportLink } from '../entities/import-link.entity';
-import { HistoryImporter } from './history-importer';
-import type { HistoryImportData } from '../types/history-row.type';
 
-type RepoMock = {
-  find: jest.Mock;
-  findOne: jest.Mock;
-  findOneBy: jest.Mock;
-  findOneByOrFail: jest.Mock;
-  findOneOrFail: jest.Mock;
-  save: jest.Mock;
-  create: jest.Mock;
-  upsert: jest.Mock;
-  createQueryBuilder: jest.Mock;
-};
+jest.mock('../../bills', () => {
+  const actual = jest.requireActual('../../bills');
+  return {
+    ...actual,
+    saveMeterReading: jest.fn((_manager: unknown, input: object) =>
+      Promise.resolve({
+        id: `reading-${JSON.stringify(input).length}`,
+        ...input,
+      }),
+    ),
+  };
+});
+
+jest.mock('../../../common/utils/date.util', () => {
+  const actual = jest.requireActual('../../../common/utils/date.util');
+  return { ...actual, businessToday: () => '2026-09-16' };
+});
+
+import { saveMeterReading } from '../../bills';
+import { HistoryImporter } from './history-importer';
+import type { ImportBatchRow } from '../types/history-row.type';
+
+const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
+  rowNumber: 2,
+  apartmentName: '阳光公寓',
+  roomNo: '0101',
+  startDate: '2026-01-01',
+  rentAmount: 1800,
+  ...values,
+});
+
+type RepoMock = Record<string, jest.Mock>;
+
+const repoMock = (): RepoMock => ({
+  find: jest.fn().mockResolvedValue([]),
+  findOne: jest.fn().mockResolvedValue(null),
+  findOneBy: jest.fn().mockResolvedValue(null),
+  findOneByOrFail: jest.fn().mockResolvedValue({ id: 'tenant-1' }),
+  existsBy: jest.fn().mockResolvedValue(false),
+  save: jest.fn((value: object) =>
+    Promise.resolve({ id: 'saved-1', ...value }),
+  ),
+  create: jest.fn((value: object) => value),
+  update: jest.fn().mockResolvedValue(undefined),
+  createQueryBuilder: jest.fn(() => ({
+    where: () => ({
+      getMany: jest.fn().mockResolvedValue([]),
+      getOne: jest.fn().mockResolvedValue(null),
+    }),
+  })),
+});
 
 const ENTITIES = [
   Apartment,
@@ -39,30 +79,10 @@ const ENTITIES = [
   Deposit,
   DepositTransaction,
   Bill,
-  BillItem,
   MeterReading,
-  ImportRecord,
-  ImportSource,
-  ImportLink,
 ];
 
-const repoMock = (): RepoMock => ({
-  find: jest.fn().mockResolvedValue([]),
-  findOne: jest.fn().mockResolvedValue(null),
-  findOneBy: jest.fn().mockResolvedValue(null),
-  findOneByOrFail: jest.fn().mockResolvedValue({ id: 'source-1' }),
-  findOneOrFail: jest.fn().mockResolvedValue(null),
-  save: jest.fn((value: object) =>
-    Promise.resolve({ id: 'saved-1', ...value }),
-  ),
-  create: jest.fn((value: object) => value),
-  upsert: jest.fn().mockResolvedValue(undefined),
-  createQueryBuilder: jest.fn(() => ({
-    where: () => ({ getMany: jest.fn().mockResolvedValue([]) }),
-  })),
-});
-
-/** 只准备导入器实际调用的仓库；缺少仓库会直接报错，避免假通过。 */
+/** 只准备导入器实际调用的仓库；缺少仓库会直接报错，避免假通过 */
 const setup = () => {
   const repos = new Map<unknown, RepoMock>(
     ENTITIES.map((entity) => [entity, repoMock()]),
@@ -75,160 +95,361 @@ const setup = () => {
       return repo;
     },
   } as unknown as EntityManager;
-  const apartment = (id = 'apt-1') =>
-    repos.get(Apartment)!.createQueryBuilder.mockReturnValue({
-      where: () => ({ getMany: () => Promise.resolve([{ id, name: '公寓' }]) }),
-    });
-  const room = () => {
-    const value = {
-      id: 'room-1',
-      roomNo: '001',
-      apartmentId: 'apt-1',
-      status: RoomStatus.VACANT,
+  const givenApartment = () => {
+    const builder = {
+      where: () => ({
+        getMany: () =>
+          Promise.resolve([
+            { id: 'apt-1', name: '阳光公寓', status: 'DELIVERED' },
+          ]),
+        getOne: () =>
+          Promise.resolve({
+            id: 'apt-1',
+            name: '阳光公寓',
+            status: 'DELIVERED',
+          }),
+      }),
     };
-    repos.get(Room)!.findOneBy.mockResolvedValue(value);
-    repos.get(Room)!.findOne.mockResolvedValue(value);
-    return value;
+    repos.get(Apartment)!.createQueryBuilder.mockReturnValue(builder);
   };
-  return {
-    repos,
-    manager,
-    apartment,
-    room,
-    importer: new HistoryImporter({} as ImportHandoverService),
+  const givenRoom = (status: RoomStatus = RoomStatus.VACANT) => {
+    const room = { id: 'room-1', roomNo: '0101', apartmentId: 'apt-1', status };
+    repos.get(Room)!.findOneBy.mockResolvedValue(room);
+    repos.get(Room)!.findOne.mockResolvedValue(room);
+    return room;
   };
+  const givenLease = (overrides: Record<string, unknown> = {}) => {
+    const lease = {
+      id: 'lease-1',
+      roomId: 'room-1',
+      tenantId: 'tenant-1',
+      startDate: new Date('2026-01-01T00:00:00Z'),
+      endDate: null,
+      terminatedAt: null,
+      status: LeaseStatus.ACTIVE,
+      rentAmount: 1800,
+      rentCycle: RentCycle.MONTHLY,
+      depositAmount: 3600,
+      keyDepositAmount: 0,
+      waterUnitPrice: 0,
+      powerUnitPrice: 0,
+      note: null,
+      importHandover: {
+        leaseRef: 'ZL0001',
+        waterReadingId: 'reading-w',
+        powerReadingId: null,
+      },
+      room: {
+        id: 'room-1',
+        roomNo: '0101',
+        apartment: { id: 'apt-1', name: '阳光公寓' },
+      },
+      tenant: {
+        id: 'tenant-1',
+        name: '张三',
+        phone: '19900000000',
+        isPlaceholder: false,
+      },
+      fees: [],
+      ...overrides,
+    };
+    repos.get(Lease)!.findOne.mockResolvedValue(lease);
+    return lease;
+  };
+  const importer = new HistoryImporter();
+  return { repos, manager, importer, givenApartment, givenRoom, givenLease };
 };
 
-const options = {
-  sourceName: '台账',
-  cutoffDate: '2026-09-01',
-  mode: 'INITIAL',
-} as const;
+beforeEach(() => {
+  (saveMeterReading as jest.Mock).mockClear();
+});
 
-const run = (
-  context: ReturnType<typeof setup>,
-  data: Partial<HistoryImportData>,
-) =>
-  context.importer.execute(
-    context.manager,
-    { leases: [], bills: [], readings: [], ...data },
-    { ...options },
-    'batch-1',
-    'op-1',
-  );
-
-describe('历史事实导入不再受数据截止日限制', () => {
-  it('数据截止日之后的抄表事实照常导入', async () => {
-    const context = setup();
-    context.apartment();
-    context.room();
-    const meter = {
-      id: 'meter-1',
-      roomId: 'room-1',
-      code: 'W1',
-      type: MeterType.WATER,
-      initialValue: 0,
-    };
-    context.repos.get(Meter)!.find.mockResolvedValue([meter]);
-    context.repos.get(Meter)!.findOneOrFail.mockResolvedValue(meter);
-    context.repos
-      .get(MeterReading)!
-      .save.mockImplementation((value: object) =>
-        Promise.resolve({ id: 'reading-1', ...value }),
-      );
-
-    const result = await run(context, {
-      readings: [
-        {
-          rowNumber: 2,
-          apartmentName: '公寓',
-          roomNo: '001',
-          readingDate: '2026-09-05',
-          waterValue: 123,
-        },
-      ],
-    });
-
-    expect(result.stats.meterReadings).toBe(1);
-    expect(result.warnings).toEqual([]);
+describe('HistoryImporter.check', () => {
+  it('公寓不存在时定位到公寓名称', async () => {
+    const { manager, importer } = setup();
+    const errors = await importer.check(manager, [row()]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'apartmentName',
+        message: expect.stringContaining('不存在'),
+      }),
+    ]);
   });
 
-  it('数据截止日之后的出账事实照常导入', async () => {
-    const context = setup();
-    context.apartment();
-    const leaseRef = '11111111-1111-4111-8111-111111111111';
-    context.repos.get(Lease)!.findOne.mockResolvedValue({
-      id: leaseRef,
-      roomId: 'room-1',
-      importHandover: null,
-    });
-    context.repos
-      .get(Bill)!
-      .save.mockImplementation((value: object) =>
-        Promise.resolve({ id: 'bill-1', ...value }),
-      );
-    context.repos
-      .get(Bill)!
-      .findOneBy.mockResolvedValue({ id: 'bill-1', leaseId: leaseRef });
-
-    const result = await run(context, {
-      bills: [
-        {
-          rowNumber: 2,
-          apartmentName: '公寓',
-          leaseRef,
-          billRef: 'B1',
-          billingDate: '2026-09-05',
-          dueDate: '2026-09-10',
-          periodStart: '2026-08-01',
-          periodEnd: '2026-08-31',
-          rentAmount: 1800,
-          totalAmount: 1800,
-          paidAmount: 1800,
-        },
-      ],
-    });
-
-    expect(result.stats.bills).toBe(1);
+  it('在住新增行要求空置房间；已结束行不要求', async () => {
+    const { manager, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom(RoomStatus.OCCUPIED);
+    const errors = await importer.check(manager, [row()]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'roomNo',
+        message: expect.stringContaining('空置'),
+      }),
+    ]);
+    const archived = await importer.check(manager, [
+      row({ endDate: '2026-01-31' }),
+    ]);
+    expect(archived).toEqual([]);
   });
 
-  it('数据截止日之后的起租与退租事实照常导入', async () => {
-    const context = setup();
-    context.apartment();
-    context.room();
-    context.repos.get(Tenant)!.save.mockResolvedValue({ id: 'tenant-1' });
-    const leaseRepo = context.repos.get(Lease)!;
-    leaseRepo.save.mockImplementation((value: object) =>
-      Promise.resolve({ id: 'lease-1', ...value }),
+  it('编号不存在、房间不一致、修改开始日期分别报错', async () => {
+    const { manager, importer, givenApartment } = setup();
+    givenApartment();
+    const errors = await importer.check(manager, [row({ leaseRef: 'ZL9999' })]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'leaseRef',
+        message: expect.stringContaining('不存在'),
+      }),
+    ]);
+
+    const second = setup();
+    second.givenApartment();
+    second.givenLease();
+    const mismatch = await second.importer.check(second.manager, [
+      row({ leaseRef: 'ZL0001', roomNo: '0102' }),
+    ]);
+    expect(mismatch).toEqual([
+      expect.objectContaining({
+        field: 'roomNo',
+        message: expect.stringContaining('不能修改'),
+      }),
+    ]);
+
+    const third = setup();
+    third.givenApartment();
+    third.givenLease();
+    const moved = await third.importer.check(third.manager, [
+      row({ leaseRef: 'ZL0001', startDate: '2026-02-01' }),
+    ]);
+    expect(moved).toEqual([
+      expect.objectContaining({
+        field: 'startDate',
+        message: expect.stringContaining('不可修改'),
+      }),
+    ]);
+  });
+
+  it('租金变化在无账单时放行、有账单时拒绝；押金变化始终拒绝', async () => {
+    const { manager, importer, givenApartment, givenLease } = setup();
+    givenApartment();
+    givenLease();
+    expect(
+      await importer.check(manager, [
+        row({ leaseRef: 'ZL0001', rentAmount: 2000 }),
+      ]),
+    ).toEqual([]);
+
+    const withBills = setup();
+    withBills.givenApartment();
+    withBills.givenLease();
+    withBills.repos.get(Bill)!.existsBy.mockResolvedValue(true);
+    const errors = await withBills.importer.check(withBills.manager, [
+      row({ leaseRef: 'ZL0001', rentAmount: 2000 }),
+    ]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'rentAmount',
+        message: expect.stringContaining('已产生账单'),
+      }),
+    ]);
+
+    const deposit = setup();
+    deposit.givenApartment();
+    deposit.givenLease();
+    const depositErrors = await deposit.importer.check(deposit.manager, [
+      row({ leaseRef: 'ZL0001', depositAmount: 1 }),
+    ]);
+    expect(depositErrors).toEqual([
+      expect.objectContaining({
+        field: 'depositAmount',
+        message: expect.stringContaining('押金管理'),
+      }),
+    ]);
+  });
+});
+
+describe('HistoryImporter.execute', () => {
+  it('新增在住租约：生成编号、押金全额收齐、基准读数按表接续、下账期起出账', async () => {
+    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom();
+    const outcome = await importer.execute(
+      manager,
+      [
+        row({
+          tenantName: '张三',
+          tenantPhone: '19900000000',
+          depositAmount: 3600,
+          waterUnitPrice: 4.5,
+          waterBaseline: 128,
+        }),
+      ],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
     );
 
-    const result = await run(context, {
-      leases: [
-        {
-          rowNumber: 2,
-          apartmentName: '公寓',
-          roomNo: '001',
-          leaseRef: 'L1',
-          tenantName: '租客',
-          tenantPhone: '13800000001',
-          startDate: '2026-09-02',
-          endDate: '2027-09-01',
-          termType: '固定期限',
-          occupancy: '已退租',
-          terminatedDate: '2026-09-10',
-          rentAmount: 1800,
-          rentCycle: '月付',
-        },
+    expect(outcome.outcomes[0]).toMatchObject({
+      leaseRef: 'ZL0001',
+      action: 'CREATED',
+    });
+    const leaseSave = repos.get(Lease)!.save.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(leaseSave.status).toBe(LeaseStatus.ACTIVE);
+    expect(leaseSave.rentCycle).toBe(RentCycle.MONTHLY);
+    // 基准读数在租约落库后回填：update 调用携带最终接续资料
+    const handoverUpdate = repos
+      .get(Lease)!
+      .update.mock.calls.find(
+        ([, patch]) => 'importHandover' in (patch as Record<string, unknown>),
+      ) as unknown as [string, { importHandover: Record<string, unknown> }];
+    // 2026-01-01 起租月付，首个不早于 2026-09-16 的账期日是 2026-10-01
+    expect(handoverUpdate[1].importHandover.rentFrom).toBe('2026-10-01');
+    expect(handoverUpdate[1].importHandover.managementStatus).toBe('MANAGED');
+    expect(handoverUpdate[1].importHandover.waterBillingMode).toBe('METERED');
+    expect(handoverUpdate[1].importHandover.powerBillingMode).toBe('INCLUDED');
+
+    expect(repos.get(Deposit)!.save).toHaveBeenCalledWith(
+      expect.objectContaining({ paidAmount: 3600, status: 'PAID' }),
+    );
+    expect(repos.get(DepositTransaction)!.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: DepositTransactionType.CHARGE,
+        amount: 3600,
+      }),
+    );
+    expect(saveMeterReading).toHaveBeenCalledTimes(1);
+    expect(repos.get(Room)!.update).toHaveBeenCalledWith(
+      'room-1',
+      expect.objectContaining({ status: RoomStatus.OCCUPIED }),
+    );
+  });
+
+  it('姓名或手机号为空时建立占位租客并提示', async () => {
+    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom();
+    const { warnings } = await importer.execute(
+      manager,
+      [row({ tenantName: '张三' })],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    expect(warnings).toHaveLength(1);
+    expect(repos.get(Tenant)!.save).toHaveBeenCalledWith(
+      expect.objectContaining({ isPlaceholder: true }),
+    );
+  });
+
+  it('结束日期早于今天的行迁入为已结束归档，不设出账起点', async () => {
+    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom();
+    await importer.execute(
+      manager,
+      [row({ endDate: '2026-01-31' })],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    const leaseSave = repos.get(Lease)!.save.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(leaseSave.status).toBe(LeaseStatus.TERMINATED);
+    expect(
+      (leaseSave.importHandover as Record<string, unknown>).rentFrom,
+    ).toBeNull();
+  });
+
+  it('更新行：补齐占位租客信息记为 UPDATED，无变化记为 UNCHANGED', async () => {
+    const { manager, repos, importer, givenLease } = setup();
+    givenLease({
+      tenant: {
+        id: 'tenant-1',
+        name: '待补录-ZL0001',
+        phone: '',
+        isPlaceholder: true,
+      },
+    });
+    repos.get(Tenant)!.findOneByOrFail.mockResolvedValue({
+      id: 'tenant-1',
+      name: '待补录-ZL0001',
+      phone: '',
+      isPlaceholder: true,
+    });
+    const outcome = await importer.execute(
+      manager,
+      [
+        row({
+          leaseRef: 'ZL0001',
+          tenantName: '张三',
+          tenantPhone: '19900000000',
+        }),
       ],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    expect(outcome.outcomes[0]).toMatchObject({
+      action: 'UPDATED',
+      leaseRef: 'ZL0001',
+    });
+    expect(repos.get(Tenant)!.update).toHaveBeenCalledWith('tenant-1', {
+      name: '张三',
+      phone: '19900000000',
+      isPlaceholder: false,
     });
 
-    expect(result.stats.leases).toBe(1);
-    expect(leaseRepo.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        startDate: new Date('2026-09-02T00:00:00Z'),
-        terminatedAt: new Date('2026-09-10T00:00:00Z'),
-        status: LeaseStatus.TERMINATED,
-      }),
+    const untouched = setup();
+    untouched.givenLease();
+    const result = await untouched.importer.execute(
+      untouched.manager,
+      [row({ leaseRef: 'ZL0001' })],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    expect(result.outcomes[0].action).toBe('UNCHANGED');
+  });
+
+  it('编号顺序分配并跳过已占用', async () => {
+    const { manager, repos, importer, givenApartment, givenRoom, givenLease } =
+      setup();
+    givenApartment();
+    givenRoom();
+    givenLease();
+    repos.get(Lease)!.find.mockResolvedValue([
+      { id: 'lease-1', importHandover: { leaseRef: 'ZL0001' } },
+      { id: 'lease-2', importHandover: { leaseRef: 'ZL0002' } },
+    ]);
+    const { outcomes } = await importer.execute(
+      manager,
+      [row()],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    expect(outcomes[0].leaseRef).toBe('ZL0003');
+  });
+
+  it('更新行同时写入固定费金额', async () => {
+    const { manager, repos, importer, givenLease } = setup();
+    givenLease();
+    await importer.execute(
+      manager,
+      [row({ leaseRef: 'ZL0001', managementFee: 80 })],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    expect(repos.get(LeaseFee)!.save).toHaveBeenCalledWith(
+      expect.objectContaining({ type: FeeType.MANAGEMENT, amount: 80 }),
     );
   });
 });
