@@ -1,5 +1,4 @@
 import { businessToday } from '../../../common/utils/date.util';
-import { hasCompleteUtilityReadingsInList } from '../../../common/utils/meter-readings';
 import {
   readingTaskStatusRank,
   resolveReadingTaskStatus,
@@ -34,7 +33,7 @@ import { Lease } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { BillCategory } from '../entities/bill-item.entity';
+import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 
 dayjs.extend(utc);
@@ -48,6 +47,15 @@ export type MeterReadingFilters = {
   startDate?: string;
   endDate?: string;
 };
+
+/** 导入租约水电接续基准(每表):上次结算到的读数日期,null 表示尚未确认起算点 */
+export type ImportedReadingBaselines = {
+  water: Date | null;
+  power: Date | null;
+};
+
+/** 水电接续账单条目名(与出账引擎生成的水费/电费条目同名) */
+const UTILITY_ITEM_NAMES = ['水费', '电费'] as const;
 
 /** 录入抄表入参（同房间同日期水电各一条） */
 export type RecordMeterReadingInput = {
@@ -82,6 +90,10 @@ export class MeterReadingsService {
 
   private bills() {
     return this.dataSource.getRepository(Bill);
+  }
+
+  private billItems() {
+    return this.dataSource.getRepository(BillItem);
   }
 
   /** 按条件查询抄表记录 */
@@ -187,6 +199,15 @@ export class MeterReadingsService {
       ),
     );
 
+    // 导入租约水电按读数接续出账：抄表后立即推进一次（幂等），不等每日定时任务
+    if (lease?.importHandover)
+      await this.billingEngine.billUpTo(lease.id).catch((error: unknown) => {
+        this.logger.warn(
+          `导入租约 ${lease.id} 抄表后接续出账失败`,
+          error as Error,
+        );
+      });
+
     return {
       waterReading,
       powerReading,
@@ -288,9 +309,23 @@ export class MeterReadingsService {
     return new Map(rows.map((row) => [row.leaseId, Number(row.count)]));
   }
 
+  /** 判断某表是否存在晚于结算基准的新读数（读数列表按抄表日期倒序，首条即最新） */
+  private hasReadingAfter(
+    roomHistory: Map<MeterType, MeterReading[]> | undefined,
+    type: MeterType,
+    baselineDate: Date,
+  ): boolean {
+    const latest = roomHistory?.get(type)?.[0];
+    return (
+      !!latest &&
+      dayjs.utc(latest.readingDate).isAfter(dayjs.utc(baselineDate), 'day')
+    );
+  }
+
   /**
-   * 判断下次出账的后付周期读数是否齐全：首期（出账日即起租日）视为齐全，
-   * 其余按房间分表在周期起止的读数内存判断（与出账引擎同口径）。
+   * 判断下次出账的读数是否已抄齐：水、电各自最新读数需晚于上期出账日
+   * （此前用量已随历史账单结算）。抄表日在出账日前后的少量出入不参与判定，
+   * 期间差额由后续出账与退租结算兜底；首期（出账日即起租日）视为已抄齐。
    */
   private isRoomReadyForBillingDate(
     lease: Lease,
@@ -299,16 +334,123 @@ export class MeterReadingsService {
   ): boolean {
     if (dayjs.utc(nextBillingDate).isSame(dayjs.utc(lease.startDate), 'day'))
       return true;
-    const postpaid = this.billingEngine.calculateBillingPeriods(
+    const periodStart = this.billingEngine.calculateBillingPeriods(
       lease,
       nextBillingDate,
-    ).postpaid;
-    return hasCompleteUtilityReadingsInList({
-      waterReadings: roomHistory?.get(MeterType.WATER),
-      powerReadings: roomHistory?.get(MeterType.POWER),
-      periodStart: postpaid.start,
-      periodEnd: postpaid.end,
+    ).postpaid.start;
+    return (
+      this.hasReadingAfter(roomHistory, MeterType.WATER, periodStart) &&
+      this.hasReadingAfter(roomHistory, MeterType.POWER, periodStart)
+    );
+  }
+
+  /**
+   * 判断导入租约的读数是否已抄齐：仅校验按表计费的表，各表最新读数需晚于
+   * 水电接续上次结算到的读数（迁入起算读数或上次接续账单终点）。
+   */
+  private isImportedRoomReadyForBillingDate(
+    lease: Lease,
+    roomHistory: Map<MeterType, MeterReading[]> | undefined,
+    baselines: ImportedReadingBaselines | undefined,
+  ): boolean {
+    const handover = lease.importHandover!;
+    return (['water', 'power'] as const).every((kind) => {
+      if (handover[`${kind}BillingMode`] !== 'METERED') return true;
+      const type = kind === 'water' ? MeterType.WATER : MeterType.POWER;
+      const baselineDate = baselines?.[kind];
+      return (
+        !!baselineDate && this.hasReadingAfter(roomHistory, type, baselineDate)
+      );
     });
+  }
+
+  /**
+   * 汇总导入租约水电接续基准：上次接续账单终点优先（此后用量已结算），
+   * 未出过账回落到迁入起算读数，两者皆缺为 null（保守判待抄表）。
+   */
+  private async resolveImportedReadingBaselines(
+    leases: Lease[],
+  ): Promise<Map<string, ImportedReadingBaselines>> {
+    const imported = leases.filter((lease) => lease.importHandover);
+    if (imported.length === 0) return new Map();
+    const [baselineDates, billedEnds] = await Promise.all([
+      this.findImportedBaselineDates(imported),
+      this.findImportedUtilityBillEnds(imported.map((lease) => lease.id)),
+    ]);
+    const result = new Map<string, ImportedReadingBaselines>();
+    for (const lease of imported) {
+      const baseline = baselineDates.get(lease.id);
+      const billed = billedEnds.get(lease.id);
+      result.set(lease.id, {
+        water: billed?.water ?? baseline?.water ?? null,
+        power: billed?.power ?? baseline?.power ?? null,
+      });
+    }
+    return result;
+  }
+
+  /** 批量取迁入起算读数日期（按 handover 登记的读数 id） */
+  private async findImportedBaselineDates(
+    leases: Lease[],
+  ): Promise<Map<string, ImportedReadingBaselines>> {
+    const readingIds = leases
+      .flatMap((lease) => [
+        lease.importHandover?.waterReadingId,
+        lease.importHandover?.powerReadingId,
+      ])
+      .filter((id): id is string => !!id);
+    const dateById = new Map<string, Date>();
+    if (readingIds.length > 0) {
+      const readings = await this.meterReadings().find({
+        where: { id: In(readingIds) },
+      });
+      for (const reading of readings)
+        dateById.set(reading.id, reading.readingDate);
+    }
+    const result = new Map<string, ImportedReadingBaselines>();
+    for (const lease of leases) {
+      const handover = lease.importHandover!;
+      result.set(lease.id, {
+        water: handover.waterReadingId
+          ? (dateById.get(handover.waterReadingId) ?? null)
+          : null,
+        power: handover.powerReadingId
+          ? (dateById.get(handover.powerReadingId) ?? null)
+          : null,
+      });
+    }
+    return result;
+  }
+
+  /** 批量取导入租约已出的水电接续账单终点（每租约每表最新 periodEnd） */
+  private async findImportedUtilityBillEnds(
+    leaseIds: string[],
+  ): Promise<Map<string, ImportedReadingBaselines>> {
+    const rows = await this.billItems()
+      .createQueryBuilder('item')
+      .select('bill.leaseId', 'leaseId')
+      .addSelect('item.name', 'name')
+      .addSelect('MAX(item.periodEnd)', 'periodEnd')
+      .innerJoin('item.bill', 'bill')
+      .where('bill.leaseId IN (:...leaseIds)', { leaseIds })
+      .andWhere('item.category = :category', { category: BillCategory.UTILITY })
+      .andWhere('item.name IN (:...names)', { names: UTILITY_ITEM_NAMES })
+      .andWhere('bill.status != :void', { void: BillStatus.VOID })
+      .groupBy('bill.leaseId')
+      .addGroupBy('item.name')
+      .getRawMany<{
+        leaseId: string;
+        name: string;
+        periodEnd: Date | string;
+      }>();
+    const result = new Map<string, ImportedReadingBaselines>();
+    for (const row of rows) {
+      const kind = row.name === '水费' ? 'water' : 'power';
+      const current = result.get(row.leaseId) ?? { water: null, power: null };
+      current[kind] = new Date(row.periodEnd);
+      result.set(row.leaseId, current);
+    }
+    return result;
   }
 
   /**
@@ -344,6 +486,8 @@ export class MeterReadingsService {
     const leaseReadingCounts = await this.countReadingsByLease(
       leases.map((lease) => lease.id),
     );
+    const importedBaselines =
+      await this.resolveImportedReadingBaselines(leases);
 
     const today = dayjs.utc(businessToday()).startOf('day');
     const items = leases.map((lease) => {
@@ -356,7 +500,17 @@ export class MeterReadingsService {
       );
       const readingsReady =
         !!nextBillingDate &&
-        this.isRoomReadyForBillingDate(lease, nextBillingDate, roomHistory);
+        (lease.importHandover
+          ? this.isImportedRoomReadyForBillingDate(
+              lease,
+              roomHistory,
+              importedBaselines.get(lease.id),
+            )
+          : this.isRoomReadyForBillingDate(
+              lease,
+              nextBillingDate,
+              roomHistory,
+            ));
       const missingInitial =
         !dayjs.utc(lease.startDate).isAfter(today, 'day') &&
         (leaseReadingCounts.get(lease.id) ?? 0) === 0;
