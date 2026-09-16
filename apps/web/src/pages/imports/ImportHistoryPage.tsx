@@ -3,431 +3,251 @@ import {
   Alert,
   App,
   Button,
-  Collapse,
-  DatePicker,
-  Form,
-  Input,
-  Radio,
-  Select,
   Space,
-  Steps,
+  Table,
+  Tag,
   Typography,
   Upload,
 } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import type { UploadFile } from 'antd/es/upload/interface';
 import { DownloadOutlined, InboxOutlined } from '@ant-design/icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { UploadFile } from 'antd/es/upload/interface';
-import dayjs, { type Dayjs } from 'dayjs';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
-  getImportsControllerListQueryKey,
-  getImportsControllerHandoversQueryKey,
-  useImportsControllerConfirm,
-  useImportsControllerPreview,
-  useImportsControllerList,
-  useImportsControllerRefresh,
-  useImportsControllerDetail,
+  getImportsControllerListBatchesQueryKey,
+  useImportsControllerCreateBatch,
+  useImportsControllerListBatches,
+  useImportsControllerRemoveBatch,
 } from '@rental-hub/api-client';
-import type {
-  ImportBatch,
-  ImportHistoryPreviewResultDto,
-} from '@rental-hub/api-client';
-import { PageCard, PageHeader } from '../../components';
-import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import type { ImportBatch } from '@rental-hub/api-client';
+import { EmptyState, PageCard, PageHeader } from '../../components';
+import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
-import { ImportBatchTable } from './ImportBatchTable';
-import { ImportPreviewResult } from './ImportPreviewResult';
-import { ImportHandoverPanel } from './ImportHandoverPage';
 import { downloadFile } from './download';
 
 const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
-interface TaskFormValues {
-  mode: 'INITIAL' | 'SUPPLEMENT';
-  sourceName: string;
-  cutoffDate: Dayjs;
-}
 
-/** 上传即保存可用资料，随后在同一任务中检查、补充并明确启用。 */
+/** 上传旧台账创建批次，待提交批次可继续办理或清除，提交迁入即启用经营。 */
 export default function ImportHistoryPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
-  const [form] = Form.useForm<TaskFormValues>();
-  const mode = Form.useWatch('mode', form);
-  const [preview, setPreview] = useState<ImportHistoryPreviewResultDto | null>(
-    null,
-  );
   const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [file, setFile] = useState<File | null>(null);
-  // 来源批次下拉与 ?batchId 定位需要全量批次，表格自身再分页展示
-  const { data: batchesData } = useImportsControllerList({
-    pageSize: DICTIONARY_PAGE_SIZE,
+
+  const createMutation = useImportsControllerCreateBatch({
+    mutation: {
+      onSuccess: async (response) => {
+        await queryClient.invalidateQueries({
+          queryKey: getImportsControllerListBatchesQueryKey(),
+        });
+        message.success('批次已创建，请核对后提交迁入');
+        void navigate(`/imports/history/batches/${response.data.id}`);
+      },
+      onError: showError,
+    },
   });
-  const batches = batchesData?.data?.items ?? [];
-  const batchId = params.get('batchId') ?? undefined;
-  const {
-    data: detailData,
-    isError: detailError,
-    refetch: refetchDetail,
-  } = useImportsControllerDetail(batchId ?? '', {
-    query: { enabled: !!batchId },
+  const removeMutation = useImportsControllerRemoveBatch({
+    mutation: {
+      onSuccess: async () => {
+        await queryClient.invalidateQueries({
+          queryKey: getImportsControllerListBatchesQueryKey(),
+        });
+        message.success('批次已清除');
+      },
+      onError: showError,
+    },
   });
-  const savedPreview =
-    detailData?.data ?? (preview?.batchId === batchId ? preview : null);
-  const activeBatch = batches.find((batch) => batch.id === batchId);
-  const sourceBatches = batches.filter(
-    (batch, index) =>
-      batch.options &&
-      batches.findIndex(
-        (other) => other.options?.sourceName === batch.options?.sourceName,
-      ) === index,
-  );
-  const previewMutation = useImportsControllerPreview({
-    mutation: { onError: showError },
-  });
-  const refreshMutation = useImportsControllerRefresh({
-    mutation: { onError: showError },
-  });
-  const confirmMutation = useImportsControllerConfirm({
-    mutation: { onError: showError },
-  });
-  const busy =
-    previewMutation.isPending ||
-    confirmMutation.isPending ||
-    refreshMutation.isPending;
-  const downloadMutation = useMutation({
+  const templateMutation = useMutation({
     mutationFn: () =>
       downloadFile(
         `${API_BASE}/staff/imports/history/template`,
-        'history-import-template.xlsx',
+        'lease-import-template.xlsx',
+      ),
+    onError: showError,
+  });
+  const exportMutation = useMutation({
+    mutationFn: () =>
+      downloadFile(
+        `${API_BASE}/staff/imports/history/export`,
+        'leased-leases-export.xlsx',
       ),
     onError: showError,
   });
 
-  /** 暂存完成后保留任务地址，刷新或重新打开仍能继续办理。 */
-  const savePreview = async (result: ImportHistoryPreviewResultDto) => {
-    try {
-      await confirmMutation.mutateAsync({ data: { batchId: result.batchId } });
-      await queryClient.invalidateQueries({
-        queryKey: getImportsControllerListQueryKey(),
-      });
-      await queryClient.invalidateQueries({
-        queryKey: getImportsControllerHandoversQueryKey(),
-      });
-      setParams({ batchId: result.batchId });
-      message.success('资料已保存，请检查并启用');
-    } catch {
-      /* 保留预览，支持重新校验和重试。 */
-    }
-  };
-
-  /** 文件与设置一起提交；正确数据进入暂存区，错误及关联行留在原任务中。 */
-  const upload = async (values: TaskFormValues) => {
-    if (!file) {
-      message.warning('请选择 Excel 文件');
-      return;
-    }
-    try {
-      const response = await previewMutation.mutateAsync({
-        data: {
-          file,
-          sourceName: values.sourceName,
-          cutoffDate: values.cutoffDate.format('YYYY-MM-DD'),
-          mode: values.mode,
-        },
-      });
-      setPreview(response.data);
-      void queryClient.invalidateQueries({
-        queryKey: getImportsControllerListQueryKey(),
-      });
-      if (response.data.validRows > 0) await savePreview(response.data);
-    } catch {
-      /* 请求失败后保留文件和表单供重试。 */
-    }
-  };
-
-  /** 校验文件大小与格式，并为新台账提供可修改的名称建议。 */
-  const chooseFile = (selected: File) => {
+  /** 校验文件类型与大小后直接创建批次 */
+  const chooseFile = (file: File) => {
     if (
-      !selected.name.toLowerCase().endsWith('.xlsx') ||
-      selected.size > 5 * 1024 * 1024
+      !file.name.toLowerCase().endsWith('.xlsx') ||
+      file.size > 5 * 1024 * 1024
     ) {
       message.error('请选择不超过 5 MB 的 .xlsx 文件');
       return Upload.LIST_IGNORE;
     }
-    setFile(selected);
-    if (
-      !form.getFieldValue('sourceName') &&
-      form.getFieldValue('mode') !== 'SUPPLEMENT'
-    )
-      form.setFieldValue(
-        'sourceName',
-        selected.name.replace(/\.xlsx$/i, '').slice(0, 100),
-      );
-    return false;
-  };
-
-  const reset = () => {
-    setPreview(null);
-    setParams({});
-    setFile(null);
-    setFileList([]);
-    form.resetFields();
-  };
-  /** 恢复服务端草稿并清除其他任务选中的本地文件。 */
-  const resumeDraft = (
-    batch: ImportBatch,
-    restored: ImportHistoryPreviewResultDto,
-  ) => {
-    if (batch.options)
-      form.setFieldsValue({
-        ...batch.options,
-        cutoffDate: dayjs(batch.options.cutoffDate),
-      });
-    setParams({});
-    setFile(null);
-    setFileList([]);
-    setPreview(restored);
-  };
-  /** 追加文件继承原来源与日期，保持去重口径一致。 */
-  const supplement = () => {
-    const options = activeBatch?.options;
-    if (!options) return;
-    reset();
-    form.setFieldsValue({
-      ...options,
-      mode: 'SUPPLEMENT',
-      cutoffDate: dayjs(options.cutoffDate),
-    });
-  };
-  /** 业务状态变化后重新校验，保留原文件及填写信息。 */
-  const recheck = async () => {
-    if (!preview) return;
-    try {
-      const response = await refreshMutation.mutateAsync({
-        batchId: preview.batchId,
-      });
-      setPreview(response.data);
-    } catch {
-      /* 统一提示请求错误。 */
-    }
+    createMutation.mutate({ data: { file } });
+    return Upload.LIST_IGNORE;
   };
 
   return (
     <div>
       <PageHeader
-        title="导入已有数据"
-        sub="上传旧台账，集中补齐缺失资料，确认后开始日常管理。"
-      />
-      <PageCard>
-        <Steps
-          current={batchId || preview ? 1 : 0}
-          items={[{ title: '上传资料' }, { title: '检查并启用' }]}
-          style={{ marginBottom: 24 }}
-        />
-        {batchId ? (
-          <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-            <Space wrap>
-              <Typography.Text strong>
-                {activeBatch?.options?.sourceName ?? '当前导入任务'}
-              </Typography.Text>
-              <Button disabled={!activeBatch?.options} onClick={supplement}>
-                追加文件 / 修正后补传
-              </Button>
-              <Button onClick={reset}>导入另一份台账</Button>
-            </Space>
-            {!!activeBatch?.failedRows && (
-              <Alert
-                type="warning"
-                showIcon
-                title={`${activeBatch.failedRows} 行及其关联数据未保存`}
-                description="可用资料已保存。展开下方校验明细，修正原文件后使用同一来源补传，已保存的相同记录会自动跳过。"
-              />
-            )}
-            <ImportHandoverPanel key={batchId} batchId={batchId} />
-            {detailError && (
-              <Alert
-                type="error"
-                showIcon
-                title="原文件校验明细加载失败"
-                action={
-                  <Button onClick={() => void refetchDetail()}>
-                    重新加载明细
-                  </Button>
-                }
-              />
-            )}
-            {savedPreview && (
-              <Collapse
-                items={[
-                  {
-                    key: 'preview',
-                    label: `文件校验详情${savedPreview.invalidRows ? `（${savedPreview.invalidRows} 行待修正）` : ''}`,
-                    children: (
-                      <ImportPreviewResult
-                        preview={savedPreview}
-                        confirmLoading={busy}
-                        onConfirm={() => void savePreview(savedPreview)}
-                        onReset={supplement}
-                        onRefreshed={setPreview}
-                        saved
-                      />
-                    ),
-                  },
-                ]}
-              />
-            )}
-          </Space>
-        ) : preview ? (
-          <Space orientation="vertical" size="large" style={{ width: '100%' }}>
-            <ImportPreviewResult
-              preview={preview}
-              confirmLoading={busy}
-              onConfirm={() => void savePreview(preview)}
-              onReset={() => setPreview(null)}
-              onRefreshed={setPreview}
-            />
+        title="历史数据导入"
+        sub="按批次迁入旧台账租约；提交前可在线编辑，提交即启用经营。"
+        actions={
+          <Space wrap>
             <Button
-              loading={refreshMutation.isPending}
-              disabled={busy}
-              onClick={() => void recheck()}
+              icon={<DownloadOutlined />}
+              loading={templateMutation.isPending}
+              onClick={() => templateMutation.mutate()}
             >
-              重新校验当前资料
+              下载模板
+            </Button>
+            <Button
+              loading={exportMutation.isPending}
+              onClick={() => exportMutation.mutate()}
+            >
+              导出已迁入数据
             </Button>
           </Space>
-        ) : (
-          <Form<TaskFormValues>
-            form={form}
-            layout="vertical"
-            initialValues={{ mode: 'INITIAL' }}
-            onFinish={(values) => void upload(values)}
-            disabled={busy}
-          >
-            <Form.Item label="Excel 文件" required>
-              <Upload.Dragger
-                accept=".xlsx"
-                fileList={fileList}
-                maxCount={1}
-                beforeUpload={chooseFile}
-                onChange={({ fileList: list }) => setFileList(list)}
-                onRemove={() => {
-                  setFile(null);
-                }}
-                disabled={busy}
-              >
-                <p>
-                  <InboxOutlined style={{ fontSize: 32 }} />
-                </p>
-                <Typography.Paragraph>
-                  拖入 Excel 文件，或点击选择
-                </Typography.Paragraph>
-                <Typography.Text type="secondary">
-                  支持 .xlsx，最多 5 MB；只需填写本次具备的工作表
-                </Typography.Text>
-              </Upload.Dragger>
-            </Form.Item>
-            <Form.Item name="mode" label="本次要做什么">
-              <Radio.Group
-                onChange={() => {
-                  form.setFieldValue('sourceName', undefined);
-                  form.setFieldValue('cutoffDate', undefined);
-                }}
-              >
-                <Radio value="INITIAL">导入已有台账</Radio>
-                <Radio value="SUPPLEMENT">补充已导入台账</Radio>
-              </Radio.Group>
-            </Form.Item>
-            <Form.Item
-              name="sourceName"
-              label="台账来源"
-              extra="同一来源保持名称和原始编号不变，用于识别重复资料。"
-              rules={[
-                {
-                  required: true,
-                  whitespace: true,
-                  message: '请填写或选择台账来源',
-                },
-                { max: 100, message: '不超过 100 字' },
-              ]}
-            >
-              {mode === 'SUPPLEMENT' ? (
-                <Select
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="选择之前导入的台账"
-                  options={sourceBatches.map((batch) => ({
-                    value: batch.options.sourceName,
-                    label: batch.options.sourceName,
-                  }))}
-                  onChange={(name) => {
-                    const batch = sourceBatches.find(
-                      (item) => item.options?.sourceName === name,
-                    );
-                    if (batch?.options)
-                      form.setFieldValue(
-                        'cutoffDate',
-                        dayjs(batch.options.cutoffDate),
-                      );
-                  }}
-                />
-              ) : (
-                <Input placeholder="例如：公寓原有台账" maxLength={100} />
-              )}
-            </Form.Item>
-            <Form.Item
-              name="cutoffDate"
-              label="数据截止日"
-              extra={
-                mode === 'SUPPLEMENT'
-                  ? '补充资料沿用原任务的数据截止日。'
-                  : '旧台账的收款快照截至这一天；新系统从这一天起接续计费，台账中这一天之后发生的事实也会如实迁入。'
-              }
-              rules={[{ required: true, message: '请选择数据截止日' }]}
-            >
-              <DatePicker
-                disabled={busy || mode === 'SUPPLEMENT'}
-                disabledDate={(date) => date.isAfter(dayjs(), 'day')}
-              />
-            </Form.Item>
-            <Space wrap>
-              <Button type="primary" htmlType="submit" loading={busy}>
-                上传并检查
-              </Button>
-              <Button
-                icon={<DownloadOutlined />}
-                loading={downloadMutation.isPending}
-                onClick={() => downloadMutation.mutate()}
-              >
-                下载模板
-              </Button>
-            </Space>
-            <Typography.Paragraph type="secondary" style={{ marginTop: 12 }}>
-              上传后，可用资料会保存到待完善区；确认启用前不会进入日常经营。
-            </Typography.Paragraph>
-            <Collapse
-              items={[
-                {
-                  key: 'help',
-                  label: '模板填写说明',
-                  children: (
-                    <Typography.Paragraph>
-                      模板包含租约台账、历史账单和抄表记录，可按现有资料选填。租约编号和账单编号应保持稳定。累计已收填写截至数据截止日前一日的金额，空白表示待核实，不会自动补零或生成现金流水。
-                    </Typography.Paragraph>
-                  ),
-                },
-              ]}
-            />
-          </Form>
-        )}
-      </PageCard>
-      <ImportBatchTable
-        onContinue={resumeDraft}
-        onOpen={(batch) => {
-          setPreview(null);
-          setParams({ batchId: batch.id });
-        }}
+        }
       />
+      <PageCard>
+        <Space orientation="vertical" size="large" style={{ width: '100%' }}>
+          <Alert
+            type="info"
+            showIcon
+            title="迁入规则"
+            description={
+              <Typography.Paragraph
+                type="secondary"
+                style={{ marginBottom: 0 }}
+              >
+                租约编号留空表示新增，系统自动生成编号，也可导出后编辑再次导入更新；
+                押金视为全部收齐；水表/电表上期读数与单价都填写时按表接续计费，都留空表示包含在租金内；
+                结束日期早于今天的租约迁入后归档，其余立即启用出账；租客姓名或手机号可留空，将建立占位租客。
+              </Typography.Paragraph>
+            }
+          />
+          <Upload.Dragger
+            accept=".xlsx"
+            fileList={fileList}
+            maxCount={1}
+            beforeUpload={chooseFile}
+            onChange={({ fileList: list }) => setFileList(list)}
+            onRemove={() => setFileList([])}
+            disabled={createMutation.isPending}
+          >
+            <p>
+              <InboxOutlined style={{ fontSize: 32 }} />
+            </p>
+            <Typography.Paragraph>
+              拖入 Excel 文件，或点击选择
+            </Typography.Paragraph>
+            <Typography.Text type="secondary">
+              使用模板填写租约资料，支持 .xlsx，最多 5 MB、1000 行
+            </Typography.Text>
+          </Upload.Dragger>
+        </Space>
+      </PageCard>
+      <PageCard title="导入批次">
+        <BatchList
+          onRemove={(batch) => removeMutation.mutate({ batchId: batch.id })}
+          removing={removeMutation.isPending}
+        />
+      </PageCard>
     </div>
+  );
+}
+
+/** 批次列表：待提交批次可继续办理或清除，已迁入批次可查看结果 */
+function BatchList({
+  onRemove,
+  removing,
+}: {
+  onRemove: (batch: ImportBatch) => void;
+  removing: boolean;
+}) {
+  const navigate = useNavigate();
+  const { data, isLoading } = useImportsControllerListBatches({
+    pageSize: 100,
+  });
+  const batches = data?.data?.items ?? [];
+  const columns: ColumnsType<ImportBatch> = [
+    {
+      title: '文件名',
+      key: 'fileName',
+      render: (_, batch) => (
+        <Link to={`/imports/history/batches/${batch.id}`}>
+          {batch.fileName}
+        </Link>
+      ),
+    },
+    {
+      title: '状态',
+      dataIndex: 'status',
+      width: 110,
+      render: (_, batch) =>
+        batch.status === 'COMPLETED' ? (
+          <Tag color="green">已迁入</Tag>
+        ) : (
+          <Tag color="gold">待提交</Tag>
+        ),
+    },
+    { title: '行数', dataIndex: 'totalRows', width: 90 },
+    {
+      title: '未通过行',
+      dataIndex: 'failedRows',
+      width: 100,
+      render: (value: number) =>
+        value > 0 ? (
+          <Typography.Text type="danger">{value}</Typography.Text>
+        ) : (
+          '0'
+        ),
+    },
+    {
+      title: '创建时间',
+      key: 'createdAt',
+      width: 130,
+      render: (_, batch) => formatDate(batch.createdAt),
+    },
+    {
+      title: '操作',
+      width: 190,
+      render: (_, batch) => (
+        <Space>
+          <Button
+            size="small"
+            onClick={() =>
+              void navigate(`/imports/history/batches/${batch.id}`)
+            }
+          >
+            {batch.status === 'COMPLETED' ? '查看结果' : '继续办理'}
+          </Button>
+          {batch.status === 'PENDING' && (
+            <Button
+              size="small"
+              danger
+              disabled={removing}
+              onClick={() => onRemove(batch)}
+            >
+              清除
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+  return (
+    <Table
+      rowKey="id"
+      size="middle"
+      columns={columns}
+      dataSource={batches}
+      loading={isLoading}
+      pagination={false}
+      locale={{ emptyText: <EmptyState text="还没有导入批次" /> }}
+    />
   );
 }

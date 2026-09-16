@@ -27,7 +27,7 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
-  useImportsControllerHandovers,
+  useImportsControllerListBatches,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useLeasesControllerList,
@@ -41,7 +41,6 @@ import type {
 } from '@rental-hub/api-client';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatAmount, formatPercent } from '../../lib/format';
-import { handoverMissingItems } from '../../lib/handover';
 import {
   MoneyText,
   PageCard,
@@ -108,20 +107,12 @@ export default function DashboardPage() {
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
-  // 待启用租约（待办）：导入在住租约完成迁入确认后才启用出账
-  const handoverQuery = useImportsControllerHandovers();
-  const pendingHandovers = useMemo(
-    () =>
-      (handoverQuery.data?.data ?? []).filter(
-        (item) =>
-          item.lease.importHandover &&
-          handoverMissingItems(
-            item.lease.importHandover,
-            item.unverifiedBillCount,
-          ).length > 0,
-      ),
-    [handoverQuery.data],
-  );
+  // 待提交批次（待办）：上传后尚未迁入确认的旧台账批次
+  const pendingBatchesQuery = useImportsControllerListBatches({
+    status: 'PENDING',
+    pageSize: 1,
+  });
+  const pendingBatchCount = pendingBatchesQuery.data?.data?.total ?? 0;
 
   // 拿房合同到期（待办）：未来 30 天内到期 + 已到期仍未处置；续租/退房由经办人处理
   const expiringMasterLeasesQuery = useMasterLeasesControllerExpiring();
@@ -413,11 +404,11 @@ export default function DashboardPage() {
           <TodoItem
             tone="amber"
             icon={<ExportOutlined />}
-            title={`${pendingHandovers.length} 份在住租约待启用`}
-            sub="补齐收费规则、起算读数与期初已收后，系统才自动出账"
+            title={`${pendingBatchCount} 个导入批次待提交`}
+            sub="核对批次中的租约资料，提交迁入后即进入日常经营"
             goText="去办理 →"
-            onClick={() => void navigate('/imports/handover')}
-            hidden={pendingHandovers.length === 0}
+            onClick={() => void navigate('/imports/history')}
+            hidden={pendingBatchCount === 0}
           />
           <TodoItem
             tone="amber"

@@ -1,12 +1,11 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  useImportsControllerConfirm,
-  useImportsControllerPreview,
-  useImportsControllerList,
-  useImportsControllerRefresh,
-  useImportsControllerDetail,
+  useImportsControllerCreateBatch,
+  useImportsControllerListBatches,
+  useImportsControllerRemoveBatch,
 } from '@rental-hub/api-client';
+import type { ImportBatch } from '@rental-hub/api-client';
 import {
   createMutationMock,
   createQueryMock,
@@ -15,91 +14,111 @@ import {
 } from '../../test/utils';
 import ImportHistoryPage from './ImportHistoryPage';
 
-vi.mock('./ImportBatchTable', () => ({ ImportBatchTable: () => null }));
-vi.mock('./ImportHandoverPage', () => ({
-  ImportHandoverPanel: ({ batchId }: { batchId: string }) => (
-    <div>任务检查区 {batchId}</div>
-  ),
+vi.mock('../../components', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../components')>()),
+  // jsdom 中 Popconfirm 不展开：以直连按钮替代，只验证页面自身的删除接线
+  ConfirmButton: ({
+    onConfirm,
+    children,
+  }: {
+    onConfirm: () => void;
+    children: React.ReactNode;
+  }) => <button onClick={onConfirm}>{children}</button>,
 }));
+
 vi.mock('@rental-hub/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@rental-hub/api-client')>()),
-  useImportsControllerConfirm: vi.fn(),
-  useImportsControllerPreview: vi.fn(),
-  useImportsControllerList: vi.fn(),
-  useImportsControllerRefresh: vi.fn(),
-  useImportsControllerDetail: vi.fn(),
+  useImportsControllerCreateBatch: vi.fn(),
+  useImportsControllerListBatches: vi.fn(),
+  useImportsControllerRemoveBatch: vi.fn(),
 }));
-const previewResult = {
-  batchId: 'saved-task',
-  totalRows: 1,
-  validRows: 1,
-  invalidRows: 0,
-  errors: [],
-  warnings: [],
-  stats: {},
-  options: {
-    sourceName: '旧台账',
-    cutoffDate: '2026-09-01',
-    mode: 'INITIAL',
-  },
-};
-const preview = vi.fn().mockResolvedValue({ data: previewResult });
-const confirm = vi.fn().mockResolvedValue({
-  data: { batchId: 'saved-task', successRows: 1, failedRows: 0 },
-});
-const batches = createQueryMock([]);
-const refresh = createMutationMock();
-beforeEach(() => {
-  mockHook(useImportsControllerPreview, () => ({
-    mutateAsync: preview,
-    isPending: false,
-  }));
-  mockHook(useImportsControllerConfirm, () => ({
-    mutateAsync: confirm,
-    isPending: false,
-  }));
-  mockHook(useImportsControllerList, batches.hook);
-  mockHook(useImportsControllerRefresh, refresh.hook);
-  mockHook(useImportsControllerDetail, () => ({ data: undefined }));
-});
 
-it('文件与日期在同一页，上传后自动保存并进入当前任务检查', async () => {
+const batch = (overrides: Partial<ImportBatch> = {}): ImportBatch =>
+  ({
+    id: 'batch-1',
+    fileName: '旧台账',
+    status: 'PENDING',
+    rows: null,
+    errors: null,
+    warnings: null,
+    result: null,
+    totalRows: 3,
+    failedRows: 1,
+    createdAt: '2026-09-16T00:00:00Z',
+    updatedAt: '2026-09-16T00:00:00Z',
+    ...overrides,
+  }) as ImportBatch;
+
+it('上传 Excel 后创建批次并跳转迁入确认', async () => {
   const user = userEvent.setup();
+  const create = createMutationMock<{ data: { id: string } }>();
+  create.mutate.mockImplementation((_variables: unknown) => {
+    create.triggerSuccess({ data: { id: 'batch-9' } });
+    return Promise.resolve();
+  });
+  mockHook(useImportsControllerCreateBatch, create.hook);
+  mockHook(
+    useImportsControllerListBatches,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
+  mockHook(useImportsControllerRemoveBatch, createMutationMock().hook);
   const { container } = renderWithProviders(<ImportHistoryPage />);
-  expect(screen.queryByText('任务信息')).not.toBeInTheDocument();
-  expect(screen.getByText('检查并启用', { exact: true })).toBeInTheDocument();
+
   const input =
     container.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const file = new File(['test'], '旧台账.xlsx', {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
-  await user.upload(input, file);
-  expect(screen.getByLabelText('台账来源')).toHaveValue('旧台账');
-  await user.type(screen.getByLabelText('数据截止日'), '2026-09-01');
-  await user.tab();
-  await user.click(screen.getByRole('button', { name: '上传并检查' }));
-  await waitFor(() =>
-    expect(preview).toHaveBeenCalledWith({
-      data: {
-        file,
-        sourceName: '旧台账',
-        cutoffDate: '2026-09-01',
-        mode: 'INITIAL',
-      },
+  await user.upload(
+    input,
+    new File(['test'], '旧台账.xlsx', {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     }),
   );
-  await waitFor(() =>
-    expect(confirm).toHaveBeenCalledWith({ data: { batchId: 'saved-task' } }),
-  );
-  await screen.findByText('任务检查区 saved-task');
+
+  await waitFor(() => {
+    const call = create.mutate.mock.calls[0]?.[0] as { data: { file: File } };
+    expect(call.data.file.name).toBe('旧台账.xlsx');
+  });
 });
 
-it('重新打开保存的任务直接恢复检查页面', () => {
-  renderWithProviders(<ImportHistoryPage />, {
-    route: '/imports/history?batchId=saved-task',
-  });
-  expect(screen.getByText('任务检查区 saved-task')).toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: '上传并检查' }),
-  ).not.toBeInTheDocument();
+it('批次列表区分待提交与已迁入，仅待提交可清除', () => {
+  const remove = createMutationMock();
+  mockHook(useImportsControllerCreateBatch, createMutationMock().hook);
+  mockHook(
+    useImportsControllerListBatches,
+    createQueryMock({
+      items: [
+        batch(),
+        batch({
+          id: 'batch-2',
+          fileName: '台账B',
+          status: 'COMPLETED',
+          failedRows: 0,
+        }),
+      ],
+      total: 2,
+    }).hook,
+  );
+  mockHook(useImportsControllerRemoveBatch, remove.hook);
+  renderWithProviders(<ImportHistoryPage />);
+
+  expect(screen.getByText('待提交')).toBeInTheDocument();
+  expect(screen.getByText('已迁入')).toBeInTheDocument();
+  const removeButtons = screen.getAllByRole('button', { name: '清除' });
+  expect(removeButtons).toHaveLength(1);
+});
+
+it('清除批次需要确认并触发删除', async () => {
+  const user = userEvent.setup();
+  const remove = createMutationMock();
+  mockHook(useImportsControllerCreateBatch, createMutationMock().hook);
+  mockHook(
+    useImportsControllerListBatches,
+    createQueryMock({ items: [batch()], total: 1 }).hook,
+  );
+  mockHook(useImportsControllerRemoveBatch, remove.hook);
+  renderWithProviders(<ImportHistoryPage />);
+
+  await user.click(screen.getByRole('button', { name: '清除' }));
+  await waitFor(() =>
+    expect(remove.mutate).toHaveBeenCalledWith({ batchId: 'batch-1' }),
+  );
 });

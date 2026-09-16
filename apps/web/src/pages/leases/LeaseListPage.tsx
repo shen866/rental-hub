@@ -14,7 +14,6 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { formatDate } from '../../lib/format';
-import { isHandoverPending } from '../../lib/handover';
 import {
   isExpired,
   isExpiring,
@@ -42,7 +41,6 @@ import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import { CreateLeaseModal } from './CreateLeaseModal';
-import { LeaseHandoverDrawer } from '../imports/LeaseHandoverDrawer';
 
 /** 租约列表及收款、租客补录操作。 */
 export default function LeaseListPage() {
@@ -53,7 +51,6 @@ export default function LeaseListPage() {
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
-  const [handoverLeaseId, setHandoverLeaseId] = useState<string | null>(null);
 
   const {
     data: leasesData,
@@ -89,7 +86,6 @@ export default function LeaseListPage() {
   );
 
   // 迁入确认抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
-  const handoverLease = leases.find((l) => l.id === handoverLeaseId) ?? null;
   // 一键收款分组：打开收款时按租约从服务端聚合（含组内未结账单明细）
   const paymentGroupQuery = useBillsControllerLeaseGroups(
     { leaseId: paymentLeaseId ?? '', pageSize: 1 },
@@ -229,9 +225,6 @@ export default function LeaseListPage() {
           {pendingMap.get(record.id)?.hasOverdue && (
             <StatusTag tone="red">逾期</StatusTag>
           )}
-          {isHandoverPending(record) && (
-            <StatusTag tone="amber">待启用</StatusTag>
-          )}
         </div>
       ),
     },
@@ -262,11 +255,6 @@ export default function LeaseListPage() {
               onClick={() => setEditingTenant(record.tenant)}
             >
               补录租客信息
-            </Button>
-          )}
-          {isHandoverPending(record) && (
-            <Button size="small" onClick={() => setHandoverLeaseId(record.id)}>
-              迁入确认
             </Button>
           )}
           <Link to={`/leases/${record.id}`}>
@@ -355,11 +343,6 @@ export default function LeaseListPage() {
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreated={() => void refetch()}
-      />
-
-      <LeaseHandoverDrawer
-        lease={handoverLease}
-        onClose={() => setHandoverLeaseId(null)}
       />
 
       <PaymentModal

@@ -4712,588 +4712,6 @@
         "tags": ["Ledger"]
       }
     },
-    "/api/v1/staff/imports/history/handover/{leaseId}/corrections": {
-      "post": {
-        "operationId": "ImportsController_correct",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportCorrectionDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Lease"
-                }
-              }
-            }
-          }
-        },
-        "summary": "修正暂存资料并使受影响的接续确认失效",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/history": {
-      "get": {
-        "operationId": "ImportsController_correctionHistory",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportRevision"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "查询导入纠错与撤销历史",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/revoke-preview": {
-      "get": {
-        "operationId": "ImportsController_revokePreview",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportRevokePreviewDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "预览撤销的依赖范围及阻塞原因",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/revoke": {
-      "post": {
-        "operationId": "ImportsController_revoke",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportRevokeDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "撤销未发布导入数据，保留来源及历史",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/readings": {
-      "post": {
-        "operationId": "ImportsController_addReading",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportReadingDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/MeterReading"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "在当前导入租约中补充历史读数",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover": {
-      "get": {
-        "operationId": "ImportsController_handovers",
-        "parameters": [
-          {
-            "name": "batchId",
-            "required": false,
-            "in": "query",
-            "description": "只查看此任务涉及的租约",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportHandoverItemDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "历史租约迁入检查列表",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/bulk/results": {
-      "get": {
-        "operationId": "ImportsController_bulkResults",
-        "parameters": [
-          {
-            "name": "runId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportBulkResult"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "恢复最近批量办理结果，可按 runId 回查单次批量操作",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/opening-bills": {
-      "get": {
-        "operationId": "ImportsController_openingBills",
-        "parameters": [
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "sourceName",
-            "required": false,
-            "in": "query",
-            "description": "只查看该来源台账导入的账单",
-            "schema": {
-              "maxLength": 100,
-              "type": "string"
-            }
-          },
-          {
-            "name": "batchId",
-            "required": false,
-            "in": "query",
-            "description": "只查看该次导入任务产生的账单",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "leaseId",
-            "required": false,
-            "in": "query",
-            "description": "只查看该租约的待核实账单",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "name": "keyword",
-            "required": false,
-            "in": "query",
-            "description": "按房间号、租客姓名或来源账单编号搜索",
-            "schema": {
-              "maxLength": 100,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OpeningBillsResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "跨租约列出待核实期初已收的历史账单",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/opening-bills/verify": {
-      "post": {
-        "operationId": "ImportsController_verifyOpeningBills",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyOpeningBillsDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OpeningBillVerifyResultDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "批量核实期初已收：只处理提交的账单，未提交的保持待核实",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/bulk/publish": {
-      "post": {
-        "operationId": "ImportsController_bulkPublish",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportBulkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportBulkItemDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "批量启用已检查的租约，逐份返回结果",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/bulk/handover": {
-      "post": {
-        "operationId": "ImportsController_bulkHandover",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportBulkDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ImportBulkItemDto"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "summary": "为所选租约批量补充固定或含租水电规则",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}": {
-      "post": {
-        "operationId": "ImportsController_handover",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportHandoverDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Lease"
-                }
-              }
-            }
-          }
-        },
-        "summary": "确认历史租约收费接续范围",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/publish": {
-      "post": {
-        "operationId": "ImportsController_publish",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Lease"
-                }
-              }
-            }
-          }
-        },
-        "summary": "完成接续确认并将历史租约启用为正常经营",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/handover/{leaseId}/bills": {
-      "get": {
-        "operationId": "ImportsController_handoverBills",
-        "parameters": [
-          {
-            "name": "leaseId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedBill"
-                }
-              }
-            }
-          }
-        },
-        "summary": "导入模块内查看租约的历史账单（服务端分页）",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/bills/{billId}/verify": {
-      "post": {
-        "operationId": "ImportsController_verifyBill",
-        "parameters": [
-          {
-            "name": "billId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyOpeningBillDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Bill"
-                }
-              }
-            }
-          }
-        },
-        "summary": "核实历史账单期初已收",
-        "tags": ["history-imports"]
-      }
-    },
     "/api/v1/staff/imports/history/template": {
       "get": {
         "operationId": "ImportsController_downloadTemplate",
@@ -5303,13 +4721,26 @@
             "description": ""
           }
         },
-        "summary": "下载历史数据导入模板",
+        "summary": "下载历史租约迁入模板（单工作表）",
         "tags": ["history-imports"]
       }
     },
-    "/api/v1/staff/imports/history/preview": {
+    "/api/v1/staff/imports/history/export": {
+      "get": {
+        "operationId": "ImportsController_exportLeases",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "导出已迁入租约（含系统编号），编辑后可重新上传更新",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/batches": {
       "post": {
-        "operationId": "ImportsController_preview",
+        "operationId": "ImportsController_createBatch",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -5317,20 +4748,8 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["file", "sourceName", "cutoffDate", "mode"],
+                "required": ["file"],
                 "properties": {
-                  "sourceName": {
-                    "type": "string",
-                    "description": "来源台账名称，补录沿用"
-                  },
-                  "cutoffDate": {
-                    "type": "string",
-                    "format": "date"
-                  },
-                  "mode": {
-                    "type": "string",
-                    "enum": ["INITIAL", "SUPPLEMENT"]
-                  },
                   "file": {
                     "type": "string",
                     "format": "binary",
@@ -5342,83 +4761,22 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportHistoryPreviewResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "上传并预览校验历史数据",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/confirm": {
-      "post": {
-        "operationId": "ImportsController_confirm",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ImportHistoryConfirmDto"
-              }
-            }
-          }
-        },
-        "responses": {
           "201": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportHistoryConfirmResultDto"
+                  "$ref": "#/components/schemas/ImportBatch"
                 }
               }
             }
           }
         },
-        "summary": "确认导入历史数据",
+        "summary": "上传 Excel 创建待提交批次并完成首次校验",
         "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/{batchId}/refresh": {
-      "post": {
-        "operationId": "ImportsController_refresh",
-        "parameters": [
-          {
-            "name": "batchId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportHistoryPreviewResultDto"
-                }
-              }
-            }
-          }
-        },
-        "summary": "恢复草稿并重新校验预览",
-        "tags": ["history-imports"]
-      }
-    },
-    "/api/v1/staff/imports/history/batches": {
+      },
       "get": {
-        "operationId": "ImportsController_list",
+        "operationId": "ImportsController_listBatches",
         "parameters": [
           {
             "name": "page",
@@ -5450,7 +4808,7 @@
             "description": "按状态筛选导入批次",
             "schema": {
               "type": "string",
-              "enum": ["PENDING", "COMPLETED", "FAILED"]
+              "enum": ["PENDING", "COMPLETED"]
             }
           }
         ],
@@ -5466,13 +4824,40 @@
             }
           }
         },
-        "summary": "查看导入任务与结果（服务端分页，可按状态筛选）",
+        "summary": "分页查看迁入批次（可按状态筛选）",
         "tags": ["history-imports"]
       }
     },
-    "/api/v1/staff/imports/history/errors/{batchId}": {
+    "/api/v1/staff/imports/history/batches/{batchId}": {
       "get": {
-        "operationId": "ImportsController_downloadErrors",
+        "operationId": "ImportsController_getBatch",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
+          }
+        },
+        "summary": "批次详情：行数据与最近一次校验结果",
+        "tags": ["history-imports"]
+      },
+      "delete": {
+        "operationId": "ImportsController_removeBatch",
         "parameters": [
           {
             "name": "batchId",
@@ -5488,13 +4873,13 @@
             "description": ""
           }
         },
-        "summary": "下载导入失败明细",
+        "summary": "清除待提交批次",
         "tags": ["history-imports"]
       }
     },
-    "/api/v1/staff/imports/history/tasks/{batchId}": {
-      "get": {
-        "operationId": "ImportsController_detail",
+    "/api/v1/staff/imports/history/batches/{batchId}/file": {
+      "post": {
+        "operationId": "ImportsController_uploadBatchFile",
         "parameters": [
           {
             "name": "batchId",
@@ -5505,25 +4890,43 @@
             }
           }
         ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ImportHistoryPreviewResultDto"
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "Excel 文件（.xlsx）"
+                  }
                 }
               }
             }
           }
         },
-        "summary": "恢复导入任务原始校验明细",
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
+          }
+        },
+        "summary": "重新上传 Excel，整体替换批次行",
         "tags": ["history-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/rows/{sheet}/{rowNumber}": {
-      "get": {
-        "operationId": "ImportsController_rowValues",
+    "/api/v1/staff/imports/history/batches/{batchId}/rows": {
+      "post": {
+        "operationId": "ImportsController_addBatchRow",
         "parameters": [
           {
             "name": "batchId",
@@ -5532,52 +4935,40 @@
             "schema": {
               "type": "string"
             }
-          },
-          {
-            "name": "sheet",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "rowNumber",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "number"
-            }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRowSetDto"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportRowValuesDto"
+                  "$ref": "#/components/schemas/ImportBatch"
                 }
               }
             }
           }
         },
-        "summary": "查看错误行：文件原值、覆盖层合并值与该行修正记录",
+        "summary": "在线新增一行租约资料",
         "tags": ["history-imports"]
-      },
+      }
+    },
+    "/api/v1/staff/imports/history/batches/{batchId}/rows/{rowNumber}": {
       "put": {
-        "operationId": "ImportsController_updateRowValues",
+        "operationId": "ImportsController_updateBatchRow",
         "parameters": [
           {
             "name": "batchId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "sheet",
             "required": true,
             "in": "path",
             "schema": {
@@ -5598,7 +4989,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateImportRowDto"
+                "$ref": "#/components/schemas/ImportRowSetDto"
               }
             }
           }
@@ -5609,13 +5000,99 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportRowValuesDto"
+                  "$ref": "#/components/schemas/ImportBatch"
                 }
               }
             }
           }
         },
-        "summary": "在线修正错误行：upsert 覆盖层或还原为文件值，不触发重校验",
+        "summary": "在线编辑一行并重新校验",
+        "tags": ["history-imports"]
+      },
+      "delete": {
+        "operationId": "ImportsController_deleteBatchRow",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "rowNumber",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportBatch"
+                }
+              }
+            }
+          }
+        },
+        "summary": "删除一行租约资料",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/batches/{batchId}/download": {
+      "get": {
+        "operationId": "ImportsController_downloadBatch",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "下载当前批次行数据（附校验问题表）",
+        "tags": ["history-imports"]
+      }
+    },
+    "/api/v1/staff/imports/history/batches/{batchId}/confirm": {
+      "post": {
+        "operationId": "ImportsController_confirmBatch",
+        "parameters": [
+          {
+            "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportConfirmResultDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "提交迁入：整批校验通过后一次性落地并启用经营",
         "tags": ["history-imports"]
       }
     }
@@ -7174,8 +6651,8 @@
             "description": "每期租金"
           },
           "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
+            "type": "string",
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
           },
           "depositAmount": {
             "type": "number",
@@ -7194,8 +6671,8 @@
             "description": "电费单价（元/度）"
           },
           "status": {
-            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"],
-            "type": "string"
+            "type": "string",
+            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
           },
           "terminatedAt": {
             "format": "date-time",
@@ -11462,1082 +10939,60 @@
           "rows"
         ]
       },
-      "ImportCorrectionItemDto": {
-        "type": "object",
-        "properties": {
-          "category": {
-            "type": "string",
-            "enum": ["RENT", "UTILITY", "FEE", "DEPOSIT", "OTHER"]
-          },
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "amount": {
-            "type": "number",
-            "minimum": 0
-          },
-          "periodStart": {
-            "type": "string"
-          },
-          "periodEnd": {
-            "type": "string"
-          }
-        },
-        "required": ["category", "name", "amount", "periodStart", "periodEnd"]
-      },
-      "ImportBillCorrectionDto": {
-        "type": "object",
-        "properties": {
-          "billId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "mode": {
-            "type": "string",
-            "enum": ["SPLIT", "REPLACE"]
-          },
-          "items": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportCorrectionItemDto"
-            }
-          }
-        },
-        "required": ["billId", "mode", "items"]
-      },
-      "ImportCorrectionDto": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "number",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 1000
-          },
-          "roomId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "startDate": {
-            "type": "string"
-          },
-          "endDate": {
-            "type": "string"
-          },
-          "termType": {
-            "type": "string",
-            "enum": ["固定期限", "不定期", "待核实"]
-          },
-          "occupancy": {
-            "type": "string",
-            "enum": ["在住", "已退租", "待核实"]
-          },
-          "terminatedDate": {
-            "type": "string"
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 0
-          },
-          "bills": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportBillCorrectionDto"
-            }
-          }
-        },
-        "required": ["version", "reason"]
-      },
-      "ImportRevision": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "version": {
-            "type": "number"
-          },
-          "action": {
-            "type": "string"
-          },
-          "operatorId": {
-            "type": "string"
-          },
-          "reason": {
-            "type": "string"
-          },
-          "before": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "after": {
-            "type": "object",
-            "additionalProperties": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "leaseId",
-          "version",
-          "action",
-          "operatorId",
-          "reason",
-          "before",
-          "after",
-          "createdAt"
-        ]
-      },
-      "ImportRevokePreviewDto": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "number"
-          },
-          "scopeToken": {
-            "type": "string"
-          },
-          "billIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "readingIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "batchIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "blockers": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "version",
-          "scopeToken",
-          "billIds",
-          "readingIds",
-          "batchIds",
-          "blockers"
-        ]
-      },
-      "ImportRevokeDto": {
-        "type": "object",
-        "properties": {
-          "version": {
-            "type": "number",
-            "minimum": 0
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1
-          },
-          "scopeToken": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": ["version", "reason", "scopeToken"]
-      },
-      "ImportReadingDto": {
-        "type": "object",
-        "properties": {
-          "readingDate": {
-            "type": "string"
-          },
-          "waterValue": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999
-          },
-          "powerValue": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999
-          },
-          "waterMeterCode": {
-            "type": "string",
-            "maxLength": 100
-          },
-          "powerMeterCode": {
-            "type": "string",
-            "maxLength": 100
-          }
-        },
-        "required": ["readingDate"]
-      },
-      "LeaseListItemResponseDto": {
-        "type": "object",
-        "properties": {
-          "importHandover": {
-            "nullable": true,
-            "description": "历史来源与收费接续范围，未确认项为 null",
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImportHandoverStateDto"
-              }
-            ]
-          },
-          "room": {
-            "$ref": "#/components/schemas/Room"
-          },
-          "tenant": {
-            "$ref": "#/components/schemas/Tenant"
-          },
-          "fees": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseFee"
-            }
-          },
-          "id": {
-            "type": "string"
-          },
-          "roomId": {
-            "type": "string"
-          },
-          "tenantId": {
-            "type": "string"
-          },
-          "startDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "起租日期（UTC 零点的日期）"
-          },
-          "endDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。"
-          },
-          "originalEndDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空）"
-          },
-          "autoRenew": {
-            "type": "boolean",
-            "description": "到期是否自动续租（true：到期未提出退租则自动转入不定期）"
-          },
-          "autoRenewedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "最近一次到期自动续租（转入不定期）的时间"
-          },
-          "rentAmount": {
-            "type": "number",
-            "description": "每期租金"
-          },
-          "rentCycle": {
-            "type": "string",
-            "description": "付款周期",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
-          },
-          "depositAmount": {
-            "type": "number",
-            "description": "房租押金"
-          },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金"
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "description": "水费单价（元/吨）"
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "description": "电费单价（元/度）"
-          },
-          "status": {
-            "type": "string",
-            "description": "租约状态",
-            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
-          },
-          "terminatedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "退租时间"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true,
-            "description": "备注"
-          },
-          "hasExpired": {
-            "type": "boolean",
-            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "room",
-          "tenant",
-          "fees",
-          "id",
-          "roomId",
-          "tenantId",
-          "startDate",
-          "endDate",
-          "originalEndDate",
-          "autoRenew",
-          "rentAmount",
-          "rentCycle",
-          "depositAmount",
-          "keyDepositAmount",
-          "waterUnitPrice",
-          "powerUnitPrice",
-          "status",
-          "hasExpired",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "ImportHandoverItemDto": {
-        "type": "object",
-        "properties": {
-          "summary": {
-            "description": "确认启用时展示的收费起点与水电规则摘要",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "blockers": {
-            "description": "启用前仍需处理的问题，服务端与发布共用校验规则",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "canPublish": {
-            "type": "boolean",
-            "description": "资料完整且尚未启用"
-          },
-          "lease": {
-            "$ref": "#/components/schemas/LeaseListItemResponseDto"
-          },
-          "unverifiedBillCount": {
-            "type": "number",
-            "description": "待核实期初已收的历史账单数"
-          },
-          "unverifiedAmount": {
-            "type": "number",
-            "description": "待核实账单的剩余应收合计（应收 − 已收）"
-          }
-        },
-        "required": [
-          "summary",
-          "blockers",
-          "canPublish",
-          "lease",
-          "unverifiedBillCount",
-          "unverifiedAmount"
-        ]
-      },
-      "ImportBulkResult": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "runId": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "billId": {
-            "type": "string",
-            "nullable": true,
-            "description": "逐账单批量操作（如核实期初已收）的结果回指账单；按租约的批量操作留空"
-          },
-          "operatorId": {
-            "type": "string"
-          },
-          "action": {
-            "type": "string"
-          },
-          "status": {
-            "type": "string"
-          },
-          "error": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "runId",
-          "leaseId",
-          "billId",
-          "operatorId",
-          "action",
-          "status",
-          "error",
-          "createdAt"
-        ]
-      },
-      "OpeningBillItemDto": {
-        "type": "object",
-        "properties": {
-          "billId": {
-            "type": "string"
-          },
-          "billRef": {
-            "type": "string",
-            "nullable": true,
-            "description": "来源台账中的账单编号"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "leaseRef": {
-            "type": "string",
-            "nullable": true,
-            "description": "来源台账中的租约编号"
-          },
-          "apartmentName": {
-            "type": "string",
-            "description": "所属公寓名称"
-          },
-          "roomNo": {
-            "type": "string",
-            "description": "房间号"
-          },
-          "tenantName": {
-            "type": "string",
-            "nullable": true,
-            "description": "租客姓名，待补录时为空"
-          },
-          "managementStatus": {
-            "type": "string",
-            "description": "STAGED 仍在导入模块，MANAGED 已启用经营"
-          },
-          "periodStart": {
-            "type": "string",
-            "nullable": true,
-            "description": "费用期间开始日"
-          },
-          "periodEnd": {
-            "type": "string",
-            "nullable": true,
-            "description": "费用期间结束日"
-          },
-          "dueDate": {
-            "type": "string",
-            "nullable": true,
-            "description": "应付日期，缺失时不参与逾期判断"
-          },
-          "totalAmount": {
-            "type": "number",
-            "description": "来源台账的减免后应收"
-          },
-          "reductionAmount": {
-            "type": "number",
-            "description": "来源台账的减免合计"
-          },
-          "openingPaidAmount": {
-            "type": "number",
-            "description": "当前期初已收"
-          }
-        },
-        "required": [
-          "billId",
-          "leaseId",
-          "apartmentName",
-          "roomNo",
-          "managementStatus",
-          "totalAmount",
-          "reductionAmount",
-          "openingPaidAmount"
-        ]
-      },
-      "OpeningBillsSummaryDto": {
-        "type": "object",
-        "properties": {
-          "billCount": {
-            "type": "number",
-            "description": "待核实账单数"
-          },
-          "amountTotal": {
-            "type": "number",
-            "description": "待核实账单的应收合计"
-          },
-          "leaseCount": {
-            "type": "number",
-            "description": "涉及租约数"
-          }
-        },
-        "required": ["billCount", "amountTotal", "leaseCount"]
-      },
-      "OpeningBillsResultDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpeningBillItemDto"
-            }
-          },
-          "total": {
-            "type": "number",
-            "description": "筛选后的待核实账单总数"
-          },
-          "summary": {
-            "$ref": "#/components/schemas/OpeningBillsSummaryDto"
-          }
-        },
-        "required": ["items", "total", "summary"]
-      },
-      "VerifyOpeningBillsItemDto": {
-        "type": "object",
-        "properties": {
-          "billId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "待核实的历史账单 ID"
-          },
-          "paidAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "截至数据截止日前一日的累计已收"
-          }
-        },
-        "required": ["billId", "paidAmount"]
-      },
-      "VerifyOpeningBillsDto": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "minItems": 1,
-            "maxItems": 200,
-            "description": "逐张明确金额的账单，最多 200 张；金额为截至数据截止日前一日的累计已收，未提交的账单不补零",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/VerifyOpeningBillsItemDto"
-            }
-          }
-        },
-        "required": ["items"]
-      },
-      "OpeningBillVerifyResultDto": {
-        "type": "object",
-        "properties": {
-          "billId": {
-            "type": "string"
-          },
-          "success": {
-            "type": "boolean",
-            "description": "该账单是否核实成功"
-          },
-          "error": {
-            "type": "string",
-            "description": "失败原因，可直接展示给用户"
-          },
-          "runId": {
-            "type": "string",
-            "description": "本次批量核实批次，可用 bulk/results 回查"
-          }
-        },
-        "required": ["billId", "success", "runId"]
-      },
-      "OpeningBillValueDto": {
-        "type": "object",
-        "properties": {
-          "billId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "paidAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999
-          }
-        },
-        "required": ["billId", "paidAmount"]
-      },
-      "ImportHandoverDto": {
-        "type": "object",
-        "properties": {
-          "openingBills": {
-            "maxItems": 1000,
-            "description": "同时核实本租约的期初已收，不生成现金流水",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OpeningBillValueDto"
-            }
-          },
-          "waterBillingMode": {
-            "enum": ["METERED", "FIXED", "INCLUDED"],
-            "type": "string",
-            "description": "水费计费方式：按表、固定费或包含在租金内"
-          },
-          "powerBillingMode": {
-            "enum": ["METERED", "FIXED", "INCLUDED"],
-            "type": "string",
-            "description": "电费计费方式：按表、固定费或包含在租金内"
-          },
-          "waterFixedAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999,
-            "description": "每租金账期固定水费"
-          },
-          "powerFixedAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999,
-            "description": "每租金账期固定电费"
-          },
-          "occupancy": {
-            "enum": ["在住", "已退租"],
-            "type": "string",
-            "description": "核实后的居住情况"
-          },
-          "terminatedDate": {
-            "type": "string",
-            "description": "已退租时的实际退租日期：不早于起租日且不晚于今天"
-          },
-          "termType": {
-            "enum": ["固定期限", "不定期"],
-            "type": "string",
-            "description": "合同期限核实结果"
-          },
-          "endDate": {
-            "type": "string",
-            "description": "固定期限合同的结束日期"
-          },
-          "rentFrom": {
-            "type": "string",
-            "description": "首个未由旧账覆盖的租金账期开始日"
-          },
-          "rentAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999
-          },
-          "rentCycle": {
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
-            "type": "string"
-          },
-          "waterReadingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "最后已结算水表读数 ID"
-          },
-          "powerReadingId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "最后已结算电表读数 ID"
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 99999999
-          },
-          "depositPaid": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "房租押金截至数据截止日前一日的累计已收"
-          },
-          "depositRefunded": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "房租押金截至数据截止日前一日的累计已退"
-          },
-          "depositDeducted": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "房租押金截至数据截止日前一日的累计已抵扣"
-          },
-          "keyDepositPaid": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "钥匙押金截至数据截止日前一日的累计已收"
-          },
-          "keyDepositRefunded": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "钥匙押金截至数据截止日前一日的累计已退"
-          },
-          "keyDepositDeducted": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "钥匙押金截至数据截止日前一日的累计已抵扣"
-          },
-          "confirmed": {
-            "type": "boolean",
-            "description": "确认旧账覆盖范围及未结算用量归属，允许新系统接续"
-          }
-        },
-        "required": ["confirmed"]
-      },
-      "ImportBulkDto": {
-        "type": "object",
-        "properties": {
-          "leaseIds": {
-            "uniqueItems": true,
-            "minItems": 1,
-            "maxItems": 100,
-            "description": "明确选择的租约，最多 100 份",
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "values": {
-            "description": "批量补充的信息；只填尚未确认的项目",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImportHandoverDto"
-              }
-            ]
-          }
-        },
-        "required": ["leaseIds"]
-      },
-      "ImportBulkItemDto": {
-        "type": "object",
-        "properties": {
-          "runId": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "success": {
-            "type": "boolean"
-          },
-          "error": {
-            "type": "string"
-          }
-        },
-        "required": ["leaseId", "success"]
-      },
-      "VerifyOpeningBillDto": {
-        "type": "object",
-        "properties": {
-          "paidAmount": {
-            "type": "number",
-            "minimum": 0,
-            "maximum": 9999999999,
-            "description": "截至数据截止日前一日的累计已收"
-          },
-          "dueDate": {
-            "type": "string"
-          }
-        },
-        "required": ["paidAmount"]
-      },
-      "ImportHistoryErrorDto": {
-        "type": "object",
-        "properties": {
-          "row": {
-            "type": "string",
-            "description": "带 Sheet 名前缀的行定位（如「抄表记录 第5行」）"
-          },
-          "column": {
-            "type": "string",
-            "description": "出错列名"
-          },
-          "message": {
-            "type": "string",
-            "description": "错误说明"
-          },
-          "sheet": {
-            "type": "string",
-            "description": "结构化：工作表名（租约台账/历史账单/抄表记录）"
-          },
-          "rowNumber": {
-            "type": "number",
-            "description": "结构化：工作表内行号"
-          },
-          "field": {
-            "type": "string",
-            "description": "结构化：出错字段名"
-          },
-          "category": {
-            "type": "string",
-            "description": "结构化：错误类型（日期/金额/选项/必填缺失/关联/其他）"
-          },
-          "leaseRef": {
-            "type": "string",
-            "description": "结构化：来源租约编号"
-          },
-          "roomNo": {
-            "type": "string",
-            "description": "结构化：房间号"
-          },
-          "tenantName": {
-            "type": "string",
-            "description": "结构化：租客姓名"
-          }
-        },
-        "required": ["row", "message"]
-      },
-      "ImportHistoryPreviewRowsDto": {
-        "type": "object",
-        "properties": {
-          "bills": {
-            "description": "历史账单预览",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "leases": {
-            "description": "全部租约预览",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          },
-          "readings": {
-            "description": "全部抄表预览",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
-          }
-        },
-        "required": ["bills", "leases", "readings"]
-      },
-      "ImportHistoryPreviewResultDto": {
-        "type": "object",
-        "properties": {
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportHistoryErrorDto"
-            }
-          },
-          "options": {
-            "type": "object"
-          },
-          "batchId": {
-            "type": "string",
-            "description": "批次 ID，确认导入时回传"
-          },
-          "totalRows": {
-            "type": "number",
-            "description": "总行数（租约 + 账单 + 抄表）"
-          },
-          "validRows": {
-            "type": "number",
-            "description": "有效行数"
-          },
-          "invalidRows": {
-            "type": "number",
-            "description": "错误行数"
-          },
-          "errors": {
-            "description": "错误明细",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportHistoryErrorDto"
-            }
-          },
-          "stats": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "预览统计（rooms/tenants/leases/deposits/meterReadings/estimatedBills）"
-          },
-          "previewRows": {
-            "description": "三类 数据预览（各全部）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ImportHistoryPreviewRowsDto"
-              }
-            ]
-          }
-        },
-        "required": [
-          "warnings",
-          "options",
-          "batchId",
-          "totalRows",
-          "validRows",
-          "invalidRows",
-          "errors",
-          "stats"
-        ]
-      },
-      "ImportHistoryConfirmDto": {
-        "type": "object",
-        "properties": {
-          "batchId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "已校验预览批次 ID"
-          }
-        },
-        "required": ["batchId"]
-      },
-      "ImportHistoryConfirmResultDto": {
-        "type": "object",
-        "properties": {
-          "batchId": {
-            "type": "string",
-            "description": "批次 ID"
-          },
-          "successRows": {
-            "type": "number",
-            "description": "成功行数"
-          },
-          "failedRows": {
-            "type": "number",
-            "description": "失败行数"
-          },
-          "stats": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "description": "创建实体统计"
-          },
-          "errors": {
-            "description": "错误明细",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ImportHistoryErrorDto"
-            }
-          }
-        },
-        "required": ["batchId", "successRows", "failedRows", "stats"]
-      },
       "ImportBatch": {
         "type": "object",
         "properties": {
-          "options": {
-            "type": "object",
-            "properties": {
-              "sourceName": {
-                "type": "string"
-              },
-              "cutoffDate": {
-                "type": "string"
-              },
-              "mode": {
-                "enum": ["INITIAL", "SUPPLEMENT"],
-                "type": "string"
-              }
-            },
-            "required": ["sourceName", "cutoffDate", "mode"]
-          },
-          "contextHash": {
-            "type": "string",
-            "nullable": true
-          },
-          "warnings": {
-            "type": "object",
-            "nullable": true
-          },
           "id": {
             "type": "string"
           },
-          "type": {
+          "fileName": {
             "type": "string",
-            "description": "导入类型"
+            "description": "来源文件名，同时作为迁入资料的来源标识"
           },
           "status": {
-            "type": "string",
             "description": "批次状态",
-            "enum": ["PENDING", "COMPLETED", "FAILED"]
+            "enum": ["PENDING", "COMPLETED"],
+            "type": "string"
           },
-          "filePath": {
-            "type": "string",
+          "rows": {
             "nullable": true,
-            "description": "原始文件存储路径或标识"
+            "description": "待提交批次的行数据（解析后的模板行）；旧版已完成批次无行数据",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "errors": {
+            "nullable": true,
+            "description": "最近一次校验的错误（定位到行与字段）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "warnings": {
+            "nullable": true,
+            "description": "自动规则的提示（占位租客、归档租约等）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "result": {
+            "nullable": true,
+            "description": "提交迁入后的逐行结果（含系统生成编号）",
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
           },
           "totalRows": {
             "type": "number",
             "description": "总行数"
           },
-          "successRows": {
-            "type": "number",
-            "description": "成功行数"
-          },
           "failedRows": {
             "type": "number",
-            "description": "失败行数"
-          },
-          "stats": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "number"
-            },
-            "nullable": true,
-            "description": "结果统计（JSON：{ apartments: 1, rooms: 2, ... }）"
-          },
-          "errors": {
-            "type": "object",
-            "nullable": true,
-            "description": "错误明细（JSON：[{ row: '抄表记录 第5行', column: '租金', message: '...' }]）"
+            "description": "未通过校验的行数"
           },
           "operatorId": {
             "type": "string",
@@ -12555,10 +11010,13 @@
         },
         "required": [
           "id",
-          "type",
+          "fileName",
           "status",
+          "rows",
+          "errors",
+          "warnings",
+          "result",
           "totalRows",
-          "successRows",
           "failedRows",
           "createdAt",
           "updatedAt"
@@ -12579,48 +11037,40 @@
         },
         "required": ["items", "total"]
       },
-      "ImportRowValuesDto": {
-        "type": "object",
-        "properties": {
-          "fileValues": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "文件原值（该表全部列，空值为 null）"
-          },
-          "values": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "合并覆盖层后的当前值"
-          },
-          "corrections": {
-            "type": "object",
-            "additionalProperties": true,
-            "description": "当前生效的覆盖层（field → value）"
-          }
-        },
-        "required": ["fileValues", "values", "corrections"]
-      },
-      "UpdateImportRowDto": {
+      "ImportRowSetDto": {
         "type": "object",
         "properties": {
           "set": {
             "type": "object",
             "additionalProperties": true,
-            "description": "要覆盖的列值（field → value，value 存 jsonb 原值，字符串最多 1000 字；null 表示置空）"
+            "description": "列字段与 新值（字段白名单由服务端按模板列校验）"
+          }
+        },
+        "required": ["set"]
+      },
+      "ImportConfirmResultDto": {
+        "type": "object",
+        "properties": {
+          "batchId": {
+            "type": "string"
           },
-          "revert": {
-            "description": "要还原为文件值的列（field，必须是该工作表已知列）",
+          "created": {
+            "type": "number"
+          },
+          "updated": {
+            "type": "number"
+          },
+          "unchanged": {
+            "type": "number"
+          },
+          "outcomes": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object"
             }
-          },
-          "reason": {
-            "type": "string",
-            "maxLength": 200,
-            "description": "修正原因"
           }
-        }
+        },
+        "required": ["batchId", "created", "updated", "unchanged", "outcomes"]
       }
     }
   }

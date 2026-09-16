@@ -33,7 +33,7 @@ import PaymentListPage from './pages/payments/PaymentListPage';
 import DisbursementListPage from './pages/disbursements/DisbursementListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
 import ImportHistoryPage from './pages/imports/ImportHistoryPage';
-import ImportHandoverPage from './pages/imports/ImportHandoverPage';
+import ImportBatchConfirmPage from './pages/imports/ImportBatchConfirmPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 
 dayjs.locale('zh-cn');
@@ -118,8 +118,8 @@ export default function App() {
                         element={<ImportHistoryPage />}
                       />
                       <Route
-                        path="/imports/handover"
-                        element={<ImportHandoverPage />}
+                        path="/imports/history/batches/:batchId"
+                        element={<ImportBatchConfirmPage />}
                       />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>
