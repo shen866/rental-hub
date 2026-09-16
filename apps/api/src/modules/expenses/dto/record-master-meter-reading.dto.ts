@@ -1,18 +1,12 @@
 import { Type } from 'class-transformer';
 import { ValidateNested } from 'class-validator';
 import { MeterTransitionDto } from '../../bills';
-import {
-  IsDateString,
-  IsNumber,
-  IsOptional,
-  IsString,
-  Min,
-} from 'class-validator';
+import { IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
 
-/** 录入总表抄表读数请求（同日期水电各一条） */
+/** 录入总表抄表读数请求（每拿房合同每月一条；month 为 YYYY-MM） */
 export class RecordMasterMeterReadingDto {
-  @IsDateString()
-  readingDate: string;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: '月份格式应为 YYYY-MM' })
+  month: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

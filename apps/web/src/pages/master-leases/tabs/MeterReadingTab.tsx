@@ -7,7 +7,7 @@ import {
 import { MeterReadingRecordModal } from '../../../components';
 import { useErrorMessage } from '../../../lib/http';
 import {
-  mergeReadingsByDate,
+  mergeReadingsByMonth,
   readingHistoryColumns,
 } from '../../../lib/meter-reading';
 
@@ -37,17 +37,17 @@ export function MeterReadingTab({
   );
 
   const readingRows = useMemo(
-    () => mergeReadingsByDate(masterReadings),
+    () => mergeReadingsByMonth(masterReadings),
     [masterReadings],
   );
 
   const lastReadings = useMemo(() => {
-    const latest = new Map<string, { date: string; value: number }>();
+    const latest = new Map<string, { month: string; value: number }>();
     for (const reading of masterReadings) {
       const existing = latest.get(reading.meter.type);
-      if (!existing || reading.readingDate > existing.date) {
+      if (!existing || reading.month > existing.month) {
         latest.set(reading.meter.type, {
-          date: reading.readingDate,
+          month: reading.month,
           value: reading.value,
         });
       }
@@ -81,7 +81,7 @@ export function MeterReadingTab({
         </Typography.Text>
       </Space>
       <Table
-        rowKey="readingDate"
+        rowKey="key"
         size="small"
         loading={readingsQuery.isLoading}
         columns={readingHistoryColumns}

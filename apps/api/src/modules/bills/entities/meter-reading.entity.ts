@@ -7,6 +7,7 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
@@ -16,9 +17,9 @@ import { Lease } from '../../leases/entities/lease.entity';
 // MeterType 统一定义在 Meter 实体（apartments 模块），此处再导出以兼容既有引用
 export { MeterType };
 
-/** 水电抄表读数：统一挂在表计（Meter）上，分表读数归属租约、总表读数归属拿房合同 */
+/** 水电抄表读数：统一挂在表计（Meter）上，分表读数归属租约、总表读数归属拿房合同；按出账月份归属，每表每租约每月一条 */
 @Entity('meter_readings')
-@Index(['leaseId', 'readingDate'])
+@Index(['leaseId', 'month'])
 export class MeterReading {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -35,9 +36,9 @@ export class MeterReading {
   @Column({ type: 'varchar', nullable: true })
   masterLeaseId?: string | null;
 
-  /** 抄表日期（UTC 零点） */
+  /** 读数归属月份（当月 1 号 UTC 零点），出账按月匹配的唯一业务键 */
   @Column({ type: 'date' })
-  readingDate: Date;
+  month: Date;
 
   @Column('decimal', {
     precision: 12,
@@ -82,9 +83,9 @@ export class MeterReading {
   })
   previousValue?: number | null;
 
-  /** 更正前的抄表日期（审计：本次更正改掉的原日期） */
+  /** 更正前的归属月份（审计：本次更正改掉的原月份） */
   @Column({ type: 'date', nullable: true })
-  previousReadingDate?: Date | null;
+  previousMonth?: Date | null;
 
   @ManyToOne(() => Meter)
   @JoinColumn({ name: 'meterId' })
@@ -99,4 +100,8 @@ export class MeterReading {
 
   @CreateDateColumn()
   createdAt: Date;
+
+  /** 最近一次修改时间（含更正、退租终读覆盖） */
+  @UpdateDateColumn()
+  updatedAt: Date;
 }

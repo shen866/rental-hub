@@ -42,13 +42,17 @@ export function ReadingBackfillModal({
     return starts[0];
   }, [bill]);
   const roomId = bill?.lease?.roomId;
-  // 查该房间 ≤ 周期起点的历史读数（后端按 readingDate DESC 返回），用于回填上期读数
+  // 上期读数 = 周期起点所在月的读数（出账按月匹配：上期 = 计费周期起点月份）
+  const previousMonth = periodStart
+    ? dayjs(periodStart).startOf('month').format('YYYY-MM')
+    : undefined;
+  // 查该房间 ≤ 上期月份的历史读数（后端按月份 DESC 返回），用于回填上期读数
   const { data: readingsData } = useMeterReadingsControllerList(
-    roomId ? { roomId, endDate: periodStart, pageSize: 1000 } : undefined,
+    roomId ? { roomId, endMonth: previousMonth, pageSize: 1000 } : undefined,
     { query: { enabled: bill !== null && !!roomId } },
   );
 
-  // 按表类型各取最新一条（列表已 DESC）作为上期读数，仅填空字段、不覆盖用户手填
+  // 按表类型各取本租约最新一条（列表已按月份 DESC）作为上期读数，仅填空字段、不覆盖用户手填
   useEffect(() => {
     if (!bill || !readingsData) return;
     const readings = readingsData.data?.items ?? [];
@@ -56,8 +60,9 @@ export function ReadingBackfillModal({
       readings.find(
         (r) =>
           r.meter?.type === type &&
-          (!periodStart ||
-            !dayjs(r.readingDate).isAfter(dayjs(periodStart), 'day')),
+          r.leaseId === bill.leaseId &&
+          (!previousMonth ||
+            !dayjs(r.month).isAfter(dayjs(previousMonth), 'month')),
       )?.value;
     const prevWater = latest('WATER');
     const prevPower = latest('POWER');
@@ -75,7 +80,7 @@ export function ReadingBackfillModal({
       patch.previousPower = prevPower;
     }
     if (Object.keys(patch).length) form.setFieldsValue(patch);
-  }, [bill, readingsData, periodStart, form]);
+  }, [bill, readingsData, previousMonth, form]);
 
   // 实时金额：读数 × 租约单价，缺读数不显示，本期 < 上期红字提示
   const preview = computeUtilityUsagePreview({

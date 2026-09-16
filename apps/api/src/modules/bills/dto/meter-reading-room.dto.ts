@@ -20,16 +20,22 @@ export class MeterReadingRoomDto {
   /** 公寓名称 */
   apartmentName: string;
 
-  /** 最近一次水表读数日期（无读数时为 null） */
-  lastWaterReadingDate: Date | null;
+  /** 本租约最近一次水表读数月份（YYYY-MM，无读数时为 null） */
+  lastWaterMonth: string | null;
 
-  /** 最近一次水表读数（无读数时为 null） */
+  /** 本租约最近一次水表录入时间（无读数时为 null） */
+  lastWaterRecordedAt: Date | null;
+
+  /** 本租约最近一次水表读数（无读数时为 null） */
   lastWaterValue: number | null;
 
-  /** 最近一次电表读数日期（无读数时为 null） */
-  lastPowerReadingDate: Date | null;
+  /** 本租约最近一次电表读数月份（YYYY-MM，无读数时为 null） */
+  lastPowerMonth: string | null;
 
-  /** 最近一次电表读数（无读数时为 null） */
+  /** 本租约最近一次电表录入时间（无读数时为 null） */
+  lastPowerRecordedAt: Date | null;
+
+  /** 本租约最近一次电表读数（无读数时为 null） */
   lastPowerValue: number | null;
 
   /** 下次出账日（无后续出账日时为 null） */

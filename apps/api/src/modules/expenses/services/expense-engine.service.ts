@@ -1,4 +1,14 @@
-import { businessDateStart } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  startOfDay,
+  monthOf,
+  monthShift,
+} from '../../../common/utils/date.util';
+import {
+  hasCompleteUtilityReadings,
+  findTenancyReadingAtMonth,
+  type UtilityReadings,
+} from '../../../common/utils/meter-readings';
 import {
   runBillingTarget,
   pendingBillingAttempts,
@@ -12,12 +22,6 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
-import { startOfDay } from '../../../common/utils/date.util';
-import {
-  hasCompleteUtilityReadings,
-  findReadingAtOrBefore,
-  type UtilityReadings,
-} from '../../../common/utils/meter-readings';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
@@ -148,11 +152,13 @@ export class ExpenseEngineService {
     return this.nominalRent(masterLease, periodIndex);
   }
 
-  /** 解析公寓总表及其在后付周期起止的读数 */
+  /**
+   * 解析公寓总表及其出账读数：本期 = 出账日所在月的读数，上期 = 前推一个付款周期
+   * （N 个月）的读数，均限本拿房合同归属。
+   */
   private async findMasterUtilityReadings(
     masterLease: MasterLease,
-    periodStart: Date,
-    periodEnd: Date,
+    billingDate: Date,
     manager?: EntityManager,
   ): Promise<{
     waterMeter: Meter | null;
@@ -169,6 +175,10 @@ export class ExpenseEngineService {
       MeterType.POWER,
       manager,
     );
+    const months = CYCLE_MONTHS[masterLease.rentCycle];
+    const currentMonth = monthOf(billingDate);
+    const previousMonth = monthShift(currentMonth, -months);
+    const tenancy = { masterLeaseId: masterLease.id };
     const readings: UtilityReadings = {
       previousWater: null,
       currentWater: null,
@@ -176,27 +186,31 @@ export class ExpenseEngineService {
       currentPower: null,
     };
     if (waterMeter) {
-      readings.previousWater = await findReadingAtOrBefore(
+      readings.previousWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
-        periodStart,
+        previousMonth,
+        tenancy,
       );
-      readings.currentWater = await findReadingAtOrBefore(
+      readings.currentWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
-        periodEnd,
+        currentMonth,
+        tenancy,
       );
     }
     if (powerMeter) {
-      readings.previousPower = await findReadingAtOrBefore(
+      readings.previousPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
-        periodStart,
+        previousMonth,
+        tenancy,
       );
-      readings.currentPower = await findReadingAtOrBefore(
+      readings.currentPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
-        periodEnd,
+        currentMonth,
+        tenancy,
       );
     }
     return { waterMeter, powerMeter, readings };
@@ -360,8 +374,7 @@ export class ExpenseEngineService {
         const { waterMeter, powerMeter, readings } =
           await this.findMasterUtilityReadings(
             masterLease,
-            periods.postpaid.start,
-            periods.postpaid.end,
+            billingDate,
             manager,
           );
         if (!hasCompleteUtilityReadings(readings)) {
@@ -507,8 +520,7 @@ export class ExpenseEngineService {
     const { waterMeter, powerMeter, readings } =
       await this.findMasterUtilityReadings(
         expense.masterLease,
-        waterItem.periodStart,
-        waterItem.periodEnd,
+        expense.billingDate,
         manager,
       );
     if (!hasCompleteUtilityReadings(readings)) return expense;

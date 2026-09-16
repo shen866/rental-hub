@@ -1,4 +1,9 @@
-import { businessDateStart } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  startOfDay,
+  monthOf,
+  monthShift,
+} from '../../../common/utils/date.util';
 import { BillRefund } from '../entities/bill-refund.entity';
 import {
   runBillingTarget,
@@ -18,14 +23,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import {
-  DataSource,
-  EntityManager,
-  In,
-  Not,
-  MoreThan,
-  LessThanOrEqual,
-} from 'typeorm';
+import { DataSource, EntityManager, In, Not, MoreThan } from 'typeorm';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases';
@@ -53,9 +51,8 @@ import {
   UtilityReadingBatchItemResultDto,
 } from '../dto/utility-reading-batch.dto';
 import { PaymentsService } from './payments.service';
-import { startOfDay } from '../../../common/utils/date.util';
 import {
-  findReadingAtOrBefore,
+  findTenancyReadingAtMonth,
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
 
@@ -89,7 +86,7 @@ export const calculateUtilityLineAmounts = (input: UtilityAmountInput) => {
 };
 
 /**
- * 单个表计的用量金额：起止读数缺一或为同一条时不可算，返回 null 由调用方保持原金额待补抄；
+ * 单个表计的用量金额：起止任一月份读数缺失时不可算，返回 null 由调用方保持原金额待补抄；
  * 读数倒退仍抛 400，由调用方按「保持原状」处理。
  */
 function lineUtilityAmount(
@@ -97,7 +94,7 @@ function lineUtilityAmount(
   current: MeterReading | null,
   unitPrice: number,
 ): number | null {
-  if (!previous || !current || previous.id === current.id) return null;
+  if (!previous || !current) return null;
   return utilityAmount(
     billingValue(previous),
     billingValue(current),
@@ -253,13 +250,19 @@ export class BillingEngineService {
     return next ?? null;
   }
 
-  /** 查询后付周期起止的水电读数（按房间解析分表，向后对齐取读数） */
-  private async findUtilityReadingsForPeriod(
-    roomId: string,
-    periodStart: Date,
-    periodEnd: Date,
+  /**
+   * 查询出账读数：本期 = 出账日所在月的读数，上期 = 前推一个付款周期（N 个月）的读数，
+   * 均限本租约归属；不再按时间区间对齐。
+   */
+  private async findUtilityReadingsForBillingDate(
+    lease: Lease,
+    billingDate: Date,
     manager?: EntityManager,
   ): Promise<UtilityReadings> {
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const currentMonth = monthOf(billingDate);
+    const previousMonth = monthShift(currentMonth, -months);
+    const tenancy = { leaseId: lease.id };
     const result: UtilityReadings = {
       previousWater: null,
       currentWater: null,
@@ -267,37 +270,41 @@ export class BillingEngineService {
       currentPower: null,
     };
     const waterMeter = await this.metersService.findRoomMeter(
-      roomId,
+      lease.roomId,
       MeterType.WATER,
       manager,
     );
     const powerMeter = await this.metersService.findRoomMeter(
-      roomId,
+      lease.roomId,
       MeterType.POWER,
       manager,
     );
     if (waterMeter) {
-      result.previousWater = await findReadingAtOrBefore(
+      result.previousWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
-        periodStart,
+        previousMonth,
+        tenancy,
       );
-      result.currentWater = await findReadingAtOrBefore(
+      result.currentWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
-        periodEnd,
+        currentMonth,
+        tenancy,
       );
     }
     if (powerMeter) {
-      result.previousPower = await findReadingAtOrBefore(
+      result.previousPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
-        periodStart,
+        previousMonth,
+        tenancy,
       );
-      result.currentPower = await findReadingAtOrBefore(
+      result.currentPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
-        periodEnd,
+        currentMonth,
+        tenancy,
       );
     }
     return result;
@@ -518,10 +525,9 @@ export class BillingEngineService {
       periodStart: periods.postpaid.start,
       periodEnd: periods.postpaid.end,
     };
-    const readings = await this.findUtilityReadingsForPeriod(
-      lease.roomId,
-      periods.postpaid.start,
-      periods.postpaid.end,
+    const readings = await this.findUtilityReadingsForBillingDate(
+      lease,
+      periods.prepaid.start,
       manager,
     );
     const water = resolveUtilityAmount(
@@ -619,38 +625,34 @@ export class BillingEngineService {
       const baseline = await this.meterReadings(manager).findOneByOrFail({
         id: baselineId,
       });
+      // 上期读数：最近一笔已出账接续账单的出账月读数；无则用迁入基准读数
       const billed = await this.billItems(manager).findOne({
         where: {
           name,
           category: BillCategory.UTILITY,
-          periodEnd: MoreThan(baseline.readingDate),
           bill: { leaseId, status: Not(BillStatus.VOID) },
         },
         order: { periodEnd: 'DESC' },
       });
-      const previous = billed
-        ? await this.meterReadings(manager).findOneBy({
-            meterId: baseline.meterId,
-            readingDate: billed.periodEnd,
-          })
-        : baseline;
+      const billedMonth = billed ? monthOf(billed.periodEnd) : null;
+      const previous =
+        billedMonth && billedMonth > monthOf(baseline.month)
+          ? await this.meterReadings(manager).findOne({
+              where: { meterId: baseline.meterId, month: billedMonth },
+              order: { createdAt: 'DESC' },
+            })
+          : baseline;
       if (!previous)
         throw new BadRequestException('已出账用量缺少对应读数，请核对后再出账');
+      // 本期读数：月份晚于上期读数的最近一个月
       const current = await this.meterReadings(manager).findOne({
         where: {
           meterId: baseline.meterId,
-          readingDate: LessThanOrEqual(startOfDay(today).toDate()),
+          month: MoreThan(monthOf(previous.month)),
         },
-        order: { readingDate: 'DESC' },
+        order: { month: 'DESC', createdAt: 'DESC' },
       });
-      if (
-        !current ||
-        !startOfDay(current.readingDate).isAfter(
-          startOfDay(previous.readingDate),
-          'day',
-        )
-      )
-        continue;
+      if (!current) continue;
       const amount = utilityAmount(
         billingValue(previous),
         billingValue(current),
@@ -665,8 +667,10 @@ export class BillingEngineService {
               name,
               category: BillCategory.UTILITY,
               amount,
-              periodStart: previous.readingDate,
-              periodEnd: current.readingDate,
+              periodStart: monthOf(previous.month),
+              periodEnd: startOfDay(monthShift(monthOf(current.month), 1))
+                .subtract(1, 'day')
+                .toDate(),
             },
           ],
           BillStatus.UNPAID,
@@ -794,7 +798,7 @@ export class BillingEngineService {
     );
   }
 
-  /** 写入租约的初始水电读数（readingDate 为起租日 UTC 零点）；未提供的读数跳过 */
+  /** 写入租约的初始水电读数（month 为起租日所在月）；未提供的读数跳过 */
   async saveInitialReadings(
     lease: Lease,
     waterValue?: number,
@@ -805,10 +809,10 @@ export class BillingEngineService {
       return this.dataSource.transaction((transaction) =>
         this.saveInitialReadings(lease, waterValue, powerValue, transaction),
       );
-    const readingDate = startOfDay(lease.startDate).toDate();
+    const month = monthOf(lease.startDate);
     const base = {
       leaseId: lease.id,
-      readingDate,
+      month,
     };
     if (waterValue !== undefined) {
       const meter = await this.metersService.findOrCreateRoomMeter(
@@ -844,12 +848,12 @@ export class BillingEngineService {
     return this.meterReadings(manager).count({ where: { leaseId } });
   }
 
-  /** 同表计同日期已存在读数则更新，否则创建 */
+  /** 同表计同归属域同月份已存在读数则幂等/报错，否则创建 */
   private async upsertMeterReading(
     data: {
       meterId: string;
       leaseId: string;
-      readingDate: Date;
+      month: Date;
       value: number;
     },
     manager?: EntityManager,
@@ -900,6 +904,10 @@ export class BillingEngineService {
     const readingBase = {
       leaseId: bill.leaseId,
     };
+    // 补录读数按出账月归属：本期 = 出账日所在月，上期 = 前推一个付款周期
+    const months = CYCLE_MONTHS[bill.lease.rentCycle];
+    const currentMonth = monthOf(bill.billingDate);
+    const previousMonth = monthShift(currentMonth, -months);
     const waterMeter = await this.metersService.findOrCreateRoomMeter(
       bill.lease.roomId,
       MeterType.WATER,
@@ -914,7 +922,7 @@ export class BillingEngineService {
       {
         ...readingBase,
         meterId: waterMeter.id,
-        readingDate: waterItem.periodStart,
+        month: previousMonth,
         value: readings.previousWater,
       },
       manager,
@@ -923,7 +931,7 @@ export class BillingEngineService {
       {
         ...readingBase,
         meterId: waterMeter.id,
-        readingDate: waterItem.periodEnd,
+        month: currentMonth,
         value: readings.currentWater,
       },
       manager,
@@ -932,7 +940,7 @@ export class BillingEngineService {
       {
         ...readingBase,
         meterId: powerMeter.id,
-        readingDate: powerItem.periodStart,
+        month: previousMonth,
         value: readings.previousPower,
       },
       manager,
@@ -941,7 +949,7 @@ export class BillingEngineService {
       {
         ...readingBase,
         meterId: powerMeter.id,
-        readingDate: powerItem.periodEnd,
+        month: currentMonth,
         value: readings.currentPower,
       },
       manager,
@@ -1028,12 +1036,10 @@ export class BillingEngineService {
       return bill;
     const { waterItem, powerItem } = findUtilityItems(bill.items);
     if (!waterItem && !powerItem) return bill;
-    const period = waterItem ?? powerItem!;
 
-    const readings = await this.findUtilityReadingsForPeriod(
-      bill.lease.roomId,
-      period.periodStart,
-      period.periodEnd,
+    const readings = await this.findUtilityReadingsForBillingDate(
+      bill.lease,
+      bill.billingDate,
       manager,
     );
     const changes = [

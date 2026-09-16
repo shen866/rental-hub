@@ -19,6 +19,14 @@ export function formatDate(value: string | Date | null | undefined): string {
   return dayjs(value).format('YYYY-MM-DD');
 }
 
+/** 月份格式化：YYYY-MM */
+export function formatMonth(value: string | Date | null | undefined): string {
+  if (!value) {
+    return '-';
+  }
+  return dayjs(value).format('YYYY-MM');
+}
+
 /** 日期时间格式化：YYYY-MM-DD HH:mm */
 export function formatDateTime(
   value: string | Date | null | undefined,

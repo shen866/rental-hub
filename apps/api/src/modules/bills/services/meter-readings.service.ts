@@ -1,4 +1,13 @@
-import { businessToday } from '../../../common/utils/date.util';
+import {
+  businessDateStart,
+  monthKeyOf,
+  monthOf,
+  parseMonthKey,
+} from '../../../common/utils/date.util';
+import {
+  findTenancyReadingAtMonthInList,
+  hasTenancyReadingAfterMonthInList,
+} from '../../../common/utils/meter-readings';
 import {
   readingTaskStatusRank,
   resolveReadingTaskStatus,
@@ -44,11 +53,11 @@ export type MeterReadingFilters = {
   apartmentId?: string;
   masterLeaseId?: string;
   meterType?: MeterType;
-  startDate?: string;
-  endDate?: string;
+  startMonth?: string;
+  endMonth?: string;
 };
 
-/** 导入租约水电接续基准(每表):上次结算到的读数日期,null 表示尚未确认起算点 */
+/** 导入租约水电接续基准(每表):上次结算到的读数月份,null 表示尚未确认起算点 */
 export type ImportedReadingBaselines = {
   water: Date | null;
   power: Date | null;
@@ -57,10 +66,11 @@ export type ImportedReadingBaselines = {
 /** 水电接续账单条目名(与出账引擎生成的水费/电费条目同名) */
 const UTILITY_ITEM_NAMES = ['水费', '电费'] as const;
 
-/** 录入抄表入参（同房间同日期水电各一条） */
+/** 录入抄表入参（每表计每租约每月一条） */
 export type RecordMeterReadingInput = {
   roomId: string;
-  readingDate: string;
+  /** 读数归属月份（YYYY-MM，可提前录入下月） */
+  month: string;
   waterValue: number;
   powerValue: number;
   note?: string;
@@ -120,17 +130,17 @@ export class MeterReadingsService {
                 },
               }
             : {}),
-          ...(filters.startDate || filters.endDate
+          ...(filters.startMonth || filters.endMonth
             ? {
-                readingDate: Between(
-                  dayjs.utc(filters.startDate ?? '1970-01-01').toDate(),
-                  dayjs.utc(filters.endDate ?? '9999-12-31').toDate(),
+                month: Between(
+                  parseMonthKey(filters.startMonth ?? '1970-01'),
+                  parseMonthKey(filters.endMonth ?? '9999-12'),
                 ),
               }
             : {}),
         },
         relations: { meter: { room: true }, lease: true },
-        order: { readingDate: 'DESC' },
+        order: { month: 'DESC', createdAt: 'DESC' },
       },
       page,
       pageSize,
@@ -145,11 +155,11 @@ export class MeterReadingsService {
     });
     if (!room) throw new NotFoundException('房间不存在');
 
-    const readingDate = dayjs.utc(input.readingDate).startOf('day').toDate();
-    // 读数归属抄表日期内生效的租约（可能为空，如入住前初始读数）
+    const month = parseMonthKey(input.month);
+    // 读数归属录入时刻生效的租约（可能为空，如房间空闲）
     const lease = await this.leaseQueries.findByRoomOnDate(
       room.id,
-      readingDate,
+      businessDateStart(),
     );
 
     const waterMeter = await this.metersService.findOrCreateRoomMeter(
@@ -163,7 +173,7 @@ export class MeterReadingsService {
 
     const baseReading = {
       leaseId: lease?.id ?? null,
-      readingDate,
+      month,
       note: input.note ?? null,
     };
     const { waterReading, powerReading } = await this.dataSource.transaction(
@@ -221,7 +231,7 @@ export class MeterReadingsService {
   }
 
   /**
-   * 更正房间分表读数（限改表盘读数/抄表日期）：留痕后重算该房间受影响账单，
+   * 更正房间分表读数（限改表盘读数/归属月份）：留痕后重算该房间受影响账单，
    * 已收款或已退租结算的账单同样重算并回写状态，不按账单状态阻断。
    */
   async correct(
@@ -229,8 +239,8 @@ export class MeterReadingsService {
     input: CorrectMeterReadingDto,
     userId: string,
   ): Promise<CorrectMeterReadingResultDto> {
-    if (input.value === undefined && input.readingDate === undefined)
-      throw new BadRequestException('请至少修改读数或抄表日期');
+    if (input.value === undefined && input.month === undefined)
+      throw new BadRequestException('请至少修改读数或月份');
 
     const target = await this.meterReadings().findOne({
       where: { id: readingId },
@@ -240,20 +250,14 @@ export class MeterReadingsService {
     if (target.masterLeaseId || !target.meter?.roomId)
       throw new BadRequestException('仅房间分表读数支持更正');
     const roomId = target.meter.roomId;
-    const readingDate = input.readingDate
-      ? dayjs.utc(input.readingDate).startOf('day').toDate()
-      : target.readingDate;
-    // 更正日期后读数可能落到另一份租约的账期内，按新日期重新归属
-    const lease = await this.leaseQueries.findByRoomOnDate(roomId, readingDate);
 
     return this.dataSource.transaction(async (manager) => {
       await lockRoomMeters(manager, roomId);
       const reading = await correctMeterReading(manager, readingId, {
         value: input.value,
-        readingDate: input.readingDate ? readingDate : undefined,
+        month: input.month ? parseMonthKey(input.month) : undefined,
         reason: input.reason,
         userId,
-        leaseId: lease?.id ?? null,
       });
       const recalculatedBillIds =
         await this.billingEngine.recalculateRoomUtilityBills(roomId, manager, {
@@ -309,23 +313,9 @@ export class MeterReadingsService {
     return new Map(rows.map((row) => [row.leaseId, Number(row.count)]));
   }
 
-  /** 判断某表是否存在晚于结算基准的新读数（读数列表按抄表日期倒序，首条即最新） */
-  private hasReadingAfter(
-    roomHistory: Map<MeterType, MeterReading[]> | undefined,
-    type: MeterType,
-    baselineDate: Date,
-  ): boolean {
-    const latest = roomHistory?.get(type)?.[0];
-    return (
-      !!latest &&
-      dayjs.utc(latest.readingDate).isAfter(dayjs.utc(baselineDate), 'day')
-    );
-  }
-
   /**
-   * 判断下次出账的读数是否已抄齐：水、电各自最新读数需晚于上期出账日
-   * （此前用量已随历史账单结算）。抄表日在出账日前后的少量出入不参与判定，
-   * 期间差额由后续出账与退租结算兜底；首期（出账日即起租日）视为已抄齐。
+   * 判断下次出账的读数是否已抄齐：水、电都已有「出账月」的本租约读数
+   * （出账 = 出账月读数 − 上期读数）。首期（出账日即起租日）视为已抄齐。
    */
   private isRoomReadyForBillingDate(
     lease: Lease,
@@ -334,19 +324,24 @@ export class MeterReadingsService {
   ): boolean {
     if (dayjs.utc(nextBillingDate).isSame(dayjs.utc(lease.startDate), 'day'))
       return true;
-    const periodStart = this.billingEngine.calculateBillingPeriods(
-      lease,
-      nextBillingDate,
-    ).postpaid.start;
+    const tenancy = { leaseId: lease.id };
     return (
-      this.hasReadingAfter(roomHistory, MeterType.WATER, periodStart) &&
-      this.hasReadingAfter(roomHistory, MeterType.POWER, periodStart)
+      !!findTenancyReadingAtMonthInList(
+        roomHistory?.get(MeterType.WATER),
+        nextBillingDate,
+        tenancy,
+      ) &&
+      !!findTenancyReadingAtMonthInList(
+        roomHistory?.get(MeterType.POWER),
+        nextBillingDate,
+        tenancy,
+      )
     );
   }
 
   /**
-   * 判断导入租约的读数是否已抄齐：仅校验按表计费的表，各表最新读数需晚于
-   * 水电接续上次结算到的读数（迁入起算读数或上次接续账单终点）。
+   * 判断导入租约的读数是否已抄齐：仅校验按表计费的表，各表需已有晚于
+   * 水电接续基准月的本租约读数（迁入起算读数或上次接续账单出账月）。
    */
   private isImportedRoomReadyForBillingDate(
     lease: Lease,
@@ -354,12 +349,18 @@ export class MeterReadingsService {
     baselines: ImportedReadingBaselines | undefined,
   ): boolean {
     const handover = lease.importHandover!;
+    const tenancy = { leaseId: lease.id };
     return (['water', 'power'] as const).every((kind) => {
       if (handover[`${kind}BillingMode`] !== 'METERED') return true;
       const type = kind === 'water' ? MeterType.WATER : MeterType.POWER;
-      const baselineDate = baselines?.[kind];
+      const baselineMonth = baselines?.[kind];
       return (
-        !!baselineDate && this.hasReadingAfter(roomHistory, type, baselineDate)
+        !!baselineMonth &&
+        hasTenancyReadingAfterMonthInList(
+          roomHistory?.get(type),
+          baselineMonth,
+          tenancy,
+        )
       );
     });
   }
@@ -405,7 +406,7 @@ export class MeterReadingsService {
         where: { id: In(readingIds) },
       });
       for (const reading of readings)
-        dateById.set(reading.id, reading.readingDate);
+        dateById.set(reading.id, monthOf(reading.month));
     }
     const result = new Map<string, ImportedReadingBaselines>();
     for (const lease of leases) {
@@ -422,7 +423,7 @@ export class MeterReadingsService {
     return result;
   }
 
-  /** 批量取导入租约已出的水电接续账单终点（每租约每表最新 periodEnd） */
+  /** 批量取导入租约已出的水电接续账单出账月（每租约每表最新 periodEnd 归月） */
   private async findImportedUtilityBillEnds(
     leaseIds: string[],
   ): Promise<Map<string, ImportedReadingBaselines>> {
@@ -447,7 +448,7 @@ export class MeterReadingsService {
     for (const row of rows) {
       const kind = row.name === '水费' ? 'water' : 'power';
       const current = result.get(row.leaseId) ?? { water: null, power: null };
-      current[kind] = new Date(row.periodEnd);
+      current[kind] = monthOf(row.periodEnd);
       result.set(row.leaseId, current);
     }
     return result;
@@ -465,11 +466,11 @@ export class MeterReadingsService {
     const roomIds = [...new Set(leases.map((lease) => lease.roomId))];
     if (roomIds.length === 0) return { items: [], total };
 
-    // 一次取出全部读数按日期倒序，内存中按房间按表计分组，供最新读数与齐全性判断
+    // 一次取出全部读数按月份倒序，内存中按房间按表计分组，供最新读数与齐全性判断
     const readings = await this.meterReadings().find({
       where: { meter: { roomId: In(roomIds) } },
       relations: { meter: true },
-      order: { readingDate: 'DESC' },
+      order: { month: 'DESC', createdAt: 'DESC' },
     });
     const historyByRoom = new Map<string, Map<MeterType, MeterReading[]>>();
     for (const reading of readings) {
@@ -489,11 +490,18 @@ export class MeterReadingsService {
     const importedBaselines =
       await this.resolveImportedReadingBaselines(leases);
 
-    const today = dayjs.utc(businessToday()).startOf('day');
+    const today = dayjs.utc(businessDateStart()).startOf('day');
     const items = leases.map((lease) => {
       const roomHistory = historyByRoom.get(lease.roomId);
-      const water = roomHistory?.get(MeterType.WATER)?.[0];
-      const power = roomHistory?.get(MeterType.POWER)?.[0];
+      // 最新读数限本租约归属（同月换租客时各租约看各自的链）
+      const water =
+        roomHistory
+          ?.get(MeterType.WATER)
+          ?.find((reading) => reading.leaseId === lease.id) ?? null;
+      const power =
+        roomHistory
+          ?.get(MeterType.POWER)
+          ?.find((reading) => reading.leaseId === lease.id) ?? null;
       const nextBillingDate = this.billingEngine.getNextBillingDate(
         lease,
         today.toDate(),
@@ -525,9 +533,11 @@ export class MeterReadingsService {
         roomNo: lease.room.roomNo,
         apartmentId: lease.room.apartmentId,
         apartmentName: lease.room.apartment.name,
-        lastWaterReadingDate: water?.readingDate ?? null,
+        lastWaterMonth: water ? monthKeyOf(water.month) : null,
+        lastWaterRecordedAt: water?.createdAt ?? null,
         lastWaterValue: water?.value ?? null,
-        lastPowerReadingDate: power?.readingDate ?? null,
+        lastPowerMonth: power ? monthKeyOf(power.month) : null,
+        lastPowerRecordedAt: power?.createdAt ?? null,
         lastPowerValue: power?.value ?? null,
         nextBillingDate,
         readingsReady,

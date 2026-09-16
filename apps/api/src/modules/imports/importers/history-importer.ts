@@ -1,6 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, Raw } from 'typeorm';
-import { businessToday, dateKeyOf } from '../../../common/utils/date.util';
+import {
+  businessToday,
+  dateKeyOf,
+  monthKeyOf,
+  parseMonthKey,
+} from '../../../common/utils/date.util';
 import {
   Apartment,
   ApartmentStatus,
@@ -434,14 +439,14 @@ export class HistoryImporter {
     }
   }
 
-  /** 基准读数记在迁入当日：当日已有不同读数的表计必须先处理冲突 */
+  /** 基准读数记在迁入当月：当月已有不同读数的表计必须先处理冲突 */
   private async checkReadingSlots(
     manager: EntityManager,
     row: ImportBatchRow,
     room: Room,
     errors: ImportRowError[],
   ) {
-    const today = businessToday();
+    const thisMonth = monthKeyOf(businessToday());
     for (const [prefix, type, label] of [
       ['water', MeterType.WATER, '水'],
       ['power', MeterType.POWER, '电'],
@@ -455,14 +460,14 @@ export class HistoryImporter {
       if (!meter) continue;
       const existing = await manager.getRepository(MeterReading).findOneBy({
         meterId: meter.id,
-        readingDate: Raw((alias) => `${alias} = :dateKey`, { dateKey: today }),
+        month: parseMonthKey(thisMonth),
       });
       if (existing && cents(existing.value) !== cents(value))
         errors.push(
           this.error(
             row,
             `${prefix}Baseline`,
-            `${label}表今日（${today}）已有读数 ${existing.value}，与填写的上期读数不同，请核对后填写`,
+            `${label}表本月（${thisMonth}）已有读数 ${existing.value}，与填写的上期读数不同，请核对后填写`,
           ),
         );
     }
@@ -681,7 +686,7 @@ export class HistoryImporter {
     };
   }
 
-  /** 基准读数记在迁入当日并挂到租约：视为上期出账读数或签约初值，后续抄表从它接续用量 */
+  /** 基准读数记在迁入当月并挂到租约：视为上期出账读数或签约初值，后续抄表从它接续用量 */
   private saveBaselineReading(
     manager: EntityManager,
     row: ImportBatchRow,
@@ -708,7 +713,7 @@ export class HistoryImporter {
         return saveMeterReading(manager, {
           meterId: ensured.id,
           leaseId,
-          readingDate: new Date(`${today}T00:00:00Z`),
+          month: parseMonthKey(today),
           value,
           note: '历史迁入基准读数（上期出账/签约初值）',
         });

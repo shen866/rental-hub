@@ -1,8 +1,13 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { EntityManager, In, LessThanOrEqual, Not } from 'typeorm';
+import { EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { monthOf } from '../../../common/utils/date.util';
+import {
+  findTenancyReadingAtMonth,
+  findTenancyReadingBeforeMonth,
+} from '../../../common/utils/meter-readings';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
@@ -148,11 +153,7 @@ export class RentSettlementService {
       }
     }
 
-    const periodStart = await this.resolveTailPeriodStart(
-      lease,
-      terminateDate,
-      manager,
-    );
+    const periodStart = await this.resolveTailPeriodStart(lease, manager);
     if (dayjs(terminateDate).isBefore(periodStart, 'day')) {
       throw new BadRequestException('退租日早于最近出账日');
     }
@@ -210,10 +211,9 @@ export class RentSettlementService {
     };
   }
 
-  /** 确定尾期水电的起算日：最近出账日，无账单时为起租日。 */
+  /** 确定尾期水电的起算：最近出账日（无账单时为起租日）。 */
   private async resolveTailPeriodStart(
     lease: Lease,
-    terminateDate: Date,
     manager: EntityManager,
   ): Promise<Date> {
     const lastBill = await manager.getRepository(Bill).findOne({
@@ -226,11 +226,16 @@ export class RentSettlementService {
     return new Date(Math.max(...candidates.map((date) => date.getTime())));
   }
 
-  /** 使用退租日终表读数与累计衔接量结算尾期水电。 */
+  /**
+   * 使用退租日终表读数按月份结算尾期水电：
+   * 终读月晚于最后出账月时，终读作为终读月的月度读数入账，尾期 = 终读月 − 最后出账月读数；
+   * 同月退租时当月用量已随周期账单出账，尾期只轧差「终读 − 当月已出账读数」，
+   * 当月尚无读数（账单缺读数）时终读直接入账、上期取上一月读数，差额计入尾期。
+   */
   private async utilityCharge(
     lease: Lease,
     type: MeterType,
-    periodStart: Date,
+    tailStart: Date,
     finalValue: number,
     terminateDate: Date,
     manager: EntityManager,
@@ -240,21 +245,68 @@ export class RentSettlementService {
       type,
       manager,
     );
-    const previous = await manager.getRepository(MeterReading).findOne({
-      where: { meterId: meter.id, readingDate: LessThanOrEqual(periodStart) },
-      order: { readingDate: 'DESC' },
-    });
+    const repo = manager.getRepository(MeterReading);
+    const tenancy = { leaseId: lease.id };
+    const finalMonth = monthOf(terminateDate);
+    const lastBilledMonth = monthOf(tailStart);
+    const unitPrice =
+      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
+
+    if (finalMonth <= lastBilledMonth) {
+      const monthReading = await findTenancyReadingAtMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      );
+      if (monthReading)
+        return utilityAmount(
+          billingValue(monthReading),
+          addMoney(finalValue, monthReading.usageOffset ?? 0),
+          unitPrice,
+        );
+      await saveMeterReading(manager, {
+        meterId: meter.id,
+        leaseId: lease.id,
+        month: finalMonth,
+        value: finalValue,
+      });
+      const previous = await findTenancyReadingBeforeMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      );
+      return utilityAmount(
+        previous ? billingValue(previous) : meter.initialValue,
+        finalValue,
+        unitPrice,
+      );
+    }
+
     const current = await saveMeterReading(manager, {
       meterId: meter.id,
       leaseId: lease.id,
-      readingDate: dayjs.utc(terminateDate).startOf('day').toDate(),
+      month: finalMonth,
       value: finalValue,
     });
-    const previousValue = previous
-      ? billingValue(previous)
-      : meter.initialValue;
-    const unitPrice =
-      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
-    return utilityAmount(previousValue, billingValue(current), unitPrice);
+    const previous =
+      (await findTenancyReadingAtMonth(
+        repo,
+        meter.id,
+        lastBilledMonth,
+        tenancy,
+      )) ??
+      (await findTenancyReadingBeforeMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      ));
+    return utilityAmount(
+      previous ? billingValue(previous) : meter.initialValue,
+      billingValue(current),
+      unitPrice,
+    );
   }
 }

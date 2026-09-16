@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import {
   buildReadingCorrection,
   computeUtilityUsagePreview,
-  mergeReadingsByDate,
+  mergeReadingsByMonth,
   type MergedReadingRow,
 } from './meter-reading';
 
@@ -53,26 +53,30 @@ describe('computeUtilityUsagePreview', () => {
   });
 });
 
-describe('mergeReadingsByDate', () => {
-  it('合并同日水电读数并保留记录 id 与最近更正时间', () => {
-    const rows = mergeReadingsByDate([
+describe('mergeReadingsByMonth', () => {
+  it('合并同月水电读数并保留记录 id、录入/修改时间与最近更正时间', () => {
+    const rows = mergeReadingsByMonth([
       {
         id: 'w1',
         meterId: 'mw1',
-        readingDate: '2025-02-01',
+        month: '2025-02-01T00:00:00.000Z',
         value: 130,
         usageOffset: 0,
         meter: { type: 'WATER' },
+        createdAt: '2025-02-01T02:00:00Z',
+        updatedAt: '2025-02-03T00:00:00Z',
         correctedAt: '2025-02-03T00:00:00Z',
         correctionNote: '末位多录一个 0',
       },
       {
         id: 'p1',
         meterId: 'mp1',
-        readingDate: '2025-02-01',
+        month: '2025-02-01T00:00:00.000Z',
         value: 260,
         usageOffset: 0,
         meter: { type: 'POWER' },
+        createdAt: '2025-02-01T01:00:00Z',
+        updatedAt: '2025-02-01T01:00:00Z',
         correctedAt: null,
       },
     ] as MeterReading[]);
@@ -83,16 +87,45 @@ describe('mergeReadingsByDate', () => {
       powerValue: 260,
       waterReadingId: 'w1',
       powerReadingId: 'p1',
+      recordedAt: '2025-02-01T01:00:00Z',
+      updatedAt: '2025-02-03T00:00:00Z',
       correctedAt: '2025-02-03T00:00:00Z',
       note: '更正原因：末位多录一个 0',
     });
+  });
+
+  it('不同月份各自成行并按月份倒序返回', () => {
+    const rows = mergeReadingsByMonth([
+      {
+        id: 'w1',
+        meterId: 'mw1',
+        month: '2025-01-01T00:00:00.000Z',
+        value: 100,
+        usageOffset: 0,
+        meter: { type: 'WATER' },
+        createdAt: '2025-01-01T00:00:00Z',
+        updatedAt: '2025-01-01T00:00:00Z',
+      },
+      {
+        id: 'w2',
+        meterId: 'mw1',
+        month: '2025-02-01T00:00:00.000Z',
+        value: 130,
+        usageOffset: 0,
+        meter: { type: 'WATER' },
+        createdAt: '2025-02-01T00:00:00Z',
+        updatedAt: '2025-02-01T00:00:00Z',
+      },
+    ] as MeterReading[]);
+
+    expect(rows.map((row) => row.waterValue)).toEqual([130, 100]);
   });
 });
 
 describe('buildReadingCorrection', () => {
   const row: MergedReadingRow = {
-    key: '2025-02-01',
-    readingDate: '2025-02-01T00:00:00.000Z',
+    key: '2025-02-01T00:00:00.000Z',
+    month: '2025-02-01T00:00:00.000Z',
     waterValue: 130,
     powerValue: 260,
     waterReadingId: 'w1',
@@ -102,7 +135,7 @@ describe('buildReadingCorrection', () => {
   it('只提交实际改动的读数', () => {
     expect(
       buildReadingCorrection(row, {
-        readingDate: dayjs('2025-02-01'),
+        month: dayjs('2025-02-01'),
         waterValue: 130,
         powerValue: 1234,
       }),
@@ -112,31 +145,31 @@ describe('buildReadingCorrection', () => {
   it('无改动时返回空数组', () => {
     expect(
       buildReadingCorrection(row, {
-        readingDate: dayjs('2025-02-01'),
+        month: dayjs('2025-02-01'),
         waterValue: 130,
         powerValue: 260,
       }),
     ).toEqual([]);
   });
 
-  it('日期改动时同时作用于当天水电两条读数', () => {
+  it('月份改动时同时作用于当月水电两条读数', () => {
     expect(
       buildReadingCorrection(row, {
-        readingDate: dayjs('2025-02-03'),
+        month: dayjs('2025-03-01'),
         waterValue: 130,
         powerValue: 260,
       }),
     ).toEqual([
-      { readingId: 'w1', value: 130, readingDate: '2025-02-03' },
-      { readingId: 'p1', value: 260, readingDate: '2025-02-03' },
+      { readingId: 'w1', value: 130, month: '2025-03' },
+      { readingId: 'p1', value: 260, month: '2025-03' },
     ]);
   });
 
-  it('当天只有一条读数时忽略缺失的一条', () => {
+  it('当月只有一条读数时忽略缺失的一条', () => {
     expect(
       buildReadingCorrection(
         { ...row, powerReadingId: undefined, powerValue: undefined },
-        { readingDate: dayjs('2025-02-01'), waterValue: 131 },
+        { month: dayjs('2025-02-01'), waterValue: 131 },
       ),
     ).toEqual([{ readingId: 'w1', value: 131 }]);
   });

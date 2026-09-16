@@ -170,10 +170,19 @@ export class InitialSchema1788065803192 implements MigrationInterface {
       `CREATE TABLE "bill_items" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "billId" uuid NOT NULL, "category" "public"."bill_items_category_enum" NOT NULL, "name" character varying NOT NULL, "amount" numeric(12,2) NOT NULL DEFAULT '0', "periodStart" date NOT NULL, "periodEnd" date NOT NULL, "note" character varying, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "deletedAt" TIMESTAMP, CONSTRAINT "PK_729cb3e07036682e6695f4bac3f" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
-      `CREATE TABLE "meter_readings" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "meterId" uuid NOT NULL, "leaseId" uuid, "masterLeaseId" character varying, "readingDate" date NOT NULL, "value" numeric(12,2) NOT NULL, "note" character varying, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), CONSTRAINT "PK_e1a17bbc8bfc32c9d70adc7c2bc" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "meter_readings" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "meterId" uuid NOT NULL, "leaseId" uuid, "masterLeaseId" character varying, "month" date NOT NULL, "value" numeric(12,2) NOT NULL, "usageOffset" numeric(16,2) NOT NULL DEFAULT 0, "transition" jsonb, "note" character varying, "correctedAt" TIMESTAMP WITH TIME ZONE, "correctedById" uuid, "correctionNote" character varying, "previousValue" numeric(12,2), "previousMonth" date, "deletedAt" timestamp, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), CONSTRAINT "PK_e1a17bbc8bfc32c9d70adc7c2bc" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_be4b588a06113f0c4bc72e69bb" ON "meter_readings"  ("leaseId", "readingDate") `,
+      `CREATE INDEX "IDX_meter_readings_lease_month" ON "meter_readings" ("leaseId", "month")`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "uq_readings_lease_month" ON "meter_readings" ("meterId", "leaseId", "month") WHERE "leaseId" IS NOT NULL AND "deletedAt" IS NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "uq_readings_master_month" ON "meter_readings" ("meterId", "masterLeaseId", "month") WHERE "masterLeaseId" IS NOT NULL AND "deletedAt" IS NULL`,
+    );
+    await queryRunner.query(
+      `CREATE UNIQUE INDEX "uq_readings_orphan_month" ON "meter_readings" ("meterId", "month") WHERE "leaseId" IS NULL AND "masterLeaseId" IS NULL AND "deletedAt" IS NULL`,
     );
     await queryRunner.query(
       `CREATE TYPE "public"."checkouts_status_enum" AS ENUM('PENDING', 'INSPECTED', 'SETTLED', 'VOID')`,

@@ -17,9 +17,9 @@ import type { MeterReadingRoomDto } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { readingRegressionWarning } from '../../lib/meter-reading';
 
-/** 批量录入表单值：共用抄表日期与备注，读数按行填写 */
+/** 批量录入表单值：共用抄表月份与备注，读数按行填写 */
 interface BatchReadingFormValues {
-  readingDate: Dayjs;
+  month: Dayjs;
   note?: string;
   readings: {
     roomId: string;
@@ -31,7 +31,7 @@ interface BatchReadingFormValues {
 /**
  * 待抄表批量录入弹窗：一行一房填本期水电读数，一次请求提交全部房间。
  * 后端逐房间独立事务、部分成功：失败行标注原因，修正后可整表重交
- * （已成功房间同日同值重交幂等）。换表/回零请改用单间录入弹窗。
+ * （已成功房间同月同值重交幂等）。换表/回零请改用单间录入弹窗。
  */
 export function BatchMeterReadingModal({
   rooms,
@@ -86,7 +86,7 @@ export function BatchMeterReadingModal({
       data: {
         readings: values.readings.map((row) => ({
           roomId: row.roomId,
-          readingDate: values.readingDate.format('YYYY-MM-DD'),
+          month: values.month.format('YYYY-MM'),
           waterValue: row.waterValue,
           powerValue: row.powerValue,
           note: values.note || undefined,
@@ -192,7 +192,7 @@ export function BatchMeterReadingModal({
         form={form}
         layout="vertical"
         initialValues={{
-          readingDate: dayjs(),
+          month: dayjs(),
           readings: rooms.map((room) => ({
             roomId: room.roomId,
             waterValue: room.lastWaterValue ?? undefined,
@@ -202,12 +202,12 @@ export function BatchMeterReadingModal({
       >
         <div style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
           <Form.Item
-            name="readingDate"
-            label="抄表日期（全部房间共用）"
-            rules={[{ required: true, message: '请选择抄表日期' }]}
+            name="month"
+            label="抄表月份（全部房间共用）"
+            rules={[{ required: true, message: '请选择抄表月份' }]}
             style={{ marginBottom: 0, width: 200 }}
           >
-            <DatePicker style={{ width: '100%' }} />
+            <DatePicker picker="month" style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item
             name="note"

@@ -2,7 +2,7 @@ import type { MeterReading, MeterTransitionDto } from '@rental-hub/api-client';
 import type { Rule } from 'antd/es/form';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
-import { formatDate } from './format';
+import { formatDateTime, formatMonth } from './format';
 
 /** 距出账日天数（负数 = 已过出账日，0 = 今天，null = 无出账日） */
 export function daysUntilBilling(
@@ -43,9 +43,9 @@ export type MeterTransitionFormValues =
       reason: string;
     };
 
-/** 抄表录入表单值（房间分表与总表共用） */
+/** 抄表录入表单值（房间分表与总表共用；month 为归属月份，可提前选择下月） */
 export interface MeterReadingFormValues {
-  readingDate: Dayjs;
+  month: Dayjs;
   waterValue: number;
   powerValue: number;
   waterTransition?: MeterTransitionFormValues;
@@ -55,7 +55,7 @@ export interface MeterReadingFormValues {
 
 /** 抄表录入提交载荷（不含归属方 id） */
 export interface MeterReadingPayload {
-  readingDate: string;
+  month: string;
   waterValue: number;
   powerValue: number;
   waterTransition?: MeterTransitionDto;
@@ -113,12 +113,12 @@ function buildTransitionPayload(
   };
 }
 
-/** 已校验表单值 → 提交载荷：日期格式化、正常抄表剔除衔接、空备注剔除 */
+/** 已校验表单值 → 提交载荷：月份格式化（YYYY-MM）、正常抄表剔除衔接、空备注剔除 */
 export function buildReadingPayload(
   values: MeterReadingFormValues,
 ): MeterReadingPayload {
   return {
-    readingDate: values.readingDate.format('YYYY-MM-DD'),
+    month: values.month.format('YYYY-MM'),
     waterValue: values.waterValue,
     powerValue: values.powerValue,
     waterTransition: buildTransitionPayload(values.waterTransition),
@@ -141,35 +141,50 @@ export function readingRegressionWarning(
   };
 }
 
-/** 历史读数行：同一天的水/电两条记录合并为一行（保留各自记录 id 供更正） */
+/** 历史读数行：同月的水/电两条记录合并为一行（保留各自记录 id 供更正） */
 export interface MergedReadingRow {
   key: string;
-  readingDate: string;
+  /** 归属月份（读数记录的 month，ISO 日期字符串） */
+  month: string;
   waterValue?: number;
   powerValue?: number;
   waterReadingId?: string;
   powerReadingId?: string;
-  /** 该日任一读数最近一次被更正的时间（未被更正为空） */
+  /** 水/电两条中较早的录入时间 */
+  recordedAt?: string | null;
+  /** 任一读数最近一次被修改（更正/终读覆盖）的时间 */
+  updatedAt?: string | null;
+  /** 该月任一读数最近一次被更正的时间（未被更正为空） */
   correctedAt?: string | null;
   note?: string | null;
 }
 
-/** 取两个可空时间中较晚的一个，用于合并同一天两条读数的更正时间 */
+/** 取两个可空时间中较早的一个，用于合并同月两条读数的录入时间 */
+const earliestInstant = (
+  a?: string | null,
+  b?: string | null,
+): string | null => {
+  if (!a) return b ?? null;
+  if (!b) return a;
+  return a <= b ? a : b;
+};
+
+/** 取两个可空时间中较晚的一个，用于合并同月两条读数的修改时间 */
 const latestInstant = (a?: string | null, b?: string | null): string | null => {
   if (!a) return b ?? null;
   if (!b) return a;
   return a >= b ? a : b;
 };
 
-/** 按抄表日期合并水电读数（备注以「；」连接），按日期倒序返回 */
-export function mergeReadingsByDate(
+/** 按归属月份合并水电读数（备注以「；」连接），按月份倒序返回 */
+export function mergeReadingsByMonth(
   readings: MeterReading[],
 ): MergedReadingRow[] {
   const rows = new Map<string, MergedReadingRow>();
   for (const reading of readings) {
-    const row = rows.get(reading.readingDate) ?? {
-      key: reading.readingDate,
-      readingDate: reading.readingDate,
+    const row = rows.get(reading.month) ?? {
+      key: reading.month,
+      month: reading.month,
     };
     if (reading.meter?.type === 'WATER') {
       row.waterValue = reading.value;
@@ -178,6 +193,8 @@ export function mergeReadingsByDate(
       row.powerValue = reading.value;
       row.powerReadingId = reading.id;
     }
+    row.recordedAt = earliestInstant(row.recordedAt, reading.createdAt);
+    row.updatedAt = latestInstant(row.updatedAt, reading.updatedAt);
     row.correctedAt = latestInstant(row.correctedAt, reading.correctedAt);
     row.note =
       [
@@ -187,16 +204,14 @@ export function mergeReadingsByDate(
       ]
         .filter(Boolean)
         .join('；') || null;
-    rows.set(reading.readingDate, row);
+    rows.set(reading.month, row);
   }
-  return [...rows.values()].sort((a, b) =>
-    b.readingDate.localeCompare(a.readingDate),
-  );
+  return [...rows.values()].sort((a, b) => b.month.localeCompare(a.month));
 }
 
 /** 更正表单值（房间分表；水电读数可能只有一项有记录） */
 export interface ReadingCorrectionValues {
-  readingDate: Dayjs;
+  month: Dayjs;
   waterValue?: number;
   powerValue?: number;
   reason: string;
@@ -206,8 +221,8 @@ export interface ReadingCorrectionValues {
 export interface ReadingCorrectionItem {
   readingId: string;
   value: number;
-  /** 仅当抄表日期也被改动时携带 */
-  readingDate?: string;
+  /** 仅当归属月份也被改动时携带 */
+  month?: string;
 }
 
 /** 对比历史行与更正表单，产出实际改动的 PATCH 提交项（无改动返回空数组） */
@@ -215,8 +230,8 @@ export function buildReadingCorrection(
   row: MergedReadingRow,
   values: Partial<ReadingCorrectionValues>,
 ): ReadingCorrectionItem[] {
-  const dateKey = values.readingDate?.format('YYYY-MM-DD');
-  const dateChanged = !!dateKey && dateKey !== formatDate(row.readingDate);
+  const monthKey = values.month?.format('YYYY-MM');
+  const monthChanged = !!monthKey && monthKey !== formatMonth(row.month);
   const items: ReadingCorrectionItem[] = [];
   const push = (
     readingId: string | undefined,
@@ -224,11 +239,11 @@ export function buildReadingCorrection(
     nextValue: number | undefined,
   ) => {
     if (!readingId || nextValue === undefined) return;
-    if (!dateChanged && nextValue === originalValue) return;
+    if (!monthChanged && nextValue === originalValue) return;
     items.push({
       readingId,
       value: nextValue,
-      ...(dateChanged ? { readingDate: dateKey } : {}),
+      ...(monthChanged ? { month: monthKey } : {}),
     });
   };
   push(row.waterReadingId, row.waterValue, values.waterValue);
@@ -239,24 +254,36 @@ export function buildReadingCorrection(
 /** 历史读数表格列（抄表管理 / 总表抄表 / 拿房合同抄表 Tab 共用） */
 export const readingHistoryColumns: ColumnsType<MergedReadingRow> = [
   {
-    title: '抄表日期',
-    dataIndex: 'readingDate',
-    width: 115,
-    render: formatDate,
+    title: '月份',
+    dataIndex: 'month',
+    width: 90,
+    render: formatMonth,
   },
   {
     title: '水表读数',
     dataIndex: 'waterValue',
-    width: 110,
+    width: 100,
     align: 'right',
     render: (v: number | undefined) => v ?? '-',
   },
   {
     title: '电表读数',
     dataIndex: 'powerValue',
-    width: 110,
+    width: 100,
     align: 'right',
     render: (v: number | undefined) => v ?? '-',
+  },
+  {
+    title: '录入时间',
+    dataIndex: 'recordedAt',
+    width: 130,
+    render: formatDateTime,
+  },
+  {
+    title: '更新时间',
+    dataIndex: 'updatedAt',
+    width: 130,
+    render: formatDateTime,
   },
   {
     title: '备注',

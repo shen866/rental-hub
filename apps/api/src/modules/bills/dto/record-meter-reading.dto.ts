@@ -1,22 +1,15 @@
 import { Type } from 'class-transformer';
-import { ValidateNested } from 'class-validator';
+import { Matches, ValidateNested } from 'class-validator';
 import { MeterTransitionDto } from './meter-transition.dto';
-import {
-  IsDateString,
-  IsNumber,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Min,
-} from 'class-validator';
+import { IsNumber, IsOptional, IsString, IsUUID, Min } from 'class-validator';
 
-/** 录入抄表读数请求（同房间同日期水电各一条） */
+/** 录入抄表读数请求（每表计每租约每月一条；month 为 YYYY-MM，可提前录入下月） */
 export class RecordMeterReadingDto {
   @IsUUID()
   roomId: string;
 
-  @IsDateString()
-  readingDate: string;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: '月份格式应为 YYYY-MM' })
+  month: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)

@@ -9,7 +9,7 @@ import {
 import type { Bill, LeaseBillGroupDto } from '@rental-hub/api-client';
 import { isBackfillablePendingBill } from '../../lib/bill';
 import { computeUtilityUsagePreview } from '../../lib/meter-reading';
-import { formatDate } from '../../lib/format';
+import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import UtilityAmountPreview from './UtilityAmountPreview';
 
@@ -88,7 +88,7 @@ export function RoomReadingBackfillModal({
     if (!group) initializedLeaseRef.current = null;
   }, [group, form]);
 
-  // 查该房间 ≤ 第一期起点的历史读数（后端按 readingDate DESC 返回），用于回填首期上期读数
+  // 上期读数 = 首期周期起点所在月的读数（出账按月匹配：上期 = 计费周期起点月份）
   const firstPeriodStart = useMemo(
     () =>
       pendingBills.length > 0
@@ -96,13 +96,16 @@ export function RoomReadingBackfillModal({
         : undefined,
     [pendingBills],
   );
+  const previousMonth = firstPeriodStart
+    ? dayjs(firstPeriodStart).startOf('month').format('YYYY-MM')
+    : undefined;
   const roomId = pendingBills[0]?.lease?.roomId;
   const { data: readingsData } = useMeterReadingsControllerList(
-    roomId ? { roomId, endDate: firstPeriodStart, pageSize: 1000 } : undefined,
+    roomId ? { roomId, endMonth: previousMonth, pageSize: 1000 } : undefined,
     { query: { enabled: pendingBills.length > 0 && !!roomId } },
   );
 
-  // 按表类型各取最新一条（列表已 DESC）作为首期上期读数，仅填空字段、不覆盖用户手填
+  // 按表类型各取本租约最新一条（列表已按月份 DESC）作为首期上期读数，仅填空字段、不覆盖用户手填
   useEffect(() => {
     if (pendingBills.length === 0 || !readingsData) return;
     const readings = readingsData.data?.items ?? [];
@@ -110,8 +113,9 @@ export function RoomReadingBackfillModal({
       readings.find(
         (r) =>
           r.meter?.type === type &&
-          (!firstPeriodStart ||
-            !dayjs(r.readingDate).isAfter(dayjs(firstPeriodStart), 'day')),
+          r.leaseId === pendingBills[0].leaseId &&
+          (!previousMonth ||
+            !dayjs(r.month).isAfter(dayjs(previousMonth), 'month')),
       )?.value;
     const prevWater = latest('WATER');
     const prevPower = latest('POWER');
@@ -133,7 +137,7 @@ export function RoomReadingBackfillModal({
         ...form.getFieldValue(['periods', 0]),
         ...patch,
       });
-  }, [pendingBills, readingsData, firstPeriodStart, form]);
+  }, [pendingBills, readingsData, previousMonth, form]);
 
   const periodsValues = Form.useWatch('periods', form);
 
@@ -294,8 +298,8 @@ export function RoomReadingBackfillModal({
                   }}
                 >
                   <div style={{ fontWeight: 500, marginBottom: 8 }}>
-                    {dayjs(bill.billingDate).format('YYYY-MM')}账期 · 计费区间{' '}
-                    {formatDate(period.start)} ~ {formatDate(period.end)}
+                    {dayjs(bill.billingDate).format('YYYY-MM')}账期 · 上期月份{' '}
+                    {formatMonth(period.start)}
                     {periodErrors[bill.id] && (
                       <span
                         style={{
