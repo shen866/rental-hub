@@ -83,13 +83,14 @@ describe('BillingEngineService', () => {
       ...overrides,
     }) as Lease;
 
-  /** 含水电条目的待抄表账单（applyUtilityReading 系列共用） */
+  /** 含水电条目的待抄表账单（applyUtilityReading 系列共用；出账日 2025-02-01） */
   const billWithUtilityItems = () => ({
     id: 'b1',
     leaseId: 'l1',
     status: BillStatus.PENDING,
     paidAmount: 0,
     revision: 0,
+    billingDate: utc('2025-02-01'),
     lease: buildLease(),
     items: [
       {
@@ -594,16 +595,15 @@ describe('BillingEngineService', () => {
       );
     });
 
-    it('起止读数为同一条记录时视为读数不足（PENDING）', async () => {
+    it('起止读数缺失时水电条目按 0 出账待补齐', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({ nextBillingDate: utc('2025-02-01') }),
       );
       billsRepo.find.mockResolvedValue([]);
+      // 仅上期读数存在、本期读数缺失
       meterReadingsRepo.findOne
         .mockResolvedValueOnce({ id: 'w1', value: 100 })
-        .mockResolvedValueOnce({ id: 'w1', value: 100 })
-        .mockResolvedValueOnce({ id: 'p1', value: 200 })
-        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+        .mockResolvedValue(null);
       await service.billUpTo('l1', { horizon: utc('2025-02-01') });
       expect(billsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: BillStatus.PENDING }),
@@ -847,11 +847,12 @@ describe('BillingEngineService', () => {
       // 相同读数幂等复用，禁止覆盖历史
       expect(meterReadingsRepo.update).not.toHaveBeenCalled();
       expect(meterReadingsRepo.save).toHaveBeenCalledTimes(3);
+      // 补录读数按出账月归属：出账日 2025-02-01 → 上期 2025-01、本期 2025-02
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           leaseId: 'l1',
           meterId: 'mw1',
-          readingDate: utc('2025-01-31'),
+          month: utc('2025-02-01'),
           value: 130,
         }),
       );
@@ -1167,13 +1168,13 @@ describe('BillingEngineService', () => {
       meterReadingsRepo.findOneByOrFail.mockResolvedValue({
         id: 'reading-base',
         meterId: 'mw1',
-        readingDate: utc('2026-08-31'),
+        month: utc('2026-08-01'),
         value: 120,
       });
       meterReadingsRepo.findOne.mockResolvedValue({
         id: 'reading-current',
         meterId: 'mw1',
-        readingDate: utc('2026-09-05'),
+        month: utc('2026-09-01'),
         value: 123,
       });
 
@@ -1189,8 +1190,8 @@ describe('BillingEngineService', () => {
           name: '水费',
           category: BillCategory.UTILITY,
           amount: 15,
-          periodStart: utc('2026-08-31'),
-          periodEnd: utc('2026-09-05'),
+          periodStart: utc('2026-08-01'),
+          periodEnd: utc('2026-09-30'),
         }),
       ]);
       // 游标懒收养到首个周期出账日（≥ rentFrom）

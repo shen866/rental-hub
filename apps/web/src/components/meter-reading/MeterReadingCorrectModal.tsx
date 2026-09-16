@@ -10,7 +10,7 @@ import {
   Typography,
 } from 'antd';
 import dayjs from 'dayjs';
-import { formatDateTime } from '../../lib/format';
+import { formatDateTime, formatMonth } from '../../lib/format';
 import {
   buildReadingCorrection,
   type MergedReadingRow,
@@ -21,7 +21,7 @@ import {
 interface MeterReadingCorrectModalProps {
   open: boolean;
   title: string;
-  /** 被更正的历史读数行（同一天的水/电合并行） */
+  /** 被更正的历史读数行（同月的水/电合并行） */
   row: MergedReadingRow | null;
   confirmLoading: boolean;
   onCancel: () => void;
@@ -29,7 +29,7 @@ interface MeterReadingCorrectModalProps {
 }
 
 /**
- * 抄表读数更正弹窗（房间分表）：改表盘读数/抄表日期并必填原因，
+ * 抄表读数更正弹窗（房间分表）：改表盘读数/归属月份并必填原因，
  * 只提交实际改动的读数；提交后由后端留痕并重算受影响账单。
  */
 export function MeterReadingCorrectModal({
@@ -46,7 +46,7 @@ export function MeterReadingCorrectModal({
   useEffect(() => {
     if (!open || !row) return;
     form.setFieldsValue({
-      readingDate: dayjs(row.readingDate),
+      month: dayjs(row.month),
       waterValue: row.waterValue,
       powerValue: row.powerValue,
       reason: '',
@@ -87,8 +87,8 @@ export function MeterReadingCorrectModal({
         size="small"
         style={{ marginBottom: 16 }}
       >
-        <Descriptions.Item label="原抄表日期">
-          {formatDateTime(row?.readingDate)}
+        <Descriptions.Item label="原月份">
+          {formatMonth(row?.month)}
         </Descriptions.Item>
         <Descriptions.Item label="原水表读数">
           {row?.waterValue ?? '-'}
@@ -115,11 +115,11 @@ export function MeterReadingCorrectModal({
         style={{ marginTop: 16 }}
       >
         <Form.Item
-          name="readingDate"
-          label="抄表日期"
-          rules={[{ required: true, message: '请选择抄表日期' }]}
+          name="month"
+          label="归属月份"
+          rules={[{ required: true, message: '请选择归属月份' }]}
         >
-          <DatePicker style={{ width: '100%' }} />
+          <DatePicker picker="month" style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item
           name="waterValue"
@@ -166,7 +166,7 @@ export function MeterReadingCorrectModal({
           />
         </Form.Item>
         <Typography.Text type="secondary">
-          未改动的读数不会提交；日期改动会同时作用于当天的水电读数。
+          未改动的读数不会提交；月份改动会同时作用于当月的水电读数。
         </Typography.Text>
       </Form>
     </Modal>

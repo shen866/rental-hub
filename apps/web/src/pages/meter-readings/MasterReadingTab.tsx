@@ -12,10 +12,10 @@ import {
 } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
-import { formatDate } from '../../lib/format';
+import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
-  mergeReadingsByDate,
+  mergeReadingsByMonth,
   withinBillingWindow,
 } from '../../lib/meter-reading';
 import {
@@ -71,7 +71,7 @@ export function MasterReadingTab() {
     { query: { enabled: !!historyLease } },
   );
   const historyRows = useMemo(
-    () => mergeReadingsByDate(historyQuery.data?.data?.items ?? []),
+    () => mergeReadingsByMonth(historyQuery.data?.data?.items ?? []),
     [historyQuery.data],
   );
 
@@ -122,14 +122,14 @@ export function MasterReadingTab() {
       ),
     },
     {
-      title: '最近抄表日',
-      key: 'lastReadingDate',
-      width: 110,
+      title: '最近抄表月份',
+      key: 'lastReadingMonth',
+      width: 105,
       render: (_, row) => {
-        const dates = [row.lastWaterReadingDate, row.lastPowerReadingDate]
-          .filter((d): d is string => !!d)
+        const months = [row.lastWaterMonth, row.lastPowerMonth]
+          .filter((m): m is string => !!m)
           .sort();
-        return dates.length ? formatDate(dates[dates.length - 1]) : '-';
+        return months.length ? formatMonth(months[months.length - 1]) : '-';
       },
     },
     {

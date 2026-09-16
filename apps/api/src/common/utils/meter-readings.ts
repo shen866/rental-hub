@@ -1,6 +1,6 @@
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { IsNull, LessThan, LessThanOrEqual, Repository } from 'typeorm';
 import { MeterReading } from '../../modules/bills/entities/meter-reading.entity';
-import { startOfDay } from './date.util';
+import { monthOf, startOfMonth } from './date.util';
 
 export type UtilityReadings = {
   previousWater: MeterReading | null;
@@ -9,60 +9,107 @@ export type UtilityReadings = {
   currentPower: MeterReading | null;
 };
 
-/** 读数齐全要求：起止均有读数且不是同一条记录 */
+/** 读数归属域（分表按租约、总表按拿房合同），「每月一条」的唯一范围 */
+export type ReadingTenancy = {
+  leaseId?: string | null;
+  masterLeaseId?: string | null;
+};
+
+/** 读数齐全要求：本期与上期月份的读数均已登记 */
 export const hasCompleteUtilityReadings = (
   readings: UtilityReadings,
 ): boolean => {
   const { previousWater, currentWater, previousPower, currentPower } = readings;
-  return (
-    !!previousWater &&
-    !!currentWater &&
-    previousWater.id !== currentWater.id &&
-    !!previousPower &&
-    !!currentPower &&
-    previousPower.id !== currentPower.id
-  );
+  return !!previousWater && !!currentWater && !!previousPower && !!currentPower;
 };
 
-/** 查找表计在指定日期或之前最近的一条读数 */
-export const findReadingAtOrBefore = async (
+const monthKey = (month: Date): number => startOfMonth(month).valueOf();
+
+const matchesTenancy = (reading: MeterReading, tenancy: ReadingTenancy) =>
+  (reading.leaseId ?? null) === (tenancy.leaseId ?? null) &&
+  (reading.masterLeaseId ?? null) === (tenancy.masterLeaseId ?? null);
+
+const tenancyWhere = (
+  meterId: string,
+  month: Date,
+  tenancy: ReadingTenancy,
+) => ({
+  meterId,
+  month: monthOf(month),
+  leaseId: tenancy.leaseId ?? IsNull(),
+  masterLeaseId: tenancy.masterLeaseId ?? IsNull(),
+});
+
+/** 查找归属域在某月的读数（每月至多一条，异常多条时取最近录入的一条） */
+export const findTenancyReadingAtMonth = async (
   repo: Repository<MeterReading>,
   meterId: string,
-  date: Date,
+  month: Date,
+  tenancy: ReadingTenancy,
 ): Promise<MeterReading | null> => {
   return repo.findOne({
-    where: { meterId, readingDate: LessThanOrEqual(startOfDay(date).toDate()) },
-    order: { readingDate: 'DESC' },
+    where: tenancyWhere(meterId, month, tenancy),
+    order: { createdAt: 'DESC' },
+  });
+};
+
+/** 查找归属域在指定月份之前最近的一条读数（尾期结算起算用） */
+export const findTenancyReadingBeforeMonth = async (
+  repo: Repository<MeterReading>,
+  meterId: string,
+  month: Date,
+  tenancy: ReadingTenancy,
+): Promise<MeterReading | null> => {
+  return repo.findOne({
+    where: {
+      ...tenancyWhere(meterId, month, tenancy),
+      month: LessThan(monthOf(month)),
+    },
+    order: { month: 'DESC', createdAt: 'DESC' },
   });
 };
 
 /**
- * 在已取回的表计读数列表（按抄表日期倒序）中找指定日期前（含）最近一条，
- * 与 findReadingAtOrBefore 同语义，用于列表场景免逐条查询。
+ * 在已取回的表计读数列表（按月份倒序）中找归属域某月的读数，
+ * 与 findTenancyReadingAtMonth 同语义，用于列表场景免逐条查询。
  */
-export const findReadingAtOrBeforeInList = (
+export const findTenancyReadingAtMonthInList = (
   readings: MeterReading[] | undefined,
-  date: Date,
+  month: Date,
+  tenancy: ReadingTenancy,
 ): MeterReading | null => {
   if (!readings) return null;
-  const day = startOfDay(date).valueOf();
+  const key = monthKey(month);
   return (
-    readings.find((r) => startOfDay(r.readingDate).valueOf() <= day) ?? null
+    readings.find(
+      (reading) =>
+        monthKey(reading.month) === key && matchesTenancy(reading, tenancy),
+    ) ?? null
   );
 };
 
-/** 表计分组读数在指定后付周期起止是否齐全（hasCompleteUtilityReadings 的内存版） */
-export const hasCompleteUtilityReadingsInList = (input: {
-  waterReadings?: MeterReading[];
-  powerReadings?: MeterReading[];
-  periodStart: Date;
-  periodEnd: Date;
-}): boolean => {
-  const { waterReadings, powerReadings, periodStart, periodEnd } = input;
-  return hasCompleteUtilityReadings({
-    previousWater: findReadingAtOrBeforeInList(waterReadings, periodStart),
-    currentWater: findReadingAtOrBeforeInList(waterReadings, periodEnd),
-    previousPower: findReadingAtOrBeforeInList(powerReadings, periodStart),
-    currentPower: findReadingAtOrBeforeInList(powerReadings, periodEnd),
+/** 列表中是否存在归属域月份晚于指定月的读数（导入租约接续就绪判断用） */
+export const hasTenancyReadingAfterMonthInList = (
+  readings: MeterReading[] | undefined,
+  month: Date,
+  tenancy: ReadingTenancy,
+): boolean => {
+  if (!readings) return false;
+  const key = monthKey(month);
+  return readings.some(
+    (reading) =>
+      monthKey(reading.month) > key && matchesTenancy(reading, tenancy),
+  );
+};
+
+/** 查找表计在指定月份（含）之前最近的一条读数（不限归属域，估算/统计场景用） */
+export const findReadingAtOrBeforeMonth = async (
+  repo: Repository<MeterReading>,
+  meterId: string,
+  month: Date,
+): Promise<MeterReading | null> => {
+  return repo.findOne({
+    where: { meterId, month: LessThanOrEqual(monthOf(month)) },
+    order: { month: 'DESC', createdAt: 'DESC' },
   });
 };

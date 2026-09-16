@@ -45,31 +45,19 @@ describe('MasterMeterService listTasks', () => {
       ...overrides,
     }) as MasterLease;
 
-  /** 总表读数构造：按 meterId 归属 */
+  /** 总表读数构造：月份归属、按拿房合同归属 */
   const reading = (
     masterLeaseId: string,
     type: MeterType,
-    readingDate: string,
+    month: string,
     value: number,
   ) => ({
-    id: `${masterLeaseId}-${type}-${readingDate}`,
+    id: `${masterLeaseId}-${type}-${month}`,
     meterId: `meter-apt-${masterLeaseId}-${type}`,
-    readingDate: new Date(`${readingDate}T00:00:00Z`),
+    masterLeaseId,
+    month: new Date(`${month}-01T00:00:00Z`),
     value,
   });
-
-  /** mock 月度账期：postpaid = [出账日 - 1 月, 出账日 - 1 天] */
-  const mockMonthlyPeriods = () => {
-    expenseEngine.calculateBillingPeriods.mockImplementation(
-      (_ml: unknown, billingDate: Date) => ({
-        prepaid: { start: billingDate, end: billingDate },
-        postpaid: {
-          start: dayjs.utc(billingDate).subtract(1, 'month').toDate(),
-          end: dayjs.utc(billingDate).subtract(1, 'day').toDate(),
-        },
-      }),
-    );
-  };
 
   const mockReadingCounts = (
     rows: { masterLeaseId: string; count: string }[],
@@ -137,20 +125,19 @@ describe('MasterMeterService listTasks', () => {
     expect(result.total).toBe(1);
   });
 
-  it('返回最新总表读数与公寓名/房东名', async () => {
+  it('返回本合同最新总表读数与公寓名/房东名', async () => {
     masterLeaseQueries.findEffective.mockResolvedValue([
       makeMasterLease('ml1', {
         nextBillingDate: dayjs.utc().add(2, 'day').startOf('day').toDate(),
       }),
     ]);
-    // 生产查询按抄表日期倒序返回，首条即最新
+    // 生产查询按月份倒序返回，首条即最新
     meterReadingsRepo.find.mockResolvedValue([
-      reading('ml1', MeterType.WATER, '2025-02-01', 130),
-      reading('ml1', MeterType.WATER, '2025-01-01', 100),
-      reading('ml1', MeterType.POWER, '2025-02-01', 260),
+      reading('ml1', MeterType.WATER, '2025-02', 130),
+      reading('ml1', MeterType.WATER, '2025-01', 100),
+      reading('ml1', MeterType.POWER, '2025-02', 260),
     ]);
     mockReadingCounts([{ masterLeaseId: 'ml1', count: '3' }]);
-    mockMonthlyPeriods();
 
     const result = await service.listTasks();
     expect(result.items[0]).toEqual(
@@ -158,7 +145,9 @@ describe('MasterMeterService listTasks', () => {
         masterLeaseId: 'ml1',
         apartmentName: '公寓ml1',
         landlordName: '房东ml1',
+        lastWaterMonth: '2025-02',
         lastWaterValue: 130,
+        lastPowerMonth: '2025-02',
         lastPowerValue: 260,
       }),
     );
@@ -166,7 +155,7 @@ describe('MasterMeterService listTasks', () => {
 
   it('按紧急程度排序：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄', async () => {
     const inTwoDays = dayjs.utc().add(2, 'day').startOf('day');
-    const periodStart = inTwoDays.subtract(1, 'month');
+    const billingMonth = inTwoDays.format('YYYY-MM');
     masterLeaseQueries.findEffective.mockResolvedValue([
       makeMasterLease('mlRead', {
         nextBillingDate: inTwoDays.toDate(),
@@ -181,29 +170,17 @@ describe('MasterMeterService listTasks', () => {
         nextBillingDate: dayjs.utc().add(10, 'day').startOf('day').toDate(),
       }),
     ]);
-    // mlRead 本期水电起止读数齐全；mlPending/mlOverdue 仅历史读数（本期不齐）
+    // mlRead 出账月已有本合同水电读数；mlPending/mlOverdue 仅陈年旧读数
     meterReadingsRepo.find.mockResolvedValue([
-      reading(
-        'mlRead',
-        MeterType.WATER,
-        inTwoDays.subtract(2, 'day').format('YYYY-MM-DD'),
-        15,
-      ),
-      reading(
-        'mlRead',
-        MeterType.POWER,
-        inTwoDays.subtract(2, 'day').format('YYYY-MM-DD'),
-        25,
-      ),
-      reading('mlRead', MeterType.WATER, periodStart.format('YYYY-MM-DD'), 10),
-      reading('mlRead', MeterType.POWER, periodStart.format('YYYY-MM-DD'), 20),
-      reading('mlPending', MeterType.WATER, '2025-01-05', 30),
-      reading('mlPending', MeterType.POWER, '2025-01-05', 40),
-      reading('mlOverdue', MeterType.WATER, '2025-01-05', 50),
-      reading('mlOverdue', MeterType.POWER, '2025-01-05', 60),
+      reading('mlRead', MeterType.WATER, billingMonth, 15),
+      reading('mlRead', MeterType.POWER, billingMonth, 25),
+      reading('mlPending', MeterType.WATER, '2000-01', 30),
+      reading('mlPending', MeterType.POWER, '2000-01', 40),
+      reading('mlOverdue', MeterType.WATER, '2000-01', 50),
+      reading('mlOverdue', MeterType.POWER, '2000-01', 60),
     ]);
     mockReadingCounts([
-      { masterLeaseId: 'mlRead', count: '4' },
+      { masterLeaseId: 'mlRead', count: '2' },
       { masterLeaseId: 'mlPending', count: '2' },
       { masterLeaseId: 'mlOverdue', count: '2' },
     ]);
@@ -211,7 +188,6 @@ describe('MasterMeterService listTasks', () => {
     expenseRepo.find.mockResolvedValue([
       { id: 'e1', masterLeaseId: 'mlOverdue' },
     ]);
-    mockMonthlyPeriods();
 
     const result = await service.listTasks();
     expect(result.items.map((item) => item.masterLeaseId)).toEqual([

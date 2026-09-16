@@ -60,17 +60,18 @@ export function MeterReadingRecordModal({
         layout="vertical"
         preserve={false}
         initialValues={{
-          readingDate: dayjs(),
+          month: dayjs(),
           waterTransition: { kind: 'NORMAL' },
           powerTransition: { kind: 'NORMAL' },
         }}
       >
         <Form.Item
-          name="readingDate"
-          label="抄表日期"
-          rules={[{ required: true, message: '请选择抄表日期' }]}
+          name="month"
+          label="抄表月份"
+          extra="读数归属的出账月份，可提前录入下月读数"
+          rules={[{ required: true, message: '请选择抄表月份' }]}
         >
-          <DatePicker style={{ width: '100%' }} />
+          <DatePicker picker="month" style={{ width: '100%' }} />
         </Form.Item>
         <MeterReadingFields
           meter="water"

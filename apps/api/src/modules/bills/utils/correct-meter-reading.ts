@@ -1,16 +1,16 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { EntityManager, LessThan, MoreThan, Not, Raw } from 'typeorm';
-import { dateKeyOf, startOfDay } from '../../../common/utils/date.util';
+import { EntityManager, IsNull, LessThan, MoreThan, Not } from 'typeorm';
+import { monthOf } from '../../../common/utils/date.util';
 import { addMoney } from '../../../common/utils/money.util';
 import { Meter } from '../../apartments/entities/meter.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { billingValue } from './meter-usage';
 
 type CorrectReadingInput = {
-  /** 新的表盘读数（不传表示只改日期） */
+  /** 新的表盘读数（不传表示只改月份） */
   value?: number;
-  /** 新的抄表日期（不传表示只改读数） */
-  readingDate?: Date;
+  /** 新的归属月份（不传表示只改读数） */
+  month?: Date;
   /** 更正原因（必填，随读数留痕） */
   reason: string;
   /** 更正经办人 */
@@ -21,7 +21,7 @@ type CorrectReadingInput = {
 
 /**
  * 在事务中锁定表计后更正房间分表读数：
- * 校验同日唯一与前后读数的累计顺序，只改 value/日期并写入更正留痕，不做物理删除。
+ * 校验同归属域同月唯一与前后月份读数的累计顺序，只改 value/月份并写入更正留痕，不做物理删除。
  */
 export async function correctMeterReading(
   manager: EntityManager,
@@ -47,38 +47,40 @@ export async function correctMeterReading(
   });
   const reading = await repo.findOneOrFail({ where: { id: readingId } });
   const value = input.value ?? reading.value;
-  // 未改日期时不重写 readingDate，避免对 date 列做无意义、且依赖驱动时区语义的往返归一化
-  const readingDate = input.readingDate
-    ? startOfDay(input.readingDate).toDate()
-    : reading.readingDate;
+  const month = input.month ? monthOf(input.month) : reading.month;
+  const leaseId = input.leaseId === undefined ? reading.leaseId : input.leaseId;
 
+  // 同归属域同月至多一条；同月换租客的另一份归属不受影响
   const duplicate = await repo.findOne({
     where: {
       meterId: reading.meterId,
+      month,
       id: Not(readingId),
-      readingDate: Raw((alias) => `${alias} = :dateKey`, {
-        dateKey: dateKeyOf(readingDate),
-      }),
+      leaseId: leaseId ?? IsNull(),
+      masterLeaseId: reading.masterLeaseId ?? IsNull(),
     },
   });
   if (duplicate)
-    throw new BadRequestException('该表在目标日期已有读数，请核对日期后再更正');
+    throw new BadRequestException(
+      '该归属在目标月份已有读数，请核对月份后再更正',
+    );
 
+  // 表计物理读数连续：上下限校验取全表相邻月份读数（不限归属域、排除自身）
   const previous = await repo.findOne({
     where: {
       meterId: reading.meterId,
       id: Not(readingId),
-      readingDate: LessThan(readingDate),
+      month: LessThan(month),
     },
-    order: { readingDate: 'DESC', createdAt: 'DESC' },
+    order: { month: 'DESC', createdAt: 'DESC' },
   });
   const next = await repo.findOne({
     where: {
       meterId: reading.meterId,
       id: Not(readingId),
-      readingDate: MoreThan(readingDate),
+      month: MoreThan(month),
     },
-    order: { readingDate: 'ASC', createdAt: 'ASC' },
+    order: { month: 'ASC', createdAt: 'ASC' },
   });
 
   const correctedBillingValue = addMoney(value, reading.usageOffset ?? 0);
@@ -98,13 +100,13 @@ export async function correctMeterReading(
     repo.create({
       ...reading,
       value,
-      readingDate,
-      leaseId: input.leaseId === undefined ? reading.leaseId : input.leaseId,
+      month,
+      leaseId,
       correctedAt: new Date(),
       correctedById: input.userId,
       correctionNote: input.reason,
       previousValue: reading.value,
-      previousReadingDate: reading.readingDate,
+      previousMonth: reading.month,
     }),
   );
 }

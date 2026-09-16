@@ -2508,18 +2508,20 @@
             }
           },
           {
-            "name": "startDate",
+            "name": "startMonth",
             "required": false,
             "in": "query",
             "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
               "type": "string"
             }
           },
           {
-            "name": "endDate",
+            "name": "endMonth",
             "required": false,
             "in": "query",
             "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
               "type": "string"
             }
           }
@@ -7984,10 +7986,10 @@
             "nullable": true,
             "description": "总表读数归属的拿房合同（分表读数为空）"
           },
-          "readingDate": {
+          "month": {
             "format": "date-time",
             "type": "string",
-            "description": "抄表日期（UTC 零点）"
+            "description": "读数归属月份（当月 1 号 UTC 零点），出账按月匹配的唯一业务键"
           },
           "value": {
             "type": "number"
@@ -8030,11 +8032,11 @@
             "nullable": true,
             "description": "更正前的表盘读数（审计：本次更正改掉的原值）"
           },
-          "previousReadingDate": {
+          "previousMonth": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "更正前的抄表日期（审计：本次更正改掉的原日期）"
+            "description": "更正前的归属月份（审计：本次更正改掉的原月份）"
           },
           "meter": {
             "$ref": "#/components/schemas/Meter"
@@ -8056,16 +8058,22 @@
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "最近一次修改时间（含更正、退租终读覆盖）"
           }
         },
         "required": [
           "id",
           "meterId",
-          "readingDate",
+          "month",
           "value",
           "usageOffset",
           "meter",
-          "createdAt"
+          "createdAt",
+          "updatedAt"
         ]
       },
       "PaginatedMeterReading": {
@@ -8110,27 +8118,37 @@
             "type": "string",
             "description": "公寓名称"
           },
-          "lastWaterReadingDate": {
+          "lastWaterMonth": {
+            "type": "string",
+            "nullable": true,
+            "description": "本租约最近一次水表读数月份（YYYY-MM，无读数时为 null）"
+          },
+          "lastWaterRecordedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "最近一次水表读数日期（无读数时为 null）"
+            "description": "本租约最近一次水表录入时间（无读数时为 null）"
           },
           "lastWaterValue": {
             "type": "number",
             "nullable": true,
-            "description": "最近一次水表读数（无读数时为 null）"
+            "description": "本租约最近一次水表读数（无读数时为 null）"
           },
-          "lastPowerReadingDate": {
+          "lastPowerMonth": {
+            "type": "string",
+            "nullable": true,
+            "description": "本租约最近一次电表读数月份（YYYY-MM，无读数时为 null）"
+          },
+          "lastPowerRecordedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "最近一次电表读数日期（无读数时为 null）"
+            "description": "本租约最近一次电表录入时间（无读数时为 null）"
           },
           "lastPowerValue": {
             "type": "number",
             "nullable": true,
-            "description": "最近一次电表读数（无读数时为 null）"
+            "description": "本租约最近一次电表读数（无读数时为 null）"
           },
           "nextBillingDate": {
             "format": "date-time",
@@ -8155,9 +8173,11 @@
           "roomNo",
           "apartmentId",
           "apartmentName",
-          "lastWaterReadingDate",
+          "lastWaterMonth",
+          "lastWaterRecordedAt",
           "lastWaterValue",
-          "lastPowerReadingDate",
+          "lastPowerMonth",
+          "lastPowerRecordedAt",
           "lastPowerValue",
           "nextBillingDate",
           "readingsReady",
@@ -8186,8 +8206,9 @@
             "type": "string",
             "format": "uuid"
           },
-          "readingDate": {
-            "type": "string"
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
           },
           "waterValue": {
             "type": "number",
@@ -8207,7 +8228,7 @@
             "type": "string"
           }
         },
-        "required": ["roomId", "readingDate", "waterValue", "powerValue"]
+        "required": ["roomId", "month", "waterValue", "powerValue"]
       },
       "RecordMeterReadingResultDto": {
         "type": "object",
@@ -8308,8 +8329,9 @@
             "type": "number",
             "minimum": 0
           },
-          "readingDate": {
-            "type": "string"
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
           },
           "reason": {
             "type": "string",
@@ -8452,7 +8474,7 @@
           },
           "initialWaterReading": {
             "type": "number",
-            "description": "初始水表读数（ACTIVE 时写入，readingDate 为起租日）",
+            "description": "初始水表读数（ACTIVE 时写入，月份为起租日所在月）",
             "minimum": 0
           },
           "initialPowerReading": {
@@ -10615,8 +10637,9 @@
       "RecordMasterMeterReadingDto": {
         "type": "object",
         "properties": {
-          "readingDate": {
-            "type": "string"
+          "month": {
+            "type": "string",
+            "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
           },
           "waterValue": {
             "type": "number",
@@ -10636,7 +10659,7 @@
             "type": "string"
           }
         },
-        "required": ["readingDate", "waterValue", "powerValue"]
+        "required": ["month", "waterValue", "powerValue"]
       },
       "RecordMasterMeterReadingResultDto": {
         "type": "object",
@@ -10704,27 +10727,37 @@
             "type": "string",
             "description": "房东名称"
           },
-          "lastWaterReadingDate": {
+          "lastWaterMonth": {
+            "type": "string",
+            "nullable": true,
+            "description": "本合同最近一次水表读数月份（YYYY-MM，无读数时为 null）"
+          },
+          "lastWaterRecordedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "最近一次水表读数日期（无读数时为 null）"
+            "description": "本合同最近一次水表录入时间（无读数时为 null）"
           },
           "lastWaterValue": {
             "type": "number",
             "nullable": true,
-            "description": "最近一次水表读数（无读数时为 null）"
+            "description": "本合同最近一次水表读数（无读数时为 null）"
           },
-          "lastPowerReadingDate": {
+          "lastPowerMonth": {
+            "type": "string",
+            "nullable": true,
+            "description": "本合同最近一次电表读数月份（YYYY-MM，无读数时为 null）"
+          },
+          "lastPowerRecordedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "最近一次电表读数日期（无读数时为 null）"
+            "description": "本合同最近一次电表录入时间（无读数时为 null）"
           },
           "lastPowerValue": {
             "type": "number",
             "nullable": true,
-            "description": "最近一次电表读数（无读数时为 null）"
+            "description": "本合同最近一次电表读数（无读数时为 null）"
           },
           "nextBillingDate": {
             "format": "date-time",
@@ -10743,9 +10776,11 @@
           "apartmentId",
           "apartmentName",
           "landlordName",
-          "lastWaterReadingDate",
+          "lastWaterMonth",
+          "lastWaterRecordedAt",
           "lastWaterValue",
-          "lastPowerReadingDate",
+          "lastPowerMonth",
+          "lastPowerRecordedAt",
           "lastPowerValue",
           "nextBillingDate",
           "readingStatus"

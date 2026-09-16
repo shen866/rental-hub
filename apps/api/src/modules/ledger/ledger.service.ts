@@ -2,13 +2,14 @@ import { billingValue } from '../bills';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, LessThanOrEqual, Not, In } from 'typeorm';
+import { DataSource, Not, In } from 'typeorm';
 import {
   addMoney,
   mulMoney,
   roundMoney,
   subMoney,
 } from '../../common/utils/money.util';
+import { findReadingAtOrBeforeMonth } from '../../common/utils/meter-readings';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import {
   Meter,
@@ -309,9 +310,10 @@ export class LedgerService {
     meterId: string,
     date: Date,
   ): Promise<MeterReading | null> {
-    return this.dataSource.getRepository(MeterReading).findOne({
-      where: { meterId, readingDate: LessThanOrEqual(date) },
-      order: { readingDate: 'DESC' },
-    });
+    return findReadingAtOrBeforeMonth(
+      this.dataSource.getRepository(MeterReading),
+      meterId,
+      date,
+    );
   }
 }

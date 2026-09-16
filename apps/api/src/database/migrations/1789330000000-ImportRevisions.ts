@@ -4,9 +4,6 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 export class ImportRevisions1789330000000 implements MigrationInterface {
   async up(runner: QueryRunner): Promise<void> {
     await runner.query(
-      `ALTER TABLE "meter_readings" ADD "deletedAt" timestamp`,
-    );
-    await runner.query(
       `CREATE TABLE "import_sources" (id uuid PRIMARY KEY DEFAULT uuid_generate_v4(), name varchar NOT NULL UNIQUE)`,
     );
     await runner.query(

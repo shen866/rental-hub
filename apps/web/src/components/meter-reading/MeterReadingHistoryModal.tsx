@@ -17,7 +17,7 @@ interface MeterReadingHistoryModalProps {
   onCancel: () => void;
 }
 
-/** 历史读数弹窗（房间分表 / 公寓总表共用）：按日期合并后的水电读数列表 */
+/** 历史读数弹窗（房间分表 / 公寓总表共用）：按月份合并后的水电读数列表 */
 export function MeterReadingHistoryModal({
   open,
   title,
@@ -58,7 +58,7 @@ export function MeterReadingHistoryModal({
       onCancel={onCancel}
       footer={null}
       destroyOnHidden
-      width={720}
+      width={880}
     >
       <Table<MergedReadingRow>
         rowKey="key"

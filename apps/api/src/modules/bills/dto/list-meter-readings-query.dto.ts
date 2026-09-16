@@ -1,4 +1,4 @@
-import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsEnum, IsOptional, IsUUID, Matches } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { MeterType } from '../entities/meter-reading.entity';
 
@@ -22,10 +22,10 @@ export class ListMeterReadingsQueryDto extends PaginationQueryDto {
   meterType?: MeterType;
 
   @IsOptional()
-  @IsDateString()
-  startDate?: string;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: '月份格式应为 YYYY-MM' })
+  startMonth?: string;
 
   @IsOptional()
-  @IsDateString()
-  endDate?: string;
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: '月份格式应为 YYYY-MM' })
+  endMonth?: string;
 }

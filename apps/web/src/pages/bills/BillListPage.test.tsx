@@ -680,12 +680,14 @@ describe('BillListPage 按房间补读数流', () => {
             {
               meter: { type: 'WATER' },
               value: 100,
-              readingDate: daysAgo(70),
+              month: daysAgo(70),
+              leaseId: 'lease-1',
             },
             {
               meter: { type: 'POWER' },
               value: 200,
-              readingDate: daysAgo(70),
+              month: daysAgo(70),
+              leaseId: 'lease-1',
             },
           ],
           total: 2,
@@ -725,8 +727,8 @@ describe('BillListPage 按房间补读数流', () => {
     const dialog = await openBackfillModal();
 
     // 两期同时展示（按账期从旧到新）
-    expect(within(dialog).getAllByText(/账期 · 计费区间/)).toHaveLength(2);
-    expect(within(dialog).getAllByText(/账期 · 计费区间/)[0]).toHaveTextContent(
+    expect(within(dialog).getAllByText(/账期 · 上期月份/)).toHaveLength(2);
+    expect(within(dialog).getAllByText(/账期 · 上期月份/)[0]).toHaveTextContent(
       `${dayjs(daysAgo(35)).format('YYYY-MM')}账期`,
     );
     expect(within(dialog).getByText(/共 2 期待补录/)).toBeInTheDocument();

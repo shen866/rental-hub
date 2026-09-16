@@ -27,9 +27,9 @@ const makeRoom = (
     roomNo: '101',
     apartmentId: 'apt-1',
     apartmentName: '公寓A',
-    lastWaterReadingDate: null,
+    lastWaterMonth: null,
     lastWaterValue: null,
-    lastPowerReadingDate: null,
+    lastPowerMonth: null,
     lastPowerValue: null,
     nextBillingDate: null,
     readingsReady: false,
@@ -107,14 +107,14 @@ describe('BatchMeterReadingModal', () => {
         readings: [
           {
             roomId: 'room-1',
-            readingDate: dayjs().format('YYYY-MM-DD'),
+            month: dayjs().format('YYYY-MM'),
             waterValue: 130,
             powerValue: 200,
             note: undefined,
           },
           {
             roomId: 'room-2',
-            readingDate: dayjs().format('YYYY-MM-DD'),
+            month: dayjs().format('YYYY-MM'),
             waterValue: 300,
             powerValue: 460,
             note: undefined,
@@ -145,10 +145,10 @@ describe('BatchMeterReadingModal', () => {
     batch.triggerSuccess({
       data: [
         { roomId: 'room-1', success: true },
-        { roomId: 'room-2', success: false, error: '该表当日已有读数' },
+        { roomId: 'room-2', success: false, error: '该表当月已有读数' },
       ],
     });
-    expect(await screen.findByText('该表当日已有读数')).toBeInTheDocument();
+    expect(await screen.findByText('该表当月已有读数')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     expect(onAnySaved).toHaveBeenCalledTimes(1);
   });

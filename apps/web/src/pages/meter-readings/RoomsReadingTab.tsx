@@ -14,10 +14,10 @@ import type { MeterReadingRoomDto } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
-import { formatDate } from '../../lib/format';
+import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
-  mergeReadingsByDate,
+  mergeReadingsByMonth,
   withinBillingWindow,
   type MergedReadingRow,
   type ReadingCorrectionItem,
@@ -95,7 +95,7 @@ export function RoomsReadingTab() {
     { query: { enabled: !!historyRoom } },
   );
   const historyRows = useMemo(
-    () => mergeReadingsByDate(historyQuery.data?.data?.items ?? []),
+    () => mergeReadingsByMonth(historyQuery.data?.data?.items ?? []),
     [historyQuery.data],
   );
 
@@ -118,7 +118,7 @@ export function RoomsReadingTab() {
 
   const correctMutation = useMeterReadingsControllerCorrect();
 
-  /** 更正读数：逐条提交实际改动的读数（同日水电各一条），汇总被重算的账单数 */
+  /** 更正读数：逐条提交实际改动的读数（同月水电各一条），汇总被重算的账单数 */
   const handleCorrectSubmit = async (
     items: ReadingCorrectionItem[],
     reason: string,
@@ -130,7 +130,7 @@ export function RoomsReadingTab() {
           id: item.readingId,
           data: {
             value: item.value,
-            readingDate: item.readingDate,
+            month: item.month,
             reason,
           },
         });
@@ -190,14 +190,14 @@ export function RoomsReadingTab() {
       ),
     },
     {
-      title: '最近抄表日',
-      key: 'lastReadingDate',
-      width: 110,
+      title: '最近抄表月份',
+      key: 'lastReadingMonth',
+      width: 105,
       render: (_, row) => {
-        const dates = [row.lastWaterReadingDate, row.lastPowerReadingDate]
-          .filter((d): d is string => !!d)
+        const months = [row.lastWaterMonth, row.lastPowerMonth]
+          .filter((m): m is string => !!m)
           .sort();
-        return dates.length ? formatDate(dates[dates.length - 1]) : '-';
+        return months.length ? formatMonth(months[months.length - 1]) : '-';
       },
     },
     {

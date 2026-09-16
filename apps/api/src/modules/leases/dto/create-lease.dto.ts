@@ -76,7 +76,7 @@ export class CreateLeaseDto {
   @Min(0)
   keyDepositAmount?: number;
 
-  /** 初始水表读数（ACTIVE 时写入，readingDate 为起租日） */
+  /** 初始水表读数（ACTIVE 时写入，月份为起租日所在月） */
   @IsOptional()
   @IsNumber()
   @Min(0)

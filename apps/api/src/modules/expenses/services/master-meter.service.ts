@@ -6,8 +6,12 @@ import utc from 'dayjs/plugin/utc';
 import { DataSource, In } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
-import { businessToday } from '../../../common/utils/date.util';
-import { hasCompleteUtilityReadingsInList } from '../../../common/utils/meter-readings';
+import {
+  businessDateStart,
+  monthKeyOf,
+  parseMonthKey,
+} from '../../../common/utils/date.util';
+import { findTenancyReadingAtMonthInList } from '../../../common/utils/meter-readings';
 import {
   readingTaskStatusRank,
   resolveReadingTaskStatus,
@@ -26,9 +30,10 @@ import { ExpenseEngineService } from './expense-engine.service';
 
 dayjs.extend(utc);
 
-/** 总表抄表入参（同日期水电各一条） */
+/** 总表抄表入参（每拿房合同每月一条；month 为 YYYY-MM，可提前录入下月） */
 export type RecordMasterMeterReadingInput = {
-  readingDate: string;
+  /** 读数归属月份（YYYY-MM） */
+  month: string;
   waterValue: number;
   powerValue: number;
   note?: string;
@@ -61,7 +66,7 @@ export class MasterMeterService {
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
 
-    const readingDate = dayjs.utc(input.readingDate).startOf('day').toDate();
+    const month = parseMonthKey(input.month);
     const waterMeter = await this.metersService.findOrCreateApartmentMeter(
       masterLease.apartmentId,
       MeterType.WATER,
@@ -74,7 +79,7 @@ export class MasterMeterService {
     const baseReading = {
       masterLeaseId: masterLease.id,
       leaseId: null,
-      readingDate,
+      month,
       note: input.note ?? null,
     };
     const { waterReading, powerReading } = await this.dataSource.transaction(
@@ -124,8 +129,8 @@ export class MasterMeterService {
   }
 
   /**
-   * 判断下次出账的后付周期总表读数是否齐全：首期（出账日未晚于起租日）无上期水电视为齐全，
-   * 其余按总表在周期起止的读数内存判断（与应付出账引擎同口径）。
+   * 判断下次出账的总表读数是否已抄齐：首期（出账日未晚于起租日）视为齐全，
+   * 其余要求出账月已有本合同的水、电读数（出账 = 出账月读数 − 上期月读数，与应收侧同口径）。
    */
   private isMasterReadyForBillingDate(
     masterLease: MasterLease,
@@ -139,16 +144,15 @@ export class MasterMeterService {
         .isAfter(dayjs.utc(masterLease.startDate), 'day')
     )
       return true;
-    const postpaid = this.expenseEngine.calculateBillingPeriods(
-      masterLease,
-      nextBillingDate,
-    ).postpaid;
-    return hasCompleteUtilityReadingsInList({
-      waterReadings,
-      powerReadings,
-      periodStart: postpaid.start,
-      periodEnd: postpaid.end,
-    });
+    const tenancy = { masterLeaseId: masterLease.id };
+    return (
+      !!findTenancyReadingAtMonthInList(
+        waterReadings,
+        nextBillingDate,
+        tenancy,
+      ) &&
+      !!findTenancyReadingAtMonthInList(powerReadings, nextBillingDate, tenancy)
+    );
   }
 
   /**
@@ -187,7 +191,7 @@ export class MasterMeterService {
       meterIds.length > 0
         ? await this.meterReadings().find({
             where: { meterId: In(meterIds) },
-            order: { readingDate: 'DESC' },
+            order: { month: 'DESC', createdAt: 'DESC' },
           })
         : [];
     const readingsByMeter = new Map<string, MeterReading[]>();
@@ -203,16 +207,21 @@ export class MasterMeterService {
       this.findPendingExpenseLeaseIds(masterLeases.map((ml) => ml.id)),
     ]);
 
-    const today = dayjs.utc(businessToday()).startOf('day');
+    const today = dayjs.utc(businessDateStart()).startOf('day');
     const items = masterLeases.map((masterLease) => {
-      // 同公寓各只有一块水/电总表（唯一索引），按类型各取其一
+      // 同公寓各只有一块水/电总表（唯一索引），按类型各取其一；
+      // 最新读数限本合同归属（同表计换合同后各合同看各自的链）
       const byMeter = (type: MeterType) => {
         const meter = meters.find(
           (m) => m?.apartmentId === masterLease.apartmentId && m?.type === type,
         );
+        const history = meter ? readingsByMeter.get(meter.id) : undefined;
         return {
-          readings: meter ? readingsByMeter.get(meter.id) : undefined,
-          latest: meter ? (readingsByMeter.get(meter.id)?.[0] ?? null) : null,
+          readings: history,
+          latest:
+            history?.find(
+              (reading) => reading.masterLeaseId === masterLease.id,
+            ) ?? null,
         };
       };
       const waterByMeter = byMeter(MeterType.WATER);
@@ -234,9 +243,15 @@ export class MasterMeterService {
         apartmentId: masterLease.apartmentId,
         apartmentName: masterLease.apartment?.name ?? '未知公寓',
         landlordName: masterLease.landlord?.name ?? '未知房东',
-        lastWaterReadingDate: waterByMeter.latest?.readingDate ?? null,
+        lastWaterMonth: waterByMeter.latest
+          ? monthKeyOf(waterByMeter.latest.month)
+          : null,
+        lastWaterRecordedAt: waterByMeter.latest?.createdAt ?? null,
         lastWaterValue: waterByMeter.latest?.value ?? null,
-        lastPowerReadingDate: powerByMeter.latest?.readingDate ?? null,
+        lastPowerMonth: powerByMeter.latest
+          ? monthKeyOf(powerByMeter.latest.month)
+          : null,
+        lastPowerRecordedAt: powerByMeter.latest?.createdAt ?? null,
         lastPowerValue: powerByMeter.latest?.value ?? null,
         nextBillingDate,
         readingStatus: resolveReadingTaskStatus({

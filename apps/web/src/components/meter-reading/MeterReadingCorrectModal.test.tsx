@@ -5,8 +5,8 @@ import type { MergedReadingRow } from '../../lib/meter-reading';
 import { MeterReadingCorrectModal } from './MeterReadingCorrectModal';
 
 const row: MergedReadingRow = {
-  key: '2025-02-01',
-  readingDate: '2025-02-01T00:00:00.000Z',
+  key: '2025-02-01T00:00:00.000Z',
+  month: '2025-02-01T00:00:00.000Z',
   waterValue: 130,
   powerValue: 260,
   waterReadingId: 'w1',
@@ -68,7 +68,7 @@ describe('MeterReadingCorrectModal', () => {
     await waitFor(() => expect(onSubmit).not.toHaveBeenCalled());
   });
 
-  it('当天缺少一条读数时该输入框禁用', () => {
+  it('当月缺少一条读数时该输入框禁用', () => {
     renderModal({
       row: { ...row, powerReadingId: undefined, powerValue: undefined },
     });
