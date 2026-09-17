@@ -41,7 +41,7 @@ export class MeterReadingRoomDto {
   /** 下次出账日（无后续出账日时为 null） */
   nextBillingDate: Date | null;
 
-  /** 下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true） */
+  /** 本月按表计费的读数是否已抄齐（含租计费的表自动满足，与下次出账日无关） */
   readingsReady: boolean;
 
   /** 抄表任务状态：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄 */

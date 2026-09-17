@@ -17,10 +17,7 @@ import {
   resolveReadingTaskStatus,
 } from '../../../common/utils/reading-task-status';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import {
-  MasterLease,
-  UtilityBillingMode,
-} from '../../master-leases/entities/master-lease.entity';
+import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { MasterLeaseReadingTaskDto } from '../dto/master-lease-reading-task.dto';
@@ -129,29 +126,18 @@ export class MasterMeterService {
   }
 
   /**
-   * 判断下次出账的总表读数是否已抄齐：首期（出账日未晚于起租日）视为齐全，
-   * 其余要求出账月已有本合同的水、电读数（出账 = 出账月读数 − 上期月读数，与应收侧同口径）。
+   * 判断本月是否已抄：水、电总表都已有归属当月的本合同读数，与下次出账日无关。
    */
-  private isMasterReadyForBillingDate(
-    masterLease: MasterLease,
-    nextBillingDate: Date,
+  private hasCurrentMonthReadings(
+    masterLeaseId: string,
     waterReadings?: MeterReading[],
     powerReadings?: MeterReading[],
+    today: Date = businessDateStart(),
   ): boolean {
-    if (
-      !dayjs
-        .utc(nextBillingDate)
-        .isAfter(dayjs.utc(masterLease.startDate), 'day')
-    )
-      return true;
-    const tenancy = { masterLeaseId: masterLease.id };
+    const tenancy = { masterLeaseId };
     return (
-      !!findTenancyReadingAtMonthInList(
-        waterReadings,
-        nextBillingDate,
-        tenancy,
-      ) &&
-      !!findTenancyReadingAtMonthInList(powerReadings, nextBillingDate, tenancy)
+      !!findTenancyReadingAtMonthInList(waterReadings, today, tenancy) &&
+      !!findTenancyReadingAtMonthInList(powerReadings, today, tenancy)
     );
   }
 
@@ -227,14 +213,12 @@ export class MasterMeterService {
       const waterByMeter = byMeter(MeterType.WATER);
       const powerByMeter = byMeter(MeterType.POWER);
       const nextBillingDate = masterLease.nextBillingDate ?? null;
-      const readingsReady =
-        !!nextBillingDate &&
-        this.isMasterReadyForBillingDate(
-          masterLease,
-          nextBillingDate,
-          waterByMeter.readings,
-          powerByMeter.readings,
-        );
+      const readingsReady = this.hasCurrentMonthReadings(
+        masterLease.id,
+        waterByMeter.readings,
+        powerByMeter.readings,
+        today.toDate(),
+      );
       const missingInitial =
         !dayjs.utc(masterLease.startDate).isAfter(today, 'day') &&
         (countsByMasterLease.get(masterLease.id) ?? 0) === 0;

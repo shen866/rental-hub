@@ -88,20 +88,6 @@ export const findTenancyReadingAtMonthInList = (
   );
 };
 
-/** 列表中是否存在归属域月份晚于指定月的读数（导入租约接续就绪判断用） */
-export const hasTenancyReadingAfterMonthInList = (
-  readings: MeterReading[] | undefined,
-  month: Date,
-  tenancy: ReadingTenancy,
-): boolean => {
-  if (!readings) return false;
-  const key = monthKey(month);
-  return readings.some(
-    (reading) =>
-      monthKey(reading.month) > key && matchesTenancy(reading, tenancy),
-  );
-};
-
 /** 查找表计在指定月份（含）之前最近的一条读数（不限归属域，估算/统计场景用） */
 export const findReadingAtOrBeforeMonth = async (
   repo: Repository<MeterReading>,

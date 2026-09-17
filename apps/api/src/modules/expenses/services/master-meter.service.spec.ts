@@ -155,7 +155,7 @@ describe('MasterMeterService listTasks', () => {
 
   it('按紧急程度排序：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄', async () => {
     const inTwoDays = dayjs.utc().add(2, 'day').startOf('day');
-    const billingMonth = inTwoDays.format('YYYY-MM');
+    const currentMonth = dayjs.utc().format('YYYY-MM');
     masterLeaseQueries.findEffective.mockResolvedValue([
       makeMasterLease('mlRead', {
         nextBillingDate: inTwoDays.toDate(),
@@ -170,10 +170,10 @@ describe('MasterMeterService listTasks', () => {
         nextBillingDate: dayjs.utc().add(10, 'day').startOf('day').toDate(),
       }),
     ]);
-    // mlRead 出账月已有本合同水电读数；mlPending/mlOverdue 仅陈年旧读数
+    // mlRead 本月已有本合同水电读数；mlPending/mlOverdue 仅陈年旧读数
     meterReadingsRepo.find.mockResolvedValue([
-      reading('mlRead', MeterType.WATER, billingMonth, 15),
-      reading('mlRead', MeterType.POWER, billingMonth, 25),
+      reading('mlRead', MeterType.WATER, currentMonth, 15),
+      reading('mlRead', MeterType.POWER, currentMonth, 25),
       reading('mlPending', MeterType.WATER, '2000-01', 30),
       reading('mlPending', MeterType.POWER, '2000-01', 40),
       reading('mlOverdue', MeterType.WATER, '2000-01', 50),
@@ -204,7 +204,7 @@ describe('MasterMeterService listTasks', () => {
     ]);
   });
 
-  it('首个出账日未晚于起租日时无上期水电，视为已抄', async () => {
+  it('本月尚未抄表的任务按待抄表展示（首期出账也不例外）', async () => {
     const startDate = dayjs.utc().add(3, 'day').startOf('day');
     masterLeaseQueries.findEffective.mockResolvedValue([
       makeMasterLease('ml1', {
@@ -217,8 +217,27 @@ describe('MasterMeterService listTasks', () => {
 
     const result = await service.listTasks();
     expect(result.items[0]).toEqual(
-      expect.objectContaining({ readingStatus: 'READ' }),
+      expect.objectContaining({ readingStatus: 'PENDING' }),
     );
     expect(expenseEngine.calculateBillingPeriods).not.toHaveBeenCalled();
+  });
+
+  it('本月已有本合同水电读数即视为本月已抄（与下次出账日在哪个月无关）', async () => {
+    const currentMonth = dayjs.utc().format('YYYY-MM');
+    masterLeaseQueries.findEffective.mockResolvedValue([
+      makeMasterLease('ml1', {
+        nextBillingDate: dayjs.utc().add(2, 'day').startOf('day').toDate(),
+      }),
+    ]);
+    meterReadingsRepo.find.mockResolvedValue([
+      reading('ml1', MeterType.WATER, currentMonth, 130),
+      reading('ml1', MeterType.POWER, currentMonth, 260),
+    ]);
+    mockReadingCounts([{ masterLeaseId: 'ml1', count: '2' }]);
+
+    const result = await service.listTasks();
+    expect(result.items[0]).toEqual(
+      expect.objectContaining({ readingStatus: 'READ' }),
+    );
   });
 });
