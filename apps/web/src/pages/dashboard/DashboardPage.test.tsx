@@ -8,7 +8,6 @@ import {
   useBillsControllerPendingSummary,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
-  useLeasesControllerList,
   useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
@@ -39,7 +38,6 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerPendingSummary: vi.fn(),
     useBillsControllerList: vi.fn(),
     useMasterLeasesControllerExpiring: vi.fn(),
-    useLeasesControllerList: vi.fn(),
     useMeterReadingsControllerListRooms: vi.fn(),
     usePaymentsControllerList: vi.fn(),
   };
@@ -160,7 +158,8 @@ const expiringMasterLeasesQuery = createQueryMock({
   expiringSoon: [{ id: 'ml-1' }],
   expired: [{ id: 'ml-2' }],
 });
-const leasesQuery = createQueryMock({ items: [], total: 5 });
+// 抄表任务全量：101 本月已抄明日出账；202 待抄表 2 天后出账；303 已抄但 10 天后才出账；
+// 404 出账日已过仍缺读数（出账游标停在出账日，仍算 3 天内待出账）
 const meterRoomsQuery = createQueryMock({
   items: [
     makeMeterRoom(),
@@ -168,9 +167,15 @@ const meterRoomsQuery = createQueryMock({
       roomNo: '202',
       readingsReady: false,
       readingStatus: 'PENDING',
+      nextBillingDate: daysFromNow(2),
     }),
-    makeMeterRoom({ roomNo: '303' }),
-    makeMeterRoom({ roomNo: '404', nextBillingDate: daysFromNow(10) }),
+    makeMeterRoom({ roomNo: '303', nextBillingDate: daysFromNow(10) }),
+    makeMeterRoom({
+      roomNo: '404',
+      readingsReady: false,
+      readingStatus: 'OVERDUE',
+      nextBillingDate: daysAgo(1),
+    }),
   ],
   total: 4,
 });
@@ -218,7 +223,6 @@ beforeEach(() => {
   mockHook(useBillsControllerPendingSummary, pendingSummaryQuery.hook);
   mockHook(useBillsControllerList, billsQuery.hook);
   mockHook(useMasterLeasesControllerExpiring, expiringMasterLeasesQuery.hook);
-  mockHook(useLeasesControllerList, leasesQuery.hook);
   mockHook(useMeterReadingsControllerListRooms, meterRoomsQuery.hook);
   mockHook(usePaymentsControllerList, paymentsQuery.hook);
 });
@@ -307,16 +311,18 @@ describe('DashboardPage 逾期提醒与待办', () => {
     ).toBeInTheDocument();
   });
 
-  it('本月待抄表与即将出账待办', () => {
+  it('本月待抄表按任务状态统计，即将出账只含 3 天内待出账房间', () => {
     setupDashboard();
 
-    expect(screen.getByText('5 间房本月待抄表')).toBeInTheDocument();
+    // 非「本月已抄」的 202（待抄表）与 404（逾期）计入，101/303 已抄不计入
+    expect(screen.getByText('2 间房本月待抄表')).toBeInTheDocument();
+    // 101/202/404 在 3 天窗口内（404 已过出账日）；303 十天后出账不计入
     expect(
-      screen.getByText('3 天内 3 间房即将出账，2 间已录 / 1 间待抄表'),
+      screen.getByText('3 天内 3 间房即将出账，1 间已录 / 2 间待抄表'),
     ).toBeInTheDocument();
   });
 
-  it('抄表接口无权限时静默隐藏出账待办', () => {
+  it('抄表接口无权限时静默隐藏抄表与出账待办', () => {
     mockHook(useMeterReadingsControllerListRooms, () => ({
       data: undefined,
       isSuccess: false,
@@ -324,6 +330,7 @@ describe('DashboardPage 逾期提醒与待办', () => {
     }));
     setupDashboard();
 
+    expect(screen.queryByText(/间房本月待抄表/)).not.toBeInTheDocument();
     expect(screen.queryByText(/间房即将出账/)).not.toBeInTheDocument();
   });
 });

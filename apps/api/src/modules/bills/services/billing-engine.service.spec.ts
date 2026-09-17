@@ -317,56 +317,42 @@ describe('BillingEngineService', () => {
     });
   });
 
-  describe('getNextBillingDate', () => {
-    it('返回第一个 ≥ today 的出账日（月付）', () => {
-      const next = service.getNextBillingDate(
-        buildLease({ startDate: utc('2025-01-01') }),
-        utc('2025-03-15'),
-      );
-      expect(next).toEqual(utc('2025-04-01'));
-    });
-
-    it('today 恰为出账日时返回当天', () => {
-      const next = service.getNextBillingDate(
-        buildLease({ startDate: utc('2025-01-01') }),
-        utc('2025-04-01'),
-      );
-      expect(next).toEqual(utc('2025-04-01'));
-    });
-
-    it('按付款周期推算（季付）', () => {
-      const next = service.getNextBillingDate(
-        buildLease({
-          startDate: utc('2025-01-10'),
-          rentCycle: RentCycle.QUARTERLY,
-          endDate: utc('2026-01-09'),
-        }),
-        utc('2025-02-01'),
-      );
-      expect(next).toEqual(utc('2025-04-10'));
-    });
-
-    it('租约剩余期内无后续出账日时返回 null', () => {
-      const next = service.getNextBillingDate(
+  describe('getPendingBillingDate', () => {
+    it('返回出账游标指向的待出账日（已出账的周期日不再返回）', () => {
+      const next = service.getPendingBillingDate(
         buildLease({
           startDate: utc('2025-01-01'),
-          endDate: utc('2025-03-20'),
+          nextBillingDate: utc('2025-06-01'),
         }),
-        utc('2025-03-15'),
       );
-      expect(next).toBeNull();
+      expect(next).toEqual(utc('2025-06-01'));
     });
 
-    it('EXPIRED 占用中的租约不钳结束日，继续推算下次出账日', () => {
-      const next = service.getNextBillingDate(
+    it('游标停在缺读数的出账日时原样返回，早于今天供逾期判断', () => {
+      const next = service.getPendingBillingDate(
         buildLease({
           startDate: utc('2025-01-01'),
-          endDate: utc('2025-03-20'),
-          status: LeaseStatus.EXPIRED,
+          nextBillingDate: utc('2025-03-01'),
         }),
-        utc('2025-04-15'),
       );
-      expect(next).toEqual(utc('2025-05-01'));
+      expect(next).toEqual(utc('2025-03-01'));
+    });
+
+    it('游标为空时回落序列首日（与出账懒收养一致）', () => {
+      const next = service.getPendingBillingDate(
+        buildLease({ startDate: utc('2025-01-10') }),
+      );
+      expect(next).toEqual(utc('2025-01-10'));
+    });
+
+    it('导入租约游标为空时回落 rentFrom 起算的首个周期日', () => {
+      const next = service.getPendingBillingDate(
+        buildLease({
+          startDate: utc('2025-01-01'),
+          importHandover: buildImportHandover({ rentFrom: '2025-03-15' }),
+        }),
+      );
+      expect(next).toEqual(utc('2025-04-01'));
     });
   });
 

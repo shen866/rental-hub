@@ -8159,7 +8159,7 @@
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "下次出账日（无后续出账日时为 null）"
+            "description": "下次出账日：出账游标指向的待出账日（已出账的周期日不再返回；游标为空回落序列首日）"
           },
           "readingsReady": {
             "type": "boolean",

@@ -241,19 +241,13 @@ export class BillingEngineService {
     return dates;
   }
 
-  /** 下次出账日：第一个 ≥ today 的出账日（无则 null），供抄表预告复用 */
-  getNextBillingDate(
-    lease: Lease,
-    today: Date = businessDateStart(),
-  ): Date | null {
-    // 推算上界前移一个付款周期，保证序列中必含下一个 ≥ today 的出账日
-    const months = CYCLE_MONTHS[lease.rentCycle];
-    const horizon = startOfDay(today).add(months, 'month').toDate();
-    const dates = this.getBillingDatesThrough(lease, horizon);
-    const next = dates.find(
-      (date) => !startOfDay(date).isBefore(startOfDay(today), 'day'),
-    );
-    return next ?? null;
+  /**
+   * 下一个待出账日：出账游标指向的日期（游标为空回落序列首日，与出账懒收养一致）。
+   * 已出账的周期日游标已越过、不再返回；游标停在缺读数的出账日时原样返回
+   * （可能早于今天），供抄表任务的出账倒计时与逾期判断使用。
+   */
+  getPendingBillingDate(lease: Lease): Date {
+    return lease.nextBillingDate ?? this.firstBillingDate(lease);
   }
 
   /**

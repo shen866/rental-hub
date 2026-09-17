@@ -50,7 +50,7 @@ describe('MeterReadingsService', () => {
   let billingEngine: {
     retryBillBilling: jest.Mock;
     recalculateRoomUtilityBills: jest.Mock;
-    getNextBillingDate: jest.Mock;
+    getPendingBillingDate: jest.Mock;
     calculateBillingPeriods: jest.Mock;
     billUpTo: jest.Mock;
   };
@@ -83,7 +83,7 @@ describe('MeterReadingsService', () => {
     billingEngine = {
       retryBillBilling: jest.fn(),
       recalculateRoomUtilityBills: jest.fn().mockResolvedValue([]),
-      getNextBillingDate: jest.fn().mockReturnValue(null),
+      getPendingBillingDate: jest.fn().mockReturnValue(null),
       calculateBillingPeriods: jest.fn(),
       billUpTo: jest.fn().mockResolvedValue({ billIds: [] }),
     };
@@ -499,7 +499,7 @@ describe('MeterReadingsService', () => {
         { leaseId: 'lPending', count: '2' },
         { leaseId: 'lOverdue', count: '2' },
       ]);
-      billingEngine.getNextBillingDate.mockImplementation(
+      billingEngine.getPendingBillingDate.mockImplementation(
         (lease: { id: string }) => {
           if (lease.id === 'lRead' || lease.id === 'lPending')
             return inTwoDays.toDate();
@@ -536,7 +536,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.POWER, '2000-01', 20),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(
+      billingEngine.getPendingBillingDate.mockReturnValue(
         dayjs.utc().startOf('day').toDate(),
       );
 
@@ -560,7 +560,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.POWER, currentMonth, 22),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(inTwoDays.toDate());
+      billingEngine.getPendingBillingDate.mockReturnValue(inTwoDays.toDate());
 
       const result = await service.listRooms({});
       expect(result.items[0]).toEqual(
@@ -579,7 +579,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.POWER, nextMonth, 22),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(inTwoDays.toDate());
+      billingEngine.getPendingBillingDate.mockReturnValue(inTwoDays.toDate());
 
       const result = await service.listRooms({});
       expect(result.items[0]).toEqual(
@@ -605,7 +605,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.POWER, consumedMonth, 20),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '4' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(today.toDate());
+      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
 
       const result = await service.listRooms({});
       expect(result.items[0]).toEqual(
@@ -624,7 +624,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.POWER, staleMonth, 20),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(today.toDate());
+      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
 
       const result = await service.listRooms({});
       expect(result.items[0]).toEqual(
@@ -654,7 +654,7 @@ describe('MeterReadingsService', () => {
         reading('l1', MeterType.WATER, today.format('YYYY-MM'), 12),
       ]);
       mockReadingCounts([{ leaseId: 'l1', count: '1' }]);
-      billingEngine.getNextBillingDate.mockReturnValue(today.toDate());
+      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
 
       const result = await service.listRooms({});
       expect(result.items[0]).toEqual(
