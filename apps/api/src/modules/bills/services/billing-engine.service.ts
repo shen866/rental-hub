@@ -106,6 +106,12 @@ type BillingPeriods = ReturnType<
   BillingEngineService['calculateBillingPeriods']
 >;
 
+/** 出账读数解析结果：读数 + 分表存在性（表计缺失的水电不属于按表计费口径） */
+type BillingReadings = UtilityReadings & {
+  hasWaterMeter: boolean;
+  hasPowerMeter: boolean;
+};
+
 /** 预付条目：当期房租 + 租约周期费用（OTHER 类型归入其他类目） */
 function buildPrepaidItems(
   lease: Lease,
@@ -252,22 +258,24 @@ export class BillingEngineService {
 
   /**
    * 查询出账读数：本期 = 出账日所在月的读数，上期 = 前推一个付款周期（N 个月）的读数，
-   * 均限本租约归属；不再按时间区间对齐。
+   * 均限本租约归属；不再按时间区间对齐。同时返回分表存在性，供「按表计费读数未齐不出账」判定。
    */
   private async findUtilityReadingsForBillingDate(
     lease: Lease,
     billingDate: Date,
     manager?: EntityManager,
-  ): Promise<UtilityReadings> {
+  ): Promise<BillingReadings> {
     const months = CYCLE_MONTHS[lease.rentCycle];
     const currentMonth = monthOf(billingDate);
     const previousMonth = monthShift(currentMonth, -months);
     const tenancy = { leaseId: lease.id };
-    const result: UtilityReadings = {
+    const result: BillingReadings = {
       previousWater: null,
       currentWater: null,
       previousPower: null,
       currentPower: null,
+      hasWaterMeter: false,
+      hasPowerMeter: false,
     };
     const waterMeter = await this.metersService.findRoomMeter(
       lease.roomId,
@@ -280,6 +288,7 @@ export class BillingEngineService {
       manager,
     );
     if (waterMeter) {
+      result.hasWaterMeter = true;
       result.previousWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
@@ -294,6 +303,7 @@ export class BillingEngineService {
       );
     }
     if (powerMeter) {
+      result.hasPowerMeter = true;
       result.previousPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
@@ -314,10 +324,16 @@ export class BillingEngineService {
    * 出账唯一入口（定时/手动/签约/激活/退租共用）：把租约出账推进到 horizon（缺省今天）。
    * 游标主幂等：账单与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作作废回滚窗口的兜底。上界：ACTIVE 固定期限钳 endDate，EXPIRED/不定期钳 horizon。
+   * 统一口径：水电按表计费的租约未完成抄表无法出账——游标停在缺读数的出账日，
+   * 抄表补齐读数后由抄表入口自动续出；ignoreReadings 供退租结算绕过。
    */
   async billUpTo(
     leaseId: string,
-    options?: { horizon?: Date; manager?: EntityManager },
+    options?: {
+      horizon?: Date;
+      manager?: EntityManager;
+      ignoreReadings?: boolean;
+    },
   ): Promise<{ billIds: string[] }> {
     if (!options?.manager) {
       return this.dataSource.transaction((transaction) =>
@@ -357,11 +373,12 @@ export class BillingEngineService {
       processed < BILLING_CATCH_UP_LIMIT
     ) {
       if (!rentFrom || !cursor.isBefore(rentFrom, 'day')) {
-        const { bill, created } = await this.createBillForBillingDate(
-          lease,
-          cursor.toDate(),
-          manager,
-        );
+        const { bill, created, blockedByReadings } =
+          await this.createBillForBillingDate(lease, cursor.toDate(), manager, {
+            ignoreReadings: options?.ignoreReadings,
+          });
+        // 按表计费读数未齐：不出账且游标停在本次出账日，读数补齐后从这里续出
+        if (blockedByReadings) break;
         if (bill && created) billIds.push(bill.id);
       }
       index += months;
@@ -429,31 +446,41 @@ export class BillingEngineService {
 
   /**
    * 为指定出账日生成账单（存在性兜底）：同租约同出账日已有未作废且含非押金条目的账单则跳过。
-   * 租约锁定与可出账校验由 billUpTo 负责；读数不齐照样出账置 PENDING，由抄表补录后重算。
+   * 租约锁定与可出账校验由 billUpTo 负责。统一口径：水电按表计费的租约未完成抄表无法出账，
+   * 返回 blockedByReadings 由 billUpTo 保持游标待读数补齐；ignoreReadings 供退租结算等
+   * 必须补齐账单序列的场景绕过；读数倒退（已抄但异常）仍置 PENDING 出账待人工修正。
    */
   private async createBillForBillingDate(
     lease: Lease,
     billingDate: Date,
     manager: EntityManager,
-  ): Promise<{ bill: Bill | null; created: boolean }> {
+    options?: { ignoreReadings?: boolean },
+  ): Promise<{
+    bill: Bill | null;
+    created: boolean;
+    blockedByReadings: boolean;
+  }> {
     const billingDay = startOfDay(billingDate).toDate();
     const existing = await this.findExistingPeriodicBill(
       lease.id,
       billingDay,
       manager,
     );
-    if (existing) return { bill: existing, created: false };
+    if (existing)
+      return { bill: existing, created: false, blockedByReadings: false };
 
     const periods = this.calculateBillingPeriods(lease, billingDate);
     const hasPostpaid =
       !lease.importHandover &&
       !startOfDay(billingDate).isSame(startOfDay(lease.startDate), 'day');
-    const { items, status } = await this.computeBillItems(
+    const { items, status, readingsMissing } = await this.computeBillItems(
       lease,
       periods,
       hasPostpaid,
       manager,
     );
+    if (readingsMissing && !options?.ignoreReadings)
+      return { bill: null, created: false, blockedByReadings: true };
     const bill = await this.persistBill(
       lease,
       billingDay,
@@ -461,7 +488,7 @@ export class BillingEngineService {
       status,
       manager,
     );
-    return { bill, created: true };
+    return { bill, created: true, blockedByReadings: false };
   }
 
   /** 幂等检查：同租约同出账日已有未作废且含非押金条目的周期账单则视为已生成 */
@@ -497,20 +524,36 @@ export class BillingEngineService {
     periods: BillingPeriods,
     hasPostpaid: boolean,
     manager: EntityManager,
-  ): Promise<{ items: Array<Partial<BillItem>>; status: BillStatus }> {
+  ): Promise<{
+    items: Array<Partial<BillItem>>;
+    status: BillStatus;
+    readingsMissing: boolean;
+  }> {
     const items = buildPrepaidItems(lease, periods);
-    if (!hasPostpaid) return { items, status: BillStatus.UNPAID };
+    if (!hasPostpaid)
+      return { items, status: BillStatus.UNPAID, readingsMissing: false };
     const utility = await this.resolveUtilityItems(lease, periods, manager);
     items.push(...utility.items);
-    return { items, status: utility.status };
+    return {
+      items,
+      status: utility.status,
+      readingsMissing: utility.readingsMissing,
+    };
   }
 
-  /** 上期水电条目：读数齐全直接算金额；不足置 PENDING 待抄表；倒退按 0 出账待人工修正 */
+  /**
+   * 上期水电条目：读数齐全直接算金额；按表计费但读数未齐时 readingsMissing=true
+   * 由调用方不出账（读数补齐后自动续出）；读数倒退按 0 出账待人工修正。
+   */
   private async resolveUtilityItems(
     lease: Lease,
     periods: BillingPeriods,
     manager: EntityManager,
-  ): Promise<{ items: Array<Partial<BillItem>>; status: BillStatus }> {
+  ): Promise<{
+    items: Array<Partial<BillItem>>;
+    status: BillStatus;
+    readingsMissing: boolean;
+  }> {
     const waterItem: Partial<BillItem> = {
       category: BillCategory.UTILITY,
       name: '水费',
@@ -547,7 +590,14 @@ export class BillingEngineService {
     )
       ? BillStatus.PENDING
       : BillStatus.UNPAID;
-    return { items: [waterItem, powerItem], status };
+    // 统一口径：按表计费的表缺读数即未完成抄表，本期账单无法出账；
+    // 表计缺失（非按表计费）或读数倒退（已抄但异常待人工修正）不在此列
+    const readingsMissing =
+      (readings.hasWaterMeter &&
+        water.confirmation === AmountConfirmation.MISSING_READING) ||
+      (readings.hasPowerMeter &&
+        power.confirmation === AmountConfirmation.MISSING_READING);
+    return { items: [waterItem, powerItem], status, readingsMissing };
   }
 
   /** 落库账单与条目、回写总额状态，并发出 BillGenerated 领域事件 */

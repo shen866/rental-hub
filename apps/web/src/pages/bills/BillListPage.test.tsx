@@ -171,6 +171,7 @@ function summarizeGroup(leaseId: string, bills: Bill[]): LeaseBillGroupDto {
     .map((b) => b.dueDate)
     .filter((d): d is string => !!d)
     .sort();
+  const totalRemaining = bills.reduce((sum, b) => sum + billRemaining(b), 0);
   return {
     leaseId,
     roomNo: bills[0]?.lease?.room?.roomNo ?? '',
@@ -178,10 +179,9 @@ function summarizeGroup(leaseId: string, bills: Bill[]): LeaseBillGroupDto {
     tenantName: bills[0]?.lease?.tenant?.name ?? '',
     unsettled: bills,
     pendingCount: bills.filter((b) => b.status === 'PENDING').length,
-    totalRemaining: bills.reduce((sum, b) => sum + billRemaining(b), 0),
-    collectibleRemaining: bills
-      .filter((b) => b.status !== 'PENDING')
-      .reduce((sum, b) => sum + billRemaining(b), 0),
+    // 服务端口径：可收含待抄表账单的已确认应收（b88dab3 起 PENDING 计入可收）
+    totalRemaining,
+    collectibleRemaining: totalRemaining,
     hasOverdue: bills.some(isOverdueBill),
     maxOverdueDays: Math.max(
       0,
@@ -370,16 +370,17 @@ describe('BillListPage 按房间视图（默认）', () => {
     expect(screen.queryByText('303')).not.toBeInTheDocument();
   });
 
-  it('全部账单待抄表的分组：一键收款禁用并提示', () => {
+  it('全部账单待抄表的分组：已确认金额仍可一键收款', () => {
     const { billA, billB, billC, billE } = buildBills();
     setupPage([billA, billB, billC, billE]);
 
     const btn = within(rowOf('404')).getByRole('button', {
       name: '一键收款',
     });
-    expect(btn).toBeDisabled();
-    expect(btn).toHaveAttribute('title', '账单均待抄表，补录读数后才能收款');
+    // 待抄表账单的已确认应收计入可收（先收已确认金额），一键收款可用
+    expect(btn).toBeEnabled();
     expect(within(rowOf('404')).getByText('待抄表')).toBeInTheDocument();
+    expect(within(rowOf('404')).getByText('120.00')).toBeInTheDocument();
   });
 
   it('分段计数来自服务端计数接口：全部 5 / 逾期 1 / 待收 4 / 已结清 1', () => {
@@ -518,7 +519,7 @@ describe('BillListPage 单笔收款流', () => {
           discountAmount: 0,
           method: 'WECHAT',
           note: undefined,
-          paidAt: undefined,
+          paidAt: dayjs().format('YYYY-MM-DD'),
         },
       }),
     );
@@ -543,7 +544,7 @@ describe('BillListPage 单笔收款流', () => {
 });
 
 describe('BillListPage 合并收款流（按房间一次收齐）', () => {
-  it('一键收款展示待抄表账单的已确认可收口径', async () => {
+  it('一键收款默认金额回填合计待收（含待抄表账单）', async () => {
     const { billA, billB, billC, billE } = buildBills();
     setupPage([billA, billB, billC, billE]);
     await userEvent.click(
@@ -551,13 +552,11 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
     );
 
     expect(await screen.findByText('一次收齐')).toBeInTheDocument();
-    // 可收 = 1500（待抄表的 100 不计入）
     const dialog = screen.getByRole('dialog');
-    expect(
-      within(dialog).getByText(/本次可收（待抄表不计入）/),
-    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/合计待收/)).toBeInTheDocument();
     expect(within(dialog).getByText(/含 1 笔待抄表/)).toBeInTheDocument();
-    expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1500.00');
+    // 合计待收 1600 = billA 1500 + 待抄表 billE 100，默认回填进金额输入框
+    expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1600.00');
   });
 
   it('确认后按租约发起合并收款', async () => {
@@ -575,7 +574,7 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
       data: { amount: number; method: string };
     };
     expect(call.id).toBe('lease-1');
-    expect(call.data).toMatchObject({ amount: 1500, method: 'WECHAT' });
+    expect(call.data).toMatchObject({ amount: 1600, method: 'WECHAT' });
   });
 
   it('合并收款成功提示自动分摊', async () => {

@@ -10,7 +10,7 @@ import {
   Row,
   Select,
 } from 'antd';
-import type { Dayjs } from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 
 export interface PaymentFormValues {
@@ -79,17 +79,26 @@ export default function PaymentModal({
   onSubmit,
 }: PaymentModalProps) {
   const [form] = Form.useForm<PaymentFormValues>();
+  // 声明式默认值：destroyOnHidden 下 Form 每次打开重新挂载时按 initialValues 填充。
+  // 不用 useEffect + setFieldsValue：antd v6（@rc-component/form）在重挂载周期里会
+  // destroyForm 清空 store，命令式写入会被吞掉（真实浏览器可复现，jsdom 测不出）。
+  const initialValues = {
+    amount: initialAmount ?? 0,
+    discountAmount: undefined,
+    method: initialMethod ?? methods[0]?.value,
+    paidAt: dayjs(),
+    note: undefined,
+  };
+  // 晚到数据兜底：打开后 initialAmount 才就绪（如租约页异步聚合）时补写金额
   useEffect(() => {
-    if (open) {
-      form.setFieldsValue({
-        amount: initialAmount ?? 0,
-        discountAmount: undefined,
-        method: initialMethod ?? methods[0]?.value,
-        paidAt: undefined,
-        note: undefined,
-      });
+    if (
+      open &&
+      initialAmount !== undefined &&
+      form.getFieldValue('amount') === 0
+    ) {
+      form.setFieldValue('amount', initialAmount);
     }
-  }, [open, initialAmount, initialMethod, methods, form]);
+  }, [open, initialAmount, form]);
 
   const usesButtonGroup = methods.some((methodOption) => methodOption.emoji);
   const isCollect = direction === 'collect';
@@ -116,7 +125,12 @@ export default function PaymentModal({
       cancelText="取消"
     >
       {summary}
-      <Form form={form} layout="vertical" preserve={false}>
+      <Form
+        form={form}
+        layout="vertical"
+        preserve={false}
+        initialValues={initialValues}
+      >
         <Form.Item
           name="method"
           label={methodLabel}

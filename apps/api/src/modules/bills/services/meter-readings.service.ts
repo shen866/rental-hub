@@ -192,13 +192,11 @@ export class MeterReadingsService {
       ),
     );
 
-    // 导入租约水电按读数接续出账：抄表后立即推进一次（幂等），不等每日定时任务
-    if (lease?.importHandover)
+    // 抄表后立即推进该租约出账（幂等）：读数补齐后，此前因「未完成抄表」未能出账的
+    // 账单从这里自动续出，导入租约水电按读数接续出账同样走这一步，不等每日定时任务
+    if (lease)
       await this.billingEngine.billUpTo(lease.id).catch((error: unknown) => {
-        this.logger.warn(
-          `导入租约 ${lease.id} 抄表后接续出账失败`,
-          error as Error,
-        );
+        this.logger.warn(`租约 ${lease.id} 抄表后推进出账失败`, error as Error);
       });
 
     return {

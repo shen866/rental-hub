@@ -295,7 +295,7 @@ export default function BillListPage() {
             disabled={group.collectibleRemaining <= 0}
             title={
               group.collectibleRemaining <= 0
-                ? '账单均待抄表，补录读数后才能收款'
+                ? '该房间暂无可收金额'
                 : '一键收款该房间全部未结费用'
             }
             onClick={() => setPaymentGroup(group)}
@@ -664,9 +664,7 @@ export default function BillListPage() {
         direction="collect"
         title="一次收齐"
         okText="✓ 确认收款"
-        initialAmount={
-          paymentGroup ? paymentGroup.collectibleRemaining : undefined
-        }
+        initialAmount={paymentGroup ? paymentGroup.totalRemaining : undefined}
         initialMethod="WECHAT"
         confirmLoading={leasePaymentMutation.isPending}
         hint={
