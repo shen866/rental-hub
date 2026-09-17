@@ -99,7 +99,27 @@ it('校验失败时禁止提交，并列出该行的错误与提示', () => {
   ).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /提交迁入/ })).toBeDisabled();
   expect(screen.getByText(/租金：不能为负数/)).toBeInTheDocument();
-  expect(screen.getByText(/已建立占位租客|占位租客/)).toBeInTheDocument();
+  expect(screen.getByText(/迁入后将建立占位租客/)).toBeInTheDocument();
+});
+
+it('仅带提示的行在校验问题列展示提示且可提交', () => {
+  setupBatch({
+    errors: [],
+    failedRows: 0,
+    warnings: [
+      {
+        rowNumber: 2,
+        message: '结束日期早于今天，迁入后转为不定期租约，持续占用出账',
+      },
+    ],
+  });
+  renderConfirmPage();
+  expect(screen.getByText(/全部通过校验，可以提交迁入/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/结束日期早于今天，迁入后转为不定期租约/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText('通过')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /提交迁入/ })).toBeEnabled();
 });
 
 it('已迁入批次展示逐行结果与前往租约入口', () => {

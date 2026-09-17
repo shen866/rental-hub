@@ -39,13 +39,11 @@ export default function ConfirmButton({
       cancelText={cancelText}
     >
       {variant === 'link' ? (
-        <Button type="link" size="small" danger={danger}>
+        <Button type="link" danger={danger}>
           {children}
         </Button>
       ) : (
-        <Button size="small" danger={danger}>
-          {children}
-        </Button>
+        <Button danger={danger}>{children}</Button>
       )}
     </Popconfirm>
   );
