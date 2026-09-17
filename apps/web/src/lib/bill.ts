@@ -15,7 +15,7 @@ export function isUnsettled(bill: Bill): boolean {
   );
 }
 
-/** 账单是否待核实（历史导入、期初已收未确认的账单） */
+/** 账单是否待核实（历史迁入、期初已收未确认的账单） */
 export function isUnverifiedBill(bill: Bill): boolean {
   return bill.status === BillStatus.UNVERIFIED;
 }

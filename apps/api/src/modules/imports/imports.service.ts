@@ -63,7 +63,7 @@ export class ImportsService {
     operatorId: string,
   ): Promise<ImportBatch> {
     const rows = this.parser.parse(buffer, IMPORT_COLUMNS);
-    if (!rows.length) throw new BadRequestException('文件中没有可导入的租约行');
+    if (!rows.length) throw new BadRequestException('文件中没有可迁入的租约行');
     const batch = await this.dataSource.getRepository(ImportBatch).save({
       fileName: this.sanitizeFileName(fileName),
       rows,
@@ -82,7 +82,7 @@ export class ImportsService {
   ): Promise<ImportBatch> {
     const batch = await this.findPendingBatch(batchId);
     const rows = this.parser.parse(buffer, IMPORT_COLUMNS);
-    if (!rows.length) throw new BadRequestException('文件中没有可导入的租约行');
+    if (!rows.length) throw new BadRequestException('文件中没有可迁入的租约行');
     await this.dataSource.getRepository(ImportBatch).update(batch.id, {
       rows,
       fileName: this.sanitizeFileName(fileName),
@@ -230,7 +230,7 @@ export class ImportsService {
         where: { id: batchId },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!batch) throw new NotFoundException('导入批次不存在');
+      if (!batch) throw new NotFoundException('迁移批次不存在');
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
       const rows = batch.rows ?? [];
@@ -280,7 +280,7 @@ export class ImportsService {
       .getRepository(ImportBatch)
       .findOneByOrFail({ id: batchId })
       .catch(() => {
-        throw new NotFoundException('导入批次不存在');
+        throw new NotFoundException('迁移批次不存在');
       });
   }
 

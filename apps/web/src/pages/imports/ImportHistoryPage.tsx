@@ -92,7 +92,7 @@ export default function ImportHistoryPage() {
   return (
     <div>
       <PageHeader
-        title="历史数据导入"
+        title="数据迁移"
         sub="按批次迁入旧台账租约；提交前可在线编辑，提交即启用经营。"
         actions={
           <Space wrap>
@@ -123,7 +123,7 @@ export default function ImportHistoryPage() {
                 type="secondary"
                 style={{ marginBottom: 0 }}
               >
-                租约编号留空表示新增，系统自动生成编号，也可导出后编辑再次导入更新；
+                租约编号留空表示新增，系统自动生成编号，也可导出后编辑再次迁入更新；
                 押金视为全部收齐；水表/电表上期读数与单价都填写时按表接续计费，都留空表示包含在租金内；
                 结束日期早于今天的租约迁入后归档，其余立即启用出账；租客姓名或手机号可留空，将建立占位租客。
               </Typography.Paragraph>
@@ -150,7 +150,7 @@ export default function ImportHistoryPage() {
           </Upload.Dragger>
         </Space>
       </PageCard>
-      <PageCard title="导入批次">
+      <PageCard title="迁移批次">
         <BatchList
           onRemove={(batch) => removeMutation.mutate({ batchId: batch.id })}
           removing={removeMutation.isPending}
@@ -247,7 +247,7 @@ function BatchList({
       dataSource={batches}
       loading={isLoading}
       pagination={false}
-      locale={{ emptyText: <EmptyState text="还没有导入批次" /> }}
+      locale={{ emptyText: <EmptyState text="还没有迁移批次" /> }}
     />
   );
 }

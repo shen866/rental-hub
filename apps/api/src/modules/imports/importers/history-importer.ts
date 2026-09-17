@@ -337,7 +337,7 @@ export class HistoryImporter {
           this.error(
             row,
             field,
-            `${label}已按「全部收齐」入账，不能通过导入修改，请在押金管理中办理`,
+            `${label}已按「全部收齐」入账，不能通过迁移修改，请在押金管理中办理`,
           ),
         );
   }

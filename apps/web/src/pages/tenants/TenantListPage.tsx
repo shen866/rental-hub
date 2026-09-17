@@ -22,7 +22,7 @@ import { EmptyState, PageCard, PageHeader } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useErrorMessage } from '../../lib/http';
 
-/** 租客档案维护及历史导入后的信息补录。 */
+/** 租客档案维护及历史迁入后的信息补录。 */
 export default function TenantListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();

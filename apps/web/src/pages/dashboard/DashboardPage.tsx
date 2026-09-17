@@ -404,7 +404,7 @@ export default function DashboardPage() {
           <TodoItem
             tone="amber"
             icon={<ExportOutlined />}
-            title={`${pendingBatchCount} 个导入批次待提交`}
+            title={`${pendingBatchCount} 个迁移批次待提交`}
             sub="核对批次中的租约资料，提交迁入后即进入日常经营"
             goText="去办理 →"
             onClick={() => void navigate('/imports/history')}
