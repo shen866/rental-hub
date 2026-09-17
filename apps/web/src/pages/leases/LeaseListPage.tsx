@@ -350,7 +350,7 @@ export default function LeaseListPage() {
         direction="collect"
         title="一次收齐"
         okText="✓ 确认收款"
-        initialAmount={paymentGroup?.collectibleRemaining}
+        initialAmount={paymentGroup?.totalRemaining}
         initialMethod="WECHAT"
         confirmLoading={paymentMutation.isPending}
         hint="一笔收款将按账期从旧到新自动分摊到该租约全部未结账单；支持部分收款，余款保留待收。"

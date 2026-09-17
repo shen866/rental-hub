@@ -99,9 +99,12 @@ export class RentSettlementService {
     manager: EntityManager,
   ): Promise<SettlementItemsResult> {
     validateRentSettlement(lease, dto, terminateDate);
+    // 退租结算需要完整账单序列折算租金：缺读数的账单照常出账（置 PENDING），
+    // 尾期水电由退租终读实算兜底，不受「未完成抄表无法出账」限制
     await this.billingEngine.billUpTo(lease.id, {
       horizon: terminateDate,
       manager,
+      ignoreReadings: true,
     });
     const bills = await manager.getRepository(Bill).find({
       where: {

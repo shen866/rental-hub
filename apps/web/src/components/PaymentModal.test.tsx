@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import dayjs from 'dayjs';
 import { renderWithProviders } from '../test/utils';
 import PaymentModal from './PaymentModal';
 
@@ -39,6 +40,11 @@ function amountInput() {
   return screen.getAllByRole('spinbutton')[0];
 }
 
+function datePickerInput() {
+  // Modal 渲染在 body portal，日期输入框需从 document 查询
+  return document.querySelector('.ant-picker input') as HTMLInputElement;
+}
+
 async function changeAmount(value: string) {
   const input = amountInput();
   await userEvent.clear(input);
@@ -50,9 +56,41 @@ async function confirm() {
 }
 
 describe('PaymentModal', () => {
-  it('打开时回填默认金额与默认收款方式', async () => {
+  it('打开时回填默认金额、默认收款方式与今天日期', async () => {
     setupModal();
     expect(amountInput()).toHaveDisplayValue('1500.00');
+    await waitFor(() =>
+      expect(screen.getByRole('radio', { name: /微信/ })).toBeChecked(),
+    );
+    expect(datePickerInput()).toHaveValue(dayjs().format('YYYY-MM-DD'));
+  });
+
+  it('从关闭到打开同样回填默认值（动态打开场景）', async () => {
+    const onSubmit = vi.fn();
+    const { rerender } = renderWithProviders(
+      <PaymentModal
+        open={false}
+        direction="collect"
+        title="收款登记"
+        initialAmount={1500}
+        initialMethod="WECHAT"
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    rerender(
+      <PaymentModal
+        open
+        direction="collect"
+        title="收款登记"
+        initialAmount={1500}
+        initialMethod="WECHAT"
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    await waitFor(() => expect(amountInput()).toHaveDisplayValue('1500.00'));
+    expect(datePickerInput()).toHaveValue(dayjs().format('YYYY-MM-DD'));
     await waitFor(() =>
       expect(screen.getByRole('radio', { name: /微信/ })).toBeChecked(),
     );

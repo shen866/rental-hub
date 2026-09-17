@@ -180,8 +180,8 @@ describe('MeterReadingsService', () => {
       expect(billingEngine.retryBillBilling).toHaveBeenCalledWith('b1');
       expect(result.pendingBillCount).toBe(2);
       expect(result.completedBillIds).toEqual(['b1']);
-      // 非导入租约走账单重试，不需要接续出账
-      expect(billingEngine.billUpTo).not.toHaveBeenCalled();
+      // 抄表后立即推进出账：读数补齐后，此前因缺读数未出的账单自动生成
+      expect(billingEngine.billUpTo).toHaveBeenCalledWith('l1');
     });
 
     it('导入租约抄表后立即接续出账', async () => {

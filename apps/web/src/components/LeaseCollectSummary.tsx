@@ -6,7 +6,7 @@ import { billRemaining, depositBillName, renderBillContent } from '../lib/bill';
 import { formatAmount } from '../lib/format';
 import StatusTag from './StatusTag';
 
-/** 「一次收齐」收款弹窗的租约级摘要卡片：未结账单明细 + 本次可收合计（待抄表不参与） */
+/** 「一次收齐」收款弹窗的租约级摘要卡片：未结账单明细 + 合计待收（待抄表账单按已确认金额计） */
 export default function LeaseCollectSummary({
   group,
 }: {
@@ -90,9 +90,7 @@ export default function LeaseCollectSummary({
           borderTop: '1px dashed var(--border)',
         }}
       >
-        <span style={{ fontSize: 13, color: 'var(--text-2)' }}>
-          本次可收（待抄表不计入）
-        </span>
+        <span style={{ fontSize: 13, color: 'var(--text-2)' }}>合计待收</span>
         <span
           style={{
             fontSize: 26,
@@ -101,7 +99,7 @@ export default function LeaseCollectSummary({
             color: group.hasOverdue ? 'var(--danger)' : 'var(--text-1)',
           }}
         >
-          {formatAmount(group.collectibleRemaining)}
+          {formatAmount(group.totalRemaining)}
         </span>
       </div>
     </div>

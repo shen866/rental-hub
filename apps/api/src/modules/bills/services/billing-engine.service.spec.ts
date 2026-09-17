@@ -468,7 +468,7 @@ describe('BillingEngineService', () => {
               : [],
           ),
       );
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2025-03-01'),
       });
@@ -487,7 +487,7 @@ describe('BillingEngineService', () => {
         buildLease({ endDate: null, nextBillingDate: utc('2025-01-01') }),
       );
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2026-06-01'),
       });
@@ -506,7 +506,7 @@ describe('BillingEngineService', () => {
         }),
       );
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2025-12-15'),
       });
@@ -571,31 +571,24 @@ describe('BillingEngineService', () => {
       );
     });
 
-    it('读数缺失时照样出账并置为 PENDING，水电条目金额为 0', async () => {
+    it('按表计费读数缺失时无法出账，游标停在本次出账日待补读', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({ nextBillingDate: utc('2025-02-01') }),
       );
       billsRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const { billIds } = await service.billUpTo('l1', {
-        horizon: utc('2025-02-01'),
+        horizon: utc('2025-03-01'),
       });
-      expect(billIds).toEqual(['b1']);
-      expect(billsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: BillStatus.PENDING }),
-      );
-      const items = billItemsRepo.save.mock.calls[0][0] as Array<
-        Partial<BillItem>
-      >;
-      expect(items[2]).toEqual(
-        expect.objectContaining({ name: '水费', amount: 0 }),
-      );
-      expect(items[3]).toEqual(
-        expect.objectContaining({ name: '电费', amount: 0 }),
-      );
+      expect(billIds).toEqual([]);
+      expect(billsRepo.save).not.toHaveBeenCalled();
+      // 游标停在缺读数的出账日，读数补齐后从这里续出
+      expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
+        nextBillingDate: utc('2025-02-01'),
+      });
     });
 
-    it('起止读数缺失时水电条目按 0 出账待补齐', async () => {
+    it('上期读数存在但本期缺失时同样无法出账', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({ nextBillingDate: utc('2025-02-01') }),
       );
@@ -605,6 +598,27 @@ describe('BillingEngineService', () => {
         .mockResolvedValueOnce({ id: 'w1', value: 100 })
         .mockResolvedValue(null);
       await service.billUpTo('l1', { horizon: utc('2025-02-01') });
+      expect(billsRepo.save).not.toHaveBeenCalled();
+      expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
+        nextBillingDate: utc('2025-02-01'),
+      });
+    });
+
+    it('读数倒退（已抄但异常）仍出账置 PENDING 待人工修正', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({ nextBillingDate: utc('2025-02-01') }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      // 水表本期读数小于上期（倒退），电表读数齐全
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 60 })
+        .mockResolvedValueOnce({ id: 'p1', value: 200 })
+        .mockResolvedValueOnce({ id: 'p2', value: 260 });
+      const { billIds } = await service.billUpTo('l1', {
+        horizon: utc('2025-02-01'),
+      });
+      expect(billIds).toEqual(['b1']);
       expect(billsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: BillStatus.PENDING }),
       );
@@ -656,7 +670,7 @@ describe('BillingEngineService', () => {
         buildLease({ endDate: utc('2025-03-20') }),
       );
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2025-06-01'),
       });
@@ -677,7 +691,7 @@ describe('BillingEngineService', () => {
         }),
       );
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2025-06-01'),
       });
@@ -698,7 +712,7 @@ describe('BillingEngineService', () => {
     it('不定期租约（endDate 为 null）出账到 horizon 为止', async () => {
       leasesRepo.findOne.mockResolvedValue(buildLease({ endDate: null }));
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
         horizon: utc('2025-03-01'),
       });
