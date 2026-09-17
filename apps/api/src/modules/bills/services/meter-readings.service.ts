@@ -365,10 +365,8 @@ export class MeterReadingsService {
         roomHistory
           ?.get(MeterType.POWER)
           ?.find((reading) => reading.leaseId === lease.id) ?? null;
-      const nextBillingDate = this.billingEngine.getNextBillingDate(
-        lease,
-        today.toDate(),
-      );
+      // 待出账日取出账游标：已出账的周期日游标已越过，不会留在近期误导倒计时
+      const nextBillingDate = this.billingEngine.getPendingBillingDate(lease);
       const readingsReady = this.hasCurrentMonthReadings(
         lease,
         roomHistory,

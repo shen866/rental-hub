@@ -38,7 +38,7 @@ export class MeterReadingRoomDto {
   /** 本租约最近一次电表读数（无读数时为 null） */
   lastPowerValue: number | null;
 
-  /** 下次出账日（无后续出账日时为 null） */
+  /** 下次出账日：出账游标指向的待出账日（已出账的周期日不再返回；游标为空回落序列首日） */
   nextBillingDate: Date | null;
 
   /** 本月按表计费的读数是否已抄齐（含租计费的表自动满足，与下次出账日无关） */

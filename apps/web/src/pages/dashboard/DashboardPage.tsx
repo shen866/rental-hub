@@ -3,7 +3,6 @@ import {
   AlertOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
-  ExportOutlined,
   FileTextOutlined,
   ReloadOutlined,
   SearchOutlined,
@@ -27,10 +26,8 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
-  useImportsControllerListBatches,
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
-  useLeasesControllerList,
   useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListRooms,
   usePaymentsControllerList,
@@ -39,8 +36,12 @@ import type {
   ApartmentPeriodResultDto,
   LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
-import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import {
+  DICTIONARY_PAGE_SIZE,
+  MAX_PAGE_SIZE,
+} from '../../constants/pagination';
 import { formatAmount, formatPercent } from '../../lib/format';
+import { withinBillingWindow } from '../../lib/meter-reading';
 import {
   MoneyText,
   PageCard,
@@ -107,13 +108,6 @@ export default function DashboardPage() {
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
 
-  // 待提交批次（待办）：上传后尚未迁入确认的旧台账批次
-  const pendingBatchesQuery = useImportsControllerListBatches({
-    status: 'PENDING',
-    pageSize: 1,
-  });
-  const pendingBatchCount = pendingBatchesQuery.data?.data?.total ?? 0;
-
   // 拿房合同到期（待办）：未来 30 天内到期 + 已到期仍未处置；续租/退房由经办人处理
   const expiringMasterLeasesQuery = useMasterLeasesControllerExpiring();
   const expiringMasterLeases = useMemo(() => {
@@ -123,23 +117,27 @@ export default function DashboardPage() {
     return { expiringSoon, expired };
   }, [expiringMasterLeasesQuery.data]);
 
-  // 本月待抄表：以生效租约数作为需抄表房间数近似
-  const leasesQuery = useLeasesControllerList({ status: 'ACTIVE' });
-  const meterTodoCount = leasesQuery.data?.data?.total ?? 0;
-
-  // 即将出账摘要：3 天内出账房间的读数齐备情况
-  // 接口需 bill:view 权限，失败（如 403）时静默降级，不渲染该待办
+  // 抄表任务全量（口径同「抄表任务」页）：nextBillingDate 为出账游标指向的
+  // 待出账日，已出账的周期日游标已越过、不会留在近期。接口需 bill:view 权限，
+  // 失败（如 403）时静默降级，不渲染抄表相关待办
   const meterRoomsQuery = useMeterReadingsControllerListRooms(
-    { pageSize: DICTIONARY_PAGE_SIZE },
+    { pageSize: MAX_PAGE_SIZE },
     { query: { retry: false } },
   );
+  const meterRooms = useMemo(
+    () => meterRoomsQuery.data?.data?.items ?? [],
+    [meterRoomsQuery.data],
+  );
+
+  // 本月待抄表：按抄表任务状态，非「本月已抄」即本月尚无齐全读数的房间
+  const meterTodoCount = meterRooms.filter(
+    (room) => room.readingStatus !== 'READ',
+  ).length;
+
+  // 即将出账摘要：3 天内待出账房间的读数齐备情况（含已过出账日仍缺读数的房间）
   const upcomingSummary = useMemo(() => {
-    if (!meterRoomsQuery.isSuccess) return null;
-    const today = dayjs().startOf('day');
-    const upcoming = (meterRoomsQuery.data?.data?.items ?? []).filter(
-      (room) =>
-        !!room.nextBillingDate &&
-        dayjs(room.nextBillingDate).startOf('day').diff(today, 'day') <= 3,
+    const upcoming = meterRooms.filter((room) =>
+      withinBillingWindow(room.nextBillingDate, 3),
     );
     if (upcoming.length === 0) return null;
     const ready = upcoming.filter((room) => room.readingsReady).length;
@@ -148,7 +146,7 @@ export default function DashboardPage() {
       ready,
       pending: upcoming.length - ready,
     };
-  }, [meterRoomsQuery.data, meterRoomsQuery.isSuccess]);
+  }, [meterRooms]);
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
   const paymentsQuery = usePaymentsControllerList({ pageSize: 1000 });
@@ -403,15 +401,6 @@ export default function DashboardPage() {
         <div className="ux-todo-list">
           <TodoItem
             tone="amber"
-            icon={<ExportOutlined />}
-            title={`${pendingBatchCount} 个迁移批次待提交`}
-            sub="核对批次中的租约资料，提交迁入后即进入日常经营"
-            goText="去办理 →"
-            onClick={() => void navigate('/imports/history')}
-            hidden={pendingBatchCount === 0}
-          />
-          <TodoItem
-            tone="amber"
             icon={<FileTextOutlined />}
             title={`${
               expiringMasterLeases.expiringSoon.length
@@ -460,7 +449,7 @@ export default function DashboardPage() {
             tone="blue"
             icon={<SearchOutlined />}
             title={`${meterTodoCount} 间房本月待抄表`}
-            sub="建议在 27 号前完成，避免影响水电账单生成"
+            sub="缺读数会阻塞出账，请在出账日前录齐"
             goText="去抄表 →"
             onClick={() => void navigate('/meter-readings')}
             hidden={meterTodoCount === 0}
