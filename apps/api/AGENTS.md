@@ -47,15 +47,14 @@ apps/api/
 ## 命令
 
 - 单测：`pnpm --filter @rental-hub/api test`（Jest，`src/**/*.spec.ts`）
-- e2e：`pnpm --filter @rental-hub/api test:e2e`（Jest + supertest，**连真实 PostgreSQL**，使用 `TEST_DATABASE_URL`，必须与 `DATABASE_URL` 不同库；`maxWorkers: 1`，超时 60s）
-- 迁移：`migration:generate` / `migration:run` / `migration:revert` / `migration:show`（基于 `src/database/data-source.ts`）
-- `DB_SYNCHRONIZE` 生产必须保持 false，schema 变更走迁移文件
+- e2e：`pnpm --filter @rental-hub/api test:e2e`（Jest + supertest，**连真实 PostgreSQL**；`maxWorkers: 1`，超时 60s）
+- 迁移：`migration:generate` / `migration:run` / `migration:revert` / `migration:show`（基于 `src/database/data-source.ts`）；schema 变更一律走迁移文件
 - 导出 OpenAPI 契约：`pnpm --filter @rental-hub/api generate:openapi`（契约工作流见根目录 AGENTS.md）
 
 ## 安全注意
 
-- 默认开启 helmet、全局限流、CORS 白名单；生产数据库不映射宿主机端口。
-- 任何涉及鉴权/权限的改动需同步检查 `JwtAuthGuard`、`PermissionsGuard` 与 e2e 测试。
+- 生产数据库不映射宿主机端口（helmet / 限流 / CORS 默认配置见「运行时架构要点」）。
+- 涉及鉴权/权限的改动，需同步检查对应守卫与 e2e 测试。
 
 ## 环境变量（后端）
 
