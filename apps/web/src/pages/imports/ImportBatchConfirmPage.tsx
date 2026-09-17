@@ -38,12 +38,14 @@ import {
   PageHeader,
 } from '../../components';
 import { formatDateTime } from '../../lib/format';
+import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { useErrorMessage } from '../../lib/http';
 import { downloadFile } from './download';
 import {
   IMPORT_FIELDS,
   rowErrors,
   rowValue,
+  rowWarnings,
   type ImportFieldDef,
 } from './import-fields';
 
@@ -379,18 +381,24 @@ function BatchRowsTable({
     })),
     {
       title: '校验问题',
-      key: 'errors',
+      key: 'issues',
       width: 280,
+      fixed: 'right',
       render: (_, row) => {
-        const messages = rowErrors(
-          batch.errors,
-          (row as { rowNumber: number }).rowNumber,
-        );
-        if (!messages.length) return <Tag color="green">通过</Tag>;
+        const rowNumber = (row as { rowNumber: number }).rowNumber;
+        const messages = rowErrors(batch.errors, rowNumber);
+        const hints = rowWarnings(batch.warnings, rowNumber);
+        if (!messages.length && !hints.length)
+          return <Tag color="green">通过</Tag>;
         return (
           <Space orientation="vertical" size={0}>
             {messages.map((text) => (
               <Typography.Text key={text} type="danger">
+                {text}
+              </Typography.Text>
+            ))}
+            {hints.map((text) => (
+              <Typography.Text key={text} type="warning">
                 {text}
               </Typography.Text>
             ))}
@@ -428,7 +436,7 @@ function BatchRowsTable({
       columns={columns}
       dataSource={rows}
       scroll={{ x: 'max-content' }}
-      pagination={false}
+      pagination={{ pageSize: DEFAULT_PAGE_SIZE }}
       locale={{ emptyText: <EmptyState text="批次中没有行数据" /> }}
     />
   );

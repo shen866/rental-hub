@@ -63,21 +63,32 @@ export const errorsByField = (
   return map;
 };
 
-/** 行级错误（无字段定位）：提交前整体展示 */
-export const rowErrors = (
-  errors: readonly unknown[] | null | undefined,
+/** 按行号筛选行级消息（错误与提示共用的逐行定位结构） */
+const rowMessages = (
+  items: readonly unknown[] | null | undefined,
   rowNumber: number,
-): string[] =>
+): { field?: string; message: string }[] =>
   (
-    (errors ?? []) as {
+    (items ?? []) as {
       rowNumber: number;
       field?: string;
       message: string;
     }[]
-  )
-    .filter((error) => error.rowNumber === rowNumber)
-    .map((error) =>
-      error.field
-        ? `${IMPORT_FIELDS.find((item) => item.field === error.field)?.label ?? error.field}：${error.message}`
-        : error.message,
-    );
+  ).filter((item) => item.rowNumber === rowNumber);
+
+/** 行级错误：带字段定位的展示为「字段名：消息」 */
+export const rowErrors = (
+  errors: readonly unknown[] | null | undefined,
+  rowNumber: number,
+): string[] =>
+  rowMessages(errors, rowNumber).map((error) =>
+    error.field
+      ? `${IMPORT_FIELDS.find((item) => item.field === error.field)?.label ?? error.field}：${error.message}`
+      : error.message,
+  );
+
+/** 行级提示（占位租客、转不定期租约等额外处理）：仅消息本身 */
+export const rowWarnings = (
+  warnings: readonly unknown[] | null | undefined,
+  rowNumber: number,
+): string[] => rowMessages(warnings, rowNumber).map((item) => item.message);
