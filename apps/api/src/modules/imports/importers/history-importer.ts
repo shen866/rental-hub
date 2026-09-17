@@ -4,6 +4,8 @@ import {
   businessToday,
   dateKeyOf,
   monthKeyOf,
+  monthOf,
+  monthShift,
   parseMonthKey,
 } from '../../../common/utils/date.util';
 import {
@@ -425,14 +427,16 @@ export class HistoryImporter {
     }
   }
 
-  /** 基准读数记在迁入当月：当月已有不同读数的表计必须先处理冲突 */
+  /** 基准读数按上次出账月归属：归属月已有不同读数的表计必须先处理冲突 */
   private async checkReadingSlots(
     manager: EntityManager,
     row: ImportBatchRow,
     room: Room,
     errors: ImportRowError[],
   ) {
-    const thisMonth = monthKeyOf(businessToday());
+    const baselineMonthKey = monthKeyOf(
+      this.baselineReadingMonth(row.startDate!, businessToday()),
+    );
     for (const [prefix, type, label] of [
       ['water', MeterType.WATER, '水'],
       ['power', MeterType.POWER, '电'],
@@ -446,14 +450,14 @@ export class HistoryImporter {
       if (!meter) continue;
       const existing = await manager.getRepository(MeterReading).findOneBy({
         meterId: meter.id,
-        month: parseMonthKey(thisMonth),
+        month: parseMonthKey(baselineMonthKey),
       });
       if (existing && cents(existing.value) !== cents(value))
         errors.push(
           this.error(
             row,
             `${prefix}Baseline`,
-            `${label}表本月（${thisMonth}）已有读数 ${existing.value}，与填写的上期读数不同，请核对后填写`,
+            `${label}表上期读数归属月（${baselineMonthKey}）已有读数 ${existing.value}，与填写的上期读数不同，请核对后填写`,
           ),
         );
     }
@@ -530,6 +534,7 @@ export class HistoryImporter {
           today,
           operatorId,
         );
+    const baselineMonth = this.baselineReadingMonth(row.startDate!, today);
     for (const [prefix, type] of UTILITY_FIELDS) {
       const value = row[`${prefix}Baseline`];
       if (value === undefined) continue;
@@ -541,7 +546,7 @@ export class HistoryImporter {
         value,
         room.id,
         lease.id,
-        today,
+        baselineMonth,
       );
       handover[`${prefix}ReadingId`] = reading.id;
       handover[`${prefix}BillingMode`] = 'METERED';
@@ -673,7 +678,7 @@ export class HistoryImporter {
     };
   }
 
-  /** 基准读数记在迁入当月并挂到租约：视为上期出账读数或签约初值，后续抄表从它接续用量 */
+  /** 基准读数记在上次出账所在月并挂到租约：后续抄表从它接续用量 */
   private saveBaselineReading(
     manager: EntityManager,
     row: ImportBatchRow,
@@ -682,7 +687,7 @@ export class HistoryImporter {
     value: number,
     roomId: string,
     leaseId: string,
-    today: string,
+    month: Date,
   ) {
     return manager
       .getRepository(Meter)
@@ -700,11 +705,22 @@ export class HistoryImporter {
         return saveMeterReading(manager, {
           meterId: ensured.id,
           leaseId,
-          month: parseMonthKey(today),
+          month,
           value,
           note: '历史迁入基准读数（上期出账/签约初值）',
         });
       });
+  }
+
+  /**
+   * 上期读数归属月份：上次出账所在月（= 首个待出账日前推一个账期）。
+   * 出账日早于迁入日的租约本月已出过账，读数归属本月；出账日未到的归属上月。
+   */
+  private baselineReadingMonth(startDateKey: string, today: string): Date {
+    return monthShift(
+      monthOf(this.firstBillingAnchor(startDateKey, today)),
+      -1,
+    );
   }
 
   /**
