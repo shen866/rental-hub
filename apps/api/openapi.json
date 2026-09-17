@@ -4729,14 +4729,14 @@
     },
     "/api/v1/staff/imports/history/export": {
       "get": {
-        "operationId": "ImportsController_exportLeases",
+        "operationId": "ImportsController_exportSystemData",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "导出已迁入租约（含系统编号），编辑后可重新上传更新",
+        "summary": "导出系统数据：公寓、租约、账单各一个工作表",
         "tags": ["history-imports"]
       }
     },
@@ -6606,6 +6606,10 @@
               }
             ]
           },
+          "ref": {
+            "type": "string",
+            "description": "租约编号：系统签约与历史迁入共用 ZL 序列；迁入租约与其外部编号一致"
+          },
           "id": {
             "type": "string"
           },
@@ -6720,6 +6724,7 @@
           }
         },
         "required": [
+          "ref",
           "id",
           "roomId",
           "tenantId",
@@ -8544,6 +8549,10 @@
               "$ref": "#/components/schemas/LeaseFee"
             }
           },
+          "ref": {
+            "type": "string",
+            "description": "租约编号（ZL 序列，迁入租约与其外部编号一致）"
+          },
           "id": {
             "type": "string"
           },
@@ -8644,6 +8653,7 @@
           "room",
           "tenant",
           "fees",
+          "ref",
           "id",
           "roomId",
           "tenantId",

@@ -22,6 +22,7 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
+import { nextLeaseRef, LEASE_REF_PREFIX } from '../../leases';
 import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import {
   Deposit,
@@ -46,10 +47,6 @@ import type {
 import { normalizeHistoryDate } from '../validators/history-row.validator';
 
 const cents = (value: number) => Math.round(value * 100) / 100;
-
-/** 自动生成的租约编号前缀：只识别本模块生成的编号，历史外部编号不受影响 */
-const LEASE_REF_PREFIX = 'ZL';
-const LEASE_REF_PAD = 4;
 
 const FEE_FIELDS = [
   ['managementFee', FeeType.MANAGEMENT, '管理费'],
@@ -192,38 +189,22 @@ export class HistoryImporter {
     });
   }
 
-  /** 已分配编号集合：只统计本模块生成的 ZL 前缀编号 */
+  /** 已占用编号集合：租约编号列已统一承载系统与迁入编号，扫描 ZL 形态参与取号 */
   private async existingRefs(manager: EntityManager) {
     const leases = await manager.getRepository(Lease).find({
       where: {
-        importHandover: Raw(
-          (alias) => `${alias}->>'leaseRef' LIKE '${LEASE_REF_PREFIX}%'`,
-        ),
+        ref: Raw((alias) => `${alias} LIKE '${LEASE_REF_PREFIX}%'`),
       },
-      select: { id: true, importHandover: true },
+      select: { id: true, ref: true },
     });
-    return leases
-      .map((lease) => lease.importHandover?.leaseRef ?? '')
-      .filter((ref): ref is string => !!ref);
+    return leases.map((lease) => lease.ref);
   }
 
   /** 顺序分配编号：ZL0001 起，跳过已占用；提交持有事务级咨询锁，无并发竞争 */
   private allocateRef(allocated: Set<string>): string {
-    let number = 1;
-    while (allocated.has(this.formatRef(number))) number += 1;
-    const leaseRef = this.formatRef(number);
+    const leaseRef = nextLeaseRef(allocated);
     allocated.add(leaseRef);
     return leaseRef;
-  }
-
-  private formatRef(number: number) {
-    return `${LEASE_REF_PREFIX}${String(number).padStart(LEASE_REF_PAD, '0')}`;
-  }
-
-  /** 结束日期早于今天 = 已结束租约（迁入后归档，不再出账）；其余按在住迁入 */
-  private isArchived(row: ImportBatchRow, today: string): boolean {
-    const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
-    return !!end && end < today;
   }
 
   /** 更新行：编号命中、房间一致、开始日期不可改、计费字段受账单锁保护 */
@@ -371,7 +352,10 @@ export class HistoryImporter {
     return cents(current) !== cents(value);
   }
 
-  /** 新增行：在住租约要求空置房间、可经营公寓，且占用区间不与既有租约冲突 */
+  /**
+   * 新增行：迁入租约一律按在住处理（结束日期早于今天的转为不定期继续占用出账），
+   * 因此要求空置房间、可经营公寓，且占用区间不与既有租约冲突。
+   */
   private async checkCreateRow(
     manager: EntityManager,
     row: ImportBatchRow,
@@ -380,11 +364,10 @@ export class HistoryImporter {
     errors: ImportRowError[],
   ) {
     if (!row.roomNo || !row.startDate) return;
-    const archived = this.isArchived(row, today);
     const room = await manager.getRepository(Room).findOne({
       where: { apartmentId: apartment.id, roomNo: row.roomNo },
     });
-    if (room && !archived) {
+    if (room) {
       if (room.status !== RoomStatus.VACANT) {
         errors.push(
           this.error(
@@ -395,9 +378,9 @@ export class HistoryImporter {
         );
         return;
       }
-      await this.assertIntervalFree(manager, row, room, errors);
+      await this.assertIntervalFree(manager, row, room, today, errors);
     }
-    if (!archived && apartment.status !== ApartmentStatus.DELIVERED)
+    if (apartment.status !== ApartmentStatus.DELIVERED)
       errors.push(
         this.error(
           row,
@@ -413,13 +396,16 @@ export class HistoryImporter {
     manager: EntityManager,
     row: ImportBatchRow,
     room: Room,
+    today: string,
     errors: ImportRowError[],
   ) {
     const leases = await manager
       .getRepository(Lease)
       .find({ where: { roomId: room.id } });
     const start = normalizeHistoryDate(row.startDate!)!;
-    const end = row.endDate ? normalizeHistoryDate(row.endDate)! : '9999-12-31';
+    // 固定期限按其结束日；无结束日或转不定期（原结束日已过）按持续占用校验
+    const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
+    const end = endKey && endKey >= today ? endKey : '9999-12-31';
     for (const lease of leases) {
       const previousEnd = lease.terminatedAt
         ? dateKeyOf(lease.terminatedAt)
@@ -492,27 +478,30 @@ export class HistoryImporter {
         rowNumber: row.rowNumber,
         message: '租客姓名或手机号为空，已建立占位租客，请后续补录',
       });
-    const archived = this.isArchived(row, today);
     const startDate = new Date(
       `${normalizeHistoryDate(row.startDate!)!}T00:00:00Z`,
     );
-    const endDate = row.endDate
-      ? new Date(`${normalizeHistoryDate(row.endDate)!}T00:00:00Z`)
-      : null;
+    const endKey = row.endDate ? normalizeHistoryDate(row.endDate) : null;
+    const endDate = endKey ? new Date(`${endKey}T00:00:00Z`) : null;
+    // 结束日期早于今天 = 与到期自动续租同形态：转为不定期，原结束日留痕、持续占用出账
+    const toOpenEnded = endKey !== null && endKey < today;
+    const termType = endKey && !toOpenEnded ? '固定期限' : '不定期';
     const handover = this.buildHandover(
       row,
       leaseRef,
       batchId,
       batchName,
       today,
-      archived,
+      termType,
     );
     const lease = await manager.getRepository(Lease).save({
+      ref: leaseRef,
       roomId: room.id,
       tenantId: tenant.id,
       startDate,
-      endDate,
-      terminatedAt: archived ? endDate : null,
+      endDate: toOpenEnded ? null : endDate,
+      originalEndDate: toOpenEnded ? endDate : null,
+      autoRenewedAt: toOpenEnded ? new Date() : null,
       rentAmount: row.rentAmount ?? 0,
       rentCycle: RentCycle.MONTHLY,
       depositAmount: row.depositAmount ?? 0,
@@ -521,7 +510,7 @@ export class HistoryImporter {
       powerUnitPrice: row.powerUnitPrice ?? 0,
       // 与日常签约一致：到期自动续租默认开启
       autoRenew: true,
-      status: archived ? LeaseStatus.TERMINATED : LeaseStatus.ACTIVE,
+      status: LeaseStatus.ACTIVE,
       note: row.note ?? null,
       importHandover: handover,
     });
@@ -561,7 +550,7 @@ export class HistoryImporter {
       .getRepository(Lease)
       .update(lease.id, { importHandover: handover });
     await manager.getRepository(Room).update(room.id, {
-      status: archived ? room.status : RoomStatus.OCCUPIED,
+      status: RoomStatus.OCCUPIED,
       managedAt: new Date(),
     });
     await manager
@@ -651,14 +640,14 @@ export class HistoryImporter {
     });
   }
 
-  /** 接续资料骨架：水电基准在租约落库后回填；在住即可出账，归档只保留事实 */
+  /** 接续资料骨架：水电基准在租约落库后回填；迁入租约一律在住，出账自下一账期接续 */
   private buildHandover(
     row: ImportBatchRow,
     leaseRef: string,
     batchId: string,
     batchName: string,
     today: string,
-    archived: boolean,
+    termType: '固定期限' | '不定期',
   ): ImportHandover {
     return {
       sourceName: batchName,
@@ -666,17 +655,15 @@ export class HistoryImporter {
       leaseRef,
       batchId,
       cutoffDate: today,
-      termType: row.endDate ? '固定期限' : '不定期',
-      occupancy: archived ? '已退租' : '在住',
+      termType,
+      occupancy: '在住',
       rentKnown: true,
       cycleKnown: true,
       waterPriceKnown: true,
       powerPriceKnown: true,
       depositKnown: true,
       keyDepositKnown: true,
-      rentFrom: archived
-        ? null
-        : this.firstBillingAnchor(row.startDate!, today),
+      rentFrom: this.firstBillingAnchor(row.startDate!, today),
       waterReadingId: null,
       powerReadingId: null,
       waterBillingMode: 'INCLUDED',

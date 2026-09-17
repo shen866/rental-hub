@@ -15,6 +15,7 @@ import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { Deposit, DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { DepositService } from './deposit.service';
+import { allocateLeaseRef } from './lease-ref';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
@@ -71,6 +72,7 @@ export class RenewLeaseService {
 
       const newLease = await leaseRepo.save(
         leaseRepo.create({
+          ref: await allocateLeaseRef(manager),
           roomId: oldLease.roomId,
           tenantId: oldLease.tenantId,
           startDate,

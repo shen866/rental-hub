@@ -18,6 +18,7 @@ import { UpdateLeaseDto } from '../dto/update-lease.dto';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
+import { allocateLeaseRef } from './lease-ref';
 import {
   LeaseLifecycleService,
   LeaseWithExpiredFlag,
@@ -122,8 +123,10 @@ export class LeasesService {
     dto: CreateLeaseDto,
   ): Promise<{ lease: Lease; fees: LeaseFee[] }> {
     const status = dto.status ?? LeaseStatus.DRAFT;
+    const ref = await allocateLeaseRef(manager);
     const lease = await manager.getRepository(Lease).save(
       manager.getRepository(Lease).create({
+        ref,
         roomId: dto.roomId,
         tenantId: dto.tenantId,
         startDate: startOfDay(dto.startDate).toDate(),

@@ -14,6 +14,9 @@ export class LeaseResponseDto {
   })
   importHandover?: ImportHandoverStateDto | null;
 
+  /** 租约编号（ZL 序列，迁入租约与其外部编号一致） */
+  ref: string;
+
   id: string;
 
   roomId: string;

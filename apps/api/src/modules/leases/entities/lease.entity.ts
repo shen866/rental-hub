@@ -63,11 +63,20 @@ export const EFFECTIVE_LEASE_STATUSES = [
   unique: true,
   where: "status IN ('ACTIVE','EXPIRED')",
 })
+// 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
+@Index('uq_leases_ref', ['ref'], {
+  unique: true,
+  where: '"deletedAt" IS NULL',
+})
 export class Lease {
   /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
   @Column({ type: 'jsonb', nullable: true })
   importHandover?: ImportHandover | null;
+
+  /** 租约编号：系统签约与历史迁入共用 ZL 序列；迁入租约与其外部编号一致 */
+  @Column({ type: 'varchar' })
+  ref: string;
 
   @PrimaryGeneratedColumn('uuid')
   id: string;

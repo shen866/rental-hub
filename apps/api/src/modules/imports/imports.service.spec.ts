@@ -3,6 +3,11 @@ import type { DataSource } from 'typeorm';
 import { ImportsService } from './imports.service';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
 import type { ImportBatchRow } from './types/history-row.type';
+import { Apartment } from '../apartments/entities/apartment.entity';
+import { Meter } from '../apartments/entities/meter.entity';
+import { Bill } from '../bills/entities/bill.entity';
+import { MeterReading } from '../bills/entities/meter-reading.entity';
+import { Lease } from '../leases/entities/lease.entity';
 
 const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
   rowNumber: 2,
@@ -154,5 +159,75 @@ describe('ImportsService.confirm', () => {
     const saved = await service.getDetail('batch-1');
     expect(saved.status).toBe(ImportBatchStatus.COMPLETED);
     expect(saved.result).toHaveLength(2);
+  });
+});
+
+describe('ImportsService.exportSystemData', () => {
+  /** 按实体类别提供独立仓储替身，缺省返回空列表 */
+  const setupExport = (data: {
+    apartments?: unknown[];
+    leases?: unknown[];
+    bills?: unknown[];
+    meters?: unknown[];
+    readings?: unknown[];
+  }) => {
+    const repoOf = (rows: unknown[] | undefined) => ({
+      find: jest.fn().mockResolvedValue(rows ?? []),
+      findBy: jest.fn().mockResolvedValue(rows ?? []),
+    });
+    const repos = new Map<unknown, { find: jest.Mock; findBy: jest.Mock }>([
+      [Apartment, repoOf(data.apartments)],
+      [Lease, repoOf(data.leases)],
+      [Bill, repoOf(data.bills)],
+      [Meter, repoOf(data.meters)],
+      [MeterReading, repoOf(data.readings)],
+    ]);
+    const dataSource = {
+      getRepository: (entity: unknown) => repos.get(entity),
+    } as unknown as DataSource;
+    const parser = { buildSheetsWorkbook: jest.fn(() => Buffer.alloc(0)) };
+    const service = new ImportsService(
+      dataSource,
+      parser as never,
+      { validate: jest.fn() } as never,
+      { check: jest.fn(), execute: jest.fn() } as never,
+    );
+    return { service, parser, repos };
+  };
+
+  it('读取公寓、租约、账单后组装三张工作表并交给解析器', async () => {
+    const { service, parser } = setupExport({
+      apartments: [{ id: 'apt-1', name: '阳光公寓', rooms: [{ id: 'r1' }] }],
+      bills: [{ id: 'bill-1', leaseId: 'lease-1' }],
+    });
+    await service.exportSystemData();
+    const sheets = (
+      parser.buildSheetsWorkbook.mock as unknown as {
+        calls: [{ name: string; rows: unknown[][] }[]][];
+      }
+    ).calls[0][0];
+    expect(sheets.map((sheet) => sheet.name)).toEqual(['公寓', '租约', '账单']);
+    expect(sheets[0].rows[0]?.[0]).toBe('阳光公寓');
+  });
+
+  it('账单表回溯所需的分表与读数按账单涉及的房间与租约加载', async () => {
+    const { service, repos } = setupExport({
+      bills: [
+        { id: 'bill-1', leaseId: 'lease-1', lease: { roomId: 'room-1' } },
+      ],
+      meters: [{ id: 'meter-1' }],
+      readings: [{ id: 'reading-1' }],
+    });
+    await service.exportSystemData();
+    const sheets = (repos.get(Bill)!.find as jest.Mock).mock.calls[0][0];
+    expect(sheets).toMatchObject({
+      relations: expect.objectContaining({ items: true }),
+    });
+    expect(
+      (repos.get(Meter)!.findBy as jest.Mock).mock.calls[0][0],
+    ).toMatchObject({ scope: 'ROOM' });
+    const readingsWhere = (repos.get(MeterReading)!.findBy as jest.Mock).mock
+      .calls[0][0] as { leaseId: { _value: string[] } };
+    expect(readingsWhere.leaseId._value).toEqual(['lease-1']);
   });
 });

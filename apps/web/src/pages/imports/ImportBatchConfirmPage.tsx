@@ -181,7 +181,7 @@ function BatchWorkbench({
     modal.confirm({
       title: `提交迁入 ${batch.totalRows} 行租约？`,
       content:
-        '提交后系统将生成租约编号、按「全部收齐」登记押金、以上期读数接续水电计费；在住租约立即启用出账，已结束租约归档。批次中任一行校验失败则整批不落地。',
+        '提交后系统将生成租约编号、按「全部收齐」登记押金、以上期读数接续水电计费；在住租约立即启用出账，结束日期早于今天的转为不定期租约。批次中任一行校验失败则整批不落地。',
       okText: '确认迁入',
       cancelText: '再看看',
       onOk: () => confirmMutation.mutate({ batchId }),
@@ -202,7 +202,7 @@ function BatchWorkbench({
             }
             description={
               warningCount
-                ? `另有 ${warningCount} 条提示（占位租客、归档租约等），已标记在对应行。`
+                ? `另有 ${warningCount} 条提示（占位租客、转不定期租约等），已标记在对应行。`
                 : undefined
             }
           />

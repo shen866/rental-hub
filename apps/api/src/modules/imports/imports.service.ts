@@ -3,29 +3,31 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In, IsNull, Not } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
-import { businessToday, dateKeyOf } from '../../common/utils/date.util';
+import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
-import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Lease } from '../leases/entities/lease.entity';
-import { FeeType } from '../leases/entities/lease-fee.entity';
 import { IMPORT_COLUMNS } from './history-columns';
 import { HistoryImporter } from './importers/history-importer';
 import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
+import { buildSystemExportSheets } from './exporters/system-data-export';
 import type {
   ImportBatchRow,
   ImportRowOutcome,
   ImportRowWarning,
 } from './types/history-row.type';
-import { MAX_IMPORT_ROWS } from './types/history-row.type';
 import {
   HistoryRowValidator,
   normalizeHistoryDate,
 } from './validators/history-row.validator';
 import { ImportConfirmResultDto } from './dto/import-confirm-result.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
+import { Apartment } from '../apartments/entities/apartment.entity';
+import { Meter, MeterScope } from '../apartments/entities/meter.entity';
+import { Bill } from '../bills/entities/bill.entity';
+import { MeterReading } from '../bills/entities/meter-reading.entity';
 
 /** 提交迁入使用的全局咨询锁，防止并发提交互相争用编号与房间 */
 const IMPORT_LOCK_KEY = 1788800000;
@@ -191,30 +193,51 @@ export class ImportsService {
     );
   }
 
-  /** 导出已迁入租约为模板格式：编号已回填，编辑后重新上传即更新 */
-  async exportLeases(): Promise<Buffer> {
-    const leases = await this.dataSource.getRepository(Lease).find({
-      where: { importHandover: Not(IsNull()) },
-      relations: { room: { apartment: true }, tenant: true, fees: true },
-      order: { createdAt: 'ASC' },
-    });
-    if (leases.length > MAX_IMPORT_ROWS)
-      throw new BadRequestException(
-        `已迁入租约超过单批 ${MAX_IMPORT_ROWS} 行上限，无法整体导出`,
-      );
-    leases.sort((a, b) => {
-      const apartment = (a.room?.apartment?.name ?? '').localeCompare(
-        b.room?.apartment?.name ?? '',
-      );
-      return (
-        apartment || (a.room?.roomNo ?? '').localeCompare(b.room?.roomNo ?? '')
-      );
-    });
-    const readings = await this.baselineReadings(leases);
-    const rows = leases.map((lease, index) =>
-      this.leaseToRow(lease, readings, index + 2),
+  /** 导出系统数据：公寓、租约、账单各一个工作表，供线下留存与核对 */
+  async exportSystemData(): Promise<Buffer> {
+    const [apartments, leases, bills] = await Promise.all([
+      this.dataSource.getRepository(Apartment).find({
+        relations: { rooms: true },
+        order: { createdAt: 'ASC' },
+      }),
+      this.dataSource.getRepository(Lease).find({
+        relations: { room: { apartment: true }, tenant: true, fees: true },
+      }),
+      this.dataSource.getRepository(Bill).find({
+        relations: {
+          items: true,
+          lease: { room: { apartment: true }, tenant: true },
+        },
+      }),
+    ]);
+    const [meters, readings] = await Promise.all([
+      this.roomMetersOfBills(bills),
+      this.leaseReadingsOfBills(bills),
+    ]);
+    return this.parser.buildSheetsWorkbook(
+      buildSystemExportSheets({ apartments, leases, bills, meters, readings }),
     );
-    return this.parser.buildWorkbook(rows, IMPORT_COLUMNS);
+  }
+
+  /** 账单涉及房间的分表（水/电），供账单表回溯出账读数 */
+  private async roomMetersOfBills(bills: Bill[]): Promise<Meter[]> {
+    const roomIds = [
+      ...new Set(bills.map((bill) => bill.lease?.roomId).filter((id) => !!id)),
+    ];
+    if (!roomIds.length) return [];
+    return this.dataSource.getRepository(Meter).findBy({
+      scope: MeterScope.ROOM,
+      roomId: In(roomIds),
+    });
+  }
+
+  /** 账单涉及租约的抄表读数（全月份），账单表按出账月与上期月取值 */
+  private async leaseReadingsOfBills(bills: Bill[]): Promise<MeterReading[]> {
+    const leaseIds = [...new Set(bills.map((bill) => bill.leaseId))];
+    if (!leaseIds.length) return [];
+    return this.dataSource
+      .getRepository(MeterReading)
+      .findBy({ leaseId: In(leaseIds) });
   }
 
   /** 提交迁入：整体校验通过后一次性落地并启用；任一行失败则整批回滚 */
@@ -357,7 +380,7 @@ export class ImportsService {
     return { ...batch, errors, warnings, failedRows };
   }
 
-  /** 自动规则提示：占位租客与归档租约在提交前明示，避免误以为是错误 */
+  /** 自动规则提示：占位租客与转不定期租约在提交前明示，避免误以为是错误 */
   private predictWarnings(rows: ImportBatchRow[]): ImportRowWarning[] {
     const today = businessToday();
     const warnings: ImportRowWarning[] = [];
@@ -371,7 +394,7 @@ export class ImportsService {
       if (end && end < today)
         warnings.push({
           rowNumber: row.rowNumber,
-          message: '结束日期早于今天，迁入后按已结束租约归档，不再出账',
+          message: '结束日期早于今天，迁入后转为不定期租约，持续占用出账',
         });
     }
     return warnings;
@@ -380,80 +403,5 @@ export class ImportsService {
   private sanitizeFileName(fileName: string) {
     const base = (fileName || '').replace(/\.xlsx$/i, '').trim();
     return (base || '历史批次').slice(0, 100);
-  }
-
-  /** 导出行：押金、租金、读数均回填当前系统值；占位租客姓名留空避免回写成占位名 */
-  private leaseToRow(
-    lease: Lease,
-    readings: Map<string, MeterReading>,
-    rowNumber: number,
-  ): ImportBatchRow {
-    const handover = lease.importHandover!;
-    const feeOf = (type: FeeType) =>
-      lease.fees?.find((fee) => fee.type === type)?.amount;
-    const row: Record<string, unknown> = { rowNumber };
-    const put = (field: string, value: unknown) => {
-      if (value !== undefined && value !== null && value !== '')
-        row[field] = value;
-    };
-    put('leaseRef', handover.leaseRef);
-    put('apartmentName', lease.room?.apartment?.name);
-    put('roomNo', lease.room?.roomNo);
-    put(
-      'tenantName',
-      lease.tenant?.isPlaceholder ? undefined : lease.tenant?.name,
-    );
-    put('tenantPhone', lease.tenant?.phone || undefined);
-    put('startDate', dateKeyOf(lease.startDate));
-    put('endDate', lease.endDate ? dateKeyOf(lease.endDate) : undefined);
-    put('rentAmount', lease.rentAmount);
-    put('managementFee', feeOf(FeeType.MANAGEMENT));
-    put('networkFee', feeOf(FeeType.NETWORK));
-    put('sanitationFee', feeOf(FeeType.SANITATION));
-    put(
-      'depositAmount',
-      lease.depositAmount > 0 ? lease.depositAmount : undefined,
-    );
-    put(
-      'keyDepositAmount',
-      lease.keyDepositAmount > 0 ? lease.keyDepositAmount : undefined,
-    );
-    put(
-      'waterUnitPrice',
-      lease.waterUnitPrice > 0 ? lease.waterUnitPrice : undefined,
-    );
-    put(
-      'powerUnitPrice',
-      lease.powerUnitPrice > 0 ? lease.powerUnitPrice : undefined,
-    );
-    put(
-      'waterBaseline',
-      handover.waterReadingId
-        ? readings.get(handover.waterReadingId)?.value
-        : undefined,
-    );
-    put(
-      'powerBaseline',
-      handover.powerReadingId
-        ? readings.get(handover.powerReadingId)?.value
-        : undefined,
-    );
-    put('note', lease.note ?? undefined);
-    return row as ImportBatchRow;
-  }
-
-  /** 批量取迁入基准读数（导出时回填上期读数值） */
-  private async baselineReadings(leases: Lease[]) {
-    const ids = leases
-      .flatMap((lease) => [
-        lease.importHandover?.waterReadingId,
-        lease.importHandover?.powerReadingId,
-      ])
-      .filter((id): id is string => !!id);
-    if (!ids.length) return new Map<string, MeterReading>();
-    const readings = await this.dataSource
-      .getRepository(MeterReading)
-      .findBy({ id: In(ids) });
-    return new Map(readings.map((reading) => [reading.id, reading]));
   }
 }

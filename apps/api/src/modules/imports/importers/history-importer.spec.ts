@@ -176,7 +176,7 @@ describe('HistoryImporter.check', () => {
     ]);
   });
 
-  it('在住新增行要求空置房间；已结束行不要求', async () => {
+  it('新增行一律要求空置房间（含结束日期早于今天的行）', async () => {
     const { manager, importer, givenApartment, givenRoom } = setup();
     givenApartment();
     givenRoom(RoomStatus.OCCUPIED);
@@ -187,10 +187,15 @@ describe('HistoryImporter.check', () => {
         message: expect.stringContaining('空置'),
       }),
     ]);
-    const archived = await importer.check(manager, [
+    const pastEnded = await importer.check(manager, [
       row({ endDate: '2026-01-31' }),
     ]);
-    expect(archived).toEqual([]);
+    expect(pastEnded).toEqual([
+      expect.objectContaining({
+        field: 'roomNo',
+        message: expect.stringContaining('空置'),
+      }),
+    ]);
   });
 
   it('编号不存在、房间不一致、修改开始日期分别报错', async () => {
@@ -301,6 +306,8 @@ describe('HistoryImporter.execute', () => {
     >;
     expect(leaseSave.status).toBe(LeaseStatus.ACTIVE);
     expect(leaseSave.rentCycle).toBe(RentCycle.MONTHLY);
+    // 编号列与迁入编号同步写入
+    expect(leaseSave.ref).toBe('ZL0001');
     // 基准读数在租约落库后回填：update 调用携带最终接续资料
     const handoverUpdate = repos
       .get(Lease)!
@@ -346,7 +353,7 @@ describe('HistoryImporter.execute', () => {
     );
   });
 
-  it('结束日期早于今天的行迁入为已结束归档，不设出账起点', async () => {
+  it('结束日期早于今天的行迁入为不定期租约：原结束日留痕、按在住接续出账', async () => {
     const { manager, repos, importer, givenApartment, givenRoom } = setup();
     givenApartment();
     givenRoom();
@@ -361,10 +368,23 @@ describe('HistoryImporter.execute', () => {
       string,
       unknown
     >;
-    expect(leaseSave.status).toBe(LeaseStatus.TERMINATED);
-    expect(
-      (leaseSave.importHandover as Record<string, unknown>).rentFrom,
-    ).toBeNull();
+    expect(leaseSave.status).toBe(LeaseStatus.ACTIVE);
+    expect(leaseSave.endDate).toBeNull();
+    expect(leaseSave.originalEndDate).toEqual(new Date('2026-01-31T00:00:00Z'));
+    expect(leaseSave.autoRenewedAt).toBeInstanceOf(Date);
+    const handoverUpdate = repos
+      .get(Lease)!
+      .update.mock.calls.find(
+        ([, patch]) => 'importHandover' in (patch as Record<string, unknown>),
+      ) as unknown as [string, { importHandover: Record<string, unknown> }];
+    // 2026-01-01 起租月付，首个不早于 2026-09-16 的账期日是 2026-10-01
+    expect(handoverUpdate[1].importHandover.rentFrom).toBe('2026-10-01');
+    expect(handoverUpdate[1].importHandover.termType).toBe('不定期');
+    expect(handoverUpdate[1].importHandover.occupancy).toBe('在住');
+    expect(repos.get(Room)!.update).toHaveBeenCalledWith(
+      'room-1',
+      expect.objectContaining({ status: RoomStatus.OCCUPIED }),
+    );
   });
 
   it('更新行：补齐占位租客信息记为 UPDATED，无变化记为 UNCHANGED', async () => {
@@ -425,8 +445,8 @@ describe('HistoryImporter.execute', () => {
     givenRoom();
     givenLease();
     repos.get(Lease)!.find.mockResolvedValue([
-      { id: 'lease-1', importHandover: { leaseRef: 'ZL0001' } },
-      { id: 'lease-2', importHandover: { leaseRef: 'ZL0002' } },
+      { id: 'lease-1', ref: 'ZL0001' },
+      { id: 'lease-2', ref: 'ZL0002' },
     ]);
     const { outcomes } = await importer.execute(
       manager,

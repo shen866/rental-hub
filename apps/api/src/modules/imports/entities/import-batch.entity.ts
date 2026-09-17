@@ -44,7 +44,7 @@ export class ImportBatch {
   @Column({ type: 'jsonb', nullable: true })
   errors: ImportRowError[] | null;
 
-  /** 自动规则的提示（占位租客、归档租约等） */
+  /** 自动规则的提示（占位租客、转不定期租约等） */
   @Column({ type: 'jsonb', nullable: true })
   warnings: ImportRowWarning[] | null;
 
