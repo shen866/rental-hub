@@ -11,6 +11,13 @@ import {
 /** 辅助工作表：批次下载回传的校验问题表。模板本身只有一个工作表 */
 export const ISSUES_SHEET_NAME = '校验问题';
 
+/** 通用导出工作表规格：首行为表头，数据行与表头按列序对齐 */
+export interface ExportSheetSpec {
+  name: string;
+  headers: string[];
+  rows: unknown[][];
+}
+
 /** 缺列报错最多展示的表头个数，避免消息过长 */
 const MAX_HEADER_HINT = 10;
 
@@ -47,6 +54,19 @@ export class HistoryExcelParser {
         ]),
         ISSUES_SHEET_NAME,
       );
+    return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+  }
+
+  /** 通用多工作表导出（如系统数据导出）：每表首行为表头，不做校验表附加 */
+  buildSheetsWorkbook(sheets: ExportSheetSpec[]): Buffer {
+    const book = XLSX.utils.book_new();
+    for (const sheet of sheets) {
+      XLSX.utils.book_append_sheet(
+        book,
+        XLSX.utils.aoa_to_sheet([sheet.headers, ...sheet.rows]),
+        sheet.name,
+      );
+    }
     return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 

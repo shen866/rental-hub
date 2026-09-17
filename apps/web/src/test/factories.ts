@@ -25,6 +25,7 @@ export function today(): string {
 export function makeLease(overrides: Partial<Lease> = {}): Lease {
   return {
     id: 'lease-1',
+    ref: 'ZL0001',
     roomId: 'room-1',
     tenantId: 'tenant-1',
     startDate: daysAgo(180),

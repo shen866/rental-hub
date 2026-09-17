@@ -36,6 +36,14 @@ export default function ImportHistoryPage() {
   const queryClient = useQueryClient();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
 
+  const importRules = [
+    '押金视为全部收齐；',
+    '结束日期早于今天的租约迁入后转为不定期租约，请勿导入已过期租约；',
+    '租约编号留空表示新增，系统自动生成编号，也可导出后编辑再次迁入更新；',
+    '水表/电表上期读数与单价都填写时按表接续计费，都留空表示包含在租金内；',
+    '租客姓名或手机号可留空，将建立占位租客;',
+  ];
+
   const createMutation = useImportsControllerCreateBatch({
     mutation: {
       onSuccess: async (response) => {
@@ -71,7 +79,7 @@ export default function ImportHistoryPage() {
     mutationFn: () =>
       downloadFile(
         `${API_BASE}/staff/imports/history/export`,
-        'leased-leases-export.xlsx',
+        'system-data-export.xlsx',
       ),
     onError: showError,
   });
@@ -104,10 +112,11 @@ export default function ImportHistoryPage() {
               下载模板
             </Button>
             <Button
+              icon={<DownloadOutlined />}
               loading={exportMutation.isPending}
               onClick={() => exportMutation.mutate()}
             >
-              导出已迁入数据
+              导出系统数据
             </Button>
           </Space>
         }
@@ -118,16 +127,11 @@ export default function ImportHistoryPage() {
             type="info"
             showIcon
             title="迁入规则"
-            description={
-              <Typography.Paragraph
-                type="secondary"
-                style={{ marginBottom: 0 }}
-              >
-                租约编号留空表示新增，系统自动生成编号，也可导出后编辑再次迁入更新；
-                押金视为全部收齐；水表/电表上期读数与单价都填写时按表接续计费，都留空表示包含在租金内；
-                结束日期早于今天的租约迁入后归档，其余立即启用出账；租客姓名或手机号可留空，将建立占位租客。
+            description={importRules.map((rule, index) => (
+              <Typography.Paragraph style={{ marginBottom: 0 }}>
+                {`${index + 1}、${rule}`}
               </Typography.Paragraph>
-            }
+            ))}
           />
           <Upload.Dragger
             accept=".xlsx"

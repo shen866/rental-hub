@@ -71,6 +71,18 @@ describe('HistoryExcelParser', () => {
     expect(parser.parse(buffer, IMPORT_COLUMNS)).toHaveLength(1);
   });
 
+  it('多工作表导出按规格命名并保留表头与数据行', () => {
+    const buffer = parser.buildSheetsWorkbook([
+      { name: '公寓', headers: ['公寓名称'], rows: [['阳光公寓']] },
+      { name: '租约', headers: ['房间号'], rows: [] },
+    ]);
+    const book = parser.readWorkbook(buffer);
+    expect(book.SheetNames).toEqual(['公寓', '租约']);
+    expect(
+      XLSX.utils.sheet_to_json(book.Sheets['公寓'], { header: 1 }),
+    ).toEqual([['公寓名称'], ['阳光公寓']]);
+  });
+
   it('缺少模板工作表时指名报错', () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(

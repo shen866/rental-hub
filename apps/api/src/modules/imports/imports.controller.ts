@@ -57,15 +57,13 @@ export class ImportsController {
   }
 
   @Get('export')
-  @ApiOperation({
-    summary: '导出已迁入租约（含系统编号），编辑后可重新上传更新',
-  })
+  @ApiOperation({ summary: '导出系统数据：公寓、租约、账单各一个工作表' })
   @ApiProduces(XLSX_CONTENT_TYPE)
-  async exportLeases(@Res() res: Response): Promise<void> {
+  async exportSystemData(@Res() res: Response): Promise<void> {
     this.sendWorkbook(
       res,
-      await this.importsService.exportLeases(),
-      'leased-leases-export.xlsx',
+      await this.importsService.exportSystemData(),
+      'system-data-export.xlsx',
     );
   }
 
