@@ -178,7 +178,7 @@ export const PERMISSION: Record<string, EnumMeta> = {
   'ledger:view': meta('经营概览查看'),
   'user:manage': meta('用户管理'),
   'role:manage': meta('角色管理'),
-  'import:manage': meta('导入管理'),
+  'import:manage': meta('数据迁移'),
 };
 
 /** 拿房合同递增档位类型 */

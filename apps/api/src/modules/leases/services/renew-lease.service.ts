@@ -40,7 +40,7 @@ export class RenewLeaseService {
     });
     if (!oldLease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(oldLease.importHandover))
-      throw new BadRequestException('该租约仍在导入模块中，请先完成迁入确认');
+      throw new BadRequestException('该租约尚未完成数据迁移，请先完成迁入确认');
     if (
       oldLease.status !== LeaseStatus.ACTIVE &&
       oldLease.status !== LeaseStatus.EXPIRED

@@ -730,7 +730,7 @@ export class BillsService {
   /** 导入模块中的账单由接续流程管理，不允许在此作废/删除 */
   private assertBillNotInImport(bill: Bill): void {
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
-      throw new BadRequestException('该账单仍在导入模块中，请先完成迁入确认');
+      throw new BadRequestException('该账单尚未完成数据迁移，请先完成迁入确认');
   }
 
   /** 作废状态前置：仅未结清账单，以及零金额的已结清账单（如无应收自动结清）可作废 */

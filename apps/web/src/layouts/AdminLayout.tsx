@@ -46,7 +46,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/disbursements': '付款记录',
   '/deposits': '押金台账',
   '/organization': '组织管理',
-  '/imports/history': '历史数据导入 · 迁入确认',
+  '/imports/history': '数据迁移 · 迁入确认',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -263,7 +263,7 @@ export default function AdminLayout() {
           {
             key: '/imports/history',
             icon: <ImportOutlined />,
-            label: '历史数据导入',
+            label: '数据迁移',
             path: '/imports/history',
           },
         ],
