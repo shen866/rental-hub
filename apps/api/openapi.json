@@ -8163,7 +8163,7 @@
           },
           "readingsReady": {
             "type": "boolean",
-            "description": "下次出账的后付周期水电读数是否已齐全（齐全则出账当天直接 UNPAID；首期无需抄表视为 true）"
+            "description": "本月按表计费的读数是否已抄齐（含租计费的表自动满足，与下次出账日无关）"
           },
           "readingStatus": {
             "type": "string",
@@ -11017,7 +11017,7 @@
           },
           "warnings": {
             "nullable": true,
-            "description": "自动规则的提示（占位租客、归档租约等）",
+            "description": "自动规则的提示（占位租客、转不定期租约等）",
             "type": "array",
             "items": {
               "type": "object"
