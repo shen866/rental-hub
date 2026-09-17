@@ -150,24 +150,12 @@ export interface MergedReadingRow {
   powerValue?: number;
   waterReadingId?: string;
   powerReadingId?: string;
-  /** 水/电两条中较早的录入时间 */
-  recordedAt?: string | null;
   /** 任一读数最近一次被修改（更正/终读覆盖）的时间 */
   updatedAt?: string | null;
   /** 该月任一读数最近一次被更正的时间（未被更正为空） */
   correctedAt?: string | null;
   note?: string | null;
 }
-
-/** 取两个可空时间中较早的一个，用于合并同月两条读数的录入时间 */
-const earliestInstant = (
-  a?: string | null,
-  b?: string | null,
-): string | null => {
-  if (!a) return b ?? null;
-  if (!b) return a;
-  return a <= b ? a : b;
-};
 
 /** 取两个可空时间中较晚的一个，用于合并同月两条读数的修改时间 */
 const latestInstant = (a?: string | null, b?: string | null): string | null => {
@@ -193,7 +181,6 @@ export function mergeReadingsByMonth(
       row.powerValue = reading.value;
       row.powerReadingId = reading.id;
     }
-    row.recordedAt = earliestInstant(row.recordedAt, reading.createdAt);
     row.updatedAt = latestInstant(row.updatedAt, reading.updatedAt);
     row.correctedAt = latestInstant(row.correctedAt, reading.correctedAt);
     row.note =
@@ -272,12 +259,6 @@ export const readingHistoryColumns: ColumnsType<MergedReadingRow> = [
     width: 100,
     align: 'right',
     render: (v: number | undefined) => v ?? '-',
-  },
-  {
-    title: '录入时间',
-    dataIndex: 'recordedAt',
-    width: 130,
-    render: formatDateTime,
   },
   {
     title: '更新时间',

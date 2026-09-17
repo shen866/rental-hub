@@ -198,6 +198,28 @@ describe('HistoryImporter.check', () => {
     ]);
   });
 
+  it('基准读数按上次出账月检查同月冲突', async () => {
+    const { manager, repos, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom();
+    repos.get(Meter)!.findOneBy.mockResolvedValue({ id: 'meter-1' });
+    repos.get(MeterReading)!.findOneBy.mockResolvedValue({ value: 100 });
+    const errors = await importer.check(manager, [
+      row({ startDate: '2026-01-20', waterBaseline: 128 }),
+    ]);
+    // 出账日为每月 20 号，未到迁入日（2026-09-16）：按归属月 2026-08 查已有读数
+    expect(repos.get(MeterReading)!.findOneBy).toHaveBeenCalledWith({
+      meterId: 'meter-1',
+      month: new Date('2026-08-01T00:00:00Z'),
+    });
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'waterBaseline',
+        message: expect.stringContaining('归属月（2026-08）'),
+      }),
+    ]);
+  });
+
   it('编号不存在、房间不一致、修改开始日期分别报错', async () => {
     const { manager, importer, givenApartment } = setup();
     givenApartment();
@@ -330,9 +352,45 @@ describe('HistoryImporter.execute', () => {
       }),
     );
     expect(saveMeterReading).toHaveBeenCalledTimes(1);
+    // 出账日为每月 1 号，早于迁入日（2026-09-16）：上次出账在 9 月，基准读数归属 2026-09
+    expect(saveMeterReading).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        value: 128,
+        month: new Date('2026-09-01T00:00:00Z'),
+      }),
+    );
     expect(repos.get(Room)!.update).toHaveBeenCalledWith(
       'room-1',
       expect.objectContaining({ status: RoomStatus.OCCUPIED }),
+    );
+  });
+
+  it('出账日在迁入日之后时基准读数归属上月', async () => {
+    const { manager, importer, givenApartment, givenRoom } = setup();
+    givenApartment();
+    givenRoom();
+    await importer.execute(
+      manager,
+      [
+        row({
+          startDate: '2026-01-20',
+          tenantName: '张三',
+          tenantPhone: '13800000000',
+          waterBaseline: 128,
+        }),
+      ],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+    );
+    // 出账日为每月 20 号，未到迁入日（2026-09-16）：上次出账在 8 月，基准读数归属 2026-08
+    expect(saveMeterReading).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        value: 128,
+        month: new Date('2026-08-01T00:00:00Z'),
+      }),
     );
   });
 

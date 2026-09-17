@@ -54,7 +54,7 @@ describe('computeUtilityUsagePreview', () => {
 });
 
 describe('mergeReadingsByMonth', () => {
-  it('合并同月水电读数并保留记录 id、录入/修改时间与最近更正时间', () => {
+  it('合并同月水电读数并保留记录 id、修改时间与最近更正时间', () => {
     const rows = mergeReadingsByMonth([
       {
         id: 'w1',
@@ -87,7 +87,6 @@ describe('mergeReadingsByMonth', () => {
       powerValue: 260,
       waterReadingId: 'w1',
       powerReadingId: 'p1',
-      recordedAt: '2025-02-01T01:00:00Z',
       updatedAt: '2025-02-03T00:00:00Z',
       correctedAt: '2025-02-03T00:00:00Z',
       note: '更正原因：末位多录一个 0',
