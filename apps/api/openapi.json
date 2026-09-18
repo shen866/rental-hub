@@ -37,7 +37,7 @@
             }
           }
         },
-        "summary": "就绪探针：数据库连通时才视为可对外服务。\n\n容器 healthcheck（Coolify 健康检查）调用此端点确认新版本可用，\n数据库不可用返回 503，容器保持 unhealthy。",
+        "summary": "就绪探针：数据库连通时才视为可对外服务。\n\n容器 healthcheck 调用此端点确认新版本可用，\n数据库不可用返回 503，容器保持 unhealthy。",
         "tags": ["Health"]
       }
     },

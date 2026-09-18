@@ -23,9 +23,9 @@ rental-hub/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
 │       └── src/custom-instance.ts  # 自定义 fetch mutator：注入 Bearer Token、解包 { data }
-├── docker-compose.yml          # 生产部署（Coolify 从源码构建：postgres + api + web）
+├── docker-compose.yml          # 生产部署（服务器上 docker compose 从源码构建：postgres + api + web）
 ├── docker-compose.dev.yml      # 开发数据库（仅 PostgreSQL）
-├── .github/workflows/          # ci.yml / cd.yml / security.yml
+├── .github/workflows/          # ci.yml / security.yml
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
 ```
