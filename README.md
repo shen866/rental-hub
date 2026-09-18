@@ -21,9 +21,9 @@ rental-hub/
 │       └── src/
 ├── packages/
 │   └── api-client/         # OpenAPI 生成的客户端 + 类型（src/generated 为产物）
-├── docker-compose.yml      # 生产部署（Coolify 在服务器上从此文件构建运行）
+├── docker-compose.yml      # 生产部署（服务器上 docker compose 从此文件构建运行）
 ├── docker-compose.dev.yml  # 开发数据库（仅 PostgreSQL）
-├── .github/workflows/      # CI / CD / 安全扫描流水线
+├── .github/workflows/      # CI / 安全扫描流水线
 └── .env.example            # 环境变量模板
 ```
 
@@ -56,12 +56,9 @@ pnpm dev:web                # 启动前端服务
 
 ## CI/CD
 
-流水线基于 GitHub Actions，详细设计见 `docs/CICD体系设计.md`。
-
 | 流水线                 | 触发                      | 内容                                                          |
 | ---------------------- | ------------------------- | ------------------------------------------------------------- |
 | `ci.yml`（质量门禁）   | push / PR main            | 静态检查、OpenAPI 契约、API/Web 单测、e2e、迁移守卫、依赖审计 |
-| `cd.yml`（部署触发）   | CI 在 main 通过后自动触发 | 调用 Coolify Deploy Webhook，由 Coolify 拉取源码构建并部署    |
 | `security.yml`（安全） | push / PR main / 每周定时 | CodeQL 静态分析、gitleaks 密钥扫描、pnpm audit、Dependabot    |
 
 本地提交门禁：husky + lint-staged 会在 `git commit` 前对暂存文件执行 ESLint 修复与 Prettier 格式化。
@@ -75,25 +72,22 @@ pnpm dev:web                # 启动前端服务
 | `pnpm format:check`  | Prettier 格式检查                         |
 | `pnpm codegen:check` | 校验 OpenAPI 契约与生成产物是否最新       |
 
-## 生产部署（Coolify）
+## 生产部署（docker compose）
 
-生产环境由服务器上的 **Coolify** 管理：从仓库 main 源码构建 `docker-compose.yml` 中的
-PostgreSQL + API + Web 三个服务，Traefik 负责域名路由与自动 HTTPS，定时任务负责每日数据库备份。
-
-- 安装 Coolify、创建应用、配置环境变量与域名：见 `docs/Coolify部署指南.md`
-- GitHub 侧仅需一个 Secret：`COOLIFY_DEPLOY_WEBHOOK_URL`（CI 通过后由 `cd.yml` 触发部署）
-
-### 手工部署（本地验证用）
+生产环境在服务器上直接以 `docker-compose.yml` 部署：从仓库 main 源码构建
+PostgreSQL + API + Web 三个服务；80/443 由宿主机反向代理（如 Nginx）转发到 `WEB_HTTP_PORT`。
 
 ```bash
+git clone <仓库地址> && cd rental-hub
 cp .env.example .env
 # 必须修改：JWT_SECRET=$(openssl rand -hex 32)；公网部署建议配置 SETUP_TOKEN
 pnpm prod:up
 # 或：docker compose up -d --build
 ```
 
-- Web 入口：`http://localhost`（API 经 Nginx 反代在 `/api`，Swagger UI 在 `/api/api-docs`）
+- Web 入口：`http://localhost:<WEB_HTTP_PORT>`（API 经 Nginx 反代在 `/api`，Swagger UI 在 `/api/api-docs`）
 - API 容器启动时自动执行迁移（`RUN_MIGRATIONS=true`，默认），失败即退出、容器保持 unhealthy
+- 后续更新：`git pull` 后重新执行 `pnpm prod:up` 即可（compose 会重建有变更的镜像）
 
 | 命令             | 说明               |
 | ---------------- | ------------------ |

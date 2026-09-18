@@ -1,12 +1,9 @@
-# 生产部署（Coolify 在服务器上从源码构建并运行；亦可 docker compose up 本地验证）
+# 生产部署（在服务器上从源码构建并运行：docker compose up -d --build，或 pnpm prod:up）
 #
-# Coolify 适配要点：
-#   - 不使用 container_name（Coolify Traefik 经内部网络路由，域名在 UI 绑定）
-#   - 宿主机端口仅通过 WEB_HTTP_PORT 映射 web（默认 51789；80/443 由 Traefik 占用，勿映射）
+# 部署要点：
+#   - 环境变量经项目根目录 .env 或系统环境变量提供（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 仅声明引用
 #   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
-#   - 环境变量在 Coolify UI 配置（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 仅声明引用
-#
-# 配套指南见 docs/Coolify部署指南.md（备份、回滚、健康检查配置）。
+#   - 数据库不映射宿主机端口；web 仅通过 WEB_HTTP_PORT 映射（默认 51789），80/443 由宿主机反向代理接管
 
 x-logging: &default-logging
   driver: json-file
@@ -27,7 +24,7 @@ services:
       POSTGRES_DB: ${DB_NAME:-rental_hub}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # 数据库备份目录（宿主机路径）；Coolify 定时任务 pg_dump 写入此目录
+      # 数据库备份目录（宿主机路径）；供宿主机定时任务 pg_dump 备份写入
       - ${BACKUP_DIR:-/opt/rental-hub-backups}:/backups
     # 不映射任何宿主机端口：数据库不应对外暴露，运维通过 docker exec 访问
     healthcheck:
