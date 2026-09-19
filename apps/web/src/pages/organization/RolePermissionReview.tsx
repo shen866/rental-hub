@@ -71,6 +71,7 @@ export function RolePermissionReview({ enabled }: { enabled: boolean }) {
               title: '操作',
               render: (_, role: Role) => (
                 <Button
+                  size="small"
                   onClick={() => {
                     form.resetFields();
                     setSelected(role);

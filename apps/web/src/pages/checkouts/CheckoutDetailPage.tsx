@@ -466,11 +466,7 @@ export default function CheckoutDetailPage() {
                               settlementBill.paidAmount,
                           )} 元，可到账单列表收款`}
                           action={
-                            <Button
-                              type="primary"
-                              size="small"
-                              onClick={goCollectBills}
-                            >
+                            <Button type="primary" onClick={goCollectBills}>
                               去收款
                             </Button>
                           }
@@ -489,7 +485,7 @@ export default function CheckoutDetailPage() {
                 title={`周期账单未收 ${formatAmount(settlement.unpaidAmount)} 元`}
                 description="原周期账单保持不变，退租后请到账单列表按原额继续收取。"
                 action={
-                  <Button type="primary" size="small" onClick={goCollectBills}>
+                  <Button type="primary" onClick={goCollectBills}>
                     去收款
                   </Button>
                 }

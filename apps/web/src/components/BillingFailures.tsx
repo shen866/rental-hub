@@ -69,6 +69,7 @@ export default function BillingFailures() {
               render: (_, row) => (
                 <Space>
                   <Button
+                    size="small"
                     disabled={
                       !allowed(
                         row.side === 'RECEIVABLE'
