@@ -21,10 +21,13 @@ export function TenantFormModal({
   tenant: editing,
   onClose,
   onSaved,
+  onCreated,
 }: {
   tenant?: Tenant | null;
   onClose: () => void;
   onSaved?: () => void;
+  /** 新建租客成功回调，回传新租客供调用方自动选中 */
+  onCreated?: (tenant: Tenant) => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -57,7 +60,15 @@ export function TenantFormModal({
     onClose();
   };
   const createMutation = useTenantsControllerCreate({
-    mutation: { onSuccess: handleSaved, onError: showError },
+    mutation: {
+      onSuccess: (resp) => {
+        if (resp.status === 201) {
+          onCreated?.(resp.data);
+        }
+        handleSaved();
+      },
+      onError: showError,
+    },
   });
   const updateMutation = useTenantsControllerUpdate({
     mutation: { onSuccess: handleSaved, onError: showError },

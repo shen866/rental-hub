@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, Raw, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Raw, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -12,9 +12,10 @@ import { mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
-import { CreateLeaseDto } from '../dto/create-lease.dto';
+import { CreateLeaseDto, LeaseFeeItemDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
+import { FeeType } from '../entities/fee-type.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
@@ -146,12 +147,32 @@ export class LeasesService {
         autoRenew: dto.autoRenew ?? true,
       }),
     );
-    const fees = dto.fees?.length
-      ? await manager
-          .getRepository(LeaseFee)
-          .save(dto.fees.map((fee) => ({ ...fee, leaseId: lease.id })))
-      : [];
+    const fees = await this.buildLeaseFees(manager, lease.id, dto.fees);
     return { lease, fees };
+  }
+
+  /** 依据字典类型解析附加费，并写入名称快照（类型改名不影响历史租约） */
+  private async buildLeaseFees(
+    manager: EntityManager,
+    leaseId: string,
+    items?: LeaseFeeItemDto[],
+  ): Promise<LeaseFee[]> {
+    if (!items?.length) return [];
+    const feeTypes = await manager
+      .getRepository(FeeType)
+      .findBy({ id: In(items.map((item) => item.feeTypeId)) });
+    const byId = new Map(feeTypes.map((feeType) => [feeType.id, feeType]));
+    return items.map((item) => {
+      const feeType = byId.get(item.feeTypeId);
+      if (!feeType) throw new NotFoundException('附加费类型不存在');
+      return manager.getRepository(LeaseFee).create({
+        leaseId,
+        feeTypeId: feeType.id,
+        name: feeType.name,
+        type: null,
+        amount: item.amount,
+      });
+    });
   }
 
   /** 房间置占用（签约/激活时由编排层调用） */
@@ -199,10 +220,9 @@ export class LeasesService {
       }
       if (dto.fees) {
         await manager.getRepository(LeaseFee).softDelete({ leaseId: id });
-        if (dto.fees.length > 0) {
-          await manager
-            .getRepository(LeaseFee)
-            .save(dto.fees.map((fee) => ({ ...fee, leaseId: id })));
+        const fees = await this.buildLeaseFees(manager, id, dto.fees);
+        if (fees.length > 0) {
+          await manager.getRepository(LeaseFee).save(fees);
         }
       }
     });

@@ -92,6 +92,13 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   };
 
   it('创建 ACTIVE 租约：房间置已租，首期账单并入押金与当期费用', async () => {
+    const feeTypes = await http()
+      .get('/api/v1/staff/fee-types')
+      .set(account.headers)
+      .expect(200);
+    const managementFeeTypeId = feeTypes.body.data.find(
+      (feeType: { name: string; id: string }) => feeType.name === '管理费',
+    ).id as string;
     const res = await http()
       .post('/api/v1/staff/leases')
       .set(account.headers)
@@ -109,7 +116,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         initialWaterReading: 100,
         initialPowerReading: 200,
         status: 'ACTIVE',
-        fees: [{ type: 'MANAGEMENT', name: '管理费', amount: FEE }],
+        fees: [{ feeTypeId: managementFeeTypeId, amount: FEE }],
       })
       .expect(201);
     leaseId = res.body.data.id;

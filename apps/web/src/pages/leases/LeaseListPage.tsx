@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { App, Button, Spin, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined } from '@ant-design/icons';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   useBillsControllerLeaseGroups,
   useBillsControllerPendingByLease,
@@ -40,16 +40,14 @@ import { useLeaseFilters } from '../../hooks/useLeaseFilters';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
 import { TenantFormModal } from '../../components/TenantFormModal';
-import { CreateLeaseModal } from './CreateLeaseModal';
 
 /** 租约列表及收款、租客补录操作。 */
 export default function LeaseListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
   const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
 
   const {
@@ -120,17 +118,6 @@ export default function LeaseListPage() {
       onError: showError,
     },
   });
-
-  // 消费顶栏「新建租约」跳转携带的 ?new=1：自动打开弹窗后清除参数，避免刷新重复弹出
-  useEffect(() => {
-    if (searchParams.get('new') === '1') {
-      setCreateOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete('new');
-      setSearchParams(next, { replace: true });
-    }
-    // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
-  }, []);
 
   const columns: ColumnsType<Lease> = [
     {
@@ -284,7 +271,7 @@ export default function LeaseListPage() {
           <Button
             type="primary"
             icon={<PlusOutlined />}
-            onClick={() => setCreateOpen(true)}
+            onClick={() => void navigate('/leases/new')}
           >
             新建租约
           </Button>
@@ -326,7 +313,7 @@ export default function LeaseListPage() {
                     <Button
                       type="primary"
                       icon={<PlusOutlined />}
-                      onClick={() => setCreateOpen(true)}
+                      onClick={() => void navigate('/leases/new')}
                     >
                       新建租约
                     </Button>
@@ -349,12 +336,6 @@ export default function LeaseListPage() {
           }}
         />
       )}
-      <CreateLeaseModal
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onCreated={() => void refetch()}
-      />
-
       <PaymentModal
         open={paymentLeaseId !== null}
         direction="collect"

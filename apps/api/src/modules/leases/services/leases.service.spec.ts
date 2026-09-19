@@ -5,7 +5,8 @@ import { DataSource } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
-import { FeeType, LeaseFee } from '../entities/lease-fee.entity';
+import { FeeType } from '../entities/fee-type.entity';
+import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
@@ -13,6 +14,7 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 type RepoMock = {
   find: jest.Mock;
+  findBy: jest.Mock;
   findAndCount: jest.Mock;
   findOne: jest.Mock;
   create: jest.Mock;
@@ -23,6 +25,7 @@ type RepoMock = {
 
 const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
+  findBy: jest.fn(),
   findAndCount: jest.fn(),
   findOne: jest.fn(),
   create: jest.fn((data) => data),
@@ -38,6 +41,7 @@ describe('LeasesService', () => {
   let tenantsRepo: RepoMock;
   let txLeaseRepo: RepoMock;
   let txFeeRepo: RepoMock;
+  let txFeeTypeRepo: RepoMock;
   let txRoomRepo: RepoMock;
   let dataSource: { transaction: jest.Mock };
   let manager: { getRepository: jest.Mock };
@@ -49,11 +53,13 @@ describe('LeasesService', () => {
     tenantsRepo = createRepoMock();
     txLeaseRepo = createRepoMock();
     txFeeRepo = createRepoMock();
+    txFeeTypeRepo = createRepoMock();
     txRoomRepo = createRepoMock();
 
     const txRepoMap = new Map<unknown, RepoMock>([
       [Lease, txLeaseRepo],
       [LeaseFee, txFeeRepo],
+      [FeeType, txFeeTypeRepo],
       [Room, txRoomRepo],
     ]);
     manager = { getRepository: jest.fn((entity) => txRepoMap.get(entity)) };
@@ -191,14 +197,17 @@ describe('LeasesService', () => {
 
     it('提供 fees 时整体替换：软删旧费用并写入新费用', async () => {
       leasesRepo.findOne.mockResolvedValue(activeLease);
+      txFeeTypeRepo.findBy.mockResolvedValue([{ id: 'ft1', name: '卫生费' }]);
       await service.update('lease1', {
-        fees: [{ type: FeeType.SANITATION, name: '卫生费', amount: 10 }],
+        fees: [{ feeTypeId: 'ft1', amount: 10 }],
       });
       expect(txFeeRepo.softDelete).toHaveBeenCalledWith({ leaseId: 'lease1' });
       expect(txFeeRepo.save).toHaveBeenCalledWith([
         expect.objectContaining({
           leaseId: 'lease1',
-          type: FeeType.SANITATION,
+          feeTypeId: 'ft1',
+          name: '卫生费',
+          type: null,
           amount: 10,
         }),
       ]);

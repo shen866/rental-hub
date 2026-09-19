@@ -3191,6 +3191,149 @@
         "tags": ["Deposits"]
       }
     },
+    "/api/v1/staff/fee-types": {
+      "get": {
+        "operationId": "FeeTypesController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeeType"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "附加费类型列表（签约选项）",
+        "tags": ["FeeTypes"]
+      },
+      "post": {
+        "operationId": "FeeTypesController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFeeTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeType"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "新增附加费类型",
+        "tags": ["FeeTypes"]
+      }
+    },
+    "/api/v1/staff/fee-types/{id}": {
+      "patch": {
+        "operationId": "FeeTypesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFeeTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeeType"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "附加费类型不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "重命名附加费类型",
+        "tags": ["FeeTypes"]
+      },
+      "delete": {
+        "operationId": "FeeTypesController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "附加费类型不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "删除附加费类型",
+        "tags": ["FeeTypes"]
+      }
+    },
     "/api/v1/staff/checkouts": {
       "get": {
         "operationId": "CheckoutsController_list",
@@ -6430,6 +6573,32 @@
           "managedAt"
         ]
       },
+      "FeeType": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「管理费」「宽带费」"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["id", "name", "createdAt", "updatedAt"]
+      },
       "LeaseFee": {
         "type": "object",
         "properties": {
@@ -6439,8 +6608,24 @@
           "leaseId": {
             "type": "string"
           },
+          "feeTypeId": {
+            "type": "string",
+            "nullable": true,
+            "description": "附加费类型字典 id。\n用户自定义类型用其字典快照，历史导入数据可能为空。"
+          },
+          "feeType": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FeeType"
+              }
+            ]
+          },
           "type": {
             "type": "string",
+            "nullable": true,
+            "description": "遗留分类：新签约的字典类型为空（账单归入附加费），历史数据保留原值",
             "enum": [
               "MANAGEMENT",
               "SANITATION",
@@ -6452,7 +6637,7 @@
           },
           "name": {
             "type": "string",
-            "description": "展示名称，如「管理费」"
+            "description": "展示名称快照，如「管理费」（类型改名后历史租约仍显示原名称）"
           },
           "amount": {
             "type": "number",
@@ -8443,19 +8628,9 @@
       "LeaseFeeItemDto": {
         "type": "object",
         "properties": {
-          "type": {
+          "feeTypeId": {
             "type": "string",
-            "enum": [
-              "MANAGEMENT",
-              "SANITATION",
-              "ELEVATOR",
-              "PROPERTY",
-              "NETWORK",
-              "OTHER"
-            ]
-          },
-          "name": {
-            "type": "string"
+            "format": "uuid"
           },
           "amount": {
             "type": "number",
@@ -8463,7 +8638,7 @@
             "minimum": 1
           }
         },
-        "required": ["type", "name", "amount"]
+        "required": ["feeTypeId", "amount"]
       },
       "CreateLeaseDto": {
         "type": "object",
@@ -8827,6 +9002,25 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "CreateFeeTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 20
+          }
+        },
+        "required": ["name"]
+      },
+      "UpdateFeeTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 20
+          }
+        }
       },
       "MasterLeaseEscalation": {
         "type": "object",

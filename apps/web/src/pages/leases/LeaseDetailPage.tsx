@@ -8,7 +8,6 @@ import {
   Descriptions,
   Empty,
   Form,
-  Input,
   InputNumber,
   Modal,
   Popconfirm,
@@ -29,6 +28,7 @@ import {
   BillItemCategory,
   getLeasesControllerListQueryKey,
   useBillsControllerList,
+  useFeeTypesControllerList,
   useLeasesControllerActivate,
   useLeasesControllerGetById,
   useLeasesControllerRenew,
@@ -54,7 +54,6 @@ import {
   DEPOSIT_TYPE,
   enumLabel,
   enumOptions,
-  FEE_TYPE,
   LEASE_STATUS,
   RENT_CYCLE,
 } from '../../constants/enums';
@@ -67,7 +66,7 @@ interface UpdateForm {
   powerUnitPrice: number;
   /** 可选：补定/延长结束日（自动续租中的不定期租约可在此转回固定期限） */
   endDate?: Dayjs;
-  fees?: { type: string; name: string; amount: number }[];
+  fees?: { feeTypeId?: string; amount: number }[];
 }
 
 interface RenewForm {
@@ -102,6 +101,13 @@ export default function LeaseDetailPage() {
 
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
+
+  const feeTypesQuery = useFeeTypesControllerList();
+  const feeTypes = feeTypesQuery.data?.data ?? [];
+  const feeTypeOptions = feeTypes.map((feeType) => ({
+    label: feeType.name,
+    value: feeType.id,
+  }));
 
   // 账单按租约服务端分页（逾期在前、截止日升序）
   const {
@@ -189,8 +195,9 @@ export default function LeaseDetailPage() {
       powerUnitPrice: lease.powerUnitPrice,
       ...(lease.endDate ? { endDate: dayjs(lease.endDate) } : {}),
       fees: lease.fees.map((f) => ({
-        type: f.type,
-        name: f.name,
+        feeTypeId:
+          f.feeTypeId ??
+          feeTypes.find((feeType) => feeType.name === f.name)?.id,
         amount: f.amount,
       })),
     });
@@ -217,11 +224,12 @@ export default function LeaseDetailPage() {
       ...(values.endDate
         ? { endDate: values.endDate.format('YYYY-MM-DD') }
         : {}),
-      fees: (values.fees ?? []).map((f) => ({
-        type: f.type as NonNullable<UpdateLeaseDto['fees']>[number]['type'],
-        name: f.name,
-        amount: f.amount,
-      })),
+      fees: (values.fees ?? [])
+        .filter((f) => f.feeTypeId)
+        .map((f) => ({
+          feeTypeId: f.feeTypeId,
+          amount: f.amount,
+        })),
     };
     updateMutation.mutate({ id, data: dto });
   };
@@ -265,22 +273,15 @@ export default function LeaseDetailPage() {
               style={{ display: 'flex', marginBottom: 8 }}
             >
               <Form.Item
-                name={[field.name, 'type']}
+                name={[field.name, 'feeTypeId']}
                 label={field.name === 0 ? '类型' : ''}
                 rules={[{ required: true, message: '类型' }]}
               >
                 <Select
-                  style={{ width: 130 }}
-                  options={enumOptions(FEE_TYPE)}
+                  style={{ width: 180 }}
+                  options={feeTypeOptions}
                   placeholder="请选择类型"
                 />
-              </Form.Item>
-              <Form.Item
-                name={[field.name, 'name']}
-                label={field.name === 0 ? '名称' : ''}
-                rules={[{ required: true, message: '名称' }]}
-              >
-                <Input placeholder="请输入费用名称" style={{ width: 160 }} />
               </Form.Item>
               <Form.Item
                 name={[field.name, 'amount']}
@@ -455,13 +456,7 @@ export default function LeaseDetailPage() {
                 dataSource={lease.fees}
                 pagination={{ pageSize: 20 }}
                 columns={[
-                  {
-                    title: '类型',
-                    dataIndex: 'type',
-                    width: 100,
-                    render: (v: string) => enumLabel(FEE_TYPE, v),
-                  },
-                  { title: '名称', dataIndex: 'name' },
+                  { title: '类型', dataIndex: 'name' },
                   {
                     title: '每期金额',
                     dataIndex: 'amount',

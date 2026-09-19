@@ -11,7 +11,7 @@ import {
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { FeeType } from '../../leases/entities/lease-fee.entity';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import {
   CYCLE_MONTHS,
   Lease,
@@ -92,11 +92,11 @@ const BILL_SOURCE_LABEL: Record<BillSource, string> = {
 };
 
 /** 租约附加费列：类型 → 表头，列序即导出顺序 */
-const FEE_COLUMNS: { type: FeeType; header: string }[] = [
-  { type: FeeType.MANAGEMENT, header: '管理费' },
-  { type: FeeType.NETWORK, header: '网络费' },
-  { type: FeeType.SANITATION, header: '卫生费' },
-  { type: FeeType.OTHER, header: '其他费用' },
+const FEE_COLUMNS: { type: LeaseFeeCategory; header: string }[] = [
+  { type: LeaseFeeCategory.MANAGEMENT, header: '管理费' },
+  { type: LeaseFeeCategory.NETWORK, header: '网络费' },
+  { type: LeaseFeeCategory.SANITATION, header: '卫生费' },
+  { type: LeaseFeeCategory.OTHER, header: '其他费用' },
 ];
 
 /** 账单分项费用列：按条目名称前缀归列，命名与迁移导入器及常用命名对齐 */

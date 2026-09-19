@@ -11,7 +11,7 @@ import {
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import { FeeType } from '../../leases/entities/lease-fee.entity';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import {
   Lease,
   LeaseStatus,
@@ -147,7 +147,11 @@ describe('buildSystemExportSheets', () => {
   });
 
   it('租约行按公寓名称与房间号排序，附加费按类型展开', () => {
-    const leased = (apartmentName: string, roomNo: string, fee?: FeeType) =>
+    const leased = (
+      apartmentName: string,
+      roomNo: string,
+      fee?: LeaseFeeCategory,
+    ) =>
       lease({
         room: {
           id: roomNo,
@@ -159,7 +163,7 @@ describe('buildSystemExportSheets', () => {
     const [, leaseSheet] = buildSystemExportSheets({
       apartments: [],
       leases: [
-        leased('B公寓', '0201', FeeType.MANAGEMENT),
+        leased('B公寓', '0201', LeaseFeeCategory.MANAGEMENT),
         leased('A公寓', '0102'),
         leased('A公寓', '0101'),
       ],

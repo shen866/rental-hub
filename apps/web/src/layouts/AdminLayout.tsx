@@ -25,7 +25,6 @@ import {
   useBillsControllerOverdueSummary,
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
-import { SearchInput } from '../components';
 import { useErrorMessage } from '../lib/http';
 
 const { Header, Content } = Layout;
@@ -73,18 +72,6 @@ function matchedMenuKey(pathname: string): string {
     pathname.startsWith(k),
   );
   return sub ?? '/';
-}
-
-/** 全局搜索：按原型跳转账单页 */
-function GlobalSearch() {
-  const navigate = useNavigate();
-  return (
-    <SearchInput
-      width={220}
-      placeholder="请输入房间号、租客或房东"
-      onSearch={(kw) => void navigate(`/bills?q=${encodeURIComponent(kw)}`)}
-    />
-  );
 }
 
 /** 侧边栏菜单项（原型：深色 #0f172a · 分组 · 选中色 primary · badge） */
@@ -357,10 +344,9 @@ export default function AdminLayout() {
               <b>{crumb}</b>
             </div>
             <div className="tools">
-              <GlobalSearch />
               <Button
                 icon={<ProfileOutlined />}
-                onClick={() => void navigate('/leases?new=1')}
+                onClick={() => void navigate('/leases/new')}
               >
                 新建租约
               </Button>

@@ -25,7 +25,10 @@ import {
   RentCycle,
 } from '../../leases/entities/lease.entity';
 import { nextLeaseRef, LEASE_REF_PREFIX } from '../../leases';
-import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
+import {
+  LeaseFee,
+  LeaseFeeCategory,
+} from '../../leases/entities/lease-fee.entity';
 import {
   Deposit,
   DepositStatus,
@@ -51,9 +54,9 @@ import { normalizeHistoryDate } from '../validators/history-row.validator';
 const cents = (value: number) => Math.round(value * 100) / 100;
 
 const FEE_FIELDS = [
-  ['managementFee', FeeType.MANAGEMENT, '管理费'],
-  ['networkFee', FeeType.NETWORK, '网费'],
-  ['sanitationFee', FeeType.SANITATION, '卫生费'],
+  ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],
+  ['networkFee', LeaseFeeCategory.NETWORK, '网费'],
+  ['sanitationFee', LeaseFeeCategory.SANITATION, '卫生费'],
 ] as const;
 
 const DEPOSIT_FIELDS = [
@@ -427,7 +430,7 @@ export class HistoryImporter {
   /** 固定费金额是否与租约现值不同（留空表示保持不变，不算差异） */
   private feeDiffers(
     lease: Lease,
-    type: FeeType,
+    type: LeaseFeeCategory,
     value: number | undefined,
   ): boolean {
     if (value === undefined) return false;
