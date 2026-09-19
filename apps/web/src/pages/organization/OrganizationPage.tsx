@@ -86,6 +86,9 @@ export default function OrganizationPage() {
   const [memberOpen, setMemberOpen] = useState(false);
   const [roleTarget, setRoleTarget] = useState<Role | null>(null);
   const [roleOpen, setRoleOpen] = useState(false);
+  const [pendingMemberId, setPendingMemberId] = useState<User['id'] | null>(
+    null,
+  );
   const [memberForm] = Form.useForm<AddMemberDto>();
   const [roleForm] = Form.useForm<CreateRoleDto>();
 
@@ -118,6 +121,9 @@ export default function OrganizationPage() {
         invalidate();
       },
       onError: showError,
+      onSettled: () => {
+        setPendingMemberId(null);
+      },
     },
   });
 
@@ -226,12 +232,15 @@ export default function OrganizationPage() {
               style={{ width: 140 }}
               options={roleOptions}
               value={record.role?.id ?? undefined}
-              onChange={(roleId) =>
+              disabled={pendingMemberId === record.id}
+              onChange={(roleId) => {
+                if (pendingMemberId === record.id) return;
+                setPendingMemberId(record.id);
                 updateMemberMutation.mutate({
                   id: record.id,
                   data: { roleId },
-                })
-              }
+                });
+              }}
             />
             <Popconfirm
               title="确认移除该成员？"

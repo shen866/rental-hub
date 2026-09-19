@@ -106,6 +106,7 @@ export function useBillFilters() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedKeyword(keyword.trim());
+      setPage(1);
     }, KEYWORD_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [keyword]);
@@ -125,7 +126,6 @@ export function useBillFilters() {
   };
   const setKeyword = (kw: string) => {
     setKeywordState(kw);
-    setPage(1);
   };
   const setLeaseId = (id: string | undefined) => {
     setLeaseIdState(id);

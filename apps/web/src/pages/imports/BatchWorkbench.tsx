@@ -115,7 +115,7 @@ export default function BatchWorkbench({
       content: config.copy.confirmModalContent,
       okText: '确认迁入',
       cancelText: '再看看',
-      onOk: () => confirmMutation.mutate({ batchId }),
+      onOk: () => confirmMutation.mutateAsync({ batchId }),
     });
   };
 

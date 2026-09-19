@@ -12,6 +12,7 @@ import { useAuth } from '../auth/AuthContext';
 /** 失败出账有明确重试入口；刷新后仍可查看未处理项。 */
 export default function BillingFailures() {
   const [open, setOpen] = useState(false);
+  const [retryingRow, setRetryingRow] = useState<string | null>(null);
   const { message } = App.useApp();
   const { user } = useAuth();
   const permissions = user?.role?.permissions ?? [];
@@ -30,10 +31,18 @@ export default function BillingFailures() {
     void expenses.refetch();
   };
   const billRetry = useBillsControllerRetryFailure({
-    mutation: { onSuccess, onError: showError },
+    mutation: {
+      onSuccess,
+      onError: showError,
+      onSettled: () => setRetryingRow(null),
+    },
   });
   const expenseRetry = useExpensesControllerRetryFailure({
-    mutation: { onSuccess, onError: showError },
+    mutation: {
+      onSuccess,
+      onError: showError,
+      onSettled: () => setRetryingRow(null),
+    },
   });
   const rows = [...(bills.data?.data ?? []), ...(expenses.data?.data ?? [])];
   if (!rows.length) return null;
@@ -66,28 +75,31 @@ export default function BillingFailures() {
             { title: '原因', dataIndex: 'error' },
             {
               title: '处理',
-              render: (_, row) => (
-                <Space>
-                  <Button
-                    size="small"
-                    disabled={
-                      !allowed(
-                        row.side === 'RECEIVABLE'
-                          ? 'bill:manage'
-                          : 'expense:manage',
-                      )
-                    }
-                    loading={billRetry.isPending || expenseRetry.isPending}
-                    onClick={() => {
-                      if (row.side === 'RECEIVABLE')
-                        billRetry.mutate({ id: row.id });
-                      else expenseRetry.mutate({ id: row.id });
-                    }}
-                  >
-                    重试
-                  </Button>
-                </Space>
-              ),
+              render: (_, row) => {
+                const rowKey = `${row.side}:${row.id}`;
+                return (
+                  <Space>
+                    <Button
+                      disabled={
+                        !allowed(
+                          row.side === 'RECEIVABLE'
+                            ? 'bill:manage'
+                            : 'expense:manage',
+                        )
+                      }
+                      loading={retryingRow === rowKey}
+                      onClick={() => {
+                        setRetryingRow(rowKey);
+                        if (row.side === 'RECEIVABLE')
+                          billRetry.mutate({ id: row.id });
+                        else expenseRetry.mutate({ id: row.id });
+                      }}
+                    >
+                      重试
+                    </Button>
+                  </Space>
+                );
+              },
             },
           ]}
         />

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Table } from 'antd';
+import { App, Button, Spin, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -60,8 +60,11 @@ export default function LeaseListPage() {
   const leases = useMemo(() => leasesData?.data?.items ?? [], [leasesData]);
 
   // 「待收」列：服务端按租约聚合（待收/可收/逾期），替代全量拉账单
-  const { data: pendingData, refetch: refetchPending } =
-    useBillsControllerPendingByLease();
+  const {
+    data: pendingData,
+    isError: pendingError,
+    refetch: refetchPending,
+  } = useBillsControllerPendingByLease();
   const pendingMap = useMemo(() => {
     const map = new Map(
       (pendingData?.data ?? []).map((row) => [row.leaseId, row]),
@@ -95,6 +98,8 @@ export default function LeaseListPage() {
     paymentLeaseId !== null
       ? (paymentGroupQuery.data?.data?.items[0] ?? null)
       : null;
+  const paymentGroupLoading =
+    paymentLeaseId !== null && paymentGroupQuery.isLoading;
 
   const collectibleLeaseIds = useMemo(() => {
     const set = new Set<string>();
@@ -178,6 +183,11 @@ export default function LeaseListPage() {
       width: 130,
       align: 'right',
       render: (_, record) => {
+        if (pendingError) {
+          return (
+            <Typography.Text type="danger">待收数据加载失败</Typography.Text>
+          );
+        }
         const pending = pendingMap.get(record.id);
         if (!pending || pending.pending <= 0) {
           return <span className="ux-note">—</span>;
@@ -354,7 +364,15 @@ export default function LeaseListPage() {
         initialMethod="WECHAT"
         confirmLoading={paymentMutation.isPending}
         hint="一笔收款将按账期从旧到新自动分摊到该租约全部未结账单；支持部分收款，余款保留待收。"
-        summary={paymentGroup && <LeaseCollectSummary group={paymentGroup} />}
+        summary={
+          paymentGroupLoading ? (
+            <div style={{ padding: 8, textAlign: 'center' }}>
+              <Spin size="small" />
+            </div>
+          ) : paymentGroup ? (
+            <LeaseCollectSummary group={paymentGroup} />
+          ) : null
+        }
         onCancel={() => setPaymentLeaseId(null)}
         onSubmit={(values) => {
           if (!paymentLeaseId) return;

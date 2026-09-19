@@ -37,15 +37,16 @@ export default function ApartmentDetailPage() {
   const apartment =
     apartmentResp?.status === 200 ? apartmentResp.data : undefined;
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList({
-    apartmentId: id,
-    pageSize: 1000,
-  });
+  const { data: masterLeaseData, isLoading: masterLeasesLoading } =
+    useMasterLeasesControllerList({
+      apartmentId: id,
+      pageSize: 1000,
+    });
   const currentMasterLease = (() => {
     const leases = masterLeaseData?.data?.items ?? [];
     return (
       leases.find((lease) => lease.status === 'ACTIVE') ??
-      leases.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ??
+      [...leases].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ??
       null
     );
   })();
@@ -97,10 +98,12 @@ export default function ApartmentDetailPage() {
             key: 'overview',
             label: '概览',
             children: (
-              <ApartmentOverviewTab
-                apartment={apartment}
-                currentMasterLease={currentMasterLease}
-              />
+              <Spin spinning={masterLeasesLoading && !masterLeaseData}>
+                <ApartmentOverviewTab
+                  apartment={apartment}
+                  currentMasterLease={currentMasterLease}
+                />
+              </Spin>
             ),
           },
           {

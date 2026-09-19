@@ -39,7 +39,14 @@ import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 dayjs.locale('zh-cn');
 
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: notifyError }),
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      if ((query.meta as { silentError?: boolean } | undefined)?.silentError) {
+        return;
+      }
+      notifyError(error);
+    },
+  }),
   defaultOptions: {
     queries: {
       retry: 1,

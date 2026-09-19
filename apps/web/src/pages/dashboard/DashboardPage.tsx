@@ -21,6 +21,7 @@ import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useId, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerListOptions,
   useBillsControllerList,
@@ -59,6 +60,7 @@ function profitTone(value: number | undefined): StatTone {
 /** 工作台：任务导向首页 —— 1:1 还原原型（KPI 6 列 / 待办列表 / 逾期提醒 / 公寓明细表） */
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [month, setMonth] = useState<Dayjs>(() => dayjs());
   const period = month.format('YYYY-MM');
   const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
@@ -122,7 +124,7 @@ export default function DashboardPage() {
   // 失败（如 403）时静默降级，不渲染抄表相关待办
   const meterRoomsQuery = useMeterReadingsControllerListRooms(
     { pageSize: MAX_PAGE_SIZE },
-    { query: { retry: false } },
+    { query: { retry: false, meta: { silentError: true } } },
   );
   const meterRooms = useMemo(
     () => meterRoomsQuery.data?.data?.items ?? [],
@@ -356,7 +358,9 @@ export default function DashboardPage() {
             />
             <Button
               icon={<ReloadOutlined />}
-              onClick={() => void overviewQuery.refetch()}
+              onClick={() => {
+                void queryClient.invalidateQueries();
+              }}
             >
               刷新
             </Button>
@@ -425,7 +429,7 @@ export default function DashboardPage() {
             )}`}
             sub={
               earliestOverdue
-                ? `优先处理金额最大的 ${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
+                ? `最早逾期：${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
                     earliestOverdue.totalAmount - earliestOverdue.paidAmount,
                   )}）`
                 : '建议尽快催收'

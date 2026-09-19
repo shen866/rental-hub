@@ -90,7 +90,7 @@ export function MasterReadingTab() {
         void queryClient.invalidateQueries({
           queryKey: getMasterMeterReadingTasksControllerListTasksQueryKey(),
         });
-        void historyQuery.refetch();
+        if (historyLease) void historyQuery.refetch();
       },
       onError: showError,
     },

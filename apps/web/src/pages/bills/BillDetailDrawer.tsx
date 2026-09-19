@@ -59,6 +59,7 @@ export function BillDetailDrawer({
       onSuccess: () => {
         message.success('已重新出账');
         onRefresh();
+        onClose();
       },
       onError: showError,
     },
@@ -68,6 +69,7 @@ export function BillDetailDrawer({
       onSuccess: () => {
         message.success('账单已作废');
         onRefresh();
+        onClose();
       },
       onError: showError,
     },
@@ -77,6 +79,7 @@ export function BillDetailDrawer({
       onSuccess: () => {
         message.success('账单已删除');
         onRefresh();
+        onClose();
       },
       onError: showError,
     },

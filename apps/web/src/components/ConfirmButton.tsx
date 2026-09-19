@@ -1,5 +1,6 @@
 import { Button, Popconfirm } from 'antd';
 import type { ReactNode } from 'react';
+import { useRef, useState } from 'react';
 
 interface ConfirmButtonProps {
   /** 确认弹窗标题 */
@@ -7,7 +8,7 @@ interface ConfirmButtonProps {
   /** 确认弹窗说明（可选） */
   description?: string;
   /** 确认回调 */
-  onConfirm: () => void;
+  onConfirm: () => void | Promise<unknown>;
   /** 危险操作样式（红色） */
   danger?: boolean;
   /** 按钮形态：默认小按钮 / antd link 小按钮 */
@@ -33,20 +34,35 @@ export default function ConfirmButton({
   cancelText = '取消',
   children,
 }: ConfirmButtonProps) {
+  const pendingRef = useRef(false);
+  const [pending, setPending] = useState(false);
+
+  const handleConfirm = () => {
+    if (pendingRef.current) {
+      return;
+    }
+    pendingRef.current = true;
+    setPending(true);
+    void Promise.resolve(onConfirm()).finally(() => {
+      pendingRef.current = false;
+      setPending(false);
+    });
+  };
+
   return (
     <Popconfirm
       title={title}
       description={description}
-      onConfirm={onConfirm}
+      onConfirm={handleConfirm}
       okText={okText}
       cancelText={cancelText}
     >
       {variant === 'link' ? (
-        <Button type="link" danger={danger} size={size}>
+        <Button type="link" danger={danger} size={size} loading={pending}>
           {children}
         </Button>
       ) : (
-        <Button danger={danger} size={size}>
+        <Button danger={danger} size={size} loading={pending}>
           {children}
         </Button>
       )}

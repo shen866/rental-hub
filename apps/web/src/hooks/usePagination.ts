@@ -1,6 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { TablePaginationConfig } from 'antd';
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination';
+
+function depsShallowEqual(a: unknown[], b: unknown[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index]);
+}
 
 /** 列表页统一样式：总条数文案 */
 const showTotal = (total: number) => `共 ${total} 条`;
@@ -33,10 +37,12 @@ interface PaginationOptions {
 export function usePagination({ resetDeps = [] }: PaginationOptions = {}) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [prevDeps, setPrevDeps] = useState(resetDeps);
 
-  useEffect(() => {
+  if (!depsShallowEqual(prevDeps, resetDeps)) {
+    setPrevDeps(resetDeps);
     setPage(1);
-  }, resetDeps);
+  }
 
   const pagination = buildPagination(
     page,

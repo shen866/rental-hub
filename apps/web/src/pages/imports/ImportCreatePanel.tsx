@@ -27,6 +27,7 @@ export default function ImportCreatePanel({
           queryKey: config.hooks.getListBatchesQueryKey(),
         });
         message.success('批次已创建，请核对后提交迁入');
+        setFileList([]);
         void navigate(`${config.listRoute}/batches/${response.data.id}`);
       },
       onError: showError,

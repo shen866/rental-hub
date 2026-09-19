@@ -81,12 +81,16 @@ export function CreateLeaseModal({
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
   const watchedRoomId = Form.useWatch('roomId', form);
 
-  const roomsQuery = useRoomsControllerListOptions({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
+  const roomsQuery = useRoomsControllerListOptions(
+    { pageSize: DICTIONARY_PAGE_SIZE },
+    { query: { enabled: open } },
+  );
   const rooms = roomsQuery.data?.data?.items ?? [];
 
-  const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
+  const tenantsQuery = useTenantsControllerList(
+    { pageSize: 1000 },
+    { query: { enabled: open } },
+  );
   const tenants = tenantsQuery.data?.data?.items ?? [];
 
   // 打开时重置公寓选择，让二级选择回到默认第一个公寓

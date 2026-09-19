@@ -194,6 +194,10 @@ export default function LandlordListPage() {
                 setKeyword(value.trim());
                 setPage(1);
               }}
+              onClear={() => {
+                setKeyword('');
+                setPage(1);
+              }}
             />
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新建房东

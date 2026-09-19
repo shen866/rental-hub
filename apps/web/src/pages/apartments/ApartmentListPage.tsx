@@ -13,6 +13,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerCreate,
   useApartmentsControllerDeliver,
@@ -50,6 +51,7 @@ export default function ApartmentListPage() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
+  const queryClient = useQueryClient();
   const { page, pageSize, pagination } = usePagination();
   const { data, isLoading, refetch } = useApartmentsControllerList({
     page,
@@ -57,6 +59,13 @@ export default function ApartmentListPage() {
   });
   const apartments = data?.data?.items ?? [];
   const total = data?.data?.total ?? 0;
+
+  const refreshApartments = () => {
+    void refetch();
+    void queryClient.invalidateQueries({
+      queryKey: ['/api/v1/staff/apartments'],
+    });
+  };
 
   const { data: masterLeaseData } = useMasterLeasesControllerList({
     pageSize: 1000,
@@ -89,7 +98,7 @@ export default function ApartmentListPage() {
       onSuccess: () => {
         message.success('创建成功');
         closeModal();
-        void refetch();
+        refreshApartments();
       },
       onError: showError,
     },
@@ -100,7 +109,7 @@ export default function ApartmentListPage() {
       onSuccess: () => {
         message.success('保存成功');
         closeModal();
-        void refetch();
+        refreshApartments();
       },
       onError: showError,
     },
@@ -110,7 +119,7 @@ export default function ApartmentListPage() {
     mutation: {
       onSuccess: () => {
         message.success('删除成功');
-        void refetch();
+        refreshApartments();
       },
       onError: showError,
     },
@@ -120,7 +129,7 @@ export default function ApartmentListPage() {
     mutation: {
       onSuccess: () => {
         message.success('操作成功');
-        void refetch();
+        refreshApartments();
       },
       onError: showError,
     },
@@ -130,7 +139,7 @@ export default function ApartmentListPage() {
     mutation: {
       onSuccess: () => {
         message.success('操作成功');
-        void refetch();
+        refreshApartments();
       },
       onError: showError,
     },

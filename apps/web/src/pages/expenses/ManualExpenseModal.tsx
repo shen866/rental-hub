@@ -150,7 +150,10 @@ export function ManualExpenseModal({
         form={form}
         layout="vertical"
         preserve={false}
-        onFinish={(values) => mutation.mutate({ data: toDto(values) })}
+        onFinish={(values) => {
+          if (mutation.isPending) return;
+          mutation.mutate({ data: toDto(values) });
+        }}
       >
         <Form.Item
           name="apartmentId"
