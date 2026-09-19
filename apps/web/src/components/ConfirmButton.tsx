@@ -12,6 +12,8 @@ interface ConfirmButtonProps {
   danger?: boolean;
   /** 按钮形态：默认小按钮 / antd link 小按钮 */
   variant?: 'default' | 'link';
+  /** 按钮尺寸，默认 small 以适配表格操作列；工具栏等场景显式传 middle */
+  size?: 'small' | 'middle' | 'large';
   /** 确认按钮文案，默认「确认」 */
   okText?: string;
   /** 取消按钮文案，默认「取消」 */
@@ -26,6 +28,7 @@ export default function ConfirmButton({
   onConfirm,
   danger = false,
   variant = 'default',
+  size = 'small',
   okText = '确认',
   cancelText = '取消',
   children,
@@ -39,11 +42,13 @@ export default function ConfirmButton({
       cancelText={cancelText}
     >
       {variant === 'link' ? (
-        <Button type="link" danger={danger}>
+        <Button type="link" danger={danger} size={size}>
           {children}
         </Button>
       ) : (
-        <Button danger={danger}>{children}</Button>
+        <Button danger={danger} size={size}>
+          {children}
+        </Button>
       )}
     </Popconfirm>
   );

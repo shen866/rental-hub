@@ -189,6 +189,7 @@ export default function BatchWorkbench({
               title="清除该批次？"
               description="草稿批次与其校验记录将一并删除。"
               danger
+              size="middle"
               onConfirm={() => removeMutation.mutate({ batchId })}
             >
               清除批次
