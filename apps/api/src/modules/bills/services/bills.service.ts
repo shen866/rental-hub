@@ -656,9 +656,12 @@ export class BillsService {
           })
           .execute();
       }
-      const deposit = await this.depositService.findByBillId(id, manager);
-      if (deposit && deposit.status === DepositStatus.UNPAID) {
-        await this.depositService.remove(deposit.id, manager);
+      // 合并口径下一张账单可挂多笔押金（首期押金条目）；作废时一并清理未收押金台账
+      const deposits = await this.depositService.listByBillId(id, manager);
+      for (const deposit of deposits) {
+        if (deposit.status === DepositStatus.UNPAID) {
+          await this.depositService.remove(deposit.id, manager);
+        }
       }
     });
 

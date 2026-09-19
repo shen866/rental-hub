@@ -2,7 +2,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BillingEngineService } from '../../bills';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
-import { DepositType } from '../entities/deposit.entity';
 import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeasesService } from './leases.service';
 import { SignLeaseService } from './sign-lease.service';
@@ -19,7 +18,6 @@ describe('SignLeaseService', () => {
     getById: jest.Mock;
   };
   let billingEngine: {
-    createDepositBill: jest.Mock;
     saveInitialReadings: jest.Mock;
     billUpTo: jest.Mock;
   };
@@ -47,7 +45,6 @@ describe('SignLeaseService', () => {
       getById: jest.fn().mockResolvedValue({ id: 'lease1' }),
     };
     billingEngine = {
-      createDepositBill: jest.fn(),
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
     };
@@ -64,7 +61,7 @@ describe('SignLeaseService', () => {
     useCase = module.get(SignLeaseService);
   });
 
-  it('DRAFT 签约：只写租约，不触发押金/抄表/占房/账单', async () => {
+  it('DRAFT 签约：只写租约，不触发抄表/占房/账单', async () => {
     leasesService.createLeaseRecord.mockResolvedValue({
       lease: { id: 'lease1', status: LeaseStatus.DRAFT },
       fees: [],
@@ -81,7 +78,6 @@ describe('SignLeaseService', () => {
       manager,
       expect.anything(),
     );
-    expect(billingEngine.createDepositBill).not.toHaveBeenCalled();
     expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
     expect(leasesService.occupyRoom).not.toHaveBeenCalled();
     expect(billingEngine.billUpTo).not.toHaveBeenCalled();
@@ -89,7 +85,7 @@ describe('SignLeaseService', () => {
     expect(result).toEqual({ id: 'lease1' });
   });
 
-  it('ACTIVE 签约：按序编排押金账单、初始读数、占房、首期账单', async () => {
+  it('ACTIVE 签约：按序编排初始读数、占房、首期账单（押金随首期出账）', async () => {
     const lease = {
       id: 'lease1',
       status: LeaseStatus.ACTIVE,
@@ -108,18 +104,6 @@ describe('SignLeaseService', () => {
       initialPowerReading: 20,
     });
 
-    expect(billingEngine.createDepositBill).toHaveBeenCalledWith(
-      lease,
-      DepositType.ROOM,
-      2000,
-      manager,
-    );
-    expect(billingEngine.createDepositBill).toHaveBeenCalledWith(
-      lease,
-      DepositType.KEY,
-      100,
-      manager,
-    );
     expect(billingEngine.saveInitialReadings).toHaveBeenCalledWith(
       lease,
       10,

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { BillRefund } from '../entities/bill-refund.entity';
 import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
+import { allocateDepositShares } from '../utils/deposit-allocation';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
 import {
@@ -225,26 +226,37 @@ export class PaymentsService {
         await refundRepo.save({ billId, remainingAmount, auditId: null });
     }
 
-    // 押金实收同步为 CHARGE 流水（流水是唯一事实源）；已退/已抵扣后不再随账单联动
-    const deposit = await this.depositService.findByBillId(bill.id, manager);
-    if (
-      deposit &&
-      (deposit.status === DepositStatus.UNPAID ||
-        deposit.status === DepositStatus.PARTIAL ||
-        deposit.status === DepositStatus.PAID)
-    ) {
+    // 押金实收同步为 CHARGE 流水（流水是唯一事实源）；已退/已抵扣后不再随账单联动。
+    // 一张账单可关联多笔押金（首期合并押金条目 / 存量独立押金账单）：
+    // 实收先覆盖非押金条目，余额按条目顺序分摊到各押金（口径见 allocateDepositShares）。
+    const deposits = await this.depositService.listByBillId(bill.id, manager);
+    const activeDeposits = deposits.filter((deposit) =>
+      [
+        DepositStatus.UNPAID,
+        DepositStatus.PARTIAL,
+        DepositStatus.PAID,
+      ].includes(deposit.status),
+    );
+    if (activeDeposits.length > 0) {
       // relations 未保证顺序，按付款时间取最新一笔作为押金流水的操作人来源
       const lastPayment = [...bill.payments].sort(
         (a, b) =>
           new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
       )[0];
-      await this.depositService.syncChargeFromBill(
-        deposit.id,
-        netPaidAmount,
-        manager,
-        lastPayment?.recordedById ?? null,
-        lastPayment?.id ?? null,
-      );
+      const shares = allocateDepositShares(bill.items, netPaidAmount);
+      for (const deposit of activeDeposits) {
+        // 条目关联缺失（迁移前存量）时按整单净收、押金额封顶兜底
+        const share = deposit.itemId
+          ? (shares.get(deposit.itemId) ?? 0)
+          : Math.min(netPaidAmount, deposit.amount);
+        await this.depositService.syncChargeFromBill(
+          deposit.id,
+          share,
+          manager,
+          lastPayment?.recordedById ?? null,
+          lastPayment?.id ?? null,
+        );
+      }
     }
   }
 
@@ -337,14 +349,16 @@ export class PaymentsService {
         throw new BadRequestException(
           '该账单已登记实际退款，请通过退款纠错处理原收款',
         );
-      const deposit = await manager.getRepository(Deposit).findOne({
+      const linkedDeposits = await manager.getRepository(Deposit).find({
         where: { billId: payment.billId },
         lock: { mode: 'pessimistic_write' },
       });
-      if (deposit && (deposit.refundedAmount > 0 || deposit.deductedAmount > 0))
-        throw new BadRequestException(
-          '押金已退付或结转，请先撤销对应处置后再冲正原收款',
-        );
+      for (const deposit of linkedDeposits) {
+        if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
+          throw new BadRequestException(
+            '押金已退付或结转，请先撤销对应处置后再冲正原收款',
+          );
+      }
 
       const reversal = await this.payments(manager).save(
         this.payments(manager).create({

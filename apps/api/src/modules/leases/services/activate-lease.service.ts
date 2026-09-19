@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { BillingEngineService } from '../../bills';
-import { DepositType } from '../entities/deposit.entity';
 import { Lease } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
@@ -17,7 +16,10 @@ export class ActivateLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 激活编排（lease.activate），同一事务内：激活前置校验 → 租约置 ACTIVE。 */
+  /**
+   * 激活编排（lease.activate），同一事务内：激活前置校验 → 租约置 ACTIVE。
+   * 统一账单口径：首期周期账单由 billUpTo 生成，押金条目随首期账单一并出账。
+   */
   async execute(id: string): Promise<LeaseWithExpiredFlag<Lease>> {
     const { lease } = await this.leasesService.assertActivatable(id);
 
@@ -25,18 +27,6 @@ export class ActivateLeaseService {
       const activeLease = await this.leasesService.activateLeaseRecord(
         manager,
         lease,
-      );
-      await this.billingEngine.createDepositBill(
-        activeLease,
-        DepositType.ROOM,
-        lease.depositAmount,
-        manager,
-      );
-      await this.billingEngine.createDepositBill(
-        activeLease,
-        DepositType.KEY,
-        lease.keyDepositAmount,
-        manager,
       );
       const readingCount = await this.billingEngine.countLeaseReadings(
         id,

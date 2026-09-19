@@ -6558,7 +6558,12 @@
           "billId": {
             "type": "string",
             "nullable": true,
-            "description": "关联的押金账单"
+            "description": "关联的押金账单（独立押金账单为存量口径；新口径为首期周期账单）"
+          },
+          "itemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "账单内的押金条目（首期合并口径下定位条目、收款分摊与退租清算使用）"
           },
           "type": {
             "type": "string",

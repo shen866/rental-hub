@@ -242,15 +242,12 @@ describe('退租轧差结算闭环（e2e）', () => {
   });
 
   it('押金 1000 + 定损 100 + 水电 100：结算账单轧差净退 800，押金台账全额退付', async () => {
-    const { leaseId } = await setup(0, 1000);
-    const depositBill = await app
-      .get(DataSource)
-      .getRepository(Bill)
-      .findOneOrFail({ where: { leaseId, source: BillSource.DEPOSIT } });
+    const { leaseId, bill } = await setup(0, 1000);
+    // 统一账单口径：押金并入首期周期账单（房租 3000 + 押金 1000），全额收清押金才可退
     await http()
-      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 1000, method: 'BANK_TRANSFER' })
+      .send({ amount: 4000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const result = await terminate(leaseId, {

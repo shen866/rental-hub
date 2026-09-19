@@ -87,7 +87,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
   it('退租生成验收单：/checkouts 列表与详情可见结算快照，isEarly 判定生效', async () => {
     const { leaseId } = await setupLease('301', 3000);
 
-    // 先付清押金账单，退租时押金可用额参与抵扣
+    // 首期周期账单 = 房租 2000 + 押金 3000，全额收清后押金可退
     const bills = (
       await (
         await http()
@@ -96,13 +96,11 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
           .expect(200)
       ).body.data.items
     ).filter((b: any) => b.leaseId === leaseId);
-    const depositBill = bills.find((b: any) =>
-      b.items.every((i: any) => i.category === 'DEPOSIT'),
-    );
+    const firstBill = bills.find((b: any) => b.source === 'PERIODIC');
     await http()
-      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3000, method: 'BANK_TRANSFER' })
+      .send({ amount: 5000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const term = await http()
@@ -164,16 +162,15 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
           .set(account.headers)
           .expect(200)
       ).body.data.items.filter((bill: any) => bill.leaseId === leaseId);
-      for (const bill of bills) {
-        const amount =
-          bill.source === 'DEPOSIT' ? depositPaid : bill.totalAmount;
-        if (amount === 0) continue;
-        await http()
-          .post(`/api/v1/staff/bills/${bill.id}/payments`)
-          .set(account.headers)
-          .send({ amount, method: 'BANK_TRANSFER' })
-          .expect(201);
-      }
+      // 首期合并账单（房租 2000 + 押金 3000）：实收先覆盖房租，余额计押金；
+      // 支付 2000 + depositPaid 可使押金实收恰为 depositPaid
+      const firstBill = bills.find((bill: any) => bill.source === 'PERIODIC');
+      const payAmount = 2000 + depositPaid;
+      await http()
+        .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
+        .set(account.headers)
+        .send({ amount: payAmount, method: 'BANK_TRANSFER' })
+        .expect(201);
       // 发起方式缺失/非法均不能产生清算流水或终止租约。
       await http()
         .post(`/api/v1/staff/leases/${leaseId}/terminate`)

@@ -4,7 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService } from '../apartments';
 import { Room } from '../apartments/entities/room.entity';
-import { Bill, BillSource } from '../bills/entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentsService } from '../bills';
 import {
@@ -60,6 +60,7 @@ describe('CheckoutService', () => {
   let rentSettlement: { buildSettlementItems: jest.Mock };
   let depositService: {
     findByLeaseId: jest.Mock;
+    nonBillChargeTotal: jest.Mock;
     syncChargeFromBill: jest.Mock;
     recordTransaction: jest.Mock;
     remove: jest.Mock;
@@ -112,6 +113,7 @@ describe('CheckoutService', () => {
     };
     depositService = {
       findByLeaseId: jest.fn().mockResolvedValue([]),
+      nonBillChargeTotal: jest.fn().mockResolvedValue(0),
       syncChargeFromBill: jest.fn(),
       recordTransaction: jest.fn(),
       remove: jest.fn(),
@@ -294,7 +296,11 @@ describe('CheckoutService', () => {
           billId: 'db1',
         },
       ]);
-      billRepo.findOne.mockResolvedValue({ id: 'db1', status: 'UNPAID' });
+      billRepo.findOne.mockResolvedValue({
+        id: 'db1',
+        status: 'UNPAID',
+        source: BillSource.DEPOSIT,
+      });
 
       const result = await service.terminateLease(
         'l1',
@@ -316,6 +322,52 @@ describe('CheckoutService', () => {
       );
       expect(depositService.recordTransaction).not.toHaveBeenCalled();
       expect(result.depositReturnedAmount).toBe(0);
+    });
+
+    it('首期合并账单：未收押金条目收敛为零并重算账单，不整单作废', async () => {
+      leaseRepo.findOne.mockResolvedValue(buildLease());
+      depositService.findByLeaseId.mockResolvedValue([
+        {
+          id: 'd1',
+          leaseId: 'l1',
+          type: DepositType.ROOM,
+          amount: 1000,
+          paidAmount: 0,
+          status: 'UNPAID',
+          billId: 'pb1',
+          itemId: 'i-deposit',
+        },
+      ]);
+      billRepo.findOne.mockResolvedValue({
+        id: 'pb1',
+        status: 'UNPAID',
+        source: BillSource.PERIODIC,
+        openingPaidAmount: 0,
+        items: [
+          { id: 'i-rent', category: 'RENT', amount: 3000 },
+          { id: 'i-deposit', category: 'DEPOSIT', amount: 1000 },
+        ],
+        payments: [],
+      });
+
+      await service.terminateLease('l1', { terminateDate: '2025-07-01' }, 'u1');
+
+      // 仅押金条目清零，租金条目保留；重算账单总额状态
+      expect(billItemsRepo.update).toHaveBeenCalledWith('i-deposit', {
+        amount: 0,
+      });
+      expect(billItemsRepo.update).not.toHaveBeenCalledWith(
+        { billId: 'pb1' },
+        { amount: 0 },
+      );
+      expect(billRepo.update).not.toHaveBeenCalledWith(
+        'pb1',
+        expect.objectContaining({ status: BillStatus.VOID }),
+      );
+      expect(depositService.remove).toHaveBeenCalledWith(
+        'd1',
+        expect.anything(),
+      );
     });
 
     it('到期后退租（退租日晚于结束日）isEarly=false', async () => {

@@ -91,7 +91,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     return res.body.data;
   };
 
-  it('创建 ACTIVE 租约：房间置已租，生成押金账单与当期账单', async () => {
+  it('创建 ACTIVE 租约：房间置已租，首期账单并入押金与当期费用', async () => {
     const res = await http()
       .post('/api/v1/staff/leases')
       .set(account.headers)
@@ -123,16 +123,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     expect(room.body.data.status).toBe('OCCUPIED');
 
     const bills = await listBills();
-    // 两期租约金账单（首期 UNPAID + 第二期 PENDING 待抄表）+ 两笔押金账单
-    expect(bills).toHaveLength(4);
-
-    const depositBills = bills.filter((b) =>
-      b.items.every((i: any) => i.category === 'DEPOSIT'),
-    );
-    expect(depositBills).toHaveLength(2);
-    expect(
-      depositBills.map((b) => b.totalAmount).sort((a, b) => a - b),
-    ).toEqual([KEY_DEPOSIT, ROOM_DEPOSIT]);
+    // 统一账单口径：两期周期账单（首期含押金、UNPAID；第二期 PENDING 待抄表），无独立押金账单
+    expect(bills).toHaveLength(2);
 
     const rentBill = bills.find(
       (b) =>
@@ -140,7 +132,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         dayjs.utc(b.billingDate).format('YYYY-MM-DD') === startDate,
     );
     expect(rentBill.status).toBe('UNPAID');
-    expect(rentBill.totalAmount).toBe(RENT + FEE);
+    expect(rentBill.totalAmount).toBe(RENT + FEE + ROOM_DEPOSIT + KEY_DEPOSIT);
     // 首期无水电条目（出账日 = 起租日）
     expect(rentBill.items.some((i: any) => i.category === 'UTILITY')).toBe(
       false,
@@ -148,6 +140,15 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     expect(rentBill.items.find((i: any) => i.name === '管理费').amount).toBe(
       FEE,
     );
+    // 押金以条目并入首期账单
+    const depositItems = rentBill.items.filter(
+      (i: any) => i.category === 'DEPOSIT',
+    );
+    expect(
+      depositItems
+        .map((i: any) => i.amount)
+        .sort((a: number, b: number) => a - b),
+    ).toEqual([KEY_DEPOSIT, ROOM_DEPOSIT]);
   });
 
   it('非空置房间不能再次签约', async () => {
@@ -318,20 +319,20 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   });
 
   describe('租约级收款分摊', () => {
-    it('按账期从旧到新分摊，结清首期账单与两笔押金', async () => {
+    it('按账期从旧到新分摊，结清首期含押金账单', async () => {
       const totalDue = RENT + FEE + ROOM_DEPOSIT + KEY_DEPOSIT; // 4200
       const res = await http()
         .post(`/api/v1/staff/leases/${leaseId}/payments`)
         .set(account.headers)
         .send({ amount: totalDue, method: 'BANK_TRANSFER' })
         .expect(201);
-      // 首期租金账单 2100 + 房间押金 2000 + 钥匙押金 100 → 3 笔收款记录
-      expect(res.body.data).toHaveLength(3);
+      // 首期合并账单（房租 + 管理费 + 房间/钥匙押金）→ 1 笔收款记录
+      expect(res.body.data).toHaveLength(1);
 
       const unpaid = await listBills('UNPAID');
       expect(unpaid).toHaveLength(0);
       const paid = await listBills('PAID');
-      expect(paid).toHaveLength(4);
+      expect(paid).toHaveLength(2);
       expect(paid.every((b) => b.paidAmount === b.totalAmount)).toBe(true);
     });
 

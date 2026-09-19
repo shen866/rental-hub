@@ -39,9 +39,13 @@ export class Deposit {
   @Column()
   leaseId: string;
 
-  /** 关联的押金账单 */
+  /** 关联的押金账单（独立押金账单为存量口径；新口径为首期周期账单） */
   @Column({ type: 'varchar', nullable: true })
   billId?: string | null;
+
+  /** 账单内的押金条目（首期合并口径下定位条目、收款分摊与退租清算使用） */
+  @Column({ type: 'varchar', nullable: true })
+  itemId?: string | null;
 
   @Column({ type: 'enum', enum: DepositType })
   type: DepositType;

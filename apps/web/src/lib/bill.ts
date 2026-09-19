@@ -58,7 +58,7 @@ export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {
   )?.name;
 }
 
-/** 账单内容摘要：按 category 聚合展示，无条目时回退到 source 标签 */
+/** 账单内容摘要：按 category 聚合展示（押金合并口径下多笔押金条目聚合为「押金」），无条目时回退到 source 标签 */
 export function renderBillContent(bill: Bill): ReactNode {
   const items = bill.items ?? [];
   if (!items.length) return enumLabel(BILL_SOURCE, bill.source);
@@ -69,12 +69,8 @@ export function renderBillContent(bill: Bill): ReactNode {
   const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'OTHER'];
   const parts = [...byCat.entries()]
     .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
-    .map(([cat, amt]) => {
-      const label =
-        cat === BillItemCategory.DEPOSIT
-          ? (depositBillName(bill) ?? enumLabel(BILL_CATEGORY, cat))
-          : enumLabel(BILL_CATEGORY, cat);
-      return `${label} ${formatAmount(amt)}`;
-    });
+    .map(
+      ([cat, amt]) => `${enumLabel(BILL_CATEGORY, cat)} ${formatAmount(amt)}`,
+    );
   return createElement('span', null, parts.join(' ＋ '));
 }

@@ -334,6 +334,55 @@ describe('buildSystemExportSheets', () => {
     expect(row.slice(20)).toEqual([3800, 0]);
   });
 
+  it('首期合并账单：租金、附加费与押金条目在同一行分别归列', () => {
+    const [, , billSheet] = buildSystemExportSheets({
+      apartments: [],
+      leases: [],
+      bills: [
+        bill({
+          source: BillSource.PERIODIC,
+          totalAmount: 5650,
+          paidAmount: 5650,
+          items: [
+            billItem(),
+            billItem({
+              id: 'item-management',
+              category: BillCategory.FEE,
+              name: '管理费',
+              amount: 50,
+            }),
+            billItem({
+              id: 'item-deposit',
+              category: BillCategory.DEPOSIT,
+              name: '房间押金',
+              amount: 3600,
+            }),
+            billItem({
+              id: 'item-key',
+              category: BillCategory.DEPOSIT,
+              name: '钥匙押金',
+              amount: 200,
+            }),
+          ],
+        }),
+      ],
+      meters: [],
+      readings: [],
+    });
+    const row = billSheet.rows[0];
+    expect(row.slice(0, 8)).toEqual([
+      'ZL0001',
+      '2026-02-01',
+      '2026-02-05',
+      '已收',
+      '周期账单',
+      1800,
+      3600,
+      200,
+    ]);
+    expect(row.slice(16, 22)).toEqual([50, 0, 0, 0, 5650, 5650]);
+  });
+
   it('分项费用按条目名称前缀归列，其余费用归入其他费用', () => {
     const [, , billSheet] = buildSystemExportSheets({
       apartments: [],

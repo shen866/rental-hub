@@ -94,19 +94,13 @@ describe('租约退租与续租结算（e2e）', () => {
   it('退租押金足额：应退押金与定损在结算账单轧差，净退 500', async () => {
     const { leaseId } = await setupRoomAndLease('401', 1000);
     const bills = await billsFor(leaseId);
-    const depositBill = bills.find((b) =>
-      b.items.every((i: any) => i.category === 'DEPOSIT'),
-    );
-    const rentBill = bills.find((b) => b.source === 'PERIODIC');
+    // 统一账单口径：首期周期账单 = 房租 2000 + 押金 1000
+    const firstBill = bills.find((b) => b.source === 'PERIODIC');
+    expect(firstBill.totalAmount).toBe(3000);
     await http()
-      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 1000, method: 'BANK_TRANSFER' })
-      .expect(201);
-    await http()
-      .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
-      .set(account.headers)
-      .send({ amount: 2000, method: 'CASH' })
+      .send({ amount: 3000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const term = await http()
@@ -145,17 +139,8 @@ describe('租约退租与续租结算（e2e）', () => {
 
   it('退租后周期账单保留待收：未付租金与结算单正净额均可按正常流程收满', async () => {
     const { leaseId } = await setupRoomAndLease('402', 1000);
-    const bills = await billsFor(leaseId);
-    const depositBill = bills.find((b) =>
-      b.items.every((i: any) => i.category === 'DEPOSIT'),
-    );
-    await http()
-      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
-      .set(account.headers)
-      .send({ amount: 1000, method: 'BANK_TRANSFER' })
-      .expect(201);
 
-    // 租金 2000 未付 + 定损 2000：结算账单 = -1000 押金 + 2000 定损 = 净补收 1000
+    // 押金未收 + 定损 2000：退租时未收押金条目收敛为零，结算账单 = 2000 定损
     const term = await http()
       .post(`/api/v1/staff/leases/${leaseId}/terminate`)
       .set(account.headers)
@@ -165,9 +150,10 @@ describe('租约退租与续租结算（e2e）', () => {
         damageDeduction: 2000,
       })
       .expect(201);
-    expect(term.body.data.settlementNetAmount).toBe(1000);
+    expect(term.body.data.settlementNetAmount).toBe(2000);
+    // 周期账单 2000（押金条目已随退租收敛为零）
     expect(term.body.data.unpaidPeriodicAmount).toBe(2000);
-    expect(term.body.data.outstandingAmount).toBe(3000);
+    expect(term.body.data.outstandingAmount).toBe(4000);
 
     const after = await billsFor(leaseId);
     expect(after.filter((bill) => bill.status === 'WRITTEN_OFF')).toHaveLength(
@@ -176,7 +162,7 @@ describe('租约退租与续租结算（e2e）', () => {
     const outstandingBills = after.filter(
       (bill) => bill.status === 'UNPAID' && bill.source !== 'DEPOSIT',
     );
-    // 周期账单 2000 + 结算账单 1000 = 3000 待收
+    // 周期账单 2000 + 结算账单 2000 = 4000 待收
     expect(
       roundMoney(
         outstandingBills.reduce(
@@ -205,13 +191,12 @@ describe('租约退租与续租结算（e2e）', () => {
   it('续租：旧租约 RENEWED、押金结转至新租约无现金流', async () => {
     const { leaseId } = await setupRoomAndLease('403', 1000);
     const bills = await billsFor(leaseId);
-    const depositBill = bills.find((b) =>
-      b.items.every((i: any) => i.category === 'DEPOSIT'),
-    );
+    const firstBill = bills.find((b) => b.source === 'PERIODIC');
+    // 首期账单含押金 1000（房租 2000 + 押金 1000），全额收清后押金可结转
     await http()
-      .post(`/api/v1/staff/bills/${depositBill.id}/payments`)
+      .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 1000, method: 'BANK_TRANSFER' })
+      .send({ amount: 3000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const renew = await http()
