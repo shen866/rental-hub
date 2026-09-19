@@ -5,7 +5,6 @@ import {
   IsDateString,
   IsEnum,
   IsIn,
-  IsNotEmpty,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -14,17 +13,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { FeeType } from '../entities/lease-fee.entity';
 import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 
-/** 租约附加费用项 */
+/** 租约附加费用项：选择字典类型 + 每期金额，名称由类型快照得出 */
 export class LeaseFeeItemDto {
-  @IsEnum(FeeType)
-  type: FeeType;
-
-  @IsString()
-  @IsNotEmpty()
-  name: string;
+  @IsUUID()
+  feeTypeId: string;
 
   /** 每期金额 */
   @IsNumber()

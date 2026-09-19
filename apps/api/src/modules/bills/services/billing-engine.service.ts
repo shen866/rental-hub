@@ -28,7 +28,7 @@ import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService } from '../../leases';
-import { FeeType } from '../../leases/entities/lease-fee.entity';
+import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import {
   CYCLE_MONTHS,
   Lease,
@@ -130,7 +130,9 @@ function buildPrepaidItems(
     },
     ...(lease.fees ?? []).map((fee) => ({
       category:
-        fee.type === FeeType.OTHER ? BillCategory.OTHER : BillCategory.FEE,
+        fee.type === LeaseFeeCategory.OTHER
+          ? BillCategory.OTHER
+          : BillCategory.FEE,
       name: fee.name,
       amount: fee.amount,
       periodStart: periods.prepaid.start,

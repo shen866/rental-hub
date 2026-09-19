@@ -59,6 +59,13 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       .send({ name: '闭环租客', phone: randomPhone() })
       .expect(201);
     const roomId = rooms.body.data[0].id as string;
+    const feeTypes = await http()
+      .get('/api/v1/staff/fee-types')
+      .set(account.headers)
+      .expect(200);
+    const managementFeeTypeId = feeTypes.body.data.find(
+      (feeType: { name: string; id: string }) => feeType.name === '管理费',
+    ).id as string;
     const lease = await http()
       .post('/api/v1/staff/leases')
       .set(account.headers)
@@ -69,7 +76,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
         endDate: begin.add(1, 'year').format('YYYY-MM-DD'),
         rentCycle: 'MONTHLY',
         rentAmount: 3000,
-        fees: [{ type: 'MANAGEMENT', name: '管理费', amount: 100 }],
+        fees: [{ feeTypeId: managementFeeTypeId, amount: 100 }],
         waterUnitPrice: 5,
         powerUnitPrice: 1,
         roomDepositAmount: 1000,

@@ -6,7 +6,10 @@ import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import type { ImportHandover } from '../../leases/entities/import-handover';
-import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
+import {
+  LeaseFee,
+  LeaseFeeCategory,
+} from '../../leases/entities/lease-fee.entity';
 import {
   Lease,
   LeaseStatus,
@@ -76,7 +79,7 @@ describe('BillingEngineService', () => {
         {
           id: 'f1',
           leaseId: 'l1',
-          type: FeeType.MANAGEMENT,
+          type: LeaseFeeCategory.MANAGEMENT,
           name: '管理费',
           amount: 50,
         } as LeaseFee,

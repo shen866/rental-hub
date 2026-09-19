@@ -18,7 +18,6 @@ import { makeLease } from '../../test/factories';
 import LeaseListPage from './LeaseListPage';
 import LeaseDetailPage from './LeaseDetailPage';
 
-vi.mock('./CreateLeaseModal', () => ({ CreateLeaseModal: () => null }));
 vi.mock('@rental-hub/api-client', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@rental-hub/api-client')>();

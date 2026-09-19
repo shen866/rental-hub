@@ -24,6 +24,7 @@ import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
 import TenantListPage from './pages/tenants/TenantListPage';
 import LeaseListPage from './pages/leases/LeaseListPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
+import CreateLeasePage from './pages/leases/CreateLeasePage';
 import CheckoutListPage from './pages/checkouts/CheckoutListPage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
 import BillListPage from './pages/bills/BillListPage';
@@ -98,6 +99,7 @@ export default function App() {
                       />
                       <Route path="/tenants" element={<TenantListPage />} />
                       <Route path="/leases" element={<LeaseListPage />} />
+                      <Route path="/leases/new" element={<CreateLeasePage />} />
                       <Route path="/leases/:id" element={<LeaseDetailPage />} />
                       <Route path="/checkouts" element={<CheckoutListPage />} />
                       <Route

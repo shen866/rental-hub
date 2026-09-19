@@ -319,50 +319,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* 表单 */
-.ux-form-label {
-  display: block;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-1);
-  margin-bottom: 6px;
-}
-.ux-form-label .req {
-  color: var(--danger);
-  margin-right: 2px;
-}
-.ux-form-label .hint {
-  font-weight: 400;
-  color: var(--text-3);
-  font-size: 12px;
-  margin-left: 4px;
-}
-.ux-form-item {
-  margin-bottom: 16px;
-}
-.ux-form-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0 16px;
-}
-
-/* 金额/数量带单位后缀 */
-.ux-field-with-suffix {
-  position: relative;
-}
-.ux-field-with-suffix .suffix {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--text-3);
-  font-size: 12.5px;
-  pointer-events: none;
-}
-.ux-field-with-suffix input {
-  padding-right: 56px;
-}
-
 /* ============ KPI 6 列网格 ============ */
 .ux-kpi-grid {
   display: grid;
@@ -563,9 +519,6 @@ body {
 @media (max-width: 1080px) {
   .ux-kpi-grid {
     grid-template-columns: repeat(3, 1fr);
-  }
-  .ux-form-grid {
-    grid-template-columns: 1fr;
   }
   .ux-sidebar {
     width: 64px;

@@ -12,7 +12,6 @@ import type {
   ExpenseSource,
   ExpenseStatus,
   LandlordDepositTransactionType,
-  LeaseFeeType,
   LeaseRentCycle,
   LeaseStatus,
   MasterLeaseEscalationType,
@@ -248,15 +247,6 @@ export const SETTLEMENT_STATUS: Record<SettlementStatus, EnumMeta> = {
   PENDING: meta('待清算', 'gold'),
   SETTLED: meta('已清算', 'green'),
   VOID: meta('已作废', 'default'),
-};
-
-export const FEE_TYPE: Record<LeaseFeeType, EnumMeta> = {
-  MANAGEMENT: meta('管理费'),
-  SANITATION: meta('卫生费'),
-  ELEVATOR: meta('电梯费'),
-  PROPERTY: meta('物业费'),
-  NETWORK: meta('网络费'),
-  OTHER: meta('其他'),
 };
 
 export function enumLabel(

@@ -11,12 +11,15 @@ import { SignLeaseService } from './services/sign-lease.service';
 import { RenewLeaseService } from './services/renew-lease.service';
 import { Deposit } from './entities/deposit.entity';
 import { DepositTransaction } from './entities/deposit-transaction.entity';
+import { FeeType } from './entities/fee-type.entity';
 import { LeaseFee } from './entities/lease-fee.entity';
 import { Lease } from './entities/lease.entity';
 import { LeaseLifecycleService } from './services/lease-lifecycle.service';
 import { LeaseDataModule } from './lease-data.module';
 import { LeasesController } from './controllers/leases.controller';
 import { DepositsController } from './controllers/deposits.controller';
+import { FeeTypesController } from './controllers/fee-types.controller';
+import { FeeTypesService } from './services/fee-types.service';
 
 /**
  * 租约模块：签约/变更/激活/续租与生命周期。
@@ -33,6 +36,7 @@ import { DepositsController } from './controllers/deposits.controller';
     TypeOrmModule.forFeature([
       Lease,
       LeaseFee,
+      FeeType,
       Deposit,
       DepositTransaction,
       Room,
@@ -40,13 +44,14 @@ import { DepositsController } from './controllers/deposits.controller';
       Meter,
     ]),
   ],
-  controllers: [LeasesController, DepositsController],
+  controllers: [LeasesController, DepositsController, FeeTypesController],
   providers: [
     LeasesService,
     LeaseLifecycleService,
     SignLeaseService,
     ActivateLeaseService,
     RenewLeaseService,
+    FeeTypesService,
   ],
   exports: [LeasesService, LeaseLifecycleService],
 })

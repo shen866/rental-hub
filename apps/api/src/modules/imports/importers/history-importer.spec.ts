@@ -12,7 +12,10 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
+import {
+  LeaseFee,
+  LeaseFeeCategory,
+} from '../../leases/entities/lease-fee.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import {
   DepositTransaction,
@@ -616,7 +619,10 @@ describe('HistoryImporter.execute', () => {
       'op-1',
     );
     expect(repos.get(LeaseFee)!.save).toHaveBeenCalledWith(
-      expect.objectContaining({ type: FeeType.MANAGEMENT, amount: 80 }),
+      expect.objectContaining({
+        type: LeaseFeeCategory.MANAGEMENT,
+        amount: 80,
+      }),
     );
   });
 

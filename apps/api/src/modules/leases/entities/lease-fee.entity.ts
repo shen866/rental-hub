@@ -8,10 +8,11 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { FeeType } from './fee-type.entity';
 import { Lease } from './lease.entity';
 
-/** 租约附加费用类型 */
-export enum FeeType {
+/** 租约附加费用分类（遗留字段，用于账单归类与历史导入导出列） */
+export enum LeaseFeeCategory {
   MANAGEMENT = 'MANAGEMENT',
   SANITATION = 'SANITATION',
   ELEVATOR = 'ELEVATOR',
@@ -29,10 +30,22 @@ export class LeaseFee {
   @Column()
   leaseId: string;
 
-  @Column({ type: 'enum', enum: FeeType })
-  type: FeeType;
+  /**
+   * 附加费类型字典 id。
+   * 用户自定义类型用其字典快照，历史导入数据可能为空。
+   */
+  @Column({ nullable: true })
+  feeTypeId?: string | null;
 
-  /** 展示名称，如「管理费」 */
+  @ManyToOne(() => FeeType, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'feeTypeId' })
+  feeType?: FeeType | null;
+
+  /** 遗留分类：新签约的字典类型为空（账单归入附加费），历史数据保留原值 */
+  @Column({ type: 'enum', enum: LeaseFeeCategory, nullable: true })
+  type: LeaseFeeCategory | null;
+
+  /** 展示名称快照，如「管理费」（类型改名后历史租约仍显示原名称） */
   @Column()
   name: string;
 
