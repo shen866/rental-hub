@@ -496,7 +496,7 @@ export default function DashboardPage() {
         title={`对账：${selectedName}（${period}）`}
         open={selected !== null}
         onClose={() => setSelected(null)}
-        styles={{ wrapper: { width: 480 } }}
+        styles={{ wrapper: { width: 560 } }}
       >
         <Spin spinning={detailQuery.isLoading}>
           <Descriptions

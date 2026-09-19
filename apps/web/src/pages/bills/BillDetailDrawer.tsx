@@ -167,7 +167,7 @@ export function BillDetailDrawer({
       title="账单明细"
       open={bill !== null}
       onClose={onClose}
-      styles={{ wrapper: { width: 460 } }}
+      styles={{ wrapper: { width: 640 } }}
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
