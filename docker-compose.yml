@@ -3,7 +3,7 @@
 # 部署要点：
 #   - 环境变量经项目根目录 .env 或系统环境变量提供（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 仅声明引用
 #   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
-#   - 数据库不映射宿主机端口；web 仅通过 WEB_HTTP_PORT 映射（默认 51789），80/443 由宿主机反向代理接管
+#   - 数据库不映射宿主机端口；web 仅通过 WEB_HTTP_PORT 映射（默认 5178），80/443 由宿主机反向代理接管
 
 x-logging: &default-logging
   driver: json-file
@@ -76,12 +76,15 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
+    # 本项目使用静态 nginx.conf，无需官方 entrypoint 的模板/IPv6 检测脚本；
+    # 该脚本依赖 apk checksum，在部分环境会卡住导致 nginx 不启动，故直接启动 nginx。
+    entrypoint: ['nginx', '-g', 'daemon off;']
     depends_on:
       api:
         condition: service_healthy
-    # 宿主机端口 -> web 容器 80：多环境时用 WEB_HTTP_PORT 区分（如 staging=51789、prod=51790）
+    # 宿主机端口 -> web 容器 80：多环境时用 WEB_HTTP_PORT 区分（如 staging=5178、prod=5179）
     ports:
-      - '${WEB_HTTP_PORT:-51789}:80'
+      - '${WEB_HTTP_PORT:-5178}:80'
     healthcheck:
       test:
         ['CMD-SHELL', 'wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1']
