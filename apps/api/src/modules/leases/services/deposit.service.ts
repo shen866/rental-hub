@@ -85,11 +85,27 @@ export class DepositService {
     );
   }
 
-  findByBillId(
-    billId: string,
+  /** 账单关联的全部押金（一张首期账单可同时挂房间/钥匙两笔），按创建顺序 */
+  listByBillId(billId: string, manager?: EntityManager): Promise<Deposit[]> {
+    return this.deposits(manager).find({
+      where: { billId },
+      order: { createdAt: 'ASC', id: 'ASC' },
+    });
+  }
+
+  /** 非账单渠道的已收合计（续租结转、历史迁入期初等流水，无收款流水关联） */
+  async nonBillChargeTotal(
+    depositId: string,
     manager?: EntityManager,
-  ): Promise<Deposit | null> {
-    return this.deposits(manager).findOne({ where: { billId } });
+  ): Promise<number> {
+    const transactions = await this.transactions(manager).find({
+      where: { depositId, type: DepositTransactionType.CHARGE },
+    });
+    return addMoney(
+      ...transactions
+        .filter((transaction) => !transaction.paymentId)
+        .map((transaction) => transaction.amount),
+    );
   }
 
   findByLeaseId(leaseId: string, manager?: EntityManager): Promise<Deposit[]> {
@@ -134,9 +150,14 @@ export class DepositService {
     return transaction;
   }
 
+  /**
+   * 按账单口径同步押金实收流水：billShare 为该押金在关联账单上分摊到的累计实收，
+   * 目标实收 = 非账单渠道已收（续租结转等） + billShare；差额记 CHARGE 流水
+   * （流水是唯一事实源，正负增量均可追溯）。
+   */
   async syncChargeFromBill(
     depositId: string,
-    billPaidAmount: number,
+    billShare: number,
     manager?: EntityManager,
     operatorId?: string | null,
     paymentId?: string | null,
@@ -155,7 +176,16 @@ export class DepositService {
         )
         .map((transaction) => transaction.amount),
     );
-    const delta = subMoney(billPaidAmount, charged);
+    const nonBillCharged = addMoney(
+      ...transactions
+        .filter(
+          (transaction) =>
+            transaction.type === DepositTransactionType.CHARGE &&
+            !transaction.paymentId,
+        )
+        .map((transaction) => transaction.amount),
+    );
+    const delta = subMoney(addMoney(nonBillCharged, billShare), charged);
     if (delta !== 0) {
       await this.recordTransaction(
         {

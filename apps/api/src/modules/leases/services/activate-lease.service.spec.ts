@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { BillingEngineService } from '../../bills';
-import { DepositType } from '../entities/deposit.entity';
 import { LeaseStatus } from '../entities/lease.entity';
 import { LeasesService } from './leases.service';
 import { ActivateLeaseService } from './activate-lease.service';
@@ -18,7 +17,6 @@ describe('ActivateLeaseService', () => {
     getById: jest.Mock;
   };
   let billingEngine: {
-    createDepositBill: jest.Mock;
     countLeaseReadings: jest.Mock;
     saveInitialReadings: jest.Mock;
     billUpTo: jest.Mock;
@@ -52,7 +50,6 @@ describe('ActivateLeaseService', () => {
       }),
     };
     billingEngine = {
-      createDepositBill: jest.fn(),
       countLeaseReadings: jest.fn().mockResolvedValue(0),
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
@@ -70,25 +67,13 @@ describe('ActivateLeaseService', () => {
     useCase = module.get(ActivateLeaseService);
   });
 
-  it('激活：置 ACTIVE、建押金账单、无读数按 0 补齐、占房、生成首期账单', async () => {
+  it('激活：置 ACTIVE、无读数按 0 补齐、占房、生成首期账单（押金随首期出账）', async () => {
     const result = await useCase.execute('lease1');
 
     expect(leasesService.assertActivatable).toHaveBeenCalledWith('lease1');
     expect(leasesService.activateLeaseRecord).toHaveBeenCalledWith(
       manager,
       draftLease,
-    );
-    expect(billingEngine.createDepositBill).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'lease1', status: LeaseStatus.ACTIVE }),
-      DepositType.ROOM,
-      2000,
-      manager,
-    );
-    expect(billingEngine.createDepositBill).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 'lease1', status: LeaseStatus.ACTIVE }),
-      DepositType.KEY,
-      100,
-      manager,
     );
     expect(billingEngine.countLeaseReadings).toHaveBeenCalledWith(
       'lease1',

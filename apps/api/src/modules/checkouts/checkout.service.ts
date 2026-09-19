@@ -13,7 +13,7 @@ import { ApartmentsService } from '../apartments';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../bills/entities/payment-method.enum';
-import { PaymentsService } from '../bills';
+import { PaymentsService, allocateDepositShares } from '../bills';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
@@ -369,9 +369,14 @@ export class CheckoutService {
           DepositStatus.PAID,
         ].includes(deposit.status)
       ) {
+        // 押金实收以账单收款为准同步 CHARGE 流水（账单口径实收 = 押金已收 − 非账单渠道已收）
+        const nonBillCharged = await this.depositService.nonBillChargeTotal(
+          deposit.id,
+          manager,
+        );
         await this.depositService.syncChargeFromBill(
           deposit.id,
-          deposit.paidAmount,
+          subMoney(deposit.paidAmount, nonBillCharged),
           manager,
           operatorId,
         );
@@ -422,7 +427,11 @@ export class CheckoutService {
     return { items, refundedAmount };
   }
 
-  /** 作废未结清的押金账单（条目清零留痕；已结清押金账单保留）。 */
+  /**
+   * 作废未结清的押金应收（条目清零留痕；已结清部分保留）。
+   * 存量独立押金账单整单作废；首期合并账单仅收敛押金条目为账单口径已收额
+   * （退租后押金不再收取，租金条目不受影响），并重算账单总额与状态。
+   */
   private async voidDepositBillIfOpen(
     deposit: Deposit,
     manager: EntityManager,
@@ -430,6 +439,7 @@ export class CheckoutService {
     if (!deposit.billId) return;
     const bill = await manager.getRepository(Bill).findOne({
       where: { id: deposit.billId },
+      relations: { items: true, payments: true },
     });
     if (
       !bill ||
@@ -437,13 +447,34 @@ export class CheckoutService {
     ) {
       return;
     }
+    if (bill.source === BillSource.DEPOSIT) {
+      await manager
+        .getRepository(BillItem)
+        .update({ billId: bill.id }, { amount: 0 });
+      await manager.getRepository(Bill).update(bill.id, {
+        status: BillStatus.VOID,
+        totalAmount: 0,
+      });
+      return;
+    }
+    if (!deposit.itemId) return;
+    const item = (bill.items ?? []).find(
+      (candidate) => candidate.id === deposit.itemId,
+    );
+    if (!item) return;
+    const netPaidAmount = addMoney(
+      bill.openingPaidAmount ?? 0,
+      ...bill.payments.map((payment) =>
+        addMoney(payment.amount, payment.discountAmount),
+      ),
+    );
+    const share = allocateDepositShares(bill.items ?? [], netPaidAmount).get(
+      deposit.itemId,
+    );
     await manager
       .getRepository(BillItem)
-      .update({ billId: bill.id }, { amount: 0 });
-    await manager.getRepository(Bill).update(bill.id, {
-      status: BillStatus.VOID,
-      totalAmount: 0,
-    });
+      .update(item.id, { amount: share ?? 0 });
+    await this.paymentsService.refreshBillTotals(bill.id, manager);
   }
 
   /** 退租轧差结算账单：正项补收、负项退付；无任何条目时不建单。 */

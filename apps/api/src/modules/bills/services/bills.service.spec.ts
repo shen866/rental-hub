@@ -69,14 +69,17 @@ describe('BillsService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
-  let depositService: { findByBillId: jest.Mock; remove: jest.Mock };
+  let depositService: { listByBillId: jest.Mock; remove: jest.Mock };
   let qb: ReturnType<typeof createQbMock>;
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
-    depositService = { findByBillId: jest.fn(), remove: jest.fn() };
+    depositService = {
+      listByBillId: jest.fn().mockResolvedValue([]),
+      remove: jest.fn(),
+    };
 
     qb = createQbMock();
 
@@ -438,11 +441,13 @@ describe('BillsService', () => {
           paidAmount: 0,
           items: [],
         });
-      depositService.findByBillId.mockResolvedValue({
-        id: 'd1',
-        billId: 'b1',
-        status: DepositStatus.UNPAID,
-      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd1',
+          billId: 'b1',
+          status: DepositStatus.UNPAID,
+        },
+      ]);
       await service.void('b1');
       expect(billItemsRepo.update).not.toHaveBeenCalled();
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
@@ -472,11 +477,13 @@ describe('BillsService', () => {
           paidAmount: 0,
           items: [],
         });
-      depositService.findByBillId.mockResolvedValue({
-        id: 'd1',
-        billId: 'b1',
-        status: DepositStatus.PAID,
-      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd1',
+          billId: 'b1',
+          status: DepositStatus.PAID,
+        },
+      ]);
       await service.void('b1');
       expect(depositService.remove).not.toHaveBeenCalled();
     });
@@ -515,7 +522,7 @@ describe('BillsService', () => {
           paidAmount: 0,
           items: [],
         });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.void('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,

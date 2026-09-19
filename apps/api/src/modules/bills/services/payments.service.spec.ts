@@ -123,7 +123,7 @@ describe('PaymentsService', () => {
   let paymentsRepo: RepoMock;
   let leaseQueryService: { findById: jest.Mock };
   let depositService: {
-    findByBillId: jest.Mock;
+    listByBillId: jest.Mock;
     syncChargeFromBill: jest.Mock;
   };
   let outbox: { record: jest.Mock };
@@ -133,7 +133,10 @@ describe('PaymentsService', () => {
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     leaseQueryService = { findById: jest.fn() };
-    depositService = { findByBillId: jest.fn(), syncChargeFromBill: jest.fn() };
+    depositService = {
+      listByBillId: jest.fn().mockResolvedValue([]),
+      syncChargeFromBill: jest.fn(),
+    };
     outbox = { record: jest.fn() };
 
     const repoMap = new Map<unknown, RepoMock>([
@@ -170,7 +173,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }, { amount: 50 }],
         payments: [{ amount: 400, discountAmount: 0 }],
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1050,
@@ -187,7 +190,7 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [{ amount: 999.5, discountAmount: 0.5 }],
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 1000,
@@ -207,7 +210,7 @@ describe('PaymentsService', () => {
         ],
         payments: [{ amount: 100, discountAmount: 0 }],
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b1',
@@ -222,17 +225,63 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [{ amount: 1000, discountAmount: 0 }],
       });
-      depositService.findByBillId.mockResolvedValue({
-        id: 'd1',
-        billId: 'b1',
-        amount: 1000,
-        paidAmount: 0,
-        status: DepositStatus.UNPAID,
-      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd1',
+          billId: 'b1',
+          amount: 1000,
+          paidAmount: 0,
+          status: DepositStatus.UNPAID,
+        },
+      ]);
       await service.refreshBillTotals('b1');
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd1',
         1000,
+        undefined,
+        null,
+        null,
+      );
+    });
+
+    it('首期账单多押金按条目顺序分摊实收（非押金条目优先）', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        openingPaidAmount: 0,
+        items: [
+          { id: 'i-rent', category: 'RENT', amount: 3000 },
+          { id: 'i-room', category: 'DEPOSIT', amount: 1000 },
+          { id: 'i-key', category: 'DEPOSIT', amount: 200 },
+        ],
+        payments: [{ amount: 3200, discountAmount: 0 }],
+      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd-room',
+          itemId: 'i-room',
+          amount: 1000,
+          status: DepositStatus.UNPAID,
+        },
+        {
+          id: 'd-key',
+          itemId: 'i-key',
+          amount: 200,
+          status: DepositStatus.UNPAID,
+        },
+      ]);
+      await service.refreshBillTotals('b1');
+      // 实收 3200 − 非押金条目 3000 = 押金池 200：房间押金 200、钥匙押金 0
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
+        'd-room',
+        200,
+        undefined,
+        null,
+        null,
+      );
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
+        'd-key',
+        0,
         undefined,
         null,
         null,
@@ -246,18 +295,20 @@ describe('PaymentsService', () => {
         items: [{ amount: 1000 }],
         payments: [],
       });
-      depositService.findByBillId.mockResolvedValue({
-        id: 'd1',
-        billId: 'b1',
-        amount: 1000,
-        status: DepositStatus.REFUNDED,
-      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd1',
+          billId: 'b1',
+          amount: 1000,
+          status: DepositStatus.REFUNDED,
+        },
+      ]);
       await service.refreshBillTotals('b1');
       expect(depositService.syncChargeFromBill).not.toHaveBeenCalled();
     });
 
     it('负总额退付单：未退付为 UNPAID，退付满额后为 PAID', async () => {
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       billsRepo.findOne.mockResolvedValueOnce({
         id: 'b1',
         status: BillStatus.UNPAID,
@@ -294,7 +345,7 @@ describe('PaymentsService', () => {
         items: [{ amount: -1000 }, { amount: 1000 }],
         payments: [],
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         totalAmount: 0,
@@ -349,7 +400,7 @@ describe('PaymentsService', () => {
           items: [{ amount: 1000 }],
           payments: [{ amount: 500, discountAmount: 0 }],
         });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       const payment = await service.recordBillPayment('b1', 'u1', {
         ...input,
         paidAt: '2025-02-01T10:00:00Z',
@@ -388,7 +439,7 @@ describe('PaymentsService', () => {
           items: [{ amount: 1000 }],
           payments: [{ amount: 999.5, discountAmount: 0.5 }],
         });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
       await service.recordBillPayment('b1', 'u1', {
         amount: 999.5,
         discountAmount: 0.5,
@@ -461,7 +512,7 @@ describe('PaymentsService', () => {
           items: [{ amount: -800 }],
           payments: [{ amount: -800, discountAmount: 0 }],
         });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
 
       await service.recordRefund('b1', 'u1', { ...input, amount: 800 });
 
@@ -538,7 +589,7 @@ describe('PaymentsService', () => {
           ],
         });
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
     };
 
     it('租约不存在时抛出 404', async () => {
@@ -694,17 +745,19 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-01-01T00:00:00Z'),
         },
       ]);
-      depositService.findByBillId.mockImplementation((billId) =>
+      depositService.listByBillId.mockImplementation((billId) =>
         Promise.resolve(
           billId === 'b1'
-            ? {
-                id: 'd1',
-                billId: 'b1',
-                amount: 1000,
-                paidAmount: 0,
-                status: DepositStatus.UNPAID,
-              }
-            : null,
+            ? [
+                {
+                  id: 'd1',
+                  billId: 'b1',
+                  amount: 1000,
+                  paidAmount: 0,
+                  status: DepositStatus.UNPAID,
+                },
+              ]
+            : [],
         ),
       );
       await service.recordLeasePayment('l1', 'u1', {
@@ -776,7 +829,7 @@ describe('PaymentsService', () => {
           { amount: -1000, discountAmount: 0 },
         ],
       });
-      depositService.findByBillId.mockResolvedValue(null);
+      depositService.listByBillId.mockResolvedValue([]);
     });
 
     it('生成等额负向红冲流水，并在原流水上留痕', async () => {

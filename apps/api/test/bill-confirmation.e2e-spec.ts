@@ -93,13 +93,14 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
 
   it('押金冲正同步负流水，重新收款不累计虚增实收', async () => {
     const { leaseId } = await signLease();
+    // 首期合并账单：房租 3000 + 管理费 100 + 押金 1000；实收先覆盖非押金条目，余额计押金
     const bill = (await billsFor(leaseId)).find(
-      (item) => item.source === BillSource.DEPOSIT,
+      (item) => item.source === BillSource.PERIODIC,
     )!;
     const payment = await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 600, method: 'CASH' })
+      .send({ amount: 3700, method: 'CASH' })
       .expect(201);
     await http()
       .post(`/api/v1/staff/payments/${payment.body.data.id}/reverse`)
@@ -114,7 +115,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 400, method: 'CASH' })
+      .send({ amount: 3500, method: 'CASH' })
       .expect(201);
     deposit = await app
       .get(DataSource)
@@ -123,7 +124,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     expect(deposit.paidAmount).toBe(400);
     expect(
       (await billsFor(leaseId)).find((item) => item.id === bill.id)?.paidAmount,
-    ).toBe(400);
+    ).toBe(3500);
   });
 
   it('待抄表可先收已确认租金，未确认水电不能超收或核销', async () => {
@@ -175,7 +176,8 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     const after = (await billsFor(leaseId)).find(
       (item) => item.id === bill.id,
     )!;
-    expect(after.totalAmount).toBe(3100);
+    // 首期账单含押金条目：租金 3000 + 管理费 100 + 押金 1000
+    expect(after.totalAmount).toBe(4100);
     expect(after.status).toBe('VOID');
   });
 
@@ -187,7 +189,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3100, method: 'CASH' })
+      .send({ amount: 4100, method: 'CASH' })
       .expect(201);
     const rent = bill.items.find(
       (item) => item.category === BillCategory.RENT,
@@ -220,8 +222,8 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     const after = (await billsFor(leaseId)).find(
       (item) => item.id === bill.id,
     )!;
-    expect(after.paidAmount).toBe(3050);
-    expect(after.totalAmount).toBe(3000);
+    expect(after.paidAmount).toBe(4050);
+    expect(after.totalAmount).toBe(4000);
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/refunds`)
       .set(account.headers)
@@ -238,7 +240,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
         http()
           .post(`/api/v1/staff/bills/${bill.id}/payments`)
           .set(account.headers)
-          .send({ amount: 2000, method: 'CASH' }),
+          .send({ amount: 3000, method: 'CASH' }),
       ),
     );
     expect(responses.map((response) => response.status).sort()).toEqual([
@@ -247,7 +249,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     const saved = (await billsFor(leaseId)).find(
       (item) => item.id === bill.id,
     )!;
-    expect(saved.paidAmount).toBe(2000);
+    expect(saved.paidAmount).toBe(3000);
     expect(saved.payments).toHaveLength(1);
   });
 });

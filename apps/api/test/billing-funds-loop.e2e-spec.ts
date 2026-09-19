@@ -441,12 +441,10 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     // 今天起租：只有首期账单，无第二期（该场景不覆盖月周期账单）
     const { apartmentId, leaseId } = await signLease(today);
     const initial = await billsFor(leaseId);
-    const depositBill = initial.find(
-      (bill) => bill.source === BillSource.DEPOSIT,
-    )!;
+    // 统一账单口径：首期合并账单 = 房租 3000 + 管理费 100 + 押金 1000
     const first = initial.find((bill) => bill.source === BillSource.PERIODIC)!;
-    await pay(`bills/${first.id}`, 3100).expect(201);
-    await pay(`bills/${depositBill.id}`, 600).expect(201);
+    // 实收先覆盖非押金条目 3100，余额 600 计入押金
+    await pay(`bills/${first.id}`, 3700).expect(201);
     await assertPartialDepositLedger(apartmentId, 3100, 600);
     const terminate = () =>
       http()
@@ -466,12 +464,13 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       outstandingAmount: 0,
     });
     const settlementId = terminated.body.data.settlementBillId as string;
-    expect(await billDetail(depositBill.id)).toMatchObject({
-      totalAmount: 0,
-      paidAmount: 600,
-      status: 'VOID',
+    // 退租后押金条目收敛为已收 600，账单保持结清
+    expect(await billDetail(first.id)).toMatchObject({
+      totalAmount: 3700,
+      paidAmount: 3700,
+      status: 'PAID',
     });
-    await pay(`bills/${depositBill.id}`, 400).expect(400);
+    await pay(`bills/${first.id}`, 400).expect(400);
     await assertPartialDepositLedger(apartmentId, 3200, 0);
     await http()
       .post(`/api/v1/staff/checkouts/${terminated.body.data.checkoutId}/void`)

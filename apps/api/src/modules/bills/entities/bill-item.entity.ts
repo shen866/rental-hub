@@ -36,6 +36,15 @@ export const UTILITY_ITEM_NAMES = {
   POWER: '电费',
 } as const;
 
+/**
+ * 押金条目的标准名称（首期账单合并口径）。引擎与退租清算按
+ * 「category === DEPOSIT && name === 常量」定位押金条目，名称即查找键。
+ */
+export const DEPOSIT_ITEM_NAMES = {
+  ROOM: '房间押金',
+  KEY: '钥匙押金',
+} as const;
+
 /** 账单条目：账单内的一项费用明细 */
 @Entity('bill_items')
 // 退租结算调整条目幂等防重（与迁移 1788660000000 的索引定义保持一致，名称须完全相同）

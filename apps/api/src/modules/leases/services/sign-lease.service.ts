@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { BillingEngineService } from '../../bills';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
-import { DepositType } from '../entities/deposit.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
@@ -21,6 +20,7 @@ export class SignLeaseService {
   /**
    * 签约编排（lease.sign），同一事务内：签约前置校验 → 创建 DRAFT 租约与费用 →
    * 房间置 OCCUPIED。租约创建即为签约（B-2：无独立草稿停留期）。
+   * 统一账单口径：首期周期账单由 billUpTo 生成，押金条目随首期账单一并出账。
    */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
     const { room } = await this.leasesService.assertSignable(dto);
@@ -34,18 +34,6 @@ export class SignLeaseService {
         return lease.id;
       }
 
-      await this.billingEngine.createDepositBill(
-        lease,
-        DepositType.ROOM,
-        lease.depositAmount,
-        manager,
-      );
-      await this.billingEngine.createDepositBill(
-        lease,
-        DepositType.KEY,
-        lease.keyDepositAmount,
-        manager,
-      );
       await this.billingEngine.saveInitialReadings(
         lease,
         dto.initialWaterReading,

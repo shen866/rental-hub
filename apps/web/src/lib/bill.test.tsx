@@ -62,9 +62,13 @@ describe('renderBillContent', () => {
     );
   });
 
-  it('押金类目使用押金条目名称', () => {
-    const bill = makeBill([makeItem('DEPOSIT', 800, '房间押金')]);
+  it('押金类目聚合展示为「押金」（首期合并押金条目可能多笔）', () => {
+    const bill = makeBill([
+      makeItem('RENT', 2000),
+      makeItem('DEPOSIT', 500, '房间押金'),
+      makeItem('DEPOSIT', 300, '钥匙押金'),
+    ]);
     const { container } = render(<>{renderBillContent(bill)}</>);
-    expect(container.textContent).toBe('房间押金 800.00');
+    expect(container.textContent).toBe('租金 2,000.00 ＋ 押金 800.00');
   });
 });

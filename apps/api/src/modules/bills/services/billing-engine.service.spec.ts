@@ -4,7 +4,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
-import { DepositType } from '../../leases/entities/deposit.entity';
+import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import type { ImportHandover } from '../../leases/entities/import-handover';
 import { LeaseFee, FeeType } from '../../leases/entities/lease-fee.entity';
 import {
@@ -52,7 +52,8 @@ describe('BillingEngineService', () => {
   let leasesRepo: RepoMock;
   let paymentsService: { refreshBillTotals: jest.Mock };
   let leaseQueryService: { findById: jest.Mock; findActive: jest.Mock };
-  let depositService: { create: jest.Mock };
+  let depositService: { create: jest.Mock; findByLeaseId: jest.Mock };
+  let depositsRepo: RepoMock;
   let metersService: {
     findRoomMeter: jest.Mock;
     findOrCreateRoomMeter: jest.Mock;
@@ -157,7 +158,29 @@ describe('BillingEngineService', () => {
     };
     paymentsService = { refreshBillTotals: jest.fn() };
     leaseQueryService = { findById: jest.fn(), findActive: jest.fn() };
-    depositService = { create: jest.fn() };
+    depositService = {
+      create: jest.fn(
+        ({
+          leaseId,
+          type,
+          amount,
+        }: {
+          leaseId: string;
+          type: DepositType;
+          amount: number;
+        }) =>
+          Promise.resolve({
+            id: `d-${type}`,
+            leaseId,
+            type,
+            amount,
+            paidAmount: 0,
+            billId: null,
+          }),
+      ),
+      findByLeaseId: jest.fn().mockResolvedValue([]),
+    };
+    depositsRepo = createRepoMock();
     // 分表按类型解析：水表 mw1 / 电表 mp1（倍率 1）
     metersService = {
       findRoomMeter: jest.fn((_roomId: string, type: MeterType) =>
@@ -177,6 +200,15 @@ describe('BillingEngineService', () => {
     billsRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `b${++billSeq}`, ...data }),
     );
+    // 条目保存后带自增 id，供首期押金台账关联（billId/itemId）断言
+    let itemSeq = 0;
+    billItemsRepo.save.mockImplementation((data) =>
+      Array.isArray(data)
+        ? Promise.resolve(
+            data.map((item) => ({ id: `i${++itemSeq}`, ...item })),
+          )
+        : Promise.resolve(data),
+    );
 
     const repoMap = new Map<unknown, RepoMock>([
       [Lease, leasesRepo],
@@ -195,6 +227,7 @@ describe('BillingEngineService', () => {
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [MeterReading, meterReadingsRepo],
+      [Deposit, depositsRepo],
       [Meter, createRepoMock()],
     ]);
     const dataSource = {
@@ -744,50 +777,135 @@ describe('BillingEngineService', () => {
     });
   });
 
-  describe('createDepositBill', () => {
-    it('金额小于等于 0 时不创建', async () => {
-      await expect(
-        service.createDepositBill(buildLease(), DepositType.ROOM, 0),
-      ).resolves.toBeNull();
-      expect(billsRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('创建押金账单、押金条目与押金记录', async () => {
-      depositService.create.mockResolvedValue({ billId: 'b1' });
-      const deposit = await service.createDepositBill(
-        buildLease(),
-        DepositType.KEY,
-        200,
+  describe('首期账单并入押金（统一账单口径）', () => {
+    it('首期账单包含押金条目并回写台账关联（billId/itemId）', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({ depositAmount: 1000, keyDepositAmount: 200 }),
       );
-      expect(billsRepo.save).toHaveBeenCalledWith(
+      billsRepo.find.mockResolvedValue([]);
+      const { billIds } = await service.billUpTo('l1', {
+        horizon: utc('2025-01-10'),
+      });
+      expect(billIds).toEqual(['b1']);
+      // 无台账记录时按租约押金字段创建（金额 > 0 才创建）
+      expect(depositService.create).toHaveBeenCalledTimes(2);
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(4);
+      expect(items[2]).toEqual(
         expect.objectContaining({
-          leaseId: 'l1',
-          status: BillStatus.UNPAID,
-          totalAmount: 200,
-          paidAmount: 0,
-          billingDate: utc('2025-01-01'),
-        }),
-      );
-      expect(billItemsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          billId: 'b1',
           category: BillCategory.DEPOSIT,
-          name: '钥匙押金',
-          amount: 200,
+          name: '房间押金',
+          amount: 1000,
           periodStart: utc('2025-01-01'),
           periodEnd: utc('2025-12-31'),
         }),
       );
-      expect(depositService.create).toHaveBeenCalledWith(
+      expect(items[3]).toEqual(
         expect.objectContaining({
-          leaseId: 'l1',
-          billId: 'b1',
-          type: DepositType.KEY,
+          category: BillCategory.DEPOSIT,
+          name: '钥匙押金',
           amount: 200,
         }),
-        expect.anything(),
       );
-      expect(deposit).toEqual(expect.objectContaining({ billId: 'b1' }));
+      // 落库后按条目名称回写押金台账关联
+      expect(depositsRepo.update).toHaveBeenCalledWith(
+        'd-ROOM',
+        expect.objectContaining({ billId: 'b1' }),
+      );
+      expect(depositsRepo.update).toHaveBeenCalledWith(
+        'd-KEY',
+        expect.objectContaining({ billId: 'b1' }),
+      );
+    });
+
+    it('押金金额为 0 时不建台账记录、不出押金条目', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({ depositAmount: 0, keyDepositAmount: 0 }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      await service.billUpTo('l1', { horizon: utc('2025-01-10') });
+      expect(depositService.create).not.toHaveBeenCalled();
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(2);
+    });
+
+    it('续租结转押金按差额出条目（押金额 − 已收结转额）', async () => {
+      depositService.findByLeaseId.mockResolvedValue([
+        {
+          id: 'd1',
+          leaseId: 'l1',
+          type: DepositType.ROOM,
+          amount: 1000,
+          paidAmount: 800,
+          billId: null,
+        },
+      ]);
+      billsRepo.find.mockResolvedValue([]);
+      await service.billUpTo('l1', { horizon: utc('2025-01-10') });
+      expect(depositService.create).not.toHaveBeenCalled();
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(3);
+      expect(items[2]).toEqual(
+        expect.objectContaining({
+          category: BillCategory.DEPOSIT,
+          name: '房间押金',
+          amount: 200,
+        }),
+      );
+    });
+
+    it('已关联其他账单的押金不重复出条目（幂等）', async () => {
+      depositService.findByLeaseId.mockResolvedValue([
+        {
+          id: 'd1',
+          leaseId: 'l1',
+          type: DepositType.ROOM,
+          amount: 1000,
+          paidAmount: 0,
+          billId: 'bx',
+          itemId: 'ix',
+        },
+      ]);
+      billsRepo.find.mockResolvedValue([]);
+      await service.billUpTo('l1', { horizon: utc('2025-01-10') });
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(2);
+      expect(depositsRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('非首期出账日不并押金条目', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({
+          depositAmount: 1000,
+          nextBillingDate: utc('2025-02-01'),
+        }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
+      await service.billUpTo('l1', { horizon: utc('2025-02-10') });
+      expect(depositService.create).not.toHaveBeenCalled();
+    });
+
+    it('导入租约押金迁入时已视为收齐，首期不并押金条目', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({
+          startDate: utc('2026-09-01'),
+          importHandover: buildImportHandover(),
+          depositAmount: 1000,
+        }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      await service.billUpTo('l1', { horizon: utc('2026-09-20') });
+      expect(depositService.create).not.toHaveBeenCalled();
     });
   });
 
@@ -1133,68 +1251,122 @@ describe('BillingEngineService', () => {
     });
   });
 
-  describe('导入租约水电接续出账', () => {
-    it('数据截止日尚未到达也按接续点出账', async () => {
-      const imported = buildLease({
-        startDate: utc('2026-09-01'),
-        endDate: utc('2027-08-31'),
-        status: LeaseStatus.ACTIVE,
-        importHandover: buildImportHandover(),
-      });
+  describe('导入租约水电并入周期账单（统一账单口径）', () => {
+    const buildEngine = (lease: Lease) => {
       const importedLeaseRepo = {
         ...createRepoMock(),
-        findOne: jest.fn().mockResolvedValue(imported),
+        findOne: jest.fn().mockResolvedValue(lease),
       };
       const repos = new Map<unknown, RepoMock>([
         [Lease, importedLeaseRepo],
         [Bill, billsRepo],
         [BillItem, billItemsRepo],
         [MeterReading, meterReadingsRepo],
+        [Deposit, depositsRepo],
       ]);
       const dataSource = {
         getRepository: (entity: unknown) => repos.get(entity),
         transaction: (run: (manager: unknown) => unknown) =>
           run({ getRepository: (entity: unknown) => repos.get(entity) }),
       };
-      const engine = new BillingEngineService(
-        dataSource as unknown as DataSource,
-        paymentsService as unknown as PaymentsService,
-        leaseQueryService as unknown as LeaseQueryService,
-        depositService as unknown as DepositService,
-        metersService as unknown as MetersService,
-        { record: jest.fn() } as unknown as OutboxPublisher,
-      );
-      billItemsRepo.findOne.mockResolvedValue(null);
-      meterReadingsRepo.findOneByOrFail.mockResolvedValue({
-        id: 'reading-base',
-        meterId: 'mw1',
-        month: utc('2026-08-01'),
-        value: 120,
-      });
-      meterReadingsRepo.findOne.mockResolvedValue({
-        id: 'reading-current',
-        meterId: 'mw1',
-        month: utc('2026-09-01'),
-        value: 123,
-      });
+      return {
+        engine: new BillingEngineService(
+          dataSource as unknown as DataSource,
+          paymentsService as unknown as PaymentsService,
+          leaseQueryService as unknown as LeaseQueryService,
+          depositService as unknown as DepositService,
+          metersService as unknown as MetersService,
+          { record: jest.fn() } as unknown as OutboxPublisher,
+        ),
+        importedLeaseRepo,
+      };
+    };
 
-      // horizon 早于首个周期出账日（2026-10-01）：周期账单不出，仅接续水电
+    it('horizon 早于首个周期出账日：不出账，游标懒收养到 rentFrom', async () => {
+      const { engine, importedLeaseRepo } = buildEngine(
+        buildLease({
+          startDate: utc('2026-09-01'),
+          endDate: utc('2027-08-31'),
+          status: LeaseStatus.ACTIVE,
+          importHandover: buildImportHandover(),
+        }),
+      );
       const { billIds } = await engine.billUpTo('l1', {
         horizon: utc('2026-09-20'),
       });
+      expect(billIds).toEqual([]);
+      expect(billsRepo.save).not.toHaveBeenCalled();
+      expect(importedLeaseRepo.update).toHaveBeenCalledWith('l1', {
+        nextBillingDate: utc('2026-10-01'),
+      });
+    });
 
+    it('首个周期账单含预付房租与后付水电（从迁入基准读数接续），INCLUDED 电费不出条目', async () => {
+      const { engine } = buildEngine(
+        buildLease({
+          startDate: utc('2026-09-01'),
+          endDate: utc('2027-08-31'),
+          status: LeaseStatus.ACTIVE,
+          importHandover: buildImportHandover(),
+        }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({
+          id: 'reading-prev',
+          meterId: 'mw1',
+          month: utc('2026-09-01'),
+          value: 120,
+        })
+        .mockResolvedValueOnce({
+          id: 'reading-current',
+          meterId: 'mw1',
+          month: utc('2026-10-01'),
+          value: 123,
+        });
+      const { billIds } = await engine.billUpTo('l1', {
+        horizon: utc('2026-10-01'),
+      });
       expect(billIds).toEqual(['b1']);
-      expect(billsRepo.save).toHaveBeenCalledTimes(1);
-      expect(billItemsRepo.save).toHaveBeenCalledWith([
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items).toHaveLength(3);
+      expect(items[0]).toEqual(
         expect.objectContaining({
-          name: '水费',
+          category: BillCategory.RENT,
+          amount: 1000,
+        }),
+      );
+      expect(items[2]).toEqual(
+        expect.objectContaining({
           category: BillCategory.UTILITY,
+          name: '水费',
           amount: 15,
-          periodStart: utc('2026-08-01'),
+          periodStart: utc('2026-09-01'),
           periodEnd: utc('2026-09-30'),
         }),
-      ]);
-      // 游标懒收养到首个周期出账日（≥ rentFrom）
+      );
+      // 电费为 INCLUDED（非按表计费）：无条目、无读数查询
+      expect(items.some((item) => item.name === '电费')).toBe(false);
+    });
+
+    it('缺当期读数时整张账单不出，游标停在出账日待抄表', async () => {
+      const { engine, importedLeaseRepo } = buildEngine(
+        buildLease({
+          startDate: utc('2026-09-01'),
+          endDate: utc('2027-08-31'),
+          status: LeaseStatus.ACTIVE,
+          importHandover: buildImportHandover(),
+        }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      const { billIds } = await engine.billUpTo('l1', {
+        horizon: utc('2026-10-01'),
+      });
+      expect(billIds).toEqual([]);
+      expect(billsRepo.save).not.toHaveBeenCalled();
       expect(importedLeaseRepo.update).toHaveBeenCalledWith('l1', {
         nextBillingDate: utc('2026-10-01'),
       });
