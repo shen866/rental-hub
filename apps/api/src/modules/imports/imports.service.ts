@@ -3,59 +3,72 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
 import { Lease } from '../leases/entities/lease.entity';
+import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
 import { IMPORT_COLUMNS } from './history-columns';
-import { HistoryImporter } from './importers/history-importer';
-import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
+import {
+  ImportBatch,
+  ImportBatchKind,
+  ImportBatchStatus,
+} from './entities/import-batch.entity';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
 import { buildSystemExportSheets } from './exporters/system-data-export';
-import type {
-  ImportBatchRow,
-  ImportRowOutcome,
-  ImportRowWarning,
-} from './types/history-row.type';
+import { MigrationImporter } from './importers/migration-importer';
+import { predictApartmentImportWarnings } from './importers/apartment-master-lease-importer';
 import {
   HistoryRowValidator,
   normalizeHistoryDate,
 } from './validators/history-row.validator';
-import { ImportConfirmResultDto } from './dto/import-confirm-result.dto';
+import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
+import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Meter, MeterScope } from '../apartments/entities/meter.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
+import type {
+  MigrationBatchResult,
+  MigrationBatchRows,
+} from './types/migration-batch.type';
+import {
+  APARTMENTS_SHEET,
+  LEASES_SHEET,
+  type MigrationSheetKey,
+} from './types/migration-sheet.type';
+import type {
+  ImportBatchRow,
+  ImportColumnDescriptor,
+  ImportRowError,
+  ImportRowWarning,
+} from './types/history-row.type';
 
 /** 提交迁入使用的全局咨询锁，防止并发提交互相争用编号与房间 */
 const IMPORT_LOCK_KEY = 1788800000;
 
-/** 数字列与日期列，在线编辑按列类型归一化 */
-const NUMERIC_FIELDS = IMPORT_COLUMNS.filter((column) => column.numeric).map(
-  (column) => column.field,
-);
-const DATE_FIELDS = IMPORT_COLUMNS.filter((column) => column.date).map(
-  (column) => column.field,
-);
-const FIELD_WHITELIST = new Set(
-  IMPORT_COLUMNS.map((column) => column.field as string),
-);
+/** 现行唯一迁入类型：单 Excel 双工作表（公寓台账 + 租约台账） */
+const KIND = ImportBatchKind.MIGRATION;
 
-/** 历史租约迁入：按批次导入、在线编辑、一次提交全部启用 */
+/** 行载体：行号 + 按列字段名取值（各工作表的具体行结构由 sheet 决定） */
+type AnyImportRow = { rowNumber: number } & Record<string, unknown>;
+
+/** 迁入批次服务：合并批次（双工作表）的解析、校验、行编辑与提交生命周期 */
 @Injectable()
 export class ImportsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly parser: HistoryExcelParser,
-    private readonly validator: HistoryRowValidator,
-    private readonly importer: HistoryImporter,
+    private readonly apartmentValidator: ApartmentImportRowValidator,
+    private readonly leaseValidator: HistoryRowValidator,
+    private readonly migrationImporter: MigrationImporter,
   ) {}
 
-  /** 空白模板：单工作表 + 表头行，填写说明在页面上展示 */
+  /** 空白模板：公寓台账 + 租约台账双工作表 + 表头行，填写说明在页面上展示 */
   generateTemplate(): Buffer {
-    return this.parser.buildWorkbook([], IMPORT_COLUMNS);
+    return this.parser.buildMigrationTemplate();
   }
 
   /** 解析上传文件并创建待提交批次，随即完成首次校验 */
@@ -64,12 +77,12 @@ export class ImportsService {
     fileName: string,
     operatorId: string,
   ): Promise<ImportBatch> {
-    const rows = this.parser.parse(buffer, IMPORT_COLUMNS);
-    if (!rows.length) throw new BadRequestException('文件中没有可迁入的租约行');
+    const rows = this.parser.parseMigrationWorkbook(buffer);
     const batch = await this.dataSource.getRepository(ImportBatch).save({
+      kind: KIND,
       fileName: this.sanitizeFileName(fileName),
       rows,
-      totalRows: rows.length,
+      totalRows: this.totalOf(rows),
       status: ImportBatchStatus.PENDING,
       operatorId,
     });
@@ -83,12 +96,11 @@ export class ImportsService {
     fileName: string,
   ): Promise<ImportBatch> {
     const batch = await this.findPendingBatch(batchId);
-    const rows = this.parser.parse(buffer, IMPORT_COLUMNS);
-    if (!rows.length) throw new BadRequestException('文件中没有可迁入的租约行');
+    const rows = this.parser.parseMigrationWorkbook(buffer);
     await this.dataSource.getRepository(ImportBatch).update(batch.id, {
       rows,
       fileName: this.sanitizeFileName(fileName),
-      totalRows: rows.length,
+      totalRows: this.totalOf(rows),
     });
     return this.revalidate(batchId);
   }
@@ -102,6 +114,7 @@ export class ImportsService {
       {
         select: {
           id: true,
+          kind: true,
           fileName: true,
           status: true,
           totalRows: true,
@@ -110,7 +123,10 @@ export class ImportsService {
           createdAt: true,
           updatedAt: true,
         },
-        where: { ...(query.status ? { status: query.status } : {}) },
+        where: {
+          kind: KIND,
+          ...(query.status ? { status: query.status } : {}),
+        },
         order: { createdAt: 'DESC' },
       },
       query.page,
@@ -123,16 +139,19 @@ export class ImportsService {
     return this.findBatch(batchId);
   }
 
-  /** 新增一行（在线补录），行号顺延 */
+  /** 在线新增一行（按工作表补录），行号在该工作表内顺延 */
   async addRow(
     batchId: string,
+    sheet: string,
     set: Record<string, unknown>,
   ): Promise<ImportBatch> {
+    const target = this.assertSheet(sheet);
     const batch = await this.findPendingBatch(batchId);
-    const rows = batch.rows ?? [];
+    const rows = this.migrationRows(batch);
+    const list = rows[target] as AnyImportRow[];
     const rowNumber =
-      rows.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
-    rows.push({ rowNumber, ...this.normalizeSet(set) });
+      list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
+    list.push({ rowNumber, ...this.normalizeSet(target, set) });
     await this.saveRows(batch.id, rows);
     return this.revalidate(batchId);
   }
@@ -140,39 +159,49 @@ export class ImportsService {
   /** 在线编辑一行；随后整体重新校验，保证预览口径与提交口径一致 */
   async updateRow(
     batchId: string,
+    sheet: string,
     rowNumber: number,
     set: Record<string, unknown>,
   ): Promise<ImportBatch> {
+    const target = this.assertSheet(sheet);
     const batch = await this.findPendingBatch(batchId);
     this.assertRowNumber(rowNumber);
-    const rows = batch.rows ?? [];
-    const row = rows.find((item) => item.rowNumber === rowNumber);
+    const rows = this.migrationRows(batch);
+    const list = rows[target] as AnyImportRow[];
+    const row = list.find((item) => item.rowNumber === rowNumber);
     if (!row) throw new NotFoundException(`第 ${rowNumber} 行不存在`);
-    const values = this.normalizeSet(set);
-    const merged: Record<string, unknown> = { ...row };
+    const values = this.normalizeSet(target, set);
+    const merged: AnyImportRow = { ...row };
     for (const [field, value] of Object.entries(values)) {
       if (value === null || value === '') delete merged[field];
       else merged[field] = value;
     }
     await this.saveRows(
       batch.id,
-      rows.map((item) =>
-        item.rowNumber === rowNumber ? (merged as ImportBatchRow) : item,
+      this.withRow(
+        rows,
+        target,
+        list.map((item) => (item.rowNumber === rowNumber ? merged : item)),
       ),
     );
     return this.revalidate(batchId);
   }
 
   /** 删除一行；仅待提交批次可用 */
-  async removeRow(batchId: string, rowNumber: number): Promise<ImportBatch> {
+  async removeRow(
+    batchId: string,
+    sheet: string,
+    rowNumber: number,
+  ): Promise<ImportBatch> {
+    const target = this.assertSheet(sheet);
     const batch = await this.findPendingBatch(batchId);
     this.assertRowNumber(rowNumber);
-    const rows = (batch.rows ?? []).filter(
-      (item) => item.rowNumber !== rowNumber,
-    );
-    if (rows.length === (batch.rows ?? []).length)
+    const rows = this.migrationRows(batch);
+    const list = rows[target] as AnyImportRow[];
+    const remaining = list.filter((item) => item.rowNumber !== rowNumber);
+    if (remaining.length === list.length)
       throw new NotFoundException(`第 ${rowNumber} 行不存在`);
-    await this.saveRows(batch.id, rows);
+    await this.saveRows(batch.id, this.withRow(rows, target, remaining));
     return this.revalidate(batchId);
   }
 
@@ -186,9 +215,8 @@ export class ImportsService {
   async downloadBatch(batchId: string): Promise<Buffer> {
     const batch = await this.findBatch(batchId);
     if (!batch.rows) throw new BadRequestException('该批次没有可下载的行数据');
-    return this.parser.buildWorkbook(
-      batch.rows,
-      IMPORT_COLUMNS,
+    return this.parser.buildMigrationWorkbook(
+      this.migrationRows(batch),
       batch.errors ?? [],
     );
   }
@@ -244,26 +272,27 @@ export class ImportsService {
   async confirm(
     batchId: string,
     operatorId: string,
-  ): Promise<ImportConfirmResultDto> {
+  ): Promise<MigrationConfirmResultDto> {
     return this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock($1)', [
         IMPORT_LOCK_KEY,
       ]);
       const batch = await manager.getRepository(ImportBatch).findOne({
-        where: { id: batchId },
+        where: { id: batchId, kind: KIND },
         lock: { mode: 'pessimistic_write' },
       });
       if (!batch) throw new NotFoundException('迁移批次不存在');
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
-      const rows = batch.rows ?? [];
-      if (!rows.length) throw new BadRequestException('批次没有可迁入的数据');
+      const rows = this.migrationRows(batch);
+      if (!rows.apartments.length && !rows.leases.length)
+        throw new BadRequestException('批次没有可迁入的数据');
       const errors = [
-        ...this.validator.validate(rows),
-        ...(await this.importer.check(manager, rows)),
+        ...this.validateAll(rows),
+        ...(await this.migrationImporter.check(manager, rows)),
       ];
       if (errors.length) {
-        const failedRows = new Set(errors.map((error) => error.rowNumber)).size;
+        const failedRows = this.failedCountOf(errors);
         await manager.getRepository(ImportBatch).update(batch.id, {
           errors,
           failedRows,
@@ -272,15 +301,13 @@ export class ImportsService {
           `仍有 ${failedRows} 行未通过校验，请处理后重新提交`,
         );
       }
-      const { outcomes, warnings } = await this.importer.execute(
+      const { outcomes, warnings } = await this.migrationImporter.execute(
         manager,
         rows,
         batch.id,
         batch.fileName,
         operatorId,
       );
-      const count = (action: ImportRowOutcome['action']) =>
-        outcomes.filter((outcome) => outcome.action === action).length;
       await manager.getRepository(ImportBatch).update(batch.id, {
         status: ImportBatchStatus.COMPLETED,
         result: outcomes,
@@ -288,20 +315,36 @@ export class ImportsService {
         errors: [],
         failedRows: 0,
       });
-      return {
-        batchId,
+      return this.summarize(batchId, outcomes);
+    });
+  }
+
+  /** 提交迁入结果口径：公寓落地统计 + 租约按动作计数 */
+  private summarize(
+    batchId: string,
+    outcomes: MigrationBatchResult,
+  ): MigrationConfirmResultDto {
+    const count = (action: 'CREATED' | 'UPDATED' | 'UNCHANGED'): number =>
+      outcomes.leases.filter((outcome) => outcome.action === action).length;
+    return {
+      batchId,
+      apartments: {
+        imported: outcomes.apartments.length,
+        outcomes: outcomes.apartments,
+      },
+      leases: {
         created: count('CREATED'),
         updated: count('UPDATED'),
         unchanged: count('UNCHANGED'),
-        outcomes,
-      };
-    });
+        outcomes: outcomes.leases,
+      },
+    };
   }
 
   private findBatch(batchId: string) {
     return this.dataSource
       .getRepository(ImportBatch)
-      .findOneByOrFail({ id: batchId })
+      .findOneByOrFail({ id: batchId, kind: KIND })
       .catch(() => {
         throw new NotFoundException('迁移批次不存在');
       });
@@ -319,24 +362,74 @@ export class ImportsService {
       throw new BadRequestException('行号须为不小于 2 的整数');
   }
 
-  /** 在线编辑字段白名单与类型归一化：数字列转数值，日期列归一化为 YYYY-MM-DD */
-  private normalizeSet(set: Record<string, unknown>): Record<string, unknown> {
+  /** 行编辑工作表参数：行操作按工作表路由到对应行数组 */
+  private assertSheet(sheet: string): MigrationSheetKey {
+    if (sheet !== APARTMENTS_SHEET && sheet !== LEASES_SHEET)
+      throw new BadRequestException(
+        `未知工作表「${sheet}」，应为 ${APARTMENTS_SHEET} 或 ${LEASES_SHEET}`,
+      );
+    return sheet;
+  }
+
+  /** 批次行数据：现行批次为双工作表结构 */
+  private migrationRows(batch: ImportBatch): MigrationBatchRows {
+    return (batch.rows ?? { apartments: [], leases: [] }) as MigrationBatchRows;
+  }
+
+  /** 替换指定工作表的行数组（行编辑后整体回写） */
+  private withRow(
+    rows: MigrationBatchRows,
+    sheet: MigrationSheetKey,
+    list: AnyImportRow[],
+  ): MigrationBatchRows {
+    return { ...rows, [sheet]: list };
+  }
+
+  private totalOf(rows: MigrationBatchRows): number {
+    return rows.apartments.length + rows.leases.length;
+  }
+
+  /** 校验失败行数按（工作表, 行号）去重合计 */
+  private failedCountOf(errors: ImportRowError[]): number {
+    return new Set(errors.map((error) => `${error.sheet}:${error.rowNumber}`))
+      .size;
+  }
+
+  private sheetColumns(sheet: MigrationSheetKey): ImportColumnDescriptor[] {
+    return sheet === APARTMENTS_SHEET
+      ? APARTMENT_IMPORT_COLUMNS
+      : IMPORT_COLUMNS;
+  }
+
+  /** 在线编辑字段白名单与类型归一化：数字列转数值，日期列归一化为 YYYY-MM-DD（按工作表的列定义） */
+  private normalizeSet(
+    sheet: MigrationSheetKey,
+    set: Record<string, unknown>,
+  ): Record<string, unknown> {
+    const columns = this.sheetColumns(sheet);
+    const numericFields = columns
+      .filter((column) => column.numeric)
+      .map((column) => column.field);
+    const dateFields = columns
+      .filter((column) => column.date)
+      .map((column) => column.field);
+    const fieldWhitelist = new Set(columns.map((column) => column.field));
     const entries = Object.entries(set ?? {});
     if (!entries.length) throw new BadRequestException('请提供要修改的列');
     const values: Record<string, unknown> = {};
     for (const [field, value] of entries) {
-      if (!FIELD_WHITELIST.has(field))
+      if (!fieldWhitelist.has(field))
         throw new BadRequestException(`未知列：${field}`);
       if (value === null || value === '') {
         values[field] = null;
         continue;
       }
-      if ((NUMERIC_FIELDS as string[]).includes(field)) {
+      if (numericFields.includes(field)) {
         const numeric = Number(value);
         if (!Number.isFinite(numeric))
           throw new BadRequestException(`列「${field}」须为数字`);
         values[field] = numeric;
-      } else if ((DATE_FIELDS as string[]).includes(field)) {
+      } else if (dateFields.includes(field)) {
         if (typeof value !== 'string' && typeof value !== 'number')
           throw new BadRequestException(`列「${field}」须为 YYYY-MM-DD 日期`);
         const date = normalizeHistoryDate(String(value).trim());
@@ -352,26 +445,28 @@ export class ImportsService {
     return values;
   }
 
-  private saveRows(batchId: string, rows: ImportBatchRow[]) {
+  private saveRows(batchId: string, rows: MigrationBatchRows) {
     return this.dataSource.getRepository(ImportBatch).update(batchId, {
       rows,
-      totalRows: rows.length,
+      totalRows: this.totalOf(rows),
     });
   }
 
   /** 完整校验（格式 + 数据库约束）并保存结果；校验在只读事务中执行 */
   private async revalidate(batchId: string): Promise<ImportBatch> {
     const batch = await this.findPendingBatch(batchId);
-    const rows = batch.rows ?? [];
+    const rows = this.migrationRows(batch);
     const errors = await this.dataSource.transaction(
       'REPEATABLE READ',
-      async (manager) => [
-        ...this.validator.validate(rows),
-        ...(rows.length ? await this.importer.check(manager, rows) : []),
+      async (manager: EntityManager) => [
+        ...this.validateAll(rows),
+        ...(this.totalOf(rows)
+          ? await this.migrationImporter.check(manager, rows)
+          : []),
       ],
     );
-    const warnings = this.predictWarnings(rows);
-    const failedRows = new Set(errors.map((error) => error.rowNumber)).size;
+    const warnings = this.predictAllWarnings(rows);
+    const failedRows = this.failedCountOf(errors);
     await this.dataSource.getRepository(ImportBatch).update(batch.id, {
       errors,
       warnings,
@@ -380,8 +475,38 @@ export class ImportsService {
     return { ...batch, errors, warnings, failedRows };
   }
 
-  /** 自动规则提示：占位租客与转不定期租约在提交前明示，避免误以为是错误 */
-  private predictWarnings(rows: ImportBatchRow[]): ImportRowWarning[] {
+  /** 格式校验：两个工作表各自的格式规则 + 跨工作表编号关联（错误按工作表定位） */
+  private validateAll(rows: MigrationBatchRows): ImportRowError[] {
+    return [
+      ...this.apartmentValidator
+        .validate(rows.apartments)
+        .map((error): ImportRowError => ({
+          ...error,
+          sheet: APARTMENTS_SHEET,
+        })),
+      ...this.leaseValidator
+        .validate(rows.leases)
+        .map((error): ImportRowError => ({ ...error, sheet: LEASES_SHEET })),
+    ];
+  }
+
+  /** 自动规则提示：公寓行与租约行分别预测，按工作表定位 */
+  private predictAllWarnings(rows: MigrationBatchRows): ImportRowWarning[] {
+    return [
+      ...predictApartmentImportWarnings(rows.apartments).map(
+        (warning): ImportRowWarning => ({
+          ...warning,
+          sheet: APARTMENTS_SHEET,
+        }),
+      ),
+      ...this.predictLeaseWarnings(rows.leases).map(
+        (warning): ImportRowWarning => ({ ...warning, sheet: LEASES_SHEET }),
+      ),
+    ];
+  }
+
+  /** 租约台账自动规则提示：占位租客与转不定期租约在提交前明示，避免误以为是错误 */
+  private predictLeaseWarnings(rows: ImportBatchRow[]): ImportRowWarning[] {
     const today = businessToday();
     const warnings: ImportRowWarning[] = [];
     for (const row of rows) {
@@ -402,6 +527,6 @@ export class ImportsService {
 
   private sanitizeFileName(fileName: string) {
     const base = (fileName || '').replace(/\.xlsx$/i, '').trim();
-    return (base || '历史批次').slice(0, 100);
+    return (base || '迁入批次').slice(0, 100);
   }
 }

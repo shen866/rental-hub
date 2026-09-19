@@ -127,6 +127,13 @@ export class MasterLease {
   @Column({ type: 'date', nullable: true })
   rentStartDate?: Date | null;
 
+  /**
+   * 接管出账起点（仅由数据迁移「公寓迁入」写入）：其前不生成应付，缺省回退 rentStartDate；
+   * 与 rentStartDate（免租业务）无关。接管后首期只含租金条目，不带接管前周期的总表水电。
+   */
+  @Column({ type: 'date', nullable: true })
+  billingFromDate?: Date | null;
+
   /** 递增档位（多档按 startCycle 升序依次应用，见 §5.5） */
   @Column('jsonb', { default: '[]' })
   escalations: MasterLeaseEscalation[];

@@ -3,6 +3,7 @@ import {
   CreateDateColumn,
   DeleteDateColumn,
   Entity,
+  Index,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -44,12 +45,21 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
 
 /** 公寓：组织下管理的一栋/一处物业 */
 @Entity('apartments')
+// 迁入建档编号批内/跨批次唯一（不区分大小写由查询侧 LOWER 保证），软删后可复用编号
+@Index('uq_apartments_code', ['code'], {
+  unique: true,
+  where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
+})
 export class Apartment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column()
   name: string;
+
+  /** 迁入建档编号：数据迁入时写入，作为跨工作表与跨批次的公寓关联键 */
+  @Column({ type: 'varchar', nullable: true })
+  code?: string | null;
 
   @Column()
   address: string;

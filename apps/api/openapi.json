@@ -4714,22 +4714,22 @@
         "tags": ["Ledger"]
       }
     },
-    "/api/v1/staff/imports/history/template": {
+    "/api/v1/staff/imports/migration/template": {
       "get": {
-        "operationId": "ImportsController_downloadTemplate",
+        "operationId": "MigrationImportsController_downloadTemplate",
         "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "下载历史租约迁入模板（单工作表）",
-        "tags": ["history-imports"]
+        "summary": "下载数据迁入模板（公寓台账 + 租约台账双工作表）",
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/export": {
+    "/api/v1/staff/imports/migration/export": {
       "get": {
-        "operationId": "ImportsController_exportSystemData",
+        "operationId": "MigrationImportsController_exportSystemData",
         "parameters": [],
         "responses": {
           "200": {
@@ -4737,12 +4737,12 @@
           }
         },
         "summary": "导出系统数据：公寓、租约、账单各一个工作表",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches": {
+    "/api/v1/staff/imports/migration/batches": {
       "post": {
-        "operationId": "ImportsController_createBatch",
+        "operationId": "MigrationImportsController_createBatch",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -4755,7 +4755,7 @@
                   "file": {
                     "type": "string",
                     "format": "binary",
-                    "description": "Excel 文件（.xlsx）"
+                    "description": "Excel 文件（.xlsx，含公寓台账与租约台账两个工作表）"
                   }
                 }
               }
@@ -4775,10 +4775,10 @@
           }
         },
         "summary": "上传 Excel 创建待提交批次并完成首次校验",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       },
       "get": {
-        "operationId": "ImportsController_listBatches",
+        "operationId": "MigrationImportsController_listBatches",
         "parameters": [
           {
             "name": "page",
@@ -4827,12 +4827,12 @@
           }
         },
         "summary": "分页查看迁入批次（可按状态筛选）",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}": {
+    "/api/v1/staff/imports/migration/batches/{batchId}": {
       "get": {
-        "operationId": "ImportsController_getBatch",
+        "operationId": "MigrationImportsController_getBatch",
         "parameters": [
           {
             "name": "batchId",
@@ -4856,10 +4856,10 @@
           }
         },
         "summary": "批次详情：行数据与最近一次校验结果",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       },
       "delete": {
-        "operationId": "ImportsController_removeBatch",
+        "operationId": "MigrationImportsController_removeBatch",
         "parameters": [
           {
             "name": "batchId",
@@ -4876,12 +4876,12 @@
           }
         },
         "summary": "清除待提交批次",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/file": {
+    "/api/v1/staff/imports/migration/batches/{batchId}/file": {
       "post": {
-        "operationId": "ImportsController_uploadBatchFile",
+        "operationId": "MigrationImportsController_uploadBatchFile",
         "parameters": [
           {
             "name": "batchId",
@@ -4923,15 +4923,23 @@
           }
         },
         "summary": "重新上传 Excel，整体替换批次行",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/rows": {
+    "/api/v1/staff/imports/migration/batches/{batchId}/rows/{sheet}": {
       "post": {
-        "operationId": "ImportsController_addBatchRow",
+        "operationId": "MigrationImportsController_addBatchRow",
         "parameters": [
           {
             "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
             "required": true,
             "in": "path",
             "schema": {
@@ -4961,16 +4969,24 @@
             }
           }
         },
-        "summary": "在线新增一行租约资料",
-        "tags": ["history-imports"]
+        "summary": "在线新增一行（apartments=公寓台账 / leases=租约台账）",
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/rows/{rowNumber}": {
+    "/api/v1/staff/imports/migration/batches/{batchId}/rows/{sheet}/{rowNumber}": {
       "put": {
-        "operationId": "ImportsController_updateBatchRow",
+        "operationId": "MigrationImportsController_updateBatchRow",
         "parameters": [
           {
             "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
             "required": true,
             "in": "path",
             "schema": {
@@ -5009,13 +5025,21 @@
           }
         },
         "summary": "在线编辑一行并重新校验",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       },
       "delete": {
-        "operationId": "ImportsController_deleteBatchRow",
+        "operationId": "MigrationImportsController_deleteBatchRow",
         "parameters": [
           {
             "name": "batchId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sheet",
             "required": true,
             "in": "path",
             "schema": {
@@ -5043,13 +5067,13 @@
             }
           }
         },
-        "summary": "删除一行租约资料",
-        "tags": ["history-imports"]
+        "summary": "删除一行",
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/download": {
+    "/api/v1/staff/imports/migration/batches/{batchId}/download": {
       "get": {
-        "operationId": "ImportsController_downloadBatch",
+        "operationId": "MigrationImportsController_downloadBatch",
         "parameters": [
           {
             "name": "batchId",
@@ -5066,12 +5090,12 @@
           }
         },
         "summary": "下载当前批次行数据（附校验问题表）",
-        "tags": ["history-imports"]
+        "tags": ["migration-imports"]
       }
     },
-    "/api/v1/staff/imports/history/batches/{batchId}/confirm": {
+    "/api/v1/staff/imports/migration/batches/{batchId}/confirm": {
       "post": {
-        "operationId": "ImportsController_confirmBatch",
+        "operationId": "MigrationImportsController_confirmBatch",
         "parameters": [
           {
             "name": "batchId",
@@ -5088,14 +5112,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ImportConfirmResultDto"
+                  "$ref": "#/components/schemas/MigrationConfirmResultDto"
                 }
               }
             }
           }
         },
-        "summary": "提交迁入：整批校验通过后一次性落地并启用经营",
-        "tags": ["history-imports"]
+        "summary": "提交迁入：整批校验通过后同一事务先落公寓（接管交付）再落租约，启用经营",
+        "tags": ["migration-imports"]
       }
     }
   },
@@ -5685,6 +5709,11 @@
           },
           "name": {
             "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "迁入建档编号：数据迁入时写入，作为跨工作表与跨批次的公寓关联键"
           },
           "address": {
             "type": "string"
@@ -8909,6 +8938,12 @@
             "nullable": true,
             "description": "起收租日期（首个应付账期判定依据；其前不产生应付，缺省回退 startDate）"
           },
+          "billingFromDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "接管出账起点（仅由数据迁移「公寓迁入」写入）：其前不生成应付，缺省回退 rentStartDate；\n与 rentStartDate（免租业务）无关。接管后首期只含租金条目，不带接管前周期的总表水电。"
+          },
           "escalations": {
             "description": "递增档位（多档按 startCycle 升序依次应用，见 §5.5）",
             "type": "array",
@@ -10990,6 +11025,11 @@
           "id": {
             "type": "string"
           },
+          "kind": {
+            "description": "迁入类型：决定行结构、校验规则与提交动作。\n现行入口一律显式写入 MIGRATION；列缺省值保持 TENANT_HISTORY\n（PG 不允许在同一事务内使用新枚举值，改缺省值需独立维护，收益为零）。",
+            "enum": ["TENANT_HISTORY", "APARTMENT_MASTER_LEASE", "MIGRATION"],
+            "type": "string"
+          },
           "fileName": {
             "type": "string",
             "description": "来源文件名，同时作为迁入资料的来源标识"
@@ -11000,12 +11040,8 @@
             "type": "string"
           },
           "rows": {
-            "nullable": true,
-            "description": "待提交批次的行数据（解析后的模板行）；旧版已完成批次无行数据",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
+            "type": "object",
+            "description": "待提交批次的行数据；现行合并批次为双工作表结构，旧版单表批次为行数组"
           },
           "errors": {
             "nullable": true,
@@ -11024,12 +11060,8 @@
             }
           },
           "result": {
-            "nullable": true,
-            "description": "提交迁入后的逐行结果（含系统生成编号）",
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
+            "type": "object",
+            "description": "提交迁入后的逐行结果；现行合并批次为双工作表结构，旧版单表批次为结果数组"
           },
           "totalRows": {
             "type": "number",
@@ -11055,6 +11087,7 @@
         },
         "required": [
           "id",
+          "kind",
           "fileName",
           "status",
           "rows",
@@ -11093,29 +11126,50 @@
         },
         "required": ["set"]
       },
-      "ImportConfirmResultDto": {
+      "MigrationConfirmResultDto": {
         "type": "object",
         "properties": {
           "batchId": {
             "type": "string"
           },
-          "created": {
-            "type": "number"
+          "apartments": {
+            "type": "object",
+            "properties": {
+              "imported": {
+                "type": "number"
+              },
+              "outcomes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": ["imported", "outcomes"]
           },
-          "updated": {
-            "type": "number"
-          },
-          "unchanged": {
-            "type": "number"
-          },
-          "outcomes": {
-            "type": "array",
-            "items": {
-              "type": "object"
-            }
+          "leases": {
+            "type": "object",
+            "properties": {
+              "created": {
+                "type": "number"
+              },
+              "updated": {
+                "type": "number"
+              },
+              "unchanged": {
+                "type": "number"
+              },
+              "outcomes": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": ["created", "updated", "unchanged", "outcomes"]
           }
         },
-        "required": ["batchId", "created", "updated", "unchanged", "outcomes"]
+        "required": ["batchId", "apartments", "leases"]
       }
     }
   }

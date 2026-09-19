@@ -1,7 +1,13 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { ImportsService } from './imports.service';
-import { ImportBatch, ImportBatchStatus } from './entities/import-batch.entity';
+import {
+  ImportBatch,
+  ImportBatchKind,
+  ImportBatchStatus,
+} from './entities/import-batch.entity';
+import type { MigrationBatchRows } from './types/migration-batch.type';
+import type { ApartmentImportRow } from './types/apartment-row.type';
 import type { ImportBatchRow } from './types/history-row.type';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Meter } from '../apartments/entities/meter.entity';
@@ -9,25 +15,49 @@ import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Lease } from '../leases/entities/lease.entity';
 
-const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
+const KIND = ImportBatchKind.MIGRATION;
+
+const apartmentRow = (
+  values: Partial<ApartmentImportRow> = {},
+): ApartmentImportRow => ({
   rowNumber: 2,
+  apartmentCode: 'GY001',
   apartmentName: '阳光公寓',
+  landlordName: '李四',
+  startDate: '2024-03-01',
+  endDate: '2027-02-28',
+  rentAmount: 5000,
+  ...values,
+});
+
+const leaseRow = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
+  rowNumber: 2,
+  apartmentCode: 'GY001',
   roomNo: '0101',
   startDate: '2026-01-01',
   rentAmount: 1800,
   ...values,
 });
 
+const migrationRows = (
+  overrides: Partial<MigrationBatchRows> = {},
+): MigrationBatchRows => ({
+  apartments: [apartmentRow()],
+  leases: [leaseRow()],
+  ...overrides,
+});
+
 const batch = (overrides: Partial<ImportBatch> = {}): ImportBatch =>
   ({
     id: 'batch-1',
+    kind: KIND,
     fileName: '台账',
     status: ImportBatchStatus.PENDING,
-    rows: [row()],
+    rows: migrationRows(),
     errors: [],
     warnings: [],
     result: null,
-    totalRows: 1,
+    totalRows: 2,
     failedRows: 0,
     ...overrides,
   }) as ImportBatch;
@@ -50,13 +80,23 @@ const setup = (initial: ImportBatch = batch()) => {
       batches.delete(id);
     }),
     findOne: jest.fn(
-      ({ where: { id } }: { where: { id: string } }) => batches.get(id) ?? null,
+      ({
+        where: { id, kind },
+      }: {
+        where: { id: string; kind?: ImportBatchKind };
+      }) => {
+        const found = batches.get(id);
+        return found && (!kind || found.kind === kind) ? found : null;
+      },
     ),
-    findOneByOrFail: jest.fn(({ id }: { id: string }) => {
-      const found = batches.get(id);
-      if (!found) return Promise.reject(new Error('批次不存在'));
-      return Promise.resolve(found);
-    }),
+    findOneByOrFail: jest.fn(
+      ({ id, kind }: { id: string; kind?: ImportBatchKind }) => {
+        const found = batches.get(id);
+        if (!found || (kind && found.kind !== kind))
+          return Promise.reject(new Error('批次不存在'));
+        return Promise.resolve(found);
+      },
+    ),
     find: jest.fn().mockResolvedValue([]),
     findBy: jest.fn().mockResolvedValue([]),
   };
@@ -72,52 +112,130 @@ const setup = (initial: ImportBatch = batch()) => {
         ),
     ),
   } as unknown as DataSource;
-  const parser = { parse: jest.fn(), buildWorkbook: jest.fn() };
-  const validator = { validate: jest.fn().mockReturnValue([]) };
-  const importer = {
+  const parser = {
+    parseMigrationWorkbook: jest.fn(),
+    buildMigrationTemplate: jest.fn(),
+    buildMigrationWorkbook: jest.fn(),
+  };
+  const apartmentValidator = { validate: jest.fn().mockReturnValue([]) };
+  const leaseValidator = { validate: jest.fn().mockReturnValue([]) };
+  const migrationImporter = {
     check: jest.fn().mockResolvedValue([]),
     execute: jest.fn(),
   };
   const service = new ImportsService(
     dataSource,
     parser as never,
-    validator as never,
-    importer as never,
+    apartmentValidator as never,
+    leaseValidator as never,
+    migrationImporter as never,
   );
-  return { service, batches, batchRepo, parser, validator, importer };
+  return {
+    service,
+    batches,
+    batchRepo,
+    parser,
+    apartmentValidator,
+    leaseValidator,
+    migrationImporter,
+  };
 };
 
-describe('ImportsService 行编辑', () => {
+describe('ImportsService 行编辑（按工作表路由）', () => {
   it('在线编辑命中行并整体重校验', async () => {
-    const { service, importer, validator } = setup();
-    const result = await service.updateRow('batch-1', 2, {
+    const { service, leaseValidator, migrationImporter } = setup();
+    const result = await service.updateRow('batch-1', 'leases', 2, {
       rentAmount: '2000',
     });
-    expect(result.rows?.[0].rentAmount).toBe(2000);
-    expect(validator.validate).toHaveBeenCalled();
-    expect(importer.check).toHaveBeenCalled();
+    expect((result.rows as MigrationBatchRows).leases[0].rentAmount).toBe(2000);
+    expect(
+      (result.rows as MigrationBatchRows).apartments[0].apartmentCode,
+    ).toBe('GY001');
+    expect(leaseValidator.validate).toHaveBeenCalled();
+    expect(migrationImporter.check).toHaveBeenCalled();
+  });
+
+  it('行号在各自工作表内独立顺延', async () => {
+    const { service } = setup(
+      batch({
+        rows: migrationRows({
+          leases: [leaseRow(), leaseRow({ rowNumber: 3 })],
+        }),
+      }),
+    );
+    const added = await service.addRow('batch-1', 'leases', { roomNo: '0102' });
+    expect(
+      (added.rows as MigrationBatchRows).leases.map((row) => row.rowNumber),
+    ).toEqual([2, 3, 4]);
+    // 公寓工作表不受租约行号影响，新行仍从 2 起
+    const addedApartment = await service.addRow('batch-1', 'apartments', {
+      apartmentCode: 'GY002',
+      apartmentName: '月光公寓',
+    });
+    expect(
+      (addedApartment.rows as MigrationBatchRows).apartments.map(
+        (row) => row.rowNumber,
+      ),
+    ).toEqual([2, 3]);
+  });
+
+  it('编辑公寓工作表走公寓列白名单，租约专有列被拒绝', async () => {
+    const { service } = setup();
+    await expect(
+      service.updateRow('batch-1', 'apartments', 2, { roomNo: '0101' }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.updateRow('batch-1', 'apartments', 2, { tenantName: '张三' }),
+    ).rejects.toThrow(BadRequestException);
+    const updated = await service.updateRow('batch-1', 'apartments', 2, {
+      depositAmount: '6000',
+    });
+    expect(
+      (updated.rows as MigrationBatchRows).apartments[0].depositAmount,
+    ).toBe(6000);
   });
 
   it('值置空表示清除该列', async () => {
-    const { service } = setup(batch({ rows: [row({ tenantName: '张三' })] }));
-    const result = await service.updateRow('batch-1', 2, { tenantName: null });
-    expect(result.rows?.[0].tenantName).toBeUndefined();
+    const { service } = setup(
+      batch({
+        rows: migrationRows({ leases: [leaseRow({ tenantName: '张三' })] }),
+      }),
+    );
+    const result = await service.updateRow('batch-1', 'leases', 2, {
+      tenantName: null,
+    });
+    expect(
+      (result.rows as MigrationBatchRows).leases[0].tenantName,
+    ).toBeUndefined();
   });
 
-  it('未知列与非法数字直接拒绝', async () => {
+  it('未知工作表与未知列直接拒绝', async () => {
     const { service } = setup();
     await expect(
-      service.updateRow('batch-1', 2, { hacker: 'x' }),
+      service.updateRow('batch-1', 'bogus', 2, { note: 'x' }),
     ).rejects.toThrow(BadRequestException);
     await expect(
-      service.updateRow('batch-1', 2, { rentAmount: 'abc' }),
+      service.addRow('batch-1', 'leases', { hacker: 'x' }),
     ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.updateRow('batch-1', 'leases', 2, { rentAmount: 'abc' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('删除行按工作表定位，另一工作表同号行不受影响', async () => {
+    const { service } = setup();
+    const result = await service.removeRow('batch-1', 'leases', 2);
+    expect((result.rows as MigrationBatchRows).leases).toEqual([]);
+    expect((result.rows as MigrationBatchRows).apartments).toHaveLength(1);
+    await expect(service.removeRow('batch-1', 'leases', 2)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('已迁入批次不可编辑与清除', async () => {
     const { service } = setup(batch({ status: ImportBatchStatus.COMPLETED }));
     await expect(
-      service.updateRow('batch-1', 2, { note: 'x' }),
+      service.updateRow('batch-1', 'leases', 2, { note: 'x' }),
     ).rejects.toThrow(BadRequestException);
     await expect(service.removeBatch('batch-1')).rejects.toThrow(
       BadRequestException,
@@ -125,40 +243,119 @@ describe('ImportsService 行编辑', () => {
   });
 });
 
+describe('ImportsService 批次创建', () => {
+  it('上传解析双工作表并写入 MIGRATION 批次，随即完成首次校验', async () => {
+    const {
+      service,
+      parser,
+      apartmentValidator,
+      leaseValidator,
+      migrationImporter,
+    } = setup();
+    parser.parseMigrationWorkbook.mockReturnValue(migrationRows());
+    const created = await service.createBatch(
+      Buffer.alloc(0),
+      '迁入台账.xlsx',
+      'op-1',
+    );
+    expect(created.kind).toBe(KIND);
+    expect(created.totalRows).toBe(2);
+    expect(apartmentValidator.validate).toHaveBeenCalled();
+    expect(leaseValidator.validate).toHaveBeenCalled();
+    expect(migrationImporter.check).toHaveBeenCalled();
+  });
+});
+
 describe('ImportsService.confirm', () => {
-  it('存在校验错误时保存错误并拒绝提交', async () => {
-    const { service, importer, batchRepo } = setup();
-    importer.check.mockResolvedValue([
-      { rowNumber: 2, field: 'roomNo', message: '房间被占用' },
+  it('存在校验错误时保存错误并拒绝提交，失败行数跨工作表合计', async () => {
+    const { service, migrationImporter, batchRepo } = setup();
+    migrationImporter.check.mockResolvedValue([
+      {
+        rowNumber: 2,
+        sheet: 'apartments',
+        field: 'address',
+        message: '请填写公寓地址',
+      },
+      { rowNumber: 2, sheet: 'leases', field: 'roomNo', message: '房间被占用' },
     ]);
     await expect(service.confirm('batch-1', 'op-1')).rejects.toThrow(
       BadRequestException,
     );
+    // 同一行号出现在两个工作表 = 两行失败
     expect(batchRepo.update).toHaveBeenCalledWith(
       'batch-1',
-      expect.objectContaining({ failedRows: 1 }),
+      expect.objectContaining({ failedRows: 2 }),
     );
   });
 
-  it('全部通过后一次性落地并统计动作', async () => {
-    const { service, importer } = setup(
+  it('校验错误按工作表打标后持久化', async () => {
+    const { service, apartmentValidator, migrationImporter, batchRepo } =
+      setup();
+    apartmentValidator.validate.mockReturnValue([
+      { rowNumber: 2, field: 'landlordName', message: '请填写房东姓名' },
+    ]);
+    migrationImporter.check.mockResolvedValue([]);
+    await expect(service.confirm('batch-1', 'op-1')).rejects.toThrow(
+      BadRequestException,
+    );
+    const saved = batchRepo.update.mock.calls.find(
+      ([, patch]) => 'errors' in (patch as Record<string, unknown>),
+    ) as unknown as [string, { errors: Array<{ sheet?: string }> }];
+    expect(saved[1].errors[0].sheet).toBe('apartments');
+  });
+
+  it('全部通过后一次性落地：先公寓再租约，结果按双口径统计', async () => {
+    const { service, migrationImporter } = setup(
       batch({
-        rows: [row(), row({ rowNumber: 3, leaseRef: 'ZL0001' })],
-        totalRows: 2,
+        rows: migrationRows({
+          leases: [leaseRow(), leaseRow({ rowNumber: 3, leaseRef: 'ZL0001' })],
+        }),
+        totalRows: 3,
       }),
     );
-    importer.execute.mockResolvedValue({
-      outcomes: [
-        { rowNumber: 2, leaseRef: 'ZL0009', leaseId: 'a', action: 'CREATED' },
-        { rowNumber: 3, leaseRef: 'ZL0001', leaseId: 'b', action: 'UNCHANGED' },
-      ],
+    migrationImporter.execute.mockResolvedValue({
+      outcomes: {
+        apartments: [
+          {
+            rowNumber: 2,
+            apartmentId: 'apt-1',
+            masterLeaseId: 'ml-1',
+            landlordId: 'll-1',
+            apartmentCreated: true,
+            landlordCreated: true,
+          },
+        ],
+        leases: [
+          { rowNumber: 2, leaseRef: 'ZL0009', leaseId: 'a', action: 'CREATED' },
+          {
+            rowNumber: 3,
+            leaseRef: 'ZL0001',
+            leaseId: 'b',
+            action: 'UNCHANGED',
+          },
+        ],
+      },
       warnings: [],
     });
     const result = await service.confirm('batch-1', 'op-1');
-    expect(result).toMatchObject({ created: 1, updated: 0, unchanged: 1 });
+    expect(result).toEqual({
+      batchId: 'batch-1',
+      apartments: {
+        imported: 1,
+        outcomes: [expect.objectContaining({ apartmentId: 'apt-1' })],
+      },
+      leases: {
+        created: 1,
+        updated: 0,
+        unchanged: 1,
+        outcomes: expect.any(Array),
+      },
+    });
     const saved = await service.getDetail('batch-1');
     expect(saved.status).toBe(ImportBatchStatus.COMPLETED);
-    expect(saved.result).toHaveLength(2);
+    expect(saved.result).toMatchObject({
+      apartments: [{ apartmentId: 'apt-1' }],
+    });
   });
 });
 
@@ -189,6 +386,7 @@ describe('ImportsService.exportSystemData', () => {
     const service = new ImportsService(
       dataSource,
       parser as never,
+      { validate: jest.fn() } as never,
       { validate: jest.fn() } as never,
       { check: jest.fn(), execute: jest.fn() } as never,
     );

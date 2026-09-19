@@ -531,6 +531,122 @@ describe('ExpenseEngineService', () => {
     });
   });
 
+  describe('billingFromDate（接管出账起点，数据迁移写入）', () => {
+    const firstSavedItems = () =>
+      expenseItemsRepo.save.mock.calls[0][0] as Array<Partial<ExpenseItem>>;
+    const secondSavedItems = () =>
+      expenseItemsRepo.save.mock.calls[1][0] as Array<Partial<ExpenseItem>>;
+
+    it('getBillingDatesThrough 以 billingFromDate 钳制起始游标', () => {
+      const masterLease = buildMasterLease({
+        startDate: utc('2024-01-01'),
+        endDate: utc('2027-12-31'),
+        billingFromDate: utc('2026-09-01'),
+      });
+      const dates = service.getBillingDatesThrough(
+        masterLease,
+        utc('2026-11-15'),
+      );
+      expect(dates.map((date) => date.toISOString())).toEqual([
+        utc('2026-09-01').toISOString(),
+        utc('2026-10-01').toISOString(),
+        utc('2026-11-01').toISOString(),
+      ]);
+    });
+
+    it('billingFromDate 早于 rentStartDate 时不起作用（钳制下界）', () => {
+      const masterLease = buildMasterLease({
+        startDate: utc('2025-01-01'),
+        rentStartDate: utc('2025-02-01'),
+        billingFromDate: utc('2025-01-15'),
+      });
+      const dates = service.getBillingDatesThrough(
+        masterLease,
+        utc('2025-03-15'),
+      );
+      expect(dates.map((date) => date.toISOString())).toEqual([
+        utc('2025-02-01').toISOString(),
+        utc('2025-03-01').toISOString(),
+      ]);
+    });
+
+    it('懒收养：游标为空时首期从 billingFromDate 出账，接管首期仅租金条目', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({
+          startDate: utc('2024-01-01'),
+          endDate: utc('2027-12-31'),
+          billingFromDate: utc('2026-09-01'),
+        }),
+      );
+      expensesRepo.findOne.mockResolvedValue(null);
+      const result = await service.billExpensesUpTo('ml1', {
+        horizon: utc('2026-09-10'),
+      });
+      expect(result.expenseIds).toEqual(['e1']);
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billingDate: utc('2026-09-01'),
+          status: ExpenseStatus.UNPAID,
+        }),
+      );
+      const items = firstSavedItems();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toEqual(
+        expect.objectContaining({
+          category: ExpenseCategory.RENT,
+          name: '整租租金',
+          amount: 3000,
+        }),
+      );
+      expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
+        nextBillingDate: utc('2026-10-01'),
+      });
+    });
+
+    it('接管后第二期起附加上期总表水电（首期不带接管前周期水电）', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({
+          startDate: utc('2024-01-01'),
+          endDate: utc('2027-12-31'),
+          billingFromDate: utc('2026-09-01'),
+        }),
+      );
+      expensesRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce({ id: 'w1', value: 100 })
+        .mockResolvedValueOnce({ id: 'w2', value: 120 })
+        .mockResolvedValueOnce({ id: 'p1', value: 500 })
+        .mockResolvedValueOnce({ id: 'p2', value: 600 });
+      const result = await service.billExpensesUpTo('ml1', {
+        horizon: utc('2026-10-10'),
+      });
+      expect(result.expenseIds).toEqual(['e1', 'e2']);
+      expect(firstSavedItems()).toHaveLength(1);
+      expect(secondSavedItems()).toHaveLength(3);
+      expect(secondSavedItems()[1]).toEqual(
+        expect.objectContaining({
+          category: ExpenseCategory.UTILITY,
+          name: '水费',
+          amount: 80,
+          periodStart: utc('2026-09-01'),
+          periodEnd: utc('2026-09-30'),
+        }),
+      );
+    });
+
+    it('billingFromDate 为 null 时出账原点仍为 startDate（新建合同行为不变）', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({ nextBillingDate: utc('2025-01-01') }),
+      );
+      expensesRepo.findOne.mockResolvedValue(null);
+      await service.billExpensesUpTo('ml1', { horizon: utc('2025-01-10') });
+      expect(firstSavedItems()).toHaveLength(1);
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ billingDate: utc('2025-01-01') }),
+      );
+    });
+  });
+
   describe('generateExpenses', () => {
     it('指定拿房合同不存在时返回空结果（不再抛 404）', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(null);

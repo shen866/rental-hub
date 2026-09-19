@@ -1,35 +1,43 @@
 import { Button, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { ImportBatch, ImportBatchRowsItem } from '@rental-hub/api-client';
+import type { ImportBatch } from '@rental-hub/api-client';
 import { ConfirmButton, EmptyState } from '../../components';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import {
-  IMPORT_FIELDS,
   rowErrors,
+  rowNumberOf,
   rowValue,
   rowWarnings,
+  sheetRowItems,
+  type ImportBatchRowItem,
+  type ImportFieldDef,
+  type MigrationSheetKey,
 } from './import-fields';
 
-/** 批次行表格：字段列 + 校验问题 + 行操作，分页浏览 */
+/** 批次行表格：按工作表渲染字段列 + 校验问题 + 行操作，分页浏览 */
 export default function BatchRowsTable({
   batch,
+  sheet,
+  fields,
   loading,
   onEdit,
   onDelete,
 }: {
   batch: ImportBatch;
+  sheet: MigrationSheetKey;
+  fields: ImportFieldDef[];
   loading: boolean;
-  onEdit: (row: ImportBatchRowsItem) => void;
+  onEdit: (row: ImportBatchRowItem) => void;
   onDelete: (rowNumber: number) => void;
 }) {
-  const rows = batch.rows ?? [];
-  const columns: ColumnsType<ImportBatchRowsItem> = [
-    { title: '行号', dataIndex: 'rowNumber', width: 70, fixed: 'left' },
-    ...IMPORT_FIELDS.map((field) => ({
+  const rows = sheetRowItems(batch.rows, sheet);
+  const columns: ColumnsType<ImportBatchRowItem> = [
+    { title: '行号', dataIndex: 'rowNumber', width: 70 },
+    ...fields.map((field) => ({
       title: field.label,
       key: field.field,
       width: 130,
-      render: (_: unknown, row: ImportBatchRowsItem) => {
+      render: (_: unknown, row: ImportBatchRowItem) => {
         const value = rowValue(row, field.field);
         return value === undefined ? '-' : String(value);
       },
@@ -38,11 +46,10 @@ export default function BatchRowsTable({
       title: '校验问题',
       key: 'issues',
       width: 280,
-      fixed: 'right',
       render: (_, row) => {
-        const rowNumber = (row as { rowNumber: number }).rowNumber;
-        const messages = rowErrors(batch.errors, rowNumber);
-        const hints = rowWarnings(batch.warnings, rowNumber);
+        const rowNo = rowNumberOf(row);
+        const messages = rowErrors(batch.errors, sheet, rowNo, fields);
+        const hints = rowWarnings(batch.warnings, sheet, rowNo);
         if (!messages.length && !hints.length)
           return <Tag color="green">通过</Tag>;
         return (
@@ -65,7 +72,6 @@ export default function BatchRowsTable({
       title: '操作',
       key: 'action',
       width: 130,
-      fixed: 'right',
       render: (_, row) => (
         <Space>
           <Button size="small" onClick={() => onEdit(row)}>
@@ -75,7 +81,7 @@ export default function BatchRowsTable({
             title="删除该行？"
             danger
             variant="link"
-            onConfirm={() => onDelete((row as { rowNumber: number }).rowNumber)}
+            onConfirm={() => onDelete(rowNumberOf(row))}
           >
             删除
           </ConfirmButton>

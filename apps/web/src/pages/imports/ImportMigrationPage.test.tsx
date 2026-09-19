@@ -1,9 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
-  useImportsControllerCreateBatch,
-  useImportsControllerListBatches,
-  useImportsControllerRemoveBatch,
+  useMigrationImportsControllerCreateBatch,
+  useMigrationImportsControllerListBatches,
+  useMigrationImportsControllerRemoveBatch,
 } from '@rental-hub/api-client';
 import type { ImportBatch } from '@rental-hub/api-client';
 import {
@@ -12,25 +12,13 @@ import {
   mockHook,
   renderWithProviders,
 } from '../../test/utils';
-import ImportHistoryPage from './ImportHistoryPage';
-
-vi.mock('../../components', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../components')>()),
-  // jsdom 中 Popconfirm 不展开：以直连按钮替代，只验证页面自身的删除接线
-  ConfirmButton: ({
-    onConfirm,
-    children,
-  }: {
-    onConfirm: () => void;
-    children: React.ReactNode;
-  }) => <button onClick={onConfirm}>{children}</button>,
-}));
+import ImportMigrationPage from './ImportMigrationPage';
 
 vi.mock('@rental-hub/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@rental-hub/api-client')>()),
-  useImportsControllerCreateBatch: vi.fn(),
-  useImportsControllerListBatches: vi.fn(),
-  useImportsControllerRemoveBatch: vi.fn(),
+  useMigrationImportsControllerCreateBatch: vi.fn(),
+  useMigrationImportsControllerListBatches: vi.fn(),
+  useMigrationImportsControllerRemoveBatch: vi.fn(),
 }));
 
 const batch = (overrides: Partial<ImportBatch> = {}): ImportBatch =>
@@ -49,6 +37,24 @@ const batch = (overrides: Partial<ImportBatch> = {}): ImportBatch =>
     ...overrides,
   }) as ImportBatch;
 
+function setupPageMocks() {
+  mockHook(useMigrationImportsControllerCreateBatch, createMutationMock().hook);
+  mockHook(
+    useMigrationImportsControllerListBatches,
+    createQueryMock({ items: [], total: 0 }).hook,
+  );
+  mockHook(useMigrationImportsControllerRemoveBatch, createMutationMock().hook);
+}
+
+it('展示双工作表迁入规则说明', () => {
+  setupPageMocks();
+  renderWithProviders(<ImportMigrationPage />);
+
+  expect(screen.getByText('迁入规则')).toBeInTheDocument();
+  expect(screen.getByText(/先填公寓再填租约/)).toBeInTheDocument();
+  expect(screen.getByText(/公寓编号批内唯一/)).toBeInTheDocument();
+});
+
 it('上传 Excel 后创建批次并跳转迁入确认', async () => {
   const user = userEvent.setup();
   const create = createMutationMock<{ data: { id: string } }>();
@@ -56,13 +62,13 @@ it('上传 Excel 后创建批次并跳转迁入确认', async () => {
     create.triggerSuccess({ data: { id: 'batch-9' } });
     return Promise.resolve();
   });
-  mockHook(useImportsControllerCreateBatch, create.hook);
+  mockHook(useMigrationImportsControllerCreateBatch, create.hook);
   mockHook(
-    useImportsControllerListBatches,
+    useMigrationImportsControllerListBatches,
     createQueryMock({ items: [], total: 0 }).hook,
   );
-  mockHook(useImportsControllerRemoveBatch, createMutationMock().hook);
-  const { container } = renderWithProviders(<ImportHistoryPage />);
+  mockHook(useMigrationImportsControllerRemoveBatch, createMutationMock().hook);
+  const { container } = renderWithProviders(<ImportMigrationPage />);
 
   const input =
     container.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -80,10 +86,9 @@ it('上传 Excel 后创建批次并跳转迁入确认', async () => {
 });
 
 it('批次列表区分待提交与已迁入，仅待提交可清除', () => {
-  const remove = createMutationMock();
-  mockHook(useImportsControllerCreateBatch, createMutationMock().hook);
+  setupPageMocks();
   mockHook(
-    useImportsControllerListBatches,
+    useMigrationImportsControllerListBatches,
     createQueryMock({
       items: [
         batch(),
@@ -97,8 +102,7 @@ it('批次列表区分待提交与已迁入，仅待提交可清除', () => {
       total: 2,
     }).hook,
   );
-  mockHook(useImportsControllerRemoveBatch, remove.hook);
-  renderWithProviders(<ImportHistoryPage />);
+  renderWithProviders(<ImportMigrationPage />);
 
   expect(screen.getByText('待提交')).toBeInTheDocument();
   expect(screen.getByText('已迁入')).toBeInTheDocument();
@@ -106,16 +110,16 @@ it('批次列表区分待提交与已迁入，仅待提交可清除', () => {
   expect(removeButtons).toHaveLength(1);
 });
 
-it('清除批次需要确认并触发删除', async () => {
+it('清除批次触发删除', async () => {
   const user = userEvent.setup();
   const remove = createMutationMock();
-  mockHook(useImportsControllerCreateBatch, createMutationMock().hook);
+  setupPageMocks();
   mockHook(
-    useImportsControllerListBatches,
+    useMigrationImportsControllerListBatches,
     createQueryMock({ items: [batch()], total: 1 }).hook,
   );
-  mockHook(useImportsControllerRemoveBatch, remove.hook);
-  renderWithProviders(<ImportHistoryPage />);
+  mockHook(useMigrationImportsControllerRemoveBatch, remove.hook);
+  renderWithProviders(<ImportMigrationPage />);
 
   await user.click(screen.getByRole('button', { name: '清除' }));
   await waitFor(() =>

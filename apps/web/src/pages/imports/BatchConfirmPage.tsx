@@ -1,26 +1,29 @@
 import { Alert, Button } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useImportsControllerGetBatch } from '@rental-hub/api-client';
-import type { ImportBatch } from '@rental-hub/api-client';
 import { PageCard, PageHeader } from '../../components';
-import BatchResult from './BatchResult';
 import BatchWorkbench from './BatchWorkbench';
+import type { ImportKindConfig } from './import-kind';
 
 /** 迁入确认页：加载批次，按状态展示工作台（待迁入）或落地结果（已迁入） */
-export default function ImportBatchConfirmPage() {
+export default function BatchConfirmPage({
+  config,
+}: {
+  config: ImportKindConfig;
+}) {
   const { batchId = '' } = useParams();
   const navigate = useNavigate();
   const { data, isLoading, isError, refetch } =
-    useImportsControllerGetBatch(batchId);
+    config.hooks.useGetBatch(batchId);
   const batch = data?.data;
+  const Result = config.Result;
 
   return (
     <div>
       <PageHeader
         title={batch ? `迁入确认 · ${batch.fileName}` : '迁入确认'}
-        sub="提交前可在线修正每一行；提交后租约立即进入日常经营。"
+        sub={config.copy.confirmPageSub}
         actions={
-          <Button onClick={() => void navigate('/imports/history')}>
+          <Button onClick={() => void navigate(config.listRoute)}>
             返回批次列表
           </Button>
         }
@@ -35,26 +38,18 @@ export default function ImportBatchConfirmPage() {
           />
         </PageCard>
       )}
-      {batch && batchId && (
-        <BatchView batchId={batchId} batch={batch} loading={isLoading} />
-      )}
+      {batch &&
+        batchId &&
+        (batch.status === 'COMPLETED' ? (
+          <Result batch={batch} />
+        ) : (
+          <BatchWorkbench
+            batchId={batchId}
+            batch={batch}
+            config={config}
+            loading={isLoading}
+          />
+        ))}
     </div>
-  );
-}
-
-/** 按批次状态选择视图：两个视图互斥，工作台不再感知结果展示 */
-function BatchView({
-  batchId,
-  batch,
-  loading,
-}: {
-  batchId: string;
-  batch: ImportBatch;
-  loading: boolean;
-}) {
-  return batch.status === 'COMPLETED' ? (
-    <BatchResult batch={batch} />
-  ) : (
-    <BatchWorkbench batchId={batchId} batch={batch} loading={loading} />
   );
 }

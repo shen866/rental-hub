@@ -1,21 +1,37 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ApartmentsModule } from '../apartments/apartments.module';
+import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
 import { ImportBatch } from './entities/import-batch.entity';
+import { ApartmentMasterLeaseImporter } from './importers/apartment-master-lease-importer';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
 import { HistoryImporter } from './importers/history-importer';
+import { MigrationImporter } from './importers/migration-importer';
+import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
 import { HistoryRowValidator } from './validators/history-row.validator';
-import { ImportsController } from './imports.controller';
+import { MigrationImportsController } from './migration-imports.controller';
 import { ImportsService } from './imports.service';
 
-/** 历史租约迁入：批次导入、在线编辑、提交即启用经营 */
+/**
+ * 数据迁移：单 Excel 双工作表（公寓台账 + 租约台账）批次导入、在线编辑、提交即启用经营。
+ * 提交在同一事务内先落公寓（接管、置交付）再落租约；旧迁入类型（租约/公寓）已无入口，
+ * 存量批次保留作台账。
+ */
 @Module({
-  imports: [TypeOrmModule.forFeature([ImportBatch])],
-  controllers: [ImportsController],
+  imports: [
+    TypeOrmModule.forFeature([ImportBatch]),
+    ApartmentsModule,
+    MasterLeaseDataModule,
+  ],
+  controllers: [MigrationImportsController],
   providers: [
     ImportsService,
     HistoryExcelParser,
     HistoryRowValidator,
     HistoryImporter,
+    ApartmentImportRowValidator,
+    ApartmentMasterLeaseImporter,
+    MigrationImporter,
   ],
 })
 export class ImportsModule {}

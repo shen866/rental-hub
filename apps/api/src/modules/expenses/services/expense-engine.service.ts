@@ -72,6 +72,19 @@ export class ExpenseEngineService {
       : startOfDay(masterLease.startDate).toDate();
   }
 
+  /**
+   * 出账原点：接管出账起点（billingFromDate，数据迁移写入）钳制下界，缺省回退起收租日期。
+   * billingFromDate 为 null 的合同（新建、续租）行为与之前完全一致。
+   */
+  private resolveBillingOrigin(masterLease: MasterLease): Date {
+    const rentStart = this.resolveRentStart(masterLease);
+    if (!masterLease.billingFromDate) return rentStart;
+    const from = startOfDay(masterLease.billingFromDate);
+    return from.isAfter(startOfDay(rentStart), 'day')
+      ? from.toDate()
+      : rentStart;
+  }
+
   /** 计算某出账日的预付周期（当期租金）与后付周期（上期总表水电） */
   calculateBillingPeriods(masterLease: MasterLease, billingDate: Date) {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
@@ -99,7 +112,7 @@ export class ExpenseEngineService {
     };
   }
 
-  /** 起收租日期至 min(today, 结束日) 之间的全部出账日（rentStartDate 之前不产生应付） */
+  /** 出账原点（billingFromDate 钳制下界）至 min(today, 结束日) 之间的全部出账日（rentStartDate 之前不产生应付） */
   getBillingDatesThrough(
     masterLease: MasterLease,
     today: Date = businessDateStart(),
@@ -112,7 +125,7 @@ export class ExpenseEngineService {
       ? startOfDay(today)
       : startOfDay(masterLease.endDate);
     const dates: Date[] = [];
-    let cursor = startOfDay(this.resolveRentStart(masterLease));
+    let cursor = startOfDay(this.resolveBillingOrigin(masterLease));
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
       cursor = cursor.add(months, 'month');
@@ -263,9 +276,9 @@ export class ExpenseEngineService {
       return { expenseIds: [] };
     }
 
-    // 懒收养：游标为空时按起收租日期初始化，存量数据无需回填迁移
+    // 懒收养：游标为空时按出账原点初始化（billingFromDate 接管起点优先，缺省回退起收租日期），存量数据无需回填迁移
     let cursor = startOfDay(
-      masterLease.nextBillingDate ?? this.resolveRentStart(masterLease),
+      masterLease.nextBillingDate ?? this.resolveBillingOrigin(masterLease),
     );
     const bound = startOfDay(
       this.expenseBillingBound(
@@ -346,9 +359,18 @@ export class ExpenseEngineService {
       },
     ];
 
-    // 出账日晚于起租日才产生上期总表水电（水电不参与免租/递增，按实际读数实算）
+    // 出账日晚于出账原点（起租日与接管起点 billingFromDate 的较大者）才产生上期总表水电：
+    // 接管后首期只含租金条目，不带接管前周期的总表水电（水电不参与免租/递增，按实际读数实算）
+    const billingOrigin =
+      masterLease.billingFromDate &&
+      startOfDay(masterLease.billingFromDate).isAfter(
+        startOfDay(masterLease.startDate),
+        'day',
+      )
+        ? masterLease.billingFromDate
+        : masterLease.startDate;
     const hasPostpaid = startOfDay(billingDate).isAfter(
-      startOfDay(masterLease.startDate),
+      startOfDay(billingOrigin),
       'day',
     );
     let status = ExpenseStatus.UNPAID;

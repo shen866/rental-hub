@@ -3,10 +3,11 @@ import { ImportColumnDescriptor } from './types/history-row.type';
 /**
  * 「租约台账」列定义（顺序即模板列顺序），模板下载、导出、解析与在线编辑字段白名单共用。
  * 租约编号留空表示新增租约（系统自动生成编号），填写表示按编号更新已迁入租约。
+ * 公寓编号优先匹配同文件「公寓台账」行（同事务先落公寓），其次数据库已迁入公寓的编号。
  */
 export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '租约编号', field: 'leaseRef' },
-  { header: '公寓名称', field: 'apartmentName', required: true },
+  { header: '公寓编号', field: 'apartmentCode', required: true },
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },

@@ -3,7 +3,7 @@ import type { ImportBatchRow } from '../types/history-row.type';
 
 const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
   rowNumber: 2,
-  apartmentName: '阳光公寓',
+  apartmentCode: 'GY001',
   roomNo: '0101',
   startDate: '2026-01-01',
   rentAmount: 1800,
@@ -32,11 +32,11 @@ describe('HistoryRowValidator', () => {
 
   it('必填列缺失时定位到对应字段', () => {
     const errors = validator.validate([
-      row({ apartmentName: undefined, rentAmount: undefined }),
+      row({ apartmentCode: undefined, rentAmount: undefined }),
     ]);
     expect(errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ field: 'apartmentName' }),
+        expect.objectContaining({ field: 'apartmentCode' }),
         expect.objectContaining({ field: 'rentAmount' }),
       ]),
     );
@@ -90,6 +90,21 @@ describe('HistoryRowValidator', () => {
         expect.objectContaining({ field: 'roomNo' }),
       ]),
     );
+  });
+
+  it('批内同一「编号 + 房间号」重复报错（不区分编号大小写）', () => {
+    const errors = validator.validate([
+      row({ apartmentCode: 'GY001', roomNo: '0101' }),
+      row({ rowNumber: 3, apartmentCode: 'gy001', roomNo: '0101' }),
+      row({ rowNumber: 4, apartmentCode: 'gy001', roomNo: '0102' }),
+    ]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        rowNumber: 3,
+        field: 'roomNo',
+        message: expect.stringContaining('第 2 行重复'),
+      }),
+    ]);
   });
 
   it('手机号格式错误报错', () => {
