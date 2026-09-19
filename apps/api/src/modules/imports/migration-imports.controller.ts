@@ -30,7 +30,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { ImportBatch } from './entities/import-batch.entity';
-import { ImportConfirmResultDto } from './dto/import-confirm-result.dto';
+import { MigrationConfirmResultDto } from './dto/migration-confirm-result.dto';
 import { ImportRowSetDto } from './dto/import-row-set.dto';
 import { ListImportBatchesQueryDto } from './dto/list-import-batches-query.dto';
 import { ImportsService } from './imports.service';
@@ -38,21 +38,25 @@ import { ImportsService } from './imports.service';
 const XLSX_CONTENT_TYPE =
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-/** 历史租约迁入：单工作表批次导入，待提交批次可继续办理或清除，提交即启用经营 */
-@ApiTags('history-imports')
-@Controller('staff/imports/history')
+/**
+ * 数据迁入（合并迁入）：单 Excel 双工作表（「公寓台账」+「租约台账」）一个批次，
+ * 一行公寓 = 一套公寓 + 一份拿房合同，一行租约按「公寓编号 + 房间号」关联
+ * （同文件公寓行优先，其次已迁入公寓的编号）。批次待提交时可继续办理或清除，提交即启用经营。
+ */
+@ApiTags('migration-imports')
+@Controller('staff/imports/migration')
 @RequirePermissions(PERMISSIONS.IMPORT_MANAGE)
-export class ImportsController {
+export class MigrationImportsController {
   constructor(private readonly importsService: ImportsService) {}
 
   @Get('template')
-  @ApiOperation({ summary: '下载历史租约迁入模板（单工作表）' })
+  @ApiOperation({ summary: '下载数据迁入模板（公寓台账 + 租约台账双工作表）' })
   @ApiProduces(XLSX_CONTENT_TYPE)
   downloadTemplate(@Res() res: Response): void {
     this.sendWorkbook(
       res,
       this.importsService.generateTemplate(),
-      'lease-import-template.xlsx',
+      'migration-import-template.xlsx',
     );
   }
 
@@ -78,7 +82,7 @@ export class ImportsController {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'Excel 文件（.xlsx）',
+          description: 'Excel 文件（.xlsx，含公寓台账与租约台账两个工作表）',
         },
       },
     },
@@ -149,32 +153,37 @@ export class ImportsController {
     );
   }
 
-  @Post('batches/:batchId/rows')
-  @ApiOperation({ summary: '在线新增一行租约资料' })
+  @Post('batches/:batchId/rows/:sheet')
+  @ApiOperation({
+    summary: '在线新增一行（apartments=公寓台账 / leases=租约台账）',
+  })
   async addBatchRow(
     @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('sheet') sheet: string,
     @Body() input: ImportRowSetDto,
   ): Promise<ImportBatch> {
-    return this.importsService.addRow(batchId, input.set);
+    return this.importsService.addRow(batchId, sheet, input.set);
   }
 
-  @Put('batches/:batchId/rows/:rowNumber')
+  @Put('batches/:batchId/rows/:sheet/:rowNumber')
   @ApiOperation({ summary: '在线编辑一行并重新校验' })
   async updateBatchRow(
     @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('sheet') sheet: string,
     @Param('rowNumber', ParseIntPipe) rowNumber: number,
     @Body() input: ImportRowSetDto,
   ): Promise<ImportBatch> {
-    return this.importsService.updateRow(batchId, rowNumber, input.set);
+    return this.importsService.updateRow(batchId, sheet, rowNumber, input.set);
   }
 
-  @Delete('batches/:batchId/rows/:rowNumber')
-  @ApiOperation({ summary: '删除一行租约资料' })
+  @Delete('batches/:batchId/rows/:sheet/:rowNumber')
+  @ApiOperation({ summary: '删除一行' })
   async deleteBatchRow(
     @Param('batchId', ParseUUIDPipe) batchId: string,
+    @Param('sheet') sheet: string,
     @Param('rowNumber', ParseIntPipe) rowNumber: number,
   ): Promise<ImportBatch> {
-    return this.importsService.removeRow(batchId, rowNumber);
+    return this.importsService.removeRow(batchId, sheet, rowNumber);
   }
 
   @Get('batches/:batchId/download')
@@ -187,16 +196,19 @@ export class ImportsController {
     this.sendWorkbook(
       res,
       await this.importsService.downloadBatch(batchId),
-      `lease-import-${batchId}.xlsx`,
+      `migration-import-${batchId}.xlsx`,
     );
   }
 
   @Post('batches/:batchId/confirm')
-  @ApiOperation({ summary: '提交迁入：整批校验通过后一次性落地并启用经营' })
+  @ApiOperation({
+    summary:
+      '提交迁入：整批校验通过后同一事务先落公寓（接管交付）再落租约，启用经营',
+  })
   confirmBatch(
     @Param('batchId', ParseUUIDPipe) batchId: string,
     @CurrentUser() user: User,
-  ): Promise<ImportConfirmResultDto> {
+  ): Promise<MigrationConfirmResultDto> {
     return this.importsService.confirm(batchId, user.id);
   }
 

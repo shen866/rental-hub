@@ -162,7 +162,9 @@ describe('BatchMeterReadingModal', () => {
 
   it('移除一行后提交不含该房间', async () => {
     setupModal();
-    await userEvent.click(screen.getAllByRole('button', { name: /移除/ })[1]);
+    // 深层 Table 内的按钮用可见文本查询：jsdom 30 的 getComputedStyle 在 role 查询的
+    // isInaccessible 中对深层嵌套元素存在指数级性能缺陷，高并发下会导致测试卡死
+    await userEvent.click(screen.getAllByText('移除')[1]);
     await submit();
     await waitFor(() => expect(batch.mutate).toHaveBeenCalledTimes(1), {
       timeout: 3000,

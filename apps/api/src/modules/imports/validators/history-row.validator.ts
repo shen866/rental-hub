@@ -27,7 +27,7 @@ const MAX_AMOUNT = 99_999_999;
 /** 文本字段长度上限：数据库存在性检查由批次服务另行执行 */
 const TEXT_LIMITS: Partial<Record<ImportBatchRowField, number>> = {
   leaseRef: 40,
-  apartmentName: 100,
+  apartmentCode: 50,
   roomNo: 50,
   tenantName: 50,
   tenantPhone: 20,
@@ -73,13 +73,13 @@ export class HistoryRowValidator {
 
   /** 文本字段：必填列、非空白、长度受限 */
   private validateTexts(row: ImportBatchRow, errors: ImportRowError[]): void {
-    for (const field of ['apartmentName', 'roomNo'] as const)
+    for (const field of ['apartmentCode', 'roomNo'] as const)
       if (row[field] === undefined)
         errors.push(
           this.error(
             row.rowNumber,
             field,
-            `请填写${field === 'apartmentName' ? '公寓名称' : '房间号'}`,
+            `请填写${field === 'apartmentCode' ? '公寓编号' : '房间号'}`,
           ),
         );
     for (const [field, limit] of Object.entries(TEXT_LIMITS) as [
@@ -119,15 +119,15 @@ export class HistoryRowValidator {
         );
       else seenRefs.set(row.leaseRef, row.rowNumber);
     }
-    if (row.apartmentName && row.roomNo) {
-      const roomKey = `${row.apartmentName.toLowerCase()}|${row.roomNo}`;
+    if (row.apartmentCode && row.roomNo) {
+      const roomKey = `${row.apartmentCode.toLowerCase()}|${row.roomNo}`;
       const previous = seenRooms.get(roomKey);
       if (previous !== undefined)
         errors.push(
           this.error(
             row.rowNumber,
             'roomNo',
-            `房间 ${row.apartmentName} ${row.roomNo} 与第 ${previous} 行重复，同一房间只能有一行`,
+            `房间 ${row.apartmentCode} ${row.roomNo} 与第 ${previous} 行重复，同一房间只能有一行`,
           ),
         );
       else seenRooms.set(roomKey, row.rowNumber);

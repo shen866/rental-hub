@@ -2,50 +2,57 @@ import { useMemo } from 'react';
 import { DatePicker, Form, Input, InputNumber, Modal } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
-import {
-  getImportsControllerGetBatchQueryKey,
-  useImportsControllerAddBatchRow,
-  useImportsControllerUpdateBatchRow,
-} from '@rental-hub/api-client';
-import type { ImportBatchRowsItem } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
-import { IMPORT_FIELDS, rowValue, type ImportFieldDef } from './import-fields';
+import {
+  rowNumberOf,
+  rowValue,
+  type ImportBatchRowItem,
+  type ImportFieldDef,
+  type MigrationSheetKey,
+} from './import-fields';
+import type { ImportKindConfig } from './import-kind';
 
 const DATE_FIELD = 'YYYY-MM-DD';
 
-/** 行编辑弹窗：按字段类型渲染控件，保存后服务端整体重校验 */
+/** 行编辑弹窗：按当前工作表的字段类型渲染控件，保存后服务端整体重校验 */
 export default function BatchRowFormModal({
   batchId,
+  config,
+  sheet,
   open,
   initial,
   onClose,
 }: {
   batchId: string;
+  config: ImportKindConfig;
+  sheet: MigrationSheetKey;
   open: boolean;
-  initial: ImportBatchRowsItem | null;
+  initial: ImportBatchRowItem | null;
   onClose: () => void;
 }) {
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<Record<string, unknown>>();
   const isEdit = initial !== null;
+  const sheetConfig = config.sheets.find((item) => item.key === sheet);
+  const fields = sheetConfig?.fields ?? [];
 
-  const updateMutation = useImportsControllerUpdateBatchRow({
+  const updateMutation = config.hooks.useUpdateBatchRow({
     mutation: {
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: getImportsControllerGetBatchQueryKey(batchId),
+          queryKey: config.hooks.getGetBatchQueryKey(batchId),
         });
         onClose();
       },
       onError: showError,
     },
   });
-  const addMutation = useImportsControllerAddBatchRow({
+  const addMutation = config.hooks.useAddBatchRow({
     mutation: {
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: getImportsControllerGetBatchQueryKey(batchId),
+          queryKey: config.hooks.getGetBatchQueryKey(batchId),
         });
         onClose();
       },
@@ -56,7 +63,7 @@ export default function BatchRowFormModal({
   /** 表单值 → 服务端行字段：日期格式化，空值清除该列 */
   const buildSet = (values: Record<string, unknown>) => {
     const set: Record<string, string | number | null> = {};
-    for (const field of IMPORT_FIELDS) {
+    for (const field of fields) {
       const value = values[field.field];
       if (value === undefined || value === null || value === '') {
         set[field.field] = null;
@@ -75,26 +82,27 @@ export default function BatchRowFormModal({
     if (isEdit)
       updateMutation.mutate({
         batchId,
-        rowNumber: (initial as { rowNumber: number }).rowNumber,
+        sheet,
+        rowNumber: rowNumberOf(initial),
         data: { set },
       });
-    else addMutation.mutate({ batchId, data: { set } });
+    else addMutation.mutate({ batchId, sheet, data: { set } });
   };
 
   const initialValues = useMemo(() => {
     if (!initial) return {};
     const values: Record<string, string | number | undefined> = {};
-    for (const field of IMPORT_FIELDS)
+    for (const field of fields)
       values[field.field] = rowValue(initial, field.field);
     return values;
-  }, [initial]);
+  }, [initial, fields]);
 
   return (
     <Modal
       title={
         isEdit
-          ? `编辑第 ${(initial as { rowNumber: number }).rowNumber} 行`
-          : '新增行'
+          ? `编辑${sheetConfig?.title ?? ''}第 ${rowNumberOf(initial)} 行`
+          : `新增${sheetConfig?.rowLabel ?? ''}行`
       }
       open={open}
       onCancel={onClose}
@@ -109,9 +117,7 @@ export default function BatchRowFormModal({
         form={form}
         layout="vertical"
         initialValues={initialValues}
-        key={
-          isEdit ? `row-${(initial as { rowNumber: number }).rowNumber}` : 'new'
-        }
+        key={isEdit ? `row-${sheet}-${rowNumberOf(initial)}` : `new-${sheet}`}
       >
         <div
           style={{
@@ -120,7 +126,7 @@ export default function BatchRowFormModal({
             gap: '0 16px',
           }}
         >
-          {IMPORT_FIELDS.map((field) => (
+          {fields.map((field) => (
             <Form.Item
               key={field.field}
               name={field.field}

@@ -1,5 +1,9 @@
 import type { EntityManager } from 'typeorm';
-import { Apartment } from '../../apartments/entities/apartment.entity';
+import { BadRequestException } from '@nestjs/common';
+import {
+  Apartment,
+  ApartmentStatus,
+} from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { Meter } from '../../apartments/entities/meter.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
@@ -41,7 +45,7 @@ import type { ImportBatchRow } from '../types/history-row.type';
 
 const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
   rowNumber: 2,
-  apartmentName: '阳光公寓',
+  apartmentCode: 'GY001',
   roomNo: '0101',
   startDate: '2026-01-01',
   rentAmount: 1800,
@@ -95,22 +99,20 @@ const setup = () => {
       return repo;
     },
   } as unknown as EntityManager;
-  const givenApartment = () => {
+  const givenApartment = (apartment: object | null = null) => {
+    const resolved = apartment ?? {
+      id: 'apt-1',
+      name: '阳光公寓',
+      status: ApartmentStatus.DELIVERED,
+    };
     const builder = {
       where: () => ({
-        getMany: () =>
-          Promise.resolve([
-            { id: 'apt-1', name: '阳光公寓', status: 'DELIVERED' },
-          ]),
-        getOne: () =>
-          Promise.resolve({
-            id: 'apt-1',
-            name: '阳光公寓',
-            status: 'DELIVERED',
-          }),
+        getMany: () => Promise.resolve([resolved]),
+        getOne: () => Promise.resolve(resolved),
       }),
     };
     repos.get(Apartment)!.createQueryBuilder.mockReturnValue(builder);
+    return resolved;
   };
   const givenRoom = (status: RoomStatus = RoomStatus.VACANT) => {
     const room = { id: 'room-1', roomNo: '0101', apartmentId: 'apt-1', status };
@@ -165,13 +167,13 @@ beforeEach(() => {
 });
 
 describe('HistoryImporter.check', () => {
-  it('公寓不存在时定位到公寓名称', async () => {
+  it('公寓编号不存在时定位到公寓编号列', async () => {
     const { manager, importer } = setup();
     const errors = await importer.check(manager, [row()]);
     expect(errors).toEqual([
       expect.objectContaining({
-        field: 'apartmentName',
-        message: expect.stringContaining('不存在'),
+        field: 'apartmentCode',
+        message: expect.stringContaining('GY001'),
       }),
     ]);
   });
@@ -194,6 +196,23 @@ describe('HistoryImporter.check', () => {
       expect.objectContaining({
         field: 'roomNo',
         message: expect.stringContaining('空置'),
+      }),
+    ]);
+  });
+
+  it('公寓未交付时拒绝迁入在住租约', async () => {
+    const { manager, importer, givenApartment, givenRoom } = setup();
+    givenApartment({
+      id: 'apt-1',
+      name: '阳光公寓',
+      status: ApartmentStatus.DRAFT,
+    });
+    givenRoom();
+    const errors = await importer.check(manager, [row()]);
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'apartmentCode',
+        message: expect.stringContaining('尚未交付'),
       }),
     ]);
   });
@@ -294,6 +313,76 @@ describe('HistoryImporter.check', () => {
         message: expect.stringContaining('押金管理'),
       }),
     ]);
+  });
+});
+
+describe('HistoryImporter.check（注入公寓解析）', () => {
+  it('resolver 解析成功时不再查库，deliveredAssumed 跳过「须已交付」前置', async () => {
+    const { manager, repos, importer } = setup();
+    const errors = await importer.check(manager, [row()], () =>
+      Promise.resolve({
+        apartment: {
+          id: 'migration:gy001',
+          name: '阳光公寓',
+          status: ApartmentStatus.DRAFT,
+        } as Apartment,
+        deliveredAssumed: true,
+      }),
+    );
+    expect(errors).toEqual([]);
+    expect(repos.get(Apartment)!.createQueryBuilder).not.toHaveBeenCalled();
+  });
+
+  it('resolver 返回 DB 公寓（deliveredAssumed=false）时仍按原规则校验交付状态', async () => {
+    const { manager, importer, givenRoom } = setup();
+    givenRoom();
+    const errors = await importer.check(manager, [row()], () =>
+      Promise.resolve({
+        apartment: {
+          id: 'apt-1',
+          name: '阳光公寓',
+          status: ApartmentStatus.TERMINATED,
+        } as Apartment,
+        deliveredAssumed: false,
+      }),
+    );
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'apartmentCode',
+        message: expect.stringContaining('尚未交付'),
+      }),
+    ]);
+  });
+
+  it('resolver 返回 null 时定位到公寓编号列', async () => {
+    const { manager, importer } = setup();
+    const errors = await importer.check(manager, [row()], () =>
+      Promise.resolve(null),
+    );
+    expect(errors).toEqual([
+      expect.objectContaining({
+        field: 'apartmentCode',
+        message: expect.stringContaining('不存在'),
+      }),
+    ]);
+  });
+
+  it('同文件未落库占位公寓（inFilePending）不触碰房间等数据库校验', async () => {
+    const { manager, repos, importer } = setup();
+    const errors = await importer.check(manager, [row()], () =>
+      Promise.resolve({
+        apartment: {
+          id: 'migration:gy001',
+          name: '阳光公寓',
+          status: ApartmentStatus.DELIVERED,
+        } as Apartment,
+        deliveredAssumed: true,
+        inFilePending: true,
+      }),
+    );
+    expect(errors).toEqual([]);
+    // 占位 ID 非 uuid，绝不能用去查询房间等数据库记录
+    expect(repos.get(Room)!.findOne).not.toHaveBeenCalled();
   });
 });
 
@@ -529,5 +618,41 @@ describe('HistoryImporter.execute', () => {
     expect(repos.get(LeaseFee)!.save).toHaveBeenCalledWith(
       expect.objectContaining({ type: FeeType.MANAGEMENT, amount: 80 }),
     );
+  });
+
+  it('注入 resolver 时按预解析公寓落地，resolver 返回 null 抛错回滚', async () => {
+    const { manager, repos, importer, givenRoom } = setup();
+    givenRoom();
+    const resolved = {
+      id: 'apt-9',
+      name: '同文件公寓',
+      status: ApartmentStatus.DELIVERED,
+    } as Apartment;
+    const { outcomes } = await importer.execute(
+      manager,
+      [row()],
+      'batch-1',
+      '台账.xlsx',
+      'op-1',
+      () => Promise.resolve({ apartment: resolved, deliveredAssumed: true }),
+    );
+    expect(outcomes[0]).toMatchObject({ action: 'CREATED' });
+    const leaseSave = repos.get(Lease)!.save.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(leaseSave.roomId).toBeDefined();
+
+    const failing = setup();
+    await expect(
+      failing.importer.execute(
+        failing.manager,
+        [row()],
+        'batch-1',
+        '台账.xlsx',
+        'op-1',
+        () => Promise.resolve(null),
+      ),
+    ).rejects.toThrow(BadRequestException);
   });
 });

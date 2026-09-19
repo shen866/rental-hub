@@ -1,76 +1,75 @@
-import { useState } from 'react';
-import { Alert, App, Button, Space, Upload } from 'antd';
+import { useMemo, useState } from 'react';
+import { Alert, App, Button, Space, Tabs, Upload } from 'antd';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import {
-  getImportsControllerGetBatchQueryKey,
-  getImportsControllerListBatchesQueryKey,
-  useImportsControllerConfirmBatch,
-  useImportsControllerDeleteBatchRow,
-  useImportsControllerRemoveBatch,
-  useImportsControllerUploadBatchFile,
-} from '@rental-hub/api-client';
 import type { ImportBatch } from '@rental-hub/api-client';
 import { ConfirmButton, PageCard } from '../../components';
 import { useErrorMessage } from '../../lib/http';
 import { downloadFile } from './download';
 import BatchRowFormModal from './BatchRowFormModal';
 import BatchRowsTable from './BatchRowsTable';
-import type { ImportBatchRowsItem } from '@rental-hub/api-client';
+import type { ImportBatchRowItem, MigrationSheetKey } from './import-fields';
+import { sheetRowItems } from './import-fields';
+import { API_BASE, type ImportKindConfig } from './import-kind';
 
-const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
+interface EditingRow {
+  sheet: MigrationSheetKey;
+  row: ImportBatchRowItem;
+}
 
-/** 迁入工作台：核对批次行、在线编辑、提交后整批启用经营 */
+/** 迁入工作台：按工作表核对批次行、在线编辑、提交后整批启用经营 */
 export default function BatchWorkbench({
   batchId,
   batch,
+  config,
   loading,
 }: {
   batchId: string;
   batch: ImportBatch;
+  config: ImportKindConfig;
   loading: boolean;
 }) {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState<ImportBatchRowsItem | null>(null);
+  const [activeSheet, setActiveSheet] = useState<MigrationSheetKey>(
+    config.sheets[0]?.key ?? 'apartments',
+  );
+  const [editing, setEditing] = useState<EditingRow | null>(null);
   const [adding, setAdding] = useState(false);
 
   const refreshBatch = async () => {
     await queryClient.invalidateQueries({
-      queryKey: getImportsControllerGetBatchQueryKey(batchId),
+      queryKey: config.hooks.getGetBatchQueryKey(batchId),
     });
   };
 
-  const confirmMutation = useImportsControllerConfirmBatch({
+  const confirmMutation = config.hooks.useConfirmBatch({
     mutation: {
       onSuccess: async (response) => {
         await refreshBatch();
         await queryClient.invalidateQueries({
-          queryKey: getImportsControllerListBatchesQueryKey(),
+          queryKey: config.hooks.getListBatchesQueryKey(),
         });
-        const { created, updated, unchanged } = response.data;
-        message.success(
-          `迁入完成：新建 ${created} 份，更新 ${updated} 份${unchanged ? `，无变化 ${unchanged} 份` : ''}`,
-        );
+        message.success(config.copy.formatConfirmSuccess(response.data));
       },
       onError: showError,
     },
   });
-  const removeMutation = useImportsControllerRemoveBatch({
+  const removeMutation = config.hooks.useRemoveBatch({
     mutation: {
       onSuccess: async () => {
         await queryClient.invalidateQueries({
-          queryKey: getImportsControllerListBatchesQueryKey(),
+          queryKey: config.hooks.getListBatchesQueryKey(),
         });
         message.success('批次已清除');
-        void navigate('/imports/history');
+        void navigate(config.listRoute);
       },
       onError: showError,
     },
   });
-  const uploadMutation = useImportsControllerUploadBatchFile({
+  const uploadMutation = config.hooks.useUploadBatchFile({
     mutation: {
       onSuccess: async () => {
         await refreshBatch();
@@ -79,7 +78,7 @@ export default function BatchWorkbench({
       onError: showError,
     },
   });
-  const deleteRowMutation = useImportsControllerDeleteBatchRow({
+  const deleteRowMutation = config.hooks.useDeleteBatchRow({
     mutation: { onSuccess: refreshBatch, onError: showError },
   });
 
@@ -99,7 +98,7 @@ export default function BatchWorkbench({
   const downloadMutation = useMutation({
     mutationFn: () =>
       downloadFile(
-        `${API_BASE}/staff/imports/history/batches/${batchId}/download`,
+        `${API_BASE}/${config.apiPath}/batches/${batchId}/download`,
         `${batch.fileName}.xlsx`,
       ),
     onError: showError,
@@ -112,14 +111,37 @@ export default function BatchWorkbench({
   /** 提交前的整体确认，明示自动规则结果 */
   const confirmImport = () => {
     modal.confirm({
-      title: `提交迁入 ${batch.totalRows} 行租约？`,
-      content:
-        '提交后系统将生成租约编号、按「全部收齐」登记押金、以上期读数接续水电计费；迁入租约一律按在住处理、立即启用出账，结束日期早于今天的转为不定期租约。批次中任一行校验失败则整批不落地。',
+      title: config.copy.confirmModalTitle(batch.totalRows),
+      content: config.copy.confirmModalContent,
       okText: '确认迁入',
       cancelText: '再看看',
       onOk: () => confirmMutation.mutate({ batchId }),
     });
   };
+
+  const deleteRow = deleteRowMutation.mutate;
+  const sheetTabs = useMemo(
+    () =>
+      config.sheets.map((sheet) => ({
+        key: sheet.key,
+        label: `${sheet.title}（${sheetRowItems(batch.rows, sheet.key).length} 行）`,
+        children: (
+          <BatchRowsTable
+            batch={batch}
+            sheet={sheet.key}
+            fields={sheet.fields}
+            loading={loading}
+            onEdit={(row) => setEditing({ sheet: sheet.key, row })}
+            onDelete={(rowNumber) =>
+              deleteRow({ batchId, sheet: sheet.key, rowNumber })
+            }
+          />
+        ),
+      })),
+    [config, batch, batchId, loading, deleteRow],
+  );
+
+  const formOpen = adding || editing !== null;
 
   return (
     <>
@@ -130,12 +152,12 @@ export default function BatchWorkbench({
             showIcon
             title={
               errorRows
-                ? `共 ${batch.totalRows} 行，${errorRows} 行未通过校验，修正后才能提交迁入`
-                : `共 ${batch.totalRows} 行，全部通过校验，可以提交迁入`
+                ? `两个工作表共 ${batch.totalRows} 行，${errorRows} 行未通过校验，修正后才能提交迁入`
+                : `两个工作表共 ${batch.totalRows} 行，全部通过校验，可以提交迁入`
             }
             description={
               warningCount
-                ? `另有 ${warningCount} 条提示（占位租客、转不定期租约等），已标记在对应行。`
+                ? `另有 ${warningCount} 条提示（${config.copy.warningExamples}），已标记在对应工作表的对应行。`
                 : undefined
             }
           />
@@ -175,26 +197,27 @@ export default function BatchWorkbench({
         </Space>
       </PageCard>
 
-      <PageCard title="租约资料">
-        <BatchRowsTable
-          batch={batch}
-          loading={loading}
-          onEdit={setEditing}
-          onDelete={(rowNumber) =>
-            deleteRowMutation.mutate({ batchId, rowNumber })
-          }
+      <PageCard title="批次行数据">
+        <Tabs
+          activeKey={activeSheet}
+          onChange={(key) => setActiveSheet(key as MigrationSheetKey)}
+          items={sheetTabs}
         />
       </PageCard>
 
-      <BatchRowFormModal
-        batchId={batchId}
-        open={adding || editing !== null}
-        initial={editing}
-        onClose={() => {
-          setAdding(false);
-          setEditing(null);
-        }}
-      />
+      {formOpen && (
+        <BatchRowFormModal
+          batchId={batchId}
+          config={config}
+          sheet={editing?.sheet ?? activeSheet}
+          open
+          initial={editing?.row ?? null}
+          onClose={() => {
+            setAdding(false);
+            setEditing(null);
+          }}
+        />
+      )}
     </>
   );
 }

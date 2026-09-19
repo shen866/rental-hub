@@ -32,8 +32,8 @@ import ExpenseListPage from './pages/expenses/ExpenseListPage';
 import PaymentListPage from './pages/payments/PaymentListPage';
 import DisbursementListPage from './pages/disbursements/DisbursementListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
-import ImportHistoryPage from './pages/imports/ImportHistoryPage';
-import ImportBatchConfirmPage from './pages/imports/ImportBatchConfirmPage';
+import ImportMigrationPage from './pages/imports/ImportMigrationPage';
+import ImportMigrationConfirmPage from './pages/imports/ImportMigrationConfirmPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
 
 dayjs.locale('zh-cn');
@@ -114,12 +114,12 @@ export default function App() {
                         element={<OrganizationPage />}
                       />
                       <Route
-                        path="/imports/history"
-                        element={<ImportHistoryPage />}
+                        path="/imports/migration"
+                        element={<ImportMigrationPage />}
                       />
                       <Route
-                        path="/imports/history/batches/:batchId"
-                        element={<ImportBatchConfirmPage />}
+                        path="/imports/migration/batches/:batchId"
+                        element={<ImportMigrationConfirmPage />}
                       />
                       <Route path="*" element={<Navigate to="/" replace />} />
                     </Route>

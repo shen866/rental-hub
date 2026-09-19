@@ -69,25 +69,59 @@ const UTILITY_FIELDS = [
 const BILL_LOCKED_SUFFIX =
   '该租约已产生账单，仅支持修改租客信息与备注，其余请到租约管理中办理';
 
+/**
+ * 租约行的公寓解析结果：deliveredAssumed 表示公寓来自同文件公寓台账
+ * （同事务内先落公寓并交付），跳过「公寓须已交付」前置检查；
+ * inFilePending 表示该公寓尚未落库（占位档案，无 DB 记录），
+ * 跳过房间占用/读数冲突等依赖数据库记录的校验。
+ */
+export interface LeaseApartmentResolution {
+  apartment: Apartment;
+  deliveredAssumed: boolean;
+  inFilePending?: boolean;
+}
+
+/**
+ * 租约行的公寓解析入口（合并迁入时由外层注入）：
+ * 同文件编号映射优先，其次 DB apartments.code；解析失败返回 null（行级报错）。
+ */
+export type LeaseApartmentResolver = (
+  manager: EntityManager,
+  row: ImportBatchRow,
+) => Promise<LeaseApartmentResolution | null>;
+
 /** 批次执行器：在同一事务内完成「校验通过」行的新建与更新；不发布签约、出账或收款事件。 */
 @Injectable()
 export class HistoryImporter {
   /**
-   * 数据库约束校验（只读）：公寓存在唯一、编号可命中、房间占用不冲突、
+   * 数据库约束校验（只读）：公寓编号可命中、房间占用不冲突、
    * 已出账租约只允许修改租客与备注。与 execute 使用同一套行分类规则。
+   * 公寓解析可注入（合并迁入时由外层按「同文件公寓行优先、DB 编号兜底」预解析）。
    */
   async check(
     manager: EntityManager,
     rows: ImportBatchRow[],
+    resolveApartment?: LeaseApartmentResolver,
   ): Promise<ImportRowError[]> {
     const today = businessToday();
     const errors: ImportRowError[] = [];
     for (const row of rows) {
-      const apartment = await this.findApartment(manager, row, errors);
-      if (!apartment) continue;
+      const resolution = await this.findApartment(
+        manager,
+        row,
+        errors,
+        resolveApartment,
+      );
+      if (!resolution) continue;
       if (row.leaseRef)
-        await this.checkUpdateRow(manager, row, apartment, today, errors);
-      else await this.checkCreateRow(manager, row, apartment, today, errors);
+        await this.checkUpdateRow(
+          manager,
+          row,
+          resolution.apartment,
+          today,
+          errors,
+        );
+      else await this.checkCreateRow(manager, row, resolution, today, errors);
     }
     return errors;
   }
@@ -99,6 +133,7 @@ export class HistoryImporter {
     batchId: string,
     batchName: string,
     operatorId: string,
+    resolveApartment?: LeaseApartmentResolver,
   ): Promise<{ outcomes: ImportRowOutcome[]; warnings: ImportRowWarning[] }> {
     const today = businessToday();
     const warnings: ImportRowWarning[] = [];
@@ -108,7 +143,11 @@ export class HistoryImporter {
       if (row.leaseRef) {
         outcomes.push(await this.updateLease(manager, row));
       } else {
-        const apartment = await this.mustApartment(manager, row);
+        const apartment = await this.mustApartment(
+          manager,
+          row,
+          resolveApartment,
+        );
         const leaseRef = this.allocateRef(refs);
         outcomes.push(
           await this.createLease(
@@ -136,58 +175,100 @@ export class HistoryImporter {
     return { rowNumber: row.rowNumber, field, message };
   }
 
-  /** 公寓名称必须唯一命中（不区分大小写）；不存在或不唯一时定位到公寓名称列 */
+  /**
+   * 公寓解析：注入 resolver 时（合并迁入）按外层口径解析，失败定位到公寓编号列；
+   * 默认按编号命中数据库已迁入公寓（不区分大小写），未命中定位到公寓编号列。
+   */
   private async findApartment(
     manager: EntityManager,
     row: ImportBatchRow,
     errors: ImportRowError[],
-  ) {
-    if (!row.apartmentName) return null;
-    const matches = await manager
+    resolveApartment?: LeaseApartmentResolver,
+  ): Promise<LeaseApartmentResolution | null> {
+    if (resolveApartment) {
+      const resolution = await resolveApartment(manager, row);
+      if (!resolution)
+        errors.push(
+          this.error(
+            row,
+            'apartmentCode',
+            `公寓编号「${row.apartmentCode}」不存在：请在「公寓台账」工作表填写该编号，或核对已迁入公寓的编号`,
+          ),
+        );
+      return resolution;
+    }
+    if (!row.apartmentCode) return null;
+    const apartment = await manager
       .getRepository(Apartment)
       .createQueryBuilder('a')
-      .where('LOWER(a.name) = LOWER(:name)', { name: row.apartmentName })
-      .getMany();
-    if (matches.length === 1) return matches[0];
+      .where('LOWER(a.code) = LOWER(:code)', { code: row.apartmentCode })
+      .getOne();
+    if (apartment) return { apartment, deliveredAssumed: false };
     errors.push(
       this.error(
         row,
-        'apartmentName',
-        matches.length
-          ? `公寓「${row.apartmentName}」名称不唯一，请先处理公寓资料`
-          : `公寓「${row.apartmentName}」不存在，请先创建公寓`,
+        'apartmentCode',
+        `公寓编号「${row.apartmentCode}」不存在：请在「公寓台账」工作表填写该编号，或核对已迁入公寓的编号`,
       ),
     );
     return null;
   }
 
-  private async mustApartment(manager: EntityManager, row: ImportBatchRow) {
+  /** 落地阶段的公寓定位：默认按编号命中数据库；合并迁入由外层预解析 */
+  private async mustApartment(
+    manager: EntityManager,
+    row: ImportBatchRow,
+    resolveApartment?: LeaseApartmentResolver,
+  ) {
+    if (resolveApartment) {
+      const resolution = await resolveApartment(manager, row);
+      if (!resolution)
+        throw new BadRequestException(
+          `公寓编号「${row.apartmentCode}」不存在（第 ${row.rowNumber} 行）`,
+        );
+      return resolution.apartment;
+    }
     const apartment = await manager
       .getRepository(Apartment)
       .createQueryBuilder('a')
-      .where('LOWER(a.name) = LOWER(:name)', { name: row.apartmentName })
+      .where('LOWER(a.code) = LOWER(:code)', { code: row.apartmentCode })
       .getOne();
     if (!apartment)
       throw new BadRequestException(
-        `公寓「${row.apartmentName}」不存在（第 ${row.rowNumber} 行）`,
+        `公寓编号「${row.apartmentCode}」不存在（第 ${row.rowNumber} 行）`,
       );
     return apartment;
   }
 
   /** 按系统生成的编号定位已迁入租约 */
-  private findLeaseByRef(
+  private async findLeaseByRef(
     manager: EntityManager,
     leaseRef: string,
     lock = false,
-  ) {
+  ): Promise<Lease | null> {
+    // TypeORM 对 jsonb 列传入的 Raw 别名不带引号（Lease.importHandover 被 PG 当成小写表名），
+    // 故显式写带引号的实体别名
+    const where = {
+      importHandover: Raw(
+        () => `"Lease"."importHandover"->>'leaseRef' = :leaseRef`,
+        { leaseRef },
+      ),
+    };
+    if (!lock)
+      return manager.getRepository(Lease).findOne({
+        where,
+        relations: { room: { apartment: true }, fees: true },
+      });
+    // FOR UPDATE 不能施加于外连接的可空侧（room/fees 为 LEFT JOIN）：
+    // 先锁主行，再在同一事务内按主键补关联（事务内快照一致）
+    const locked = await manager.getRepository(Lease).findOne({
+      where,
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!locked) return null;
     return manager.getRepository(Lease).findOne({
-      where: {
-        importHandover: Raw((alias) => `${alias}->>'leaseRef' = :leaseRef`, {
-          leaseRef,
-        }),
-      },
+      where: { id: locked.id },
       relations: { room: { apartment: true }, fees: true },
-      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
     });
   }
 
@@ -356,37 +437,43 @@ export class HistoryImporter {
 
   /**
    * 新增行：迁入租约一律按在住处理（结束日期早于今天的转为不定期继续占用出账），
-   * 因此要求空置房间、可经营公寓，且占用区间不与既有租约冲突。
+   * 因此要求空置房间、可经营公寓（同文件公寓行由同事务先交付，跳过此前置），
+   * 且占用区间不与既有租约冲突。
    */
   private async checkCreateRow(
     manager: EntityManager,
     row: ImportBatchRow,
-    apartment: Apartment,
+    resolution: LeaseApartmentResolution,
     today: string,
     errors: ImportRowError[],
   ) {
+    const { apartment, deliveredAssumed, inFilePending } = resolution;
     if (!row.roomNo || !row.startDate) return;
-    const room = await manager.getRepository(Room).findOne({
-      where: { apartmentId: apartment.id, roomNo: row.roomNo },
-    });
-    if (room) {
-      if (room.status !== RoomStatus.VACANT) {
-        errors.push(
-          this.error(
-            row,
-            'roomNo',
-            `房间 ${row.roomNo} 当前不是空置，不能迁入在住租约`,
-          ),
-        );
-        return;
+    // 同文件未落库的占位公寓没有 DB 房间记录，房间占用/读数冲突校验无从谈起，落库时新建
+    let room: Room | null = null;
+    if (!inFilePending) {
+      room = await manager.getRepository(Room).findOne({
+        where: { apartmentId: apartment.id, roomNo: row.roomNo },
+      });
+      if (room) {
+        if (room.status !== RoomStatus.VACANT) {
+          errors.push(
+            this.error(
+              row,
+              'roomNo',
+              `房间 ${row.roomNo} 当前不是空置，不能迁入在住租约`,
+            ),
+          );
+          return;
+        }
+        await this.assertIntervalFree(manager, row, room, today, errors);
       }
-      await this.assertIntervalFree(manager, row, room, today, errors);
     }
-    if (apartment.status !== ApartmentStatus.DELIVERED)
+    if (!deliveredAssumed && apartment.status !== ApartmentStatus.DELIVERED)
       errors.push(
         this.error(
           row,
-          'apartmentName',
+          'apartmentCode',
           `公寓「${apartment.name}」尚未交付或已停止经营，在住租约暂不能迁入`,
         ),
       );

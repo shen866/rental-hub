@@ -46,7 +46,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/disbursements': '付款记录',
   '/deposits': '押金台账',
   '/organization': '组织管理',
-  '/imports/history': '数据迁移 · 迁入确认',
+  '/imports/migration': '数据迁入',
 };
 
 /** 所有菜单关联的顶级路由，用于高亮 */
@@ -65,7 +65,7 @@ const MENU_KEYS = [
   '/disbursements',
   '/deposits',
   '/organization',
-  '/imports/history',
+  '/imports/migration',
 ];
 
 function matchedMenuKey(pathname: string): string {
@@ -260,11 +260,16 @@ export default function AdminLayout() {
             label: '组织管理',
             path: '/organization',
           },
+        ],
+      },
+      {
+        title: '数据迁移',
+        items: [
           {
-            key: '/imports/history',
+            key: '/imports/migration',
             icon: <ImportOutlined />,
-            label: '数据迁移',
-            path: '/imports/history',
+            label: '数据迁入',
+            path: '/imports/migration',
           },
         ],
       },
