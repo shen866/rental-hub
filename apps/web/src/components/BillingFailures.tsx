@@ -49,7 +49,7 @@ export default function BillingFailures() {
         title="出账失败记录"
         open={open}
         onClose={() => setOpen(false)}
-        size="large"
+        width={800}
       >
         <Table
           rowKey="id"
