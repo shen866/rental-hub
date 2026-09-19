@@ -16,7 +16,9 @@ import {
   Tooltip,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
+  getCheckoutsControllerListQueryKey,
   useBillsControllerGetById,
   useCheckoutsControllerGetById,
   useCheckoutsControllerVoid,
@@ -114,6 +116,7 @@ export default function CheckoutDetailPage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
   const checkout = (data?.data ?? null) as CheckoutDetail | null;
@@ -135,6 +138,11 @@ export default function CheckoutDetailPage() {
         message.success('结算已作废，租约/合同已回退，可重新结算');
         setVoidOpen(false);
         voidForm.resetFields();
+        void settlementBillQuery.refetch();
+        void refetch();
+        void queryClient.invalidateQueries({
+          queryKey: getCheckoutsControllerListQueryKey(),
+        });
       },
       onError: showError,
     },

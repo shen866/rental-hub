@@ -71,6 +71,7 @@ export function TerminateMasterLeaseModal({
   open,
   mode,
   masterLeaseId,
+  amountsLoading,
   unpaidExpensesTotal,
   depositAvailable,
   onClose,
@@ -79,6 +80,7 @@ export function TerminateMasterLeaseModal({
   open: boolean;
   mode: 'terminate' | 'force';
   masterLeaseId: string;
+  amountsLoading: boolean;
   unpaidExpensesTotal: number;
   depositAvailable: number;
   onClose: () => void;
@@ -166,8 +168,9 @@ export function TerminateMasterLeaseModal({
         />
       )}
       <Typography.Paragraph type="secondary">
-        未结应付合计：{formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：
-        {formatAmount(depositAvailable)} 元。
+        {amountsLoading
+          ? '未结应付与押金数据加载中…'
+          : `未结应付合计：${formatAmount(unpaidExpensesTotal)} 元；房东押金可用额：${formatAmount(depositAvailable)} 元。`}
         {isForce
           ? '将结清未结应付，押金按房东验收结果扣减/回收。'
           : '退房将结清未结应付，押金按房东验收结果扣减/回收。'}

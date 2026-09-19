@@ -91,6 +91,13 @@ export default function MasterLeaseDetailPage() {
     void detailQuery.refetch();
   };
 
+  const handleTerminateSaved = () => {
+    refetchDetail();
+    void queryClient.invalidateQueries({
+      queryKey: getExpensesControllerListQueryKey({ masterLeaseId: id }),
+    });
+  };
+
   const activateMutation = useMasterLeasesControllerActivate({
     mutation: {
       onSuccess: () => {
@@ -281,10 +288,11 @@ export default function MasterLeaseDetailPage() {
         open={terminateMode !== null}
         mode={terminateMode ?? 'terminate'}
         masterLeaseId={id}
+        amountsLoading={expensesQuery.isLoading || depositQuery.isLoading}
         unpaidExpensesTotal={unpaidExpensesTotal}
         depositAvailable={depositAvailable}
         onClose={() => setTerminateMode(null)}
-        onSaved={refetchDetail}
+        onSaved={handleTerminateSaved}
       />
     </Space>
   );

@@ -282,21 +282,25 @@ export default function DepositLedgerPage() {
         <div className="ux-kpi-grid" style={{ marginBottom: 20 }}>
           <StatCard
             title="收租客押金负债（可用额合计）"
-            value={tenantLiability}
+            value={tenantQuery.isLoading ? null : tenantLiability}
             amount
             tone="red"
             sub="应向租客退还的押金总额"
           />
           <StatCard
             title="付房东押金资产（可用额合计）"
-            value={landlordAsset}
+            value={landlordQuery.isLoading ? null : landlordAsset}
             amount
             tone="green"
             sub="垫付给房东、可回收的押金总额"
           />
           <StatCard
             title="押金净头寸（负债 − 资产）"
-            value={tenantLiability - landlordAsset}
+            value={
+              tenantQuery.isLoading || landlordQuery.isLoading
+                ? null
+                : tenantLiability - landlordAsset
+            }
             amount
             sub="正数代表资金被占用，负数代表持有租客资金"
           />
@@ -316,7 +320,10 @@ export default function DepositLedgerPage() {
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={tenantStatus}
-                      onChange={(value) => setTenantStatus(value)}
+                      onChange={(value) => {
+                        setTenantStatus(value);
+                        tenantPagination.setPage(1);
+                      }}
                     />
                     <Typography.Text type="secondary">
                       展开行可查看押金流水
@@ -361,7 +368,10 @@ export default function DepositLedgerPage() {
                       style={{ width: 160 }}
                       options={enumOptions(DEPOSIT_STATUS)}
                       value={landlordStatus}
-                      onChange={(value) => setLandlordStatus(value)}
+                      onChange={(value) => {
+                        setLandlordStatus(value);
+                        landlordPagination.setPage(1);
+                      }}
                     />
                     <Typography.Text type="secondary">
                       展开行可查看押金流水

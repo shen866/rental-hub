@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 export interface ActionMenuItem {
   key: string;
   label: ReactNode;
-  onClick: () => void;
+  onClick: () => void | Promise<unknown>;
   /** 危险操作：菜单项标红，配合 confirm 时确认按钮也为红色 */
   danger?: boolean;
   /** 需要二次确认的操作提供确认文案（Dropdown 内无法挂 Popconfirm，用 Modal 确认） */
@@ -41,7 +41,7 @@ export default function ActionMenu({ items }: ActionMenuProps) {
       });
       return;
     }
-    item.onClick();
+    void item.onClick();
   };
 
   const menu: MenuProps = {

@@ -23,9 +23,11 @@ import {
 } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
   BillItemCategory,
+  getLeasesControllerListQueryKey,
   useBillsControllerList,
   useLeasesControllerActivate,
   useLeasesControllerGetById,
@@ -91,6 +93,7 @@ export default function LeaseDetailPage() {
   const navigate = useNavigate();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const queryClient = useQueryClient();
 
   const [tenantModalOpen, setTenantModalOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<ActionModal>(null);
@@ -119,6 +122,9 @@ export default function LeaseDetailPage() {
     setActiveModal(null);
     void refetch();
     void billsQuery.refetch();
+    void queryClient.invalidateQueries({
+      queryKey: getLeasesControllerListQueryKey(),
+    });
   };
 
   const activateMutation = useLeasesControllerActivate({
@@ -137,6 +143,9 @@ export default function LeaseDetailPage() {
             : '已关闭到期自动续租',
         );
         void refetch();
+        void queryClient.invalidateQueries({
+          queryKey: getLeasesControllerListQueryKey(),
+        });
       },
       onError: showError,
     },
@@ -519,7 +528,7 @@ export default function LeaseDetailPage() {
             children: (
               <Table<Bill>
                 rowKey="id"
-                loading={billsQuery.isLoading}
+                loading={billsQuery.isFetching}
                 dataSource={bills}
                 pagination={{ ...billsPagination, total: billsTotal }}
                 onRow={() => ({

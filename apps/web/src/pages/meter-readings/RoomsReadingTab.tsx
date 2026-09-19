@@ -110,7 +110,7 @@ export function RoomsReadingTab() {
         message.success('抄表读数已录入');
         setRecording(null);
         void refreshRooms();
-        void historyQuery.refetch();
+        if (historyRoom) void historyQuery.refetch();
       },
       onError: showError,
     },
@@ -123,6 +123,7 @@ export function RoomsReadingTab() {
     items: ReadingCorrectionItem[],
     reason: string,
   ) => {
+    if (correctMutation.isPending) return;
     try {
       let recalculated = 0;
       for (const item of items) {
@@ -143,12 +144,12 @@ export function RoomsReadingTab() {
           : '读数已更正',
       );
       setCorrecting(null);
-      void historyQuery.refetch();
+      if (historyRoom) void historyQuery.refetch();
       void refreshRooms();
     } catch (error) {
       // 部分读数可能已更正成功，刷新历史让界面回到真实状态
       showError(error);
-      void historyQuery.refetch();
+      if (historyRoom) void historyQuery.refetch();
     }
   };
 

@@ -1,4 +1,4 @@
-import { Alert, Button } from 'antd';
+import { Alert, Button, Spin } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PageCard, PageHeader } from '../../components';
 import BatchWorkbench from './BatchWorkbench';
@@ -36,6 +36,13 @@ export default function BatchConfirmPage({
             title="批次加载失败"
             action={<Button onClick={() => void refetch()}>重试</Button>}
           />
+        </PageCard>
+      )}
+      {isLoading && !batch && (
+        <PageCard>
+          <div style={{ padding: 32, textAlign: 'center' }}>
+            <Spin />
+          </div>
         </PageCard>
       )}
       {batch &&

@@ -165,6 +165,10 @@ export default function TenantListPage() {
                 setKeyword(value.trim());
                 setPage(1);
               }}
+              onClear={() => {
+                setKeyword('');
+                setPage(1);
+              }}
             />
             <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
               新建租客

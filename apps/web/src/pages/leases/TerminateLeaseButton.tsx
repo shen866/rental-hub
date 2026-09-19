@@ -170,6 +170,7 @@ export default function TerminateLeaseButton({
         onOk={() => {
           if (lease) terminateForm.submit();
         }}
+        okButtonProps={{ disabled: !lease }}
         confirmLoading={terminateMutation.isPending}
         destroyOnHidden
       >

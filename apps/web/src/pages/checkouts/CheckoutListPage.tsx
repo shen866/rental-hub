@@ -150,6 +150,8 @@ export default function CheckoutListPage() {
   // 是否带筛选：无筛选的空态给新手指引，有筛选则提示无匹配结果
   const hasFilter =
     segment !== 'all' || !!apartmentId || !!keyword.trim() || earlyOnly;
+  // 客户端过滤（公寓/关键词/仅看提前退租）只作用于当前页，分页器须按过滤后条数重新计算
+  const clientFilterActive = !!apartmentId || !!keyword.trim() || earlyOnly;
 
   const columns: ColumnsType<CheckoutRow> = [
     {
@@ -307,7 +309,11 @@ export default function CheckoutListPage() {
               <EmptyState text="还没有退房记录；在租约详情页点「退租」即可发起退房结算" />
             ),
           }}
-          pagination={{ ...pagination, total }}
+          pagination={
+            clientFilterActive
+              ? { ...pagination, current: 1, total: filtered.length }
+              : { ...pagination, total }
+          }
         />
       </PageCard>
     </div>
