@@ -1,13 +1,14 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   IsUUID,
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { Bill } from '../entities/bill.entity';
+import { Bill, BillSource } from '../entities/bill.entity';
 
 /** 按租约分组（按房间视图）查询参数 */
 export class LeaseBillGroupsQueryDto extends PaginationQueryDto {
@@ -32,6 +33,11 @@ export class LeaseBillGroupsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   leaseId?: string;
+
+  /** 排除某来源的账单（如账单收款页排除退租结算单） */
+  @IsOptional()
+  @IsEnum(BillSource)
+  excludeSource?: BillSource;
 }
 
 /** 租约级未结账单分组（账单「按房间」视图与一次收齐的载体） */

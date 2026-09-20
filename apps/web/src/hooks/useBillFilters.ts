@@ -138,12 +138,16 @@ export function useBillFilters() {
     setPage(1);
   };
 
-  /** 三类查询共用的内容筛选参数（关键词/公寓/租约，不含状态维度） */
+  /**
+   * 三类查询共用的内容筛选参数（关键词/公寓/租约，不含状态维度）。
+   * 账单收款页只面向周期收款：退租结算单归属退房结算页，统一排除。
+   */
   const filterParams = useMemo(
     (): BillsControllerStatusCountsParams => ({
       keyword: debouncedKeyword || undefined,
       apartmentId,
       leaseId,
+      excludeSource: 'SETTLEMENT',
     }),
     [debouncedKeyword, apartmentId, leaseId],
   );

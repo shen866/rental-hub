@@ -47,6 +47,8 @@ interface BillFilters {
   keyword?: string;
   apartmentId?: string;
   leaseId?: string;
+  /** 排除某来源的账单（账单收款页排除退租结算单） */
+  excludeSource?: BillSource;
 }
 
 export const isBillOverdue = (
@@ -189,6 +191,11 @@ export class BillsService {
         '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
         { keyword: `%${escaped}%` },
       );
+    }
+    if (filters.excludeSource) {
+      qb.andWhere('bill.source != :excludeSource', {
+        excludeSource: filters.excludeSource,
+      });
     }
   }
 
@@ -388,6 +395,11 @@ export class BillsService {
       })
       .orderBy('bill."billingDate"', 'ASC')
       .addOrderBy('bill.id', 'ASC');
+    if (query.excludeSource) {
+      billsQb.andWhere('bill.source != :excludeSource', {
+        excludeSource: query.excludeSource,
+      });
+    }
     if (query.overdue === true) {
       billsQb.andWhere(groupOverdueSql, { groupToday: today });
     }

@@ -23,6 +23,7 @@ export type AllocatableBill = Pick<
   'id' | 'totalAmount' | 'paidAmount' | 'status'
 >;
 
+/** 把一笔收款（+减免）按账单顺序分摊：实收优先填满旧账单，减免只补实收后的尾差。负剩余账单（结算退付单）不参与收款分摊，由「登记退付」单独办理。 */
 export function allocatePayment(
   bills: AllocatableBill[],
   paymentAmount: number,

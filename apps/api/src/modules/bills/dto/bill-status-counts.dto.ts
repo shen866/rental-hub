@@ -1,4 +1,11 @@
-import { IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { BillSource } from '../entities/bill.entity';
 
 /** 账单分段计数查询参数（与账单列表共用筛选维度，不含状态） */
 export class BillStatusCountsQueryDto {
@@ -17,6 +24,11 @@ export class BillStatusCountsQueryDto {
   @IsOptional()
   @IsUUID()
   leaseId?: string;
+
+  /** 排除某来源的账单（如账单收款页排除退租结算单） */
+  @IsOptional()
+  @IsEnum(BillSource)
+  excludeSource?: BillSource;
 }
 
 /**
