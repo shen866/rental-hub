@@ -3,12 +3,12 @@ import {
   App,
   Button,
   DatePicker,
+  Flex,
   Select,
   Space,
   Table,
   Typography,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   usePaymentsControllerList,
@@ -25,14 +25,15 @@ import {
   EnumStatusTag,
   FlowReversalTag,
   MoneyText,
-  PageCard,
-  PageHeader,
+  ResizableTable,
   ReverseFlowModal,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 
-export default function PaymentListPage() {
+/** 收款流水 Tab：方式与时间段筛选 + 流水表 + 冲正。 */
+export default function PaymentFlowsTab() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -75,17 +76,20 @@ export default function PaymentListPage() {
       )
     : '';
 
-  const columns: ColumnsType<Payment> = [
+  const columns: ResizableColumnType<Payment>[] = [
     {
       title: '收款时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
       width: 160,
+      minWidth: 130,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '房间 / 租客',
       key: 'room',
+      width: 150,
+      minWidth: 110,
       render: (_, record) => {
         const roomNo = record.bill?.lease?.room?.roomNo;
         const tenantName = record.bill?.lease?.tenant?.name;
@@ -98,6 +102,7 @@ export default function PaymentListPage() {
       title: '账单出账日',
       key: 'billingDate',
       width: 115,
+      minWidth: 100,
       render: (_, record) => formatDate(record.bill?.billingDate),
     },
     {
@@ -105,6 +110,7 @@ export default function PaymentListPage() {
       dataIndex: 'amount',
       key: 'amount',
       width: 150,
+      minWidth: 120,
       align: 'right',
       render: (value: number, record) => (
         <Space size={4}>
@@ -121,6 +127,7 @@ export default function PaymentListPage() {
       dataIndex: 'discountAmount',
       key: 'discountAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -130,6 +137,7 @@ export default function PaymentListPage() {
       dataIndex: 'method',
       key: 'method',
       width: 100,
+      minWidth: 90,
       render: (value: string) => (
         <EnumStatusTag map={PAYMENT_METHOD} value={value} />
       ),
@@ -138,18 +146,23 @@ export default function PaymentListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 160,
+      minWidth: 120,
       ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
       title: '操作人',
       key: 'recordedBy',
+      width: 110,
+      minWidth: 90,
       render: (_, record) => record.recordedBy?.username ?? '-',
     },
     {
       title: '操作',
       key: 'action',
-      width: 80,
+      width: 90,
+      minWidth: 90,
       fixed: 'right',
       render: (_, record) =>
         isReversibleFlow(record) ? (
@@ -169,65 +182,58 @@ export default function PaymentListPage() {
 
   return (
     <>
-      <PageHeader
-        title="收款记录"
-        sub="全部收款流水，可按收款方式与时间段筛选，支持按账期核对金额。"
-        actions={
-          <>
-            <Select
-              allowClear
-              placeholder="请选择收款方式"
-              style={{ width: 160 }}
-              options={enumOptions(PAYMENT_METHOD)}
-              value={method}
-              onChange={(value) => setMethod(value)}
-            />
-            <DatePicker.RangePicker
-              id={rangeId}
-              value={range}
-              onChange={(value) => setRange(value)}
-              placeholder={['收款开始日', '收款结束日']}
-            />
-          </>
-        }
-      />
-      <PageCard>
-        <Table<Payment>
-          rowKey="id"
-          loading={isLoading || isFetching}
-          dataSource={payments}
-          columns={columns}
-          sticky={tableSticky}
-          locale={{
-            emptyText:
-              method || range ? (
-                <EmptyState text="没有符合条件的收款记录" />
-              ) : (
-                <EmptyState
-                  icon="💰"
-                  text="还没有收款记录，收到租金后会显示在这里"
-                />
-              ),
-          }}
-          pagination={{ ...pagination, total }}
-          summary={() => (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={3}>
-                <Typography.Text strong>
-                  合计（{payments.length} 笔）
-                </Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={3} align="right">
-                <MoneyText value={totalAmount} tone="green" />
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={4} align="right">
-                {totalDiscount > 0 ? <MoneyText value={totalDiscount} /> : '-'}
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={5} colSpan={4} />
-            </Table.Summary.Row>
-          )}
+      <Flex gap={10} wrap align="center" style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          placeholder="请选择收款方式"
+          style={{ width: 160 }}
+          options={enumOptions(PAYMENT_METHOD)}
+          value={method}
+          onChange={(value) => setMethod(value)}
         />
-      </PageCard>
+        <DatePicker.RangePicker
+          id={rangeId}
+          value={range}
+          onChange={(value) => setRange(value)}
+          placeholder={['收款开始日', '收款结束日']}
+        />
+      </Flex>
+      <ResizableTable<Payment>
+        rowKey="id"
+        loading={isLoading || isFetching}
+        dataSource={payments}
+        columns={columns}
+        sticky={tableSticky}
+        scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText:
+            method || range ? (
+              <EmptyState text="没有符合条件的收款记录" />
+            ) : (
+              <EmptyState
+                icon="💰"
+                text="还没有收款记录，收到租金后会显示在这里"
+              />
+            ),
+        }}
+        pagination={{ ...pagination, total }}
+        summary={() => (
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0} colSpan={3}>
+              <Typography.Text strong>
+                合计（{payments.length} 笔）
+              </Typography.Text>
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={3} align="right">
+              <MoneyText value={totalAmount} tone="green" />
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={4} align="right">
+              {totalDiscount > 0 ? <MoneyText value={totalDiscount} /> : '-'}
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={5} colSpan={4} />
+          </Table.Summary.Row>
+        )}
+      />
 
       <ReverseFlowModal
         open={reverseTarget !== null}

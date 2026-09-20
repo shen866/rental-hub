@@ -30,8 +30,7 @@ import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
 import BillListPage from './pages/bills/BillListPage';
 import MeterReadingTasksPage from './pages/meter-readings/MeterReadingTasksPage';
 import ExpenseListPage from './pages/expenses/ExpenseListPage';
-import PaymentListPage from './pages/payments/PaymentListPage';
-import DisbursementListPage from './pages/disbursements/DisbursementListPage';
+import FlowListPage from './pages/flows/FlowListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
 import ImportMigrationPage from './pages/imports/ImportMigrationPage';
 import ImportMigrationConfirmPage from './pages/imports/ImportMigrationConfirmPage';
@@ -107,7 +106,7 @@ export default function App() {
                         element={<CheckoutDetailPage />}
                       />
                       <Route path="/bills" element={<BillListPage />} />
-                      <Route path="/payments" element={<PaymentListPage />} />
+                      <Route path="/payments" element={<FlowListPage />} />
                       <Route
                         path="/meter-readings"
                         element={<MeterReadingTasksPage />}
@@ -115,7 +114,7 @@ export default function App() {
                       <Route path="/expenses" element={<ExpenseListPage />} />
                       <Route
                         path="/disbursements"
-                        element={<DisbursementListPage />}
+                        element={<Navigate to="/payments" replace />}
                       />
                       <Route path="/deposits" element={<DepositLedgerPage />} />
                       <Route

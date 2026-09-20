@@ -3,12 +3,12 @@ import {
   App,
   Button,
   DatePicker,
+  Flex,
   Select,
   Space,
   Table,
   Typography,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   useDisbursementsControllerList,
@@ -25,14 +25,15 @@ import {
   EnumStatusTag,
   FlowReversalTag,
   MoneyText,
-  PageCard,
-  PageHeader,
+  ResizableTable,
   ReverseFlowModal,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 
-export default function DisbursementListPage() {
+/** 付款流水 Tab：方式与时间段筛选 + 流水表 + 冲正。 */
+export default function DisbursementFlowsTab() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -74,17 +75,20 @@ export default function DisbursementListPage() {
       )
     : '';
 
-  const columns: ColumnsType<Disbursement> = [
+  const columns: ResizableColumnType<Disbursement>[] = [
     {
       title: '付款时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
       width: 160,
+      minWidth: 130,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '公寓 / 房东',
       key: 'apartment',
+      width: 180,
+      minWidth: 140,
       render: (_, record) => {
         const apartmentName = record.expense?.masterLease?.apartment?.name;
         const landlordName = record.expense?.masterLease?.landlord?.name;
@@ -97,6 +101,7 @@ export default function DisbursementListPage() {
       title: '应付截止日',
       key: 'dueDate',
       width: 115,
+      minWidth: 100,
       render: (_, record) => formatDate(record.expense?.dueDate),
     },
     {
@@ -104,6 +109,7 @@ export default function DisbursementListPage() {
       dataIndex: 'amount',
       key: 'amount',
       width: 150,
+      minWidth: 120,
       align: 'right',
       render: (value: number, record) => (
         <Space size={4}>
@@ -120,6 +126,7 @@ export default function DisbursementListPage() {
       dataIndex: 'method',
       key: 'method',
       width: 100,
+      minWidth: 90,
       render: (value: string) => (
         <EnumStatusTag map={PAYMENT_METHOD} value={value} />
       ),
@@ -128,18 +135,23 @@ export default function DisbursementListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 160,
+      minWidth: 120,
       ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
       title: '操作人',
       key: 'paidBy',
+      width: 110,
+      minWidth: 90,
       render: (_, record) => record.paidBy?.username ?? '-',
     },
     {
       title: '操作',
       key: 'action',
-      width: 80,
+      width: 90,
+      minWidth: 90,
       fixed: 'right',
       render: (_, record) =>
         isReversibleFlow(record) ? (
@@ -159,61 +171,54 @@ export default function DisbursementListPage() {
 
   return (
     <>
-      <PageHeader
-        title="付款记录"
-        sub="全部付款流水，可按付款方式与时间段筛选，与应付账单一一对应。"
-        actions={
-          <>
-            <Select
-              allowClear
-              placeholder="请选择付款方式"
-              style={{ width: 160 }}
-              options={enumOptions(PAYMENT_METHOD)}
-              value={method}
-              onChange={(value) => setMethod(value)}
-            />
-            <DatePicker.RangePicker
-              value={range}
-              onChange={(value) => setRange(value)}
-              placeholder={['付款开始日', '付款结束日']}
-            />
-          </>
-        }
-      />
-      <PageCard>
-        <Table<Disbursement>
-          rowKey="id"
-          loading={isLoading || isFetching}
-          dataSource={disbursements}
-          columns={columns}
-          sticky={tableSticky}
-          locale={{
-            emptyText:
-              method || range ? (
-                <EmptyState text="没有符合条件的付款记录" />
-              ) : (
-                <EmptyState
-                  icon="💳"
-                  text="还没有付款记录，向房东付款后会显示在这里"
-                />
-              ),
-          }}
-          pagination={{ ...pagination, total }}
-          summary={() => (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={3}>
-                <Typography.Text strong>
-                  合计（{disbursements.length} 笔）
-                </Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={3} align="right">
-                <MoneyText value={totalAmount} tone="red" />
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={4} colSpan={4} />
-            </Table.Summary.Row>
-          )}
+      <Flex gap={10} wrap align="center" style={{ marginBottom: 12 }}>
+        <Select
+          allowClear
+          placeholder="请选择付款方式"
+          style={{ width: 160 }}
+          options={enumOptions(PAYMENT_METHOD)}
+          value={method}
+          onChange={(value) => setMethod(value)}
         />
-      </PageCard>
+        <DatePicker.RangePicker
+          value={range}
+          onChange={(value) => setRange(value)}
+          placeholder={['付款开始日', '付款结束日']}
+        />
+      </Flex>
+      <ResizableTable<Disbursement>
+        rowKey="id"
+        loading={isLoading || isFetching}
+        dataSource={disbursements}
+        columns={columns}
+        sticky={tableSticky}
+        scroll={{ x: 'max-content' }}
+        locale={{
+          emptyText:
+            method || range ? (
+              <EmptyState text="没有符合条件的付款记录" />
+            ) : (
+              <EmptyState
+                icon="💳"
+                text="还没有付款记录，向房东付款后会显示在这里"
+              />
+            ),
+        }}
+        pagination={{ ...pagination, total }}
+        summary={() => (
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0} colSpan={3}>
+              <Typography.Text strong>
+                合计（{disbursements.length} 笔）
+              </Typography.Text>
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={3} align="right">
+              <MoneyText value={totalAmount} tone="red" />
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={4} colSpan={4} />
+          </Table.Summary.Row>
+        )}
+      />
 
       <ReverseFlowModal
         open={reverseTarget !== null}
