@@ -520,6 +520,22 @@ body {
 
 /* 表格外观保持 antd 默认（页面不单独覆盖）；表头吸顶由各页面经 useStickyTable 注入 Table 的 sticky 属性实现 */
 
+/* 表格列宽拖拽手柄（antd Table 未提供列宽拖拽能力，由 ResizableTable 注入到表头） */
+.ux-col-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  width: 10px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+  user-select: none;
+  touch-action: none;
+}
+.ux-col-resize-handle:hover {
+  background: color-mix(in srgb, var(--primary) 30%, transparent);
+}
+
 /* 数字等宽 / 金额加粗（Dashboard 经营表等） */
 .num {
   font-variant-numeric: tabular-nums;

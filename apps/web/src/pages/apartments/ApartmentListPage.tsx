@@ -7,10 +7,8 @@ import {
   InputNumber,
   Modal,
   Space,
-  Table,
   Tooltip,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -31,8 +29,9 @@ import {
   EnumStatusTag,
   PageCard,
   PageHeader,
+  ResizableTable,
 } from '../../components';
-import type { ActionMenuItem } from '../../components';
+import type { ActionMenuItem, ResizableColumnType } from '../../components';
 import {
   APARTMENT_OPERATION_STATUS,
   APARTMENT_STATUS,
@@ -261,31 +260,42 @@ export default function ApartmentListPage() {
     ];
   };
 
-  const columns: ColumnsType<Apartment> = [
+  const columns: ResizableColumnType<Apartment>[] = [
     {
       title: '名称',
       dataIndex: 'name',
+      width: 140,
+      minWidth: 120,
       render: (name: string, record) => (
         <Link to={`/apartments/${record.id}`}>{name}</Link>
       ),
     },
-    { title: '地址', dataIndex: 'address', ellipsis: true },
+    {
+      title: '地址',
+      dataIndex: 'address',
+      width: 200,
+      minWidth: 140,
+      ellipsis: true,
+    },
     {
       title: '楼层数',
       dataIndex: 'floors',
       width: 100,
+      minWidth: 90,
       render: (floors: number | null | undefined) => floors ?? '-',
     },
     {
       title: '房间数',
       key: 'roomCount',
       width: 100,
+      minWidth: 90,
       render: (_, record) => record.rooms?.length ?? 0,
     },
     {
       title: '空置数',
       key: 'vacantCount',
       width: 100,
+      minWidth: 90,
       render: (_, record) =>
         record.rooms?.filter((room) => room.status === 'VACANT').length ?? 0,
     },
@@ -293,6 +303,7 @@ export default function ApartmentListPage() {
       title: '合同状态',
       dataIndex: 'status',
       width: 120,
+      minWidth: 90,
       render: (value: string) => (
         <EnumStatusTag map={APARTMENT_STATUS} value={value} />
       ),
@@ -301,6 +312,7 @@ export default function ApartmentListPage() {
       title: '经营状态',
       dataIndex: 'operationStatus',
       width: 100,
+      minWidth: 90,
       render: (value: string) => (
         <EnumStatusTag map={APARTMENT_OPERATION_STATUS} value={value} />
       ),
@@ -309,6 +321,7 @@ export default function ApartmentListPage() {
       title: '房东',
       key: 'landlord',
       width: 120,
+      minWidth: 90,
       render: (_, record) => {
         const lease = currentMasterLeaseMap.get(record.id);
         return lease?.landlord?.name ?? '未签约';
@@ -318,12 +331,14 @@ export default function ApartmentListPage() {
       title: '创建时间',
       dataIndex: 'createdAt',
       width: 120,
+      minWidth: 100,
       render: (value: string) => formatDate(value),
     },
     {
       title: '操作',
       key: 'actions',
       width: 200,
+      minWidth: 140,
       fixed: 'right',
       render: (_, record) => (
         <Space>
@@ -355,7 +370,7 @@ export default function ApartmentListPage() {
         }
       />
       <PageCard>
-        <Table<Apartment>
+        <ResizableTable<Apartment>
           rowKey="id"
           loading={isLoading}
           dataSource={apartments}

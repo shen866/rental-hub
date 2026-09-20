@@ -15,7 +15,6 @@ import {
   Space,
   Spin,
   Switch,
-  Table,
   Tabs,
   Tooltip,
   Typography,
@@ -39,7 +38,12 @@ import {
   type RenewLeaseDto,
   type UpdateLeaseDto,
 } from '@rental-hub/api-client';
-import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
+import {
+  DetailHeader,
+  EnumStatusTag,
+  ResizableTable,
+  StatusTag,
+} from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
 import { usePagination } from '../../hooks/usePagination';
@@ -453,17 +457,24 @@ export default function LeaseDetailPage() {
             key: 'fees',
             label: '附加费',
             children: (
-              <Table<LeaseFee>
+              <ResizableTable<LeaseFee>
                 rowKey="id"
                 sticky={tableSticky}
                 dataSource={lease.fees}
+                scroll={{ x: 'max-content' }}
                 pagination={{ pageSize: 20 }}
                 columns={[
-                  { title: '类型', dataIndex: 'name' },
+                  {
+                    title: '类型',
+                    dataIndex: 'name',
+                    width: 120,
+                    minWidth: 90,
+                  },
                   {
                     title: '每期金额',
                     dataIndex: 'amount',
                     width: 110,
+                    minWidth: 100,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -475,22 +486,25 @@ export default function LeaseDetailPage() {
             key: 'deposits',
             label: '押金',
             children: (
-              <Table<Deposit>
+              <ResizableTable<Deposit>
                 rowKey="id"
                 sticky={tableSticky}
                 dataSource={lease.deposits}
+                scroll={{ x: 'max-content' }}
                 pagination={{ pageSize: 20 }}
                 columns={[
                   {
                     title: '类型',
                     dataIndex: 'type',
                     width: 100,
+                    minWidth: 90,
                     render: (v: string) => enumLabel(DEPOSIT_TYPE, v),
                   },
                   {
                     title: '金额',
                     dataIndex: 'amount',
                     width: 110,
+                    minWidth: 100,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -498,6 +512,7 @@ export default function LeaseDetailPage() {
                     title: '已收',
                     dataIndex: 'paidAmount',
                     width: 110,
+                    minWidth: 100,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -505,6 +520,7 @@ export default function LeaseDetailPage() {
                     title: '已退/已抵',
                     key: 'refunded',
                     width: 140,
+                    minWidth: 110,
                     align: 'right',
                     render: (_, record) =>
                       `${formatAmount(record.refundedAmount)} / ${formatAmount(record.deductedAmount)}`,
@@ -513,6 +529,7 @@ export default function LeaseDetailPage() {
                     title: '状态',
                     dataIndex: 'status',
                     width: 100,
+                    minWidth: 80,
                     render: (v: string) => (
                       <EnumStatusTag map={DEPOSIT_STATUS} value={v} />
                     ),
@@ -525,11 +542,12 @@ export default function LeaseDetailPage() {
             key: 'bills',
             label: '账单',
             children: (
-              <Table<Bill>
+              <ResizableTable<Bill>
                 rowKey="id"
                 sticky={tableSticky}
                 loading={billsQuery.isFetching}
                 dataSource={bills}
+                scroll={{ x: 'max-content' }}
                 pagination={{ ...billsPagination, total: billsTotal }}
                 onRow={() => ({
                   style: { cursor: 'pointer' },
@@ -542,12 +560,15 @@ export default function LeaseDetailPage() {
                     title: '账期',
                     key: 'period',
                     width: 210,
+                    minWidth: 180,
                     render: (_, record) =>
                       `${formatDate(record.billingDate)} ~ ${formatDate(record.dueDate)}`,
                   },
                   {
                     title: '类别',
                     key: 'category',
+                    width: 180,
+                    minWidth: 140,
                     render: (_, record) => {
                       const categories = Array.from(
                         new Set(
@@ -571,6 +592,7 @@ export default function LeaseDetailPage() {
                     title: '金额',
                     dataIndex: 'totalAmount',
                     width: 110,
+                    minWidth: 100,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -578,6 +600,7 @@ export default function LeaseDetailPage() {
                     title: '已收',
                     dataIndex: 'paidAmount',
                     width: 110,
+                    minWidth: 100,
                     align: 'right',
                     render: (v: number) => formatAmount(v),
                   },
@@ -585,6 +608,7 @@ export default function LeaseDetailPage() {
                     title: '状态',
                     dataIndex: 'status',
                     width: 100,
+                    minWidth: 80,
                     render: (v: string) => (
                       <EnumStatusTag map={BILL_STATUS} value={v} />
                     ),

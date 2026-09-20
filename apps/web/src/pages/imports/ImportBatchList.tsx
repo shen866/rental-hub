@@ -1,9 +1,12 @@
-import { App, Button, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Space, Tag, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import type { ImportBatch } from '@rental-hub/api-client';
-import { EmptyState } from '../../components';
+import {
+  EmptyState,
+  ResizableTable,
+  type ResizableColumnType,
+} from '../../components';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -35,10 +38,13 @@ export default function ImportBatchList({
     },
   });
   const batches = data?.data?.items ?? [];
-  const columns: ColumnsType<ImportBatch> = [
+  const columns: ResizableColumnType<ImportBatch>[] = [
     {
       title: '文件名',
       key: 'fileName',
+      width: 220,
+      minWidth: 160,
+      ellipsis: true,
       render: (_, batch) => (
         <Link to={`${config.listRoute}/batches/${batch.id}`}>
           {batch.fileName}
@@ -49,6 +55,7 @@ export default function ImportBatchList({
       title: '状态',
       dataIndex: 'status',
       width: 110,
+      minWidth: 90,
       render: (_, batch) =>
         batch.status === 'COMPLETED' ? (
           <Tag color="green">已迁入</Tag>
@@ -56,11 +63,12 @@ export default function ImportBatchList({
           <Tag color="gold">待提交</Tag>
         ),
     },
-    { title: '行数', dataIndex: 'totalRows', width: 90 },
+    { title: '行数', dataIndex: 'totalRows', width: 90, minWidth: 80 },
     {
       title: '未通过行',
       dataIndex: 'failedRows',
       width: 100,
+      minWidth: 90,
       render: (value: number) =>
         value > 0 ? (
           <Typography.Text type="danger">{value}</Typography.Text>
@@ -71,12 +79,14 @@ export default function ImportBatchList({
     {
       title: '创建时间',
       key: 'createdAt',
-      width: 130,
+      width: 120,
+      minWidth: 100,
       render: (_, batch) => formatDate(batch.createdAt),
     },
     {
       title: '操作',
       width: 190,
+      minWidth: 160,
       render: (_, batch) => (
         <Space>
           <Button
@@ -102,7 +112,7 @@ export default function ImportBatchList({
     },
   ];
   return (
-    <Table
+    <ResizableTable
       rowKey="id"
       size="middle"
       columns={columns}
@@ -110,6 +120,7 @@ export default function ImportBatchList({
       sticky={tableSticky}
       loading={isLoading}
       pagination={false}
+      scroll={{ x: 'max-content' }}
       locale={{ emptyText: <EmptyState text="还没有迁移批次" /> }}
     />
   );

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Select, Space, Switch, Table, Tag, Tooltip } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Select, Space, Switch, Tag, Tooltip } from 'antd';
 import {
   BillStatus,
   useApartmentsControllerListOptions,
@@ -38,11 +37,13 @@ import {
   PageCard,
   PageHeader,
   PaymentModal,
+  ResizableTable,
   RoomTenantCell,
   ReverseFlowModal,
   SearchInput,
   SegmentedFilter,
   StatusTag,
+  type ResizableColumnType,
 } from '../../components';
 import {
   billName,
@@ -200,10 +201,12 @@ export default function BillListPage() {
     },
   });
 
-  const roomColumns: ColumnsType<LeaseBillGroupDto> = [
+  const roomColumns: ResizableColumnType<LeaseBillGroupDto>[] = [
     {
       title: '房间 · 租客',
       key: 'room',
+      width: 160,
+      minWidth: 120,
       render: (_, group) => (
         <RoomTenantCell
           title={group.roomNo}
@@ -215,6 +218,8 @@ export default function BillListPage() {
     {
       title: '未结账单',
       key: 'bills',
+      width: 220,
+      minWidth: 160,
       render: (_, group) => {
         const allPending = group.pendingCount === group.unsettled.length;
         return (
@@ -243,6 +248,7 @@ export default function BillListPage() {
       title: '最早截止日',
       key: 'due',
       width: 115,
+      minWidth: 100,
       align: 'right',
       render: (_, group) => formatDate(group.earliestDueDate),
     },
@@ -250,6 +256,7 @@ export default function BillListPage() {
       title: '合计待收',
       key: 'remaining',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, group) => (
         <MoneyText
@@ -262,6 +269,7 @@ export default function BillListPage() {
       title: '状态',
       key: 'status',
       width: 120,
+      minWidth: 80,
       align: 'center',
       render: (_, group) =>
         group.hasOverdue ? (
@@ -272,6 +280,7 @@ export default function BillListPage() {
       title: '操作',
       key: 'actions',
       width: 180,
+      minWidth: 120,
       align: 'right',
       fixed: 'right',
       render: (_, group) => (
@@ -301,10 +310,12 @@ export default function BillListPage() {
     },
   ];
 
-  const billColumns: ColumnsType<Bill> = [
+  const billColumns: ResizableColumnType<Bill>[] = [
     {
       title: '房间 · 租客',
       key: 'room',
+      width: 160,
+      minWidth: 120,
       render: (_, record) => (
         <RoomTenantCell
           title={
@@ -319,6 +330,7 @@ export default function BillListPage() {
       title: '类型',
       key: 'source',
       width: 90,
+      minWidth: 90,
       align: 'center',
       render: (_, record) => (
         <EnumStatusTag map={BILL_SOURCE} value={record.source} />
@@ -327,6 +339,8 @@ export default function BillListPage() {
     {
       title: '账单内容',
       key: 'content',
+      width: 200,
+      minWidth: 140,
       render: (_, record) => {
         const overdue = isOverdueBill(record);
         return (
@@ -345,6 +359,7 @@ export default function BillListPage() {
       title: '出账日期',
       key: 'period',
       width: 100,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => formatDate(record.billingDate),
     },
@@ -352,6 +367,7 @@ export default function BillListPage() {
       title: '截止日',
       key: 'due',
       width: 115,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => formatDate(record.dueDate),
     },
@@ -359,6 +375,7 @@ export default function BillListPage() {
       title: '待收金额',
       key: 'remaining',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => {
         const overdue = isOverdueBill(record);
@@ -378,6 +395,7 @@ export default function BillListPage() {
       title: '状态',
       key: 'status',
       width: 100,
+      minWidth: 80,
       align: 'center',
       render: (_, record) => {
         const overdue = isOverdueBill(record);
@@ -400,6 +418,7 @@ export default function BillListPage() {
       title: '操作',
       key: 'actions',
       width: 150,
+      minWidth: 100,
       align: 'right',
       fixed: 'right',
       render: (_, record) => (
@@ -523,7 +542,7 @@ export default function BillListPage() {
 
         {/* 按账单 / 按房间两种视图（均为服务端分页） */}
         {viewMode === 'room' ? (
-          <Table<LeaseBillGroupDto>
+          <ResizableTable<LeaseBillGroupDto>
             rowKey="leaseId"
             columns={roomColumns}
             dataSource={roomGroups}
@@ -538,7 +557,7 @@ export default function BillListPage() {
             pagination={{ ...pagination, total: roomGroupsTotal }}
           />
         ) : (
-          <Table<Bill>
+          <ResizableTable<Bill>
             rowKey="id"
             columns={billColumns}
             dataSource={bills}

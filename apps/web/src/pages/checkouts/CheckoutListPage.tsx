@@ -1,5 +1,4 @@
-import { Button, Select, Space, Switch, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Button, Select, Space, Switch } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -14,10 +13,12 @@ import {
   MoneyText,
   PageCard,
   PageHeader,
+  ResizableTable,
   RoomTenantCell,
   SearchInput,
   SegmentedFilter,
   StatusTag,
+  type ResizableColumnType,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -155,11 +156,12 @@ export default function CheckoutListPage() {
   // 客户端过滤（公寓/关键词/仅看提前退租）只作用于当前页，分页器须按过滤后条数重新计算
   const clientFilterActive = !!apartmentId || !!keyword.trim() || earlyOnly;
 
-  const columns: ColumnsType<CheckoutRow> = [
+  const columns: ResizableColumnType<CheckoutRow>[] = [
     {
       title: '房间 · 租客',
       key: 'room',
       width: 200,
+      minWidth: 140,
       render: (_, record) =>
         record.lease ? (
           <RoomTenantCell
@@ -185,6 +187,7 @@ export default function CheckoutListPage() {
       title: '退租日期',
       key: 'terminateDate',
       width: 115,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => formatDate(record.terminateDate),
     },
@@ -192,6 +195,7 @@ export default function CheckoutListPage() {
       title: '流程进度',
       key: 'progress',
       width: 210,
+      minWidth: 160,
       align: 'center',
       render: (_, record) => renderProgress(record),
     },
@@ -199,6 +203,7 @@ export default function CheckoutListPage() {
       title: '提前退租',
       key: 'early',
       width: 100,
+      minWidth: 80,
       align: 'center',
       render: (_, record) =>
         record.isEarlyTermination ? (
@@ -211,6 +216,7 @@ export default function CheckoutListPage() {
       title: '损坏扣款',
       key: 'deduction',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => <MoneyText value={record.damageDeduction ?? 0} />,
     },
@@ -218,6 +224,7 @@ export default function CheckoutListPage() {
       title: '状态',
       key: 'status',
       width: 100,
+      minWidth: 80,
       align: 'center',
       render: (_, record) => (
         <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />
@@ -227,6 +234,7 @@ export default function CheckoutListPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      minWidth: 100,
       align: 'right',
       fixed: 'right',
       render: (_, record) => (
@@ -298,7 +306,7 @@ export default function CheckoutListPage() {
           </Space>
         </div>
 
-        <Table<CheckoutRow>
+        <ResizableTable<CheckoutRow>
           rowKey="id"
           columns={columns}
           dataSource={filtered}

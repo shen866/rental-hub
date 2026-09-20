@@ -1,8 +1,12 @@
-import { Alert, Button, Descriptions, Space, Table, Tag } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Alert, Button, Descriptions, Space, Tag } from 'antd';
 import { Link } from 'react-router-dom';
 import type { ImportBatch } from '@rental-hub/api-client';
-import { EmptyState, PageCard } from '../../components';
+import {
+  EmptyState,
+  PageCard,
+  ResizableTable,
+  type ResizableColumnType,
+} from '../../components';
 import { formatDateTime } from '../../lib/format';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
@@ -17,21 +21,28 @@ const columnsOf = {
   /** 公寓台账逐行结果：编号 / 公寓 / 房东 / 落地动作 */
   apartments(
     rowsByNumber: Map<number, ImportBatchRowItem>,
-  ): ColumnsType<ImportBatchRowItem> {
+  ): ResizableColumnType<ImportBatchRowItem>[] {
     return [
-      { title: '行号', dataIndex: 'rowNumber', width: 90 },
+      { title: '行号', dataIndex: 'rowNumber', width: 90, minWidth: 60 },
       {
         title: '公寓编号',
+        width: 160,
+        minWidth: 140,
+        ellipsis: true,
         render: (_, item) =>
           rowValue(rowsByNumber.get(rowNumberOf(item)) ?? {}, 'apartmentCode'),
       },
       {
         title: '公寓',
+        width: 140,
+        minWidth: 120,
         render: (_, item) =>
           rowValue(rowsByNumber.get(rowNumberOf(item)) ?? {}, 'apartmentName'),
       },
       {
         title: '房东',
+        width: 100,
+        minWidth: 90,
         render: (_, item) =>
           rowValue(rowsByNumber.get(rowNumberOf(item)) ?? {}, 'landlordName'),
       },
@@ -39,6 +50,7 @@ const columnsOf = {
         title: '落地动作',
         dataIndex: 'apartmentCreated',
         width: 110,
+        minWidth: 90,
         render: (created: boolean) =>
           created ? <Tag color="blue">新建公寓</Tag> : <Tag>复用接管</Tag>,
       },
@@ -47,12 +59,20 @@ const columnsOf = {
   /** 租约台账逐行结果：租约编号 / 房间 / 租客 / 动作 */
   leases(
     rowsByNumber: Map<number, ImportBatchRowItem>,
-  ): ColumnsType<ImportBatchRowItem> {
+  ): ResizableColumnType<ImportBatchRowItem>[] {
     return [
-      { title: '行号', dataIndex: 'rowNumber', width: 90 },
-      { title: '租约编号', dataIndex: 'leaseRef' },
+      { title: '行号', dataIndex: 'rowNumber', width: 90, minWidth: 60 },
+      {
+        title: '租约编号',
+        dataIndex: 'leaseRef',
+        width: 160,
+        minWidth: 140,
+        ellipsis: true,
+      },
       {
         title: '房间',
+        width: 120,
+        minWidth: 100,
         render: (_, item) => {
           const row = rowsByNumber.get(rowNumberOf(item)) ?? {};
           return `${rowValue(row, 'apartmentCode') ?? ''} ${rowValue(row, 'roomNo') ?? ''}`;
@@ -60,6 +80,8 @@ const columnsOf = {
       },
       {
         title: '租客',
+        width: 100,
+        minWidth: 90,
         render: (_, item) =>
           rowValue(rowsByNumber.get(rowNumberOf(item)) ?? {}, 'tenantName') ??
           '占位租客',
@@ -68,6 +90,7 @@ const columnsOf = {
         title: '动作',
         dataIndex: 'action',
         width: 110,
+        minWidth: 90,
         render: (action: string) =>
           action === 'CREATED' ? (
             <Tag color="blue">新建</Tag>
@@ -144,22 +167,24 @@ export default function MigrationBatchResult({
         </Space>
       </PageCard>
       <PageCard title="公寓台账逐行结果">
-        <Table
+        <ResizableTable
           rowKey="rowNumber"
           size="middle"
           sticky={tableSticky}
           pagination={false}
+          scroll={{ x: 'max-content' }}
           dataSource={apartmentOutcomes}
           locale={{ emptyText: <EmptyState text="该批次没有公寓行" /> }}
           columns={columnsOf.apartments(rowsBySheet.apartments)}
         />
       </PageCard>
       <PageCard title="租约台账逐行结果">
-        <Table
+        <ResizableTable
           rowKey="rowNumber"
           size="middle"
           sticky={tableSticky}
           pagination={false}
+          scroll={{ x: 'max-content' }}
           dataSource={leaseOutcomes}
           locale={{ emptyText: <EmptyState text="该批次没有租约行" /> }}
           columns={columnsOf.leases(rowsBySheet.leases)}

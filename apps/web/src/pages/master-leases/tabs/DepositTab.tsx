@@ -12,9 +12,7 @@ import {
   Select,
   Space,
   Spin,
-  Table,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   ApiError,
@@ -25,7 +23,8 @@ import type {
   LandlordDepositDetailDto,
   LandlordDepositTransaction,
 } from '@rental-hub/api-client';
-import { EnumStatusTag } from '../../../components';
+import { EnumStatusTag, ResizableTable } from '../../../components';
+import type { ResizableColumnType } from '../../../components';
 import {
   enumLabel,
   enumOptions,
@@ -96,12 +95,13 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
     });
   };
 
-  const txnColumns: ColumnsType<LandlordDepositTransaction> = [
+  const txnColumns: ResizableColumnType<LandlordDepositTransaction>[] = [
     {
       title: '类型',
       dataIndex: 'type',
       key: 'type',
       width: 100,
+      minWidth: 90,
       render: (v: string) => DEPOSIT_TXN_TYPE[v] ?? v,
     },
     {
@@ -109,6 +109,7 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       dataIndex: 'amount',
       key: 'amount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (v: number) => formatAmount(v),
     },
@@ -117,6 +118,7 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       dataIndex: 'method',
       key: 'method',
       width: 100,
+      minWidth: 90,
       render: (v: string | null) => enumLabel(PAYMENT_METHOD, v),
     },
     {
@@ -124,12 +126,15 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
       dataIndex: 'paidAt',
       key: 'paidAt',
       width: 115,
+      minWidth: 100,
       render: (v: string) => formatDate(v),
     },
     {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 200,
+      minWidth: 120,
       ellipsis: true,
       render: (v: string | null) => v ?? '-',
     },
@@ -175,12 +180,13 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
           </Button>
         )}
       </Space>
-      <Table
+      <ResizableTable
         rowKey="id"
         size="small"
         columns={txnColumns}
         dataSource={deposit?.transactions ?? []}
         sticky={tableSticky}
+        scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 20 }}
       />
 

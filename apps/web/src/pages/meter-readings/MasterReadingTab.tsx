@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Space, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Space } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMasterMeterReadingTasksControllerListTasksQueryKey,
@@ -25,7 +24,9 @@ import {
   MeterReadingHistoryModal,
   MeterReadingRecordModal,
   MeterReadingTaskStatusTag,
+  ResizableTable,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import {
   DEFAULT_UPCOMING_DAYS,
   MeterTaskFilterBar,
@@ -98,16 +99,19 @@ export function MasterReadingTab() {
     },
   });
 
-  const columns: ColumnsType<MasterLeaseReadingTaskDto> = [
+  const columns: ResizableColumnType<MasterLeaseReadingTaskDto>[] = [
     {
       title: '公寓-房东',
       key: 'masterLease',
+      width: 180,
+      minWidth: 140,
       render: (_, row) => masterLeaseLabel(row),
     },
     {
       title: '出账倒计时',
       key: 'nextBillingDate',
       width: 105,
+      minWidth: 90,
       render: (_, row) => (
         <BillingCountdownCell nextBillingDate={row.nextBillingDate} />
       ),
@@ -116,6 +120,7 @@ export function MasterReadingTab() {
       title: '抄表状态',
       dataIndex: 'readingStatus',
       width: 170,
+      minWidth: 130,
       render: (_, row) => (
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
@@ -127,6 +132,7 @@ export function MasterReadingTab() {
       title: '最近抄表月份',
       key: 'lastReadingMonth',
       width: 105,
+      minWidth: 90,
       render: (_, row) => {
         const months = [row.lastWaterMonth, row.lastPowerMonth]
           .filter((m): m is string => !!m)
@@ -138,6 +144,7 @@ export function MasterReadingTab() {
       title: '最近水表读数',
       dataIndex: 'lastWaterValue',
       width: 110,
+      minWidth: 90,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
@@ -145,13 +152,15 @@ export function MasterReadingTab() {
       title: '最近电表读数',
       dataIndex: 'lastPowerValue',
       width: 110,
+      minWidth: 90,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '操作',
       key: 'action',
-      width: 130,
+      width: 140,
+      minWidth: 120,
       fixed: 'right',
       render: (_, row) => (
         <>
@@ -174,7 +183,7 @@ export function MasterReadingTab() {
         apartmentId={apartmentId}
         onApartmentIdChange={setApartmentId}
       />
-      <Table<MasterLeaseReadingTaskDto>
+      <ResizableTable<MasterLeaseReadingTaskDto>
         rowKey="masterLeaseId"
         loading={tasksQuery.isLoading}
         columns={columns}

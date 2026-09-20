@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, App, Button, Drawer, Space, Table } from 'antd';
+import { Alert, App, Button, Drawer, Space } from 'antd';
 import {
   useBillsControllerFailures,
   useBillsControllerRetryFailure,
@@ -8,6 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../lib/http';
 import { useAuth } from '../auth/AuthContext';
+import ResizableTable from './ResizableTable';
 
 /** 失败出账有明确重试入口；刷新后仍可查看未处理项。 */
 export default function BillingFailures() {
@@ -60,21 +61,43 @@ export default function BillingFailures() {
         onClose={() => setOpen(false)}
         width={800}
       >
-        <Table
+        <ResizableTable
           rowKey="id"
           dataSource={rows}
+          scroll={{ x: 'max-content' }}
           columns={[
             {
               title: '类型',
               dataIndex: 'side',
+              width: 100,
+              minWidth: 90,
               render: (side: string) =>
                 side === 'RECEIVABLE' ? '租客应收' : '房东应付',
             },
-            { title: '目标编号', dataIndex: 'targetId' },
-            { title: '出账截至', dataIndex: 'throughDate' },
-            { title: '原因', dataIndex: 'error' },
+            {
+              title: '目标编号',
+              dataIndex: 'targetId',
+              width: 160,
+              minWidth: 140,
+              ellipsis: true,
+            },
+            {
+              title: '出账截至',
+              dataIndex: 'throughDate',
+              width: 120,
+              minWidth: 100,
+            },
+            {
+              title: '原因',
+              dataIndex: 'error',
+              width: 240,
+              minWidth: 160,
+              ellipsis: true,
+            },
             {
               title: '处理',
+              width: 90,
+              minWidth: 90,
               render: (_, row) => {
                 const rowKey = `${row.side}:${row.id}`;
                 return (
