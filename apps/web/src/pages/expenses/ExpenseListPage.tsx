@@ -1,28 +1,16 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useMemo, useState } from 'react';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Typography,
-} from 'antd';
+import { App, Button, Select, Space, Typography } from 'antd';
 import {
   useApartmentsControllerListOptions,
-  useExpensesControllerGenerate,
   useExpensesControllerList,
   useExpensesControllerPay,
-  useExpensesControllerRecordUtilityBill,
   useExpensesControllerRemove,
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
   type Expense,
-  type ExpensesControllerListSource,
   type ExpensesControllerListStatus,
+  type ExpensesControllerListSource,
   type RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
 import {
@@ -53,16 +41,34 @@ import {
   ManualExpenseAdjustModal,
   ManualExpenseModal,
 } from './ManualExpenseModal';
+import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
+import { GenerateExpenseModal } from './GenerateExpenseModal';
+import { MasterUtilityBackfillModal } from './MasterUtilityBackfillModal';
+import { UtilityBillModal } from './UtilityBillModal';
 
-interface GenerateFormValues {
-  masterLeaseId?: string;
+function renderPeriod(expense: Expense) {
+  if (!expense.items?.length) {
+    return '-';
+  }
+  const starts = expense.items.map((item) => item.periodStart).sort();
+  const ends = expense.items.map((item) => item.periodEnd).sort();
+  return `${formatDate(starts[0])} ~ ${formatDate(ends[ends.length - 1])}`;
 }
 
-/** 房东直缴水电账单录入表单 */
-interface UtilityBillFormValues {
-  waterAmount: number;
-  powerAmount: number;
-  note?: string;
+function renderCategories(expense: Expense) {
+  const categories = [
+    ...new Set((expense.items ?? []).map((item) => item.category)),
+  ];
+  if (!categories.length) {
+    return '-';
+  }
+  return (
+    <Space size={4}>
+      {categories.map((category) => (
+        <EnumStatusTag key={category} map={EXPENSE_CATEGORY} value={category} />
+      ))}
+    </Space>
+  );
 }
 
 export default function ExpenseListPage() {
@@ -81,11 +87,10 @@ export default function ExpenseListPage() {
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
     null,
   );
+  const [backfillTarget, setBackfillTarget] = useState<Expense | null>(null);
+  const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<Expense | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Expense | null>(null);
-
-  const [generateForm] = Form.useForm<GenerateFormValues>();
-  const [utilityBillForm] = Form.useForm<UtilityBillFormValues>();
 
   const params = useMemo(
     () => ({
@@ -130,17 +135,6 @@ export default function ExpenseListPage() {
     ([value, label]) => ({ label, value }),
   );
 
-  const generateMutation = useExpensesControllerGenerate({
-    mutation: {
-      onSuccess: () => {
-        message.success('应付生成完成');
-        setGenerateOpen(false);
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
   const payMutation = useExpensesControllerPay({
     mutation: {
       onSuccess: () => {
@@ -171,78 +165,6 @@ export default function ExpenseListPage() {
       onError: showError,
     },
   });
-
-  const recordUtilityBillMutation = useExpensesControllerRecordUtilityBill({
-    mutation: {
-      onSuccess: () => {
-        message.success('水电账单已录入');
-        setUtilityBillTarget(null);
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
-  const handleRecordUtilityBill = () => {
-    if (!utilityBillTarget) return;
-    utilityBillForm
-      .validateFields()
-      .then((values) => {
-        recordUtilityBillMutation.mutate({
-          id: utilityBillTarget.id,
-          data: {
-            waterAmount: values.waterAmount,
-            powerAmount: values.powerAmount,
-            ...(values.note ? { note: values.note } : {}),
-          },
-        });
-      })
-      .catch(() => undefined);
-  };
-
-  const handleGenerate = () => {
-    generateForm
-      .validateFields()
-      .then((values) => {
-        generateMutation.mutate({
-          data: {
-            ...(values.masterLeaseId
-              ? { masterLeaseId: values.masterLeaseId }
-              : {}),
-          },
-        });
-      })
-      .catch(() => undefined);
-  };
-
-  const renderPeriod = (expense: Expense) => {
-    if (!expense.items?.length) {
-      return '-';
-    }
-    const starts = expense.items.map((item) => item.periodStart).sort();
-    const ends = expense.items.map((item) => item.periodEnd).sort();
-    return `${formatDate(starts[0])} ~ ${formatDate(ends[ends.length - 1])}`;
-  };
-
-  const renderCategories = (expense: Expense) => {
-    const categories = [
-      ...new Set((expense.items ?? []).map((item) => item.category)),
-    ];
-    if (!categories.length) {
-      return '-';
-    }
-    return (
-      <Space size={4}>
-        {categories.map((category) => (
-          <EnumStatusTag
-            key={category}
-            map={EXPENSE_CATEGORY}
-            value={category}
-          />
-        ))}
-      </Space>
-    );
-  };
 
   const columns: ResizableColumnType<Expense>[] = [
     {
@@ -287,6 +209,16 @@ export default function ExpenseListPage() {
       render: (_, record) => renderCategories(record),
     },
     {
+      title: '状态',
+      dataIndex: 'status',
+      key: 'status',
+      width: 100,
+      minWidth: 80,
+      render: (value: string) => (
+        <EnumStatusTag map={EXPENSE_STATUS} value={value} />
+      ),
+    },
+    {
       title: '金额',
       dataIndex: 'totalAmount',
       key: 'totalAmount',
@@ -328,20 +260,10 @@ export default function ExpenseListPage() {
       ),
     },
     {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      width: 100,
-      minWidth: 80,
-      render: (value: string) => (
-        <EnumStatusTag map={EXPENSE_STATUS} value={value} />
-      ),
-    },
-    {
       title: '操作',
       key: 'actions',
-      width: 220,
-      minWidth: 180,
+      width: 260,
+      minWidth: 200,
       fixed: 'right',
       render: (_, record) => {
         const canPay =
@@ -362,11 +284,23 @@ export default function ExpenseListPage() {
         const canRecordUtilityBill =
           record.status === 'PENDING' &&
           record.masterLease?.utilityBillingMode === 'LANDLORD_BILL';
+        // 抄表结算的待抄表应付，录入总表读数补齐水电
+        const canBackfillUtility =
+          record.status === 'PENDING' &&
+          !!record.masterLease &&
+          record.masterLease.utilityBillingMode !== 'LANDLORD_BILL';
         // 手工支出走带版本与原因的调整流程，不走普通覆盖
         const canAdjust =
           record.source === 'MANUAL' && record.status !== 'VOID';
         return (
           <Space size={4}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setDetailTargetId(record.id)}
+            >
+              详情
+            </Button>
             {canRecordUtilityBill && (
               <Button
                 type="link"
@@ -374,6 +308,15 @@ export default function ExpenseListPage() {
                 onClick={() => setUtilityBillTarget(record)}
               >
                 录入水电账单
+              </Button>
+            )}
+            {canBackfillUtility && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setBackfillTarget(record)}
+              >
+                补齐水电
               </Button>
             )}
             {canAdjust && (
@@ -435,7 +378,7 @@ export default function ExpenseListPage() {
     <>
       <PageHeader
         title="应付管理"
-        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与房东直缴水电录入；清退、维修等手工经营支出一并登记。"
+        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与水电补齐（房东直缴录账单金额 / 抄表结算录总表读数）；清退、维修等手工经营支出一并登记。"
         actions={
           <>
             <Button icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>
@@ -561,33 +504,14 @@ export default function ExpenseListPage() {
         />
       )}
 
-      <Modal
-        title="生成应付"
+      <GenerateExpenseModal
         open={generateOpen}
-        onOk={handleGenerate}
-        onCancel={() => setGenerateOpen(false)}
-        confirmLoading={generateMutation.isPending}
-        destroyOnHidden
-      >
-        <Typography.Paragraph type="secondary">
-          按拿房合同生成到期应付，操作幂等，可重复执行；自动应用免租期与递增公式。
-        </Typography.Paragraph>
-        <Form form={generateForm} layout="vertical" preserve={false}>
-          <Form.Item
-            name="masterLeaseId"
-            label="拿房合同"
-            extra="不选则对全部生效中的拿房合同生成"
-          >
-            <Select
-              allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="请选择拿房合同"
-              options={masterLeaseOptions}
-            />
-          </Form.Item>
-        </Form>
-      </Modal>
+        masterLeaseOptions={masterLeaseOptions}
+        onClose={() => setGenerateOpen(false)}
+        onGenerated={() => {
+          void refetch();
+        }}
+      />
 
       <PaymentModal
         open={payTarget !== null}
@@ -618,37 +542,26 @@ export default function ExpenseListPage() {
         }}
       />
 
-      <Modal
-        title="录入水电账单"
-        open={utilityBillTarget !== null}
-        onOk={handleRecordUtilityBill}
-        onCancel={() => setUtilityBillTarget(null)}
-        confirmLoading={recordUtilityBillMutation.isPending}
-        destroyOnHidden
-      >
-        <Typography.Paragraph type="secondary">
-          按房东提供的水电账单实报实销，录入后该应付转为待支付。
-        </Typography.Paragraph>
-        <Form form={utilityBillForm} layout="vertical" preserve={false}>
-          <Form.Item
-            name="waterAmount"
-            label="水费金额"
-            rules={[{ required: true, message: '请输入水费金额' }]}
-          >
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item
-            name="powerAmount"
-            label="电费金额"
-            rules={[{ required: true, message: '请输入电费金额' }]}
-          >
-            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="note" label="备注">
-            <Input.TextArea rows={2} maxLength={200} />
-          </Form.Item>
-        </Form>
-      </Modal>
+      <UtilityBillModal
+        expense={utilityBillTarget}
+        onClose={() => setUtilityBillTarget(null)}
+        onRecorded={() => {
+          void refetch();
+        }}
+      />
+
+      <MasterUtilityBackfillModal
+        expense={backfillTarget}
+        onClose={() => setBackfillTarget(null)}
+        onCompleted={() => {
+          void refetch();
+        }}
+      />
+
+      <ExpenseDetailDrawer
+        expenseId={detailTargetId}
+        onClose={() => setDetailTargetId(null)}
+      />
     </>
   );
 }
