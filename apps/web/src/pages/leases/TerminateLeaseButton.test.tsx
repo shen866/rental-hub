@@ -46,7 +46,7 @@ it('未选退租日期时按今天判定提前退租，并要求明确发起方�
   renderWithProviders(<TerminateLeaseButton leaseId="lease-1" />);
   await userEvent.click(screen.getByRole('button', { name: '退租' }));
   expect(await screen.findByText('提前退租责任')).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '确定' }));
+  await userEvent.click(screen.getByRole('button', { name: '✓ 确认退租' }));
   expect(
     await screen.findByText('提前退租请选择退租发起方式'),
   ).toBeInTheDocument();
@@ -66,12 +66,12 @@ it.each([
   await userEvent.click(screen.getByText(label));
   expect(screen.getByText(new RegExp(description))).toBeInTheDocument();
   expect(screen.queryByText(/默认押金不退/)).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: '确定' }));
+  await userEvent.click(screen.getByRole('button', { name: '✓ 确认退租' }));
   await waitFor(() =>
     expect(mutation.mutate).toHaveBeenCalledWith({
       id: 'lease-1',
       data: {
-        rentSettlementMode: 'MONTHLY',
+        initiateOnly: true,
         terminationReason: reason,
       },
     }),
@@ -90,7 +90,7 @@ it.each([null, daysFromNow(0), daysFromNow(-1)])(
     expect(
       await screen.findByText(/到期当天、到期后及自动续租期退租均不构成违约/),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '确定' }));
+    await userEvent.click(screen.getByRole('button', { name: '✓ 确认退租' }));
     await waitFor(() => expect(mutation.mutate).toHaveBeenCalled());
   },
 );

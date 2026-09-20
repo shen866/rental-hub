@@ -71,6 +71,10 @@ export class Checkout {
   })
   finalPowerReading?: number | null;
 
+  /** 退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空 */
+  @Column({ type: 'varchar', nullable: true })
+  terminationReason?: string | null;
+
   /** 退租轧差结算账单 id（租客侧；作废重算时联动作废） */
   @Column({ type: 'varchar', nullable: true })
   settlementBillId?: string | null;

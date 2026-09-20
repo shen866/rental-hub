@@ -37,6 +37,12 @@ export const CYCLE_MONTHS: Record<RentCycle, number> = {
 export enum LeaseStatus {
   DRAFT = 'DRAFT',
   ACTIVE = 'ACTIVE',
+  /**
+   * 退租中：发起退租后、结算完成前的过渡状态。
+   * 不参与自动出账 / 抄表任务 / 房间排他，由退租流程接管；
+   * 结算完成进入 TERMINATED，作废回退 ACTIVE/EXPIRED。
+   */
+  TERMINATING = 'TERMINATING',
   TERMINATED = 'TERMINATED',
   EXPIRED = 'EXPIRED',
   RENEWED = 'RENEWED',

@@ -344,6 +344,14 @@ export default function LeaseDetailPage() {
                 </Button>
               </Popconfirm>
             )}
+            {status === 'TERMINATING' && (
+              <Button
+                type="primary"
+                onClick={() => void navigate('/checkouts?status=INSPECTED')}
+              >
+                退租结算中 · 去办理结算 →
+              </Button>
+            )}
             {lease.tenant?.isPlaceholder && (
               <Button onClick={() => setTenantModalOpen(true)}>
                 补录租客信息

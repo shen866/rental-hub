@@ -4,13 +4,14 @@ import type { Lease } from '@rental-hub/api-client';
 export type LeaseWithFlag = Lease & { hasExpired?: boolean };
 
 export type LeaseSegment =
-  'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATED';
+  'ACTIVE' | 'EXPIRING' | 'DRAFT' | 'EXPIRED' | 'TERMINATING' | 'TERMINATED';
 
 export const LEASE_SEGMENT_LABELS: Record<LeaseSegment, string> = {
   ACTIVE: '生效中',
   EXPIRING: '即将到期',
   DRAFT: '草稿',
   EXPIRED: '已到期',
+  TERMINATING: '退租中',
   TERMINATED: '已终止',
 };
 
@@ -34,4 +35,9 @@ export function isExpired(record: LeaseWithFlag): boolean {
 /** 判断租约是否已终止/续租 */
 export function isTerminated(record: LeaseWithFlag): boolean {
   return record.status === 'TERMINATED' || record.status === 'RENEWED';
+}
+
+/** 判断租约是否退租中（发起退租未结算：停止自动出账，由退租流程接管） */
+export function isTerminating(record: LeaseWithFlag): boolean {
+  return record.status === 'TERMINATING';
 }

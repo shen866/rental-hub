@@ -48,6 +48,7 @@ export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
 export const LEASE_STATUS: Record<LeaseStatus, EnumMeta> = {
   DRAFT: meta('草稿', 'default'),
   ACTIVE: meta('生效中', 'processing'),
+  TERMINATING: meta('退租中', 'warning'),
   EXPIRED: meta('已到期', 'warning'),
   RENEWED: meta('已续租', 'cyan'),
   TERMINATED: meta('已终止', 'red'),

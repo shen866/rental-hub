@@ -60,6 +60,7 @@ const APARTMENT_OPERATION_STATUS_LABEL: Record<
 const LEASE_STATUS_LABEL: Record<LeaseStatus, string> = {
   [LeaseStatus.DRAFT]: '草稿',
   [LeaseStatus.ACTIVE]: '生效中',
+  [LeaseStatus.TERMINATING]: '退租中',
   [LeaseStatus.EXPIRED]: '已到期',
   [LeaseStatus.RENEWED]: '已续租',
   [LeaseStatus.TERMINATED]: '已终止',
