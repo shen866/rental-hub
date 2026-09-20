@@ -67,6 +67,13 @@ export class Bill {
   @Column()
   leaseId: string;
 
+  /**
+   * 账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、
+   * 押金账单取押金条目名（如「房间押金」）、历史账单「历史账单」。详见 utils/bill-name。
+   */
+  @Column({ type: 'varchar', nullable: true })
+  name?: string | null;
+
   /** 出账日期（预付账期开始日） */
   @Column({ type: 'date' })
   billingDate: Date;

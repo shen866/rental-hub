@@ -7164,6 +7164,11 @@
           "leaseId": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名（如「房间押金」）、历史账单「历史账单」。详见 utils/bill-name。"
+          },
           "billingDate": {
             "format": "date-time",
             "type": "string",
@@ -7624,6 +7629,11 @@
           "leaseId": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
+          },
           "billingDate": {
             "format": "date-time",
             "type": "string",
@@ -7826,6 +7836,11 @@
           "leaseId": {
             "type": "string"
           },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
+          },
           "billingDate": {
             "format": "date-time",
             "type": "string",
@@ -7938,6 +7953,11 @@
           },
           "leaseId": {
             "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",

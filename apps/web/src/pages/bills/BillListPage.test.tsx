@@ -370,6 +370,37 @@ describe('BillListPage 按房间视图（默认）', () => {
     expect(screen.queryByText('303')).not.toBeInTheDocument();
   });
 
+  it('分组账单列表中退租结算账单注明「退租结算」，不按账期展示', () => {
+    const { billA, billB, billC, billE } = buildBills();
+    const settlement = makeBill({
+      id: 'bill-s',
+      leaseId: 'lease-1',
+      source: 'SETTLEMENT',
+      billingDate: '2026-08-15',
+      totalAmount: 300,
+      confirmedAmount: 300,
+      items: [
+        {
+          id: 'item-s',
+          billId: 'bill-s',
+          category: 'UTILITY',
+          name: '水电',
+          amount: 300,
+        } as Bill['items'][number],
+      ],
+    });
+    setupPage([billA, billB, billC, billE, settlement]);
+
+    // 组内账单按账期从旧到新：两笔周期账单 + 退租结算账单
+    expect(
+      within(rowOf('101')).getByText(
+        `${dayjs(daysAgo(10)).format('YYYY-MM')} 账期、` +
+          `${dayjs(daysAgo(3)).format('YYYY-MM')} 账期、` +
+          '退租结算（2026-08）',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('全部账单待抄表的分组：已确认金额仍可一键收款', () => {
     const { billA, billB, billC, billE } = buildBills();
     setupPage([billA, billB, billC, billE]);
@@ -442,6 +473,38 @@ describe('BillListPage 按账单视图', () => {
     setupPage([billA, billB, billC, billD, billE]);
     await switchToBillView();
     expect(within(rowOf(/已逾期 5 天/)).getByText(/已逾期 5 天/));
+  });
+
+  it('类型列标注账单来源（周期账单 / 退租结算）', async () => {
+    const { billA, billC } = buildBills();
+    const settlementLease = makeLease({
+      id: 'lease-s',
+      roomId: 'room-s',
+      tenantId: 'tenant-s',
+      room: {
+        id: 'room-s',
+        roomNo: '303',
+        apartmentId: 'apt-1',
+        status: 'VACANT',
+        apartment: { id: 'apt-1', name: '幸福公寓' },
+      } as never,
+      tenant: { id: 'tenant-s', name: '王五' } as never,
+    });
+    const settlement = makeBill({
+      id: 'bill-s',
+      leaseId: 'lease-s',
+      source: 'SETTLEMENT',
+      billingDate: '2026-09-15',
+      totalAmount: 300,
+      confirmedAmount: 300,
+      lease: settlementLease,
+    });
+    setupPage([billA, billC, settlement]);
+    await switchToBillView();
+
+    expect(within(rowOf('101')).getByText('周期账单')).toBeInTheDocument();
+    expect(within(rowOf('202')).getByText('周期账单')).toBeInTheDocument();
+    expect(within(rowOf('303')).getByText('退租结算')).toBeInTheDocument();
   });
 
   it('切换待收分段：向服务端请求 unsettled 筛选', async () => {
@@ -557,6 +620,25 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
     expect(within(dialog).getByText(/含 1 笔待抄表/)).toBeInTheDocument();
     // 合计待收 1600 = billA 1500 + 待抄表 billE 100，默认回填进金额输入框
     expect(screen.getAllByRole('spinbutton')[0]).toHaveDisplayValue('1600.00');
+  });
+
+  it('一次收齐弹窗中退租结算账单注明「退租结算」', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    const settlement = makeBill({
+      id: 'bill-s',
+      leaseId: 'lease-1',
+      source: 'SETTLEMENT',
+      billingDate: '2026-08-15',
+      totalAmount: 300,
+      confirmedAmount: 300,
+    });
+    setupPage([billA, billB, billC, billE, settlement]);
+    await userEvent.click(
+      within(rowOf('101')).getByRole('button', { name: '一键收款' }),
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/退租结算（2026-08）/)).toBeInTheDocument();
   });
 
   it('确认后按租约发起合并收款', async () => {

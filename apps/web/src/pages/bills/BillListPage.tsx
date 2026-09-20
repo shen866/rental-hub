@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { App, Button, Select, Space, Switch, Table, Tag, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import {
-  BillSource,
   BillStatus,
   useApartmentsControllerListOptions,
   useBillsControllerLeaseGroups,
@@ -47,8 +45,8 @@ import {
   StatusTag,
 } from '../../components';
 import {
+  billName,
   billRemaining,
-  depositBillName,
   isBackfillablePendingBill,
   isOverdueBill,
   overdueDays,
@@ -230,13 +228,7 @@ export default function BillListPage() {
               )}
             </div>
             <div className="ux-note" style={{ marginTop: 2, fontSize: 12 }}>
-              {group.unsettled
-                .map((b) =>
-                  b.source === BillSource.DEPOSIT
-                    ? (depositBillName(b) ?? enumLabel(BILL_SOURCE, b.source))
-                    : `${dayjs(b.billingDate).format('YYYY-MM')}账期`,
-                )
-                .join('、')}
+              {group.unsettled.map((b) => billName(b)).join('、')}
             </div>
             {allPending && (
               <div style={{ marginTop: 2 }}>
@@ -324,6 +316,15 @@ export default function BillListPage() {
       ),
     },
     {
+      title: '类型',
+      key: 'source',
+      width: 90,
+      align: 'center',
+      render: (_, record) => (
+        <EnumStatusTag map={BILL_SOURCE} value={record.source} />
+      ),
+    },
+    {
       title: '账单内容',
       key: 'content',
       render: (_, record) => {
@@ -341,11 +342,11 @@ export default function BillListPage() {
       },
     },
     {
-      title: '账期',
+      title: '出账日期',
       key: 'period',
       width: 100,
       align: 'right',
-      render: (_, record) => dayjs(record.billingDate).format('YYYY-MM'),
+      render: (_, record) => formatDate(record.billingDate),
     },
     {
       title: '截止日',
@@ -609,8 +610,7 @@ export default function BillListPage() {
                     {paymentBill.lease?.tenant?.name ?? ''}
                   </b>
                   <div className="ux-note" style={{ marginTop: 2 }}>
-                    {dayjs(paymentBill.billingDate).format('YYYY-MM')} 账期 ·{' '}
-                    {renderBillContent(paymentBill)}
+                    {billName(paymentBill)} · {renderBillContent(paymentBill)}
                   </div>
                 </div>
                 {isOverdueBill(paymentBill) && (

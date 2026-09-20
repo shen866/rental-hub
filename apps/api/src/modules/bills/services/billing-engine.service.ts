@@ -17,6 +17,7 @@ import {
 import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import { findUtilityItems } from '../utils/utility-items';
+import { billDisplayNameOf, depositItemNameOf } from '../utils/bill-name';
 import { subMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
@@ -719,6 +720,10 @@ export class BillingEngineService {
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
         leaseId: lease.id,
+        name: billDisplayNameOf(
+          { source: BillSource.PERIODIC, billingDate: billingDay },
+          depositItemNameOf(items),
+        ),
         billingDate: billingDay,
         dueDate: billingDay,
         status,
