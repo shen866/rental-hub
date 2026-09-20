@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
-import { Button, Modal, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Button, Modal } from 'antd';
 import {
   readingHistoryColumns,
   type MergedReadingRow,
 } from '../../lib/meter-reading';
 import StatusTag from '../StatusTag';
+import ResizableTable, { type ResizableColumnType } from '../ResizableTable';
 
 interface MeterReadingHistoryModalProps {
   open: boolean;
@@ -26,21 +26,31 @@ export function MeterReadingHistoryModal({
   onCorrect,
   onCancel,
 }: MeterReadingHistoryModalProps) {
-  const columns = useMemo<ColumnsType<MergedReadingRow>>(() => {
-    if (!onCorrect) return readingHistoryColumns;
+  const columns = useMemo<ResizableColumnType<MergedReadingRow>[]>(() => {
+    // 共享列定义未声明宽度（备注列），补齐 width/minWidth 以启用拖拽调宽
+    const baseColumns: ResizableColumnType<MergedReadingRow>[] =
+      readingHistoryColumns.map((column) => ({
+        ...column,
+        width:
+          'width' in column && column.width !== undefined ? column.width : 200,
+        minWidth: 100,
+      }));
+    if (!onCorrect) return baseColumns;
     return [
-      ...readingHistoryColumns,
+      ...baseColumns,
       {
         title: '更正',
         dataIndex: 'correctedAt',
-        width: 80,
+        width: 90,
+        minWidth: 90,
         render: (value: string | null | undefined) =>
           value ? <StatusTag tone="amber">已更正</StatusTag> : '-',
       },
       {
         title: '操作',
         key: 'action',
-        width: 70,
+        width: 90,
+        minWidth: 90,
         fixed: 'right',
         render: (_, row) => (
           <Button type="link" size="small" onClick={() => onCorrect(row)}>
@@ -60,13 +70,14 @@ export function MeterReadingHistoryModal({
       destroyOnHidden
       width={880}
     >
-      <Table<MergedReadingRow>
+      <ResizableTable<MergedReadingRow>
         rowKey="key"
         size="small"
         loading={loading}
         columns={columns}
         dataSource={rows}
         pagination={{ pageSize: 10 }}
+        scroll={{ x: 'max-content' }}
       />
     </Modal>
   );

@@ -1,7 +1,11 @@
-import { Button, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Button, Space, Tag, Typography } from 'antd';
 import type { ImportBatch } from '@rental-hub/api-client';
-import { ConfirmButton, EmptyState } from '../../components';
+import {
+  ConfirmButton,
+  EmptyState,
+  ResizableTable,
+  type ResizableColumnType,
+} from '../../components';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
@@ -33,12 +37,13 @@ export default function BatchRowsTable({
 }) {
   const tableSticky = useStickyTable();
   const rows = sheetRowItems(batch.rows, sheet);
-  const columns: ColumnsType<ImportBatchRowItem> = [
-    { title: '行号', dataIndex: 'rowNumber', width: 70 },
+  const columns: ResizableColumnType<ImportBatchRowItem>[] = [
+    { title: '行号', dataIndex: 'rowNumber', width: 70, minWidth: 60 },
     ...fields.map((field) => ({
       title: field.label,
       key: field.field,
       width: 130,
+      minWidth: 100,
       render: (_: unknown, row: ImportBatchRowItem) => {
         const value = rowValue(row, field.field);
         return value === undefined ? '-' : String(value);
@@ -48,6 +53,7 @@ export default function BatchRowsTable({
       title: '校验问题',
       key: 'issues',
       width: 280,
+      minWidth: 200,
       render: (_, row) => {
         const rowNo = rowNumberOf(row);
         const messages = rowErrors(batch.errors, sheet, rowNo, fields);
@@ -74,6 +80,7 @@ export default function BatchRowsTable({
       title: '操作',
       key: 'action',
       width: 130,
+      minWidth: 120,
       render: (_, row) => (
         <Space>
           <Button size="small" onClick={() => onEdit(row)}>
@@ -92,7 +99,7 @@ export default function BatchRowsTable({
     },
   ];
   return (
-    <Table
+    <ResizableTable
       rowKey="rowNumber"
       size="small"
       loading={loading}

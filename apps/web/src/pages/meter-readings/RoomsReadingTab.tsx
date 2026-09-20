@@ -1,6 +1,5 @@
 import { useMemo, useState, type Key } from 'react';
-import { App, Button, Space, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Space } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMeterReadingsControllerListRoomsQueryKey,
@@ -31,7 +30,9 @@ import {
   MeterReadingHistoryModal,
   MeterReadingRecordModal,
   MeterReadingTaskStatusTag,
+  ResizableTable,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import {
   DEFAULT_UPCOMING_DAYS,
   MeterTaskFilterBar,
@@ -161,22 +162,26 @@ export function RoomsReadingTab() {
     setSelectedLeaseIds([]);
   };
 
-  const columns: ColumnsType<MeterReadingRoomDto> = [
+  const columns: ResizableColumnType<MeterReadingRoomDto>[] = [
     {
       title: '公寓-房间',
       key: 'room',
+      width: 150,
+      minWidth: 110,
       render: (_, row) => `${row.apartmentName}-${row.roomNo}`,
     },
     {
       title: '租客',
       dataIndex: 'tenantId',
       width: 100,
+      minWidth: 90,
       render: (tenantId: string) => tenantNames.get(tenantId) ?? '-',
     },
     {
       title: '出账倒计时',
       dataIndex: 'nextBillingDate',
       width: 105,
+      minWidth: 90,
       render: (_, row) => (
         <BillingCountdownCell nextBillingDate={row.nextBillingDate} />
       ),
@@ -185,6 +190,7 @@ export function RoomsReadingTab() {
       title: '抄表状态',
       dataIndex: 'readingStatus',
       width: 170,
+      minWidth: 130,
       render: (_, row) => (
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
@@ -196,6 +202,7 @@ export function RoomsReadingTab() {
       title: '最近抄表月份',
       key: 'lastReadingMonth',
       width: 105,
+      minWidth: 90,
       render: (_, row) => {
         const months = [row.lastWaterMonth, row.lastPowerMonth]
           .filter((m): m is string => !!m)
@@ -207,6 +214,7 @@ export function RoomsReadingTab() {
       title: '最近水表读数',
       dataIndex: 'lastWaterValue',
       width: 110,
+      minWidth: 90,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
@@ -214,13 +222,15 @@ export function RoomsReadingTab() {
       title: '最近电表读数',
       dataIndex: 'lastPowerValue',
       width: 110,
+      minWidth: 90,
       align: 'right',
       render: (v: number | null) => v ?? '-',
     },
     {
       title: '操作',
       key: 'action',
-      width: 130,
+      width: 140,
+      minWidth: 120,
       fixed: 'right',
       render: (_, row) => (
         <>
@@ -255,7 +265,7 @@ export function RoomsReadingTab() {
         onApartmentIdChange={setApartmentId}
         extra={batchButton}
       />
-      <Table<MeterReadingRoomDto>
+      <ResizableTable<MeterReadingRoomDto>
         rowKey="leaseId"
         loading={roomsQuery.isLoading}
         columns={columns}

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Select, Space, Table, Tabs, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Select, Space, Tabs, Typography } from 'antd';
 import {
   useDepositsControllerList,
   useLandlordDepositsControllerList,
@@ -30,7 +29,9 @@ import {
   MoneyText,
   PageCard,
   PageHeader,
+  ResizableTable,
   StatCard,
+  type ResizableColumnType,
 } from '../../components';
 
 /** 押金可用额 = 实收 − 已抵 − 已退（处置基准是实收，见领域设计 §4.3） */
@@ -40,17 +41,19 @@ function availableOf(
   return deposit.paidAmount - deposit.deductedAmount - deposit.refundedAmount;
 }
 
-const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
+const tenantTransactionColumns: ResizableColumnType<DepositTransaction>[] = [
   {
     title: '时间',
     dataIndex: 'createdAt',
     width: 160,
+    minWidth: 130,
     render: (value: string) => formatDateTime(value),
   },
   {
     title: '类型',
     dataIndex: 'type',
     width: 100,
+    minWidth: 90,
     render: (value: string) => (
       <EnumStatusTag map={DEPOSIT_TRANSACTION_TYPE} value={value} />
     ),
@@ -59,6 +62,7 @@ const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
     title: '金额',
     dataIndex: 'amount',
     width: 110,
+    minWidth: 100,
     align: 'right',
     render: (value: number) => <MoneyText value={value} />,
   },
@@ -66,51 +70,61 @@ const tenantTransactionColumns: ColumnsType<DepositTransaction> = [
     title: '方式',
     dataIndex: 'method',
     width: 100,
+    minWidth: 90,
     render: (value: string | null) => enumLabel(PAYMENT_METHOD, value),
   },
   {
     title: '备注',
     dataIndex: 'note',
+    width: 180,
+    minWidth: 120,
     ellipsis: true,
     render: (value: string | null) => value || '-',
   },
 ];
 
-const landlordTransactionColumns: ColumnsType<LandlordDepositTransaction> = [
-  {
-    title: '时间',
-    dataIndex: 'paidAt',
-    width: 160,
-    render: (value: string) => formatDateTime(value),
-  },
-  {
-    title: '类型',
-    dataIndex: 'type',
-    width: 100,
-    render: (value: string) => (
-      <EnumStatusTag map={LANDLORD_DEPOSIT_TRANSACTION_TYPE} value={value} />
-    ),
-  },
-  {
-    title: '金额',
-    dataIndex: 'amount',
-    width: 110,
-    align: 'right',
-    render: (value: number) => <MoneyText value={value} />,
-  },
-  {
-    title: '方式',
-    dataIndex: 'method',
-    width: 100,
-    render: (value: string | null) => enumLabel(PAYMENT_METHOD, value),
-  },
-  {
-    title: '备注',
-    dataIndex: 'note',
-    ellipsis: true,
-    render: (value: string | null) => value || '-',
-  },
-];
+const landlordTransactionColumns: ResizableColumnType<LandlordDepositTransaction>[] =
+  [
+    {
+      title: '时间',
+      dataIndex: 'paidAt',
+      width: 160,
+      minWidth: 130,
+      render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: '类型',
+      dataIndex: 'type',
+      width: 100,
+      minWidth: 90,
+      render: (value: string) => (
+        <EnumStatusTag map={LANDLORD_DEPOSIT_TRANSACTION_TYPE} value={value} />
+      ),
+    },
+    {
+      title: '金额',
+      dataIndex: 'amount',
+      width: 110,
+      minWidth: 100,
+      align: 'right',
+      render: (value: number) => <MoneyText value={value} />,
+    },
+    {
+      title: '方式',
+      dataIndex: 'method',
+      width: 100,
+      minWidth: 90,
+      render: (value: string | null) => enumLabel(PAYMENT_METHOD, value),
+    },
+    {
+      title: '备注',
+      dataIndex: 'note',
+      width: 180,
+      minWidth: 120,
+      ellipsis: true,
+      render: (value: string | null) => value || '-',
+    },
+  ];
 
 export default function DepositLedgerPage() {
   const tableSticky = useStickyTable();
@@ -150,10 +164,12 @@ export default function DepositLedgerPage() {
     0,
   );
 
-  const tenantColumns: ColumnsType<Deposit> = [
+  const tenantColumns: ResizableColumnType<Deposit>[] = [
     {
       title: '房间 / 租客',
       key: 'room',
+      width: 160,
+      minWidth: 120,
       render: (_, record) => {
         const roomNo = record.lease?.room?.roomNo;
         const tenantName = record.lease?.tenant?.name;
@@ -166,12 +182,14 @@ export default function DepositLedgerPage() {
       title: '类型',
       dataIndex: 'type',
       width: 100,
+      minWidth: 90,
       render: (value: string) => enumLabel(DEPOSIT_TYPE, value),
     },
     {
       title: '应收',
       dataIndex: 'amount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
@@ -179,6 +197,7 @@ export default function DepositLedgerPage() {
       title: '已收',
       dataIndex: 'paidAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="green" />,
     },
@@ -186,6 +205,7 @@ export default function DepositLedgerPage() {
       title: '已抵',
       dataIndex: 'deductedAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -194,6 +214,7 @@ export default function DepositLedgerPage() {
       title: '已退',
       dataIndex: 'refundedAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -202,6 +223,7 @@ export default function DepositLedgerPage() {
       title: '可用额',
       key: 'available',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
@@ -209,16 +231,19 @@ export default function DepositLedgerPage() {
       title: '状态',
       dataIndex: 'status',
       width: 100,
+      minWidth: 80,
       render: (value: string) => (
         <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
       ),
     },
   ];
 
-  const landlordColumns: ColumnsType<LandlordDeposit> = [
+  const landlordColumns: ResizableColumnType<LandlordDeposit>[] = [
     {
       title: '公寓 / 房东',
       key: 'apartment',
+      width: 180,
+      minWidth: 140,
       render: (_, record) => {
         const apartmentName = record.masterLease?.apartment?.name;
         const landlordName = record.masterLease?.landlord?.name;
@@ -231,6 +256,7 @@ export default function DepositLedgerPage() {
       title: '应付',
       dataIndex: 'amount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
@@ -238,6 +264,7 @@ export default function DepositLedgerPage() {
       title: '已付',
       dataIndex: 'paidAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) => <MoneyText value={value} tone="red" />,
     },
@@ -245,6 +272,7 @@ export default function DepositLedgerPage() {
       title: '被扣',
       dataIndex: 'deductedAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -253,6 +281,7 @@ export default function DepositLedgerPage() {
       title: '已回收',
       dataIndex: 'refundedAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) =>
         value > 0 ? <MoneyText value={value} /> : '-',
@@ -261,6 +290,7 @@ export default function DepositLedgerPage() {
       title: '可用额',
       key: 'available',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => <MoneyText value={availableOf(record)} strong />,
     },
@@ -268,6 +298,7 @@ export default function DepositLedgerPage() {
       title: '状态',
       dataIndex: 'status',
       width: 100,
+      minWidth: 80,
       render: (value: string) => (
         <EnumStatusTag map={DEPOSIT_STATUS} value={value} />
       ),
@@ -331,12 +362,13 @@ export default function DepositLedgerPage() {
                       展开行可查看押金流水
                     </Typography.Text>
                   </Space>
-                  <Table<Deposit>
+                  <ResizableTable<Deposit>
                     rowKey="id"
                     sticky={tableSticky}
                     loading={tenantQuery.isLoading}
                     columns={tenantColumns}
                     dataSource={tenantDeposits}
+                    scroll={{ x: 'max-content' }}
                     locale={{
                       emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
                     }}
@@ -346,11 +378,12 @@ export default function DepositLedgerPage() {
                     }}
                     expandable={{
                       expandedRowRender: (record) => (
-                        <Table<DepositTransaction>
+                        <ResizableTable<DepositTransaction>
                           rowKey="id"
                           size="small"
                           columns={tenantTransactionColumns}
                           dataSource={record.transactions ?? []}
+                          scroll={{ x: 'max-content' }}
                           pagination={false}
                         />
                       ),
@@ -380,12 +413,13 @@ export default function DepositLedgerPage() {
                       展开行可查看押金流水
                     </Typography.Text>
                   </Space>
-                  <Table<LandlordDeposit>
+                  <ResizableTable<LandlordDeposit>
                     rowKey="id"
                     sticky={tableSticky}
                     loading={landlordQuery.isLoading}
                     columns={landlordColumns}
                     dataSource={landlordDeposits}
+                    scroll={{ x: 'max-content' }}
                     locale={{
                       emptyText: <EmptyState icon="🔒" text="暂无押金记录" />,
                     }}
@@ -395,11 +429,12 @@ export default function DepositLedgerPage() {
                     }}
                     expandable={{
                       expandedRowRender: (record) => (
-                        <Table<LandlordDepositTransaction>
+                        <ResizableTable<LandlordDepositTransaction>
                           rowKey="id"
                           size="small"
                           columns={landlordTransactionColumns}
                           dataSource={record.transactions ?? []}
+                          scroll={{ x: 'max-content' }}
                           pagination={false}
                         />
                       ),

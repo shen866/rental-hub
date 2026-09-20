@@ -12,10 +12,8 @@ import {
   Radio,
   Select,
   Space,
-  Table,
 } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
-import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
 import {
   useApartmentsControllerCreate,
@@ -49,7 +47,9 @@ import {
   MoneyText,
   PageCard,
   PageHeader,
+  ResizableTable,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { EscalationFields } from './EscalationFields';
@@ -184,13 +184,26 @@ export default function MasterLeaseListPage() {
     value: l.id,
   }));
 
-  const columns: ColumnsType<MasterLease> = [
-    { title: '公寓', dataIndex: ['apartment', 'name'], key: 'apartment' },
-    { title: '房东', dataIndex: ['landlord', 'name'], key: 'landlord' },
+  const columns: ResizableColumnType<MasterLease>[] = [
+    {
+      title: '公寓',
+      dataIndex: ['apartment', 'name'],
+      key: 'apartment',
+      width: 150,
+      minWidth: 120,
+    },
+    {
+      title: '房东',
+      dataIndex: ['landlord', 'name'],
+      key: 'landlord',
+      width: 110,
+      minWidth: 90,
+    },
     {
       title: '起止日期',
       key: 'period',
       width: 210,
+      minWidth: 180,
       render: (_, r) => `${formatDate(r.startDate)} ~ ${formatDate(r.endDate)}`,
     },
     {
@@ -198,6 +211,7 @@ export default function MasterLeaseListPage() {
       dataIndex: 'rentCycle',
       key: 'rentCycle',
       width: 100,
+      minWidth: 100,
       render: (v: string) => enumLabel(RENT_CYCLE, v),
     },
     {
@@ -205,6 +219,7 @@ export default function MasterLeaseListPage() {
       dataIndex: 'rentAmount',
       key: 'rentAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (v: number) => <MoneyText value={v} />,
     },
@@ -213,12 +228,14 @@ export default function MasterLeaseListPage() {
       dataIndex: 'status',
       key: 'status',
       width: 100,
+      minWidth: 80,
       render: (v: string) => <EnumStatusTag map={LEASE_STATUS} value={v} />,
     },
     {
       title: '操作',
       key: 'action',
       width: 100,
+      minWidth: 90,
       fixed: 'right',
       render: (_, r) => <Link to={`/master-leases/${r.id}`}>详情</Link>,
     },
@@ -329,7 +346,7 @@ export default function MasterLeaseListPage() {
           />
         </Space>
 
-        <Table
+        <ResizableTable
           rowKey="id"
           loading={isLoading}
           columns={columns}

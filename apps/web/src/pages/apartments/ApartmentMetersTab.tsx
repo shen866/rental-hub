@@ -9,9 +9,7 @@ import {
   Popconfirm,
   Radio,
   Select,
-  Table,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import {
   useMetersControllerCreate,
@@ -19,7 +17,8 @@ import {
   useMetersControllerRemove,
 } from '@rental-hub/api-client';
 import type { Apartment, Meter } from '@rental-hub/api-client';
-import { EnumStatusTag } from '../../components';
+import { EnumStatusTag, ResizableTable } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { METER_TYPE } from '../../constants/enums';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -102,17 +101,19 @@ export default function ApartmentMetersTab({
     });
   };
 
-  const meterColumns: ColumnsType<Meter> = [
+  const meterColumns: ResizableColumnType<Meter>[] = [
     {
       title: '范围',
       dataIndex: 'scope',
       width: 90,
+      minWidth: 80,
       render: (value: string) => SCOPE_LABEL[value] ?? value,
     },
     {
       title: '类型',
       dataIndex: 'type',
       width: 90,
+      minWidth: 80,
       render: (value: string) => (
         <EnumStatusTag map={METER_TYPE} value={value} />
       ),
@@ -121,6 +122,7 @@ export default function ApartmentMetersTab({
       title: '关联房间',
       key: 'room',
       width: 110,
+      minWidth: 90,
       render: (_, record) => {
         if (record.scope !== 'ROOM') {
           return '-';
@@ -132,12 +134,24 @@ export default function ApartmentMetersTab({
         );
       },
     },
-    { title: '表号', dataIndex: 'code', ellipsis: true },
-    { title: '初始读数', dataIndex: 'initialValue', width: 100 },
+    {
+      title: '表号',
+      dataIndex: 'code',
+      width: 180,
+      minWidth: 140,
+      ellipsis: true,
+    },
+    {
+      title: '初始读数',
+      dataIndex: 'initialValue',
+      width: 100,
+      minWidth: 90,
+    },
     {
       title: '操作',
       key: 'actions',
       width: 120,
+      minWidth: 100,
       fixed: 'right',
       render: (_, record) => (
         <Popconfirm
@@ -171,7 +185,7 @@ export default function ApartmentMetersTab({
           新增表计
         </Button>
       </div>
-      <Table<Meter>
+      <ResizableTable<Meter>
         rowKey="id"
         loading={metersLoading}
         dataSource={meters}

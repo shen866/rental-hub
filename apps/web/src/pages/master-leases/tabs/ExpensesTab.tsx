@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Table,
-  Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Form, Input, InputNumber, Modal, Typography } from 'antd';
 import {
   useExpensesControllerList,
   useExpensesControllerRecordUtilityBill,
@@ -18,7 +8,8 @@ import type {
   Expense,
   MasterLeaseUtilityBillingMode,
 } from '@rental-hub/api-client';
-import { EnumStatusTag } from '../../../components';
+import { EnumStatusTag, ResizableTable } from '../../../components';
+import type { ResizableColumnType } from '../../../components';
 import {
   enumLabel,
   EXPENSE_CATEGORY,
@@ -85,17 +76,20 @@ export function ExpensesTab({
     });
   };
 
-  const columns: ColumnsType<Expense> = [
+  const columns: ResizableColumnType<Expense>[] = [
     {
       title: '账期',
       dataIndex: 'billingDate',
       key: 'billingDate',
       width: 115,
+      minWidth: 100,
       render: (v: string) => formatDate(v),
     },
     {
       title: '类别',
       key: 'category',
+      width: 140,
+      minWidth: 100,
       render: (_, r) => {
         const categories = [
           ...new Set((r.items ?? []).map((item) => item.category)),
@@ -110,6 +104,7 @@ export function ExpensesTab({
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (v: number) => formatAmount(v),
     },
@@ -118,6 +113,7 @@ export function ExpensesTab({
       dataIndex: 'status',
       key: 'status',
       width: 100,
+      minWidth: 80,
       render: (v: string) => <EnumStatusTag map={EXPENSE_STATUS} value={v} />,
     },
     {
@@ -125,12 +121,14 @@ export function ExpensesTab({
       dataIndex: 'dueDate',
       key: 'dueDate',
       width: 115,
+      minWidth: 100,
       render: (v: string) => formatDate(v),
     },
     {
       title: '操作',
       key: 'action',
       width: 140,
+      minWidth: 120,
       align: 'right',
       fixed: 'right',
       render: (_, r) =>
@@ -151,7 +149,7 @@ export function ExpensesTab({
 
   return (
     <>
-      <Table
+      <ResizableTable
         rowKey="id"
         loading={expensesQuery.isLoading}
         columns={columns}

@@ -7,7 +7,6 @@ import {
   Input,
   Modal,
   Select,
-  Table,
   Typography,
 } from 'antd';
 import {
@@ -19,6 +18,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useErrorMessage } from '../../lib/http';
 import { PERMISSION, enumLabel } from '../../constants/enums';
+import { ResizableTable, type ResizableColumnType } from '../../components';
 
 /** 无效旧权限原样展示，由管理员明确选择；保存前不推断替代权限。 */
 export function RolePermissionReview({ enabled }: { enabled: boolean }) {
@@ -57,31 +57,44 @@ export function RolePermissionReview({ enabled }: { enabled: boolean }) {
         onCancel={() => setOpen(false)}
         footer={null}
       >
-        <Table
+        <ResizableTable
           rowKey="id"
           dataSource={invalid.data.data}
-          columns={[
-            { title: '角色', dataIndex: 'name' },
-            {
-              title: '原配置',
-              dataIndex: 'permissions',
-              render: (permissions: string[]) => permissions.join('、'),
-            },
-            {
-              title: '操作',
-              render: (_, role: Role) => (
-                <Button
-                  size="small"
-                  onClick={() => {
-                    form.resetFields();
-                    setSelected(role);
-                  }}
-                >
-                  重新选择有效权限
-                </Button>
-              ),
-            },
-          ]}
+          scroll={{ x: 'max-content' }}
+          columns={
+            [
+              {
+                title: '角色',
+                dataIndex: 'name',
+                width: 140,
+                minWidth: 120,
+              },
+              {
+                title: '原配置',
+                dataIndex: 'permissions',
+                width: 260,
+                minWidth: 180,
+                ellipsis: true,
+                render: (permissions: string[]) => permissions.join('、'),
+              },
+              {
+                title: '操作',
+                width: 160,
+                minWidth: 140,
+                render: (_, role: Role) => (
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      form.resetFields();
+                      setSelected(role);
+                    }}
+                  >
+                    重新选择有效权限
+                  </Button>
+                ),
+              },
+            ] satisfies ResizableColumnType<Role>[]
+          }
         />
       </Modal>
       <Modal

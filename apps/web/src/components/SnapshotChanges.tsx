@@ -1,4 +1,4 @@
-import { Table } from 'antd';
+import ResizableTable from './ResizableTable';
 import { BILL_STATUS, enumLabel } from '../constants/enums';
 
 const labels: Record<string, string> = {
@@ -68,15 +68,16 @@ export function SnapshotChanges({
       });
   }
   return (
-    <Table
+    <ResizableTable
       rowKey="key"
       size="small"
       pagination={false}
+      scroll={{ x: 'max-content' }}
       dataSource={changes}
       columns={[
-        { title: '项目', dataIndex: 'label' },
-        { title: '修改前', dataIndex: 'before' },
-        { title: '修改后', dataIndex: 'after' },
+        { title: '项目', dataIndex: 'label', width: 140, minWidth: 100 },
+        { title: '修改前', dataIndex: 'before', width: 160, minWidth: 120 },
+        { title: '修改后', dataIndex: 'after', width: 160, minWidth: 120 },
       ]}
     />
   );

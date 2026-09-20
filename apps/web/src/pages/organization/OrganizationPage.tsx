@@ -10,12 +10,10 @@ import {
   Popconfirm,
   Select,
   Space,
-  Table,
   Tabs,
   Tag,
   Typography,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getRolesControllerListRolesQueryKey,
@@ -37,7 +35,8 @@ import type {
   User,
 } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import { PageCard, PageHeader } from '../../components';
+import { PageCard, PageHeader, ResizableTable } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { PERMISSION, enumLabel } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
@@ -189,22 +188,26 @@ export default function OrganizationPage() {
   };
 
   // ===== Table Columns =====
-  const memberColumns: ColumnsType<User> = [
+  const memberColumns: ResizableColumnType<User>[] = [
     {
       title: '用户名',
       dataIndex: 'username',
       key: 'username',
+      width: 120,
+      minWidth: 100,
     },
     {
       title: '手机号',
       dataIndex: 'phone',
       key: 'phone',
       width: 130,
+      minWidth: 120,
     },
     {
       title: '角色',
       key: 'role',
       width: 100,
+      minWidth: 90,
       render: (_, record) =>
         record.role ? (
           <Tag color="blue">{record.role.name}</Tag>
@@ -217,12 +220,14 @@ export default function OrganizationPage() {
       dataIndex: 'createdAt',
       key: 'createdAt',
       width: 160,
+      minWidth: 140,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '操作',
       key: 'actions',
       width: 230,
+      minWidth: 200,
       fixed: 'right',
       render: (_, record) =>
         currentUser?.id === record.id ? (
@@ -258,19 +263,36 @@ export default function OrganizationPage() {
     },
   ];
 
-  const roleColumns: ColumnsType<Role> = [
-    { title: '名称', dataIndex: 'name', key: 'name' },
-    { title: '编码', dataIndex: 'code', key: 'code', width: 140 },
+  const roleColumns: ResizableColumnType<Role>[] = [
+    {
+      title: '名称',
+      dataIndex: 'name',
+      key: 'name',
+      width: 140,
+      minWidth: 120,
+    },
+    {
+      title: '编码',
+      dataIndex: 'code',
+      key: 'code',
+      width: 140,
+      minWidth: 120,
+      ellipsis: true,
+    },
     {
       title: '描述',
       dataIndex: 'description',
       key: 'description',
+      width: 200,
+      minWidth: 140,
       ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
       title: '权限',
       key: 'permissions',
+      width: 240,
+      minWidth: 160,
       render: (_, record) =>
         record.permissions.includes('*') ? (
           <Tag color="gold">全部权限</Tag>
@@ -286,6 +308,7 @@ export default function OrganizationPage() {
       title: '类型',
       key: 'system',
       width: 100,
+      minWidth: 90,
       render: (_, record) =>
         record.system ? <Tag>系统预置</Tag> : <Tag color="cyan">自定义</Tag>,
     },
@@ -293,6 +316,7 @@ export default function OrganizationPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      minWidth: 120,
       fixed: 'right',
       render: (_, record) =>
         record.system ? (
@@ -391,7 +415,7 @@ export default function OrganizationPage() {
                       添加成员
                     </Button>
                   </Space>
-                  <Table<User>
+                  <ResizableTable<User>
                     rowKey="id"
                     loading={usersQuery.isLoading}
                     columns={memberColumns}
@@ -422,7 +446,7 @@ export default function OrganizationPage() {
                       新建角色
                     </Button>
                   </Space>
-                  <Table<Role>
+                  <ResizableTable<Role>
                     rowKey="id"
                     loading={rolesQuery.isLoading}
                     columns={roleColumns}

@@ -9,10 +9,8 @@ import {
   Modal,
   Select,
   Space,
-  Table,
   Typography,
 } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerGenerate,
@@ -45,7 +43,9 @@ import {
   PageCard,
   PageHeader,
   PaymentModal,
+  ResizableTable,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
@@ -244,11 +244,12 @@ export default function ExpenseListPage() {
     );
   };
 
-  const columns: ColumnsType<Expense> = [
+  const columns: ResizableColumnType<Expense>[] = [
     {
       title: '账期期间',
       key: 'period',
       width: 200,
+      minWidth: 160,
       render: (_, record) => renderPeriod(record),
     },
     {
@@ -256,6 +257,7 @@ export default function ExpenseListPage() {
       dataIndex: 'source',
       key: 'source',
       width: 90,
+      minWidth: 80,
       render: (value: string) => (
         <EnumStatusTag map={EXPENSE_SOURCE} value={value} />
       ),
@@ -263,6 +265,8 @@ export default function ExpenseListPage() {
     {
       title: '拿房合同 / 收款方',
       key: 'masterLease',
+      width: 180,
+      minWidth: 140,
       render: (_, record) => {
         if (record.source === 'MANUAL') {
           return record.payee ?? '-';
@@ -278,6 +282,8 @@ export default function ExpenseListPage() {
     {
       title: '类别',
       key: 'category',
+      width: 140,
+      minWidth: 100,
       render: (_, record) => renderCategories(record),
     },
     {
@@ -285,6 +291,7 @@ export default function ExpenseListPage() {
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (value: number) => <MoneyText value={value} />,
     },
@@ -292,6 +299,7 @@ export default function ExpenseListPage() {
       title: '已付 / 待付',
       key: 'paid',
       width: 170,
+      minWidth: 130,
       align: 'right',
       render: (_, record) => (
         <span>
@@ -308,6 +316,7 @@ export default function ExpenseListPage() {
       dataIndex: 'dueDate',
       key: 'dueDate',
       width: 115,
+      minWidth: 100,
       render: (_, record) => (
         <span>
           {formatDate(record.dueDate)}
@@ -323,6 +332,7 @@ export default function ExpenseListPage() {
       dataIndex: 'status',
       key: 'status',
       width: 100,
+      minWidth: 80,
       render: (value: string) => (
         <EnumStatusTag map={EXPENSE_STATUS} value={value} />
       ),
@@ -331,6 +341,7 @@ export default function ExpenseListPage() {
       title: '操作',
       key: 'actions',
       width: 220,
+      minWidth: 180,
       fixed: 'right',
       render: (_, record) => {
         const canPay =
@@ -492,7 +503,7 @@ export default function ExpenseListPage() {
           />
         </Space>
 
-        <Table<Expense>
+        <ResizableTable<Expense>
           rowKey="id"
           loading={isLoading}
           columns={columns}

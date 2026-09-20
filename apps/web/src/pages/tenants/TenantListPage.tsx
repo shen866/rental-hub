@@ -1,24 +1,20 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useId, useState } from 'react';
-import {
-  App,
-  Button,
-  Input,
-  Popconfirm,
-  Space,
-  Switch,
-  Table,
-  Tag,
-} from 'antd';
+import { App, Button, Input, Popconfirm, Space, Switch, Tag } from 'antd';
 import { useSearchParams } from 'react-router-dom';
-import type { ColumnsType } from 'antd/es/table';
 import {
   useTenantsControllerList,
   useTenantsControllerRemove,
 } from '@rental-hub/api-client';
 import type { Tenant, TenantListItemDto } from '@rental-hub/api-client';
 import { TenantFormModal } from '../../components/TenantFormModal';
-import { EmptyState, PageCard, PageHeader } from '../../components';
+import {
+  EmptyState,
+  PageCard,
+  PageHeader,
+  ResizableTable,
+} from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
@@ -71,11 +67,13 @@ export default function TenantListPage() {
     setModalOpen(true);
   };
 
-  const columns: ColumnsType<TenantListItemDto> = [
+  const columns: ResizableColumnType<TenantListItemDto>[] = [
     {
       title: '姓名',
       dataIndex: 'name',
       key: 'name',
+      width: 110,
+      minWidth: 90,
       render: (name: string, record: Tenant) => (
         <Space>
           {name}
@@ -86,6 +84,8 @@ export default function TenantListPage() {
     {
       title: '当前居住房间',
       key: 'currentRooms',
+      width: 180,
+      minWidth: 140,
       render: (_, record) =>
         record.currentRooms?.length
           ? record.currentRooms
@@ -95,12 +95,19 @@ export default function TenantListPage() {
               .join('、')
           : '未在住',
     },
-    { title: '电话', dataIndex: 'phone', key: 'phone', width: 130 },
+    {
+      title: '电话',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 130,
+      minWidth: 120,
+    },
     {
       title: '身份证号',
       dataIndex: 'idNumber',
       key: 'idNumber',
       width: 180,
+      minWidth: 160,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -108,6 +115,8 @@ export default function TenantListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 180,
+      minWidth: 120,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -115,6 +124,7 @@ export default function TenantListPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      minWidth: 120,
       fixed: 'right',
       render: (_, record) => (
         <Space>
@@ -179,7 +189,7 @@ export default function TenantListPage() {
         }
       />
       <PageCard>
-        <Table<TenantListItemDto>
+        <ResizableTable<TenantListItemDto>
           rowKey="id"
           loading={isLoading}
           columns={columns}

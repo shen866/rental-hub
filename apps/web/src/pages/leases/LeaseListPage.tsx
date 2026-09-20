@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Spin, Table, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Spin, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -31,11 +30,13 @@ import {
   PageCard,
   PageHeader,
   PaymentModal,
+  ResizableTable,
   RoomTenantCell,
   SearchInput,
   SegmentedFilter,
   StatusTag,
 } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
@@ -121,11 +122,12 @@ export default function LeaseListPage() {
     },
   });
 
-  const columns: ColumnsType<Lease> = [
+  const columns: ResizableColumnType<Lease>[] = [
     {
       title: '房间 · 租客',
       key: 'room',
       width: 200,
+      minWidth: 160,
       render: (_, record) => (
         <RoomTenantCell
           title={record.room?.roomNo ?? record.roomId}
@@ -143,6 +145,7 @@ export default function LeaseListPage() {
       title: '租期',
       key: 'period',
       width: 210,
+      minWidth: 180,
       render: (_, record) => (
         <span className="num-mono" style={{ fontSize: 12.5 }}>
           {formatDate(record.startDate)} ~{' '}
@@ -156,6 +159,7 @@ export default function LeaseListPage() {
       title: '每期租金',
       key: 'rent',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => <MoneyText value={record.rentAmount} />,
     },
@@ -163,6 +167,7 @@ export default function LeaseListPage() {
       title: '押金',
       key: 'deposit',
       width: 110,
+      minWidth: 100,
       align: 'right',
       render: (_, record) => <MoneyText value={record.depositAmount} />,
     },
@@ -170,6 +175,7 @@ export default function LeaseListPage() {
       title: '待收',
       key: 'pending',
       width: 130,
+      minWidth: 110,
       align: 'right',
       render: (_, record) => {
         if (pendingError) {
@@ -200,6 +206,7 @@ export default function LeaseListPage() {
       title: '状态',
       key: 'status',
       width: 120,
+      minWidth: 90,
       align: 'center',
       render: (_, record) => (
         <div
@@ -231,6 +238,7 @@ export default function LeaseListPage() {
       title: '操作',
       key: 'actions',
       width: 250,
+      minWidth: 180,
       align: 'right',
       fixed: 'right',
       render: (_, record) => (
@@ -300,7 +308,7 @@ export default function LeaseListPage() {
           />
         </div>
 
-        <Table<Lease>
+        <ResizableTable<Lease>
           rowKey="id"
           columns={columns}
           dataSource={filtered}

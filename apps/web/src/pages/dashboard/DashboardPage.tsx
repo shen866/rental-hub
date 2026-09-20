@@ -7,16 +7,7 @@ import {
   ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import {
-  Alert,
-  Button,
-  DatePicker,
-  Descriptions,
-  Drawer,
-  Spin,
-  Table,
-} from 'antd';
-import type { TableProps } from 'antd';
+import { Alert, Button, DatePicker, Descriptions, Drawer, Spin } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
 import { useId, useMemo, useState } from 'react';
@@ -47,7 +38,9 @@ import {
   MoneyText,
   PageCard,
   PageHeader,
+  ResizableTable,
   StatCard,
+  type ResizableColumnType,
   type StatTone,
 } from '../../components';
 import TodoItem from './components/TodoItem';
@@ -235,10 +228,12 @@ export default function DashboardPage() {
     },
   ];
 
-  const columns: TableProps<ApartmentPeriodResultDto>['columns'] = [
+  const columns: ResizableColumnType<ApartmentPeriodResultDto>[] = [
     {
       title: '公寓',
       dataIndex: 'apartmentId',
+      width: 200,
+      minWidth: 140,
       render: (_: unknown, r: ApartmentPeriodResultDto) => {
         const name = apartmentNames.get(r.apartmentId) ?? r.apartmentId;
         const rr = r as unknown as Record<string, number | undefined>;
@@ -257,6 +252,8 @@ export default function DashboardPage() {
       title: '应收',
       dataIndex: 'receivable',
       align: 'right',
+      width: 120,
+      minWidth: 100,
       render: (value: number) => (
         <span className="amount">{formatAmount(value)}</span>
       ),
@@ -264,6 +261,8 @@ export default function DashboardPage() {
     {
       title: '已收',
       align: 'right',
+      width: 120,
+      minWidth: 100,
       render: (_: unknown, r: ApartmentPeriodResultDto) => {
         const rr = r as unknown as Record<string, number | undefined>;
         return (
@@ -277,9 +276,10 @@ export default function DashboardPage() {
     },
     {
       title: '待收',
-      dataIndex:
-        'tenantReceivableRemaining' as unknown as keyof ApartmentPeriodResultDto,
+      dataIndex: 'tenantReceivableRemaining',
       align: 'right',
+      width: 120,
+      minWidth: 100,
       render: (value: number) => (
         <span className={`amount${value > 0 ? ' red' : ''}`}>
           {formatAmount(value)}
@@ -290,6 +290,8 @@ export default function DashboardPage() {
       title: '毛利',
       dataIndex: 'grossProfit',
       align: 'right',
+      width: 120,
+      minWidth: 100,
       render: (value: number) => (
         <MoneyText value={value} tone={profitTone(value)} plusSign />
       ),
@@ -298,6 +300,8 @@ export default function DashboardPage() {
       title: '出租率',
       dataIndex: 'occupancy',
       align: 'right',
+      width: 100,
+      minWidth: 90,
       render: (value: number) => (
         <span className="num">{formatPercent(value)}</span>
       ),
@@ -306,6 +310,8 @@ export default function DashboardPage() {
       title: '空置成本',
       dataIndex: 'vacancyCost',
       align: 'right',
+      width: 120,
+      minWidth: 100,
       render: (value: number) => (
         <span className="num">{formatAmount(value)}</span>
       ),
@@ -314,6 +320,8 @@ export default function DashboardPage() {
       title: '操作',
       key: 'actions',
       align: 'right',
+      width: 90,
+      minWidth: 90,
       render: (_: unknown, record: ApartmentPeriodResultDto) => (
         <Button size="small" onClick={() => setSelected(record)}>
           对账
@@ -489,13 +497,14 @@ export default function DashboardPage() {
 
       {/* 公寓本月经营明细：PageCard + Table */}
       <PageCard title="各公寓本月经营明细" extra={<>{period} 账期</>}>
-        <Table<ApartmentPeriodResultDto>
+        <ResizableTable<ApartmentPeriodResultDto>
           rowKey="apartmentId"
           columns={columns}
           sticky={tableSticky}
           dataSource={rows}
           loading={overviewQuery.isLoading}
           pagination={false}
+          scroll={{ x: 'max-content' }}
         />
       </PageCard>
 

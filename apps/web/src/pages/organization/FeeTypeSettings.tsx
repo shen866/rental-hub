@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Table,
-  Typography,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Form, Input, Modal, Popconfirm, Typography } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getFeeTypesControllerListQueryKey,
@@ -21,6 +11,7 @@ import {
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { useStickyTable } from '../../hooks/useStickyScroll';
+import { ResizableTable, type ResizableColumnType } from '../../components';
 
 type FeeTypeForm = { name: string };
 
@@ -90,12 +81,13 @@ export default function FeeTypeSettings() {
     });
   };
 
-  const columns: ColumnsType<FeeType> = [
-    { title: '类型名称', dataIndex: 'name' },
+  const columns: ResizableColumnType<FeeType>[] = [
+    { title: '类型名称', dataIndex: 'name', width: 200, minWidth: 140 },
     {
       title: '操作',
       key: 'actions',
       width: 160,
+      minWidth: 120,
       align: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 8 }}>
@@ -137,7 +129,7 @@ export default function FeeTypeSettings() {
       >
         新增类型
       </Button>
-      <Table<FeeType>
+      <ResizableTable<FeeType>
         rowKey="id"
         size="small"
         loading={isLoading}
@@ -145,6 +137,7 @@ export default function FeeTypeSettings() {
         dataSource={feeTypes}
         sticky={tableSticky}
         pagination={false}
+        scroll={{ x: 'max-content' }}
       />
 
       <Modal

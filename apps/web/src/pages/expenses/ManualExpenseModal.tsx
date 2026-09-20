@@ -8,7 +8,6 @@ import {
   InputNumber,
   Modal,
   Select,
-  Table,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
@@ -18,8 +17,11 @@ import {
   useExpensesControllerHistory,
   useMasterLeasesControllerList,
   type Expense,
+  type ExpenseAudit,
   type ManualExpenseDto,
 } from '@rental-hub/api-client';
+import { ResizableTable } from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { SnapshotChanges } from '../../components/SnapshotChanges';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDateTime } from '../../lib/format';
@@ -399,6 +401,32 @@ export function ManualExpenseAdjustModal({
   );
 }
 
+/** 支出变更历史表格列 */
+const historyColumns: ResizableColumnType<ExpenseAudit>[] = [
+  {
+    title: '操作',
+    dataIndex: 'action',
+    width: 100,
+    minWidth: 90,
+    render: (value: string) =>
+      (
+        ({
+          CREATE: '登记',
+          ADJUSTMENT: '调整',
+          VOID: '作废',
+        }) as Record<string, string>
+      )[value] ?? value,
+  },
+  { title: '原因', dataIndex: 'reason', width: 200, minWidth: 120 },
+  {
+    title: '时间',
+    dataIndex: 'createdAt',
+    width: 170,
+    minWidth: 140,
+    render: formatDateTime,
+  },
+];
+
 /** 手工支出调整/作废历史，展开查看前后快照 */
 export function ExpenseHistoryModal({
   expense,
@@ -421,33 +449,13 @@ export function ExpenseHistoryModal({
       width={720}
       destroyOnHidden
     >
-      <Table
+      <ResizableTable
         rowKey="id"
         size="small"
         loading={isLoading}
         dataSource={data?.data ?? []}
-        columns={[
-          {
-            title: '操作',
-            dataIndex: 'action',
-            width: 100,
-            render: (value: string) =>
-              (
-                ({
-                  CREATE: '登记',
-                  ADJUSTMENT: '调整',
-                  VOID: '作废',
-                }) as Record<string, string>
-              )[value] ?? value,
-          },
-          { title: '原因', dataIndex: 'reason' },
-          {
-            title: '时间',
-            dataIndex: 'createdAt',
-            width: 170,
-            render: formatDateTime,
-          },
-        ]}
+        columns={historyColumns}
+        scroll={{ x: 'max-content' }}
         expandable={{
           rowExpandable: (row) => Boolean(row.before || row.after),
           expandedRowRender: (row) => (

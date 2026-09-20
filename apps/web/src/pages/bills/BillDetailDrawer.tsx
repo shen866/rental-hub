@@ -1,6 +1,5 @@
 import { BillAdjustmentButton, BillHistory } from './BillAdjustmentButton';
-import { App, Button, Descriptions, Drawer, Space, Table, Tooltip } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Descriptions, Drawer, Space, Tooltip } from 'antd';
 import {
   BillItemCategory,
   BillSource,
@@ -15,7 +14,9 @@ import {
   EnumStatusTag,
   FlowReversalTag,
   MoneyText,
+  ResizableTable,
   StatusTag,
+  type ResizableColumnType,
 } from '../../components';
 import RefundButton from '../../components/RefundButton';
 import {
@@ -106,18 +107,21 @@ export function BillDetailDrawer({
       !hasCashFlow
     : false;
 
-  const paymentColumns: ColumnsType<Payment> = [
+  const paymentColumns: ResizableColumnType<Payment>[] = [
     {
       title: '收款时间',
       dataIndex: 'paidAt',
       key: 'paidAt',
       width: 150,
+      minWidth: 130,
       render: (value: string) => formatDateTime(value),
     },
     {
       title: '实收金额',
       dataIndex: 'amount',
       key: 'amount',
+      width: 130,
+      minWidth: 110,
       align: 'right',
       render: (value: number, record) => (
         <Space size={4}>
@@ -134,6 +138,7 @@ export function BillDetailDrawer({
       dataIndex: 'method',
       key: 'method',
       width: 90,
+      minWidth: 90,
       render: (value: string) => (
         <EnumStatusTag map={PAYMENT_METHOD} value={value} />
       ),
@@ -142,13 +147,16 @@ export function BillDetailDrawer({
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 180,
+      minWidth: 120,
       ellipsis: true,
       render: (value: string | null) => value || '-',
     },
     {
       title: '操作',
       key: 'action',
-      width: 70,
+      width: 90,
+      minWidth: 80,
       render: (_, record) =>
         isReversibleFlow(record) ? (
           <Button
@@ -310,11 +318,12 @@ export function BillDetailDrawer({
       {bill && (
         <div style={{ marginTop: 20 }}>
           <div style={{ marginBottom: 8, fontWeight: 600 }}>收款流水</div>
-          <Table<Payment>
+          <ResizableTable<Payment>
             rowKey="id"
             size="small"
             dataSource={bill.payments ?? []}
             columns={paymentColumns}
+            scroll={{ x: 'max-content' }}
             pagination={false}
             locale={{ emptyText: '该账单暂无收款流水' }}
           />

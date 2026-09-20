@@ -1,16 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useId, useState } from 'react';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Space,
-  Table,
-} from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Form, Input, Modal, Popconfirm, Space } from 'antd';
 import {
   useLandlordsControllerList,
   useLandlordsControllerCreate,
@@ -22,7 +12,13 @@ import type {
   CreateLandlordDto,
   UpdateLandlordDto,
 } from '@rental-hub/api-client';
-import { EmptyState, PageCard, PageHeader } from '../../components';
+import {
+  EmptyState,
+  PageCard,
+  PageHeader,
+  ResizableTable,
+} from '../../components';
+import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
@@ -122,14 +118,27 @@ export default function LandlordListPage() {
     }
   };
 
-  const columns: ColumnsType<Landlord> = [
-    { title: '姓名', dataIndex: 'name', key: 'name' },
-    { title: '电话', dataIndex: 'phone', key: 'phone', width: 130 },
+  const columns: ResizableColumnType<Landlord>[] = [
+    {
+      title: '姓名',
+      dataIndex: 'name',
+      key: 'name',
+      width: 110,
+      minWidth: 90,
+    },
+    {
+      title: '电话',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 130,
+      minWidth: 120,
+    },
     {
       title: '身份证号',
       dataIndex: 'idNumber',
       key: 'idNumber',
       width: 180,
+      minWidth: 160,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -137,6 +146,8 @@ export default function LandlordListPage() {
       title: '开户行',
       dataIndex: 'bankName',
       key: 'bankName',
+      width: 160,
+      minWidth: 120,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -145,6 +156,7 @@ export default function LandlordListPage() {
       dataIndex: 'bankAccount',
       key: 'bankAccount',
       width: 180,
+      minWidth: 160,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -152,6 +164,8 @@ export default function LandlordListPage() {
       title: '备注',
       dataIndex: 'note',
       key: 'note',
+      width: 180,
+      minWidth: 120,
       ellipsis: true,
       render: (v: string | null | undefined) => v ?? '-',
     },
@@ -159,6 +173,7 @@ export default function LandlordListPage() {
       title: '操作',
       key: 'actions',
       width: 140,
+      minWidth: 120,
       fixed: 'right',
       render: (_, record) => (
         <Space>
@@ -208,7 +223,7 @@ export default function LandlordListPage() {
         }
       />
       <PageCard>
-        <Table<Landlord>
+        <ResizableTable<Landlord>
           rowKey="id"
           loading={isLoading}
           columns={columns}

@@ -1,21 +1,12 @@
 import { useState } from 'react';
-import {
-  App,
-  Button,
-  DatePicker,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Table,
-} from 'antd';
+import { App, Button, DatePicker, Form, Input, InputNumber, Modal } from 'antd';
 import type { FormListFieldData } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMeterReadingsControllerRecordBatch } from '@rental-hub/api-client';
 import type { MeterReadingRoomDto } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
 import { readingRegressionWarning } from '../../lib/meter-reading';
+import ResizableTable, { type ResizableColumnType } from '../ResizableTable';
 
 /** 批量录入表单值：共用抄表月份与备注，读数按行填写 */
 interface BatchReadingFormValues {
@@ -103,10 +94,12 @@ export function BatchMeterReadingModal({
     ],
   });
 
-  const columns: ColumnsType<FormListFieldData> = [
+  const columns: ResizableColumnType<FormListFieldData>[] = [
     {
       title: '公寓-房间',
       key: 'room',
+      width: 140,
+      minWidth: 120,
       render: (_, field) => {
         const room = rooms[field.key];
         return (
@@ -124,6 +117,7 @@ export function BatchMeterReadingModal({
       title: '上期水表',
       key: 'lastWater',
       width: 90,
+      minWidth: 90,
       align: 'right',
       render: (_, field) => rooms[field.key].lastWaterValue ?? '-',
     },
@@ -131,6 +125,7 @@ export function BatchMeterReadingModal({
       title: '水表读数',
       key: 'water',
       width: 130,
+      minWidth: 120,
       render: (_, field) => (
         <Form.Item
           name={[field.name, 'waterValue']}
@@ -144,6 +139,7 @@ export function BatchMeterReadingModal({
       title: '上期电表',
       key: 'lastPower',
       width: 90,
+      minWidth: 90,
       align: 'right',
       render: (_, field) => rooms[field.key].lastPowerValue ?? '-',
     },
@@ -151,6 +147,7 @@ export function BatchMeterReadingModal({
       title: '电表读数',
       key: 'power',
       width: 130,
+      minWidth: 120,
       render: (_, field) => (
         <Form.Item
           name={[field.name, 'powerValue']}
@@ -163,6 +160,8 @@ export function BatchMeterReadingModal({
     {
       title: '失败原因',
       key: 'error',
+      width: 200,
+      minWidth: 140,
       ellipsis: true,
       render: (_, field) => {
         const error = rowErrors[rooms[field.key].roomId];
@@ -219,7 +218,7 @@ export function BatchMeterReadingModal({
         </div>
         <Form.List name="readings">
           {(fields, { remove }) => (
-            <Table
+            <ResizableTable
               rowKey={(field) => rooms[field.key].roomId}
               dataSource={fields}
               columns={[
@@ -227,7 +226,8 @@ export function BatchMeterReadingModal({
                 {
                   title: '',
                   key: 'action',
-                  width: 60,
+                  width: 90,
+                  minWidth: 90,
                   render: (_, field) => (
                     <Button
                       type="link"
@@ -241,7 +241,7 @@ export function BatchMeterReadingModal({
                 },
               ]}
               pagination={false}
-              scroll={{ y: 380 }}
+              scroll={{ x: 'max-content', y: 380 }}
               size="small"
             />
           )}
