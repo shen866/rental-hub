@@ -169,6 +169,12 @@ export default function AdminLayout() {
             label: '退房结算',
             path: '/checkouts',
           },
+          {
+            key: '/expenses',
+            icon: <WalletOutlined />,
+            label: '应付 · 付款',
+            path: '/expenses',
+          },
         ],
       },
       {
@@ -214,12 +220,6 @@ export default function AdminLayout() {
             icon: <MoneyCollectOutlined />,
             label: '收支流水',
             path: '/payments',
-          },
-          {
-            key: '/expenses',
-            icon: <WalletOutlined />,
-            label: '应付 · 付款',
-            path: '/expenses',
           },
           {
             key: '/deposits',
