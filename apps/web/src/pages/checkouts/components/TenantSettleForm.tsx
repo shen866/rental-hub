@@ -1,5 +1,5 @@
 import { Button, Form, Input, InputNumber, Select, Space } from 'antd';
-import dayjs, { type Dayjs } from 'dayjs';
+import dayjs from 'dayjs';
 import type { SettleCheckoutDto } from '@rental-hub/api-client';
 import { enumOptions, PAYMENT_METHOD } from '../../../constants/enums';
 import RentSettlementFields from '../../leases/RentSettlementFields';
@@ -7,7 +7,6 @@ import RentSettlementFields from '../../leases/RentSettlementFields';
 export interface SettleFormValues {
   rentSettlementMode?: SettleCheckoutDto['rentSettlementMode'];
   dailyRent?: number;
-  dailyRentStartDate?: Dayjs;
   finalWaterReading?: number;
   finalPowerReading?: number;
   damageDeduction?: number;
@@ -40,10 +39,7 @@ export default function TenantSettleForm({
     onSubmit({
       rentSettlementMode: values.rentSettlementMode ?? 'MONTHLY',
       ...(values.rentSettlementMode === 'DAILY'
-        ? {
-            dailyRent: values.dailyRent,
-            dailyRentStartDate: values.dailyRentStartDate?.format('YYYY-MM-DD'),
-          }
+        ? { dailyRent: values.dailyRent }
         : {}),
       ...(values.finalWaterReading !== undefined &&
       values.finalWaterReading !== null

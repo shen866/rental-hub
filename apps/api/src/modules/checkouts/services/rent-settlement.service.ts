@@ -46,12 +46,15 @@ function validateRentSettlement(
     }
     return;
   }
-  if (
-    !Number.isFinite(dto.dailyRent) ||
-    dto.dailyRent! <= 0 ||
-    !dto.dailyRentStartDate
-  ) {
-    throw new BadRequestException('转日租必须填写独立日租金和转换起始日');
+  if (!Number.isFinite(dto.dailyRent) || dto.dailyRent! <= 0) {
+    throw new BadRequestException('转日租必须填写独立日租金');
+  }
+  // 转日租起始日缺省时按租约推导：最后一个完整租赁月的起始日，超出整月的天数按日租计费
+  if (!dto.dailyRentStartDate) {
+    dto.dailyRentStartDate = rentMonthStart(
+      lease.startDate,
+      rentalMonthIndex(lease.startDate, terminateDate),
+    ).format('YYYY-MM-DD');
   }
   const start = rentDay(dto.dailyRentStartDate);
   const index = rentalMonthIndex(lease.startDate, dto.dailyRentStartDate);
