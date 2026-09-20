@@ -16,6 +16,7 @@ import {
 } from '@rental-hub/api-client';
 import { enumOptions, PAYMENT_METHOD } from '../constants/enums';
 import { useErrorMessage } from '../lib/http';
+import { createRequestId } from '../lib/uuid';
 
 /** 退租结算账单的退付登记：实时读取可退付余额，仅登记已实际退付的金额，后端锁定并校验余额。 */
 export default function RefundButton({
@@ -26,7 +27,7 @@ export default function RefundButton({
   onSuccess?: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [requestId, setRequestId] = useState(() => createRequestId());
   const [form] = Form.useForm<RecordRefundDto>();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -55,7 +56,7 @@ export default function RefundButton({
       <Button
         size="small"
         onClick={() => {
-          setRequestId(crypto.randomUUID());
+          setRequestId(createRequestId());
           setOpen(true);
         }}
       >
