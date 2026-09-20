@@ -227,36 +227,51 @@ beforeEach(() => {
   mockHook(usePaymentsControllerList, paymentsQuery.hook);
 });
 
-/** 按标题取 KPI 卡片（标题可能与表格列头同名，仅匹配 k-label） */
-function kpi(title: string) {
-  const label = screen
+/** 按标题取概览横幅里的指标（标题可能与表格列头同名，仅匹配 ux-hstat 内的） */
+function stat(title: string) {
+  const el = screen
     .getAllByText(title)
-    .find((el) => el.classList.contains('k-label'));
-  return label?.closest('.ux-kpi') as HTMLElement;
+    .find((e) => e.closest('.ux-hstat') !== null);
+  return el?.closest('.ux-hstat') as HTMLElement;
 }
 
-describe('DashboardPage KPI 指标卡', () => {
-  it('渲染六项核心指标与说明', () => {
+describe('DashboardPage 经营概览横幅', () => {
+  it('渲染收入 / 成本 / 资产三组核心指标与说明', () => {
     setupDashboard();
 
-    expect(within(kpi('本月应收')).getByText('5,000.00')).toBeInTheDocument();
+    // 收入组
+    expect(within(stat('本月应收')).getByText('5,000.00')).toBeInTheDocument();
     expect(
-      within(kpi('本月应收')).getByText('覆盖 5 个生效租约'),
+      within(stat('本月应收')).getByText('覆盖 5 个生效租约'),
     ).toBeInTheDocument();
-    expect(within(kpi('本月已收')).getByText('1,500.00')).toBeInTheDocument();
+    expect(within(stat('本月已收')).getByText('1,500.00')).toBeInTheDocument();
     expect(
-      within(kpi('本月已收')).getByText('收款率 30.0%'),
+      within(stat('本月已收')).getByText('收款率 30.0%'),
     ).toBeInTheDocument();
-    expect(within(kpi('本月待收')).getByText('2,300.00')).toBeInTheDocument();
+    expect(within(stat('本月待收')).getByText('2,300.00')).toBeInTheDocument();
     expect(
-      within(kpi('本月待收')).getByText('含逾期 4,500.00'),
+      within(stat('本月待收')).getByText('含逾期 4,500.00'),
     ).toBeInTheDocument();
-    expect(within(kpi('本月毛利')).getByText('800.00')).toBeInTheDocument();
-    expect(within(kpi('出租率')).getByText('80.0%')).toBeInTheDocument();
+
+    // 成本组
+    expect(within(stat('本月应付')).getByText('3,500.00')).toBeInTheDocument();
+    expect(within(stat('空置成本')).getByText('300.00')).toBeInTheDocument();
     expect(
-      within(kpi('出租率')).getByText('空置 2 / 共 10 间'),
+      within(stat('空置成本')).getByText('占应付 8.6%'),
     ).toBeInTheDocument();
-    expect(within(kpi('押金净头寸')).getByText('3,000.00')).toBeInTheDocument();
+    expect(within(stat('水电差价')).getByText('+200.00')).toBeInTheDocument();
+
+    // 净利 headline 与资产组
+    const hero = document.querySelector('.ux-hero') as HTMLElement;
+    expect(within(hero).getByText('800.00')).toBeInTheDocument();
+    expect(within(hero).getByText(/毛利率 16.0%/)).toBeInTheDocument();
+    expect(
+      within(stat('押金净头寸')).getByText('3,000.00'),
+    ).toBeInTheDocument();
+    expect(within(stat('出租率')).getByText('80.0%')).toBeInTheDocument();
+    expect(
+      within(stat('出租率')).getByText('空置 2 / 共 10 间'),
+    ).toBeInTheDocument();
   });
 
   it('毛利为负时红色警示', () => {
@@ -268,7 +283,25 @@ describe('DashboardPage KPI 指标卡', () => {
     }));
     setupDashboard();
 
-    expect(within(kpi('本月毛利')).getByText('-500.00')).toHaveClass('red');
+    const hero = document.querySelector('.ux-hero') as HTMLElement;
+    expect(within(hero).getByText('-500.00')).toHaveClass('neg');
+  });
+
+  it('进度卡展示收款 / 出租 / 空置成本占比', () => {
+    setupDashboard();
+
+    const card = screen
+      .getByText('收款 · 出租 · 成本进度')
+      .closest('.ant-card') as HTMLElement;
+    expect(within(card).getByText('收款进度')).toBeInTheDocument();
+    expect(
+      within(card).getByText('已收 1,500.00 / 应收 5,000.00'),
+    ).toBeInTheDocument();
+    expect(within(card).getByText('出租率')).toBeInTheDocument();
+    expect(within(card).getByText('空置成本占比')).toBeInTheDocument();
+    expect(
+      within(card).getByText(/空置损耗 300.00 \/ 应付 3,500.00/),
+    ).toBeInTheDocument();
   });
 });
 

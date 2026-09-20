@@ -1,334 +1,51 @@
-import BillingFailures from '../../components/BillingFailures';
-import {
-  AlertOutlined,
-  CalendarOutlined,
-  ClockCircleOutlined,
-  FileTextOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
-import { Alert, Button, DatePicker, Descriptions, Drawer, Spin } from 'antd';
+import { AlertOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Alert, Button, DatePicker, Spin } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  useApartmentsControllerListOptions,
-  useBillsControllerList,
-  useBillsControllerOverdueSummary,
-  useBillsControllerPendingSummary,
-  useLedgerControllerApartmentPeriod,
-  useLedgerControllerOverview,
-  useMasterLeasesControllerExpiring,
-  useMeterReadingsControllerListRooms,
-  usePaymentsControllerList,
-} from '@rental-hub/api-client';
-import type {
-  ApartmentPeriodResultDto,
-  LedgerOverviewResponseDto,
-} from '@rental-hub/api-client';
-import {
-  DICTIONARY_PAGE_SIZE,
-  MAX_PAGE_SIZE,
-} from '../../constants/pagination';
-import { formatAmount, formatPercent } from '../../lib/format';
-import { withinBillingWindow } from '../../lib/meter-reading';
-import {
-  MoneyText,
-  PageCard,
-  PageHeader,
-  ResizableTable,
-  StatCard,
-  type ResizableColumnType,
-  type StatTone,
-} from '../../components';
-import TodoItem from './components/TodoItem';
+import type { ApartmentPeriodResultDto } from '@rental-hub/api-client';
+import BillingFailures from '../../components/BillingFailures';
+import { PageHeader } from '../../components';
+import { formatAmount } from '../../lib/format';
 import { useStickyTable } from '../../hooks/useStickyScroll';
+import { useDashboardData } from './useDashboardData';
+import OverviewBanner from './components/OverviewBanner';
+import OperationsProgressCard from './components/OperationsProgressCard';
+import TodoSection from './components/TodoSection';
+import ApartmentTable from './components/ApartmentTable';
+import ReconcileDrawer from './components/ReconcileDrawer';
 
-/** 毛利为负时红色 */
-function profitTone(value: number | undefined): StatTone {
-  return value !== undefined && value < 0 ? 'red' : 'green';
-}
-
-/** 工作台：任务导向首页 —— 1:1 还原原型（KPI 6 列 / 待办列表 / 逾期提醒 / 公寓明细表） */
+/** 工作台：经营概览横幅 + 进度/待办双栏 + 公寓明细表 + 对账抽屉 */
 export default function DashboardPage() {
   const tableSticky = useStickyTable();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [month, setMonth] = useState<Dayjs>(() => dayjs());
-  const period = month.format('YYYY-MM');
   const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
     null,
   );
   const monthPickerId = useId();
 
-  const overviewQuery = useLedgerControllerOverview({ period });
-  const overview: LedgerOverviewResponseDto | null =
-    overviewQuery.data?.data ?? null;
-  const rows = overview?.rows ?? [];
-
-  const apartmentsQuery = useApartmentsControllerListOptions({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
-  const apartmentNames = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const apartment of apartmentsQuery.data?.data?.items ?? []) {
-      map.set(apartment.id, apartment.name);
-    }
-    return map;
-  }, [apartmentsQuery.data]);
-
-  const detailQuery = useLedgerControllerApartmentPeriod(
-    selected?.apartmentId ?? '',
-    { period },
-    { query: { enabled: selected !== null } },
-  );
-  const detail: ApartmentPeriodResultDto | null =
-    detailQuery.data?.data ?? null;
-
-  // 逾期汇总
-  const overdueQuery = useBillsControllerOverdueSummary();
-  const overdueSummary = overdueQuery.data?.data ?? null;
-
-  // 待收汇总（本月待收 / 今日到期）：服务端聚合，替代全量拉账单
-  const pendingSummaryQuery = useBillsControllerPendingSummary();
-  const pendingSummary = pendingSummaryQuery.data?.data ?? null;
-  const pendingTotal = pendingSummary?.pendingAmount ?? 0;
-  const dueTodayCount = pendingSummary?.dueTodayCount ?? 0;
-  const dueTodayTotal = pendingSummary?.dueTodayAmount ?? 0;
-
-  // 最早逾期账单：列表按「逾期在前、截止日升序」排序，第一条即最早逾期
-  const earliestOverdueQuery = useBillsControllerList({
-    overdue: true,
-    pageSize: 1,
-  });
-  const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
-
-  // 拿房合同到期（待办）：未来 30 天内到期 + 已到期仍未处置；续租/退房由经办人处理
-  const expiringMasterLeasesQuery = useMasterLeasesControllerExpiring();
-  const expiringMasterLeases = useMemo(() => {
-    const expiringSoon =
-      expiringMasterLeasesQuery.data?.data?.expiringSoon ?? [];
-    const expired = expiringMasterLeasesQuery.data?.data?.expired ?? [];
-    return { expiringSoon, expired };
-  }, [expiringMasterLeasesQuery.data]);
-
-  // 抄表任务全量（口径同「抄表任务」页）：nextBillingDate 为出账游标指向的
-  // 待出账日，已出账的周期日游标已越过、不会留在近期。接口需 bill:view 权限，
-  // 失败（如 403）时静默降级，不渲染抄表相关待办
-  const meterRoomsQuery = useMeterReadingsControllerListRooms(
-    { pageSize: MAX_PAGE_SIZE },
-    { query: { retry: false, meta: { silentError: true } } },
-  );
-  const meterRooms = useMemo(
-    () => meterRoomsQuery.data?.data?.items ?? [],
-    [meterRoomsQuery.data],
-  );
-
-  // 本月待抄表：按抄表任务状态，非「本月已抄」即本月尚无齐全读数的房间
-  const meterTodoCount = meterRooms.filter(
-    (room) => room.readingStatus !== 'READ',
-  ).length;
-
-  // 即将出账摘要：3 天内待出账房间的读数齐备情况（含已过出账日仍缺读数的房间）
-  const upcomingSummary = useMemo(() => {
-    const upcoming = meterRooms.filter((room) =>
-      withinBillingWindow(room.nextBillingDate, 3),
-    );
-    if (upcoming.length === 0) return null;
-    const ready = upcoming.filter((room) => room.readingsReady).length;
-    return {
-      total: upcoming.length,
-      ready,
-      pending: upcoming.length - ready,
-    };
-  }, [meterRooms]);
-
-  // 本月已收：按收款记录的实收时间归集（含押金实收）
-  const paymentsQuery = usePaymentsControllerList({ pageSize: 1000 });
-  const monthCollected = useMemo(() => {
-    const start = month.startOf('month');
-    const end = month.endOf('month');
-    return (paymentsQuery.data?.data?.items ?? []).reduce((sum, payment) => {
-      const paidAt = payment.paidAt ? dayjs(payment.paidAt) : null;
-      return paidAt && !paidAt.isBefore(start) && !paidAt.isAfter(end, 'day')
-        ? sum + (payment.amount ?? 0)
-        : sum;
-    }, 0);
-  }, [paymentsQuery.data, month]);
-
-  // 原型 KPI 定义（6 列）
-  const receivable = overview?.receivable;
-  const grossProfit = overview?.grossProfit;
-  const overviewRec = overview as unknown as
-    Record<string, number | undefined> | null | undefined;
-  interface StatDef {
-    title: string;
-    value?: number | string | null;
-    amount?: boolean;
-    tone?: StatTone;
-    small?: boolean;
-    sub?: string;
-  }
-  const stats: StatDef[] = [
-    {
-      title: '本月应收',
-      value: receivable,
-      amount: true,
-      sub: `覆盖 ${rows.reduce((s, r) => s + ((r as unknown as Record<string, number>).effectiveLeaseCount ?? 0), 0)} 个生效租约`,
-    },
-    {
-      title: '本月已收',
-      value: monthCollected,
-      amount: true,
-      tone: 'green',
-      sub:
-        receivable != null && receivable > 0
-          ? `收款率 ${formatPercent(Math.min(1, monthCollected / receivable))}`
-          : '—',
-    },
-    {
-      title: '本月待收',
-      value: pendingTotal,
-      amount: true,
-      tone: 'red',
-      sub: overdueSummary
-        ? `含逾期 ${formatAmount((overdueSummary as unknown as Record<string, number>).totalAmount ?? 0)}`
-        : undefined,
-    },
-    {
-      title: '本月毛利',
-      value: grossProfit,
-      amount: true,
-      tone: grossProfit != null && grossProfit < 0 ? 'red' : 'green',
-      sub: '租金差 − 水电差后',
-    },
-    {
-      title: '出租率',
-      value: overviewRec?.totalRoomCount
-        ? formatPercent(
-            (overviewRec.occupiedRoomCount ?? 0) / overviewRec.totalRoomCount,
-          )
-        : '-',
-      small: true,
-      sub:
-        overviewRec != null
-          ? `空置 ${
-              (overviewRec.totalRoomCount ?? 0) -
-              (overviewRec.occupiedRoomCount ?? 0)
-            } / 共 ${overviewRec.totalRoomCount ?? 0} 间`
-          : '—',
-    },
-    {
-      title: '押金净头寸',
-      value: overview?.depositNetPosition,
-      amount: true,
-      sub: '租客押金 − 房东押金',
-    },
-  ];
-
-  const columns: ResizableColumnType<ApartmentPeriodResultDto>[] = [
-    {
-      title: '公寓',
-      dataIndex: 'apartmentId',
-      width: 200,
-      minWidth: 140,
-      render: (_: unknown, r: ApartmentPeriodResultDto) => {
-        const name = apartmentNames.get(r.apartmentId) ?? r.apartmentId;
-        const rr = r as unknown as Record<string, number | undefined>;
-        return (
-          <div>
-            <b style={{ color: 'var(--text-1)' }}>{name}</b>
-            <div className="ux-note">
-              {rr.effectiveLeaseCount ?? 0} 间 · 已租{' '}
-              {rr.occupiedRoomCount ?? 0}
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      title: '应收',
-      dataIndex: 'receivable',
-      align: 'right',
-      width: 120,
-      minWidth: 100,
-      render: (value: number) => (
-        <span className="amount">{formatAmount(value)}</span>
-      ),
-    },
-    {
-      title: '已收',
-      align: 'right',
-      width: 120,
-      minWidth: 100,
-      render: (_: unknown, r: ApartmentPeriodResultDto) => {
-        const rr = r as unknown as Record<string, number | undefined>;
-        return (
-          <span className="num">
-            {formatAmount(
-              (rr.receivable ?? 0) - (rr.tenantReceivableRemaining ?? 0),
-            )}
-          </span>
-        );
-      },
-    },
-    {
-      title: '待收',
-      dataIndex: 'tenantReceivableRemaining',
-      align: 'right',
-      width: 120,
-      minWidth: 100,
-      render: (value: number) => (
-        <span className={`amount${value > 0 ? ' red' : ''}`}>
-          {formatAmount(value)}
-        </span>
-      ),
-    },
-    {
-      title: '毛利',
-      dataIndex: 'grossProfit',
-      align: 'right',
-      width: 120,
-      minWidth: 100,
-      render: (value: number) => (
-        <MoneyText value={value} tone={profitTone(value)} plusSign />
-      ),
-    },
-    {
-      title: '出租率',
-      dataIndex: 'occupancy',
-      align: 'right',
-      width: 100,
-      minWidth: 90,
-      render: (value: number) => (
-        <span className="num">{formatPercent(value)}</span>
-      ),
-    },
-    {
-      title: '空置成本',
-      dataIndex: 'vacancyCost',
-      align: 'right',
-      width: 120,
-      minWidth: 100,
-      render: (value: number) => (
-        <span className="num">{formatAmount(value)}</span>
-      ),
-    },
-    {
-      title: '操作',
-      key: 'actions',
-      align: 'right',
-      width: 90,
-      minWidth: 90,
-      render: (_: unknown, record: ApartmentPeriodResultDto) => (
-        <Button size="small" onClick={() => setSelected(record)}>
-          对账
-        </Button>
-      ),
-    },
-  ];
+  const data = useDashboardData();
+  const {
+    month,
+    setMonth,
+    period,
+    overviewQuery,
+    overview,
+    rows,
+    apartmentNames,
+    overdueSummary,
+    earliestOverdue,
+    pendingTotal,
+    dueTodayCount,
+    dueTodayTotal,
+    expiringMasterLeases,
+    meterTodoCount,
+    upcomingSummary,
+    monthCollected,
+  } = data;
 
   const selectedName = selected
     ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
@@ -337,10 +54,13 @@ export default function DashboardPage() {
   const hour = dayjs().hour();
   const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
 
+  const handleMonthChange = (value: Dayjs | null) => {
+    if (value) setMonth(value);
+  };
+
   return (
     <Spin spinning={overviewQuery.isLoading}>
       <BillingFailures />
-      {/* 页面头：统一 PageHeader */}
       <PageHeader
         title="工作台"
         sub={
@@ -364,7 +84,7 @@ export default function DashboardPage() {
               picker="month"
               value={month}
               allowClear={false}
-              onChange={(value) => value && setMonth(value)}
+              onChange={handleMonthChange}
             />
             <Button
               icon={<ReloadOutlined />}
@@ -410,189 +130,46 @@ export default function DashboardPage() {
         />
       )}
 
-      {/* 今日待办：PageCard + TodoItem */}
-      <PageCard title="今日待办" bodyStyle={{ padding: 0 }}>
-        <div className="ux-todo-list">
-          <TodoItem
-            tone="amber"
-            icon={<FileTextOutlined />}
-            title={`${
-              expiringMasterLeases.expiringSoon.length
-            } 份拿房合同 30 天内到期${
-              expiringMasterLeases.expired.length
-                ? `，${expiringMasterLeases.expired.length} 份已到期`
-                : ''
-            }`}
-            sub="到期后公寓占用与合同保留，请及时办理续租或退房"
-            goText="去处理 →"
-            onClick={() => void navigate('/master-leases')}
-            hidden={
-              expiringMasterLeases.expiringSoon.length === 0 &&
-              expiringMasterLeases.expired.length === 0
-            }
-          />
-          <TodoItem
-            tone="red"
-            icon={<ClockCircleOutlined />}
-            title={`${overdueSummary?.totalCount ?? 0} 笔账单已逾期，合计 ${formatAmount(
-              overdueSummary?.totalAmount,
-            )}`}
-            sub={
-              earliestOverdue
-                ? `最早逾期：${earliestOverdue.lease?.tenant?.name ?? ''}（${formatAmount(
-                    earliestOverdue.totalAmount - earliestOverdue.paidAmount,
-                  )}）`
-                : '建议尽快催收'
-            }
-            goText="去催收 →"
-            onClick={() => void navigate('/bills?overdue=1')}
-            hidden={!overdueSummary || overdueSummary.totalCount === 0}
-          />
-          <TodoItem
-            tone="blue"
-            icon={<CalendarOutlined />}
-            title={`${dueTodayCount} 笔应收今日到期，合计 ${formatAmount(
-              dueTodayTotal,
-            )}`}
-            sub="到期未收将自动标记逾期"
-            goText="去收款 →"
-            onClick={() => void navigate('/bills?due=today')}
-            hidden={dueTodayCount === 0}
-          />
-          <TodoItem
-            tone="blue"
-            icon={<SearchOutlined />}
-            title={`${meterTodoCount} 间房本月待抄表`}
-            sub="缺读数会阻塞出账，请在出账日前录齐"
-            goText="去抄表 →"
-            onClick={() => void navigate('/meter-readings')}
-            hidden={meterTodoCount === 0}
-          />
-          <TodoItem
-            tone="amber"
-            icon={<CalendarOutlined />}
-            title={`3 天内 ${upcomingSummary?.total ?? 0} 间房即将出账，${upcomingSummary?.ready ?? 0} 间已录 / ${upcomingSummary?.pending ?? 0} 间待抄表`}
-            sub="提前录读数，出账当天账单直接带水电金额"
-            goText="去抄表 →"
-            onClick={() => void navigate('/meter-readings')}
-            hidden={upcomingSummary === null}
-          />
-        </div>
-      </PageCard>
+      <OverviewBanner
+        overview={overview}
+        monthCollected={monthCollected}
+        pendingTotal={pendingTotal}
+        overdueSummary={overdueSummary}
+      />
 
-      {/* KPI 指标卡：StatCard */}
-      <div className="ux-kpi-grid">
-        {stats.map((stat) => (
-          <StatCard
-            key={stat.title}
-            title={stat.title}
-            value={stat.value}
-            amount={stat.amount}
-            tone={stat.tone ?? 'plain'}
-            small={stat.small}
-            sub={stat.sub}
-          />
-        ))}
+      <div className="ux-dash-grid">
+        <OperationsProgressCard
+          overview={overview}
+          monthCollected={monthCollected}
+        />
+        <TodoSection
+          overdueCount={overdueSummary?.totalCount ?? 0}
+          overdueAmount={overdueSummary?.totalAmount ?? 0}
+          earliestOverdue={earliestOverdue}
+          dueTodayCount={dueTodayCount}
+          dueTodayTotal={dueTodayTotal}
+          expiringSoonCount={expiringMasterLeases.expiringSoon.length}
+          expiredCount={expiringMasterLeases.expired.length}
+          meterTodoCount={meterTodoCount}
+          upcomingSummary={upcomingSummary}
+        />
       </div>
 
-      {/* 公寓本月经营明细：PageCard + Table */}
-      <PageCard title="各公寓本月经营明细" extra={<>{period} 账期</>}>
-        <ResizableTable<ApartmentPeriodResultDto>
-          rowKey="apartmentId"
-          columns={columns}
-          sticky={tableSticky}
-          dataSource={rows}
-          loading={overviewQuery.isLoading}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-        />
-      </PageCard>
+      <ApartmentTable
+        rows={rows}
+        apartmentNames={apartmentNames}
+        loading={overviewQuery.isLoading}
+        sticky={tableSticky}
+        period={period}
+        onReconcile={setSelected}
+      />
 
-      <Drawer
-        title={`对账：${selectedName}（${period}）`}
-        open={selected !== null}
+      <ReconcileDrawer
+        apartmentId={selected?.apartmentId ?? null}
+        apartmentName={selectedName}
+        period={period}
         onClose={() => setSelected(null)}
-        styles={{ wrapper: { width: 560 } }}
-      >
-        <Spin spinning={detailQuery.isLoading}>
-          <Descriptions
-            column={1}
-            bordered
-            size="small"
-            items={[
-              { key: 'period', label: '账期', children: detail?.period ?? '-' },
-              {
-                key: 'receivable',
-                label: '应收',
-                children: formatAmount(detail?.receivable),
-              },
-              {
-                key: 'payable',
-                label: '应付',
-                children: formatAmount(detail?.payable),
-              },
-              {
-                key: 'grossProfit',
-                label: '毛利',
-                children: (
-                  <span
-                    style={{
-                      color:
-                        detail?.grossProfit !== undefined &&
-                        detail.grossProfit < 0
-                          ? 'var(--danger)'
-                          : 'var(--text-1)',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {formatAmount(detail?.grossProfit)}
-                  </span>
-                ),
-              },
-              {
-                key: 'utilityDiff',
-                label: '水电差价',
-                children: formatAmount(detail?.utilityDiff),
-              },
-              {
-                key: 'vacancyCost',
-                label: '空置成本',
-                children: formatAmount(detail?.vacancyCost),
-              },
-              {
-                key: 'occupancy',
-                label: '出租率',
-                children: formatPercent(detail?.occupancy),
-              },
-              {
-                key: 'rentCoverage',
-                label: '租金覆盖度',
-                children: formatPercent(detail?.rentCoverage),
-              },
-              {
-                key: 'tenantDepositNet',
-                label: '租客押金净额',
-                children: formatAmount(detail?.tenantDepositNet),
-              },
-              {
-                key: 'landlordDepositNet',
-                label: '房东押金净额',
-                children: formatAmount(detail?.landlordDepositNet),
-              },
-              {
-                key: 'depositNetPosition',
-                label: '押金净头寸',
-                children: formatAmount(detail?.depositNetPosition),
-              },
-              {
-                key: 'effectiveLeaseCount',
-                label: '生效租约数',
-                children: detail?.effectiveLeaseCount ?? '-',
-              },
-            ]}
-          />
-        </Spin>
-      </Drawer>
+      />
     </Spin>
   );
 }
