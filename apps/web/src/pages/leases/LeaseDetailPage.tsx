@@ -47,6 +47,8 @@ import {
 import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
 import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
+import LeaseContractsTab from './LeaseContractsTab';
+import { useAuth } from '../../auth/AuthContext';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
@@ -108,6 +110,11 @@ export default function LeaseDetailPage() {
 
   const { data, isLoading, refetch } = useLeasesControllerGetById(id);
   const lease = data?.data;
+
+  const { user } = useAuth();
+  const permissions = user?.role?.permissions ?? [];
+  const canManageLease =
+    permissions.includes('*') || permissions.includes('lease:manage');
 
   const feeTypesQuery = useFeeTypesControllerList();
   const feeTypes = feeTypesQuery.data?.data ?? [];
@@ -544,6 +551,18 @@ export default function LeaseDetailPage() {
                     ),
                   },
                 ]}
+              />
+            ),
+          },
+          {
+            key: 'contracts',
+            label: '租约合同',
+            children: (
+              <LeaseContractsTab
+                leaseId={id}
+                contracts={lease.contracts ?? []}
+                canManage={canManageLease}
+                onChanged={() => void refetch()}
               />
             ),
           },

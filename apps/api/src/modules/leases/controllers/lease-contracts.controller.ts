@@ -1,0 +1,120 @@
+import {
+  BadRequestException,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBadRequestResponse,
+  ApiBody,
+  ApiConsumes,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiProduces,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Response } from 'express';
+import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  LeaseContractResponseDto,
+  UploadLeaseContractQueryDto,
+} from '../dto/lease-contract.dto';
+import {
+  MAX_CONTRACT_FILE_SIZE,
+  LeaseContractsService,
+} from '../services/lease-contracts.service';
+
+/** 租约合同照片：租客侧 / 房东侧合同影像件的上传、预览与删除 */
+@ApiTags('Leases')
+@Controller('staff/leases/:leaseId/contracts')
+export class LeaseContractsController {
+  constructor(private readonly leaseContractsService: LeaseContractsService) {}
+
+  @Get()
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({ summary: '租约合同照片列表（不含文件内容）' })
+  @ApiOkResponse({ type: [LeaseContractResponseDto] })
+  @ApiNotFoundResponse({ description: '租约不存在' })
+  list(@Param('leaseId', ParseUUIDPipe) leaseId: string) {
+    return this.leaseContractsService.list(leaseId);
+  }
+
+  @Post()
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    summary: '上传租约合同照片（租客侧/房东侧，jpg/png/webp，≤10MB）',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: '合同照片（jpg / png / webp，不超过 10MB）',
+        },
+      },
+    },
+  })
+  @ApiOkResponse({ type: LeaseContractResponseDto })
+  @ApiNotFoundResponse({ description: '租约不存在' })
+  @ApiBadRequestResponse({
+    description: '文件为空 / 类型不支持 / 大小超限 / 单侧数量超限',
+  })
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_CONTRACT_FILE_SIZE } }),
+  )
+  upload(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Query() query: UploadLeaseContractQueryDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    if (!file) throw new BadRequestException('请选择要上传的合同照片');
+    return this.leaseContractsService.upload(leaseId, query.side, file);
+  }
+
+  @Get(':contractId/file')
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @ApiOperation({ summary: '预览/下载合同照片原图' })
+  @ApiProduces('image/jpeg', 'image/png', 'image/webp')
+  @ApiNotFoundResponse({ description: '合同照片不存在' })
+  async getFile(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Param('contractId', ParseUUIDPipe) contractId: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const file = await this.leaseContractsService.getFile(leaseId, contractId);
+    res.setHeader('Content-Type', file.contentType);
+    res.setHeader('Content-Length', file.size);
+    // inline = 浏览器直接预览；下载时浏览器按 originalName 建议文件名
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
+    );
+    res.send(file.data);
+  }
+
+  @Delete(':contractId')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({ summary: '删除合同照片' })
+  @ApiOkResponse({ description: '删除成功（无返回体）' })
+  @ApiNotFoundResponse({ description: '合同照片不存在' })
+  async remove(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Param('contractId', ParseUUIDPipe) contractId: string,
+  ): Promise<void> {
+    await this.leaseContractsService.remove(leaseId, contractId);
+  }
+}

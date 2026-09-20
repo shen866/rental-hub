@@ -130,12 +130,13 @@ describe('LeasesService', () => {
       );
     });
 
-    it('返回含 deposits 关联的租约详情', async () => {
+    it('返回含 deposits / contracts 关联的租约详情', async () => {
       leasesRepo.findOne.mockResolvedValue({
         id: 'l1',
         status: LeaseStatus.ACTIVE,
         endDate: new Date('2099-01-01'),
         deposits: [],
+        contracts: [],
       });
       const result = await service.getById('l1');
       expect(leasesRepo.findOne).toHaveBeenCalledWith(
@@ -149,6 +150,7 @@ describe('LeasesService', () => {
             tenant: true,
             fees: true,
             deposits: true,
+            contracts: true,
           },
         }),
       );

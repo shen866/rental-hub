@@ -17,6 +17,7 @@ import { ImportHandoverStateDto } from '../dto/import-handover-state.dto';
 import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from './deposit.entity';
+import { LeaseContract } from './lease-contract.entity';
 import { LeaseFee } from './lease-fee.entity';
 
 /** 付款周期 */
@@ -192,6 +193,9 @@ export class Lease {
 
   @OneToMany(() => Deposit, (deposit) => deposit.lease)
   deposits: Deposit[];
+
+  @OneToMany(() => LeaseContract, (contract) => contract.lease)
+  contracts: LeaseContract[];
 
   @CreateDateColumn()
   createdAt: Date;

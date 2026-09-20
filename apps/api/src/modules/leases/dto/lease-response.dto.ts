@@ -4,6 +4,7 @@ import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from '../entities/deposit.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
+import { LeaseContractResponseDto } from './lease-contract.dto';
 import { LeaseStatus, RentCycle } from '../entities/lease.entity';
 
 /** 租约响应基础（标量字段 + hasExpired 过期标记） */
@@ -87,7 +88,10 @@ export class LeaseListItemResponseDto extends LeaseResponseDto {
   fees: LeaseFee[];
 }
 
-/** 租约详情（含房间、租客、费用、押金） */
+/** 租约详情（含房间、租客、费用、押金、合同照片） */
 export class LeaseDetailResponseDto extends LeaseListItemResponseDto {
   deposits: Deposit[];
+
+  /** 租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点） */
+  contracts: LeaseContractResponseDto[];
 }

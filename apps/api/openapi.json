@@ -3175,6 +3175,168 @@
         "tags": ["Leases"]
       }
     },
+    "/api/v1/staff/leases/{leaseId}/contracts": {
+      "get": {
+        "operationId": "LeaseContractsController_list",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LeaseContractResponseDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "summary": "租约合同照片列表（不含文件内容）",
+        "tags": ["Leases"]
+      },
+      "post": {
+        "operationId": "LeaseContractsController_upload",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "side",
+            "required": true,
+            "in": "query",
+            "description": "合同归属侧",
+            "schema": {
+              "type": "string",
+              "enum": ["TENANT", "LANDLORD"]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "合同照片（jpg / png / webp，不超过 10MB）"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseContractResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "文件为空 / 类型不支持 / 大小超限 / 单侧数量超限"
+          },
+          "404": {
+            "description": "租约不存在"
+          }
+        },
+        "summary": "上传租约合同照片（租客侧/房东侧，jpg/png/webp，≤10MB）",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/contracts/{contractId}/file": {
+      "get": {
+        "operationId": "LeaseContractsController_getFile",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "404": {
+            "description": "合同照片不存在"
+          }
+        },
+        "summary": "预览/下载合同照片原图",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/contracts/{contractId}": {
+      "delete": {
+        "operationId": "LeaseContractsController_remove",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "contractId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功（无返回体）"
+          },
+          "404": {
+            "description": "合同照片不存在"
+          }
+        },
+        "summary": "删除合同照片",
+        "tags": ["Leases"]
+      }
+    },
     "/api/v1/staff/deposits": {
       "get": {
         "operationId": "DepositsController_list",
@@ -6892,6 +7054,50 @@
           "updatedAt"
         ]
       },
+      "LeaseContract": {
+        "type": "object",
+        "properties": {
+          "side": {
+            "enum": ["TENANT", "LANDLORD"],
+            "type": "string",
+            "description": "合同归属侧"
+          },
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "originalName": {
+            "type": "string",
+            "description": "原始文件名（留痕展示用）"
+          },
+          "contentType": {
+            "type": "string",
+            "description": "图片 MIME 类型（image/jpeg | image/png | image/webp）"
+          },
+          "size": {
+            "type": "number",
+            "description": "文件字节数"
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "originalName",
+          "contentType",
+          "size",
+          "lease",
+          "createdAt"
+        ]
+      },
       "Lease": {
         "type": "object",
         "properties": {
@@ -7015,6 +7221,12 @@
               "$ref": "#/components/schemas/Deposit"
             }
           },
+          "contracts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseContract"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -7049,6 +7261,7 @@
           "tenant",
           "fees",
           "deposits",
+          "contracts",
           "createdAt",
           "updatedAt"
         ]
@@ -8834,6 +9047,49 @@
           "powerUnitPrice"
         ]
       },
+      "LeaseContractResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "合同照片 ID"
+          },
+          "leaseId": {
+            "type": "string",
+            "description": "所属租约 ID"
+          },
+          "side": {
+            "enum": ["TENANT", "LANDLORD"],
+            "type": "string",
+            "description": "合同归属侧"
+          },
+          "originalName": {
+            "type": "string",
+            "description": "原始文件名"
+          },
+          "contentType": {
+            "type": "string",
+            "description": "图片 MIME 类型"
+          },
+          "size": {
+            "type": "number",
+            "description": "文件字节数"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "上传时间"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "side",
+          "originalName",
+          "contentType",
+          "size"
+        ]
+      },
       "LeaseDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -8851,6 +9107,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "contracts": {
+            "description": "租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseContractResponseDto"
             }
           },
           "room": {
@@ -8973,6 +9236,7 @@
         },
         "required": [
           "deposits",
+          "contracts",
           "room",
           "tenant",
           "fees",

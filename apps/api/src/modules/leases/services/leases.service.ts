@@ -84,6 +84,7 @@ export class LeasesService {
         tenant: true,
         fees: true,
         deposits: true,
+        contracts: true,
       },
     });
     if (!lease) throw new NotFoundException('租约不存在');

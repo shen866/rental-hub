@@ -1,6 +1,9 @@
 # 开发环境：仅启动 PostgreSQL
 # 前后端仍在本地运行（pnpm dev）
 # 用法：pnpm db:dev
+# 独立项目名（rental-hub-dev）：与生产 docker-compose.yml 的 postgres 服务
+# 区分开，避免同项目同服务名互相覆盖容器（先后 up 两个 compose 会顶替对方）
+name: rental-hub-dev
 services:
   postgres:
     image: postgres:16-alpine
@@ -13,16 +16,19 @@ services:
     volumes:
       - postgres_dev_data:/var/lib/postgresql/data
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - '${DB_PORT:-5432}:5432'
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-rental_hub}",
+          'CMD-SHELL',
+          'pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-rental_hub}',
         ]
       interval: 10s
       timeout: 5s
       retries: 5
 
 volumes:
+  # 固定卷名：开发数据一直存放在 rental-hub_postgres_dev_data，
+  # 避免项目名调整后（rental-hub-dev）挂载到新建空卷导致开发数据「丢失」
   postgres_dev_data:
+    name: rental-hub_postgres_dev_data
