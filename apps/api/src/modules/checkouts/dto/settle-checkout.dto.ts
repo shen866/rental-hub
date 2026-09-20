@@ -27,7 +27,7 @@ export class SettleCheckoutDto {
   @Min(0.01)
   dailyRent?: number;
 
-  /** 转日租起始日，DAILY 必填，须为起租日或后续租赁月边界；退租当天计费 */
+  /** 转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日 */
   @IsOptional()
   @IsDateString({ strict: true })
   dailyRentStartDate?: string;

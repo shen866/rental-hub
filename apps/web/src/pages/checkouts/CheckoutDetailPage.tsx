@@ -18,6 +18,7 @@ import SettlementOverviewCard from './components/SettlementOverviewCard';
 import TenantSettlementCard from './components/TenantSettlementCard';
 import LandlordSettlementCard from './components/LandlordSettlementCard';
 import CheckoutInfoCard from './components/CheckoutInfoCard';
+import OriginalLeaseInfo from './components/OriginalLeaseInfo';
 import TenantSettleForm from './components/TenantSettleForm';
 import VoidCheckoutModal from './components/VoidCheckoutModal';
 
@@ -202,6 +203,8 @@ export default function CheckoutDetailPage() {
             租约处于「退租中」，已停止自动出账；提交结算后租约终止、房间释放。
             请录入定损与终表读数、确认租金结算方式，系统将生成轧差结算账单并完成押金收退。
           </div>
+          {/* 原始租约信息：结算口径参照（租金 / 押金 / 水电单价） */}
+          <OriginalLeaseInfo lease={checkout.lease ?? null} />
           <TenantSettleForm
             leaseStartDate={checkout.lease?.startDate ?? ''}
             terminateDate={checkout.terminateDate}

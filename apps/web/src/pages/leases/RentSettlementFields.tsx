@@ -1,4 +1,4 @@
-import { Alert, DatePicker, Form, InputNumber, Radio } from 'antd';
+import { Alert, Form, InputNumber, Radio } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { type TerminateLeaseDto } from '@rental-hub/api-client';
 
@@ -15,7 +15,7 @@ export function lastRentalMonthStart(startDate: string, terminateDate: Dayjs) {
   return start.add(Math.max(0, month), 'month');
 }
 
-/** 两种互斥租金模式；日租独立定价，转换范围显式展示和提交。 */
+/** 两种互斥租金模式；日租独立定价，起始日由租约整月划分自动推导（无需手填）。 */
 export default function RentSettlementFields({
   startDate,
   terminateDate,
@@ -27,11 +27,9 @@ export default function RentSettlementFields({
   const mode = Form.useWatch('rentSettlementMode', form) as
     TerminateLeaseDto['rentSettlementMode'] | undefined;
   const dailyRent = Form.useWatch('dailyRent', form) as number | undefined;
-  const dailyStart = Form.useWatch('dailyRentStartDate', form) as
-    Dayjs | undefined;
-  const days = dailyStart
-    ? terminateDate.startOf('day').diff(dailyStart.startOf('day'), 'day') + 1
-    : 0;
+  const dailyStart = lastRentalMonthStart(startDate, terminateDate);
+  const days =
+    terminateDate.startOf('day').diff(dailyStart.startOf('day'), 'day') + 1;
   return (
     <>
       <Form.Item
@@ -41,16 +39,8 @@ export default function RentSettlementFields({
       >
         <Radio.Group
           onChange={(event) => {
-            if (event.target.value === 'DAILY') {
-              form.setFieldValue(
-                'dailyRentStartDate',
-                lastRentalMonthStart(startDate, terminateDate),
-              );
-            } else {
-              form.setFieldsValue({
-                dailyRent: undefined,
-                dailyRentStartDate: undefined,
-              });
+            if (event.target.value !== 'DAILY') {
+              form.setFieldValue('dailyRent', undefined);
             }
           }}
         >
@@ -58,28 +48,30 @@ export default function RentSettlementFields({
           <Radio.Button value="DAILY">转日租结算</Radio.Button>
         </Radio.Group>
       </Form.Item>
-      {mode === 'DAILY' ? (
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        title={
+          mode === 'DAILY'
+            ? '转日租结算：不满一个月的按日租结算'
+            : '按月结算：不满一个月按一个月收取租金'
+        }
+        description={
+          mode === 'DAILY'
+            ? dailyRent && days > 0
+              ? `${days} 天 × ${dailyRent} 元/天 = ${(days * dailyRent).toFixed(2)} 元；最终补退金额由后端核对原账单及付款后确定。`
+              : '日租金独立定价，不使用月租金除以天数。'
+            : '退租所在月收完整月租，提前退租不退当月租金；未付或部分付款仍需补齐，不重复生成已出账房租。'
+        }
+      />
+      {mode === 'DAILY' && (
         <>
-          <Form.Item
-            name="dailyRentStartDate"
-            label="转日租起始日"
-            rules={[{ required: true, message: '请选择转日租起始日' }]}
-            extra="默认最后一个租赁月；可选择起租日或其他租赁月起始日，转换至退租日（当天计费）。"
-          >
-            <DatePicker
-              style={{ width: '100%' }}
-              disabledDate={(date) => {
-                if (
-                  date.isBefore(dayjs(startDate), 'day') ||
-                  date.isAfter(terminateDate, 'day')
-                )
-                  return true;
-                return !date.isSame(
-                  lastRentalMonthStart(startDate, date),
-                  'day',
-                );
-              }}
-            />
+          <Form.Item label="转日租起始日">
+            <span>{dailyStart.format('YYYY-MM-DD')}</span>
+            <span className="ux-note" style={{ marginLeft: 8 }}>
+              按整月划分自动推导，超出整月的天数按日租计费
+            </span>
           </Form.Item>
           <Form.Item
             name="dailyRent"
@@ -88,26 +80,7 @@ export default function RentSettlementFields({
           >
             <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Alert
-            type="info"
-            showIcon
-            style={{ marginBottom: 16 }}
-            title="不满一月按日租结算"
-            description={
-              dailyRent && days > 0
-                ? `${days} 天 × ${dailyRent} 元/天 = ${(days * dailyRent).toFixed(2)} 元；最终补退金额由后端核对原账单及付款后确定。`
-                : '日租金独立定价，不使用月租金除以天数。'
-            }
-          />
         </>
-      ) : (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: 16 }}
-          title="按月结算，不满一月按一月计算"
-          description="退租所在月收完整月租，提前退租不退当月租金；未付或部分付款仍需补齐，不重复生成已出账房租。"
-        />
       )}
     </>
   );
