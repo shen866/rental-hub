@@ -12,7 +12,6 @@ import {
   SettingOutlined,
   TeamOutlined,
   ThunderboltOutlined,
-  TransactionOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import { App, Button, Dropdown, Form, Input, Layout, Modal } from 'antd';
@@ -40,9 +39,8 @@ const CRUMB_MAP: Record<string, string> = {
   '/master-leases': '拿房合同',
   '/landlords': '房东',
   '/tenants': '租客',
-  '/payments': '收款记录',
+  '/payments': '收支流水',
   '/expenses': '应付 · 付款',
-  '/disbursements': '付款记录',
   '/deposits': '押金台账',
   '/organization': '组织管理',
   '/imports/migration': '数据迁入',
@@ -61,7 +59,6 @@ const MENU_KEYS = [
   '/tenants',
   '/payments',
   '/expenses',
-  '/disbursements',
   '/deposits',
   '/organization',
   '/imports/migration',
@@ -215,7 +212,7 @@ export default function AdminLayout() {
           {
             key: '/payments',
             icon: <MoneyCollectOutlined />,
-            label: '收款记录',
+            label: '收支流水',
             path: '/payments',
           },
           {
@@ -223,12 +220,6 @@ export default function AdminLayout() {
             icon: <WalletOutlined />,
             label: '应付 · 付款',
             path: '/expenses',
-          },
-          {
-            key: '/disbursements',
-            icon: <TransactionOutlined />,
-            label: '付款记录',
-            path: '/disbursements',
           },
           {
             key: '/deposits',
