@@ -51,6 +51,7 @@ import {
   type StatTone,
 } from '../../components';
 import TodoItem from './components/TodoItem';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 
 /** 毛利为负时红色 */
 function profitTone(value: number | undefined): StatTone {
@@ -59,6 +60,7 @@ function profitTone(value: number | undefined): StatTone {
 
 /** 工作台：任务导向首页 —— 1:1 还原原型（KPI 6 列 / 待办列表 / 逾期提醒 / 公寓明细表） */
 export default function DashboardPage() {
+  const tableSticky = useStickyTable();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [month, setMonth] = useState<Dayjs>(() => dayjs());
@@ -490,6 +492,7 @@ export default function DashboardPage() {
         <Table<ApartmentPeriodResultDto>
           rowKey="apartmentId"
           columns={columns}
+          sticky={tableSticky}
           dataSource={rows}
           loading={overviewQuery.isLoading}
           pagination={false}

@@ -39,10 +39,12 @@ import {
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { TenantFormModal } from '../../components/TenantFormModal';
 
 /** 租约列表及收款、租客补录操作。 */
 export default function LeaseListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
@@ -303,6 +305,7 @@ export default function LeaseListPage() {
           columns={columns}
           dataSource={filtered}
           loading={isLoading}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:

@@ -20,6 +20,10 @@
   --sidebar-2: #1e293b;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+  /* 顶栏高度：吸顶元素（页头/筛选栏/表头）的偏移计算基准 */
+  --topbar-h: 56px;
+  /* 页面头部高度：由 PageHeader/DetailHeader 挂载后写入，供筛选栏吸顶定位与表格吸顶偏移计算 */
+  --ux-page-head-h: 0px;
 }
 
 * {
@@ -59,6 +63,8 @@ body {
   background: var(--bg);
   height: 100vh;
   overflow-y: auto;
+  /* 纵向滚动条始终占位，避免内容高度变化时表格抖动 */
+  scrollbar-gutter: stable;
 }
 
 .ux-content {
@@ -187,7 +193,7 @@ body {
 
 /* ============ 顶栏（原型：56px · 白底 · 底 1px 边） ============ */
 .ux-topbar {
-  height: 56px;
+  height: var(--topbar-h);
   background: var(--card);
   border-bottom: 1px solid var(--border);
   display: flex;
@@ -248,14 +254,18 @@ body {
 
 /* ============ 通用组件 ============ */
 
-/* 页面头部 */
+/* 页面头部：滚动时吸顶在顶栏下方（margin-bottom 改为 padding-bottom，保证吸顶时背景覆盖下方滚动内容） */
 .ux-page-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
   flex-wrap: wrap;
+  position: sticky;
+  top: var(--topbar-h);
+  z-index: 10;
+  background: var(--bg);
+  padding-bottom: 16px;
 }
 .ux-page-title {
   font-size: 20px;
@@ -311,12 +321,17 @@ body {
 }
 
 /* ============ 筛选栏 ============ */
+/* 吸顶在页面头部之下：--ux-page-head-h 由 PageHeader/DetailHeader 实时写入 */
 .ux-filterbar {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 12px 18px;
   flex-wrap: wrap;
+  position: sticky;
+  top: calc(var(--topbar-h) + var(--ux-page-head-h));
+  z-index: 9;
+  background: var(--card);
 }
 
 /* ============ KPI 6 列网格 ============ */
@@ -503,7 +518,7 @@ body {
   font-size: 12.5px;
 }
 
-/* 表格外观（表头底色/文字色）由 App.tsx 的 ConfigProvider Table token 全局统一，页面不再单独覆盖 */
+/* 表格外观保持 antd 默认（页面不单独覆盖）；表头吸顶由各页面经 useStickyTable 注入 Table 的 sticky 属性实现 */
 
 /* 数字等宽 / 金额加粗（Dashboard 经营表等） */
 .num {

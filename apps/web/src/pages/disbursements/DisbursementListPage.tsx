@@ -30,8 +30,10 @@ import {
   ReverseFlowModal,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 
 export default function DisbursementListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [method, setMethod] = useState<DisbursementsControllerListMethod>();
@@ -184,6 +186,7 @@ export default function DisbursementListPage() {
           loading={isLoading || isFetching}
           dataSource={disbursements}
           columns={columns}
+          sticky={tableSticky}
           locale={{
             emptyText:
               method || range ? (

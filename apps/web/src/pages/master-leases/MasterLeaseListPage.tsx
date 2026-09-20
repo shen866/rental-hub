@@ -51,6 +51,7 @@ import {
   PageHeader,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { EscalationFields } from './EscalationFields';
 
 interface SignFormValues {
@@ -90,6 +91,7 @@ interface NewApartmentForm {
 }
 
 export default function MasterLeaseListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
@@ -332,6 +334,7 @@ export default function MasterLeaseListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={data?.data?.items ?? []}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:

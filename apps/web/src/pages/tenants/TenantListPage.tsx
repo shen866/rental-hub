@@ -20,10 +20,12 @@ import type { Tenant, TenantListItemDto } from '@rental-hub/api-client';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import { EmptyState, PageCard, PageHeader } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
 
 /** 租客档案维护及历史迁入后的信息补录。 */
 export default function TenantListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
@@ -182,6 +184,7 @@ export default function TenantListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={tenants}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText: onlyPlaceholder ? (

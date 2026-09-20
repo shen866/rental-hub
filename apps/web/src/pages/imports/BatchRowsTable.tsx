@@ -3,6 +3,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { ImportBatch } from '@rental-hub/api-client';
 import { ConfirmButton, EmptyState } from '../../components';
 import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
   rowErrors,
   rowNumberOf,
@@ -30,6 +31,7 @@ export default function BatchRowsTable({
   onEdit: (row: ImportBatchRowItem) => void;
   onDelete: (rowNumber: number) => void;
 }) {
+  const tableSticky = useStickyTable();
   const rows = sheetRowItems(batch.rows, sheet);
   const columns: ColumnsType<ImportBatchRowItem> = [
     { title: '行号', dataIndex: 'rowNumber', width: 70 },
@@ -96,6 +98,7 @@ export default function BatchRowsTable({
       loading={loading}
       columns={columns}
       dataSource={rows}
+      sticky={tableSticky}
       scroll={{ x: 'max-content' }}
       pagination={{ pageSize: DEFAULT_PAGE_SIZE }}
       locale={{ emptyText: <EmptyState text="批次中没有行数据" /> }}

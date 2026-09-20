@@ -41,10 +41,12 @@ import { PageCard, PageHeader } from '../../components';
 import { PERMISSION, enumLabel } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
 export default function OrganizationPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const { user: currentUser } = useAuth();
   const showError = useErrorMessage();
@@ -394,6 +396,7 @@ export default function OrganizationPage() {
                     loading={usersQuery.isLoading}
                     columns={memberColumns}
                     dataSource={users}
+                    sticky={tableSticky}
                     scroll={{ x: 'max-content' }}
                     pagination={{
                       ...usersPagination.pagination,
@@ -424,6 +427,7 @@ export default function OrganizationPage() {
                     loading={rolesQuery.isLoading}
                     columns={roleColumns}
                     dataSource={roles}
+                    sticky={tableSticky}
                     scroll={{ x: 'max-content' }}
                     pagination={{
                       ...rolesPagination.pagination,

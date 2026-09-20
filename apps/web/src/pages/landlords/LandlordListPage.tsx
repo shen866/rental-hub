@@ -24,6 +24,7 @@ import type {
 } from '@rental-hub/api-client';
 import { EmptyState, PageCard, PageHeader } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
 
 type LandlordFormValues = {
@@ -36,6 +37,7 @@ type LandlordFormValues = {
 };
 
 export default function LandlordListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
@@ -211,6 +213,7 @@ export default function LandlordListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={landlords}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText: keyword ? (
