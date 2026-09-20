@@ -6,9 +6,9 @@ import { formatDateTime } from '../lib/format';
 
 interface ReverseFlowModalProps {
   open: boolean;
-  /** 弹窗标题，如「收款流水冲正」/「付款流水冲正」 */
+  /** 弹窗标题，如「撤销收款流水」/「撤销付款流水」 */
   title: string;
-  /** 冲正对象主体（房间·租客 或 公寓·房东） */
+  /** 撤销对象主体（公寓·房间·租客 或 公寓·房东） */
   subject: string;
   /** 金额标签，如「实收金额」/「实付金额」 */
   amountLabel: string;
@@ -61,7 +61,7 @@ export default function ReverseFlowModal({
       confirmLoading={confirmLoading}
       destroyOnHidden
       width={520}
-      okText="✓ 确认冲正"
+      okText="✓ 确认撤销"
       okButtonProps={{ danger: true }}
       cancelText="取消"
     >
@@ -71,7 +71,7 @@ export default function ReverseFlowModal({
         size="small"
         style={{ marginBottom: 16 }}
       >
-        <Descriptions.Item label="冲正对象">{subject}</Descriptions.Item>
+        <Descriptions.Item label="撤销对象">{subject}</Descriptions.Item>
         <Descriptions.Item label={amountLabel}>
           <MoneyText value={amount} tone={amountTone} />
         </Descriptions.Item>
@@ -83,7 +83,7 @@ export default function ReverseFlowModal({
       <Alert
         type="warning"
         showIcon
-        title="冲正将生成一笔等额负向红字流水，原流水保留并标记已冲正，账单金额与状态自动重算；冲正不可撤销。"
+        title="撤销将生成一笔等额负向流水，原流水保留并标记「已撤销」，账单金额与状态自动重算；撤销不可恢复。"
       />
       <Form
         form={form}
@@ -93,8 +93,8 @@ export default function ReverseFlowModal({
       >
         <Form.Item
           name="note"
-          label="冲正原因"
-          rules={[{ required: true, message: '请填写冲正原因' }]}
+          label="撤销原因"
+          rules={[{ required: true, message: '请填写撤销原因' }]}
         >
           <Input.TextArea
             rows={3}

@@ -56,7 +56,7 @@ export default function DisbursementFlowsTab() {
   const reverseMutation = useDisbursementsControllerReverse({
     mutation: {
       onSuccess: () => {
-        message.success('付款流水已冲正');
+        message.success('付款流水已撤销');
         setReverseTarget(null);
         void refetch();
       },
@@ -161,7 +161,7 @@ export default function DisbursementFlowsTab() {
             danger
             onClick={() => setReverseTarget(record)}
           >
-            冲正
+            撤销
           </Button>
         ) : (
           '-'
@@ -222,7 +222,7 @@ export default function DisbursementFlowsTab() {
 
       <ReverseFlowModal
         open={reverseTarget !== null}
-        title="付款流水冲正"
+        title="撤销付款流水"
         subject={reverseSubject}
         amountLabel="实付金额"
         amount={reverseTarget?.amount ?? 0}
