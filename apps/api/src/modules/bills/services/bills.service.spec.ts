@@ -312,6 +312,47 @@ describe('BillsService', () => {
         expect.objectContaining({ groupToday: expect.any(Date) as Date }),
       );
     });
+
+    it('负净额结算账单不拉低合计待收（钳制为非负）', async () => {
+      qb.getRawOne.mockResolvedValue({ cnt: '1' });
+      qb.getRawMany.mockResolvedValue([{ leaseId: 'l1' }]);
+      qb.getMany.mockResolvedValue([
+        {
+          id: 'b1',
+          leaseId: 'l1',
+          status: BillStatus.UNPAID,
+          totalAmount: 200,
+          confirmedAmount: 200,
+          paidAmount: 0,
+          dueDate: '2099-01-10',
+          billingDate: '2099-01-01',
+          lease: {
+            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
+            tenant: { name: '张三' },
+          },
+        },
+        {
+          // 退租结算负净额（租客应得退付）：状态仍为 UNPAID，单余额为负
+          id: 'b2',
+          leaseId: 'l1',
+          status: BillStatus.UNPAID,
+          totalAmount: -500,
+          confirmedAmount: -500,
+          paidAmount: 0,
+          dueDate: '2099-01-10',
+          billingDate: '2099-01-01',
+          lease: {
+            room: { roomNo: '101', apartment: { name: '幸福公寓' } },
+            tenant: { name: '张三' },
+          },
+        },
+      ]);
+      const result = await service.leaseGroups({ page: 1, pageSize: 20 });
+      expect(result.items[0]).toMatchObject({
+        totalRemaining: 200,
+        collectibleRemaining: 200,
+      });
+    });
   });
 
   describe('pendingSummary', () => {

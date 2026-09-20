@@ -1,6 +1,6 @@
 import type { Bill, BillItem } from '@rental-hub/api-client';
 import { render } from '@testing-library/react';
-import { depositBillName, renderBillContent } from './bill';
+import { billName, depositBillName, renderBillContent } from './bill';
 
 function makeItem(
   category: BillItem['category'],
@@ -33,6 +33,34 @@ describe('depositBillName', () => {
 
   it('items 为 null 时返回 undefined', () => {
     expect(depositBillName({ items: null })).toBeUndefined();
+  });
+});
+
+describe('billName', () => {
+  it('优先取服务端 name 字段（数据模型层按来源语义命名）', () => {
+    const bill = makeBill([], 'SETTLEMENT');
+    bill.billingDate = '2026-09-20';
+    bill.name = '退租结算';
+    expect(billName(bill)).toBe('退租结算');
+  });
+
+  it('name 为空时按来源兜底：周期账单按账期月份展示', () => {
+    const bill = makeBill([], 'PERIODIC');
+    bill.billingDate = '2026-09-05';
+    expect(billName(bill)).toBe('2026-09 账期');
+  });
+
+  it('退租结算账单注明「退租结算」，不与普通账期混淆', () => {
+    const bill = makeBill([], 'SETTLEMENT');
+    bill.billingDate = '2026-09-20';
+    expect(billName(bill)).toBe('退租结算（2026-09）');
+  });
+
+  it('押金账单取押金条目名，无条目时回退来源标签', () => {
+    const named = makeBill([makeItem('DEPOSIT', 500, '房间押金')], 'DEPOSIT');
+    expect(billName(named)).toBe('房间押金');
+    const unnamed = makeBill([], 'DEPOSIT');
+    expect(billName(unnamed)).toBe('押金');
   });
 });
 

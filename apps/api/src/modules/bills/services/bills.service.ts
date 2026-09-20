@@ -73,6 +73,7 @@ export const billOverdueAmount = (bill: Bill): number =>
 /**
  * 汇总单个租约的未结账单为一个分组（bills 需已按未结清/逾期口径过滤）。
  * 金额合计用 addMoney 避免浮点误差；最早截止日按日期字符串比较（date 列形如 YYYY-MM-DD）。
+ * 单笔余额钳制为非负：负净额结算账单（退付）与超收账单不应拉低合计待收。
  */
 const summarizeLeaseGroup = (
   leaseId: string,
@@ -93,20 +94,18 @@ const summarizeLeaseGroup = (
     earliestDueDate: null,
   };
   for (const bill of bills) {
-    const remaining = subMoney(
-      bill.confirmedAmount ?? bill.totalAmount,
-      bill.paidAmount,
+    const remaining = Math.max(
+      0,
+      subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
     );
     group.totalRemaining = addMoney(group.totalRemaining, remaining);
     if (bill.status === BillStatus.PENDING) {
       group.pendingCount += 1;
     }
-    {
-      group.collectibleRemaining = addMoney(
-        group.collectibleRemaining,
-        remaining,
-      );
-    }
+    group.collectibleRemaining = addMoney(
+      group.collectibleRemaining,
+      remaining,
+    );
     if (isBillOverdue(bill)) {
       group.hasOverdue = true;
       group.maxOverdueDays = Math.max(

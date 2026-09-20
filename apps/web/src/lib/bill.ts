@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import {
   BillItemCategory,
+  BillSource,
   BillStatus,
   type Bill,
 } from '@rental-hub/api-client';
@@ -56,6 +57,24 @@ export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {
   return (bill.items ?? []).find(
     (item) => item.category === BillItemCategory.DEPOSIT,
   )?.name;
+}
+
+/**
+ * 账单名称：优先取服务端 name 字段（数据模型层按来源语义命名）；
+ * 存量数据 name 为空时按来源兜底——押金账单取押金条目名，退租结算注明
+ * 「退租结算（YYYY-MM）」，其余按账期月份展示。
+ */
+export function billName(
+  bill: Pick<Bill, 'source' | 'billingDate' | 'items'> & {
+    name?: string | null;
+  },
+): string {
+  if (bill.name) return bill.name;
+  if (bill.source === BillSource.DEPOSIT)
+    return depositBillName(bill) ?? enumLabel(BILL_SOURCE, bill.source);
+  if (bill.source === BillSource.SETTLEMENT)
+    return `退租结算（${dayjs(bill.billingDate).format('YYYY-MM')}）`;
+  return `${dayjs(bill.billingDate).format('YYYY-MM')} 账期`;
 }
 
 /** 账单内容摘要：按 category 聚合展示（押金合并口径下多笔押金条目聚合为「押金」），无条目时回退到 source 标签 */

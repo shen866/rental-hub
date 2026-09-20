@@ -13,7 +13,11 @@ import { ApartmentsService } from '../apartments';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../bills/entities/payment-method.enum';
-import { PaymentsService, allocateDepositShares } from '../bills';
+import {
+  PaymentsService,
+  allocateDepositShares,
+  billDisplayNameOf,
+} from '../bills';
 import { AggregateType, DomainEventType } from '../events/domain-event';
 import { OutboxPublisher } from '../events/outbox-publisher.service';
 import {
@@ -488,6 +492,10 @@ export class CheckoutService {
     const bill = await manager.getRepository(Bill).save(
       manager.getRepository(Bill).create({
         leaseId: lease.id,
+        name: billDisplayNameOf({
+          source: BillSource.SETTLEMENT,
+          billingDate: terminateDate,
+        }),
         billingDate: terminateDate,
         dueDate: terminateDate,
         source: BillSource.SETTLEMENT,
