@@ -153,7 +153,7 @@ export class PaymentsService {
           },
         },
         relations: {
-          bill: { lease: { room: true, tenant: true } },
+          bill: { lease: { room: { apartment: true }, tenant: true } },
           recordedBy: true,
         },
         order: { paidAt: 'DESC' },

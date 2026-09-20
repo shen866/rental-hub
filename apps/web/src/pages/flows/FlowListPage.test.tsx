@@ -95,7 +95,7 @@ describe('FlowListPage 收支流水', () => {
     expect(screen.getByText('收支流水')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '收款流水' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '付款流水' })).toBeInTheDocument();
-    expect(screen.getByText('101 - 张三')).toBeInTheDocument();
+    expect(screen.getByText('幸福公寓 · 101 · 张三')).toBeInTheDocument();
   });
 
   it('收款流水：渲染房间租客、金额、方式与操作人', () => {
@@ -114,8 +114,8 @@ describe('FlowListPage 收支流水', () => {
       ],
     });
 
-    expect(screen.getByText('101 - 张三')).toBeInTheDocument();
-    expect(screen.getByText('202 - 李四')).toBeInTheDocument();
+    expect(screen.getByText('幸福公寓 · 101 · 张三')).toBeInTheDocument();
+    expect(screen.getByText('幸福公寓 · 202 · 李四')).toBeInTheDocument();
     expect(screen.getByText('1,000.00')).toBeInTheDocument();
     expect(screen.getByText('500.00')).toBeInTheDocument();
     expect(screen.getByText('微信')).toBeInTheDocument();
@@ -190,18 +190,19 @@ describe('FlowListPage 收支流水', () => {
 
     // rc-tabs 容器下 getByRole 在 jsdom 中极慢（dom-accessibility-api 全文档计算），
     // 列表行内操作按钮改用文本查询
-    await userEvent.click(screen.getByText('冲正'));
-    expect(await screen.findByText('收款流水冲正')).toBeInTheDocument();
-    expect(screen.getByText('冲正对象')).toBeInTheDocument();
-    expect(screen.getByText('101 · 张三')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('撤销'));
+    expect(await screen.findByText('撤销收款流水')).toBeInTheDocument();
+    expect(screen.getByText('撤销对象')).toBeInTheDocument();
+    // 表格「收款对象」列与撤销弹窗「撤销对象」均展示 公寓·房间·租客
+    expect(screen.getAllByText('幸福公寓 · 101 · 张三')).toHaveLength(2);
 
     // 未填原因时提交被必填校验拦截
-    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
-    expect(await screen.findByText('请填写冲正原因')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /确认撤销/ }));
+    expect(await screen.findByText('请填写撤销原因')).toBeInTheDocument();
     expect(paymentsReverseMock.mutate).not.toHaveBeenCalled();
 
-    await userEvent.type(screen.getByLabelText('冲正原因'), '金额记错');
-    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+    await userEvent.type(screen.getByLabelText('撤销原因'), '金额记错');
+    await userEvent.click(screen.getByRole('button', { name: /确认撤销/ }));
 
     expect(paymentsReverseMock.mutate).toHaveBeenCalledWith({
       id: 'pay-9',
@@ -213,7 +214,7 @@ describe('FlowListPage 收支流水', () => {
     setupPage({ paymentItems: [makePayment({ id: 'pay-3', amount: -300 })] });
 
     expect(
-      screen.queryByRole('button', { name: '冲正' }),
+      screen.queryByRole('button', { name: '撤销' }),
     ).not.toBeInTheDocument();
   });
 
@@ -225,10 +226,10 @@ describe('FlowListPage 收支流水', () => {
       ],
     });
 
-    expect(screen.getByText('已冲正')).toBeInTheDocument();
-    expect(screen.getByText('红冲流水')).toBeInTheDocument();
+    expect(screen.getByText('已撤销')).toBeInTheDocument();
+    expect(screen.getByText('撤销流水')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '冲正' }),
+      screen.queryByRole('button', { name: '撤销' }),
     ).not.toBeInTheDocument();
   });
 
@@ -260,12 +261,12 @@ describe('FlowListPage 收支流水', () => {
     });
     await switchToDisbursementTab();
 
-    await userEvent.click(screen.getByText('冲正'));
-    expect(await screen.findByText('付款流水冲正')).toBeInTheDocument();
+    await userEvent.click(screen.getByText('撤销'));
+    expect(await screen.findByText('撤销付款流水')).toBeInTheDocument();
     expect(screen.getByText('幸福公寓 · 房东王')).toBeInTheDocument();
 
-    await userEvent.type(screen.getByLabelText('冲正原因'), '付款金额记错');
-    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+    await userEvent.type(screen.getByLabelText('撤销原因'), '付款金额记错');
+    await userEvent.click(screen.getByRole('button', { name: /确认撤销/ }));
 
     expect(disbursementsReverseMock.mutate).toHaveBeenCalledWith({
       id: 'disb-9',
@@ -276,8 +277,8 @@ describe('FlowListPage 收支流水', () => {
   it('付款流水：冲正成功后刷新列表', async () => {
     setupPage({ disbursementItems: [makeDisbursement()] });
     await switchToDisbursementTab();
-    await userEvent.click(screen.getByText('冲正'));
-    await userEvent.type(screen.getByLabelText('冲正原因'), '记错');
+    await userEvent.click(screen.getByText('撤销'));
+    await userEvent.type(screen.getByLabelText('撤销原因'), '记错');
     disbursementsQuery.refetch.mockClear();
 
     disbursementsReverseMock.triggerSuccess(undefined);
@@ -297,9 +298,9 @@ describe('FlowListPage 收支流水', () => {
     });
     await switchToDisbursementTab();
 
-    expect(screen.getByText('红冲流水')).toBeInTheDocument();
+    expect(screen.getByText('撤销流水')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: '冲正' }),
+      screen.queryByRole('button', { name: '撤销' }),
     ).not.toBeInTheDocument();
   });
 

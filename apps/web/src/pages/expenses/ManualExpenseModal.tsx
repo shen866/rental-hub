@@ -313,7 +313,7 @@ export function ManualExpenseAdjustModal({
       {expense.paidAmount > 0 && (
         <div className="ux-note" style={{ marginBottom: 12 }}>
           已付 ¥{expense.paidAmount.toFixed(2)}，调整后金额不能低于已付；
-          错误付款请先冲正。
+          错误付款请先撤销。
         </div>
       )}
       <Form

@@ -165,7 +165,7 @@ export function BillDetailDrawer({
             danger
             onClick={() => onReverse(record)}
           >
-            冲正
+            撤销
           </Button>
         ) : (
           '-'

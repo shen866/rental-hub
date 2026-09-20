@@ -181,7 +181,7 @@ export default function BillListPage() {
   const reversePaymentMutation = usePaymentsControllerReverse({
     mutation: {
       onSuccess: () => {
-        message.success('收款流水已冲正');
+        message.success('收款流水已撤销');
         setReverseTarget(null);
         setDetailBill(null);
         refresh();
@@ -748,7 +748,7 @@ export default function BillListPage() {
 
       <ReverseFlowModal
         open={reverseTarget !== null}
-        title="收款流水冲正"
+        title="撤销收款流水"
         subject={reverseSubject}
         amountLabel="实收金额"
         amount={reverseTarget?.amount ?? 0}

@@ -12,7 +12,7 @@ export default function FlowReversalTag({
   reversalOfId,
   reversedAt,
 }: FlowReversalTagProps) {
-  if (reversalOfId) return <StatusTag tone="amber">红冲流水</StatusTag>;
-  if (reversedAt) return <StatusTag tone="gray">已冲正</StatusTag>;
+  if (reversalOfId) return <StatusTag tone="amber">撤销流水</StatusTag>;
+  if (reversedAt) return <StatusTag tone="gray">已撤销</StatusTag>;
   return null;
 }

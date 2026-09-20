@@ -56,7 +56,7 @@ export default function PaymentFlowsTab() {
   const reverseMutation = usePaymentsControllerReverse({
     mutation: {
       onSuccess: () => {
-        message.success('收款流水已冲正');
+        message.success('收款流水已撤销');
         setReverseTarget(null);
         void refetch();
       },
@@ -71,6 +71,7 @@ export default function PaymentFlowsTab() {
   const reverseSubject = reverseTarget
     ? joinSubject(
         `账单 ${reverseTarget.billId.slice(0, 8)}`,
+        reverseTarget.bill?.lease?.room?.apartment?.name,
         reverseTarget.bill?.lease?.room?.roomNo,
         reverseTarget.bill?.lease?.tenant?.name,
       )
@@ -86,17 +87,17 @@ export default function PaymentFlowsTab() {
       render: (value: string) => formatDateTime(value),
     },
     {
-      title: '房间 / 租客',
+      title: '收款对象',
       key: 'room',
-      width: 150,
-      minWidth: 110,
-      render: (_, record) => {
-        const roomNo = record.bill?.lease?.room?.roomNo;
-        const tenantName = record.bill?.lease?.tenant?.name;
-        return roomNo
-          ? `${roomNo}${tenantName ? ` - ${tenantName}` : ''}`
-          : `账单 ${record.billId.slice(0, 8)}`;
-      },
+      width: 200,
+      minWidth: 140,
+      render: (_, record) =>
+        joinSubject(
+          `账单 ${record.billId.slice(0, 8)}`,
+          record.bill?.lease?.room?.apartment?.name,
+          record.bill?.lease?.room?.roomNo,
+          record.bill?.lease?.tenant?.name,
+        ),
     },
     {
       title: '账单出账日',
@@ -172,7 +173,7 @@ export default function PaymentFlowsTab() {
             danger
             onClick={() => setReverseTarget(record)}
           >
-            冲正
+            撤销
           </Button>
         ) : (
           '-'
@@ -237,7 +238,7 @@ export default function PaymentFlowsTab() {
 
       <ReverseFlowModal
         open={reverseTarget !== null}
-        title="收款流水冲正"
+        title="撤销收款流水"
         subject={reverseSubject}
         amountLabel="实收金额"
         amount={reverseTarget?.amount ?? 0}

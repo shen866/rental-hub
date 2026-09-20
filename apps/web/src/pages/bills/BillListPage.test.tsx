@@ -1029,13 +1029,13 @@ describe('BillListPage 明细抽屉', () => {
 
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByText('收款流水')).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole('button', { name: '冲正' }));
+    await userEvent.click(within(drawer).getByRole('button', { name: '撤销' }));
 
-    const modal = await screen.findByText('收款流水冲正');
+    const modal = await screen.findByText('撤销收款流水');
     expect(modal).toBeInTheDocument();
-    expect(screen.getByLabelText('冲正原因')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('冲正原因'), '金额记错');
-    await userEvent.click(screen.getByRole('button', { name: /确认冲正/ }));
+    expect(screen.getByLabelText('撤销原因')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('撤销原因'), '金额记错');
+    await userEvent.click(screen.getByRole('button', { name: /确认撤销/ }));
 
     expect(reversePaymentMock.mutate).toHaveBeenCalledWith({
       id: 'pay-a',
@@ -1067,10 +1067,10 @@ describe('BillListPage 明细抽屉', () => {
     );
 
     const drawer = await screen.findByRole('dialog');
-    expect(within(drawer).getByText('已冲正')).toBeInTheDocument();
-    expect(within(drawer).getByText('红冲流水')).toBeInTheDocument();
+    expect(within(drawer).getByText('已撤销')).toBeInTheDocument();
+    expect(within(drawer).getByText('撤销流水')).toBeInTheDocument();
     expect(
-      within(drawer).queryByRole('button', { name: '冲正' }),
+      within(drawer).queryByRole('button', { name: '撤销' }),
     ).not.toBeInTheDocument();
   });
 });
