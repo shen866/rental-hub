@@ -8,7 +8,7 @@ import {
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import { BillStatus } from '../entities/bill.entity';
+import { BillSource, BillStatus } from '../entities/bill.entity';
 
 /** 账单列表查询参数（服务端分页 + 筛选） */
 export class ListBillsQueryDto extends PaginationQueryDto {
@@ -43,4 +43,9 @@ export class ListBillsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   leaseId?: string;
+
+  /** 排除某来源的账单（如账单收款页排除退租结算单） */
+  @IsOptional()
+  @IsEnum(BillSource)
+  excludeSource?: BillSource;
 }
