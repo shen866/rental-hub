@@ -1744,6 +1744,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "name": "excludeSource",
+            "required": false,
+            "in": "query",
+            "description": "排除某来源的账单（如账单收款页排除退租结算单）",
+            "schema": {
+              "type": "string",
+              "enum": ["HISTORY", "PERIODIC", "SETTLEMENT", "DEPOSIT"]
+            }
           }
         ],
         "responses": {
@@ -1794,6 +1804,16 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "excludeSource",
+            "required": false,
+            "in": "query",
+            "description": "排除某来源的账单（如账单收款页排除退租结算单）",
+            "schema": {
+              "type": "string",
+              "enum": ["HISTORY", "PERIODIC", "SETTLEMENT", "DEPOSIT"]
             }
           }
         ],
@@ -1877,6 +1897,16 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "name": "excludeSource",
+            "required": false,
+            "in": "query",
+            "description": "排除某来源的账单（如账单收款页排除退租结算单）",
+            "schema": {
+              "type": "string",
+              "enum": ["HISTORY", "PERIODIC", "SETTLEMENT", "DEPOSIT"]
             }
           }
         ],
@@ -2920,7 +2950,14 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "TERMINATING",
+                "TERMINATED",
+                "EXPIRED",
+                "RENEWED"
+              ]
             }
           },
           {
@@ -3429,6 +3466,49 @@
         "tags": ["Checkouts"]
       }
     },
+    "/api/v1/staff/checkouts/{id}/settle": {
+      "post": {
+        "operationId": "CheckoutsController_settle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettleCheckoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "结算结果（轧差净额与结算单/账单 id）"
+          },
+          "400": {
+            "description": "仅待结算的租客侧验收单可以办理结算"
+          },
+          "404": {
+            "description": "验收单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "办理退租结算（两阶段流程：录入定损/终表读数/租金结算方式/押金退付，生成轧差结算账单）",
+        "tags": ["Checkouts"]
+      }
+    },
     "/api/v1/staff/checkouts/{id}/void": {
       "post": {
         "operationId": "CheckoutsController_void",
@@ -3457,7 +3537,7 @@
             "description": "作废后的验收单详情（含 VOID 结算单）"
           },
           "400": {
-            "description": "仅已结算的验收单可以作废"
+            "description": "仅待结算或已结算的验收单可以作废"
           },
           "404": {
             "description": "验收单不存在"
@@ -3513,7 +3593,7 @@
             "description": "租约不存在"
           }
         },
-        "summary": "退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）",
+        "summary": "退租（两阶段流程：initiateOnly=true 只发起退租生成待结算验收单；缺省一步完成结算）",
         "tags": ["Leases"]
       }
     },
@@ -6897,7 +6977,14 @@
           },
           "status": {
             "type": "string",
-            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"]
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "TERMINATING",
+              "TERMINATED",
+              "EXPIRED",
+              "RENEWED"
+            ]
           },
           "terminatedAt": {
             "format": "date-time",
@@ -8845,7 +8932,14 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": ["DRAFT", "ACTIVE", "TERMINATED", "EXPIRED", "RENEWED"],
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "TERMINATING",
+              "TERMINATED",
+              "EXPIRED",
+              "RENEWED"
+            ],
             "type": "string"
           },
           "terminatedAt": {
@@ -9292,6 +9386,11 @@
             "nullable": true,
             "description": "终表电表读数（快照）"
           },
+          "terminationReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
+          },
           "settlementBillId": {
             "type": "string",
             "nullable": true,
@@ -9347,6 +9446,56 @@
         },
         "required": ["items", "total"]
       },
+      "SettleCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "rentSettlementMode": {
+            "type": "string",
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "enum": ["MONTHLY", "DAILY"]
+          },
+          "dailyRent": {
+            "type": "number",
+            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
+            "minimum": 0.01
+          },
+          "dailyRentStartDate": {
+            "type": "string",
+            "description": "转日租起始日，DAILY 必填，须为起租日或后续租赁月边界；退租当天计费"
+          },
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "description": "终表水表读数（尾期水电实算依据）",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "description": "终表电表读数",
+            "minimum": 0
+          },
+          "refundMethod": {
+            "type": "string",
+            "description": "押金退付方式（有已收押金时缺省为 BANK_TRANSFER）",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          }
+        }
+      },
       "VoidCheckoutDto": {
         "type": "object",
         "properties": {
@@ -9359,6 +9508,10 @@
       "TerminateLeaseDto": {
         "type": "object",
         "properties": {
+          "initiateOnly": {
+            "type": "boolean",
+            "description": "只发起退租（不办理结算）：结算字段无需填写，\n后续经 POST /checkouts/:id/settle 提交结算信息完成收退结算"
+          },
           "rentSettlementMode": {
             "type": "string",
             "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",

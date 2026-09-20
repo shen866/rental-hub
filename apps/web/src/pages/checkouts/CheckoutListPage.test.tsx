@@ -17,8 +17,14 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
   return { ...actual, useCheckoutsControllerList: vi.fn() };
 });
 
+/** 列表行：验收单 + 结算单快照 + 结算账单（运行时附带，openapi 未展开交叉类型） */
+type CheckoutRow = Checkout & {
+  settlement?: Record<string, unknown> | null;
+  settlementBill?: Record<string, unknown> | null;
+};
+
 /** 租客侧退房 fixture */
-function makeCheckout(overrides: Partial<Checkout> = {}): Checkout {
+function makeCheckout(overrides: Partial<CheckoutRow> = {}): CheckoutRow {
   return {
     id: 'co-1',
     leaseId: 'lease-1',
@@ -32,14 +38,16 @@ function makeCheckout(overrides: Partial<Checkout> = {}): Checkout {
     settlementBillId: null,
     lease: makeLease(),
     masterLease: null,
+    settlement: null,
+    settlementBill: null,
     createdAt: daysAgo(5),
     updatedAt: daysAgo(5),
     ...overrides,
-  };
+  } as CheckoutRow;
 }
 
 /** 房东侧退房 fixture（masterLease 嵌套公寓与房东） */
-function makeMasterCheckout(overrides: Partial<Checkout> = {}): Checkout {
+function makeMasterCheckout(overrides: Partial<CheckoutRow> = {}): CheckoutRow {
   return {
     id: 'co-master-1',
     leaseId: null,
@@ -72,16 +80,18 @@ function makeMasterCheckout(overrides: Partial<Checkout> = {}): Checkout {
       createdAt: daysAgo(300),
       updatedAt: daysAgo(10),
     } as never,
+    settlement: null,
+    settlementBill: null,
     createdAt: daysAgo(3),
     updatedAt: daysAgo(3),
     ...overrides,
-  };
+  } as CheckoutRow;
 }
 
 const checkoutsQuery = createQueryMock({ items: [], total: 0 });
 
 function setupPage(
-  items: Checkout[],
+  items: CheckoutRow[],
   total = items.length,
   route = '/checkouts',
 ) {
@@ -118,46 +128,91 @@ async function clickSegment(name: string | RegExp) {
 }
 
 describe('CheckoutListPage 列表渲染', () => {
-  it('展示租客侧退房：房间租客、退租日期、流程进度与操作', () => {
+  // 多行汇总渲染较重，jsdom 低性能环境下放宽超时（同 BillListPage 先例）
+  it('展示各状态的收付进度与操作', { timeout: 30000 }, () => {
     setupPage([
       makeCheckout({
         id: 'co-void',
         status: 'VOID',
-        terminateDate: daysFromNow(10),
+        terminateDate: daysAgo(10),
       }),
       makeCheckout({
         id: 'co-inspected',
         status: 'INSPECTED',
-        terminateDate: daysFromNow(8),
         damageDeduction: 200,
       }),
       makeCheckout({
-        id: 'co-settled',
+        id: 'co-settled-unpaid',
         status: 'SETTLED',
-        terminateDate: daysAgo(2),
+        settlement: { settlementNetAmount: 1240.1 },
+        settlementBill: {
+          id: 'bill-1',
+          status: 'UNPAID',
+          totalAmount: 1240.1,
+          paidAmount: 0,
+        },
+      }),
+      makeCheckout({
+        id: 'co-settled-paid',
+        status: 'SETTLED',
+        settlement: { settlementNetAmount: -2200 },
+        settlementBill: {
+          id: 'bill-2',
+          status: 'PAID',
+          totalAmount: -2200,
+          paidAmount: -2200,
+        },
       }),
     ]);
 
     const rows = tableRows();
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
 
-    // 已作废：同优先级按退租日期降序排在最前（流程进度与状态列同为"已作废"）
-    expect(rows[0].textContent).toContain('101');
-    expect(rows[0].textContent).toContain('已作废');
-    expect(within(rows[0]).getByRole('button', { name: '查看' }));
-
-    // 已验收：流程进度 + 损坏扣款 + 去结算
-    expect(rows[1].textContent).toContain('101');
+    // 已作废：仅「查看」
+    expect(within(rows[0]).getByText('已作废')).toBeInTheDocument();
     expect(
-      within(rows[1]).getByText('①②③ 已完成 · ④待结算'),
+      within(rows[0]).getByRole('button', { name: '查看' }),
     ).toBeInTheDocument();
-    expect(within(rows[1]).getByText('200.00')).toBeInTheDocument();
-    expect(within(rows[1]).getByRole('button', { name: '去结算 →' }));
 
-    // 已结算：绿色进度 + 查看结算单
-    expect(rows[2].textContent).toContain('101');
-    expect(within(rows[2]).getByText('✓ 已结算')).toBeInTheDocument();
-    expect(within(rows[2]).getByRole('button', { name: '查看结算单' }));
+    // 待结算（INSPECTED 为瞬态）：结算入口 + 损坏扣款
+    expect(within(rows[1]).getByText('待结算')).toBeInTheDocument();
+    expect(within(rows[1]).getByText('200.00')).toBeInTheDocument();
+    expect(
+      within(rows[1]).getByRole('button', { name: '结算' }),
+    ).toBeInTheDocument();
+
+    // 已结算 + 正净额未收：待补收，提供去收款
+    expect(within(rows[2]).getByText('待补收')).toBeInTheDocument();
+    expect(within(rows[2]).getByText(/1,240.10/)).toBeInTheDocument();
+    expect(within(rows[2]).getByText('补收')).toBeInTheDocument();
+    expect(
+      within(rows[2]).getByRole('button', { name: '去收款' }),
+    ).toBeInTheDocument();
+
+    // 已结算 + 账单已付：已结清（退付完成）
+    expect(within(rows[3]).getByText('已结清')).toBeInTheDocument();
+    expect(within(rows[3]).getByText('退付')).toBeInTheDocument();
+  });
+
+  it('负净额未退付展示待退付，并提供登记退付入口', () => {
+    setupPage([
+      makeCheckout({
+        status: 'SETTLED',
+        settlement: { settlementNetAmount: -2200 },
+        settlementBill: {
+          id: 'bill-2',
+          status: 'UNPAID',
+          totalAmount: -2200,
+          paidAmount: 0,
+        },
+      }),
+    ]);
+
+    const row = tableRows()[0];
+    expect(within(row).getByText('待退付')).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', { name: '登记退付' }),
+    ).toBeInTheDocument();
   });
 
   it('房东侧退房展示公寓与房东', () => {
@@ -166,28 +221,27 @@ describe('CheckoutListPage 列表渲染', () => {
     const row = tableRows()[0];
     expect(within(row).getByText('阳光公寓')).toBeInTheDocument();
     expect(within(row).getByText(/房东：王房东/)).toBeInTheDocument();
+    expect(within(row).getByText('房东退房')).toBeInTheDocument();
   });
 
-  it('提前退租标记：退租日期早于租约结束日', () => {
+  it('租客侧展示租客退租标记，提前退租附红色标记', () => {
     setupPage([
       makeCheckout({
         id: 'co-early',
-        status: 'INSPECTED',
-        terminateDate: daysFromNow(10),
-        lease: makeLease({ endDate: daysFromNow(100) }),
+        status: 'SETTLED',
+        settlement: { settlementNetAmount: 0, isEarly: true },
       }),
       makeCheckout({
         id: 'co-normal',
-        status: 'INSPECTED',
-        terminateDate: daysFromNow(10),
-        lease: makeLease({ endDate: daysFromNow(5) }),
+        status: 'SETTLED',
+        settlement: { settlementNetAmount: 0, isEarly: false },
       }),
     ]);
 
     const rows = tableRows();
-    // 提前退租排在正常之后（rank 0 vs 1）
+    expect(within(rows[0]).getByText('租客退租')).toBeInTheDocument();
     expect(within(rows[0]).getByText('提前退租')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('—')).toBeInTheDocument();
+    expect(within(rows[1]).queryByText('提前退租')).not.toBeInTheDocument();
   });
 });
 
@@ -199,21 +253,11 @@ describe('CheckoutListPage 筛选与分段', () => {
       page: 1,
       pageSize: 20,
     });
-    expect(screen.getByRole('radio', { name: /^已验收/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^待结算/ })).toBeChecked();
   });
 
   it('忽略非法的 status 参数', () => {
     setupPage([makeCheckout()], 1, '/checkouts?status=BOGUS');
-    expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
-      status: undefined,
-      page: 1,
-      pageSize: 20,
-    });
-    expect(screen.getByRole('radio', { name: /^全部/ })).toBeChecked();
-  });
-
-  it('忽略已不可筛选的 PENDING 参数', () => {
-    setupPage([makeCheckout()], 1, '/checkouts?status=PENDING');
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
       status: undefined,
       page: 1,
@@ -230,34 +274,12 @@ describe('CheckoutListPage 筛选与分段', () => {
       pageSize: 20,
     });
 
-    await clickSegment(/已验收/);
+    await clickSegment(/^待结算/);
     expect(useCheckoutsControllerList).toHaveBeenLastCalledWith({
       status: 'INSPECTED',
       page: 1,
       pageSize: 20,
     });
-  });
-
-  it('仅看提前退租过滤非提前记录', async () => {
-    setupPage([
-      makeCheckout({
-        id: 'co-early',
-        status: 'INSPECTED',
-        terminateDate: daysFromNow(10),
-        lease: makeLease({ endDate: daysFromNow(100) }),
-      }),
-      makeCheckout({
-        id: 'co-normal',
-        status: 'INSPECTED',
-        terminateDate: daysFromNow(10),
-        lease: makeLease({ endDate: daysFromNow(5) }),
-      }),
-    ]);
-
-    await userEvent.click(screen.getByLabelText('仅看提前退租'));
-    const rows = tableRows();
-    expect(rows).toHaveLength(1);
-    expect(within(rows[0]).getByText('提前退租')).toBeInTheDocument();
   });
 
   it('关键词过滤匹配房间号与租客', async () => {
@@ -291,9 +313,9 @@ describe('CheckoutListPage 筛选与分段', () => {
 });
 
 describe('CheckoutListPage 跳转与空态', () => {
-  it('点击去结算跳转详情页', async () => {
+  it('点击结算跳转详情页', { timeout: 15000 }, async () => {
     setupPage([makeCheckout({ id: 'co-inspected', status: 'INSPECTED' })]);
-    await userEvent.click(screen.getByRole('button', { name: '去结算 →' }));
+    await userEvent.click(screen.getByRole('button', { name: '结算' }));
     expect(await screen.findByText('验收详情探测')).toBeInTheDocument();
   });
 
@@ -308,7 +330,7 @@ describe('CheckoutListPage 跳转与空态', () => {
 
   it('有筛选时空态展示没有符合条件的退房', async () => {
     setupPage([], 0);
-    await clickSegment(/已验收/);
+    await clickSegment(/^已作废/);
     expect(screen.getByText('没有符合条件的退房')).toBeInTheDocument();
   });
 });

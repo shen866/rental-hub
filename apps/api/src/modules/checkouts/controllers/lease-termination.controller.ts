@@ -29,7 +29,8 @@ export class LeaseTerminationController {
     // operationId 显式保持原名：端点自 LeasesController 迁入后，
     // OpenAPI 契约与 orval 生成的 hook 名（useLeasesControllerTerminate）不变
     operationId: 'LeasesController_terminate',
-    summary: '退租（lease.terminate 完整编排：验收 → 终表 → 清算 → 释放）',
+    summary:
+      '退租（两阶段流程：initiateOnly=true 只发起退租生成待结算验收单；缺省一步完成结算）',
   })
   @ApiCreatedResponse({ type: TerminateLeaseResultDto })
   @ApiNotFoundResponse({ description: '租约不存在' })

@@ -17,9 +17,12 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
+import { User } from '../identity/entities/user.entity';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
+import { SettleCheckoutDto } from './dto/settle-checkout.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
 import { CheckoutService } from './checkout.service';
 import { Checkout } from './entities/checkout.entity';
@@ -50,6 +53,23 @@ export class CheckoutsController {
     return this.checkoutService.getById(id);
   }
 
+  @Post(':id/settle')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    summary:
+      '办理退租结算（两阶段流程：录入定损/终表读数/租金结算方式/押金退付，生成轧差结算账单）',
+  })
+  @ApiCreatedResponse({ description: '结算结果（轧差净额与结算单/账单 id）' })
+  @ApiNotFoundResponse({ description: '验收单不存在' })
+  @ApiBadRequestResponse({ description: '仅待结算的租客侧验收单可以办理结算' })
+  settle(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: SettleCheckoutDto,
+  ) {
+    return this.checkoutService.settleCheckout(id, user.id, dto);
+  }
+
   @Post(':id/void')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({
@@ -57,7 +77,7 @@ export class CheckoutsController {
   })
   @ApiCreatedResponse({ description: '作废后的验收单详情（含 VOID 结算单）' })
   @ApiNotFoundResponse({ description: '验收单不存在' })
-  @ApiBadRequestResponse({ description: '仅已结算的验收单可以作废' })
+  @ApiBadRequestResponse({ description: '仅待结算或已结算的验收单可以作废' })
   void(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: VoidCheckoutDto,

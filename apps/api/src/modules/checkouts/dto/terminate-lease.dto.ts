@@ -11,12 +11,21 @@ import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { TerminationReason } from '../termination-reason.enum';
 
 /**
- * 退租请求（lease.terminate，§5.3）：
- * 验收信息 + 终表读数；租金按完整月或独立日租价结算、尾期水电按读数实算。
- * 退租生成一张轧差结算账单（租金调整/尾期水电/定损/违约金/赔偿/应退押金），
+ * 退租请求（lease.terminate，两阶段流程）：
+ * - 缺省（initiateOnly 不传或 false）：一步完成验收与结算（兼容一次性退租编排）；
+ * - initiateOnly=true：只发起退租——终止租约、释放房间并生成「待结算」验收单，
+ *   定损 / 终表读数 / 租金结算方式 / 押金退付等结算信息在退房结算页「办理结算」时提交。
+ * 结算阶段生成一张轧差结算账单（租金调整/尾期水电/定损/违约金/赔偿/应退押金），
  * 原周期账单保持不变，未付部分退租后走正常收款流程。
  */
 export class TerminateLeaseDto {
+  /**
+   * 只发起退租（不办理结算）：结算字段无需填写，
+   * 后续经 POST /checkouts/:id/settle 提交结算信息完成收退结算
+   */
+  @IsOptional()
+  initiateOnly?: boolean;
+
   /** 租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补 */
   @IsOptional()
   @IsEnum(RentSettlementMode)

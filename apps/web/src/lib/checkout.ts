@@ -45,3 +45,34 @@ export function terminationLiabilityDescription(
       return '请选择退租发起方式，以确定违约责任；违约金按合同房租押金计算，不含钥匙押金。';
   }
 }
+
+export type SettlementProgress = {
+  label: string;
+  tone: 'green' | 'amber' | 'blue' | 'gray';
+};
+
+/** 结算账单视图（账单详情 DTO 的结构子集，收付状态与轧差明细展示用） */
+export interface SettlementBillView {
+  id: string;
+  status: string;
+  totalAmount: number;
+  paidAmount: number;
+  items?: Array<{ id: string; name: string; amount: number }>;
+}
+
+/**
+ * 结算收付进度（退房结算列表与详情共用口径）：
+ * 作废/待结算看验收单状态；已结算按结算账单推导真实收付状态。
+ */
+export function settlementProgress(
+  checkoutStatus: string,
+  bill: { status: string; totalAmount: number } | null | undefined,
+): SettlementProgress {
+  if (checkoutStatus === 'VOID') return { label: '已作废', tone: 'gray' };
+  if (checkoutStatus === 'INSPECTED') return { label: '待结算', tone: 'blue' };
+  if (!bill) return { label: '已结算', tone: 'green' };
+  if (bill.status === 'PAID') return { label: '已结清', tone: 'green' };
+  if (bill.totalAmount > 0) return { label: '待补收', tone: 'amber' };
+  if (bill.totalAmount < 0) return { label: '待退付', tone: 'amber' };
+  return { label: '已结清', tone: 'green' };
+}

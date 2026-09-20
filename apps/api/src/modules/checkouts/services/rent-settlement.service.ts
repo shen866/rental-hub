@@ -93,7 +93,14 @@ export class RentSettlementService {
    */
   async buildSettlementItems(
     lease: Lease,
-    dto: TerminateLeaseDto,
+    dto: Pick<
+      TerminateLeaseDto,
+      | 'rentSettlementMode'
+      | 'dailyRent'
+      | 'dailyRentStartDate'
+      | 'finalWaterReading'
+      | 'finalPowerReading'
+    >,
     terminateDate: Date,
     checkoutId: string,
     manager: EntityManager,

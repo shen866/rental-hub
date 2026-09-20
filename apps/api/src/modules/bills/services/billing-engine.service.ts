@@ -399,12 +399,15 @@ export class BillingEngineService {
     return { billIds };
   }
 
-  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；迁入租约须已启用且租金起点已确认 */
+  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；TERMINATING（退租中）由退租结算接管，停止自动出账 */
   private isBillable(lease: Lease): boolean {
     if (
-      [LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.RENEWED].includes(
-        lease.status,
-      )
+      [
+        LeaseStatus.DRAFT,
+        LeaseStatus.TERMINATING,
+        LeaseStatus.TERMINATED,
+        LeaseStatus.RENEWED,
+      ].includes(lease.status)
     )
       return false;
     const handover = lease.importHandover;

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { paginate } from '../../common/utils/paginate';
+import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { addMoney, subMoney } from '../../common/utils/money.util';
 import { startOfDay } from '../../common/utils/date.util';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
@@ -32,6 +33,9 @@ import {
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { DepositService } from '../leases';
 import { TerminateLeaseDto } from './dto/terminate-lease.dto';
+import { SettleCheckoutDto } from './dto/settle-checkout.dto';
+import { TerminateLeaseResultDto } from './dto/terminate-lease-result.dto';
+import { InitiateTerminationResultDto } from './dto/initiate-termination-result.dto';
 import {
   MasterLease,
   MasterLeaseStatus,
@@ -39,6 +43,7 @@ import {
 import { Checkout, CheckoutStatus } from './entities/checkout.entity';
 import { Settlement, SettlementStatus } from './entities/settlement.entity';
 import { TerminationReason } from './termination-reason.enum';
+import { RentSettlementMode } from '../../shared/rent-settlement-mode';
 
 type SettlementItemsResult = Awaited<
   ReturnType<RentSettlementService['buildSettlementItems']>
@@ -49,6 +54,22 @@ type TerminationContext = {
   terminateDate: Date;
   isEarly: boolean;
   checkout: Checkout;
+};
+
+/**
+ * 结算阶段输入：一次性退租 DTO（TerminateLeaseDto）与办理结算 DTO
+ * （SettleCheckoutDto）的共有结算字段；terminationReason 由验收单落库值提供
+ */
+type LeaseSettlementInput = {
+  rentSettlementMode?: RentSettlementMode;
+  dailyRent?: number;
+  dailyRentStartDate?: string;
+  inspectionNote?: string;
+  damageDeduction?: number;
+  finalWaterReading?: number;
+  finalPowerReading?: number;
+  refundMethod?: PaymentMethod;
+  terminationReason?: TerminationReason | null;
 };
 
 type PenaltyAmounts = {
@@ -81,14 +102,30 @@ export class CheckoutService {
     private readonly rentSettlement: RentSettlementService,
   ) {}
 
-  /** 验收单列表（可按状态筛选，双侧共用） */
-  async list(status?: CheckoutStatus, page?: number, pageSize?: number) {
-    return paginate(
+  /**
+   * 验收单列表（可按状态筛选，双侧共用）。
+   * 每项附带结算单快照与结算账单收付状态，供列表直接展示「待补收 / 待退付 / 已结清」。
+   */
+  async list(
+    status?: CheckoutStatus,
+    page?: number,
+    pageSize?: number,
+  ): Promise<
+    PaginatedResult<
+      Checkout & {
+        /** 结算单快照（最新一张） */
+        settlement: Settlement | null;
+        /** 结算账单：收付状态载体（待补收 / 待退付 / 已结清） */
+        settlementBill: Bill | null;
+      }
+    >
+  > {
+    const result = await paginate(
       this.dataSource.getRepository(Checkout),
       {
         where: { ...(status ? { status } : {}) },
         relations: {
-          lease: { room: true, tenant: true },
+          lease: { room: { apartment: true }, tenant: true },
           masterLease: { apartment: true, landlord: true },
         },
         order: { createdAt: 'DESC' },
@@ -96,6 +133,42 @@ export class CheckoutService {
       page,
       pageSize,
     );
+    const checkouts = result.items;
+    if (checkouts.length === 0) return { ...result, items: [] };
+
+    const checkoutIds = checkouts.map((checkout) => checkout.id);
+    const settlements = await this.dataSource
+      .getRepository(Settlement)
+      .createQueryBuilder('settlement')
+      .where('settlement."checkoutId" IN (:...checkoutIds)', { checkoutIds })
+      .orderBy('settlement."createdAt"', 'DESC')
+      .getMany();
+    const settlementByCheckout = new Map<string, Settlement>();
+    for (const settlement of settlements) {
+      if (!settlementByCheckout.has(settlement.checkoutId))
+        settlementByCheckout.set(settlement.checkoutId, settlement);
+    }
+
+    const billIds = checkouts
+      .map((checkout) => checkout.settlementBillId)
+      .filter((id): id is string => !!id);
+    const bills = billIds.length
+      ? await this.dataSource
+          .getRepository(Bill)
+          .find({ where: { id: In(billIds) } })
+      : [];
+    const billById = new Map(bills.map((bill) => [bill.id, bill]));
+
+    return {
+      ...result,
+      items: checkouts.map((checkout) => ({
+        ...checkout,
+        settlement: settlementByCheckout.get(checkout.id) ?? null,
+        settlementBill: checkout.settlementBillId
+          ? (billById.get(checkout.settlementBillId) ?? null)
+          : null,
+      })),
+    };
   }
 
   /** 验收单详情（含结算单快照与双侧关联） */
@@ -116,19 +189,110 @@ export class CheckoutService {
   }
 
   /**
-   * 租客侧退租完整结算（lease.terminate 编排）：
-   * 验收单 INSPECTED → 租金折算与尾期水电条目 → 押金全额退付条目 →
-   * 定损/违约金/赔偿条目 → 轧差结算账单 → 结算单快照 SETTLED →
-   * 验收单 SETTLED、房间 VACANT、租约 TERMINATED。
+   * 租客侧退租（两阶段流程）：
+   * - initiateOnly=true：只发起退租——租约进入 TERMINATING（退租中：停止自动出账，
+   *   由退租流程接管）并生成「待结算」验收单；结算完成后租约才终止、房间才释放；
+   * - 缺省：兼容一次性退租编排（验收 → 清算 → 释放同事务完成）。
    */
   async terminateLease(
     leaseId: string,
     dto: TerminateLeaseDto,
     operatorId: string,
-  ) {
+  ): Promise<TerminateLeaseResultDto | InitiateTerminationResultDto> {
     return this.dataSource.transaction(async (manager) => {
       const context = await this.loadTerminationContext(leaseId, dto, manager);
+      if (dto.initiateOnly) {
+        // 房间保持占用（退租完成时才释放）；仅租约状态进入退租中
+        await manager.getRepository(Lease).update(context.lease.id, {
+          status: LeaseStatus.TERMINATING,
+        });
+        return {
+          leaseId: context.lease.id,
+          checkoutId: context.checkout.id,
+          isEarly: context.isEarly,
+          terminationReason: dto.terminationReason ?? null,
+        };
+      }
       return this.processLeaseTermination(context, dto, operatorId, manager);
+    });
+  }
+
+  /**
+   * 办理退租结算（退房结算页提交）：录入定损/终表读数/租金结算方式/押金退付方式，
+   * 生成轧差结算账单与结算单快照，验收单推进为已结算；
+   * 结算完成时终止租约、释放房间（发起退租时租约保持生效）。
+   */
+  async settleCheckout(
+    checkoutId: string,
+    operatorId: string,
+    dto: SettleCheckoutDto,
+  ) {
+    return this.dataSource.transaction(async (manager) => {
+      const checkout = await manager.getRepository(Checkout).findOne({
+        where: { id: checkoutId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!checkout) throw new NotFoundException('验收单不存在');
+      if (checkout.status !== CheckoutStatus.INSPECTED)
+        throw new BadRequestException('仅待结算的验收单可以办理结算');
+      if (!checkout.leaseId)
+        throw new BadRequestException('房东侧结算在退房时一步完成，无需办理');
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id: checkout.leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lease) throw new NotFoundException('租约不存在');
+
+      const terminateDate =
+        checkout.terminateDate ?? startOfDay(new Date()).toDate();
+      const isEarly =
+        lease.endDate !== null &&
+        startOfDay(terminateDate).isBefore(startOfDay(lease.endDate), 'day');
+
+      // 结算时录入验收与终表事实（发起退租时只记录日期与发起方式）
+      await manager.getRepository(Checkout).update(checkoutId, {
+        inspectionNote: dto.inspectionNote ?? null,
+        damageDeduction: dto.damageDeduction ?? 0,
+        finalWaterReading: dto.finalWaterReading ?? null,
+        finalPowerReading: dto.finalPowerReading ?? null,
+      });
+
+      const context: TerminationContext = {
+        lease,
+        terminateDate,
+        isEarly,
+        checkout,
+      };
+      const input: LeaseSettlementInput = {
+        ...dto,
+        terminationReason:
+          (checkout.terminationReason as TerminationReason | undefined) ?? null,
+      };
+      const amounts = resolvePenaltyAmounts(context, input);
+      const collected = await this.collectSettlement(
+        context,
+        input,
+        operatorId,
+        amounts,
+        manager,
+      );
+      const settlement = await this.saveSettlementSnapshot(
+        { context, dto: input, amounts, collected },
+        manager,
+      );
+      await this.finalizeTermination(
+        lease,
+        checkout,
+        collected.settlementBill,
+        manager,
+      );
+      return buildTerminationResult({
+        context,
+        dto: input,
+        amounts,
+        collected,
+        settlement,
+      });
     });
   }
 
@@ -170,6 +334,15 @@ export class CheckoutService {
     ) {
       throw new BadRequestException('仅生效租约可以退租');
     }
+    // 防重复发起：已有待结算验收单时先完成或作废结算（两阶段流程下租约仍生效，靠此守卫拦截）
+    const pendingCheckout = await manager.getRepository(Checkout).findOne({
+      where: { leaseId, status: CheckoutStatus.INSPECTED },
+    });
+    if (pendingCheckout) {
+      throw new BadRequestException(
+        '该租约已有待结算的退租单，请在退房结算页完成结算或作废后再操作',
+      );
+    }
 
     const terminateDate = dto.terminateDate
       ? startOfDay(dto.terminateDate).toDate()
@@ -190,6 +363,7 @@ export class CheckoutService {
         terminateDate,
         finalWaterReading: dto.finalWaterReading ?? null,
         finalPowerReading: dto.finalPowerReading ?? null,
+        terminationReason: dto.terminationReason ?? null,
       }),
     );
     return { lease, terminateDate, isEarly, checkout };
@@ -198,7 +372,7 @@ export class CheckoutService {
   /** 编排退租结算：汇总结算条目 → 生成结算账单 → 保存结算快照 → 推进状态机 */
   private async processLeaseTermination(
     context: TerminationContext,
-    dto: TerminateLeaseDto,
+    dto: LeaseSettlementInput,
     operatorId: string,
     manager: EntityManager,
   ) {
@@ -232,7 +406,7 @@ export class CheckoutService {
   /** 汇总租金/尾期水电/押金退付/定损违约金条目，生成轧差结算账单并回传金额口径 */
   private async collectSettlement(
     context: TerminationContext,
-    dto: TerminateLeaseDto,
+    dto: LeaseSettlementInput,
     operatorId: string,
     amounts: PenaltyAmounts,
     manager: EntityManager,
@@ -282,7 +456,7 @@ export class CheckoutService {
   private async saveSettlementSnapshot(
     input: {
       context: TerminationContext;
-      dto: TerminateLeaseDto;
+      dto: LeaseSettlementInput;
       amounts: PenaltyAmounts;
       collected: CollectedSettlement;
     },
@@ -555,8 +729,11 @@ export class CheckoutService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!checkout) throw new NotFoundException('验收单不存在');
-      if (checkout.status !== CheckoutStatus.SETTLED) {
-        throw new BadRequestException('仅已结算的验收单可以作废');
+      if (
+        checkout.status !== CheckoutStatus.SETTLED &&
+        checkout.status !== CheckoutStatus.INSPECTED
+      ) {
+        throw new BadRequestException('仅待结算或已结算的验收单可以作废');
       }
 
       const settlementRepo = manager.getRepository(Settlement);
@@ -585,7 +762,7 @@ export class CheckoutService {
     return this.getById(id);
   }
 
-  /** 租客侧回退：结算账单作废、押金退付流水负冲、租约回退生效、房间回退占用 */
+  /** 租客侧回退：结算账单作废、押金退付流水负冲、租约回退生效；房间仅终止后释放过才回退占用 */
   private async revertLeaseTermination(
     checkout: Checkout,
     manager: EntityManager,
@@ -607,7 +784,12 @@ export class CheckoutService {
       where: { id: checkout.leaseId! },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!lease || lease.status !== LeaseStatus.TERMINATED) return;
+    if (
+      !lease ||
+      (lease.status !== LeaseStatus.TERMINATED &&
+        lease.status !== LeaseStatus.TERMINATING)
+    )
+      return;
     // 不定期租约（无结束日）回退为 ACTIVE；固定期限按结束日是否已过判定
     const restored =
       lease.endDate !== null &&
@@ -618,12 +800,15 @@ export class CheckoutService {
       status: restored,
       terminatedAt: null,
     });
-    await manager
-      .getRepository(Room)
-      .update(
-        { id: lease.roomId, status: RoomStatus.VACANT },
-        { status: RoomStatus.OCCUPIED },
-      );
+    // 仅已终止（结算完成）的退租释放过房间；退租中作废时房间本仍占用
+    if (lease.status === LeaseStatus.TERMINATED) {
+      await manager
+        .getRepository(Room)
+        .update(
+          { id: lease.roomId, status: RoomStatus.VACANT },
+          { status: RoomStatus.OCCUPIED },
+        );
+    }
   }
 
   /** 按验收单负冲本次押金退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
@@ -690,7 +875,7 @@ export class CheckoutService {
 /** 提前退租违约金/赔偿：租客单方罚押金等额，房东单方赔押金等额 */
 function resolvePenaltyAmounts(
   context: TerminationContext,
-  dto: TerminateLeaseDto,
+  dto: LeaseSettlementInput,
 ): PenaltyAmounts {
   const deposit = context.lease.depositAmount;
   return {
@@ -708,11 +893,11 @@ function resolvePenaltyAmounts(
 /** 退租结算接口出参：汇总上下文、快照与金额口径 */
 function buildTerminationResult(input: {
   context: TerminationContext;
-  dto: TerminateLeaseDto;
+  dto: LeaseSettlementInput;
   amounts: PenaltyAmounts;
   collected: CollectedSettlement;
   settlement: Settlement;
-}) {
+}): TerminateLeaseResultDto {
   const { context, dto, amounts, collected, settlement } = input;
   const { rentResult } = collected;
   return {

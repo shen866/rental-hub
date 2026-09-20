@@ -4,6 +4,7 @@ import {
   isExpired,
   isExpiring,
   isTerminated,
+  isTerminating,
   type LeaseSegment,
   type LeaseWithFlag,
 } from '../lib/lease';
@@ -34,6 +35,7 @@ export function useLeaseFilters(leases: Lease[]) {
       EXPIRING: leases.filter(isExpiring).length,
       DRAFT: leases.filter((l) => l.status === 'DRAFT').length,
       EXPIRED: leases.filter(isExpired).length,
+      TERMINATING: leases.filter(isTerminating).length,
       TERMINATED: leases.filter(isTerminated).length,
     };
   }, [leases]);
@@ -57,6 +59,9 @@ export function useLeaseFilters(leases: Lease[]) {
         break;
       case 'EXPIRED':
         list = list.filter(isExpired);
+        break;
+      case 'TERMINATING':
+        list = list.filter(isTerminating);
         break;
       case 'TERMINATED':
         list = list.filter(isTerminated);

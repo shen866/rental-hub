@@ -92,7 +92,7 @@ export default function RentSettlementFields({
             type="info"
             showIcon
             style={{ marginBottom: 16 }}
-            title="转换区间按日租金重算，已付租金多退少补"
+            title="不满一月按日租结算"
             description={
               dailyRent && days > 0
                 ? `${days} 天 × ${dailyRent} 元/天 = ${(days * dailyRent).toFixed(2)} 元；最终补退金额由后端核对原账单及付款后确定。`
@@ -105,7 +105,7 @@ export default function RentSettlementFields({
           type="info"
           showIcon
           style={{ marginBottom: 16 }}
-          title="按完整租赁月收租"
+          title="按月结算，不满一月按一月计算"
           description="退租所在月收完整月租，提前退租不退当月租金；未付或部分付款仍需补齐，不重复生成已出账房租。"
         />
       )}

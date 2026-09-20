@@ -1,15 +1,12 @@
-import { Button, Select, Space, Switch } from 'antd';
-import dayjs from 'dayjs';
+import { Button, Select, Space } from 'antd';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCheckoutsControllerList } from '@rental-hub/api-client';
-import type { Checkout } from '@rental-hub/api-client';
-import { CHECKOUT_STATUS } from '../../constants/enums';
-import { formatDate } from '../../lib/format';
-import { isEarlyTermination } from '../../lib/checkout';
+import type { Bill, Checkout, Settlement } from '@rental-hub/api-client';
+import { formatAmount, formatDate } from '../../lib/format';
+import RefundButton from '../../components/RefundButton';
 import {
   EmptyState,
-  EnumStatusTag,
   MoneyText,
   PageCard,
   PageHeader,
@@ -22,40 +19,66 @@ import {
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
+import { settlementProgress } from '../../lib/checkout';
 
 type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
-/** 列表项扩展：派生的提前退租标记 */
-type CheckoutRow = Checkout & { isEarlyTermination?: boolean };
-
-/** 流程进度展示：四步流程 + 结算状态 */
-function renderProgress(record: Checkout): React.ReactNode {
-  switch (record.status) {
-    case 'INSPECTED':
-      return <StatusTag tone="blue">①②③ 已完成 · ④待结算</StatusTag>;
-    case 'SETTLED':
-      return <StatusTag tone="green">✓ 已结算</StatusTag>;
-    case 'VOID':
-      return <StatusTag tone="gray">已作废</StatusTag>;
-    default:
-      return <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />;
-  }
-}
+/** 列表项扩展：运行时附带结算单快照与结算账单（openapi 插件不展开交叉类型，本地声明） */
+type CheckoutRow = Checkout & {
+  settlement?: Settlement | null;
+  settlementBill?: Bill | null;
+};
 
 const SEG_LABELS: Record<Segment, string> = {
   all: '全部',
-  INSPECTED: '已验收',
+  INSPECTED: '待结算',
   SETTLED: '已结算',
   VOID: '已作废',
 };
 
-/** 退房验收单列表（F-5/F-17~F-21）：四步流程进度 + 提前退租标记 + 下一步操作 */
+/** 结算净额展示：正=补收（红）、负=退付（绿）、无结算单=— */
+function renderNetAmount(record: CheckoutRow) {
+  const net = record.settlement?.settlementNetAmount;
+  if (net === undefined || net === null)
+    return <span className="ux-note">—</span>;
+  return (
+    <span
+      className="num"
+      style={{
+        fontWeight: 700,
+        color:
+          net > 0
+            ? 'var(--danger)'
+            : net < 0
+              ? 'var(--success)'
+              : 'var(--text-1)',
+      }}
+    >
+      {net > 0 ? '+' : net < 0 ? '−' : ''}
+      {formatAmount(Math.abs(net))}
+      <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>
+        {net > 0 ? '补收' : net < 0 ? '退付' : '两清'}
+      </span>
+    </span>
+  );
+}
+
+/** 收付进度：作废/待结算直接看状态；已结算按结算账单推导真实收付状态 */
+function renderPaymentProgress(record: CheckoutRow) {
+  const progress = settlementProgress(record.status, record.settlementBill);
+  return <StatusTag tone={progress.tone}>{progress.label}</StatusTag>;
+}
+
+/**
+ * 退房结算列表：退租/退房提交后在此闭环——
+ * 结算净额为正到「账单·收款」补收，为负在结算单登记退付；作废可回退重算。
+ */
 export default function CheckoutListPage() {
   const tableSticky = useStickyTable();
+  const navigate = useNavigate();
   const [segment, setSegment] = useState<Segment>('all');
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
-  const [earlyOnly, setEarlyOnly] = useState(false);
   const { page, pageSize, setPage, pagination } = usePagination();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -71,27 +94,17 @@ export default function CheckoutListPage() {
     // 仅在首次挂载时消费 URL 参数
   }, []);
 
-  // 服务端分页 + 状态筛选，其他筛选在客户端完成（当前页）
-  const { data, isLoading } = useCheckoutsControllerList({
+  // 服务端分页 + 状态筛选，公寓/关键词在当前页客户端过滤
+  const { data, isLoading, refetch } = useCheckoutsControllerList({
     status: segment === 'all' ? undefined : segment,
     page,
     pageSize,
   });
-  const checkouts = useMemo(
+  const rows = useMemo(
     () => (data?.data?.items ?? []) as unknown as CheckoutRow[],
     [data],
   );
   const total = data?.data?.total ?? 0;
-
-  // 派生提前退租标记
-  const rows = useMemo(
-    () =>
-      checkouts.map((c) => ({
-        ...c,
-        isEarlyTermination: isEarlyTermination(c),
-      })),
-    [checkouts],
-  );
 
   // 公寓选项
   const apartmentOptions = useMemo(() => {
@@ -105,20 +118,9 @@ export default function CheckoutListPage() {
     return [...map.entries()].map(([value, label]) => ({ value, label }));
   }, [rows]);
 
-  // 分段计数：仅"全部"显示服务端总数，其他状态不显示计数（服务端筛选）
-  const counts = useMemo(() => {
-    return {
-      all: total,
-      INSPECTED: 0,
-      SETTLED: 0,
-      VOID: 0,
-    };
-  }, [total]);
-
-  // 客户端过滤 + 排序（提前退租优先；同优先级按退租日期降序）
+  // 客户端过滤（公寓/关键词只作用于当前页）
   const filtered = useMemo(() => {
     let list = rows;
-    if (earlyOnly) list = list.filter((c) => c.isEarlyTermination);
     if (apartmentId) {
       list = list.filter(
         (c) =>
@@ -136,52 +138,53 @@ export default function CheckoutListPage() {
           (c.masterLease?.landlord?.name ?? '').includes(kw),
       );
     }
-    return [...list].sort((a, b) => {
-      const rank = (c: CheckoutRow) => {
-        if (c.isEarlyTermination) return 0;
-        return 1;
-      };
-      const ra = rank(a);
-      const rb = rank(b);
-      if (ra !== rb) return ra - rb;
-      return (
-        dayjs(b.terminateDate).valueOf() - dayjs(a.terminateDate).valueOf()
-      );
-    });
-  }, [rows, earlyOnly, apartmentId, keyword]);
+    return list;
+  }, [rows, apartmentId, keyword]);
 
   // 是否带筛选：无筛选的空态给新手指引，有筛选则提示无匹配结果
-  const hasFilter =
-    segment !== 'all' || !!apartmentId || !!keyword.trim() || earlyOnly;
-  // 客户端过滤（公寓/关键词/仅看提前退租）只作用于当前页，分页器须按过滤后条数重新计算
-  const clientFilterActive = !!apartmentId || !!keyword.trim() || earlyOnly;
+  const hasFilter = segment !== 'all' || !!apartmentId || !!keyword.trim();
+  const clientFilterActive = !!apartmentId || !!keyword.trim();
 
   const columns: ResizableColumnType<CheckoutRow>[] = [
     {
-      title: '房间 · 租客',
-      key: 'room',
-      width: 200,
-      minWidth: 140,
-      render: (_, record) =>
-        record.lease ? (
-          <RoomTenantCell
-            title={
-              record.lease.room?.roomNo ?? `租约 ${record.leaseId?.slice(0, 8)}`
-            }
-            tenant={record.lease.tenant?.name ?? ''}
-            sub={record.lease.room?.apartment?.name ?? ''}
-          />
-        ) : record.masterLease ? (
-          <RoomTenantCell
-            title={
-              record.masterLease.apartment?.name ??
-              `合同 ${record.masterLeaseId?.slice(0, 8)}`
-            }
-            sub={<>房东：{record.masterLease.landlord?.name ?? ''}</>}
-          />
-        ) : (
-          '-'
-        ),
+      title: '结算对象',
+      key: 'target',
+      width: 230,
+      minWidth: 160,
+      render: (_, record) => (
+        <div>
+          {record.lease ? (
+            <RoomTenantCell
+              title={
+                record.lease.room?.roomNo ??
+                `租约 ${record.leaseId?.slice(0, 8)}`
+              }
+              tenant={record.lease.tenant?.name ?? ''}
+              sub={record.lease.room?.apartment?.name ?? ''}
+            />
+          ) : record.masterLease ? (
+            <RoomTenantCell
+              title={
+                record.masterLease.apartment?.name ??
+                `合同 ${record.masterLeaseId?.slice(0, 8)}`
+              }
+              sub={<>房东：{record.masterLease.landlord?.name ?? ''}</>}
+            />
+          ) : (
+            '-'
+          )}
+          <div style={{ marginTop: 4, display: 'flex', gap: 4 }}>
+            {record.leaseId ? (
+              <StatusTag tone="blue">租客退租</StatusTag>
+            ) : (
+              <StatusTag tone="indigo">房东退房</StatusTag>
+            )}
+            {record.settlement?.isEarly && (
+              <StatusTag tone="red">提前退租</StatusTag>
+            )}
+          </div>
+        </div>
+      ),
     },
     {
       title: '退租日期',
@@ -192,25 +195,20 @@ export default function CheckoutListPage() {
       render: (_, record) => formatDate(record.terminateDate),
     },
     {
-      title: '流程进度',
-      key: 'progress',
-      width: 210,
-      minWidth: 160,
-      align: 'center',
-      render: (_, record) => renderProgress(record),
+      title: '结算净额',
+      key: 'netAmount',
+      width: 150,
+      minWidth: 120,
+      align: 'right',
+      render: (_, record) => renderNetAmount(record),
     },
     {
-      title: '提前退租',
-      key: 'early',
-      width: 100,
-      minWidth: 80,
+      title: '收付进度',
+      key: 'progress',
+      width: 110,
+      minWidth: 90,
       align: 'center',
-      render: (_, record) =>
-        record.isEarlyTermination ? (
-          <StatusTag tone="red">提前退租</StatusTag>
-        ) : (
-          <span className="ux-note">—</span>
-        ),
+      render: (_, record) => renderPaymentProgress(record),
     },
     {
       title: '损坏扣款',
@@ -221,35 +219,57 @@ export default function CheckoutListPage() {
       render: (_, record) => <MoneyText value={record.damageDeduction ?? 0} />,
     },
     {
-      title: '状态',
-      key: 'status',
-      width: 100,
-      minWidth: 80,
-      align: 'center',
-      render: (_, record) => (
-        <EnumStatusTag map={CHECKOUT_STATUS} value={record.status} />
-      ),
-    },
-    {
       title: '操作',
       key: 'actions',
-      width: 140,
-      minWidth: 100,
+      width: 230,
+      minWidth: 160,
       align: 'right',
       fixed: 'right',
-      render: (_, record) => (
-        <Link to={`/checkouts/${record.id}`}>
-          {record.status === 'INSPECTED' ? (
-            <Button type="primary" size="small">
-              去结算 →
-            </Button>
-          ) : (
-            <Button size="small">
-              {record.status === 'SETTLED' ? '查看结算单' : '查看'}
-            </Button>
-          )}
-        </Link>
-      ),
+      render: (_, record) => {
+        const bill = record.settlementBill;
+        const pendingBill =
+          record.status === 'SETTLED' &&
+          bill &&
+          bill.status !== 'PAID' &&
+          bill.totalAmount !== 0;
+        return (
+          <Space size={6}>
+            {pendingBill &&
+              (bill.totalAmount > 0 ? (
+                // 结算净额为正：进入账单收款流程
+                <Button
+                  type="primary"
+                  size="small"
+                  onClick={() =>
+                    void navigate(
+                      `/bills?collect=1&leaseId=${record.leaseId ?? ''}`,
+                    )
+                  }
+                >
+                  去收款
+                </Button>
+              ) : (
+                // 结算净额为负：进入登记退付流程
+                <RefundButton
+                  billId={bill.id}
+                  onSuccess={() => void refetch()}
+                />
+              ))}
+            {record.status === 'INSPECTED' && (
+              <Link to={`/checkouts/${record.id}`}>
+                <Button type="primary" size="small">
+                  结算
+                </Button>
+              </Link>
+            )}
+            <Link to={`/checkouts/${record.id}`}>
+              <Button size="small">
+                {record.status === 'SETTLED' ? '查看结算单' : '查看'}
+              </Button>
+            </Link>
+          </Space>
+        );
+      },
     },
   ];
 
@@ -257,7 +277,7 @@ export default function CheckoutListPage() {
     <div>
       <PageHeader
         title="退房结算"
-        sub="按「退租申请 → 验收定损 → 尾期抄表 → 结算」四步办理，押金自动多退少补。"
+        sub="退租/退房提交后自动生成结算单：净额为正到「账单·收款」补收，净额为负在结算单登记退付；结算可作废回退重算。"
       />
 
       <PageCard>
@@ -266,7 +286,6 @@ export default function CheckoutListPage() {
             items={(Object.keys(SEG_LABELS) as Segment[]).map((s) => ({
               key: s,
               label: SEG_LABELS[s],
-              count: counts[s],
             }))}
             value={segment}
             onChange={(key) => {
@@ -293,17 +312,6 @@ export default function CheckoutListPage() {
               setPage(1);
             }}
           />
-          <Space style={{ marginLeft: 'auto' }}>
-            <Switch
-              id="co-early-only"
-              checked={earlyOnly}
-              onChange={(checked) => {
-                setEarlyOnly(checked);
-                setPage(1);
-              }}
-            />
-            <label htmlFor="co-early-only">仅看提前退租</label>
-          </Space>
         </div>
 
         <ResizableTable<CheckoutRow>

@@ -163,6 +163,12 @@ export default function AdminLayout() {
             label: '抄表任务',
             path: '/meter-readings',
           },
+          {
+            key: '/checkouts',
+            icon: <ExportOutlined />,
+            label: '退房结算',
+            path: '/checkouts',
+          },
         ],
       },
       {
@@ -197,12 +203,6 @@ export default function AdminLayout() {
             icon: <TeamOutlined />,
             label: '租客',
             path: '/tenants',
-          },
-          {
-            key: '/checkouts',
-            icon: <ExportOutlined />,
-            label: '退房结算',
-            path: '/checkouts',
           },
         ],
       },
