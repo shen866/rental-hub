@@ -22,6 +22,7 @@ import {
 } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatDateTime } from '../../lib/format';
 import {
   EmptyState,
@@ -112,6 +113,7 @@ const landlordTransactionColumns: ColumnsType<LandlordDepositTransaction> = [
 ];
 
 export default function DepositLedgerPage() {
+  const tableSticky = useStickyTable();
   const [tenantStatus, setTenantStatus] =
     useState<DepositsControllerListStatus>();
   const [landlordStatus, setLandlordStatus] =
@@ -331,6 +333,7 @@ export default function DepositLedgerPage() {
                   </Space>
                   <Table<Deposit>
                     rowKey="id"
+                    sticky={tableSticky}
                     loading={tenantQuery.isLoading}
                     columns={tenantColumns}
                     dataSource={tenantDeposits}
@@ -379,6 +382,7 @@ export default function DepositLedgerPage() {
                   </Space>
                   <Table<LandlordDeposit>
                     rowKey="id"
+                    sticky={tableSticky}
                     loading={landlordQuery.isLoading}
                     columns={landlordColumns}
                     dataSource={landlordDeposits}

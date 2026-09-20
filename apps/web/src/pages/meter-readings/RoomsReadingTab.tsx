@@ -14,6 +14,7 @@ import type { MeterReadingRoomDto } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
@@ -41,6 +42,7 @@ import {
  * 勾选多个待抄任务后可批量录入读数，也支持单个录入与历史读数查看更正。
  */
 export function RoomsReadingTab() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
@@ -266,6 +268,7 @@ export function RoomsReadingTab() {
             disabled: row.readingStatus === 'READ',
           }),
         }}
+        sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         locale={{
           emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,

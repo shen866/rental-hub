@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
+import { usePageHeadSticky } from '../hooks/useStickyScroll';
 
 interface DetailHeaderProps {
   /** 首字块文字（取实体名称首字，如「李」「蓝」） */
@@ -29,8 +30,10 @@ export default function DetailHeader({
   actions,
   onBack,
 }: DetailHeaderProps) {
+  const headRef = usePageHeadSticky<HTMLDivElement>();
+
   return (
-    <div className="ux-page-head ux-detail-head">
+    <div className="ux-page-head ux-detail-head" ref={headRef}>
       {onBack && (
         <Tooltip title="返回">
           <Button

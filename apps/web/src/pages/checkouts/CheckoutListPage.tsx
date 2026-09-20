@@ -20,6 +20,7 @@ import {
   StatusTag,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 
 type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 
@@ -49,6 +50,7 @@ const SEG_LABELS: Record<Segment, string> = {
 
 /** 退房验收单列表（F-5/F-17~F-21）：四步流程进度 + 提前退租标记 + 下一步操作 */
 export default function CheckoutListPage() {
+  const tableSticky = useStickyTable();
   const [segment, setSegment] = useState<Segment>('all');
   const [apartmentId, setApartmentId] = useState<string>();
   const [keyword, setKeyword] = useState('');
@@ -301,6 +303,7 @@ export default function CheckoutListPage() {
           columns={columns}
           dataSource={filtered}
           loading={isLoading}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText: hasFilter ? (

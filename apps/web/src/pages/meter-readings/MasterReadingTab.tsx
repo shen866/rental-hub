@@ -12,6 +12,7 @@ import {
 } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
@@ -37,6 +38,7 @@ function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
 
 /** 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史 */
 export function MasterReadingTab() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
@@ -177,6 +179,7 @@ export function MasterReadingTab() {
         loading={tasksQuery.isLoading}
         columns={columns}
         dataSource={visibleTasks}
+        sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         locale={{
           emptyText: (

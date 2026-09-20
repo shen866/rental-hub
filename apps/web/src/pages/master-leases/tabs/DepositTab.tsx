@@ -34,6 +34,7 @@ import {
 } from '../../../constants/enums';
 import { formatAmount, formatDate } from '../../../lib/format';
 import { useErrorMessage } from '../../../lib/http';
+import { useStickyTable } from '../../../hooks/useStickyScroll';
 
 /** 押金流水类型（房东押金只有 PAY/DEDUCT/RECOVER 三种） */
 const DEPOSIT_TXN_TYPE: Record<string, string> = {
@@ -51,6 +52,7 @@ interface PayDepositFormValues {
 
 /** 押金 Tab：付房东押金详情 + 流水 + 支付/清算 */
 export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const depositQuery = useMasterLeasesControllerGetDeposit(masterLeaseId);
@@ -178,6 +180,7 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
         size="small"
         columns={txnColumns}
         dataSource={deposit?.transactions ?? []}
+        sticky={tableSticky}
         pagination={{ pageSize: 20 }}
       />
 

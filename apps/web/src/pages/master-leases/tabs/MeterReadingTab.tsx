@@ -6,6 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { MeterReadingRecordModal } from '../../../components';
 import { useErrorMessage } from '../../../lib/http';
+import { useStickyTable } from '../../../hooks/useStickyScroll';
 import {
   mergeReadingsByMonth,
   readingHistoryColumns,
@@ -19,6 +20,7 @@ export function MeterReadingTab({
   masterLeaseId: string;
   onRecorded: () => void;
 }) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [recordOpen, setRecordOpen] = useState(false);
@@ -86,6 +88,7 @@ export function MeterReadingTab({
         loading={readingsQuery.isLoading}
         columns={readingHistoryColumns}
         dataSource={readingRows}
+        sticky={tableSticky}
         pagination={{ pageSize: 20 }}
       />
 

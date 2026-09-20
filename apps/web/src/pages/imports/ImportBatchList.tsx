@@ -6,6 +6,7 @@ import type { ImportBatch } from '@rental-hub/api-client';
 import { EmptyState } from '../../components';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import type { ImportKindConfig } from './import-kind';
 
 /** 批次列表：待提交批次可继续办理或清除，已迁入批次可查看结果 */
@@ -14,6 +15,7 @@ export default function ImportBatchList({
 }: {
   config: ImportKindConfig;
 }) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
@@ -105,6 +107,7 @@ export default function ImportBatchList({
       size="middle"
       columns={columns}
       dataSource={batches}
+      sticky={tableSticky}
       loading={isLoading}
       pagination={false}
       locale={{ emptyText: <EmptyState text="还没有迁移批次" /> }}

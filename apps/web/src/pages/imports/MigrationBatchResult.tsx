@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { ImportBatch } from '@rental-hub/api-client';
 import { EmptyState, PageCard } from '../../components';
 import { formatDateTime } from '../../lib/format';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
   rowNumberOf,
   rowValue,
@@ -86,6 +87,7 @@ export default function MigrationBatchResult({
 }: {
   batch: ImportBatch;
 }) {
+  const tableSticky = useStickyTable();
   const apartmentOutcomes = sheetResultItems(batch.result, 'apartments');
   const leaseOutcomes = sheetResultItems(batch.result, 'leases');
   const rowsBySheet = {
@@ -145,6 +147,7 @@ export default function MigrationBatchResult({
         <Table
           rowKey="rowNumber"
           size="middle"
+          sticky={tableSticky}
           pagination={false}
           dataSource={apartmentOutcomes}
           locale={{ emptyText: <EmptyState text="该批次没有公寓行" /> }}
@@ -155,6 +158,7 @@ export default function MigrationBatchResult({
         <Table
           rowKey="rowNumber"
           size="middle"
+          sticky={tableSticky}
           pagination={false}
           dataSource={leaseOutcomes}
           locale={{ emptyText: <EmptyState text="该批次没有租约行" /> }}

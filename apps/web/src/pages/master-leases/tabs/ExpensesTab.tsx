@@ -26,6 +26,7 @@ import {
 } from '../../../constants/enums';
 import { formatAmount, formatDate } from '../../../lib/format';
 import { usePagination } from '../../../hooks/usePagination';
+import { useStickyTable } from '../../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../../lib/http';
 
 /** 房东直缴水电账单录入表单 */
@@ -43,6 +44,7 @@ export function ExpensesTab({
   masterLeaseId: string;
   utilityBillingMode?: MasterLeaseUtilityBillingMode;
 }) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const { page, pageSize, pagination } = usePagination();
@@ -154,6 +156,7 @@ export function ExpensesTab({
         loading={expensesQuery.isLoading}
         columns={columns}
         dataSource={expensesQuery.data?.data?.items ?? []}
+        sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         pagination={{
           ...pagination,

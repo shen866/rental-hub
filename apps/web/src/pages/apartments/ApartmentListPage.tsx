@@ -38,6 +38,7 @@ import {
   APARTMENT_STATUS,
 } from '../../constants/enums';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
@@ -48,6 +49,7 @@ interface ApartmentForm {
 }
 
 export default function ApartmentListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
@@ -358,6 +360,7 @@ export default function ApartmentListPage() {
           loading={isLoading}
           dataSource={apartments}
           columns={columns}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText: (

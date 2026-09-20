@@ -47,6 +47,7 @@ import {
   PaymentModal,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
   ExpenseHistoryModal,
   ManualExpenseAdjustModal,
@@ -65,6 +66,7 @@ interface UtilityBillFormValues {
 }
 
 export default function ExpenseListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
@@ -495,6 +497,7 @@ export default function ExpenseListPage() {
           loading={isLoading}
           columns={columns}
           dataSource={expenses}
+          sticky={tableSticky}
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:

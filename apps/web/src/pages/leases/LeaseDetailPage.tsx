@@ -43,6 +43,7 @@ import { DetailHeader, EnumStatusTag, StatusTag } from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
 import { depositBillName } from '../../lib/bill';
@@ -88,6 +89,7 @@ function periodText(
 }
 
 export default function LeaseDetailPage() {
+  const tableSticky = useStickyTable();
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -453,6 +455,7 @@ export default function LeaseDetailPage() {
             children: (
               <Table<LeaseFee>
                 rowKey="id"
+                sticky={tableSticky}
                 dataSource={lease.fees}
                 pagination={{ pageSize: 20 }}
                 columns={[
@@ -474,6 +477,7 @@ export default function LeaseDetailPage() {
             children: (
               <Table<Deposit>
                 rowKey="id"
+                sticky={tableSticky}
                 dataSource={lease.deposits}
                 pagination={{ pageSize: 20 }}
                 columns={[
@@ -523,6 +527,7 @@ export default function LeaseDetailPage() {
             children: (
               <Table<Bill>
                 rowKey="id"
+                sticky={tableSticky}
                 loading={billsQuery.isFetching}
                 dataSource={bills}
                 pagination={{ ...billsPagination, total: billsTotal }}

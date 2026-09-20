@@ -30,8 +30,10 @@ import {
   ReverseFlowModal,
 } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 
 export default function PaymentListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
@@ -195,6 +197,7 @@ export default function PaymentListPage() {
           loading={isLoading || isFetching}
           dataSource={payments}
           columns={columns}
+          sticky={tableSticky}
           locale={{
             emptyText:
               method || range ? (

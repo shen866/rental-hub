@@ -22,6 +22,7 @@ import type { Apartment, Meter } from '@rental-hub/api-client';
 import { EnumStatusTag } from '../../components';
 import { METER_TYPE } from '../../constants/enums';
 import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
 
 const SCOPE_LABEL: Record<string, string> = {
@@ -48,6 +49,7 @@ export default function ApartmentMetersTab({
   apartment,
   canEdit,
 }: ApartmentMetersTabProps) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const rooms = apartment.rooms ?? [];
@@ -174,6 +176,7 @@ export default function ApartmentMetersTab({
         loading={metersLoading}
         dataSource={meters}
         columns={meterColumns}
+        sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         pagination={{ ...pagination, total: metersTotal }}
       />

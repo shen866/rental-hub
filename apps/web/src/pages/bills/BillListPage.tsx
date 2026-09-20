@@ -31,6 +31,7 @@ import {
   DEFAULT_PAGE_SIZE,
 } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
   EmptyState,
   EnumStatusTag,
@@ -68,6 +69,7 @@ import { RoomReadingBackfillModal } from './RoomReadingBackfillModal';
 import { WriteOffBillModal } from './WriteOffBillModal';
 
 export default function BillListPage() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
@@ -525,6 +527,7 @@ export default function BillListPage() {
             columns={roomColumns}
             dataSource={roomGroups}
             loading={isLoading}
+            sticky={tableSticky}
             scroll={{ x: 'max-content' }}
             locale={{
               emptyText: (
@@ -539,6 +542,7 @@ export default function BillListPage() {
             columns={billColumns}
             dataSource={bills}
             loading={isLoading}
+            sticky={tableSticky}
             scroll={{ x: 'max-content' }}
             locale={{
               emptyText: hasActiveFilter ? (

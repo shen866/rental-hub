@@ -20,11 +20,13 @@ import {
   type FeeType,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 
 type FeeTypeForm = { name: string };
 
 /** 附加费类型字典：签约时可选的类型，支持新增、重命名与删除。 */
 export default function FeeTypeSettings() {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
@@ -141,6 +143,7 @@ export default function FeeTypeSettings() {
         loading={isLoading}
         columns={columns}
         dataSource={feeTypes}
+        sticky={tableSticky}
         pagination={false}
       />
 

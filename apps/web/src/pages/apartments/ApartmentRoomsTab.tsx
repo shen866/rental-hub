@@ -28,6 +28,7 @@ import {
 } from '../../constants/enums';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { useStickyTable } from '../../hooks/useStickyScroll';
 import BatchRoomsForm from './BatchRoomsForm';
 import type { BatchRoomsFormValues } from './BatchRoomsForm';
 
@@ -55,6 +56,7 @@ export default function ApartmentRoomsTab({
   canEdit,
   onChanged,
 }: ApartmentRoomsTabProps) {
+  const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const rooms = apartment.rooms ?? [];
@@ -229,6 +231,7 @@ export default function ApartmentRoomsTab({
         rowKey="id"
         dataSource={rooms}
         columns={roomColumns}
+        sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         pagination={{ pageSize: 20 }}
       />
