@@ -49,6 +49,7 @@ export function makeLease(overrides: Partial<Lease> = {}): Lease {
     tenant: { id: 'tenant-1', name: '张三' } as Lease['tenant'],
     fees: [],
     deposits: [],
+    contracts: [],
     createdAt: daysAgo(200),
     updatedAt: daysAgo(10),
     ...overrides,

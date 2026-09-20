@@ -12,6 +12,7 @@ import type {
   ExpenseSource,
   ExpenseStatus,
   LandlordDepositTransactionType,
+  LeaseContractResponseDtoSide,
   LeaseRentCycle,
   LeaseStatus,
   MasterLeaseEscalationType,
@@ -191,6 +192,15 @@ export const RENT_CYCLE: Record<LeaseRentCycle, EnumMeta> = {
   MONTHLY: meta('月付'),
   QUARTERLY: meta('季付'),
   YEARLY: meta('年付'),
+};
+
+/** 租约合同照片归属侧 */
+export const LEASE_CONTRACT_SIDE: Record<
+  LeaseContractResponseDtoSide,
+  EnumMeta
+> = {
+  TENANT: meta('租客侧', 'blue'),
+  LANDLORD: meta('房东侧', 'purple'),
 };
 
 export const PAYMENT_METHOD: Record<PaymentMethod, EnumMeta> = {
