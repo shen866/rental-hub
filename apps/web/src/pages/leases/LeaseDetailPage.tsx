@@ -46,6 +46,7 @@ import {
 } from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import TerminateLeaseButton from './TerminateLeaseButton';
+import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
@@ -535,6 +536,16 @@ export default function LeaseDetailPage() {
                     ),
                   },
                 ]}
+              />
+            ),
+          },
+          {
+            key: 'meter-readings',
+            label: '抄表记录',
+            children: (
+              <LeaseMeterReadingsTab
+                roomId={lease.room.id}
+                roomLabel={`${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
               />
             ),
           },
