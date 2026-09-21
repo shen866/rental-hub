@@ -3,8 +3,6 @@ import userEvent from '@testing-library/user-event';
 import dayjs from 'dayjs';
 import {
   useApartmentsControllerList,
-  useBillsControllerApplyUtilityReading,
-  useBillsControllerApplyUtilityReadingBatch,
   useBillsControllerGenerate,
   useBillsControllerLeaseGroups,
   useBillsControllerList,
@@ -16,14 +14,8 @@ import {
   useBillsControllerWriteOff,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
-  useMeterReadingsControllerList,
-  usePaymentsControllerReverse,
 } from '@rental-hub/api-client';
-import type {
-  Bill,
-  LeaseBillGroupDto,
-  UtilityReadingBatchItemResultDto,
-} from '@rental-hub/api-client';
+import type { Bill, LeaseBillGroupDto } from '@rental-hub/api-client';
 import {
   billRemaining,
   isOverdueBill,
@@ -46,6 +38,12 @@ import {
 } from '../../test/utils';
 import BillListPage from './BillListPage';
 
+const navigateMock = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigateMock,
+}));
+
 vi.mock('@rental-hub/api-client', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@rental-hub/api-client')>();
@@ -56,17 +54,13 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerStatusCounts: vi.fn(),
     useApartmentsControllerList: vi.fn(),
     useLeasesControllerList: vi.fn(),
-    useMeterReadingsControllerList: vi.fn(),
     useBillsControllerGenerate: vi.fn(),
     useBillsControllerRecordPayment: vi.fn(),
     useLeasePaymentsControllerRecordLeasePayment: vi.fn(),
-    useBillsControllerApplyUtilityReading: vi.fn(),
-    useBillsControllerApplyUtilityReadingBatch: vi.fn(),
     useBillsControllerRetryBilling: vi.fn(),
     useBillsControllerWriteOff: vi.fn(),
     useBillsControllerVoid: vi.fn(),
     useBillsControllerRemove: vi.fn(),
-    usePaymentsControllerReverse: vi.fn(),
   };
 });
 
@@ -224,15 +218,10 @@ function buildCounts(bills: Bill[]) {
 const paymentMock = createMutationMock();
 const leasePaymentMock = createMutationMock();
 const generateMock = createMutationMock();
-const readingMock = createMutationMock();
-const batchReadingMock = createMutationMock<{
-  data: UtilityReadingBatchItemResultDto[];
-}>();
 const retryMock = createMutationMock();
 const writeOffMock = createMutationMock();
 const voidMock = createMutationMock();
 const removeMock = createMutationMock();
-const reversePaymentMock = createMutationMock();
 
 const billsQuery = createQueryMock<{ items: unknown[]; total: number }>({
   items: [],
@@ -251,7 +240,6 @@ const countsQuery = createQueryMock({
 });
 const apartmentsQuery = createQueryMock([{ id: 'apt-1', name: '幸福公寓' }]);
 const leasesQuery = createQueryMock({ items: [] });
-const readingsQuery = createQueryMock({ items: [] });
 
 /**
  * 挂载页面：账单/分组/计数三个查询 mock 均按服务端口径从同一组账单派生，
@@ -287,37 +275,39 @@ function setupPage(
   renderWithProviders(<BillListPage />, { route: options.route ?? '/bills' });
 }
 
-/** 最近一次调用列表/分组 hook 时传入的查询参数 */
+/** 最近一次调用列表 hook 时传入的查询参数 */
 function lastListParams() {
   const call = billsQuery.hook.mock.calls.at(-1) as unknown as [
     Record<string, unknown>,
   ];
   return call[0];
 }
+/**
+ * 最近一次「列表分组」查询参数：分组 hook 同时服务主列表与一次收齐深链探针
+ * （probe 参数固定为 { leaseId: '', pageSize: 1 }），取探针以外的最后一次调用。
+ */
 function lastGroupParams() {
-  const call = groupsQuery.hook.mock.calls.at(-1) as unknown as [
+  const calls = groupsQuery.hook.mock.calls as unknown as [
     Record<string, unknown>,
-  ];
-  return call[0];
+  ][];
+  const call = calls.filter((c) => c[0].pageSize !== 1).at(-1);
+  return call![0];
 }
 
 beforeEach(() => {
+  navigateMock.mockClear();
   mockHook(useBillsControllerList, billsQuery.hook);
   mockHook(useBillsControllerLeaseGroups, groupsQuery.hook);
   mockHook(useBillsControllerStatusCounts, countsQuery.hook);
   mockHook(useApartmentsControllerList, apartmentsQuery.hook);
   mockHook(useLeasesControllerList, leasesQuery.hook);
-  mockHook(useMeterReadingsControllerList, readingsQuery.hook);
   mockHook(useBillsControllerGenerate, generateMock.hook);
   mockHook(useBillsControllerRecordPayment, paymentMock.hook);
   mockHook(useLeasePaymentsControllerRecordLeasePayment, leasePaymentMock.hook);
-  mockHook(useBillsControllerApplyUtilityReading, readingMock.hook);
-  mockHook(useBillsControllerApplyUtilityReadingBatch, batchReadingMock.hook);
   mockHook(useBillsControllerRetryBilling, retryMock.hook);
   mockHook(useBillsControllerWriteOff, writeOffMock.hook);
   mockHook(useBillsControllerVoid, voidMock.hook);
   mockHook(useBillsControllerRemove, removeMock.hook);
-  mockHook(usePaymentsControllerReverse, reversePaymentMock.hook);
 });
 
 /** 找到包含指定文本的表格行（文本需在当前视图内唯一） */
@@ -443,7 +433,7 @@ describe('BillListPage 按账单视图', () => {
 
   // 首次切换到按账单视图需整表重渲染，jsdom 下单测约 3 秒，并发负载下放宽超时上限
   it(
-    'UNPAID 显示收款、PENDING 显示补读数、PAID 仅明细',
+    'UNPAID 显示收款、PENDING 显示去补录、PAID 仅明细',
     { timeout: 15000 },
     async () => {
       const { billA, billB, billC, billD, billE } = buildBills();
@@ -455,14 +445,14 @@ describe('BillListPage 按账单视图', () => {
         within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
       );
       expect(within(rowOf('202')).getByRole('button', { name: '收款' }));
-      // billB（101，PENDING）与 billE（404）为待抄表
-      expect(screen.getAllByRole('button', { name: '补读数' })).toHaveLength(2);
-      // billD（303，PAID）无收款/补读数，仅明细
+      // billB（101，PENDING）与 billE（404）为待抄表 → 去抄表台补录深链
+      expect(screen.getAllByRole('button', { name: '去补录' })).toHaveLength(2);
+      // billD（303，PAID）无收款/补录，仅明细
       expect(
         within(rowOf('303')).queryByRole('button', { name: '收款' }),
       ).not.toBeInTheDocument();
       expect(
-        within(rowOf('303')).queryByRole('button', { name: '补读数' }),
+        within(rowOf('303')).queryByRole('button', { name: '去补录' }),
       ).not.toBeInTheDocument();
       expect(within(rowOf('303')).getByRole('button', { name: '明细' }));
     },
@@ -675,8 +665,8 @@ describe('BillListPage 合并收款流（按房间一次收齐）', () => {
   });
 });
 
-describe('BillListPage 按房间补读数流', () => {
-  /** 按房间补录 fixture：lease-1 两笔待抄表（含水电条目，账期一旧一新）+ lease-2 一笔正常待收 */
+describe('BillListPage 补读数深链（读数录入收敛在抄表台）', () => {
+  /** 按房间补录 fixture：lease-1 一笔待抄表（含水电条目）+ lease-2 一笔正常待收 */
   function buildBackfillBills() {
     const lease1 = makeLease();
     const lease2 = makeLease({
@@ -692,7 +682,7 @@ describe('BillListPage 按房间补读数流', () => {
       } as never,
       tenant: { id: 'tenant-2', name: '李四' } as never,
     });
-    const makeItems = (id: string, utilityStart: string, utilityEnd: string) =>
+    const makeItems = (id: string) =>
       [
         {
           id: `${id}-rent`,
@@ -700,8 +690,6 @@ describe('BillListPage 按房间补读数流', () => {
           category: 'RENT',
           name: '房租',
           amount: 2000,
-          periodStart: utilityStart,
-          periodEnd: utilityEnd,
         },
         {
           id: `${id}-water`,
@@ -709,37 +697,16 @@ describe('BillListPage 按房间补读数流', () => {
           category: 'UTILITY',
           name: '水费',
           amount: 0,
-          periodStart: utilityStart,
-          periodEnd: utilityEnd,
-        },
-        {
-          id: `${id}-power`,
-          billId: id,
-          category: 'UTILITY',
-          name: '电费',
-          amount: 0,
-          periodStart: utilityStart,
-          periodEnd: utilityEnd,
         },
       ] as never;
-    const billOld = makeBill({
-      id: 'bill-old',
+    const billPending = makeBill({
+      id: 'bill-pending',
       leaseId: 'lease-1',
       status: 'PENDING',
       totalAmount: 2000,
       billingDate: daysAgo(35),
       dueDate: daysFromNow(10),
-      items: makeItems('bill-old', daysAgo(65), daysAgo(36)),
-      lease: lease1,
-    });
-    const billNew = makeBill({
-      id: 'bill-new',
-      leaseId: 'lease-1',
-      status: 'PENDING',
-      totalAmount: 2000,
-      billingDate: daysAgo(5),
-      dueDate: daysFromNow(10),
-      items: makeItems('bill-new', daysAgo(35), daysAgo(6)),
+      items: makeItems('bill-pending'),
       lease: lease1,
     });
     const billNormal = makeBill({
@@ -749,182 +716,29 @@ describe('BillListPage 按房间补读数流', () => {
       dueDate: daysFromNow(3),
       lease: lease2,
     });
-    return { billOld, billNew, billNormal };
+    return { billPending, billNormal };
   }
 
-  /** 覆盖抄表查询 mock：返回早于各期起点的最新水/电读数（水 100 / 电 200） */
-  function stubReadings() {
-    const hook = vi.fn(() => ({
-      data: {
-        data: {
-          items: [
-            {
-              meter: { type: 'WATER' },
-              value: 100,
-              month: daysAgo(70),
-              leaseId: 'lease-1',
-            },
-            {
-              meter: { type: 'POWER' },
-              value: 200,
-              month: daysAgo(70),
-              leaseId: 'lease-1',
-            },
-          ],
-          total: 2,
-        },
-      },
-      isLoading: false,
-      isSuccess: true,
-      refetch: vi.fn(),
-    }));
-    mockHook(useMeterReadingsControllerList, hook);
-  }
-
-  /** 打开 101 房间的按房间补录弹窗，返回弹窗元素 */
-  async function openBackfillModal() {
-    const bills = buildBackfillBills();
-    stubReadings();
-    setupPage([bills.billOld, bills.billNew, bills.billNormal]);
-    await userEvent.click(
-      within(rowOf('101')).getByRole('button', { name: '补读数' }),
-    );
-    return screen.findByRole('dialog');
-  }
-
-  it('含待抄表账单的分组显示补读数按钮，无待抄表分组不显示', () => {
-    const { billOld, billNew, billNormal } = buildBackfillBills();
-    setupPage([billOld, billNew, billNormal]);
+  it('含待抄表账单的分组与账单行显示「去补录」，无待抄表分组不显示', () => {
+    const { billPending, billNormal } = buildBackfillBills();
+    setupPage([billPending, billNormal]);
 
     expect(
-      within(rowOf('101')).getByRole('button', { name: '补读数' }),
+      within(rowOf('101')).getByRole('button', { name: '去补录' }),
     ).toBeInTheDocument();
     expect(
-      within(rowOf('202')).queryByRole('button', { name: '补读数' }),
+      within(rowOf('202')).queryByRole('button', { name: '去补录' }),
     ).not.toBeInTheDocument();
-  });
 
-  it('打开弹窗单页列出全部期次，首期预填历史读数', async () => {
-    const dialog = await openBackfillModal();
-
-    // 两期同时展示（按账期从旧到新）
-    expect(within(dialog).getAllByText(/账期 · 上期月份/)).toHaveLength(2);
-    expect(within(dialog).getAllByText(/账期 · 上期月份/)[0]).toHaveTextContent(
-      `${dayjs(daysAgo(35)).format('YYYY-MM')}账期`,
-    );
-    expect(within(dialog).getByText(/共 2 期待补录/)).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
-    ).toBeInTheDocument();
-
-    // 表单字段顺序：每期 水上期 / 水本期 / 电上期 / 电本期，共两期 8 个输入框
-    const inputs = within(dialog).getAllByRole('spinbutton');
-    expect(inputs).toHaveLength(8);
-    await waitFor(() => expect(inputs[0]).toHaveDisplayValue(/100/));
-    expect(inputs[2]).toHaveDisplayValue(/200/);
-    expect(inputs[1]).toHaveDisplayValue('');
-    expect(inputs[3]).toHaveDisplayValue('');
-    // 第二期上期待链式带入，初始为空
-    expect(inputs[4]).toHaveDisplayValue('');
-  });
-
-  it('上一期本期读数自动带入下一期上期', async () => {
-    const dialog = await openBackfillModal();
-    const inputs = within(dialog).getAllByRole('spinbutton');
-    await userEvent.type(inputs[1], '110');
-    await userEvent.type(inputs[3], '250');
-    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
-    await waitFor(() => expect(inputs[6]).toHaveDisplayValue(/250/));
-  });
-
-  it('一次提交全部期次：成功后关闭弹窗并刷新列表', async () => {
-    const dialog = await openBackfillModal();
-    groupsQuery.refetch.mockClear();
-
-    // 第一期：水 100→110、电 200→250
-    const inputs = within(dialog).getAllByRole('spinbutton');
-    await userEvent.type(inputs[1], '110');
-    await userEvent.type(inputs[3], '250');
-    // 第二期：上期已链式带入，水 110→120、电 250→300
-    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
-    await userEvent.type(inputs[5], '120');
-    await userEvent.type(inputs[7], '300');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
-    );
-
-    await waitFor(() =>
-      expect(batchReadingMock.mutate).toHaveBeenCalledWith({
-        data: {
-          items: [
-            {
-              billId: 'bill-old',
-              previousWater: 100,
-              currentWater: 110,
-              previousPower: 200,
-              currentPower: 250,
-            },
-            {
-              billId: 'bill-new',
-              previousWater: 110,
-              currentWater: 120,
-              previousPower: 250,
-              currentPower: 300,
-            },
-          ],
-        },
-      }),
-    );
-    batchReadingMock.triggerSuccess({
-      data: [
-        { billId: 'bill-old', success: true },
-        { billId: 'bill-new', success: true },
-      ],
+    // 按账单视图：PENDING 行提供去补录，UNPAID 行不提供
+    return clickSegment('按账单').then(() => {
+      expect(
+        within(rowOf('101')).getByRole('button', { name: '去补录' }),
+      ).toBeInTheDocument();
+      expect(
+        within(rowOf('202')).queryByRole('button', { name: '去补录' }),
+      ).not.toBeInTheDocument();
     });
-
-    expect(
-      await screen.findByText('读数已补录，账单已转为待收'),
-    ).toBeInTheDocument();
-    expect(groupsQuery.refetch).toHaveBeenCalled();
-    // jsdom 不触发 transitionend，关闭后 DOM 停留在 leave 态：以 leave 类判定弹窗已关闭
-    await waitFor(() =>
-      expect(document.querySelector('.ant-modal')?.className).toContain(
-        'ant-zoom-leave',
-      ),
-    );
-  });
-
-  it('部分期次失败标注原因，取消时仍刷新列表', async () => {
-    const dialog = await openBackfillModal();
-    groupsQuery.refetch.mockClear();
-
-    const inputs = within(dialog).getAllByRole('spinbutton');
-    await userEvent.type(inputs[1], '110');
-    await userEvent.type(inputs[3], '250');
-    await waitFor(() => expect(inputs[4]).toHaveDisplayValue(/110/));
-    await userEvent.type(inputs[5], '120');
-    await userEvent.type(inputs[7], '300');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: '✓ 提交全部期次' }),
-    );
-    await waitFor(() => expect(batchReadingMock.mutate).toHaveBeenCalled());
-    batchReadingMock.triggerSuccess({
-      data: [
-        { billId: 'bill-old', success: true },
-        { billId: 'bill-new', success: false, error: '该表当日已有读数' },
-      ],
-    });
-
-    // 失败期次标注原因，弹窗保留可修正重交
-    expect(
-      await within(dialog).findByText('该表当日已有读数'),
-    ).toBeInTheDocument();
-    expect(groupsQuery.refetch).toHaveBeenCalled();
-
-    // 取消关闭：已保存的首期仍触发刷新
-    groupsQuery.refetch.mockClear();
-    await userEvent.click(screen.getByRole('button', { name: '取消' }));
-    expect(groupsQuery.refetch).toHaveBeenCalled();
   });
 });
 
@@ -953,10 +767,22 @@ describe('BillListPage URL 参数', () => {
     ).toBeInTheDocument();
   });
 
+  it('?collect=1&leaseId=xx 自动打开该租约的一次收齐弹窗', async () => {
+    const { billA, billB, billC, billE } = buildBills();
+    setupPage([billA, billB, billC, billE], {
+      route: '/bills?collect=1&leaseId=lease-1',
+    });
+
+    // 深链探针查询返回分组后，自动打开一次收齐弹窗（租约级收款唯一入口在账单页）
+    expect(await screen.findByText('一次收齐')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/含 1 笔待抄表/)).toBeInTheDocument();
+  });
+
   it('?leaseId= 作为服务端筛选参数，关闭标签后移除', async () => {
     const { billA, billB, billC } = buildBills();
     setupPage([billA, billB, billC], {
-      route: '/bills?collect=1&leaseId=lease-2',
+      route: '/bills?leaseId=lease-2',
     });
 
     // 按房间视图（默认）：分组查询带 leaseId，筛选栏出现租约标签
@@ -1016,11 +842,10 @@ describe('BillListPage 明细抽屉', () => {
     ).toBeInTheDocument();
   });
 
-  it('明细列出收款流水，可对未冲正流水发起冲正', async () => {
+  it('明细列出收款流水，未冲正流水提供「去冲正」深链（冲正在流水页执行）', async () => {
     const { billA } = buildBills();
-    billA.payments = [
-      makePayment({ id: 'pay-a', billId: 'bill-a', amount: 500 }),
-    ];
+    const payment = makePayment({ id: 'pay-a', billId: 'bill-a', amount: 500 });
+    billA.payments = [payment];
     setupPage([billA]);
     await clickSegment('按账单');
     await userEvent.click(
@@ -1029,18 +854,18 @@ describe('BillListPage 明细抽屉', () => {
 
     const drawer = await screen.findByRole('dialog');
     expect(within(drawer).getByText('收款流水')).toBeInTheDocument();
-    await userEvent.click(within(drawer).getByRole('button', { name: '撤销' }));
+    await userEvent.click(
+      within(drawer).getByRole('button', { name: '去冲正' }),
+    );
 
-    const modal = await screen.findByText('撤销收款流水');
-    expect(modal).toBeInTheDocument();
-    expect(screen.getByLabelText('撤销原因')).toBeInTheDocument();
-    await userEvent.type(screen.getByLabelText('撤销原因'), '金额记错');
-    await userEvent.click(screen.getByRole('button', { name: /确认撤销/ }));
-
-    expect(reversePaymentMock.mutate).toHaveBeenCalledWith({
-      id: 'pay-a',
-      data: { note: '金额记错' },
-    });
+    // 深链到收支流水页，并携带流水对象供自动打开冲正弹窗
+    expect(navigateMock).toHaveBeenCalledTimes(1);
+    const [to, options] = navigateMock.mock.calls[0] as [
+      string,
+      { state: { reversePayment: { id: string } } },
+    ];
+    expect(to).toBe('/payments?reverse=pay-a');
+    expect(options.state.reversePayment.id).toBe('pay-a');
   });
 
   it('已冲正/红冲流水不提供冲正入口，并标注状态', async () => {
@@ -1070,7 +895,7 @@ describe('BillListPage 明细抽屉', () => {
     expect(within(drawer).getByText('已撤销')).toBeInTheDocument();
     expect(within(drawer).getByText('撤销流水')).toBeInTheDocument();
     expect(
-      within(drawer).queryByRole('button', { name: '撤销' }),
+      within(drawer).queryByRole('button', { name: '去冲正' }),
     ).not.toBeInTheDocument();
   });
 });

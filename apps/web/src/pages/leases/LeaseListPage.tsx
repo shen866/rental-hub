@@ -1,18 +1,14 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Select, Spin, Typography } from 'antd';
+import { Button, Select, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
-  useBillsControllerLeaseGroups,
   useBillsControllerPendingByLease,
-  useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
   type Lease,
   type Tenant,
-  type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { useErrorMessage } from '../../lib/http';
 import { formatDate } from '../../lib/format';
 import {
   isExpired,
@@ -26,11 +22,9 @@ import { LEASE_STATUS } from '../../constants/enums';
 import {
   EmptyState,
   EnumStatusTag,
-  LeaseCollectSummary,
   MoneyText,
   PageCard,
   PageHeader,
-  PaymentModal,
   ResizableTable,
   RoomTenantCell,
   SearchInput,
@@ -47,29 +41,25 @@ import { buildPagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { TenantFormModal } from '../../components/TenantFormModal';
 
-/** 租约列表及收款、租客补录操作。 */
+/** 租约列表与租客信息补录；收款不在本页执行——「去收款」深链到账单·收款页自动弹出一次收齐。 */
 export default function LeaseListPage() {
   const tableSticky = useStickyTable();
-  const { message } = App.useApp();
-  const showError = useErrorMessage();
   const navigate = useNavigate();
 
   const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
-  const [paymentLeaseId, setPaymentLeaseId] = useState<string | null>(null);
 
   const {
     data: leasesData,
     isLoading,
     refetch,
-  } = useLeasesControllerList({ pageSize: 1000 });
+  } = useLeasesControllerList({
+    pageSize: 1000,
+  });
   const leases = useMemo(() => leasesData?.data?.items ?? [], [leasesData]);
 
   // 「待收」列：服务端按租约聚合（待收/可收/逾期），替代全量拉账单
-  const {
-    data: pendingData,
-    isError: pendingError,
-    refetch: refetchPending,
-  } = useBillsControllerPendingByLease();
+  const { data: pendingData, isError: pendingError } =
+    useBillsControllerPendingByLease();
   const pendingMap = useMemo(() => {
     const map = new Map(
       (pendingData?.data ?? []).map((row) => [row.leaseId, row]),
@@ -108,19 +98,6 @@ export default function LeaseListPage() {
     setPage(nextPage),
   );
 
-  // 迁入确认抽屉的租约从列表派生：确认后列表刷新，抽屉内各分区随之收起
-  // 一键收款分组：打开收款时按租约从服务端聚合（含组内未结账单明细）
-  const paymentGroupQuery = useBillsControllerLeaseGroups(
-    { leaseId: paymentLeaseId ?? '', pageSize: 1 },
-    { query: { enabled: paymentLeaseId !== null } },
-  );
-  const paymentGroup =
-    paymentLeaseId !== null
-      ? (paymentGroupQuery.data?.data?.items[0] ?? null)
-      : null;
-  const paymentGroupLoading =
-    paymentLeaseId !== null && paymentGroupQuery.isLoading;
-
   const collectibleLeaseIds = useMemo(() => {
     const set = new Set<string>();
     for (const row of pendingData?.data ?? []) {
@@ -128,18 +105,6 @@ export default function LeaseListPage() {
     }
     return set;
   }, [pendingData]);
-
-  const paymentMutation = useLeasePaymentsControllerRecordLeasePayment({
-    mutation: {
-      onSuccess: () => {
-        message.success('收款成功，已按账期自动分摊销账');
-        setPaymentLeaseId(null);
-        void refetch();
-        void refetchPending();
-      },
-      onError: showError,
-    },
-  });
 
   const columns: ResizableColumnType<Lease>[] = [
     {
@@ -269,10 +234,12 @@ export default function LeaseListPage() {
               type="primary"
               size="small"
               disabled={!collectibleLeaseIds.has(record.id)}
-              title="一键收款该租约全部未结费用"
-              onClick={() => setPaymentLeaseId(record.id)}
+              title="跳转账单·收款页，自动弹出该租约的一次收齐"
+              onClick={() =>
+                void navigate(`/bills?leaseId=${record.id}&collect=1`)
+              }
             >
-              一键收款
+              去收款
             </Button>
           )}
           {record.tenant?.isPlaceholder && (
@@ -374,39 +341,6 @@ export default function LeaseListPage() {
           }}
         />
       )}
-      <PaymentModal
-        open={paymentLeaseId !== null}
-        direction="collect"
-        title="一次收齐"
-        okText="✓ 确认收款"
-        initialAmount={paymentGroup?.totalRemaining}
-        initialMethod="WECHAT"
-        confirmLoading={paymentMutation.isPending}
-        hint="一笔收款将按账期从旧到新自动分摊到该租约全部未结账单；支持部分收款，余款保留待收。"
-        summary={
-          paymentGroupLoading ? (
-            <div style={{ padding: 8, textAlign: 'center' }}>
-              <Spin size="small" />
-            </div>
-          ) : paymentGroup ? (
-            <LeaseCollectSummary group={paymentGroup} />
-          ) : null
-        }
-        onCancel={() => setPaymentLeaseId(null)}
-        onSubmit={(values) => {
-          if (!paymentLeaseId) return;
-          paymentMutation.mutate({
-            id: paymentLeaseId,
-            data: {
-              amount: values.amount,
-              discountAmount: values.discountAmount || 0,
-              method: values.method as RecordPaymentDtoMethod,
-              note: values.note,
-              paidAt: values.paidAt?.format('YYYY-MM-DD'),
-            },
-          });
-        }}
-      />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   useApartmentsControllerListOptions,
@@ -9,8 +9,6 @@ import {
   useExpensesControllerRemove,
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
-  useMasterMeterReadingsControllerRecord,
-  useMeterReadingsControllerList,
 } from '@rental-hub/api-client';
 import type { Expense, ExpenseItem } from '@rental-hub/api-client';
 import {
@@ -21,6 +19,12 @@ import {
 } from '../../test/utils';
 import { makeDisbursement, makeExpense } from '../../test/factories';
 import ExpenseListPage from './ExpenseListPage';
+
+const navigateMock = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => navigateMock,
+}));
 
 vi.mock('@rental-hub/api-client', async (importOriginal) => {
   const actual =
@@ -35,21 +39,17 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useExpensesControllerRemove: vi.fn(),
     useExpensesControllerRecordUtilityBill: vi.fn(),
     useExpensesControllerGetById: vi.fn(),
-    useMasterMeterReadingsControllerRecord: vi.fn(),
-    useMeterReadingsControllerList: vi.fn(),
   };
 });
 
 const listMock = createQueryMock({ items: [], total: 0 });
 const masterLeasesMock = createQueryMock({ items: [], total: 0 });
 const apartmentsMock = createQueryMock({ items: [], total: 0 });
-const readingsMock = createQueryMock({ items: [], total: 0 });
 const detailMock = createQueryMock(makeExpense());
 const payMock = createMutationMock();
 const voidMock = createMutationMock();
 const removeMock = createMutationMock();
 const recordUtilityBillMock = createMutationMock();
-const recordReadingMock = createMutationMock();
 
 /** 应付 fixture：METERED 待抄表 + LANDLORD_BILL 待录账 + 已付 */
 function buildExpenses() {
@@ -113,13 +113,11 @@ function setupPage(expenses: Expense[]) {
   mockHook(useExpensesControllerList, listMock.hook);
   mockHook(useMasterLeasesControllerList, masterLeasesMock.hook);
   mockHook(useApartmentsControllerListOptions, apartmentsMock.hook);
-  mockHook(useMeterReadingsControllerList, readingsMock.hook);
   mockHook(useExpensesControllerGetById, detailMock.hook);
   mockHook(useExpensesControllerPay, payMock.hook);
   mockHook(useExpensesControllerVoid, voidMock.hook);
   mockHook(useExpensesControllerRemove, removeMock.hook);
   mockHook(useExpensesControllerRecordUtilityBill, recordUtilityBillMock.hook);
-  mockHook(useMasterMeterReadingsControllerRecord, recordReadingMock.hook);
   return renderWithProviders(<ExpenseListPage />);
 }
 
@@ -143,14 +141,14 @@ describe('ExpenseListPage', () => {
     expect(amountIndex).toBeGreaterThan(statusIndex);
   });
 
-  it('待抄表应付（抄表结算）提供补齐水电入口，待录账应付（房东直缴）提供录入水电账单入口', async () => {
+  it('待抄表应付（抄表结算）深链到抄表台补录，待录账应付（房东直缴）提供录入水电账单入口', async () => {
     const { meteredPending, landlordBillPending } = buildExpenses();
     setupPage([meteredPending, landlordBillPending]);
 
     const meteredRow = await screen.findByText(/幸福公寓/);
     const meteredActions = within(meteredRow.closest('tr')!);
     expect(
-      meteredActions.getByRole('button', { name: '补齐水电' }),
+      meteredActions.getByRole('button', { name: '去抄表补录' }),
     ).toBeInTheDocument();
     expect(
       meteredActions.queryByRole('button', { name: '录入水电账单' }),
@@ -162,31 +160,21 @@ describe('ExpenseListPage', () => {
       landlordActions.getByRole('button', { name: '录入水电账单' }),
     ).toBeInTheDocument();
     expect(
-      landlordActions.queryByRole('button', { name: '补齐水电' }),
+      landlordActions.queryByRole('button', { name: '去抄表补录' }),
     ).not.toBeInTheDocument();
   }, 15000);
 
-  it('补齐水电打开总表读数录入弹窗，提交按拿房合同录读数', async () => {
+  it('去抄表补录跳转抄表台总表 Tab 并定位该合同', async () => {
     const { meteredPending } = buildExpenses();
     setupPage([meteredPending]);
 
     await userEvent.click(
-      within(rowOf(/幸福公寓/)).getByRole('button', { name: '补齐水电' }),
+      within(rowOf(/幸福公寓/)).getByRole('button', { name: '去抄表补录' }),
     );
 
-    expect(await screen.findByText('补齐水电（幸福公寓）')).toBeInTheDocument();
-    // 水表 / 电表本期读数（仅有的两个数字输入框）
-    const inputs = screen.getAllByRole('spinbutton');
-    expect(inputs).toHaveLength(2);
-    await userEvent.type(inputs[0], '120');
-    await userEvent.type(inputs[1], '340');
-    await userEvent.click(screen.getByRole('button', { name: '提交' }));
-
-    await waitFor(() => {
-      expect(recordReadingMock.mutate).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'ml-1' }),
-      );
-    });
+    expect(navigateMock).toHaveBeenCalledWith(
+      '/meter-readings?tab=master&masterLeaseId=ml-1',
+    );
   }, 15000);
 
   it('详情抽屉展示基本信息、费用条目与付款流水', async () => {

@@ -1,6 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Typography } from 'antd';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerList,
@@ -36,6 +37,7 @@ import {
   SegmentedFilter,
 } from '../../components';
 import type { ResizableColumnType } from '../../components';
+import { BillingFailuresBanner } from '../../components/BillingFailures';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import {
@@ -45,7 +47,6 @@ import {
 } from './ManualExpenseModal';
 import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
 import { GenerateExpenseModal } from './GenerateExpenseModal';
-import { MasterUtilityBackfillModal } from './MasterUtilityBackfillModal';
 import { UtilityBillModal } from './UtilityBillModal';
 
 /** 应付列表视图：待办（未付+待抄表）为默认口径 */
@@ -74,6 +75,8 @@ export default function ExpenseListPage() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [view, setView] = useState<ExpensesControllerListView>('TODO');
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
@@ -85,10 +88,26 @@ export default function ExpenseListPage() {
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
     null,
   );
-  const [backfillTarget, setBackfillTarget] = useState<Expense | null>(null);
   const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<Expense | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Expense | null>(null);
+  // 拿房合同详情「去应付」深链（?masterLeaseId=xx）：进入本页即按合同过滤
+  const [failuresAutoOpen, setFailuresAutoOpen] = useState(false);
+
+  useEffect(() => {
+    const mlParam = searchParams.get('masterLeaseId');
+    if (mlParam) {
+      setMasterLeaseId(mlParam);
+      message.info('已按拿房合同筛选应付记录');
+    }
+    if (searchParams.get('failures') === '1') {
+      setFailuresAutoOpen(true);
+    }
+    if (searchParams.toString()) {
+      setSearchParams(new URLSearchParams(), { replace: true });
+    }
+    // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
+  }, []);
 
   const params = useMemo(
     () => ({
@@ -311,9 +330,13 @@ export default function ExpenseListPage() {
               <Button
                 type="link"
                 size="small"
-                onClick={() => setBackfillTarget(record)}
+                onClick={() => {
+                  void navigate(
+                    `/meter-readings?tab=master&masterLeaseId=${record.masterLeaseId}`,
+                  );
+                }}
               >
-                补齐水电
+                去抄表补录
               </Button>
             )}
             {canAdjust && (
@@ -545,13 +568,7 @@ export default function ExpenseListPage() {
         }}
       />
 
-      <MasterUtilityBackfillModal
-        expense={backfillTarget}
-        onClose={() => setBackfillTarget(null)}
-        onCompleted={() => {
-          void refetch();
-        }}
-      />
+      <BillingFailuresBanner side="PAYABLE" autoOpen={failuresAutoOpen} />
 
       <ExpenseDetailDrawer
         expenseId={detailTargetId}

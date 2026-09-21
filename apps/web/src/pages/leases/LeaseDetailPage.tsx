@@ -571,6 +571,7 @@ export default function LeaseDetailPage() {
             label: '抄表记录',
             children: (
               <LeaseMeterReadingsTab
+                leaseId={id}
                 roomId={lease.room.id}
                 roomLabel={`${lease.room?.apartment?.name ?? ''}-${lease.room?.roomNo ?? ''}`}
               />

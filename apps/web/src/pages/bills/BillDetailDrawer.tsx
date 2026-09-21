@@ -1,5 +1,7 @@
 import { BillAdjustmentButton, BillHistory } from './BillAdjustmentButton';
 import { App, Button, Descriptions, Drawer, Space, Tooltip } from 'antd';
+import dayjs from 'dayjs';
+import { useNavigate } from 'react-router-dom';
 import {
   BillItemCategory,
   BillSource,
@@ -36,24 +38,21 @@ import { flowAmountTone, isReversibleFlow } from '../../lib/flow';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 
-/** 账单明细抽屉：账单详情 + 收款流水（冲正入口）+ 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
+/** 账单明细抽屉：账单详情 + 收款流水（只读，冲正深链到收支流水页）+ 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
 export function BillDetailDrawer({
   bill,
   onClose,
   onRefresh,
-  onEditReading,
   onWriteOff,
-  onReverse,
 }: {
   bill: Bill | null;
   onClose: () => void;
   onRefresh: () => void;
-  onEditReading: (bill: Bill) => void;
   onWriteOff: (bill: Bill) => void;
-  onReverse: (payment: Payment) => void;
 }) {
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const navigate = useNavigate();
 
   const retryMutation = useBillsControllerRetryBilling({
     mutation: {
@@ -163,9 +162,15 @@ export function BillDetailDrawer({
             type="link"
             size="small"
             danger
-            onClick={() => onReverse(record)}
+            onClick={() => {
+              onClose();
+              // 冲正统一在收支流水页执行：带流水对象跳转，自动打开冲正弹窗
+              void navigate(`/payments?reverse=${record.id}`, {
+                state: { reversePayment: record },
+              });
+            }}
           >
-            撤销
+            去冲正
           </Button>
         ) : (
           '-'
@@ -201,12 +206,15 @@ export function BillDetailDrawer({
               )}
             {hasUtility && isUnsettled(bill) && (
               <>
-                <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
+                <Tooltip title="这张账单还没有水电读数，去抄表台补录后自动重算金额">
                   <Button
                     size="small"
                     onClick={() => {
-                      onEditReading(bill);
                       onClose();
+                      // 读数录入统一在抄表台执行：带租约与账期月份跳转，自动预填补录弹窗
+                      void navigate(
+                        `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingDate).format('YYYY-MM')}`,
+                      );
                     }}
                   >
                     读数补录
