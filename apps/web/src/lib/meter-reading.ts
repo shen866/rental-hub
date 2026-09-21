@@ -1,6 +1,5 @@
 import type {
   MeterReadingResponseDto,
-  MeterReadingRoomDtoReadingStatus,
   MeterTransitionDto,
 } from '@rental-hub/api-client';
 import type { Rule } from 'antd/es/form';
@@ -16,57 +15,25 @@ export function daysUntilBilling(
   return dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day');
 }
 
-/** 出账倒计时文案：今天出账 / 明天出账 / N 天后出账（已过出账日归入今天） */
+/** 出账倒计时文案：已逾期 N 天 / 今天出账 / 明天出账 / N 天后出账 */
 export function billingCountdownText(days: number | null): string {
   if (days === null) return '-';
-  if (days <= 0) return '今天出账';
+  if (days < 0) return `已逾期 ${-days} 天`;
+  if (days === 0) return '今天出账';
   if (days === 1) return '明天出账';
   return `${days} 天后出账`;
 }
 
 /**
- * 是否落在「未来 N 天内出账」窗口（含今天与已逾期；无出账日只在不限窗口时显示）。
- * 缺初始读数与任务逾期视为需要立即处理，不论窗口大小都保留显示。
+ * 上一期读数展示：已录显示读数；应抄序列前一期未录时提示「待补录 YYYY-MM」，
+ * 避免连续缺抄时两条任务都回落到更早的旧读数、看起来像同一个值；无参照显示 -。
  */
-export function withinBillingWindow(
-  nextBillingDate: string | null | undefined,
-  days: number | null,
-  readingStatus?: MeterReadingRoomDtoReadingStatus,
-): boolean {
-  if (days === null) return true;
-  if (readingStatus === 'MISSING_INITIAL' || readingStatus === 'OVERDUE') {
-    return true;
-  }
-  const remaining = daysUntilBilling(nextBillingDate);
-  return remaining !== null && remaining <= days;
-}
-
-/**
- * 录入读数弹窗的默认抄表月份：缺初始读数补租约/合同起始月，其余任务用当月
- */
-export function defaultReadingMonth(
-  readingStatus: MeterReadingRoomDtoReadingStatus | undefined,
-  startDate: string | null | undefined,
-): Dayjs {
-  if (readingStatus === 'MISSING_INITIAL' && startDate) {
-    return dayjs(startDate);
-  }
-  return dayjs();
-}
-
-/** 批量录入共用的默认抄表月份：取各任务应抄月份中最早的（空列表回落当月） */
-export function earliestReadingMonth(
-  rooms: {
-    readingStatus: MeterReadingRoomDtoReadingStatus;
-    startDate?: string | null;
-  }[],
-): Dayjs {
-  return rooms
-    .map((room) => defaultReadingMonth(room.readingStatus, room.startDate))
-    .reduce(
-      (earliest, month) => (month.isBefore(earliest) ? month : earliest),
-      dayjs(),
-    );
+export function previousReadingText(
+  value: number | null | undefined,
+  month: string | null | undefined,
+): string {
+  if (value != null) return String(value);
+  return month ? `待补录 ${formatMonth(month)}` : '-';
 }
 
 /** 读数衔接种类（表单）：NORMAL=正常抄表，提交时不携带衔接信息 */

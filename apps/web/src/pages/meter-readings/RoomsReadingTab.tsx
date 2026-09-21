@@ -1,30 +1,27 @@
-import { useEffect, useMemo, useRef, useState, type Key } from 'react';
+import { useEffect, useMemo, useState, type Key } from 'react';
 import { App, Button, Space } from 'antd';
 import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  getMeterReadingsControllerListRoomsQueryKey,
+  getMeterReadingsControllerListTasksQueryKey,
   useMeterReadingsControllerCorrect,
   useMeterReadingsControllerList,
-  useMeterReadingsControllerListRooms,
+  useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecord,
   useTenantsControllerList,
 } from '@rental-hub/api-client';
 import type {
-  MeterReadingRoomDto,
+  MeterReadingTaskDto,
   RecordMeterReadingResultDto,
 } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
-import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   mergeReadingsByMonth,
-  defaultReadingMonth,
-  earliestReadingMonth,
-  withinBillingWindow,
+  previousReadingText,
   type MergedReadingRow,
   type ReadingCorrectionItem,
 } from '../../lib/meter-reading';
@@ -45,10 +42,9 @@ import {
 } from './MeterTaskFilterBar';
 
 /**
- * 分表抄表 Tab：全部生效租约按抄表紧急程度排序，展示最近读数与抄表任务状态。
- * 勾选多个待抄任务后可批量录入读数，也支持单个录入与历史读数查看更正。
- * 深链定位（focusLeaseId）：账单页「去补录」等入口跳转而来，自动定位房间并打开录入弹窗；
- * 携带历史月份时进入补录链——保存一期后自动续弹下一期，直到补到当期。
+ * 分表抄表 Tab（抄表任务视角）：一条 = 一个租约的某一个应抄月份，只列读数未齐的任务，
+ * 已抄月份与不按表计费的租约不出现。可勾选多个任务批量录入，也支持单个录入与历史查看更正。
+ * 深链定位（focusLeaseId）：账单页「去补录」跳转而来，按租约拉取其任务并打开对应月份录入弹窗。
  */
 export function RoomsReadingTab({
   focusLeaseId,
@@ -61,52 +57,33 @@ export function RoomsReadingTab({
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
-  /** 出账窗口天数，null 表示不限（看全量） */
+  /** 出账窗口天数，null 表示只看已到期/逾期任务 */
   const [upcomingDays, setUpcomingDays] = useState<number | null>(
     DEFAULT_UPCOMING_DAYS,
   );
   const [apartmentId, setApartmentId] = useState<string | undefined>();
-  const [selectedLeaseIds, setSelectedLeaseIds] = useState<Key[]>([]);
-  const [recording, setRecording] = useState<MeterReadingRoomDto | null>(null);
-  /** 深链补录时指定的归属月份（覆盖任务默认月份） */
-  const [recordingMonth, setRecordingMonth] = useState(() =>
-    focusMonth && /^\d{4}-\d{2}$/.test(focusMonth)
-      ? dayjs(`${focusMonth}-01`)
-      : undefined,
-  );
-  /** 深链补录链：保存一期后自动续弹下一期，直到补到当期 */
-  const chainRef = useRef(false);
-  const focusConsumedRef = useRef(false);
-  const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Key[]>([]);
+  const [recording, setRecording] = useState<MeterReadingTaskDto | null>(null);
+  /** 深链定位：仅在该租约任务加载完成前携带，消费后清空 */
+  const [focusLease, setFocusLease] = useState(focusLeaseId);
+  const [historyRoom, setHistoryRoom] = useState<MeterReadingTaskDto | null>(
     null,
   );
   const [correcting, setCorrecting] = useState<MergedReadingRow | null>(null);
   const [batchOpen, setBatchOpen] = useState(false);
   const pagination = usePagination({ resetDeps: [upcomingDays, apartmentId] });
 
-  // 一次取满后前端过滤分页：排序与统计都在服务端完成，窗口/公寓过滤纯前端即可
-  const roomsQuery = useMeterReadingsControllerListRooms({
-    pageSize: DICTIONARY_PAGE_SIZE,
+  const tasksQuery = useMeterReadingsControllerListTasks({
+    pageSize: MAX_PAGE_SIZE,
+    apartmentId,
+    upcomingDays: upcomingDays ?? undefined,
+    leaseId: focusLease,
   });
-  const rooms: MeterReadingRoomDto[] = roomsQuery.data?.data?.items ?? [];
-  const visibleRooms = useMemo(
-    () =>
-      rooms.filter(
-        (room) =>
-          (!apartmentId || room.apartmentId === apartmentId) &&
-          withinBillingWindow(
-            room.nextBillingDate,
-            upcomingDays,
-            room.readingStatus,
-          ),
-      ),
-    [rooms, apartmentId, upcomingDays],
-  );
-  /** 勾选且仍在当前筛选结果里的任务，批量录入的对象 */
-  const selectedRooms = useMemo(
-    () =>
-      visibleRooms.filter((room) => selectedLeaseIds.includes(room.leaseId)),
-    [visibleRooms, selectedLeaseIds],
+  const tasks: MeterReadingTaskDto[] = tasksQuery.data?.data?.items ?? [];
+  /** 勾选且仍在当前结果里的任务，批量录入的对象 */
+  const selectedTasks = useMemo(
+    () => tasks.filter((task) => selectedTaskIds.includes(task.taskId)),
+    [tasks, selectedTaskIds],
   );
 
   const tenantsQuery = useTenantsControllerList({ pageSize: MAX_PAGE_SIZE });
@@ -129,32 +106,32 @@ export function RoomsReadingTab({
     [historyQuery.data],
   );
 
-  const refreshRooms = () =>
+  const refreshTasks = () =>
     queryClient.invalidateQueries({
-      queryKey: getMeterReadingsControllerListRoomsQueryKey(),
+      queryKey: getMeterReadingsControllerListTasksQueryKey(),
     });
 
-  // 深链定位：任务列表加载后定位该房间，解除窗口过滤并打开录入弹窗（仅消费一次）
+  // 深链定位：按租约拉取任务后找到目标月份（缺省取最紧急的一条），打开录入弹窗（仅消费一次）
   useEffect(() => {
-    if (!focusLeaseId || focusConsumedRef.current || roomsQuery.isLoading) {
+    if (!focusLease || tasksQuery.isLoading) return;
+    const candidates = tasks.filter((task) => task.leaseId === focusLease);
+    const target =
+      (focusMonth && candidates.find((task) => task.month === focusMonth)) ??
+      candidates[0];
+    if (!target) {
+      message.warning('未找到该房间的抄表任务：可能已抄齐或已退租');
+      setFocusLease(undefined);
       return;
     }
-    focusConsumedRef.current = true;
-    const room = rooms.find((item) => item.leaseId === focusLeaseId);
-    if (!room) {
-      message.warning('未找到该房间的抄表任务：可能已退租或无生效租约');
-      return;
-    }
-    setUpcomingDays(null);
-    setApartmentId(undefined);
-    setRecording(room);
-    if (recordingMonth) chainRef.current = true;
-    // 仅在深链标记或任务数据变化时消费一次
-  }, [focusLeaseId, focusConsumedRef, roomsQuery.isLoading, rooms]);
+    // 读数异常任务读数齐全，直接进入历史读数更正；其余打开录入弹窗
+    if (target.readingStatus === 'INVALID') setHistoryRoom(target);
+    else setRecording(target);
+    setFocusLease(undefined);
+  }, [focusLease, focusMonth, tasksQuery.isLoading, tasks]);
 
   const recordMutation = useMeterReadingsControllerRecord({
     mutation: {
-      onSuccess: (response, variables) => {
+      onSuccess: (response) => {
         const detail = (response.data ?? undefined) as
           RecordMeterReadingResultDto | undefined;
         const completed = detail?.completedBillIds?.length ?? 0;
@@ -163,41 +140,8 @@ export function RoomsReadingTab({
             ? `读数已录入，${completed} 张账单完成出账`
             : '抄表读数已录入',
         );
-        // 补录链：从历史缺读数月份逐月补到当期，保存一期后自动续弹下一期（带上最新读数）
-        const savedMonth = variables.data.month;
-        const nextMonth = dayjs(`${savedMonth}-01`)
-          .add(1, 'month')
-          .format('YYYY-MM');
-        if (
-          chainRef.current &&
-          recording &&
-          nextMonth <= dayjs().format('YYYY-MM') &&
-          recording.readingStatus !== 'READ'
-        ) {
-          setRecording((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  lastWaterValue:
-                    detail?.waterReading?.value ?? prev.lastWaterValue,
-                  lastWaterMonth:
-                    detail?.waterReading?.month ?? prev.lastWaterMonth,
-                  lastPowerValue:
-                    detail?.powerReading?.value ?? prev.lastPowerValue,
-                  lastPowerMonth:
-                    detail?.powerReading?.month ?? prev.lastPowerMonth,
-                }
-              : prev,
-          );
-          setRecordingMonth(dayjs(`${nextMonth}-01`));
-          void refreshRooms();
-          if (historyRoom) void historyQuery.refetch();
-          return;
-        }
-        chainRef.current = false;
         setRecording(null);
-        setRecordingMonth(undefined);
-        void refreshRooms();
+        void refreshTasks();
         if (historyRoom) void historyQuery.refetch();
       },
       onError: showError,
@@ -233,7 +177,7 @@ export function RoomsReadingTab({
       );
       setCorrecting(null);
       if (historyRoom) void historyQuery.refetch();
-      void refreshRooms();
+      void refreshTasks();
     } catch (error) {
       // 部分读数可能已更正成功，刷新历史让界面回到真实状态
       showError(error);
@@ -244,10 +188,10 @@ export function RoomsReadingTab({
   /** 关闭批量录入弹窗后清空勾选，避免残留指向已抄完任务的选中态 */
   const closeBatchModal = () => {
     setBatchOpen(false);
-    setSelectedLeaseIds([]);
+    setSelectedTaskIds([]);
   };
 
-  const columns: ResizableColumnType<MeterReadingRoomDto>[] = [
+  const columns: ResizableColumnType<MeterReadingTaskDto>[] = [
     {
       title: '公寓-房间',
       key: 'room',
@@ -263,12 +207,19 @@ export function RoomsReadingTab({
       render: (tenantId: string) => tenantNames.get(tenantId) ?? '-',
     },
     {
-      title: '出账倒计时',
-      dataIndex: 'nextBillingDate',
-      width: 105,
+      title: '应抄月份',
+      dataIndex: 'month',
+      width: 100,
       minWidth: 90,
+      render: (month: string) => formatMonth(month),
+    },
+    {
+      title: '出账倒计时',
+      dataIndex: 'billingDate',
+      width: 110,
+      minWidth: 95,
       render: (_, row) => (
-        <BillingCountdownCell nextBillingDate={row.nextBillingDate} />
+        <BillingCountdownCell nextBillingDate={row.billingDate} />
       ),
     },
     {
@@ -280,37 +231,27 @@ export function RoomsReadingTab({
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
           startDate={row.startDate}
-          nextBillingDate={row.nextBillingDate}
+          nextBillingDate={row.billingDate}
         />
       ),
     },
     {
-      title: '最近抄表月份',
-      key: 'lastReadingMonth',
-      width: 105,
-      minWidth: 90,
-      render: (_, row) => {
-        const months = [row.lastWaterMonth, row.lastPowerMonth]
-          .filter((m): m is string => !!m)
-          .sort();
-        return months.length ? formatMonth(months[months.length - 1]) : '-';
-      },
+      title: '上一期水表读数',
+      key: 'previousWater',
+      width: 140,
+      minWidth: 110,
+      align: 'right',
+      render: (_, row) =>
+        previousReadingText(row.previousWaterValue, row.previousWaterMonth),
     },
     {
-      title: '最近水表读数',
-      dataIndex: 'lastWaterValue',
-      width: 110,
-      minWidth: 90,
+      title: '上一期电表读数',
+      key: 'previousPower',
+      width: 140,
+      minWidth: 110,
       align: 'right',
-      render: (v: number | null) => v ?? '-',
-    },
-    {
-      title: '最近电表读数',
-      dataIndex: 'lastPowerValue',
-      width: 110,
-      minWidth: 90,
-      align: 'right',
-      render: (v: number | null) => v ?? '-',
+      render: (_, row) =>
+        previousReadingText(row.previousPowerValue, row.previousPowerMonth),
     },
     {
       title: '操作',
@@ -318,27 +259,41 @@ export function RoomsReadingTab({
       width: 140,
       minWidth: 120,
       fixed: 'right',
-      render: (_, row) => (
-        <>
-          <Button type="link" size="small" onClick={() => setRecording(row)}>
-            录入读数
+      render: (_, row) =>
+        row.readingStatus === 'INVALID' ? (
+          <Button
+            type="link"
+            size="small"
+            danger
+            onClick={() => setHistoryRoom(row)}
+          >
+            更正读数
           </Button>
-          <Button type="link" size="small" onClick={() => setHistoryRoom(row)}>
-            历史读数
-          </Button>
-        </>
-      ),
+        ) : (
+          <>
+            <Button type="link" size="small" onClick={() => setRecording(row)}>
+              录入读数
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setHistoryRoom(row)}
+            >
+              历史读数
+            </Button>
+          </>
+        ),
     },
   ];
 
   const batchButton = (
     <Button
       type="primary"
-      disabled={selectedRooms.length === 0}
+      disabled={selectedTasks.length === 0}
       onClick={() => setBatchOpen(true)}
     >
       批量录入读数
-      {selectedRooms.length > 0 ? `（${selectedRooms.length}）` : ''}
+      {selectedTasks.length > 0 ? `（${selectedTasks.length}）` : ''}
     </Button>
   );
 
@@ -351,45 +306,38 @@ export function RoomsReadingTab({
         onApartmentIdChange={setApartmentId}
         extra={batchButton}
       />
-      <ResizableTable<MeterReadingRoomDto>
-        rowKey="leaseId"
-        loading={roomsQuery.isLoading}
+      <ResizableTable<MeterReadingTaskDto>
+        rowKey="taskId"
+        loading={tasksQuery.isLoading}
         columns={columns}
-        dataSource={visibleRooms}
+        dataSource={tasks}
         rowSelection={{
-          selectedRowKeys: selectedLeaseIds,
-          onChange: setSelectedLeaseIds,
-          // 本月已抄的行不参与批量录入，避免误录重复读数
+          selectedRowKeys: selectedTaskIds,
+          onChange: setSelectedTaskIds,
+          // 读数异常任务读数齐全，需去更正而非重新录入，不参与批量补录
           getCheckboxProps: (row) => ({
-            disabled: row.readingStatus === 'READ',
+            disabled: row.readingStatus === 'INVALID',
           }),
         }}
         sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         locale={{
-          emptyText: <EmptyState icon="✅" text="当前没有待抄表的房间" />,
+          emptyText: <EmptyState icon="✅" text="当前没有待抄表的任务" />,
         }}
-        pagination={{ ...pagination.pagination, total: visibleRooms.length }}
+        pagination={{ ...pagination.pagination, total: tasks.length }}
       />
       <MeterReadingRecordModal
-        // 月份变化时重挂载表单，让补录链的下一期月份作为初始值生效
-        key={recordingMonth?.format('YYYY-MM') ?? 'record-modal'}
         open={!!recording}
         title={`录入读数${recording ? `（${recording.apartmentName}-${recording.roomNo}）` : ''}`}
         confirmLoading={recordMutation.isPending}
-        lastWaterValue={recording?.lastWaterValue}
-        lastPowerValue={recording?.lastPowerValue}
-        defaultMonth={
-          recordingMonth ??
-          (recording
-            ? defaultReadingMonth(recording.readingStatus, recording.startDate)
-            : undefined)
-        }
-        onCancel={() => {
-          chainRef.current = false;
-          setRecording(null);
-          setRecordingMonth(undefined);
-        }}
+        lastWaterValue={recording?.previousWaterValue}
+        lastPowerValue={recording?.previousPowerValue}
+        nextWaterValue={recording?.nextWaterValue}
+        nextWaterMonth={recording?.nextWaterMonth}
+        nextPowerValue={recording?.nextPowerValue}
+        nextPowerMonth={recording?.nextPowerMonth}
+        defaultMonth={recording ? dayjs(`${recording.month}-01`) : undefined}
+        onCancel={() => setRecording(null)}
         onSubmit={(payload) => {
           if (!recording) return;
           recordMutation.mutate({
@@ -415,10 +363,9 @@ export function RoomsReadingTab({
       />
       {batchOpen && (
         <BatchMeterReadingModal
-          rooms={selectedRooms}
-          defaultMonth={earliestReadingMonth(selectedRooms)}
+          tasks={selectedTasks}
           onClose={closeBatchModal}
-          onAnySaved={() => void refreshRooms()}
+          onAnySaved={() => void refreshTasks()}
         />
       )}
     </Space>

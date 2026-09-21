@@ -1,75 +1,41 @@
 import type { MeterReadingResponseDto } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
 import {
+  billingCountdownText,
   buildReadingCorrection,
   computeUtilityUsagePreview,
-  defaultReadingMonth,
-  earliestReadingMonth,
   mergeReadingsByMonth,
+  previousReadingText,
   type MergedReadingRow,
-  withinBillingWindow,
 } from './meter-reading';
 
-describe('defaultReadingMonth', () => {
-  it('缺初始读数默认补租约起始月', () => {
-    expect(
-      defaultReadingMonth('MISSING_INITIAL', '2025-07-15').isSame(
-        dayjs('2025-07-15'),
-      ),
-    ).toBe(true);
+describe('previousReadingText', () => {
+  it('已录显示读数', () => {
+    expect(previousReadingText(130, '2025-02')).toBe('130');
   });
 
-  it('其余状态或缺失起始日回落当月', () => {
-    expect(
-      defaultReadingMonth('PENDING', '2025-07-15').isSame(dayjs(), 'day'),
-    ).toBe(true);
-    expect(
-      defaultReadingMonth('MISSING_INITIAL', null).isSame(dayjs(), 'day'),
-    ).toBe(true);
+  it('上一期应抄月份未录时提示待补录，而不是回落到更早旧读数', () => {
+    expect(previousReadingText(null, '2025-02')).toBe('待补录 2025-02');
+  });
+
+  it('无上一期参照显示 -', () => {
+    expect(previousReadingText(null, null)).toBe('-');
   });
 });
 
-describe('earliestReadingMonth', () => {
-  it('取各任务应抄月份中最早的（缺初始读数起始月早于当月）', () => {
-    expect(
-      earliestReadingMonth([
-        { readingStatus: 'PENDING', startDate: '2025-01-01' },
-        { readingStatus: 'MISSING_INITIAL', startDate: '2024-12-01' },
-      ]).isSame(dayjs('2024-12-01')),
-    ).toBe(true);
+describe('billingCountdownText', () => {
+  it('已过出账日显示逾期天数', () => {
+    expect(billingCountdownText(-3)).toBe('已逾期 3 天');
   });
 
-  it('空列表回落当月', () => {
-    expect(earliestReadingMonth([]).isSame(dayjs(), 'day')).toBe(true);
-  });
-});
-
-describe('withinBillingWindow', () => {
-  /** 距今 N 天后的日期（ISO 字符串） */
-  const dateInDays = (days: number) =>
-    dayjs().add(days, 'day').format('YYYY-MM-DD');
-
-  it('缺初始读数与任务逾期视为立即处理，出账日在窗口外也保留', () => {
-    expect(withinBillingWindow(dateInDays(30), 5, 'MISSING_INITIAL')).toBe(
-      true,
-    );
-    expect(withinBillingWindow(dateInDays(30), 5, 'OVERDUE')).toBe(true);
+  it('今天/明天/N 天后出账', () => {
+    expect(billingCountdownText(0)).toBe('今天出账');
+    expect(billingCountdownText(1)).toBe('明天出账');
+    expect(billingCountdownText(5)).toBe('5 天后出账');
   });
 
-  it('已过出账日（含无出账日的逾期任务）在任何窗口都保留', () => {
-    expect(withinBillingWindow(dateInDays(-1), 5)).toBe(true);
-    expect(withinBillingWindow(dateInDays(-1), 1)).toBe(true);
-  });
-
-  it('待抄表只在出账窗口内保留，无出账日仅在不限窗口时显示', () => {
-    expect(withinBillingWindow(dateInDays(2), 5)).toBe(true);
-    expect(withinBillingWindow(dateInDays(6), 5)).toBe(false);
-    expect(withinBillingWindow(null, 5)).toBe(false);
-    expect(withinBillingWindow(null, null)).toBe(true);
-  });
-
-  it('不限窗口时全部显示', () => {
-    expect(withinBillingWindow(dateInDays(30), null)).toBe(true);
+  it('无出账日显示 -', () => {
+    expect(billingCountdownText(null)).toBe('-');
   });
 });
 

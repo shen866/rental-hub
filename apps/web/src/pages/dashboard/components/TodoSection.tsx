@@ -111,7 +111,7 @@ export default function TodoSection({
           <TodoItem
             tone="blue"
             icon={<SearchOutlined />}
-            title={`${meterTodoCount} 间房本月待抄表`}
+            title={`${meterTodoCount} 项抄表任务待处理`}
             sub="缺读数会阻塞出账，请在出账日前录齐"
             goText="去抄表 →"
             onClick={() => void navigate('/meter-readings')}
@@ -120,7 +120,7 @@ export default function TodoSection({
           <TodoItem
             tone="amber"
             icon={<CalendarOutlined />}
-            title={`3 天内 ${upcomingSummary?.total ?? 0} 间房即将出账，${upcomingSummary?.ready ?? 0} 间已录 / ${upcomingSummary?.pending ?? 0} 间待抄表`}
+            title={`3 天内 ${upcomingSummary?.total ?? 0} 项读数即将出账`}
             sub="提前录读数，出账当天账单直接带水电金额"
             goText="去抄表 →"
             onClick={() => void navigate('/meter-readings')}

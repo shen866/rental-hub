@@ -8,13 +8,13 @@ import {
 } from 'class-validator';
 import { RecordMeterReadingDto } from './record-meter-reading.dto';
 
-/** 批量录入抄表读数请求（逐房间一条，独立事务、部分成功） */
+/** 批量录入抄表读数请求（逐任务一条，独立事务、部分成功） */
 export class RecordMeterReadingsBatchDto {
-  /** 最多 100 个房间 */
+  /** 最多 100 条任务 */
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
-  @ArrayUnique((item: RecordMeterReadingDto) => item.roomId)
+  @ArrayUnique((item: RecordMeterReadingDto) => `${item.roomId}:${item.month}`)
   @ValidateNested({ each: true })
   @Type(() => RecordMeterReadingDto)
   readings: RecordMeterReadingDto[];

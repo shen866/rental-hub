@@ -1,10 +1,9 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import dayjs from 'dayjs';
 import { useMeterReadingsControllerRecordBatch } from '@rental-hub/api-client';
 import type {
   MeterReadingBatchItemResultDto,
-  MeterReadingRoomDto,
+  MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import {
   createMutationMock,
@@ -18,37 +17,45 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => ({
   useMeterReadingsControllerRecordBatch: vi.fn(),
 }));
 
-const makeRoom = (
-  overrides: Partial<MeterReadingRoomDto>,
-): MeterReadingRoomDto =>
+const makeTask = (
+  overrides: Partial<MeterReadingTaskDto>,
+): MeterReadingTaskDto =>
   ({
+    taskId: `lease-${overrides.roomId}:${overrides.month ?? '2025-02'}`,
     leaseId: `lease-${overrides.roomId}`,
     tenantId: 'tenant-1',
     roomNo: '101',
     apartmentId: 'apt-1',
     apartmentName: '公寓A',
-    lastWaterMonth: null,
-    lastWaterValue: null,
-    lastPowerMonth: null,
-    lastPowerValue: null,
-    nextBillingDate: null,
-    readingsReady: false,
+    month: '2025-02',
+    billingDate: '2025-02-01',
+    startDate: '2025-01-01',
+    previousWaterMonth: null,
+    previousWaterValue: null,
+    previousPowerMonth: null,
+    previousPowerValue: null,
     readingStatus: 'PENDING',
     ...overrides,
-  }) as MeterReadingRoomDto;
+  }) as MeterReadingTaskDto;
 
-const rooms = [
-  makeRoom({
+const tasks = [
+  makeTask({
     roomId: 'room-1',
     roomNo: '101',
-    lastWaterValue: 100,
-    lastPowerValue: 200,
+    month: '2025-02',
+    previousWaterMonth: '2025-01',
+    previousWaterValue: 100,
+    previousPowerMonth: '2025-01',
+    previousPowerValue: 200,
   }),
-  makeRoom({
+  makeTask({
     roomId: 'room-2',
     roomNo: '102',
-    lastWaterValue: 300,
-    lastPowerValue: 400,
+    month: '2025-03',
+    previousWaterMonth: '2025-02',
+    previousWaterValue: 300,
+    previousPowerMonth: '2025-02',
+    previousPowerValue: 400,
   }),
 ];
 
@@ -57,7 +64,7 @@ function setupModal() {
   const onAnySaved = vi.fn();
   renderWithProviders(
     <BatchMeterReadingModal
-      rooms={rooms}
+      tasks={tasks}
       onClose={onClose}
       onAnySaved={onAnySaved}
     />,
@@ -83,16 +90,18 @@ describe('BatchMeterReadingModal', () => {
     batch.mutate.mockClear();
   });
 
-  it('一行一房展示待抄房间并预填上期读数', () => {
+  it('一行一任务展示应抄月份与房间并预填上期读数', () => {
     setupModal();
     expect(screen.getByText('公寓A-101')).toBeInTheDocument();
     expect(screen.getByText('公寓A-102')).toBeInTheDocument();
+    expect(screen.getByText('2025-02')).toBeInTheDocument();
+    expect(screen.getByText('2025-03')).toBeInTheDocument();
     expect(readingInput(0, 'water')).toHaveDisplayValue('100.00');
     expect(readingInput(0, 'power')).toHaveDisplayValue('200.00');
     expect(readingInput(1, 'water')).toHaveDisplayValue('300.00');
   });
 
-  it('提交全部：一次 mutate 提交所有房间的读数载荷', async () => {
+  it('提交全部：按各任务应抄月份提交读数载荷', async () => {
     setupModal();
     await userEvent.clear(readingInput(0, 'water'));
     await userEvent.type(readingInput(0, 'water'), '130');
@@ -107,14 +116,14 @@ describe('BatchMeterReadingModal', () => {
         readings: [
           {
             roomId: 'room-1',
-            month: dayjs().format('YYYY-MM'),
+            month: '2025-02',
             waterValue: 130,
             powerValue: 200,
             note: undefined,
           },
           {
             roomId: 'room-2',
-            month: dayjs().format('YYYY-MM'),
+            month: '2025-03',
             waterValue: 300,
             powerValue: 460,
             note: undefined,
@@ -160,7 +169,7 @@ describe('BatchMeterReadingModal', () => {
     expect(batch.mutate).not.toHaveBeenCalled();
   });
 
-  it('移除一行后提交不含该房间', async () => {
+  it('移除一行后提交不含该任务', async () => {
     setupModal();
     // 深层 Table 内的按钮用可见文本查询：jsdom 30 的 getComputedStyle 在 role 查询的
     // isInaccessible 中对深层嵌套元素存在指数级性能缺陷，高并发下会导致测试卡死

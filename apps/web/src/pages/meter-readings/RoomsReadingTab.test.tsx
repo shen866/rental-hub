@@ -1,18 +1,17 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import dayjs from 'dayjs';
 import {
   useApartmentsControllerListOptions,
   useMeterReadingsControllerCorrect,
   useMeterReadingsControllerList,
-  useMeterReadingsControllerListRooms,
+  useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecord,
   useMeterReadingsControllerRecordBatch,
   useTenantsControllerList,
 } from '@rental-hub/api-client';
 import type {
   MeterReadingBatchItemResultDto,
-  MeterReadingRoomDto,
+  MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import {
   createMutationMock,
@@ -24,7 +23,7 @@ import { RoomsReadingTab } from './RoomsReadingTab';
 
 vi.mock('@rental-hub/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@rental-hub/api-client')>()),
-  useMeterReadingsControllerListRooms: vi.fn(),
+  useMeterReadingsControllerListTasks: vi.fn(),
   useTenantsControllerList: vi.fn(),
   useMeterReadingsControllerList: vi.fn(),
   useMeterReadingsControllerRecord: vi.fn(),
@@ -33,42 +32,33 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => ({
   useApartmentsControllerListOptions: vi.fn(),
 }));
 
-const makeRoom = (
-  overrides: Partial<MeterReadingRoomDto>,
-): MeterReadingRoomDto =>
+const makeTask = (
+  overrides: Partial<MeterReadingTaskDto>,
+): MeterReadingTaskDto =>
   ({
+    taskId: `lease-${overrides.roomId}:${overrides.month ?? '2025-02'}`,
     leaseId: `lease-${overrides.roomId}`,
     tenantId: 'tenant-1',
     roomNo: '101',
     apartmentId: 'apt-1',
     apartmentName: '公寓A',
-    lastWaterReadingDate: '2026-09-01',
-    lastWaterValue: 100,
-    lastPowerReadingDate: '2026-09-01',
-    lastPowerValue: 200,
-    nextBillingDate: dayjs().add(2, 'day').format('YYYY-MM-DD'),
-    readingsReady: false,
+    month: '2025-02',
+    billingDate: '2025-02-01',
+    startDate: '2025-01-01',
+    previousWaterMonth: null,
+    previousWaterValue: 100,
+    previousPowerMonth: null,
+    previousPowerValue: 200,
     readingStatus: 'PENDING',
     ...overrides,
-  }) as MeterReadingRoomDto;
+  }) as MeterReadingTaskDto;
 
-const missingStartDate = dayjs().subtract(2, 'month');
-const rooms = [
-  makeRoom({ roomId: 'room-1', roomNo: '101' }),
-  makeRoom({ roomId: 'room-2', roomNo: '102', readingStatus: 'READ' }),
-  // 缺初始读数：出账日在 5 天窗口之外也必须保持可见
-  makeRoom({
-    roomId: 'room-3',
-    roomNo: '103',
-    readingStatus: 'MISSING_INITIAL',
-    startDate: missingStartDate.format('YYYY-MM-DD'),
-    lastWaterValue: null,
-    lastPowerValue: null,
-    nextBillingDate: dayjs().add(10, 'day').format('YYYY-MM-DD'),
-  }),
+const tasks = [
+  makeTask({ roomId: 'room-1', taskId: 'l1:2025-02', roomNo: '101' }),
+  makeTask({ roomId: 'room-2', taskId: 'l2:2025-02', roomNo: '102' }),
 ];
 
-const roomsMock = createQueryMock({ items: rooms, total: rooms.length });
+const tasksMock = createQueryMock({ items: tasks, total: tasks.length });
 const tenantsMock = createQueryMock({ items: [], total: 0 });
 const historyMock = createQueryMock({ items: [], total: 0 });
 const apartmentOptionsMock = createQueryMock({
@@ -97,7 +87,7 @@ describe('RoomsReadingTab 行选择批量录入', () => {
   }>();
 
   beforeEach(() => {
-    mockHook(useMeterReadingsControllerListRooms, roomsMock.hook);
+    mockHook(useMeterReadingsControllerListTasks, tasksMock.hook);
     mockHook(useTenantsControllerList, tenantsMock.hook);
     mockHook(useMeterReadingsControllerList, historyMock.hook);
     mockHook(useApartmentsControllerListOptions, apartmentOptionsMock.hook);
@@ -111,13 +101,7 @@ describe('RoomsReadingTab 行选择批量录入', () => {
     expect(batchButton()).toBeDisabled();
   });
 
-  it('本月已抄的行复选框禁用，待抄表行可选', () => {
-    setupTab();
-    expect(rowCheckbox('101')).toBeEnabled();
-    expect(rowCheckbox('102')).toBeDisabled();
-  });
-
-  it('勾选后按钮显示数量，点击打开弹窗且仅含勾选的房间', async () => {
+  it('勾选后按钮显示数量，点击打开弹窗且仅含勾选的任务', async () => {
     setupTab();
     await userEvent.click(rowCheckbox('101'));
     expect(batchButton()).toHaveTextContent('批量录入读数（1）');
@@ -148,7 +132,7 @@ describe('RoomsReadingTab 行选择批量录入', () => {
   });
 });
 
-describe('RoomsReadingTab 缺初始读数任务', () => {
+describe('RoomsReadingTab 抄表任务视角', () => {
   const record = createMutationMock();
   const correct = createMutationMock();
   const batch = createMutationMock<{
@@ -156,7 +140,7 @@ describe('RoomsReadingTab 缺初始读数任务', () => {
   }>();
 
   beforeEach(() => {
-    mockHook(useMeterReadingsControllerListRooms, roomsMock.hook);
+    mockHook(useMeterReadingsControllerListTasks, tasksMock.hook);
     mockHook(useTenantsControllerList, tenantsMock.hook);
     mockHook(useMeterReadingsControllerList, historyMock.hook);
     mockHook(useApartmentsControllerListOptions, apartmentOptionsMock.hook);
@@ -165,41 +149,24 @@ describe('RoomsReadingTab 缺初始读数任务', () => {
     mockHook(useMeterReadingsControllerRecordBatch, batch.hook);
   });
 
-  /** 某房间所在行元素 */
-  const rowOf = (roomNo: string) => {
-    const row = screen.getByText(`公寓A-${roomNo}`).closest('tr');
-    if (!row) throw new Error(`找不到房间 ${roomNo} 所在行`);
-    return row;
-  };
-
-  it('显示缺失的起始月份，且在出账窗口之外仍可见', () => {
+  it('以任务为行展示应抄月份，且按当前出账窗口请求后端', () => {
     setupTab();
-    expect(screen.getByText('公寓A-103')).toBeInTheDocument();
-    expect(
-      screen.getByText(`缺少 ${missingStartDate.format('YYYY-MM')} 读数`),
-    ).toBeInTheDocument();
+    expect(screen.getAllByText('应抄月份').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('2025-02').length).toBeGreaterThan(0);
+    expect(useMeterReadingsControllerListTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ upcomingDays: 5 }),
+    );
   });
 
-  it('录入弹窗默认选中缺失的起始月', async () => {
+  it('录入弹窗默认选中该任务的应抄月份', async () => {
     setupTab();
+    const row = screen.getByText('公寓A-101').closest('tr');
+    if (!row) throw new Error('找不到房间所在行');
     await userEvent.click(
-      within(rowOf('103')).getByRole('button', { name: '录入读数' }),
+      within(row).getByRole('button', { name: '录入读数' }),
     );
     expect(
-      within(screen.getByRole('dialog')).getByDisplayValue(
-        missingStartDate.format('YYYY-MM'),
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it('批量录入弹窗默认月份取勾选任务中最早的应抄月份', async () => {
-    setupTab();
-    await userEvent.click(within(rowOf('103')).getByRole('checkbox'));
-    await userEvent.click(batchButton());
-    expect(
-      within(screen.getByRole('dialog')).getByDisplayValue(
-        missingStartDate.format('YYYY-MM'),
-      ),
+      within(screen.getByRole('dialog')).getByDisplayValue('2025-02'),
     ).toBeInTheDocument();
   });
 });

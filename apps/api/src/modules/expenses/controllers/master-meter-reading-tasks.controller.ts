@@ -1,8 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
+import { ListMasterMeterReadingTasksQueryDto } from '../dto/list-master-meter-reading-tasks-query.dto';
 import { MasterLeaseReadingTaskDto } from '../dto/master-lease-reading-task.dto';
 import { MasterMeterService } from '../services/master-meter.service';
 
@@ -16,10 +17,10 @@ export class MasterMeterReadingTasksController {
   @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
   @ApiOperation({
     summary:
-      '总表抄表任务列表（生效拿房合同 + 最新总表读数 + 抄表任务状态，按紧急程度排序）',
+      '总表抄表任务列表（每个拿房合同的每个应抄月份一条，仅含读数未齐的任务，按紧急程度排序）',
   })
   @ApiOkResponse({ type: PaginatedResponse(MasterLeaseReadingTaskDto) })
-  listTasks() {
-    return this.masterMeterService.listTasks();
+  listTasks(@Query() query: ListMasterMeterReadingTasksQueryDto) {
+    return this.masterMeterService.listTasks(query);
   }
 }

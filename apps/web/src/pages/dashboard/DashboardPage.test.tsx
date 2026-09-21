@@ -9,7 +9,7 @@ import {
   useLedgerControllerApartmentPeriod,
   useLedgerControllerOverview,
   useMasterLeasesControllerExpiring,
-  useMeterReadingsControllerListRooms,
+  useMeterReadingsControllerListTasks,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
 import {
@@ -38,7 +38,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerPendingSummary: vi.fn(),
     useBillsControllerList: vi.fn(),
     useMasterLeasesControllerExpiring: vi.fn(),
-    useMeterReadingsControllerListRooms: vi.fn(),
+    useMeterReadingsControllerListTasks: vi.fn(),
     usePaymentsControllerList: vi.fn(),
   };
 });
@@ -115,16 +115,23 @@ function buildBills() {
   ];
 }
 
-function makeMeterRoom(overrides: Record<string, unknown> = {}) {
+function makeMeterTask(overrides: Record<string, unknown> = {}) {
   return {
+    taskId: 'lease-1:2026-08',
     leaseId: 'lease-1',
     tenantId: 'tenant-1',
     roomId: 'room-1',
     roomNo: '101',
     apartmentId: 'apt-1',
-    nextBillingDate: daysFromNow(1),
-    readingsReady: true,
-    readingStatus: 'READ',
+    apartmentName: '幸福公寓',
+    month: '2026-08',
+    billingDate: daysFromNow(1),
+    startDate: '2026-01-01',
+    previousWaterMonth: null,
+    previousWaterValue: null,
+    previousPowerMonth: null,
+    previousPowerValue: null,
+    readingStatus: 'PENDING',
     ...overrides,
   };
 }
@@ -158,23 +165,26 @@ const expiringMasterLeasesQuery = createQueryMock({
   expiringSoon: [{ id: 'ml-1' }],
   expired: [{ id: 'ml-2' }],
 });
-// 抄表任务全量：101 本月已抄明日出账；202 待抄表 2 天后出账；303 已抄但 10 天后才出账；
-// 404 出账日已过仍缺读数（出账游标停在出账日，仍算 3 天内待出账）
-const meterRoomsQuery = createQueryMock({
+// 抄表任务：101 明日出账（未来，未到期）；202 两日后出账；303 十日后出账；
+// 404 出账日已过仍缺读数（已逾期，计入待处理）
+const meterTasksQuery = createQueryMock({
   items: [
-    makeMeterRoom(),
-    makeMeterRoom({
+    makeMeterTask(),
+    makeMeterTask({
+      taskId: 'lease-2:2026-08',
       roomNo: '202',
-      readingsReady: false,
-      readingStatus: 'PENDING',
-      nextBillingDate: daysFromNow(2),
+      billingDate: daysFromNow(2),
     }),
-    makeMeterRoom({ roomNo: '303', nextBillingDate: daysFromNow(10) }),
-    makeMeterRoom({
+    makeMeterTask({
+      taskId: 'lease-3:2026-08',
+      roomNo: '303',
+      billingDate: daysFromNow(10),
+    }),
+    makeMeterTask({
+      taskId: 'lease-4:2026-08',
       roomNo: '404',
-      readingsReady: false,
       readingStatus: 'OVERDUE',
-      nextBillingDate: daysAgo(1),
+      billingDate: daysAgo(1),
     }),
   ],
   total: 4,
@@ -223,7 +233,7 @@ beforeEach(() => {
   mockHook(useBillsControllerPendingSummary, pendingSummaryQuery.hook);
   mockHook(useBillsControllerList, billsQuery.hook);
   mockHook(useMasterLeasesControllerExpiring, expiringMasterLeasesQuery.hook);
-  mockHook(useMeterReadingsControllerListRooms, meterRoomsQuery.hook);
+  mockHook(useMeterReadingsControllerListTasks, meterTasksQuery.hook);
   mockHook(usePaymentsControllerList, paymentsQuery.hook);
 });
 
@@ -344,27 +354,25 @@ describe('DashboardPage 逾期提醒与待办', () => {
     ).toBeInTheDocument();
   });
 
-  it('本月待抄表按任务状态统计，即将出账只含 3 天内待出账房间', () => {
+  it('抄表待办按任务口径统计：已到期计入待处理，3 天内出账单独提示', () => {
     setupDashboard();
 
-    // 非「本月已抄」的 202（待抄表）与 404（逾期）计入，101/303 已抄不计入
-    expect(screen.getByText('2 间房本月待抄表')).toBeInTheDocument();
-    // 101/202/404 在 3 天窗口内（404 已过出账日）；303 十天后出账不计入
-    expect(
-      screen.getByText('3 天内 3 间房即将出账，1 间已录 / 2 间待抄表'),
-    ).toBeInTheDocument();
+    // 仅已逾期（出账日已过）的 404 计入待处理；未来出账的 101/202/303 不计入
+    expect(screen.getByText('1 项抄表任务待处理')).toBeInTheDocument();
+    // 101 明日、202 两日后出账在 3 天窗口内；303 十日后不计入
+    expect(screen.getByText('3 天内 2 项读数即将出账')).toBeInTheDocument();
   });
 
   it('抄表接口无权限时静默隐藏抄表与出账待办', () => {
-    mockHook(useMeterReadingsControllerListRooms, () => ({
+    mockHook(useMeterReadingsControllerListTasks, () => ({
       data: undefined,
       isSuccess: false,
       isLoading: false,
     }));
     setupDashboard();
 
-    expect(screen.queryByText(/间房本月待抄表/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/间房即将出账/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/项抄表任务待处理/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/项读数即将出账/)).not.toBeInTheDocument();
   });
 });
 

@@ -1,5 +1,5 @@
 import { Space, Typography } from 'antd';
-import type { MeterReadingRoomDtoReadingStatus } from '@rental-hub/api-client';
+import type { MeterReadingTaskDtoReadingStatus } from '@rental-hub/api-client';
 import { formatMonth } from '../../lib/format';
 import {
   billingCountdownText,
@@ -9,18 +9,19 @@ import StatusTag, { type StatusTone } from '../StatusTag';
 
 /** 抄表任务状态展示元信息（分表/总表共用同一套状态语义） */
 const TASK_STATUS_META: Record<
-  MeterReadingRoomDtoReadingStatus,
+  MeterReadingTaskDtoReadingStatus,
   { label: string; tone: StatusTone }
 > = {
   MISSING_INITIAL: { label: '缺初始读数', tone: 'red' },
   OVERDUE: { label: '任务逾期', tone: 'red' },
+  INVALID: { label: '读数异常', tone: 'red' },
   PENDING: { label: '待抄表', tone: 'amber' },
   READ: { label: '本月已抄', tone: 'green' },
 };
 
 interface MeterReadingTaskStatusTagProps {
-  status: MeterReadingRoomDtoReadingStatus;
-  /** 下次出账日（待抄表状态展示倒计时天数用） */
+  status: MeterReadingTaskDtoReadingStatus;
+  /** 该任务的出账日（待抄表/逾期状态展示倒计时用） */
   nextBillingDate?: string | null;
   /** 租约/合同起始日（缺初始读数状态展示缺失月份用） */
   startDate?: string | null;
@@ -35,7 +36,7 @@ export function MeterReadingTaskStatusTag({
   const meta = TASK_STATUS_META[status];
   if (!meta) return <StatusTag>{status}</StatusTag>;
   const secondaryText =
-    status === 'PENDING'
+    status === 'PENDING' || status === 'OVERDUE'
       ? billingCountdownText(daysUntilBilling(nextBillingDate))
       : status === 'MISSING_INITIAL' && startDate
         ? `缺少 ${formatMonth(startDate)} 读数`

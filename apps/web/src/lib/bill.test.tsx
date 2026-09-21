@@ -4,6 +4,7 @@ import {
   billName,
   depositBillName,
   isRefundDueBill,
+  pendingReadingReason,
   renderBillContent,
 } from './bill';
 
@@ -149,5 +150,31 @@ describe('renderBillContent', () => {
     ]);
     const { container } = render(<>{renderBillContent(bill)}</>);
     expect(container.textContent).toBe('租金 2,000.00 ＋ 押金 800.00');
+  });
+});
+
+describe('pendingReadingReason', () => {
+  const pendingBill = (confirmation: BillItem['confirmation']): Bill =>
+    ({
+      status: 'PENDING',
+      items: [{ category: 'UTILITY', confirmation }],
+    }) as unknown as Bill;
+
+  it('水电条目读数异常时返回 INVALID_READING（应更正）', () => {
+    expect(pendingReadingReason(pendingBill('INVALID_READING'))).toBe(
+      'INVALID_READING',
+    );
+  });
+
+  it('仅缺读数时返回 MISSING_READING（应补录）', () => {
+    expect(pendingReadingReason(pendingBill('MISSING_READING'))).toBe(
+      'MISSING_READING',
+    );
+  });
+
+  it('非待抄表账单返回 null', () => {
+    expect(
+      pendingReadingReason({ status: 'UNPAID', items: [] } as unknown as Bill),
+    ).toBeNull();
   });
 });

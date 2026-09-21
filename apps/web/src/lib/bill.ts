@@ -1,6 +1,7 @@
 import dayjs from 'dayjs';
 import {
   BillItemCategory,
+  BillItemConfirmation,
   BillSource,
   BillStatus,
   type Bill,
@@ -29,6 +30,35 @@ export function isBackfillablePendingBill(bill: Bill): boolean {
       (item) => item.category === BillItemCategory.UTILITY,
     )
   );
+}
+
+/** 待抄表账单的待处理原因 */
+export type PendingReadingReason = 'MISSING_READING' | 'INVALID_READING';
+
+/**
+ * 待抄表账单的待处理原因：水电条目中存在读数异常（本期小于上期）→ 需更正；
+ * 否则存在缺读数条目 → 需补录；非待抄表或无水电站问题返回 null。
+ */
+export function pendingReadingReason(
+  bill: Pick<Bill, 'status' | 'items'>,
+): PendingReadingReason | null {
+  if (bill.status !== BillStatus.PENDING) return null;
+  const utility = (bill.items ?? []).filter(
+    (item) => item.category === BillItemCategory.UTILITY,
+  );
+  if (
+    utility.some(
+      (item) => item.confirmation === BillItemConfirmation.INVALID_READING,
+    )
+  )
+    return 'INVALID_READING';
+  if (
+    utility.some(
+      (item) => item.confirmation === BillItemConfirmation.MISSING_READING,
+    )
+  )
+    return 'MISSING_READING';
+  return null;
 }
 
 /** 账单是否逾期（派生：截止日已过且未结清）；无截止日的账单不参与逾期判断 */

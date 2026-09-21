@@ -55,12 +55,14 @@ describe('MeterReadingsService', () => {
     retryBillBilling: jest.Mock;
     recalculateRoomUtilityBills: jest.Mock;
     getPendingBillingDate: jest.Mock;
+    getRequiredReadingMonths: jest.Mock;
     calculateBillingPeriods: jest.Mock;
     billUpTo: jest.Mock;
   };
   let leaseQueryService: {
     findByRoomOnDate: jest.Mock;
     findActivePaginated: jest.Mock;
+    findById: jest.Mock;
   };
   let metersService: { findOrCreateRoomMeter: jest.Mock };
 
@@ -83,17 +85,20 @@ describe('MeterReadingsService', () => {
     meterRepo = createRepoMock();
     roomsRepo = createRepoMock();
     billsRepo = createRepoMock();
+    billsRepo.find.mockResolvedValue([]);
     billItemsRepo = createRepoMock();
     billingEngine = {
       retryBillBilling: jest.fn(),
       recalculateRoomUtilityBills: jest.fn().mockResolvedValue([]),
       getPendingBillingDate: jest.fn().mockReturnValue(null),
+      getRequiredReadingMonths: jest.fn().mockReturnValue([]),
       calculateBillingPeriods: jest.fn(),
       billUpTo: jest.fn().mockResolvedValue({ billIds: [] }),
     };
     leaseQueryService = {
       findByRoomOnDate: jest.fn(),
       findActivePaginated: jest.fn(),
+      findById: jest.fn(),
     };
     metersService = {
       findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
@@ -421,8 +426,8 @@ describe('MeterReadingsService', () => {
     });
   });
 
-  describe('listRooms', () => {
-    /** listRooms 走分页查询，统一包装为 { items, total } */
+  describe('listTasks', () => {
+    /** listTasks 内部仍走 findActivePaginated，统一包装为 { items, total } */
     const paged = <T>(items: T[]) => ({ items, total: items.length });
 
     const makeLease = (id: string, roomNo: string) => ({
@@ -431,6 +436,7 @@ describe('MeterReadingsService', () => {
       tenantId: 't1',
       status: LeaseStatus.ACTIVE,
       startDate: '2025-01-01',
+      rentCycle: 'MONTHLY',
       room: {
         id: `room-${id}`,
         roomNo,
@@ -453,254 +459,282 @@ describe('MeterReadingsService', () => {
       value,
     });
 
-    /** mock 租约归属读数条数统计（缺初始读数判定） */
-    const mockReadingCounts = (rows: { leaseId: string; count: string }[]) => {
-      meterReadingsRepo.createQueryBuilder.mockReturnValue({
-        select: jest.fn().mockReturnThis(),
-        addSelect: jest.fn().mockReturnThis(),
-        where: jest.fn().mockReturnThis(),
-        groupBy: jest.fn().mockReturnThis(),
-        getRawMany: jest.fn().mockResolvedValue(rows),
-      });
+    const startOfThisMonth = dayjs.utc().startOf('month');
+    const monthAt = (offset: number) =>
+      startOfThisMonth.add(offset, 'month').format('YYYY-MM');
+    /** 应抄月份：月首即该月出账日，偏移为负即已逾期 */
+    const requiredAt = (offset: number) => ({
+      month: startOfThisMonth.add(offset, 'month').toDate(),
+      billingDate: startOfThisMonth.add(offset, 'month').toDate(),
+    });
+    /** 按租约 id 指定应抄月份序列 */
+    const mockRequired = (
+      byLease: Record<string, ReturnType<typeof requiredAt>[]>,
+    ) => {
+      billingEngine.getRequiredReadingMonths.mockImplementation(
+        (lease: { id: string }) => byLease[lease.id] ?? [],
+      );
     };
 
-    /** 导入租约夹具：水电均按表计费并登记迁入起算读数 */
-    const makeImportedLease = (id: string, roomNo: string) => ({
-      ...makeLease(id, roomNo),
-      importHandover: {
-        rentFrom: '2025-09-15',
-        managementStatus: 'MANAGED',
-        waterBillingMode: 'METERED',
-        powerBillingMode: 'METERED',
-        waterReadingId: `${id}-wr`,
-        powerReadingId: `${id}-pr`,
-      },
-    });
-
-    it('返回各房间本租约最新水电读数，无读数房间为 null', async () => {
+    it('每个应抄月份一条任务，已抄月份不再出现', async () => {
       leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeLease('l1', '101'), makeLease('l2', '102')]),
+        paged([makeLease('l1', '101')]),
       );
       meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, '2025-02', 130),
-        reading('l1', MeterType.WATER, '2025-01', 100),
-        reading('l1', MeterType.POWER, '2025-02', 260),
+        reading('l1', MeterType.WATER, monthAt(-1), 130),
+        reading('l1', MeterType.POWER, monthAt(-1), 260),
       ]);
-      mockReadingCounts([]);
-      const result = await service.listRooms({});
-      expect(leaseQueryService.findActivePaginated).toHaveBeenCalledWith({});
-      expect(result.items).toHaveLength(2);
-      expect(result.total).toBe(2);
-      expect(result.items).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            leaseId: 'l1',
-            roomNo: '101',
-            apartmentName: '公寓A',
-            startDate: '2025-01-01',
-            lastWaterMonth: '2025-02',
-            lastWaterValue: 130,
-            lastPowerMonth: '2025-02',
-            lastPowerValue: 260,
-          }),
-          expect.objectContaining({
-            leaseId: 'l2',
-            lastWaterMonth: null,
-            lastWaterValue: null,
-            lastPowerMonth: null,
-            lastPowerValue: null,
-          }),
-        ]),
+      mockRequired({ l1: [requiredAt(-2), requiredAt(-1)] });
+
+      const result = await service.listTasks({});
+      expect(leaseQueryService.findActivePaginated).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1 }),
+      );
+      expect(result.items).toHaveLength(1);
+      expect(result.total).toBe(1);
+      expect(result.items[0]).toEqual(
+        expect.objectContaining({
+          taskId: `l1:${monthAt(-2)}`,
+          leaseId: 'l1',
+          roomNo: '101',
+          apartmentName: '公寓A',
+          month: monthAt(-2),
+        }),
       );
     });
 
-    it('按紧急程度排序：缺初始读数 > 任务逾期 > 待抄表 > 本月已抄', async () => {
-      const inTwoDays = dayjs.utc().add(2, 'day').startOf('day');
-      const currentMonth = dayjs.utc().format('YYYY-MM');
+    it('无任何读数时首条为缺初始读数，其后按出账日分逾期/待抄（当天出账不逾期）', async () => {
       leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([
-          makeLease('lRead', '201'),
-          makeLease('lPending', '202'),
-          makeLease('lOverdue', '203'),
-          makeLease('lMissing', '204'),
-        ]),
+        paged([makeLease('l1', '101')]),
       );
-      // lRead：本月已有本租约水电读数；lPending/lOverdue 仅陈年旧读数
-      // 生产查询按月份倒序返回，夹具保持同一顺序（最新在前）
-      meterReadingsRepo.find.mockResolvedValue([
-        reading('lRead', MeterType.WATER, currentMonth, 15),
-        reading('lRead', MeterType.POWER, currentMonth, 25),
-        reading('lPending', MeterType.WATER, '2000-01', 30),
-        reading('lPending', MeterType.POWER, '2000-01', 40),
-        reading('lOverdue', MeterType.WATER, '2000-01', 50),
-        reading('lOverdue', MeterType.POWER, '2000-01', 60),
-      ]);
-      mockReadingCounts([
-        { leaseId: 'lRead', count: '2' },
-        { leaseId: 'lPending', count: '2' },
-        { leaseId: 'lOverdue', count: '2' },
-      ]);
-      billingEngine.getPendingBillingDate.mockImplementation(
-        (lease: { id: string }) => {
-          if (lease.id === 'lRead' || lease.id === 'lPending')
-            return inTwoDays.toDate();
-          if (lease.id === 'lOverdue')
-            return dayjs.utc().subtract(1, 'day').startOf('day').toDate();
-          return dayjs.utc().add(10, 'day').startOf('day').toDate();
-        },
-      );
+      meterReadingsRepo.find.mockResolvedValue([]);
+      const dueToday = {
+        month: startOfThisMonth.toDate(),
+        billingDate: dayjs.utc().startOf('day').toDate(),
+      };
+      mockRequired({ l1: [requiredAt(-2), requiredAt(-1), dueToday] });
 
-      const result = await service.listRooms({});
-      expect(result.items.map((item) => item.leaseId)).toEqual([
-        'lMissing',
-        'lOverdue',
-        'lPending',
-        'lRead',
-      ]);
+      const result = await service.listTasks({});
       expect(result.items.map((item) => item.readingStatus)).toEqual([
         'MISSING_INITIAL',
         'OVERDUE',
         'PENDING',
-        'READ',
       ]);
-      expect(result.items[3]).toEqual(
-        expect.objectContaining({ readingsReady: true }),
-      );
+      expect(result.items.map((item) => item.month)).toEqual([
+        monthAt(-2),
+        monthAt(-1),
+        monthAt(0),
+      ]);
     });
 
-    it('本月读数未录按待抄表展示，出账日当天不算逾期', async () => {
+    it('任务展示应抄序列上一期的本租约读数作录入参考', async () => {
       leaseQueryService.findActivePaginated.mockResolvedValue(
         paged([makeLease('l1', '101')]),
       );
       meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, '2000-01', 10),
-        reading('l1', MeterType.POWER, '2000-01', 20),
+        reading('l1', MeterType.WATER, monthAt(-2), 100),
+        reading('l1', MeterType.POWER, monthAt(-2), 200),
       ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(
-        dayjs.utc().startOf('day').toDate(),
-      );
+      mockRequired({ l1: [requiredAt(-2), requiredAt(-1)] });
 
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
+      // 前一期（-2）已抄，本期（-1）未抄：上一期参照应指向 -2 的读数
+      const [task] = (await service.listTasks({})).items;
+      expect(task).toEqual(
         expect.objectContaining({
-          readingStatus: 'PENDING',
-          readingsReady: false,
+          month: monthAt(-1),
+          previousWaterMonth: monthAt(-2),
+          previousWaterValue: 100,
+          previousPowerMonth: monthAt(-2),
+          previousPowerValue: 200,
         }),
       );
     });
 
-    it('本月抄表即视为本月已抄（与下次出账日在哪个月无关）', async () => {
-      const inTwoDays = dayjs.utc().add(2, 'day').startOf('day');
-      const currentMonth = dayjs.utc().format('YYYY-MM');
+    it('连续两期缺抄时，后一期的上一期参照指向未录的前一期而非更早旧读数', async () => {
       leaseQueryService.findActivePaginated.mockResolvedValue(
         paged([makeLease('l1', '101')]),
       );
+      // 仅更早的 -3 有读数；-2、-1 两期均缺抄
       meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, currentMonth, 12),
-        reading('l1', MeterType.POWER, currentMonth, 22),
+        reading('l1', MeterType.WATER, monthAt(-3), 100),
+        reading('l1', MeterType.POWER, monthAt(-3), 200),
       ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(inTwoDays.toDate());
+      mockRequired({
+        l1: [requiredAt(-3), requiredAt(-2), requiredAt(-1)],
+      });
 
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
-        expect.objectContaining({ readingStatus: 'READ', readingsReady: true }),
+      const [first, second] = (await service.listTasks({})).items;
+      // -3 已抄不产生任务；-2 任务参照 -3（有旧读数）；-1 任务参照 -2（未录 → 值为空）
+      expect(first).toEqual(
+        expect.objectContaining({
+          month: monthAt(-2),
+          previousWaterMonth: monthAt(-3),
+          previousWaterValue: 100,
+        }),
+      );
+      expect(second).toEqual(
+        expect.objectContaining({
+          month: monthAt(-1),
+          previousWaterMonth: monthAt(-2),
+          previousWaterValue: null,
+          previousPowerMonth: monthAt(-2),
+          previousPowerValue: null,
+        }),
       );
     });
 
-    it('仅提前录入下月读数不视为本月已抄', async () => {
-      const inTwoDays = dayjs.utc().add(2, 'day').startOf('day');
-      const nextMonth = dayjs.utc().add(1, 'month').format('YYYY-MM');
+    it('默认只列已到期任务，upcomingDays 额外列入未到期任务', async () => {
       leaseQueryService.findActivePaginated.mockResolvedValue(
         paged([makeLease('l1', '101')]),
       );
-      meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, nextMonth, 12),
-        reading('l1', MeterType.POWER, nextMonth, 22),
+      meterReadingsRepo.find.mockResolvedValue([]);
+      mockRequired({ l1: [requiredAt(-1), requiredAt(1)] });
+
+      const dueOnly = await service.listTasks({});
+      expect(dueOnly.items.map((item) => item.month)).toEqual([monthAt(-1)]);
+
+      const withWindow = await service.listTasks({ upcomingDays: 60 });
+      expect(withWindow.items.map((item) => item.month)).toEqual([
+        monthAt(-1),
+        monthAt(1),
       ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(inTwoDays.toDate());
-
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
-        expect.objectContaining({
-          readingStatus: 'PENDING',
-          readingsReady: false,
-        }),
-      );
-    });
-
-    it('导入租约本月已有本租约读数即视为已抄（旧读数已被接续账单消费也一样）', async () => {
-      const today = dayjs.utc().startOf('day');
-      const currentMonth = today.format('YYYY-MM');
-      // 上月读数已被按读数接续出的账单消费，本月录入新读数后任务应显示本月已抄
-      const consumedMonth = today.subtract(1, 'month').format('YYYY-MM');
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeImportedLease('l1', '101')]),
-      );
-      meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, currentMonth, 12),
-        reading('l1', MeterType.POWER, currentMonth, 22),
-        reading('l1', MeterType.WATER, consumedMonth, 10),
-        reading('l1', MeterType.POWER, consumedMonth, 20),
-      ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '4' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
-
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
-        expect.objectContaining({ readingStatus: 'READ', readingsReady: true }),
-      );
-    });
-
-    it('导入租约本月无读数时保持待抄表（仅陈年旧读数）', async () => {
-      const today = dayjs.utc().startOf('day');
-      const staleMonth = today.subtract(2, 'month').format('YYYY-MM');
-      leaseQueryService.findActivePaginated.mockResolvedValue(
-        paged([makeImportedLease('l1', '101')]),
-      );
-      meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, staleMonth, 10),
-        reading('l1', MeterType.POWER, staleMonth, 20),
-      ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '2' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
-
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
-        expect.objectContaining({
-          readingStatus: 'PENDING',
-          readingsReady: false,
-        }),
-      );
     });
 
     it('导入租约非按表计费的表不参与抄表判定', async () => {
-      const today = dayjs.utc().startOf('day');
       leaseQueryService.findActivePaginated.mockResolvedValue(
         paged([
           {
-            ...makeImportedLease('l1', '101'),
+            ...makeLease('l1', '101'),
             importHandover: {
-              ...makeImportedLease('l1', '101').importHandover,
+              waterBillingMode: 'METERED',
               powerBillingMode: 'INCLUDED',
-              powerReadingId: null,
             },
           },
         ]),
       );
-      // 只有水表有本月读数，电表已改为含租计费 → 视为已抄齐
       meterReadingsRepo.find.mockResolvedValue([
-        reading('l1', MeterType.WATER, today.format('YYYY-MM'), 12),
+        reading('l1', MeterType.WATER, monthAt(-1), 12),
       ]);
-      mockReadingCounts([{ leaseId: 'l1', count: '1' }]);
-      billingEngine.getPendingBillingDate.mockReturnValue(today.toDate());
+      mockRequired({ l1: [requiredAt(-1)] });
 
-      const result = await service.listRooms({});
-      expect(result.items[0]).toEqual(
-        expect.objectContaining({ readingStatus: 'READ', readingsReady: true }),
+      await expect(service.listTasks({})).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
+    });
+
+    it('水电均非按表计费的租约不产生任务', async () => {
+      leaseQueryService.findActivePaginated.mockResolvedValue(
+        paged([
+          {
+            ...makeLease('l1', '101'),
+            importHandover: {
+              waterBillingMode: 'INCLUDED',
+              powerBillingMode: 'FIXED',
+            },
+          },
+        ]),
       );
+      meterReadingsRepo.find.mockResolvedValue([]);
+      mockRequired({ l1: [requiredAt(-1)] });
+
+      await expect(service.listTasks({})).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
+    });
+
+    it('leaseId 深链定位单个租约（不受活跃列表分页限制）', async () => {
+      leaseQueryService.findById.mockResolvedValue(makeLease('l1', '101'));
+      meterReadingsRepo.find.mockResolvedValue([]);
+      mockRequired({ l1: [requiredAt(-1)] });
+
+      const result = await service.listTasks({ leaseId: 'l1' });
+      expect(leaseQueryService.findById).toHaveBeenCalledWith('l1', {
+        room: { apartment: true },
+      });
+      expect(result.items.map((item) => item.taskId)).toEqual([
+        `l1:${monthAt(-1)}`,
+      ]);
+    });
+
+    it('待抄表账单反查：出账日历外的缺失月份也生成补录任务', async () => {
+      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      const lease = makeLease('l1', '101');
+      billsRepo.find.mockResolvedValue([
+        {
+          id: 'b1',
+          leaseId: 'l1',
+          billingDate: startOfThisMonth.toDate(),
+          lease,
+          items: [],
+        },
+      ]);
+      meterReadingsRepo.find.mockResolvedValue([]);
+      mockRequired({});
+
+      const result = await service.listTasks({});
+      expect(result.items.map((item) => item.month)).toEqual([
+        monthAt(-1),
+        monthAt(0),
+      ]);
+      expect(result.items.every((item) => item.leaseId === 'l1')).toBe(true);
+    });
+
+    it('待抄表账单读数齐全但条目读数异常时生成 INVALID 任务', async () => {
+      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      const lease = makeLease('l1', '101');
+      billsRepo.find.mockResolvedValue([
+        {
+          id: 'b1',
+          leaseId: 'l1',
+          billingDate: startOfThisMonth.toDate(),
+          lease,
+          items: [{ category: 'UTILITY', confirmation: 'INVALID_READING' }],
+        },
+      ]);
+      meterReadingsRepo.find.mockResolvedValue([
+        reading('l1', MeterType.WATER, monthAt(-1), 100),
+        reading('l1', MeterType.POWER, monthAt(-1), 200),
+        reading('l1', MeterType.WATER, monthAt(0), 90),
+        reading('l1', MeterType.POWER, monthAt(0), 180),
+      ]);
+      mockRequired({});
+
+      const result = await service.listTasks({});
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toEqual(
+        expect.objectContaining({
+          month: monthAt(0),
+          readingStatus: 'INVALID',
+        }),
+      );
+    });
+
+    it('待抄表账单读数齐全且条目正常时不额外生成任务', async () => {
+      leaseQueryService.findActivePaginated.mockResolvedValue(paged([]));
+      const lease = makeLease('l1', '101');
+      billsRepo.find.mockResolvedValue([
+        {
+          id: 'b1',
+          leaseId: 'l1',
+          billingDate: startOfThisMonth.toDate(),
+          lease,
+          items: [{ category: 'UTILITY', confirmation: 'CONFIRMED' }],
+        },
+      ]);
+      meterReadingsRepo.find.mockResolvedValue([
+        reading('l1', MeterType.WATER, monthAt(-1), 100),
+        reading('l1', MeterType.POWER, monthAt(-1), 200),
+        reading('l1', MeterType.WATER, monthAt(0), 90),
+        reading('l1', MeterType.POWER, monthAt(0), 180),
+      ]);
+      mockRequired({});
+
+      await expect(service.listTasks({})).resolves.toEqual({
+        items: [],
+        total: 0,
+      });
     });
 
     it('无活跃租约时返回空列表', async () => {
@@ -708,7 +742,7 @@ describe('MeterReadingsService', () => {
         items: [],
         total: 0,
       });
-      await expect(service.listRooms({})).resolves.toEqual({
+      await expect(service.listTasks({})).resolves.toEqual({
         items: [],
         total: 0,
       });

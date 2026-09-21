@@ -3,12 +3,14 @@ import {
   startOfDay,
   monthOf,
   monthShift,
+  monthKeyOf,
 } from '../../../common/utils/date.util';
 import {
   hasCompleteUtilityReadings,
   findTenancyReadingAtMonth,
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
+import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
 import {
   runBillingTarget,
   pendingBillingAttempts,
@@ -80,7 +82,7 @@ export class ExpenseEngineService {
    * 出账原点：接管出账起点（billingFromDate，数据迁移写入）钳制下界，缺省回退起收租日期。
    * billingFromDate 为 null 的合同（新建、续租）行为与之前完全一致。
    */
-  private resolveBillingOrigin(masterLease: MasterLease): Date {
+  resolveBillingOrigin(masterLease: MasterLease): Date {
     const rentStart = this.resolveRentStart(masterLease);
     if (!masterLease.billingFromDate) return rentStart;
     const from = startOfDay(masterLease.billingFromDate);
@@ -135,6 +137,47 @@ export class ExpenseEngineService {
       cursor = cursor.add(months, 'month');
     }
     return dates;
+  }
+
+  /**
+   * 截至 horizon 的全部应抄月份：对每个有后付总表水电的出账日取其「本期 + 上期」月份。
+   * 出账原点（首个出账日）是否有后付水电与 createExpenseForBillingDate 同口径；
+   * 同月只保留最早到期的一条。
+   */
+  getRequiredReadingMonths(
+    masterLease: MasterLease,
+    horizon?: Date,
+  ): RequiredReadingMonth[] {
+    const months = CYCLE_MONTHS[masterLease.rentCycle];
+    const first = startOfDay(this.resolveBillingOrigin(masterLease));
+    const billingOrigin =
+      masterLease.billingFromDate &&
+      startOfDay(masterLease.billingFromDate).isAfter(
+        startOfDay(masterLease.startDate),
+        'day',
+      )
+        ? startOfDay(masterLease.billingFromDate)
+        : startOfDay(masterLease.startDate);
+    const firstHasPostpaid = first.isAfter(billingOrigin, 'day');
+    const initialMonth = firstHasPostpaid
+      ? monthShift(monthOf(first.toDate()), -months)
+      : monthOf(first.toDate());
+    const byMonth = new Map<string, RequiredReadingMonth>();
+    byMonth.set(monthKeyOf(initialMonth), {
+      month: initialMonth,
+      billingDate: first.toDate(),
+    });
+    for (const date of this.getBillingDatesThrough(masterLease, horizon)) {
+      if (!startOfDay(date).isAfter(billingOrigin, 'day')) continue;
+      const current = monthOf(date);
+      for (const month of [monthShift(current, -months), current]) {
+        const key = monthKeyOf(month);
+        if (!byMonth.has(key)) byMonth.set(key, { month, billingDate: date });
+      }
+    }
+    return [...byMonth.values()].sort(
+      (a, b) => a.month.getTime() - b.month.getTime(),
+    );
   }
 
   /**
