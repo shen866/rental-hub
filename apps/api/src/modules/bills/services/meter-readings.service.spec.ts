@@ -3,7 +3,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource } from 'typeorm';
-import { Meter, MeterType } from '../../apartments/entities/meter.entity';
+import {
+  Meter,
+  MeterScope,
+  MeterType,
+} from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
@@ -351,8 +355,35 @@ describe('MeterReadingsService', () => {
   });
 
   describe('list', () => {
-    it('按条件查询抄表记录', async () => {
-      meterReadingsRepo.findAndCount.mockResolvedValue([[{ id: 'm1' }], 1]);
+    /** 完整读数夹具：含 meter → room → apartment 归属链 */
+    const reading = {
+      id: 'm1',
+      month: new Date('2025-02-01T00:00:00Z'),
+      value: 130,
+      usageOffset: 0,
+      transition: null,
+      note: null,
+      leaseId: 'l1',
+      masterLeaseId: null,
+      correctedAt: null,
+      correctionNote: null,
+      createdAt: new Date('2025-02-10T00:00:00Z'),
+      updatedAt: new Date('2025-02-10T00:00:00Z'),
+      meter: {
+        id: 'mw1',
+        type: MeterType.WATER,
+        scope: MeterScope.ROOM,
+        code: 'RM-WATER-1',
+        room: {
+          id: 'r1',
+          roomNo: '101',
+          apartment: { id: 'a1', name: '公寓A' },
+        },
+      },
+    };
+
+    it('按条件查询抄表记录并扁平化公寓/房间/月份归属', async () => {
+      meterReadingsRepo.findAndCount.mockResolvedValue([[reading], 1]);
       const result = await service.list({
         roomId: 'r1',
         meterType: MeterType.WATER,
@@ -365,6 +396,15 @@ describe('MeterReadingsService', () => {
       expect(call.where.month).toBeDefined();
       expect(call.order).toEqual({ month: 'DESC', createdAt: 'DESC' });
       expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toEqual(
+        expect.objectContaining({
+          id: 'm1',
+          apartmentName: '公寓A',
+          roomNo: '101',
+          meterType: MeterType.WATER,
+          meterScope: MeterScope.ROOM,
+        }),
+      );
       expect(result.total).toBe(1);
     });
 

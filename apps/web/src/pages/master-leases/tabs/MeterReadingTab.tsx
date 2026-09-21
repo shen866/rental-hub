@@ -46,7 +46,7 @@ export function MeterReadingTab({ masterLeaseId }: { masterLeaseId: string }) {
       (readingsQuery.data?.data?.items ?? []).filter(
         (reading) =>
           reading.masterLeaseId === masterLeaseId &&
-          reading.meter?.scope === 'APARTMENT',
+          reading.meterScope === 'APARTMENT',
       ),
     [readingsQuery.data, masterLeaseId],
   );

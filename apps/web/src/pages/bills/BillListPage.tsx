@@ -42,6 +42,7 @@ import {
 } from '../../components';
 import {
   billName,
+  billPeriodLabel,
   billRemaining,
   isBackfillablePendingBill,
   isOverdueBill,
@@ -318,6 +319,13 @@ export default function BillListPage() {
 
   const billColumns: ResizableColumnType<Bill>[] = [
     {
+      title: '编号',
+      key: 'ref',
+      width: 125,
+      minWidth: 110,
+      render: (_, record) => record.ref,
+    },
+    {
       title: '房间 · 租客',
       key: 'room',
       width: 160,
@@ -331,51 +339,6 @@ export default function BillListPage() {
           sub={record.lease?.room?.apartment?.name ?? ''}
         />
       ),
-    },
-    {
-      title: '类型',
-      key: 'source',
-      width: 90,
-      minWidth: 90,
-      align: 'center',
-      render: (_, record) => (
-        <EnumStatusTag map={BILL_SOURCE} value={record.source} />
-      ),
-    },
-    {
-      title: '账单内容',
-      key: 'content',
-      width: 200,
-      minWidth: 140,
-      render: (_, record) => {
-        const overdue = isOverdueBill(record);
-        return (
-          <div>
-            <div>{renderBillContent(record)}</div>
-            {overdue && (
-              <div style={{ fontSize: 12, color: 'var(--danger)' }}>
-                已逾期 {overdueDays(record)} 天
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      title: '出账日期',
-      key: 'period',
-      width: 100,
-      minWidth: 100,
-      align: 'right',
-      render: (_, record) => formatDate(record.billingDate),
-    },
-    {
-      title: '截止日',
-      key: 'due',
-      width: 115,
-      minWidth: 100,
-      align: 'right',
-      render: (_, record) => formatDate(record.dueDate),
     },
     {
       title: '待收金额',
@@ -407,8 +370,8 @@ export default function BillListPage() {
     {
       title: '状态',
       key: 'status',
-      width: 100,
-      minWidth: 80,
+      width: 120,
+      minWidth: 100,
       align: 'center',
       render: (_, record) => {
         const overdue = isOverdueBill(record);
@@ -426,10 +389,48 @@ export default function BillListPage() {
             {refundDue && record.status !== BillStatus.REFUND_PENDING && (
               <StatusTag tone="amber">待退付</StatusTag>
             )}
-            {overdue && <StatusTag tone="red">逾期</StatusTag>}
+            {overdue && (
+              <StatusTag tone="red">已逾期 {overdueDays(record)} 天</StatusTag>
+            )}
           </div>
         );
       },
+    },
+    {
+      title: '类型',
+      key: 'source',
+      width: 90,
+      minWidth: 90,
+      align: 'center',
+      render: (_, record) => (
+        <EnumStatusTag map={BILL_SOURCE} value={record.source} />
+      ),
+    },
+    {
+      title: '账期',
+      key: 'billingPeriod',
+      width: 130,
+      minWidth: 110,
+      render: (_, record) => {
+        const period = billPeriodLabel(record);
+        return period ? `${period} 账期` : '-';
+      },
+    },
+    {
+      title: '出账日期',
+      key: 'period',
+      width: 100,
+      minWidth: 100,
+      align: 'right',
+      render: (_, record) => formatDate(record.billingDate),
+    },
+    {
+      title: '截止日',
+      key: 'due',
+      width: 115,
+      minWidth: 100,
+      align: 'right',
+      render: (_, record) => formatDate(record.dueDate),
     },
     {
       title: '操作',

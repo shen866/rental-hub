@@ -23,7 +23,7 @@ const makeReading = (overrides: Record<string, unknown>) => ({
   id: 'r1',
   month: '2026-08',
   value: 100,
-  meter: { type: 'WATER' },
+  meterType: 'WATER',
   updatedAt: '2026-08-01T00:00:00Z',
   correctedAt: null,
   note: null,
@@ -33,8 +33,8 @@ const makeReading = (overrides: Record<string, unknown>) => ({
 
 const readingsMock = createQueryMock({
   items: [
-    makeReading({ id: 'rw', meter: { type: 'WATER' }, value: 120 }),
-    makeReading({ id: 'rp', meter: { type: 'POWER' }, value: 330 }),
+    makeReading({ id: 'rw', meterType: 'WATER', value: 120 }),
+    makeReading({ id: 'rp', meterType: 'POWER', value: 330 }),
   ],
   total: 2,
 });

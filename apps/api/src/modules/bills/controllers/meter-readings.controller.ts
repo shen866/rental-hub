@@ -26,13 +26,13 @@ import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
+import { MeterReadingResponseDto } from '../dto/meter-reading-response.dto';
 import {
   MeterReadingBatchItemResultDto,
   RecordMeterReadingsBatchDto,
 } from '../dto/record-meter-readings-batch.dto';
 import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.dto';
 import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
-import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from '../services/meter-readings.service';
 
 /** 抄表接口（查看需 bill:view，录入需 bill:manage） */
@@ -44,7 +44,7 @@ export class MeterReadingsController {
   @Get()
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({ summary: '抄表记录列表' })
-  @ApiOkResponse({ type: PaginatedResponse(MeterReading) })
+  @ApiOkResponse({ type: PaginatedResponse(MeterReadingResponseDto) })
   list(@Query() query: ListMeterReadingsQueryDto) {
     return this.meterReadingsService.list(query, query.page, query.pageSize);
   }

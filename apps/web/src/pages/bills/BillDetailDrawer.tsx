@@ -28,6 +28,7 @@ import {
   enumLabel,
 } from '../../constants/enums';
 import {
+  billName,
   billRemaining,
   depositBillName,
   isOverdueBill,
@@ -270,6 +271,10 @@ export function BillDetailDrawer({
     >
       {bill && (
         <Descriptions column={1} bordered size="small">
+          <Descriptions.Item label="编号">{bill.ref}</Descriptions.Item>
+          <Descriptions.Item label="账单名称">
+            {billName(bill)}
+          </Descriptions.Item>
           <Descriptions.Item label="房间">
             {bill.lease?.room?.apartment?.name ?? ''}{' '}
             {bill.lease?.room?.roomNo ?? ''}

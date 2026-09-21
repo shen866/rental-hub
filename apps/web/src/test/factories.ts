@@ -63,6 +63,7 @@ export function makeBill(overrides: Partial<Bill> = {}): Bill {
     revision: 0,
     id: 'bill-1',
     leaseId: 'lease-1',
+    ref: 'ZD2026090001',
     billingDate: daysAgo(10),
     dueDate: daysFromNow(5),
     status: 'UNPAID',

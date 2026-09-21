@@ -203,6 +203,8 @@ describe('BillingEngineService', () => {
     billsRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `b${++billSeq}`, ...data }),
     );
+    // 账单编号取号扫描在用编号，缺省视为无占用
+    billsRepo.find.mockResolvedValue([]);
     // 条目保存后带自增 id，供首期押金台账关联（billId/itemId）断言
     let itemSeq = 0;
     billItemsRepo.save.mockImplementation((data) =>
@@ -235,8 +237,13 @@ describe('BillingEngineService', () => {
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
+      // 账单编号取号的咨询锁（allocateBillRef）
+      query: jest.fn().mockResolvedValue([]),
       transaction: jest.fn((cb: (manager: unknown) => unknown) =>
-        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+        cb({
+          getRepository: (entity: unknown) => repoMap.get(entity),
+          query: jest.fn().mockResolvedValue([]),
+        }),
       ),
     };
 
@@ -406,7 +413,7 @@ describe('BillingEngineService', () => {
       });
       expect(leasesRepo.findOne).toHaveBeenCalledWith({
         where: { id: 'l1' },
-        relations: { fees: true },
+        relations: { fees: true, room: { apartment: true } },
       });
       expect(billsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: BillStatus.UNPAID }),
@@ -482,13 +489,16 @@ describe('BillingEngineService', () => {
         buildLease({ nextBillingDate: utc('2025-01-01') }),
       );
       // 2025-01-01 与 2025-02-01 已有未作废账单（等价于作废后游标回滚），2025-03-01 缺失
+      // 同一 repo.find 也服务于账单编号取号（where.ref），此处按 where 形态分流
       billsRepo.find.mockImplementation(
-        ({ where }: { where: { billingDate: Date } }) =>
-          Promise.resolve(
+        ({ where }: { where: { billingDate?: Date; ref?: unknown } }) => {
+          if (!where.billingDate) return Promise.resolve([]);
+          return Promise.resolve(
             where.billingDate.getTime() <= utc('2025-02-01').getTime()
               ? [{ id: 'b0', items: [{ category: BillCategory.RENT }] }]
               : [],
-          ),
+          );
+        },
       );
       meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       const { billIds } = await service.billUpTo('l1', {
@@ -1269,8 +1279,12 @@ describe('BillingEngineService', () => {
       ]);
       const dataSource = {
         getRepository: (entity: unknown) => repos.get(entity),
+        query: jest.fn().mockResolvedValue([]),
         transaction: (run: (manager: unknown) => unknown) =>
-          run({ getRepository: (entity: unknown) => repos.get(entity) }),
+          run({
+            getRepository: (entity: unknown) => repos.get(entity),
+            query: jest.fn().mockResolvedValue([]),
+          }),
       };
       return {
         engine: new BillingEngineService(

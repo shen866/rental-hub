@@ -516,7 +516,7 @@ export class BillsService {
     const bill = await this.bills().findOne({
       where: { id },
       relations: {
-        lease: { room: true, tenant: true },
+        lease: { room: { apartment: true }, tenant: true },
         items: true,
         payments: true,
       },
