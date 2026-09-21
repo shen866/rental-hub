@@ -4309,51 +4309,6 @@
         "tags": ["MasterLeases"]
       }
     },
-    "/api/v1/staff/master-leases/{id}/deposit/pay": {
-      "post": {
-        "operationId": "MasterLeasesController_payDeposit",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PayLandlordDepositDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LandlordDepositTransaction"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "支付金额不合法"
-          },
-          "404": {
-            "description": "拿房合同不存在或没有押金记录"
-          }
-        },
-        "summary": "支付付房东押金（只落 PAY 流水，不经应付）",
-        "tags": ["MasterLeases"]
-      }
-    },
     "/api/v1/staff/landlord-deposits": {
       "get": {
         "operationId": "LandlordDepositsController_list",
@@ -4440,7 +4395,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["CONTRACT", "MANUAL"]
+              "enum": ["CONTRACT", "MANUAL", "DEPOSIT"]
             }
           },
           {
@@ -10579,13 +10534,14 @@
             "type": "string"
           },
           "type": {
-            "enum": ["PAY", "DEDUCT", "RECOVER"],
-            "type": "string"
+            "type": "string",
+            "enum": ["PAY", "DEDUCT", "RECOVER"]
           },
           "amount": {
             "type": "number"
           },
           "method": {
+            "type": "string",
             "nullable": true,
             "description": "付款方式（无现金流的结转/扣减流水为空）",
             "enum": [
@@ -10595,8 +10551,7 @@
               "BANK_TRANSFER",
               "OTHER",
               "DEPOSIT_DEDUCT"
-            ],
-            "type": "string"
+            ]
           },
           "paidAt": {
             "format": "date-time",
@@ -10606,6 +10561,11 @@
             "type": "string",
             "nullable": true,
             "description": "操作人"
+          },
+          "disbursementId": {
+            "type": "string",
+            "nullable": true,
+            "description": "押金应付付款流水（付款经应付账单 Disbursement，回写时记录；结转/迁入等无现金流流水为空）"
           },
           "note": {
             "type": "string",
@@ -10691,33 +10651,6 @@
           "updatedAt"
         ]
       },
-      "PayLandlordDepositDto": {
-        "type": "object",
-        "properties": {
-          "amount": {
-            "type": "number",
-            "minimum": 1
-          },
-          "method": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
-          },
-          "paidAt": {
-            "type": "string"
-          },
-          "note": {
-            "type": "string"
-          }
-        },
-        "required": ["amount", "method"]
-      },
       "PaginatedLandlordDeposit": {
         "type": "object",
         "properties": {
@@ -10744,7 +10677,7 @@
           },
           "category": {
             "type": "string",
-            "enum": ["RENT", "UTILITY", "OTHER"]
+            "enum": ["RENT", "UTILITY", "DEPOSIT", "OTHER"]
           },
           "name": {
             "type": "string",
@@ -10886,7 +10819,7 @@
             "nullable": true
           },
           "source": {
-            "enum": ["CONTRACT", "MANUAL"],
+            "enum": ["CONTRACT", "MANUAL", "DEPOSIT"],
             "type": "string"
           },
           "apartmentId": {

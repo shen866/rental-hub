@@ -7,7 +7,11 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
@@ -40,7 +44,7 @@ export class ManualExpensesService {
 
   private values(input: ManualExpenseDto) {
     return {
-      source: 'MANUAL' as const,
+      source: ExpenseSource.MANUAL,
       apartmentId: input.apartmentId,
       masterLeaseId: input.masterLeaseId ?? null,
       payee: input.payee.trim(),
@@ -97,7 +101,10 @@ export class ManualExpensesService {
         .getRepository(Expense)
         .findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!expense) throw new NotFoundException('支出不存在');
-      if (expense.source !== 'MANUAL' || expense.status === ExpenseStatus.VOID)
+      if (
+        expense.source !== ExpenseSource.MANUAL ||
+        expense.status === ExpenseStatus.VOID
+      )
         throw new BadRequestException('仅未作废的手工支出可调整');
       if (expense.revision !== input.revision)
         throw new ConflictException('支出已变化，请刷新后重新填写');

@@ -103,10 +103,11 @@ export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {
   VOID: meta('已作废', 'default'),
 };
 
-/** 应付来源：合同应付（自动出账） / 手工支出（清退、维修、赔偿等经营支出） */
+/** 应付来源：合同应付（自动出账） / 手工支出（清退、维修、赔偿等经营支出） / 押金应付 */
 export const EXPENSE_SOURCE: Record<ExpenseSource, EnumMeta> = {
   CONTRACT: meta('合同应付', 'geekblue'),
   MANUAL: meta('手工支出', 'purple'),
+  DEPOSIT: meta('押金应付', 'gold'),
 };
 
 /** 拿房合同水电结算方式 */
@@ -121,6 +122,7 @@ export const UTILITY_BILLING_MODE: Record<
 export const EXPENSE_CATEGORY: Record<ExpenseItemCategory, EnumMeta> = {
   RENT: meta('租金', 'blue'),
   UTILITY: meta('水电', 'cyan'),
+  DEPOSIT: meta('押金', 'gold'),
   OTHER: meta('其他'),
 };
 

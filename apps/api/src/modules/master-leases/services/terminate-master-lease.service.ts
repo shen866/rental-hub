@@ -25,7 +25,11 @@ import {
   SettlementStatus,
 } from '../../checkouts/entities/settlement.entity';
 import { ExpenseCategory } from '../../expenses/entities/expense-item.entity';
-import { Expense, ExpenseStatus } from '../../expenses/entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../../expenses/entities/expense.entity';
 import { ExpenseEngineService } from '../../expenses';
 import { ExpensePaymentsService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
@@ -306,7 +310,7 @@ export class TerminateMasterLeaseService {
     const expenses = await manager.getRepository(Expense).find({
       where: {
         masterLeaseId,
-        source: 'CONTRACT',
+        source: ExpenseSource.CONTRACT,
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
       },
       relations: { items: true },

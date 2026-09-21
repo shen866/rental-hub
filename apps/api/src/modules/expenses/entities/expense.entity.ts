@@ -25,11 +25,21 @@ export enum ExpenseStatus {
   VOID = 'VOID',
 }
 
+/**
+ * 应付来源：合同周期应付（CONTRACT）/ 手工支出（MANUAL）/ 押金应付（DEPOSIT）。
+ * DEPOSIT 为签约/续租时按押金差额单独生成的账单，不参与周期出账游标与合同级付款分摊。
+ */
+export enum ExpenseSource {
+  CONTRACT = 'CONTRACT',
+  MANUAL = 'MANUAL',
+  DEPOSIT = 'DEPOSIT',
+}
+
 /** 应付账单：某个账期应付给房东的一笔款项（与应收账单同构） */
 @Entity('expenses')
 @Check(
   'CHK_expense_source',
-  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND payee IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL)`,
+  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND payee IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL) OR (source = 'DEPOSIT' AND "masterLeaseId" IS NOT NULL)`,
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
@@ -39,8 +49,8 @@ export class Expense {
   @Column({ type: 'uuid', nullable: true })
   masterLeaseId: string | null;
 
-  @Column({ type: 'varchar', default: 'CONTRACT' })
-  source: 'CONTRACT' | 'MANUAL';
+  @Column({ type: 'varchar', default: ExpenseSource.CONTRACT })
+  source: ExpenseSource;
   @Column({ type: 'uuid', nullable: true }) apartmentId: string | null;
   @Column({ type: 'varchar', nullable: true }) payee: string | null;
   @Column({ type: 'varchar', nullable: true }) expenseCategory: string | null;

@@ -27,7 +27,6 @@ import { MasterLeaseExpiringResponseDto } from './dto/master-lease-expiring-resp
 import { ForceTerminateMasterLeaseResultDto } from './dto/force-terminate-master-lease-result.dto';
 import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease.dto';
 import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
-import { PayLandlordDepositDto } from './dto/pay-landlord-deposit.dto';
 import { RenewMasterLeaseDto } from './dto/renew-master-lease.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
@@ -153,25 +152,5 @@ export class MasterLeasesController {
   async getDeposit(@Param('id', ParseUUIDPipe) id: string) {
     await this.masterLeasesService.getById(id);
     return this.landlordDepositService.getWithTransactions(id);
-  }
-
-  @Post(':id/deposit/pay')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
-  @ApiOperation({ summary: '支付付房东押金（只落 PAY 流水，不经应付）' })
-  @ApiNotFoundResponse({ description: '拿房合同不存在或没有押金记录' })
-  @ApiBadRequestResponse({ description: '支付金额不合法' })
-  async payDeposit(
-    @Param('id', ParseUUIDPipe) id: string,
-    @CurrentUser() user: User,
-    @Body() dto: PayLandlordDepositDto,
-  ) {
-    await this.masterLeasesService.getById(id);
-    return this.landlordDepositService.pay(id, {
-      amount: dto.amount,
-      method: dto.method,
-      paidAt: dto.paidAt ? new Date(dto.paidAt) : undefined,
-      operatorId: user.id,
-      note: dto.note,
-    });
   }
 }

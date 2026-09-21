@@ -11,12 +11,13 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { Expense } from './expense.entity';
 
 /**
- * 应付条目类别（不含 DEPOSIT：付房东押金走 LandlordDepositTransaction，不经应付；
- * OTHER 承载强制清退损失等一次性成本）
+ * 应付条目类别（DEPOSIT 仅出现在押金应付账单，付款经 Disbursement 并回写
+ * LandlordDepositTransaction；OTHER 承载强制清退损失等一次性成本）
  */
 export enum ExpenseCategory {
   RENT = 'RENT',
   UTILITY = 'UTILITY',
+  DEPOSIT = 'DEPOSIT',
   OTHER = 'OTHER',
 }
 

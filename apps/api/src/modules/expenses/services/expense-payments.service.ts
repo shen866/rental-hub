@@ -28,9 +28,16 @@ import {
   resolveSettlementStatus,
 } from '../../../common/utils/settlement.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { MasterLeaseQueryService } from '../../master-leases';
+import {
+  LandlordDepositService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
 import { Disbursement } from '../entities/disbursement.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 
 /** 付款入参（付款无抹零，与收款侧的不对称点） */
 export type RecordDisbursementInput = {
@@ -87,6 +94,7 @@ export class ExpensePaymentsService {
     private readonly dataSource: DataSource,
     private readonly masterLeaseQueries: MasterLeaseQueryService,
     private readonly outbox: OutboxPublisher,
+    private readonly landlordDepositService: LandlordDepositService,
   ) {}
 
   private expenses(manager?: EntityManager) {
@@ -171,6 +179,27 @@ export class ExpensePaymentsService {
       paidAmount,
       status,
     });
+
+    // 押金应付账单：实付同步为押金台账 PAY 流水（流水是唯一事实源）
+    if (expense.source === ExpenseSource.DEPOSIT && expense.masterLeaseId) {
+      const lastDisbursement = [...expense.disbursements].sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      )[0];
+      await this.landlordDepositService.syncPayFromExpense(
+        expense.masterLeaseId,
+        paidAmount,
+        manager,
+        lastDisbursement
+          ? {
+              id: lastDisbursement.id,
+              method: lastDisbursement.method,
+              paidAt: lastDisbursement.paidAt,
+              operatorId: lastDisbursement.paidById,
+            }
+          : null,
+      );
+    }
   }
 
   /** 单应付付款 */
@@ -287,7 +316,7 @@ export class ExpensePaymentsService {
     const expenses = await this.expenses(manager).find({
       where: {
         masterLeaseId,
-        source: 'CONTRACT',
+        source: ExpenseSource.CONTRACT,
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PENDING])),
       },
       order: { billingDate: 'ASC', id: 'ASC' },

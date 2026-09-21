@@ -13,7 +13,7 @@ import {
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import { startOfDay } from '../../../common/utils/date.util';
-import { depositAvailable } from '../../../common/utils/money.util';
+import { depositAvailable, subMoney } from '../../../common/utils/money.util';
 
 /**
  * 续租编排（masterLease.renew），同一事务内：
@@ -99,7 +99,10 @@ export class RenewMasterLeaseService {
     );
   }
 
-  /** 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id） */
+  /**
+   * 押金结转：旧押金记 DEDUCT 转出 + 新合同押金记 PAY 转入（无现金流，互标对方 id）；
+   * 承接后仍有未付差额时，为新合同生成押金应付账单（仅出差额，已结转部分不再出账）。
+   */
   private async carryOverLandlordDeposit(
     oldLease: MasterLease,
     newLease: MasterLease,
@@ -140,6 +143,9 @@ export class RenewMasterLeaseService {
           manager,
         );
       }
+      await this.expenseEngine.createDepositExpense(newLease, manager, {
+        amount: Math.max(0, subMoney(newLease.depositAmount, available)),
+      });
     }
   }
 }

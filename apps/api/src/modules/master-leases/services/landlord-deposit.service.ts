@@ -1,15 +1,11 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   resolveDepositStatus,
   summarizeDepositTransactions,
 } from '../../../common/utils/deposit.util';
-import { subMoney } from '../../../common/utils/money.util';
+import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { ListLandlordDepositsQueryDto } from '../dto/list-landlord-deposits-query.dto';
@@ -37,6 +33,8 @@ export type RecordLandlordDepositTransactionInput = {
   method?: PaymentMethod | null;
   paidAt?: Date;
   operatorId?: string | null;
+  /** 押金应付付款流水 id（付款经 Disbursement 回写时记录，结转/迁入为空） */
+  disbursementId?: string | null;
   note?: string | null;
 };
 
@@ -119,40 +117,61 @@ export class LandlordDepositService {
   }
 
   /**
-   * 支付付房东押金（PAY 流水，自带 method/paidAt，不经 Expense/Disbursement）；
-   * 金额不能超过押金未付部分
+   * 按押金应付账单口径同步台账实付：expensePaid 为该押金在应付账单上的累计实付，
+   * 目标已付 = 非账单渠道已付（结转/迁入等无 disbursementId 的 PAY）+ expensePaid；
+   * 差额记 PAY 流水（流水是唯一事实源，正负增量均可追溯）。
    */
-  async pay(
+  async syncPayFromExpense(
     masterLeaseId: string,
-    input: {
-      amount: number;
-      method: PaymentMethod;
-      paidAt?: Date;
-      operatorId?: string | null;
-      note?: string | null;
-    },
+    expensePaid: number,
     manager?: EntityManager,
-  ): Promise<LandlordDepositTransaction> {
+    disbursement?: {
+      id: string;
+      method: PaymentMethod;
+      paidAt: Date;
+      operatorId: string | null;
+    } | null,
+  ): Promise<void> {
     const deposit = await this.findByMasterLease(masterLeaseId, manager);
-    if (!deposit) throw new NotFoundException('该拿房合同没有押金记录');
-    const remaining = subMoney(deposit.amount, deposit.paidAmount);
-    if (input.amount <= 0) throw new BadRequestException('支付金额必须大于 0');
-    if (input.amount > remaining)
-      throw new BadRequestException(
-        `支付金额不能超过押金未付部分 ¥${remaining.toFixed(2)}`,
-      );
-    return this.recordTransaction(
-      {
-        landlordDepositId: deposit.id,
-        type: LandlordDepositTransactionType.PAY,
-        amount: input.amount,
-        method: input.method,
-        paidAt: input.paidAt,
-        operatorId: input.operatorId,
-        note: input.note,
-      },
-      manager,
+    if (!deposit) return;
+    const transactions = await this.transactions(manager).find({
+      where: { landlordDepositId: deposit.id },
+    });
+    const paid = addMoney(
+      ...transactions
+        .filter(
+          (transaction) =>
+            transaction.type === LandlordDepositTransactionType.PAY,
+        )
+        .map((transaction) => transaction.amount),
     );
+    const nonExpensePaid = addMoney(
+      ...transactions
+        .filter(
+          (transaction) =>
+            transaction.type === LandlordDepositTransactionType.PAY &&
+            !transaction.disbursementId,
+        )
+        .map((transaction) => transaction.amount),
+    );
+    const delta = subMoney(addMoney(nonExpensePaid, expensePaid), paid);
+    if (delta !== 0) {
+      await this.recordTransaction(
+        {
+          landlordDepositId: deposit.id,
+          type: LandlordDepositTransactionType.PAY,
+          amount: delta,
+          method: disbursement?.method ?? null,
+          paidAt: disbursement?.paidAt,
+          operatorId: disbursement?.operatorId ?? null,
+          disbursementId: disbursement?.id ?? null,
+          note: delta > 0 ? '押金应付付款' : '押金应付付款冲回',
+        },
+        manager,
+      );
+      return;
+    }
+    await this.refresh(deposit.id, manager);
   }
 
   /** 记录一笔流水并重算押金快照（金额与状态由流水推导） */
@@ -168,6 +187,7 @@ export class LandlordDepositService {
         method: input.method ?? null,
         paidAt: input.paidAt ?? new Date(),
         operatorId: input.operatorId ?? null,
+        disbursementId: input.disbursementId ?? null,
         note: input.note ?? null,
       }),
     );

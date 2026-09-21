@@ -14,7 +14,11 @@ import {
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
 
 /** 应付查询与管理：列表、详情、作废、删除、房东水电账单录入 */
@@ -34,7 +38,7 @@ export class ExpensesService {
     filters?: {
       status?: ExpenseStatus;
       masterLeaseId?: string;
-      source?: 'CONTRACT' | 'MANUAL';
+      source?: ExpenseSource;
       apartmentId?: string;
     },
     page?: number,
@@ -153,7 +157,7 @@ export class ExpensesService {
       };
       await manager.getRepository(Expense).update(id, after);
       // 合同应付作废：出账游标回滚到该出账日，允许后续 billExpensesUpTo 重出（已有付款流水上方已拦截）
-      if (expense.source === 'CONTRACT' && expense.masterLeaseId) {
+      if (expense.source === ExpenseSource.CONTRACT && expense.masterLeaseId) {
         await manager
           .getRepository(MasterLease)
           .createQueryBuilder()
