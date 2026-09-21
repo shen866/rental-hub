@@ -6,6 +6,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { LeaseContractResponseDto } from '../dto/lease-contract.dto';
+import { decodeMultipartFileName } from '../../../common/utils/file-name.util';
 import {
   LeaseContract,
   LeaseContractSide,
@@ -91,7 +92,7 @@ export class LeaseContractsService {
       this.contractsRepository.create({
         leaseId,
         side,
-        originalName: Buffer.from(file.originalname, 'latin1').toString('utf8'),
+        originalName: decodeMultipartFileName(file.originalname),
         contentType: sniffImageContentType(file.buffer)!,
         size: file.buffer.length,
         data: file.buffer,
