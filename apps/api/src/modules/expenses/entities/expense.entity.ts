@@ -35,6 +35,17 @@ export enum ExpenseSource {
   DEPOSIT = 'DEPOSIT',
 }
 
+/**
+ * 周期应付账单种类：租金 / 水电。
+ * 租金与水电分开成账、分开付款——房东交房租与交水电往往不是一起交，
+ * 且水电读数未齐时账单置 PENDING，若与租金同账会导致租金也无法支付。
+ * 手工支出与押金账单无此区分（为 null）。
+ */
+export enum ExpenseBillKind {
+  RENT = 'RENT',
+  UTILITY = 'UTILITY',
+}
+
 /** 应付账单：某个账期应付给房东的一笔款项（与应收账单同构） */
 @Entity('expenses')
 @Check(
@@ -51,6 +62,10 @@ export class Expense {
 
   @Column({ type: 'varchar', default: ExpenseSource.CONTRACT })
   source: ExpenseSource;
+
+  /** 周期账单种类（租金 / 水电）；手工支出、押金账单与拆分前的存量合并账单为 null */
+  @Column({ type: 'enum', enum: ExpenseBillKind, nullable: true })
+  billKind: ExpenseBillKind | null;
   @Column({ type: 'uuid', nullable: true }) apartmentId: string | null;
   @Column({ type: 'varchar', nullable: true }) payee: string | null;
   @Column({ type: 'varchar', nullable: true }) expenseCategory: string | null;

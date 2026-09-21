@@ -480,39 +480,61 @@ async function main() {
       );
     }
   });
-  await step('生成拿房应付（房租+水电）', () => api('/expenses/generate', 'POST', {}));
-  await softStep('康桥丽景录入房东水电账单', async () => {
-    const expenses = (await api('/expenses?pageSize=1000')).items;
-    // 房东直缴合同：向 PENDING 应付录入房东水电账单（首期纯租金的 UNPAID 不支持）
-    const target = expenses.find(
-      (e) => e.masterLease?.id === masterLeaseKangqiao.id && e.status === 'PENDING',
+  await step('生成拿房应付（租金与水电分开成账）', () =>
+    api('/expenses/generate', 'POST', {}),
+  );
+
+  const leaseExpenses = (masterLeaseIdSoFar, billKind, status) =>
+    api('/expenses?pageSize=1000').then(({ items }) =>
+      items
+        .filter(
+          (e) =>
+            e.masterLease?.id === masterLeaseIdSoFar &&
+            e.billKind === billKind &&
+            e.status === status,
+        )
+        .sort((a, b) =>
+          String(a.billingDate).localeCompare(String(b.billingDate)),
+        ),
     );
+
+  await softStep('康桥丽景录入房东水电账单', async () => {
+    // 房东直缴：向 PENDING 的水电账单录入房东实报金额（租金账单不受影响）
+    const target = (
+      await leaseExpenses(masterLeaseKangqiao.id, 'UTILITY', 'PENDING')
+    )[0];
     await api(`/expenses/${target.id}/utility-bill`, 'POST', {
       waterAmount: 860,
       powerAmount: 2160,
       note: '演示数据：7-8 月房东水电账单',
     });
   });
-  await softStep('支付阳光花园当月应付（银行转账）', async () => {
-    const expenses = (await api('/expenses?pageSize=1000')).items;
-    const target = expenses.find(
-      (e) =>
-        e.masterLease?.id === masterLeaseSunshine.id &&
-        e.status === 'UNPAID' &&
-        Number(e.totalAmount) > 60000, // 含水电实算的最新一期
+  await softStep('支付阳光花园最新一期房租（银行转账）', async () => {
+    const rent = (await leaseExpenses(masterLeaseSunshine.id, 'RENT', 'UNPAID')).at(
+      -1,
     );
-    await api(`/expenses/${target.id}/pay`, 'POST', {
-      amount: Number(target.totalAmount),
+    await api(`/expenses/${rent.id}/pay`, 'POST', {
+      amount: Number(rent.totalAmount),
       method: 'BANK_TRANSFER',
-      note: '演示数据：付当月房租及水电',
+      note: '演示数据：付当月房租',
+    });
+  });
+  await softStep('支付阳光花园最新一期水电（银行转账）', async () => {
+    const utility = (
+      await leaseExpenses(masterLeaseSunshine.id, 'UTILITY', 'UNPAID')
+    )
+      .filter((e) => Number(e.totalAmount) > 0)
+      .at(-1);
+    await api(`/expenses/${utility.id}/pay`, 'POST', {
+      amount: Number(utility.totalAmount),
+      method: 'BANK_TRANSFER',
+      note: '演示数据：付当月水电（与房租分开缴纳）',
     });
   });
   await softStep('支付康桥丽景一期房租（银行转账）', async () => {
-    const expenses = (await api('/expenses?pageSize=1000')).items;
-    const target = expenses.find(
-      (e) =>
-        e.masterLease?.id === masterLeaseKangqiao.id && e.status === 'UNPAID',
-    );
+    const target = (
+      await leaseExpenses(masterLeaseKangqiao.id, 'RENT', 'UNPAID')
+    )[0];
     await api(`/expenses/${target.id}/pay`, 'POST', {
       amount: Number(target.totalAmount),
       method: 'BANK_TRANSFER',

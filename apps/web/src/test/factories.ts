@@ -118,6 +118,7 @@ export function makeExpense(overrides: Partial<Expense> = {}): Expense {
     id: 'exp-1',
     masterLeaseId: 'ml-1',
     source: 'CONTRACT',
+    billKind: 'RENT',
     apartmentId: 'apt-1',
     payee: null,
     expenseCategory: null,
