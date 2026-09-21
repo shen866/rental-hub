@@ -80,8 +80,6 @@ export default function PaymentModal({
 }: PaymentModalProps) {
   const [form] = Form.useForm<PaymentFormValues>();
   // 声明式默认值：destroyOnHidden 下 Form 每次打开重新挂载时按 initialValues 填充。
-  // 不用 useEffect + setFieldsValue：antd v6（@rc-component/form）在重挂载周期里会
-  // destroyForm 清空 store，命令式写入会被吞掉（真实浏览器可复现，jsdom 测不出）。
   const initialValues = {
     amount: initialAmount ?? 0,
     discountAmount: undefined,
@@ -89,6 +87,12 @@ export default function PaymentModal({
     paidAt: dayjs(),
     note: undefined,
   };
+  // 每次打开按最新入参重置：Form 实例在同一次挂载内不销毁，@rc-component/form 重挂载时
+  // 以 store 覆盖 initialValues（store 优先），仅靠 initialValues 会让第二次打开仍显示上次金额。
+  // resetFields 以当前 initialValues 重置（每次渲染都会更新 form.initialValues），可稳定回填。
+  useEffect(() => {
+    if (open) form.resetFields();
+  }, [open, form]);
   // 晚到数据兜底：打开后 initialAmount 才就绪（如租约页异步聚合）时补写金额
   useEffect(() => {
     if (
