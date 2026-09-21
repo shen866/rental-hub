@@ -53,6 +53,8 @@ services:
     command: sh -c "pnpm --filter @rental-hub/api migration:run && pnpm --filter @rental-hub/api dev"
     environment:
       <<: *database-url
+      # 开发默认密钥（非生产，env.validation 允许）；如需覆盖在 .env 中配置 JWT_SECRET
+      JWT_SECRET: ${JWT_SECRET:-rental-hub-example-signing-key-for-development-only}
       # nest --watch（chokidar）：bind mount 下用轮询监听保证热重启可靠触发
       CHOKIDAR_USEPOLLING: 'true'
     volumes:
