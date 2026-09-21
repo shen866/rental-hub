@@ -31,6 +31,7 @@ import {
   billRemaining,
   depositBillName,
   isOverdueBill,
+  isRefundDueBill,
   isUnsettled,
   overdueDays,
 } from '../../lib/bill';
@@ -193,17 +194,15 @@ export function BillDetailDrawer({
               bill.status !== BillStatus.UNVERIFIED && (
                 <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
               )}
-            {(bill.source === BillSource.SETTLEMENT ||
-              bill.status === BillStatus.REFUND_PENDING) &&
-              remaining < 0 && (
-                <RefundButton
-                  billId={bill.id}
-                  onSuccess={() => {
-                    onClose();
-                    onRefresh();
-                  }}
-                />
-              )}
+            {isRefundDueBill(bill) && (
+              <RefundButton
+                billId={bill.id}
+                onSuccess={() => {
+                  onClose();
+                  onRefresh();
+                }}
+              />
+            )}
             {hasUtility && isUnsettled(bill) && (
               <>
                 <Tooltip title="这张账单还没有水电读数，去抄表台补录后自动重算金额">

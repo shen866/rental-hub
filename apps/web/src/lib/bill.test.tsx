@@ -1,6 +1,11 @@
 import type { Bill, BillItem } from '@rental-hub/api-client';
 import { render } from '@testing-library/react';
-import { billName, depositBillName, renderBillContent } from './bill';
+import {
+  billName,
+  depositBillName,
+  isRefundDueBill,
+  renderBillContent,
+} from './bill';
 
 function makeItem(
   category: BillItem['category'],
@@ -61,6 +66,52 @@ describe('billName', () => {
     expect(billName(named)).toBe('房间押金');
     const unnamed = makeBill([], 'DEPOSIT');
     expect(billName(unnamed)).toBe('押金');
+  });
+});
+
+describe('isRefundDueBill', () => {
+  function makeAmountBill(overrides: Partial<Bill>): Bill {
+    return { totalAmount: 0, paidAmount: 0, ...overrides } as unknown as Bill;
+  }
+
+  it('负净额退租结算账单（totalAmount < 0 未退付）为待退付', () => {
+    const bill = makeAmountBill({
+      source: 'SETTLEMENT',
+      status: 'UNPAID',
+      totalAmount: -8205,
+      paidAmount: 0,
+    });
+    expect(isRefundDueBill(bill)).toBe(true);
+  });
+
+  it('普通账单超收（REFUND_PENDING，剩余为负）为待退付', () => {
+    const bill = makeAmountBill({
+      source: 'PERIODIC',
+      status: 'REFUND_PENDING',
+      totalAmount: 500,
+      paidAmount: 800,
+    });
+    expect(isRefundDueBill(bill)).toBe(true);
+  });
+
+  it('正净额结算账单是正常待收，不是待退付', () => {
+    const bill = makeAmountBill({
+      source: 'SETTLEMENT',
+      status: 'UNPAID',
+      totalAmount: 8205,
+      paidAmount: 0,
+    });
+    expect(isRefundDueBill(bill)).toBe(false);
+  });
+
+  it('剩余为 0（已结清/已退完）不是待退付', () => {
+    const bill = makeAmountBill({
+      source: 'SETTLEMENT',
+      status: 'PAID',
+      totalAmount: -500,
+      paidAmount: -500,
+    });
+    expect(isRefundDueBill(bill)).toBe(false);
   });
 });
 
