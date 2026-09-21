@@ -9,10 +9,11 @@ import {
   type LeaseWithFlag,
 } from '../lib/lease';
 
-/** 租约列表筛选：分段状态 + 关键词，客户端过滤与计数 */
+/** 租约列表筛选：公寓 + 分段状态 + 关键词，客户端过滤与计数 */
 export function useLeaseFilters(leases: Lease[]) {
   const [segment, setSegmentState] = useState<LeaseSegment>('ACTIVE');
   const [keyword, setKeywordState] = useState('');
+  const [apartmentId, setApartmentIdState] = useState<string>();
   const [page, setPage] = useState(1);
 
   const setSegment = (next: LeaseSegment) => {
@@ -23,25 +24,38 @@ export function useLeaseFilters(leases: Lease[]) {
     setKeywordState(kw);
     setPage(1);
   };
+  const setApartmentId = (next?: string) => {
+    setApartmentIdState(next);
+    setPage(1);
+  };
+
+  // 公寓过滤先行，分段计数与列表均基于所选公寓范围
+  const apartmentLeases = useMemo(
+    () =>
+      apartmentId
+        ? leases.filter((l) => l.room?.apartmentId === apartmentId)
+        : leases,
+    [leases, apartmentId],
+  );
 
   const counts = useMemo(() => {
     return {
-      ACTIVE: leases.filter(
+      ACTIVE: apartmentLeases.filter(
         (l) =>
           l.status === 'ACTIVE' &&
           !isExpiring(l) &&
           !(l as LeaseWithFlag).hasExpired,
       ).length,
-      EXPIRING: leases.filter(isExpiring).length,
-      DRAFT: leases.filter((l) => l.status === 'DRAFT').length,
-      EXPIRED: leases.filter(isExpired).length,
-      TERMINATING: leases.filter(isTerminating).length,
-      TERMINATED: leases.filter(isTerminated).length,
+      EXPIRING: apartmentLeases.filter(isExpiring).length,
+      DRAFT: apartmentLeases.filter((l) => l.status === 'DRAFT').length,
+      EXPIRED: apartmentLeases.filter(isExpired).length,
+      TERMINATING: apartmentLeases.filter(isTerminating).length,
+      TERMINATED: apartmentLeases.filter(isTerminated).length,
     };
-  }, [leases]);
+  }, [apartmentLeases]);
 
   const filtered = useMemo(() => {
-    let list = leases;
+    let list = apartmentLeases;
     switch (segment) {
       case 'ACTIVE':
         list = list.filter(
@@ -77,16 +91,18 @@ export function useLeaseFilters(leases: Lease[]) {
       );
     }
     return list;
-  }, [leases, segment, keyword]);
+  }, [apartmentLeases, segment, keyword]);
 
   return {
     segment,
     keyword,
+    apartmentId,
     page,
     counts,
     filtered,
     setSegment,
     setKeyword,
+    setApartmentId,
     setPage,
   };
 }
