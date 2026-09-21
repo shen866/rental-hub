@@ -25,6 +25,7 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { decodeMultipartFileName } from '../../common/utils/file-name.util';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { User } from '../identity/entities/user.entity';
@@ -97,7 +98,7 @@ export class MigrationImportsController {
     if (!file?.buffer) throw new BadRequestException('请选择 Excel 文件');
     return this.importsService.createBatch(
       file.buffer,
-      file.originalname,
+      decodeMultipartFileName(file.originalname),
       user.id,
     );
   }
@@ -149,7 +150,7 @@ export class MigrationImportsController {
     return this.importsService.replaceBatchFile(
       batchId,
       file.buffer,
-      file.originalname,
+      decodeMultipartFileName(file.originalname),
     );
   }
 
