@@ -96,6 +96,56 @@ describe('PaymentModal', () => {
     );
   });
 
+  it('再次打开按最新 initialAmount 回填，不复用上次输入', async () => {
+    const onSubmit = vi.fn();
+    const { rerender } = renderWithProviders(
+      <PaymentModal
+        open={false}
+        direction="pay"
+        title="应付付款"
+        initialAmount={1500}
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    rerender(
+      <PaymentModal
+        open
+        direction="pay"
+        title="应付付款"
+        initialAmount={1500}
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    await waitFor(() => expect(amountInput()).toHaveDisplayValue('1500.00'));
+    await changeAmount('800');
+    expect(amountInput()).toHaveDisplayValue('800');
+
+    // 关闭后换一张账单重新打开：金额必须按新 initialAmount 回填
+    rerender(
+      <PaymentModal
+        open={false}
+        direction="pay"
+        title="应付付款"
+        initialAmount={1500}
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    rerender(
+      <PaymentModal
+        open
+        direction="pay"
+        title="应付付款"
+        initialAmount={2000}
+        onCancel={() => undefined}
+        onSubmit={onSubmit}
+      />,
+    );
+    await waitFor(() => expect(amountInput()).toHaveDisplayValue('2000.00'));
+  });
+
   it('按钮组点击切换收款方式', async () => {
     const { onSubmit } = setupModal();
     const alipay = screen.getByRole('radio', { name: /支付宝/ });
