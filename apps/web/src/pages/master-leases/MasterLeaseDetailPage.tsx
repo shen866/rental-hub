@@ -249,16 +249,7 @@ export default function MasterLeaseDetailPage() {
               key: 'meter',
               label: '总表抄表',
               children: isMetered ? (
-                <MeterReadingTab
-                  masterLeaseId={id}
-                  onRecorded={() => {
-                    void queryClient.invalidateQueries({
-                      queryKey: getExpensesControllerListQueryKey({
-                        masterLeaseId: id,
-                      }),
-                    });
-                  }}
-                />
+                <MeterReadingTab masterLeaseId={id} />
               ) : (
                 <Empty description="该合同为房东直缴，无需抄表；水电在「应付记录」中按房东账单录入" />
               ),
@@ -270,7 +261,6 @@ export default function MasterLeaseDetailPage() {
                 <ExpensesTab
                   masterLeaseId={id}
                   utilityBillingMode={lease.utilityBillingMode}
-                  masterLeaseLabel={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
                 />
               ),
             },

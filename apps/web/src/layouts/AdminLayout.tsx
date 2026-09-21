@@ -33,7 +33,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/': '工作台',
   '/bills': '账单 · 收款',
   '/checkouts': '退房结算',
-  '/meter-readings': '抄表任务',
+  '/meter-readings': '抄表',
   '/leases': '租约管理',
   '/apartments': '公寓房间',
   '/master-leases': '拿房合同',
@@ -166,7 +166,7 @@ export default function AdminLayout() {
           {
             key: '/meter-readings',
             icon: <ThunderboltOutlined />,
-            label: '抄表任务',
+            label: '抄表',
             path: '/meter-readings',
           },
           {

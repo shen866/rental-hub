@@ -57,6 +57,10 @@ export function useBillFilters() {
   const [keyword, setKeywordState] = useState('');
   const [overdueOnly, setOverdueOnlyState] = useState(false);
   const [leaseId, setLeaseIdState] = useState<string>();
+  /** 一次收齐深链（?collect=1&leaseId=xx）：待账单分组查询加载后自动打开收款弹窗 */
+  const [collectLeaseId, setCollectLeaseIdState] = useState<string>();
+  /** 出账失败横幅自动展开（?failures=1，工作台深链跳转而来） */
+  const [failuresAutoOpen, setFailuresAutoOpenState] = useState(false);
   const [page, setPage] = useState(1);
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
 
@@ -83,7 +87,16 @@ export function useBillFilters() {
     if (leaseIdParam) setLeaseIdState(leaseIdParam);
     if (searchParams.get('collect') === '1') {
       setSegmentState('unpaid');
-      message.info('请选择一笔待收账单后点击「收款」');
+      if (leaseIdParam) {
+        // 带租约的一次收齐深链（租约列表/租约详情/退房结算跳转而来）
+        setCollectLeaseIdState(leaseIdParam);
+        message.info('已定位该租约的待收账单，确认金额后即可一次收齐');
+      } else {
+        message.info('请选择一笔待收账单后点击「收款」');
+      }
+    }
+    if (searchParams.get('failures') === '1') {
+      setFailuresAutoOpenState(true);
     }
     if (
       overdue ||
@@ -91,12 +104,19 @@ export function useBillFilters() {
       due ||
       q ||
       leaseIdParam ||
-      searchParams.get('collect')
+      searchParams.get('collect') ||
+      searchParams.get('failures')
     ) {
       const next = new URLSearchParams(searchParams);
-      ['overdue', 'unverified', 'due', 'q', 'leaseId', 'collect'].forEach((k) =>
-        next.delete(k),
-      );
+      [
+        'overdue',
+        'unverified',
+        'due',
+        'q',
+        'leaseId',
+        'collect',
+        'failures',
+      ].forEach((k) => next.delete(k));
       setSearchParams(next, { replace: true });
     }
     // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
@@ -130,6 +150,10 @@ export function useBillFilters() {
   const setLeaseId = (id: string | undefined) => {
     setLeaseIdState(id);
     setPage(1);
+  };
+  /** 深链弹窗打开后清除标记，避免页内操作触发 re-render 时重复打开 */
+  const setCollectLeaseId = (id: string | undefined) => {
+    setCollectLeaseIdState(id);
   };
   const toggleOverdueOnly = (next: boolean) => {
     setOverdueOnlyState(next);
@@ -188,6 +212,8 @@ export function useBillFilters() {
     keyword,
     overdueOnly,
     leaseId,
+    collectLeaseId,
+    failuresAutoOpen,
     page,
     filterParams,
     listParams,
@@ -200,6 +226,7 @@ export function useBillFilters() {
     setApartmentId,
     setKeyword,
     setLeaseId,
+    setCollectLeaseId,
     toggleOverdueOnly,
   };
 }

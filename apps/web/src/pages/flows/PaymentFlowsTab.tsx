@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import {
   App,
   Button,
@@ -10,6 +10,7 @@ import {
   Typography,
 } from 'antd';
 import type { Dayjs } from 'dayjs';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   usePaymentsControllerList,
   usePaymentsControllerReverse,
@@ -32,11 +33,18 @@ import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 
-/** 收款流水 Tab：方式与时间段筛选 + 流水表 + 冲正。 */
+/** 冲正深链跳转时携带的流水对象（账单详情抽屉 → 收支流水页） */
+interface ReverseNavigationState {
+  reversePayment?: Payment;
+}
+
+/** 收款流水 Tab：方式与时间段筛选 + 流水表 + 冲正（全系统唯一冲正入口）。 */
 export default function PaymentFlowsTab() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const [method, setMethod] = useState<PaymentsControllerListMethod>();
   const [range, setRange] = useState<[Dayjs | null, Dayjs | null] | null>(null);
   const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
@@ -44,6 +52,25 @@ export default function PaymentFlowsTab() {
     resetDeps: [method, range],
   });
   const rangeId = useId();
+
+  // 冲正深链（/payments?reverse=流水ID）：账单详情「去冲正」跳转而来，
+  // 流水对象经 location.state 携带；仅首次挂载消费一次并清理 URL 参数
+  useEffect(() => {
+    const reverseId = searchParams.get('reverse');
+    if (!reverseId) return;
+    const statePayment = (location.state as ReverseNavigationState | null)
+      ?.reversePayment;
+    if (statePayment && statePayment.id === reverseId) {
+      setReverseTarget(statePayment);
+    } else {
+      // 直接粘贴链接（无 state）时无法还原流水详情，引导用户在列表中操作
+      message.info('请在列表中找到该笔流水后点「撤销」');
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete('reverse');
+    setSearchParams(next, { replace: true });
+    // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
+  }, []);
 
   const [paidFrom, paidTo] = range ?? [null, null];
   const { data, isLoading, refetch, isFetching } = usePaymentsControllerList({

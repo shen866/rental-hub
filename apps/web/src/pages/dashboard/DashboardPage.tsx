@@ -6,7 +6,7 @@ import { useId, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ApartmentPeriodResultDto } from '@rental-hub/api-client';
-import BillingFailures from '../../components/BillingFailures';
+import { BillingFailureAlerts } from '../../components/BillingFailures';
 import { PageHeader } from '../../components';
 import { formatAmount } from '../../lib/format';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -60,7 +60,8 @@ export default function DashboardPage() {
 
   return (
     <Spin spinning={overviewQuery.isLoading}>
-      <BillingFailures />
+      {/* 出账失败只读告警：重试在账单页 / 应付页执行 */}
+      <BillingFailureAlerts />
       <PageHeader
         title="工作台"
         sub={

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { App, Button, Space } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -38,8 +38,15 @@ function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
   return `${task.apartmentName} - ${task.landlordName}`;
 }
 
-/** 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史 */
-export function MasterReadingTab() {
+/**
+ * 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史。
+ * 深链定位（focusMasterLeaseId）：应付页 / 拿房合同详情「去抄表」跳转而来，自动定位合同并打开录入弹窗。
+ */
+export function MasterReadingTab({
+  focusMasterLeaseId,
+}: {
+  focusMasterLeaseId?: string;
+}) {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -54,10 +61,35 @@ export function MasterReadingTab() {
   );
   const [historyLease, setHistoryLease] =
     useState<MasterLeaseReadingTaskDto | null>(null);
+  const focusConsumedRef = useRef(false);
   const pagination = usePagination({ resetDeps: [upcomingDays, apartmentId] });
 
   const tasksQuery = useMasterMeterReadingTasksControllerListTasks();
   const tasks: MasterLeaseReadingTaskDto[] = tasksQuery.data?.data?.items ?? [];
+
+  // 深链定位：任务列表加载后定位该合同，解除窗口过滤并打开录入弹窗（仅消费一次）
+  useEffect(() => {
+    if (
+      !focusMasterLeaseId ||
+      focusConsumedRef.current ||
+      tasksQuery.isLoading
+    ) {
+      return;
+    }
+    focusConsumedRef.current = true;
+    const task = tasks.find(
+      (item) => item.masterLeaseId === focusMasterLeaseId,
+    );
+    if (!task) {
+      message.warning('未找到该合同的总表抄表任务：合同可能未配置总表');
+      return;
+    }
+    setUpcomingDays(null);
+    setApartmentId(undefined);
+    setRecording(task);
+    // 仅在深链标记或任务数据变化时消费一次
+  }, [focusMasterLeaseId, focusConsumedRef, tasksQuery.isLoading, tasks]);
+
   const visibleTasks = useMemo(
     () =>
       tasks.filter(

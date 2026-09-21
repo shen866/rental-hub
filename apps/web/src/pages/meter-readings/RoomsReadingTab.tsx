@@ -1,5 +1,6 @@
-import { useMemo, useState, type Key } from 'react';
+import { useEffect, useMemo, useRef, useState, type Key } from 'react';
 import { App, Button, Space } from 'antd';
+import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMeterReadingsControllerListRoomsQueryKey,
@@ -9,7 +10,10 @@ import {
   useMeterReadingsControllerRecord,
   useTenantsControllerList,
 } from '@rental-hub/api-client';
-import type { MeterReadingRoomDto } from '@rental-hub/api-client';
+import type {
+  MeterReadingRoomDto,
+  RecordMeterReadingResultDto,
+} from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
@@ -43,8 +47,16 @@ import {
 /**
  * 分表抄表 Tab：全部生效租约按抄表紧急程度排序，展示最近读数与抄表任务状态。
  * 勾选多个待抄任务后可批量录入读数，也支持单个录入与历史读数查看更正。
+ * 深链定位（focusLeaseId）：账单页「去补录」等入口跳转而来，自动定位房间并打开录入弹窗；
+ * 携带历史月份时进入补录链——保存一期后自动续弹下一期，直到补到当期。
  */
-export function RoomsReadingTab() {
+export function RoomsReadingTab({
+  focusLeaseId,
+  focusMonth,
+}: {
+  focusLeaseId?: string;
+  focusMonth?: string;
+}) {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -56,6 +68,15 @@ export function RoomsReadingTab() {
   const [apartmentId, setApartmentId] = useState<string | undefined>();
   const [selectedLeaseIds, setSelectedLeaseIds] = useState<Key[]>([]);
   const [recording, setRecording] = useState<MeterReadingRoomDto | null>(null);
+  /** 深链补录时指定的归属月份（覆盖任务默认月份） */
+  const [recordingMonth, setRecordingMonth] = useState(() =>
+    focusMonth && /^\d{4}-\d{2}$/.test(focusMonth)
+      ? dayjs(`${focusMonth}-01`)
+      : undefined,
+  );
+  /** 深链补录链：保存一期后自动续弹下一期，直到补到当期 */
+  const chainRef = useRef(false);
+  const focusConsumedRef = useRef(false);
   const [historyRoom, setHistoryRoom] = useState<MeterReadingRoomDto | null>(
     null,
   );
@@ -113,11 +134,69 @@ export function RoomsReadingTab() {
       queryKey: getMeterReadingsControllerListRoomsQueryKey(),
     });
 
+  // 深链定位：任务列表加载后定位该房间，解除窗口过滤并打开录入弹窗（仅消费一次）
+  useEffect(() => {
+    if (!focusLeaseId || focusConsumedRef.current || roomsQuery.isLoading) {
+      return;
+    }
+    focusConsumedRef.current = true;
+    const room = rooms.find((item) => item.leaseId === focusLeaseId);
+    if (!room) {
+      message.warning('未找到该房间的抄表任务：可能已退租或无生效租约');
+      return;
+    }
+    setUpcomingDays(null);
+    setApartmentId(undefined);
+    setRecording(room);
+    if (recordingMonth) chainRef.current = true;
+    // 仅在深链标记或任务数据变化时消费一次
+  }, [focusLeaseId, focusConsumedRef, roomsQuery.isLoading, rooms]);
+
   const recordMutation = useMeterReadingsControllerRecord({
     mutation: {
-      onSuccess: () => {
-        message.success('抄表读数已录入');
+      onSuccess: (response, variables) => {
+        const detail = (response.data ?? undefined) as
+          RecordMeterReadingResultDto | undefined;
+        const completed = detail?.completedBillIds?.length ?? 0;
+        message.success(
+          completed > 0
+            ? `读数已录入，${completed} 张账单完成出账`
+            : '抄表读数已录入',
+        );
+        // 补录链：从历史缺读数月份逐月补到当期，保存一期后自动续弹下一期（带上最新读数）
+        const savedMonth = variables.data.month;
+        const nextMonth = dayjs(`${savedMonth}-01`)
+          .add(1, 'month')
+          .format('YYYY-MM');
+        if (
+          chainRef.current &&
+          recording &&
+          nextMonth <= dayjs().format('YYYY-MM') &&
+          recording.readingStatus !== 'READ'
+        ) {
+          setRecording((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  lastWaterValue:
+                    detail?.waterReading?.value ?? prev.lastWaterValue,
+                  lastWaterMonth:
+                    detail?.waterReading?.month ?? prev.lastWaterMonth,
+                  lastPowerValue:
+                    detail?.powerReading?.value ?? prev.lastPowerValue,
+                  lastPowerMonth:
+                    detail?.powerReading?.month ?? prev.lastPowerMonth,
+                }
+              : prev,
+          );
+          setRecordingMonth(dayjs(`${nextMonth}-01`));
+          void refreshRooms();
+          if (historyRoom) void historyQuery.refetch();
+          return;
+        }
+        chainRef.current = false;
         setRecording(null);
+        setRecordingMonth(undefined);
         void refreshRooms();
         if (historyRoom) void historyQuery.refetch();
       },
@@ -293,17 +372,24 @@ export function RoomsReadingTab() {
         pagination={{ ...pagination.pagination, total: visibleRooms.length }}
       />
       <MeterReadingRecordModal
+        // 月份变化时重挂载表单，让补录链的下一期月份作为初始值生效
+        key={recordingMonth?.format('YYYY-MM') ?? 'record-modal'}
         open={!!recording}
         title={`录入读数${recording ? `（${recording.apartmentName}-${recording.roomNo}）` : ''}`}
         confirmLoading={recordMutation.isPending}
         lastWaterValue={recording?.lastWaterValue}
         lastPowerValue={recording?.lastPowerValue}
         defaultMonth={
-          recording
+          recordingMonth ??
+          (recording
             ? defaultReadingMonth(recording.readingStatus, recording.startDate)
-            : undefined
+            : undefined)
         }
-        onCancel={() => setRecording(null)}
+        onCancel={() => {
+          chainRef.current = false;
+          setRecording(null);
+          setRecordingMonth(undefined);
+        }}
         onSubmit={(payload) => {
           if (!recording) return;
           recordMutation.mutate({

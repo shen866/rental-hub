@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Switch, Tag, Tooltip } from 'antd';
+import dayjs from 'dayjs';
+import { Link } from 'react-router-dom';
 import {
   BillStatus,
   useApartmentsControllerListOptions,
@@ -9,20 +11,13 @@ import {
   useBillsControllerStatusCounts,
   useLeasePaymentsControllerRecordLeasePayment,
   useLeasesControllerList,
-  usePaymentsControllerReverse,
 } from '@rental-hub/api-client';
 import type {
   Bill,
   LeaseBillGroupDto,
-  Payment,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import {
-  BILL_SOURCE,
-  BILL_STATUS,
-  PAYMENT_METHOD,
-  enumLabel,
-} from '../../constants/enums';
+import { BILL_SOURCE, BILL_STATUS } from '../../constants/enums';
 import {
   DICTIONARY_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
@@ -39,7 +34,6 @@ import {
   PaymentModal,
   ResizableTable,
   RoomTenantCell,
-  ReverseFlowModal,
   SearchInput,
   SegmentedFilter,
   StatusTag,
@@ -54,7 +48,6 @@ import {
   renderBillContent,
 } from '../../lib/bill';
 import { formatAmount, formatDate } from '../../lib/format';
-import { joinSubject } from '../../lib/flow';
 import { useErrorMessage } from '../../lib/http';
 import {
   BILL_SEGMENT_LABELS,
@@ -63,9 +56,8 @@ import {
 } from '../../hooks/useBillFilters';
 import { BillDetailDrawer } from './BillDetailDrawer';
 import { GenerateBillsModal } from './GenerateBillsModal';
-import { ReadingBackfillModal } from './ReadingBackfillModal';
-import { RoomReadingBackfillModal } from './RoomReadingBackfillModal';
 import { WriteOffBillModal } from './WriteOffBillModal';
+import { BillingFailuresBanner } from '../../components/BillingFailures';
 
 export default function BillListPage() {
   const tableSticky = useStickyTable();
@@ -79,6 +71,8 @@ export default function BillListPage() {
     keyword,
     overdueOnly,
     leaseId,
+    collectLeaseId,
+    failuresAutoOpen,
     page,
     filterParams,
     listParams,
@@ -91,6 +85,7 @@ export default function BillListPage() {
     setApartmentId,
     setKeyword,
     setLeaseId,
+    setCollectLeaseId,
     toggleOverdueOnly,
   } = useBillFilters();
   const pageSize = DEFAULT_PAGE_SIZE;
@@ -159,31 +154,33 @@ export default function BillListPage() {
   const [paymentGroup, setPaymentGroup] = useState<LeaseBillGroupDto | null>(
     null,
   );
-  const [readingBill, setReadingBill] = useState<Bill | null>(null);
-  const [readingGroup, setReadingGroup] = useState<LeaseBillGroupDto | null>(
-    null,
-  );
   const [writeOffBill, setWriteOffBill] = useState<Bill | null>(null);
   const [detailBill, setDetailBill] = useState<Bill | null>(null);
-  const [reverseTarget, setReverseTarget] = useState<Payment | null>(null);
+
+  // 一次收齐深链（?collect=1&leaseId=xx）：按租约取账单分组，加载后自动打开收款弹窗。
+  // 收款操作只存在于本页，租约列表/租约详情/退房结算的「去收款」都是跳转到这里的深链。
+  const collectGroupQuery = useBillsControllerLeaseGroups(
+    { leaseId: collectLeaseId ?? '', pageSize: 1 },
+    { query: { enabled: collectLeaseId !== undefined } },
+  );
+  useEffect(() => {
+    if (collectLeaseId === undefined || collectGroupQuery.isLoading) return;
+    const group = collectGroupQuery.data?.data?.items?.[0] ?? null;
+    if (group) {
+      if (viewMode !== 'room') setViewMode('room');
+      setPaymentGroup(group);
+    } else {
+      message.info('该租约暂无待收账单');
+    }
+    setCollectLeaseId(undefined);
+    // 仅在深链标记或分组数据变化时消费一次
+  }, [collectLeaseId, collectGroupQuery.data, collectGroupQuery.isLoading]);
 
   const paymentMutation = useBillsControllerRecordPayment({
     mutation: {
       onSuccess: () => {
         message.success('收款成功');
         setPaymentBill(null);
-        refresh();
-      },
-      onError: showError,
-    },
-  });
-  // 收款冲正：生成等额负向红冲流水并重算账单，成功后关闭明细抽屉避免展示过期流水
-  const reversePaymentMutation = usePaymentsControllerReverse({
-    mutation: {
-      onSuccess: () => {
-        message.success('收款流水已撤销');
-        setReverseTarget(null);
-        setDetailBill(null);
         refresh();
       },
       onError: showError,
@@ -286,10 +283,10 @@ export default function BillListPage() {
       render: (_, group) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
           {group.unsettled.some(isBackfillablePendingBill) && (
-            <Tooltip title="该房间有待抄表账单，补录水电读数后自动计算金额并转待收">
-              <Button size="small" onClick={() => setReadingGroup(group)}>
-                补读数
-              </Button>
+            <Tooltip title="该房间有待抄表账单，去抄表台补录读数后自动计算金额并转待收">
+              <Link to={`/meter-readings?leaseId=${group.leaseId}`}>
+                <Button size="small">去补录</Button>
+              </Link>
             </Tooltip>
           )}
           <Button
@@ -430,14 +427,14 @@ export default function BillListPage() {
                   收款
                 </Button>
               )}
-              <Tooltip title="这张账单还没有水电读数，补录后才能算出金额">
-                <Button
-                  type="primary"
-                  size="small"
-                  onClick={() => setReadingBill(record)}
+              <Tooltip title="这张账单还没有水电读数，去抄表台补录后自动重算金额">
+                <Link
+                  to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingDate).format('YYYY-MM')}`}
                 >
-                  补读数
-                </Button>
+                  <Button type="primary" size="small">
+                    去补录
+                  </Button>
+                </Link>
               </Tooltip>
             </Space>
           ) : record.status === BillStatus.UNPAID ? (
@@ -457,21 +454,12 @@ export default function BillListPage() {
     },
   ];
 
-  // 冲正对象摘要取自明细抽屉对应的账单（嵌套在账单里的流水不带 bill 反向关联）
-  const reverseSubject = detailBill
-    ? joinSubject(
-        `账单 ${detailBill.id.slice(0, 8)}`,
-        detailBill.lease?.room?.roomNo,
-        detailBill.lease?.tenant?.name,
-      )
-    : '';
-
   return (
     <div>
       {/* 页面头：统一 PageHeader */}
       <PageHeader
         title="账单 · 收款"
-        sub="按房间查看应收账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额。"
+        sub="按房间查看应收账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额；缺读数的账单去抄表台补录。"
         actions={
           <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
             <Button type="primary" onClick={() => setGenerateOpen(true)}>
@@ -480,6 +468,8 @@ export default function BillListPage() {
           </Tooltip>
         }
       />
+
+      <BillingFailuresBanner side="RECEIVABLE" autoOpen={failuresAutoOpen} />
 
       <PageCard>
         {/* 筛选栏：视图切换 + 分段状态 + 公寓 + 关键词 + 仅看逾期 */}
@@ -716,9 +706,7 @@ export default function BillListPage() {
         bill={detailBill}
         onClose={() => setDetailBill(null)}
         onRefresh={refresh}
-        onEditReading={(bill) => setReadingBill(bill)}
         onWriteOff={(bill) => setWriteOffBill(bill)}
-        onReverse={(payment) => setReverseTarget(payment)}
       />
 
       <GenerateBillsModal
@@ -728,42 +716,10 @@ export default function BillListPage() {
         onSaved={refresh}
       />
 
-      <ReadingBackfillModal
-        bill={readingBill}
-        onClose={() => setReadingBill(null)}
-        onSaved={refresh}
-      />
-
-      <RoomReadingBackfillModal
-        group={readingGroup}
-        onClose={() => setReadingGroup(null)}
-        onSaved={refresh}
-      />
-
       <WriteOffBillModal
         bill={writeOffBill}
         onClose={() => setWriteOffBill(null)}
         onSaved={refresh}
-      />
-
-      <ReverseFlowModal
-        open={reverseTarget !== null}
-        title="撤销收款流水"
-        subject={reverseSubject}
-        amountLabel="实收金额"
-        amount={reverseTarget?.amount ?? 0}
-        amountTone="green"
-        methodLabel={enumLabel(PAYMENT_METHOD, reverseTarget?.method)}
-        paidAt={reverseTarget?.paidAt ?? ''}
-        confirmLoading={reversePaymentMutation.isPending}
-        onCancel={() => setReverseTarget(null)}
-        onSubmit={(reason) => {
-          if (!reverseTarget) return;
-          reversePaymentMutation.mutate({
-            id: reverseTarget.id,
-            data: { note: reason },
-          });
-        }}
       />
     </div>
   );
