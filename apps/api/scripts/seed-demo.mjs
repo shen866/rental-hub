@@ -177,6 +177,7 @@ async function main() {
       powerUnitPrice: 1.0,
       freeRentDays: 30,
       rentStartDate: addDays(mlStart, 30),
+      isDelivered: true,
       status: 'ACTIVE',
     }),
   );
@@ -190,6 +191,7 @@ async function main() {
       rentAmount: 40000,
       depositAmount: 80000,
       utilityBillingMode: 'LANDLORD_BILL',
+      isDelivered: true,
       status: 'ACTIVE',
     }),
   );
@@ -268,7 +270,7 @@ async function main() {
     api('/bills/generate', 'POST', { leaseId: leaseZhang.id }),
   );
   await softStep('张伟补录水电读数并全额缴清（微信）', async () => {
-    const bills = await api('/bills');
+    const bills = (await api('/bills?pageSize=1000')).items;
     const mine = bills.filter((b) => b.lease?.id === leaseZhang.id);
     // 按出账日期从旧到新为待抄表账单补读数（PENDING -> UNPAID）
     let prevWater = 150;
@@ -325,7 +327,7 @@ async function main() {
     api('/bills/generate', 'POST', { leaseId: leaseLiu.id }),
   );
   await softStep('刘洋首期部分收款 5000（银行转账）', async () => {
-    const bills = await api('/bills');
+    const bills = (await api('/bills?pageSize=1000')).items;
     const first = bills.find(
       (b) => b.lease?.id === leaseLiu.id && b.dueDate?.slice(0, 10) === leaseLiuStart,
     );
@@ -336,16 +338,15 @@ async function main() {
     });
   });
   await softStep('刘洋当前期账单录入水电读数', async () => {
-    const bills = await api('/bills');
-    const current = bills.find(
-      (b) => b.lease?.id === leaseLiu.id && b.dueDate?.slice(0, 10) === addMonths(leaseLiuStart, 3),
-    );
-    await api(`/bills/${current.id}/utility-reading`, 'POST', {
-      previousWater: 100,
-      currentWater: 128,
-      previousPower: 2800,
-      currentPower: 3560,
+    // 统一口径下缺读数不出单：先录季度止读读数，再重试出账补出当期账单
+    await api('/meter-readings', 'POST', {
+      roomId: room(roomsSunshine, '101').id,
+      month: addMonths(today, -1).slice(0, 7),
+      waterValue: 128,
+      powerValue: 3560,
+      note: '演示数据：季度止读',
     });
+    await api('/bills/generate', 'POST', { leaseId: leaseLiu.id });
   });
 
   // 场景 4：上月起租、当期已付清 + 抄表读数记录
@@ -369,7 +370,7 @@ async function main() {
     api('/bills/generate', 'POST', { leaseId: leaseZhao.id }),
   );
   await softStep('赵敏补录水电读数并全额缴清（现金）', async () => {
-    const bills = await api('/bills');
+    const bills = (await api('/bills?pageSize=1000')).items;
     const mine = bills.filter((b) => b.lease?.id === leaseZhao.id);
     let prevWater = 60;
     let prevPower = 1500;
@@ -405,7 +406,7 @@ async function main() {
   await softStep('赵敏房间抄表（分表读数）', () =>
     api('/meter-readings', 'POST', {
       roomId: room(roomsKangqiao, '103').id,
-      readingDate: addDays(today, -3),
+      month: addDays(today, -3).slice(0, 7),
       waterValue: 71.5,
       powerValue: 1732,
       note: '例行抄表',
@@ -450,6 +451,7 @@ async function main() {
   await step('周婷退租（含损坏扣款与终表读数）', () =>
     api(`/leases/${leaseZhou.id}/terminate`, 'POST', {
       terminateDate: today,
+      terminationReason: 'MUTUAL',
       inspectionNote: '租期满 6 个月提前退租，墙面轻微污损扣 300 元清理费',
       damageDeduction: 300,
       finalWaterReading: 135,
@@ -460,27 +462,31 @@ async function main() {
 
   // ---------- 支出侧 ----------
   await softStep('阳光花园总表抄表（每月边界读数）', async () => {
-    // 逐月递增读数，保证应付生成时水电可实算
+    // 逐月递增读数，保证应付生成时水电可实算（month 为归属月份 YYYY-MM）
     const readings = [
-      [mlStart, 3000, 45000, '起租底数'],
-      [addMonths(mlStart, 1), 3120, 46775, '例行总表抄表'],
-      [addMonths(mlStart, 2), 3240, 48550, '例行总表抄表'],
-      [addMonths(mlStart, 3), 3360, 50325, '例行总表抄表'],
-      [addMonths(mlStart, 4), 3480, 52100, '例行总表抄表'],
-      [addDays(today, -1), 3600, 53875, '例行总表抄表'],
+      [addMonths(today, -5), 3000, 45000, '起租底数'],
+      [addMonths(today, -4), 3120, 46775, '例行总表抄表'],
+      [addMonths(today, -3), 3240, 48550, '例行总表抄表'],
+      [addMonths(today, -2), 3360, 50325, '例行总表抄表'],
+      [addMonths(today, -1), 3480, 52100, '例行总表抄表'],
+      [today, 3600, 53875, '例行总表抄表'],
     ];
     for (const [readingDate, waterValue, powerValue, note] of readings) {
-      await api(`/master-leases/${masterLeaseSunshine.id}/meter-readings`, 'POST', {
-        readingDate,
-        waterValue,
-        powerValue,
-        note,
-      });
+      await api(
+        `/master-leases/${masterLeaseSunshine.id}/meter-readings`,
+        'POST',
+        {
+          month: readingDate.slice(0, 7),
+          waterValue,
+          powerValue,
+          note,
+        },
+      );
     }
   });
   await step('生成拿房应付（房租+水电）', () => api('/expenses/generate', 'POST', {}));
   await softStep('康桥丽景录入房东水电账单', async () => {
-    const expenses = await api('/expenses');
+    const expenses = (await api('/expenses?pageSize=1000')).items;
     // 房东直缴合同：向 PENDING 应付录入房东水电账单（首期纯租金的 UNPAID 不支持）
     const target = expenses.find(
       (e) => e.masterLease?.id === masterLeaseKangqiao.id && e.status === 'PENDING',
@@ -492,7 +498,7 @@ async function main() {
     });
   });
   await softStep('支付阳光花园当月应付（银行转账）', async () => {
-    const expenses = await api('/expenses');
+    const expenses = (await api('/expenses?pageSize=1000')).items;
     const target = expenses.find(
       (e) =>
         e.masterLease?.id === masterLeaseSunshine.id &&
@@ -506,7 +512,7 @@ async function main() {
     });
   });
   await softStep('支付康桥丽景一期房租（银行转账）', async () => {
-    const expenses = await api('/expenses');
+    const expenses = (await api('/expenses?pageSize=1000')).items;
     const target = expenses.find(
       (e) =>
         e.masterLease?.id === masterLeaseKangqiao.id && e.status === 'UNPAID',
@@ -517,22 +523,10 @@ async function main() {
       note: '演示数据：付当月房租',
     });
   });
-  await softStep('支付两份房东押金（押金台账）', async () => {
-    await api(`/master-leases/${masterLeaseSunshine.id}/deposit/pay`, 'POST', {
-      amount: 120000,
-      method: 'BANK_TRANSFER',
-      note: '演示数据：付房东押金',
-    });
-    await api(`/master-leases/${masterLeaseKangqiao.id}/deposit/pay`, 'POST', {
-      amount: 80000,
-      method: 'BANK_TRANSFER',
-      note: '演示数据：付房东押金',
-    });
-  });
 
   // ---------- 汇总 ----------
   const summary = await step('读取逾期汇总', () => api('/bills/overdue-summary'));
-  const checkouts = await api('/checkouts');
+  const checkouts = (await api('/checkouts?pageSize=1000')).items;
   console.log('\n========== 演示数据汇总 ==========');
   console.log(`逾期账单：${summary.totalCount} 张，逾期金额：¥${summary.totalAmount}`);
   console.log(`退房验收单：${checkouts.length} 份`);
