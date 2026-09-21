@@ -1,9 +1,24 @@
-# 开发环境：仅启动 PostgreSQL
-# 前后端仍在本地运行（pnpm dev）
-# 用法：pnpm db:dev
-# 独立项目名（rental-hub-dev）：与生产 docker-compose.yml 的 postgres 服务
-# 区分开，避免同项目同服务名互相覆盖容器（先后 up 两个 compose 会顶替对方）
+# 开发环境（Docker 热更新）：数据库 + API（nest --watch）+ Web（Vite HMR）
+#
+# 用法（见根目录 package.json）：
+#   pnpm dev          # 构建镜像并启动整套开发栈（首次会先跑数据库迁移）
+#   pnpm dev:logs     # 跟随日志
+#   pnpm dev:migrate  # 在 api 容器内执行数据库迁移
+#   pnpm dev:down     # 停止并移除开发容器（数据卷保留）
+#   pnpm db:dev       # 仅启动数据库（配合 pnpm dev:api / pnpm dev:web 本地 pnpm 启动）
+#
+# 热更新边界：
+#   - 挂载的源码改动即时生效（api: apps/api/src，web: apps/web/src 等）
+#   - 依赖变更（package.json / pnpm-lock.yaml）需重新执行 pnpm dev（内含 --build）
+#   - 后端接口契约变更后执行 pnpm dev:restart（web 容器启动时会按 openapi.json 重新生成 api-client）
+#
+# 独立项目名（rental-hub-dev）：与生产 docker-compose.yml 区分开，
+# 避免同项目同服务名互相覆盖容器（先后 up 两个 compose 会顶替对方）
 name: rental-hub-dev
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -26,6 +41,57 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    restart: unless-stopped
+    init: true
+    # 启动前先执行迁移（幂等，已应用的会跳过），再进入 nest --watch 热更新
+    command: sh -c "pnpm --filter @rental-hub/api migration:run && pnpm --filter @rental-hub/api dev"
+    environment:
+      <<: *database-url
+      # nest --watch（chokidar）：bind mount 下用轮询监听保证热重启可靠触发
+      CHOKIDAR_USEPOLLING: 'true'
+    volumes:
+      - ./apps/api/src:/app/apps/api/src
+      - ./apps/api/test:/app/apps/api/test
+    ports:
+      - '${API_PORT:-3006}:3006'
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: dev
+    restart: unless-stopped
+    init: true
+    # 启动时按挂载的 openapi.json 重新生成 api-client（产物写入宿主机
+    # packages/api-client/src，与本地 pnpm codegen 共用同一份产物），再进入 Vite dev
+    command: sh -c "pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/web dev"
+    environment:
+      DOCKERIZED: 'true'
+      # Vite 代理目标：容器网络内直连 api 服务（覆盖 .env.local 里的 localhost）
+      VITE_API_TARGET: http://api:3006
+    volumes:
+      # 契约输入与产物：改动即时同步宿主机，本地 pnpm dev:web 也能复用
+      - ./apps/api/openapi.json:/app/apps/api/openapi.json:ro
+      - ./packages/api-client/src:/app/packages/api-client/src
+      # 前端源码与配置：HMR 生效范围
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/index.html:/app/apps/web/index.html
+      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
+      - ./apps/web/vitest.config.ts:/app/apps/web/vitest.config.ts
+      - ./apps/web/tsconfig.json:/app/apps/web/tsconfig.json
+    ports:
+      - '${WEB_HTTP_PORT:-5178}:5178'
+    depends_on:
+      - api
 
 volumes:
   # 固定卷名：开发数据一直存放在 rental-hub_postgres_dev_data，
