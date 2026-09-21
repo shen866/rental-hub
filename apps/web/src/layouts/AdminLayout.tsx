@@ -158,6 +158,12 @@ export default function AdminLayout() {
             badgeTone: 'danger',
           },
           {
+            key: '/expenses',
+            icon: <WalletOutlined />,
+            label: '应付 · 付款',
+            path: '/expenses',
+          },
+          {
             key: '/meter-readings',
             icon: <ThunderboltOutlined />,
             label: '抄表任务',
@@ -168,12 +174,6 @@ export default function AdminLayout() {
             icon: <ExportOutlined />,
             label: '退房结算',
             path: '/checkouts',
-          },
-          {
-            key: '/expenses',
-            icon: <WalletOutlined />,
-            label: '应付 · 付款',
-            path: '/expenses',
           },
         ],
       },
