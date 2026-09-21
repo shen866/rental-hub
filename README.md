@@ -40,8 +40,11 @@ cp .env.example .env.local  # 按需修改，默认已适配 Docker 开发库
 
 ### 方式 A：全 Docker 热更新（pnpm dev）
 
+首次需准备开发专用环境变量 `.env.dev`（独立于生产 `.env`，已 gitignore）：
+
 ```bash
-pnpm dev   # 构建并启动 postgres + api + web，改代码即热更新
+cp .env.example .env.dev   # 按需修改；公网开发机建议配置 CORS_ORIGINS 与 SETUP_TOKEN
+pnpm dev                   # 构建并启动 postgres + api + web，改代码即热更新
 ```
 
 - 后端：`http://localhost:3006/api`（Swagger UI 在 `/api/api-docs`），`nest --watch` 热重启
