@@ -16,6 +16,10 @@ import {
   RecordMeterReadingsBatchDto,
 } from '../dto/record-meter-readings-batch.dto';
 import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
+import {
+  MeterReadingResponseDto,
+  toMeterReadingResponse,
+} from '../dto/meter-reading-response.dto';
 import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
 import { lockRoomMeters } from '../utils/lock-meter-bills';
 import { correctMeterReading } from '../utils/correct-meter-reading';
@@ -89,13 +93,13 @@ export class MeterReadingsService {
     return this.dataSource.getRepository(Bill);
   }
 
-  /** 按条件查询抄表记录 */
-  list(
+  /** 按条件查询抄表记录（扁平化公寓/房间/月份归属，便于直接展示） */
+  async list(
     filters: MeterReadingFilters,
     page?: number,
     pageSize?: number,
-  ): Promise<PaginatedResult<MeterReading>> {
-    return paginate(
+  ): Promise<PaginatedResult<MeterReadingResponseDto>> {
+    const result = await paginate(
       this.meterReadings(),
       {
         where: {
@@ -122,12 +126,19 @@ export class MeterReadingsService {
               }
             : {}),
         },
-        relations: { meter: { room: true }, lease: true },
+        relations: {
+          meter: { room: { apartment: true }, apartment: true },
+          lease: true,
+        },
         order: { month: 'DESC', createdAt: 'DESC' },
       },
       page,
       pageSize,
     );
+    return {
+      ...result,
+      items: result.items.map(toMeterReadingResponse),
+    };
   }
 
   /** 录入读数（水电两条），并自动重试完成该房间的待抄表账单 */

@@ -7,6 +7,7 @@ export { billingValue, utilityAmount } from './utils/meter-usage';
 export { saveMeterReading } from './utils/save-meter-reading';
 export { allocateDepositShares } from './utils/deposit-allocation';
 export { billDisplayNameOf, depositItemNameOf } from './utils/bill-name';
+export { allocateBillRef } from './utils/bill-ref';
 export {
   calculateSettledRent,
   rentDay,

@@ -16,6 +16,7 @@ import { BillCategory, BillItem } from '../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../bills/entities/payment-method.enum';
 import {
   PaymentsService,
+  allocateBillRef,
   allocateDepositShares,
   billDisplayNameOf,
 } from '../bills';
@@ -309,7 +310,7 @@ export class CheckoutService {
     if (!lockedLease) throw new NotFoundException('租约不存在');
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
-      relations: { room: true },
+      relations: { room: { apartment: true } },
     });
     if (!lease) throw new NotFoundException('租约不存在');
     if (
@@ -666,9 +667,12 @@ export class CheckoutService {
     const bill = await manager.getRepository(Bill).save(
       manager.getRepository(Bill).create({
         leaseId: lease.id,
+        ref: await allocateBillRef(manager, terminateDate),
         name: billDisplayNameOf({
           source: BillSource.SETTLEMENT,
           billingDate: terminateDate,
+          apartmentName: lease.room?.apartment?.name,
+          roomNo: lease.room?.roomNo,
         }),
         billingDate: terminateDate,
         dueDate: terminateDate,

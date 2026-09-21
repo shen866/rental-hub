@@ -18,6 +18,7 @@ import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
 import { findUtilityItems } from '../utils/utility-items';
 import { billDisplayNameOf, depositItemNameOf } from '../utils/bill-name';
+import { allocateBillRef } from '../utils/bill-ref';
 import { subMoney } from '../../../common/utils/money.util';
 import {
   BadRequestException,
@@ -357,7 +358,7 @@ export class BillingEngineService {
     // 行锁与关联加载分两步：Postgres 不允许对 LEFT JOIN 可空侧加 FOR UPDATE
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
-      relations: { fees: true },
+      relations: { fees: true, room: { apartment: true } },
     });
     if (!lease) return { billIds: [] };
 
@@ -720,13 +721,21 @@ export class BillingEngineService {
     status: BillStatus,
     manager: EntityManager,
   ): Promise<Bill> {
+    // 名称中的周期段取租金条目的费用覆盖区间（跨月周期一目了然），缺失按出账月份
+    const rentItem = items.find((item) => item.category === BillCategory.RENT);
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
         leaseId: lease.id,
-        name: billDisplayNameOf(
-          { source: BillSource.PERIODIC, billingDate: billingDay },
-          depositItemNameOf(items),
-        ),
+        ref: await allocateBillRef(manager, billingDay),
+        name: billDisplayNameOf({
+          source: BillSource.PERIODIC,
+          billingDate: billingDay,
+          apartmentName: lease.room?.apartment?.name,
+          roomNo: lease.room?.roomNo,
+          periodStart: rentItem?.periodStart,
+          periodEnd: rentItem?.periodEnd,
+          depositItemName: depositItemNameOf(items),
+        }),
         billingDate: billingDay,
         dueDate: billingDay,
         status,

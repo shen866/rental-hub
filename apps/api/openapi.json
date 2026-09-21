@@ -2562,7 +2562,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedMeterReading"
+                  "$ref": "#/components/schemas/PaginatedMeterReadingResponseDto"
                 }
               }
             }
@@ -7428,6 +7428,10 @@
           "leaseId": {
             "type": "string"
           },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001），按出账月份内取最小空缺序号；\n在用账单（未软删）内唯一，软删账单的编号可复用。详见 utils/bill-ref。"
+          },
           "name": {
             "type": "string",
             "nullable": true,
@@ -7512,6 +7516,7 @@
           "openingReductionAmount",
           "id",
           "leaseId",
+          "ref",
           "billingDate",
           "dueDate",
           "status",
@@ -7893,10 +7898,14 @@
           "leaseId": {
             "type": "string"
           },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
+          },
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -7968,6 +7977,7 @@
           "openingReductionAmount",
           "id",
           "leaseId",
+          "ref",
           "billingDate",
           "dueDate",
           "status",
@@ -8100,10 +8110,14 @@
           "leaseId": {
             "type": "string"
           },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
+          },
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -8173,6 +8187,7 @@
           "openingReductionAmount",
           "id",
           "leaseId",
+          "ref",
           "billingDate",
           "dueDate",
           "status",
@@ -8218,10 +8233,14 @@
           "leaseId": {
             "type": "string"
           },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
+          },
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名、历史账单「历史账单」；存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -8287,6 +8306,7 @@
           "openingReductionAmount",
           "id",
           "leaseId",
+          "ref",
           "billingDate",
           "dueDate",
           "status",
@@ -8474,37 +8494,24 @@
         },
         "required": ["kind", "oldFinalValue", "newInitialValue", "reason"]
       },
-      "MeterReading": {
+      "MeterReadingResponseDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
           },
-          "meterId": {
-            "type": "string",
-            "description": "读数所属表计（分表或总表）"
-          },
-          "leaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "分表读数归属的租约（初始读数/总表读数可能为空）"
-          },
-          "masterLeaseId": {
-            "type": "string",
-            "nullable": true,
-            "description": "总表读数归属的拿房合同（分表读数为空）"
-          },
           "month": {
             "format": "date-time",
             "type": "string",
-            "description": "读数归属月份（当月 1 号 UTC 零点），出账按月匹配的唯一业务键"
+            "description": "读数归属月份（当月 1 号 UTC 零点）"
           },
           "value": {
-            "type": "number"
+            "type": "number",
+            "description": "表盘读数"
           },
           "usageOffset": {
             "type": "number",
-            "description": "换表/回零累计衔接量（原始读数加此值用于计费）"
+            "description": "换表/回零累计衔接量"
           },
           "transition": {
             "nullable": true,
@@ -8519,49 +8526,60 @@
             "type": "string",
             "nullable": true
           },
+          "meterType": {
+            "type": "string",
+            "description": "表计类型：水表 / 电表",
+            "enum": ["WATER", "POWER"]
+          },
+          "meterScope": {
+            "type": "string",
+            "description": "表计范围：房间分表 / 公寓总表",
+            "enum": ["ROOM", "APARTMENT"]
+          },
+          "meterCode": {
+            "type": "string",
+            "description": "表号"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "分表读数归属租约"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "总表读数归属拿房合同"
+          },
+          "roomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "分表读数归属房间（总表读数为 null）"
+          },
+          "roomNo": {
+            "type": "string",
+            "nullable": true,
+            "description": "分表读数归属房间号（总表读数为 null）"
+          },
+          "apartmentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "房间所属公寓（总表读数取表计所属公寓）"
+          },
+          "apartmentName": {
+            "type": "string",
+            "nullable": true,
+            "description": "公寓名"
+          },
           "correctedAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
             "description": "最近一次更正时间（未更正为 null）"
           },
-          "correctedById": {
-            "type": "string",
-            "nullable": true,
-            "description": "最近一次更正的操作人"
-          },
           "correctionNote": {
             "type": "string",
             "nullable": true,
-            "description": "最近一次更正原因（必填，随读数留痕）"
-          },
-          "previousValue": {
-            "type": "number",
-            "nullable": true,
-            "description": "更正前的表盘读数（审计：本次更正改掉的原值）"
-          },
-          "previousMonth": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "更正前的归属月份（审计：本次更正改掉的原月份）"
-          },
-          "meter": {
-            "$ref": "#/components/schemas/Meter"
-          },
-          "lease": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Lease"
-              }
-            ]
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
+            "description": "最近一次更正原因"
           },
           "createdAt": {
             "format": "date-time",
@@ -8569,28 +8587,28 @@
           },
           "updatedAt": {
             "format": "date-time",
-            "type": "string",
-            "description": "最近一次修改时间（含更正、退租终读覆盖）"
+            "type": "string"
           }
         },
         "required": [
           "id",
-          "meterId",
           "month",
           "value",
           "usageOffset",
-          "meter",
+          "meterType",
+          "meterScope",
+          "meterCode",
           "createdAt",
           "updatedAt"
         ]
       },
-      "PaginatedMeterReading": {
+      "PaginatedMeterReadingResponseDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MeterReading"
+              "$ref": "#/components/schemas/MeterReadingResponseDto"
             }
           },
           "total": {
@@ -8743,6 +8761,116 @@
           }
         },
         "required": ["roomId", "month", "waterValue", "powerValue"]
+      },
+      "MeterReading": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "meterId": {
+            "type": "string",
+            "description": "读数所属表计（分表或总表）"
+          },
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "分表读数归属的租约（初始读数/总表读数可能为空）"
+          },
+          "masterLeaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "总表读数归属的拿房合同（分表读数为空）"
+          },
+          "month": {
+            "format": "date-time",
+            "type": "string",
+            "description": "读数归属月份（当月 1 号 UTC 零点），出账按月匹配的唯一业务键"
+          },
+          "value": {
+            "type": "number"
+          },
+          "usageOffset": {
+            "type": "number",
+            "description": "换表/回零累计衔接量（原始读数加此值用于计费）"
+          },
+          "transition": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterTransitionDto"
+              }
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "correctedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正时间（未更正为 null）"
+          },
+          "correctedById": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正的操作人"
+          },
+          "correctionNote": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次更正原因（必填，随读数留痕）"
+          },
+          "previousValue": {
+            "type": "number",
+            "nullable": true,
+            "description": "更正前的表盘读数（审计：本次更正改掉的原值）"
+          },
+          "previousMonth": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "更正前的归属月份（审计：本次更正改掉的原月份）"
+          },
+          "meter": {
+            "$ref": "#/components/schemas/Meter"
+          },
+          "lease": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Lease"
+              }
+            ]
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "最近一次修改时间（含更正、退租终读覆盖）"
+          }
+        },
+        "required": [
+          "id",
+          "meterId",
+          "month",
+          "value",
+          "usageOffset",
+          "meter",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "RecordMeterReadingResultDto": {
         "type": "object",

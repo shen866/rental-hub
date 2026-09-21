@@ -1,4 +1,4 @@
-import type { MeterReading } from '@rental-hub/api-client';
+import type { MeterReadingResponseDto } from '@rental-hub/api-client';
 import dayjs from 'dayjs';
 import {
   buildReadingCorrection,
@@ -120,32 +120,53 @@ describe('computeUtilityUsagePreview', () => {
 });
 
 describe('mergeReadingsByMonth', () => {
+  /** 扁平读数夹具：缺省水电共用归属，按需覆盖 */
+  const reading = (
+    overrides: Partial<MeterReadingResponseDto> = {},
+  ): MeterReadingResponseDto => ({
+    id: 'w1',
+    month: '2025-02-01T00:00:00.000Z',
+    value: 130,
+    usageOffset: 0,
+    meterType: 'WATER',
+    meterScope: 'ROOM',
+    meterCode: 'RM-WATER-1',
+    leaseId: 'l1',
+    masterLeaseId: null,
+    roomId: 'r1',
+    roomNo: '101',
+    apartmentId: 'a1',
+    apartmentName: '公寓A',
+    transition: null,
+    note: null,
+    correctedAt: null,
+    correctionNote: null,
+    createdAt: '2025-02-01T00:00:00Z',
+    updatedAt: '2025-02-01T00:00:00Z',
+    ...overrides,
+  });
+
   it('合并同月水电读数并保留记录 id、修改时间与最近更正时间', () => {
     const rows = mergeReadingsByMonth([
-      {
+      reading({
         id: 'w1',
-        meterId: 'mw1',
-        month: '2025-02-01T00:00:00.000Z',
         value: 130,
-        usageOffset: 0,
-        meter: { type: 'WATER' },
+        meterType: 'WATER',
         createdAt: '2025-02-01T02:00:00Z',
         updatedAt: '2025-02-03T00:00:00Z',
         correctedAt: '2025-02-03T00:00:00Z',
         correctionNote: '末位多录一个 0',
-      },
-      {
+      }),
+      reading({
         id: 'p1',
-        meterId: 'mp1',
-        month: '2025-02-01T00:00:00.000Z',
         value: 260,
-        usageOffset: 0,
-        meter: { type: 'POWER' },
+        meterType: 'POWER',
+        meterCode: 'RM-POWER-1',
         createdAt: '2025-02-01T01:00:00Z',
         updatedAt: '2025-02-01T01:00:00Z',
         correctedAt: null,
-      },
-    ] as MeterReading[]);
+      }),
+    ]);
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
@@ -161,27 +182,19 @@ describe('mergeReadingsByMonth', () => {
 
   it('不同月份各自成行并按月份倒序返回', () => {
     const rows = mergeReadingsByMonth([
-      {
+      reading({
         id: 'w1',
-        meterId: 'mw1',
         month: '2025-01-01T00:00:00.000Z',
         value: 100,
-        usageOffset: 0,
-        meter: { type: 'WATER' },
-        createdAt: '2025-01-01T00:00:00Z',
-        updatedAt: '2025-01-01T00:00:00Z',
-      },
-      {
+        meterType: 'WATER',
+      }),
+      reading({
         id: 'w2',
-        meterId: 'mw1',
         month: '2025-02-01T00:00:00.000Z',
         value: 130,
-        usageOffset: 0,
-        meter: { type: 'WATER' },
-        createdAt: '2025-02-01T00:00:00Z',
-        updatedAt: '2025-02-01T00:00:00Z',
-      },
-    ] as MeterReading[]);
+        meterType: 'WATER',
+      }),
+    ]);
 
     expect(rows.map((row) => row.waterValue)).toEqual([130, 100]);
   });

@@ -37,6 +37,7 @@ export enum BillSource {
 /** 账单：某个账期应向租约收取的一笔款项 */
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
+@Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
 export class Bill {
   /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
   @Column('decimal', {
@@ -66,6 +67,13 @@ export class Bill {
 
   @Column()
   leaseId: string;
+
+  /**
+   * 账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001），按出账月份内取最小空缺序号；
+   * 在用账单（未软删）内唯一，软删账单的编号可复用。详见 utils/bill-ref。
+   */
+  @Column({ type: 'varchar' })
+  ref: string;
 
   /**
    * 账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、

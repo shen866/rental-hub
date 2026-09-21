@@ -89,6 +89,26 @@ export function billName(
   return `${dayjs(bill.billingDate).format('YYYY-MM')} 账期`;
 }
 
+/**
+ * 周期账单的费用账期文案：取租金条目的费用区间（跨月显示「YYYY-MM~YYYY-MM」），
+ * 缺失回退出账日期所在月；非周期账单无账期概念返回 null。
+ */
+export function billPeriodLabel(
+  bill: Pick<Bill, 'source' | 'billingDate' | 'items'>,
+): string | null {
+  if (bill.source !== BillSource.PERIODIC) return null;
+  const rent = (bill.items ?? []).find(
+    (item) => item.category === BillItemCategory.RENT,
+  );
+  const start = rent?.periodStart
+    ? dayjs(rent.periodStart)
+    : dayjs(bill.billingDate);
+  const end = rent?.periodEnd ? dayjs(rent.periodEnd) : start;
+  const startMonth = start.format('YYYY-MM');
+  const endMonth = end.format('YYYY-MM');
+  return startMonth === endMonth ? startMonth : `${startMonth}~${endMonth}`;
+}
+
 /** 账单内容摘要：按 category 聚合展示（押金合并口径下多笔押金条目聚合为「押金」），无条目时回退到 source 标签 */
 export function renderBillContent(bill: Bill): ReactNode {
   const items = bill.items ?? [];

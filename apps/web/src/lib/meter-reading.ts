@@ -1,5 +1,5 @@
 import type {
-  MeterReading,
+  MeterReadingResponseDto,
   MeterReadingRoomDtoReadingStatus,
   MeterTransitionDto,
 } from '@rental-hub/api-client';
@@ -205,7 +205,7 @@ const latestInstant = (a?: string | null, b?: string | null): string | null => {
 
 /** 按归属月份合并水电读数（备注以「；」连接），按月份倒序返回 */
 export function mergeReadingsByMonth(
-  readings: MeterReading[],
+  readings: MeterReadingResponseDto[],
 ): MergedReadingRow[] {
   const rows = new Map<string, MergedReadingRow>();
   for (const reading of readings) {
@@ -213,10 +213,10 @@ export function mergeReadingsByMonth(
       key: reading.month,
       month: reading.month,
     };
-    if (reading.meter?.type === 'WATER') {
+    if (reading.meterType === 'WATER') {
       row.waterValue = reading.value;
       row.waterReadingId = reading.id;
-    } else if (reading.meter?.type === 'POWER') {
+    } else if (reading.meterType === 'POWER') {
       row.powerValue = reading.value;
       row.powerReadingId = reading.id;
     }

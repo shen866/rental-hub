@@ -163,8 +163,10 @@ describe('CheckoutService', () => {
     });
     const dataSource = {
       getRepository,
+      // 账单编号取号的咨询锁（allocateBillRef）
+      query: jest.fn().mockResolvedValue([]),
       transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
-        cb({ getRepository } as never),
+        cb({ getRepository, query: jest.fn().mockResolvedValue([]) } as never),
       ),
     };
 
