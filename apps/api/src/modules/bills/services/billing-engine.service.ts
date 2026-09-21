@@ -3,6 +3,7 @@ import {
   startOfDay,
   monthOf,
   monthShift,
+  monthKeyOf,
 } from '../../../common/utils/date.util';
 import { BillRefund } from '../entities/bill-refund.entity';
 import {
@@ -60,6 +61,7 @@ import {
   findTenancyReadingAtMonth,
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
+import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
 
 /** 水电用量入参 */
 export type UtilityReadingInput = {
@@ -255,6 +257,41 @@ export class BillingEngineService {
    */
   getPendingBillingDate(lease: Lease): Date {
     return lease.nextBillingDate ?? this.firstBillingDate(lease);
+  }
+
+  /**
+   * 截至 horizon 的全部应抄月份：对每个有后付水电话的出账日取其「本期 + 上期」月份。
+   * 首个出账日无后付水电（普通租约）时，初始读数即首个后付账单的上期；迁入租约首个
+   * 出账日即有后付水电，初始读数为其上期（= 出账日往前一个账期）。同月只保留最早到期的一条。
+   */
+  getRequiredReadingMonths(
+    lease: Lease,
+    horizon?: Date,
+  ): RequiredReadingMonth[] {
+    const months = CYCLE_MONTHS[lease.rentCycle];
+    const first = startOfDay(this.firstBillingDate(lease));
+    const firstHasPostpaid = !first.isSame(startOfDay(lease.startDate), 'day');
+    const initialMonth = firstHasPostpaid
+      ? monthShift(monthOf(first.toDate()), -months)
+      : monthOf(first.toDate());
+    const byMonth = new Map<string, RequiredReadingMonth>();
+    byMonth.set(monthKeyOf(initialMonth), {
+      month: initialMonth,
+      billingDate: first.toDate(),
+    });
+    for (const date of this.getBillingDatesThrough(lease, horizon)) {
+      // 首个出账日无后付水电，不产生读数需求
+      if (startOfDay(date).isSame(startOfDay(lease.startDate), 'day')) continue;
+      const current = monthOf(date);
+      // 先上期后本期，同月以最早到期日为准（Map 已存在则不覆盖）
+      for (const month of [monthShift(current, -months), current]) {
+        const key = monthKeyOf(month);
+        if (!byMonth.has(key)) byMonth.set(key, { month, billingDate: date });
+      }
+    }
+    return [...byMonth.values()].sort(
+      (a, b) => a.month.getTime() - b.month.getTime(),
+    );
   }
 
   /**

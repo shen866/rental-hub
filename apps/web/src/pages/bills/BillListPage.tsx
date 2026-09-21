@@ -48,6 +48,7 @@ import {
   isOverdueBill,
   isRefundDueBill,
   overdueDays,
+  pendingReadingReason,
   renderBillContent,
 } from '../../lib/bill';
 import { formatAmount, formatDate } from '../../lib/format';
@@ -439,41 +440,50 @@ export default function BillListPage() {
       minWidth: 100,
       align: 'right',
       fixed: 'right',
-      render: (_, record) => (
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          {isRefundDueBill(record) ? (
-            <RefundButton billId={record.id} onSuccess={refresh} />
-          ) : record.status === BillStatus.PENDING ? (
-            <Space>
-              {billRemaining(record) > 0 && (
-                <Button size="small" onClick={() => setPaymentBill(record)}>
-                  收款
-                </Button>
-              )}
-              <Tooltip title="这张账单还没有水电读数，去抄表台补录后自动重算金额">
-                <Link
-                  to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingDate).format('YYYY-MM')}`}
-                >
-                  <Button type="primary" size="small">
-                    去补录
+      render: (_, record) => {
+        const invalid = pendingReadingReason(record) === 'INVALID_READING';
+        return (
+          <div style={{ display: 'inline-flex', gap: 6 }}>
+            {isRefundDueBill(record) ? (
+              <RefundButton billId={record.id} onSuccess={refresh} />
+            ) : record.status === BillStatus.PENDING ? (
+              <Space>
+                {billRemaining(record) > 0 && (
+                  <Button size="small" onClick={() => setPaymentBill(record)}>
+                    收款
                   </Button>
-                </Link>
-              </Tooltip>
-            </Space>
-          ) : record.status === BillStatus.UNPAID ? (
-            <Button
-              type="primary"
-              size="small"
-              onClick={() => setPaymentBill(record)}
-            >
-              收款
+                )}
+                <Tooltip
+                  title={
+                    invalid
+                      ? '这张账单水电读数异常（本期小于上期），待更正读数后自动重算金额'
+                      : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
+                  }
+                >
+                  <Link
+                    to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingDate).format('YYYY-MM')}`}
+                  >
+                    <Button type="primary" size="small">
+                      {invalid ? '去更正' : '去补录'}
+                    </Button>
+                  </Link>
+                </Tooltip>
+              </Space>
+            ) : record.status === BillStatus.UNPAID ? (
+              <Button
+                type="primary"
+                size="small"
+                onClick={() => setPaymentBill(record)}
+              >
+                收款
+              </Button>
+            ) : null}
+            <Button size="small" onClick={() => setDetailBill(record)}>
+              明细
             </Button>
-          ) : null}
-          <Button size="small" onClick={() => setDetailBill(record)}>
-            明细
-          </Button>
-        </div>
-      ),
+          </div>
+        );
+      },
     },
   ];
 

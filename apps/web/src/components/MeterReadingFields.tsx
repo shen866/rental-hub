@@ -18,6 +18,8 @@ interface MeterReadingFieldsProps {
   label: string;
   /** 上次读数（仅用于回归提示与说明文案，不回填输入框） */
   lastValue?: number | null;
+  /** 下期已登记读数（正常抄表时本期不得大于它；换表/回零不校验） */
+  nextValue?: number | null;
 }
 
 /**
@@ -28,6 +30,7 @@ export function MeterReadingFields({
   meter,
   label,
   lastValue,
+  nextValue,
 }: MeterReadingFieldsProps) {
   const form = Form.useFormInstance();
   const kind = Form.useWatch([`${meter}Transition`, 'kind'], form) as
@@ -54,6 +57,24 @@ export function MeterReadingFields({
               rules={[
                 { required: true, message: `请输入${label}读数` },
                 readingRegressionWarning(label, lastValue),
+                {
+                  validator: (_, value: number | undefined) => {
+                    // 换表/回零后的表盘值与下期不连续，交由衔接字段校验
+                    if (
+                      value === undefined ||
+                      nextValue == null ||
+                      (kind && kind !== 'NORMAL')
+                    )
+                      return Promise.resolve();
+                    return value > nextValue
+                      ? Promise.reject(
+                          new Error(
+                            `不能大于下期已登记读数 ${nextValue}，如确需录入请先更正下期读数`,
+                          ),
+                        )
+                      : Promise.resolve();
+                  },
+                },
               ]}
               style={{ marginBottom: 8 }}
             >

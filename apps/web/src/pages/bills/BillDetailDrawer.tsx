@@ -35,6 +35,7 @@ import {
   isRefundDueBill,
   isUnsettled,
   overdueDays,
+  pendingReadingReason,
 } from '../../lib/bill';
 import { flowAmountTone, isReversibleFlow } from '../../lib/flow';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
@@ -206,7 +207,13 @@ export function BillDetailDrawer({
             )}
             {hasUtility && isUnsettled(bill) && (
               <>
-                <Tooltip title="这张账单还没有水电读数，去抄表台补录后自动重算金额">
+                <Tooltip
+                  title={
+                    pendingReadingReason(bill) === 'INVALID_READING'
+                      ? '这张账单水电读数异常（本期小于上期），去抄表台更正读数后自动重算金额'
+                      : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
+                  }
+                >
                   <Button
                     size="small"
                     onClick={() => {
@@ -217,7 +224,9 @@ export function BillDetailDrawer({
                       );
                     }}
                   >
-                    读数补录
+                    {pendingReadingReason(bill) === 'INVALID_READING'
+                      ? '读数更正'
+                      : '读数补录'}
                   </Button>
                 </Tooltip>
                 <Tooltip title="抄表读数更新后，按新读数重新计算这张账单">

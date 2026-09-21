@@ -23,9 +23,9 @@ import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
-import { ListMeterReadingRoomsQueryDto } from '../dto/list-meter-reading-rooms-query.dto';
+import { ListMeterReadingTasksQueryDto } from '../dto/list-meter-reading-tasks-query.dto';
 import { ListMeterReadingsQueryDto } from '../dto/list-meter-readings-query.dto';
-import { MeterReadingRoomDto } from '../dto/meter-reading-room.dto';
+import { MeterReadingTaskDto } from '../dto/meter-reading-task.dto';
 import { MeterReadingResponseDto } from '../dto/meter-reading-response.dto';
 import {
   MeterReadingBatchItemResultDto,
@@ -49,15 +49,15 @@ export class MeterReadingsController {
     return this.meterReadingsService.list(query, query.page, query.pageSize);
   }
 
-  @Get('rooms')
+  @Get('tasks')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOperation({
     summary:
-      '可抄表房间任务列表（服务端分页，可按公寓/房间号筛选，按抄表紧急程度排序）',
+      '分表抄表任务列表（每个租约的每个应抄月份一条，仅含读数未齐的任务，按紧急程度排序）',
   })
-  @ApiOkResponse({ type: PaginatedResponse(MeterReadingRoomDto) })
-  listRooms(@Query() query: ListMeterReadingRoomsQueryDto) {
-    return this.meterReadingsService.listRooms(query);
+  @ApiOkResponse({ type: PaginatedResponse(MeterReadingTaskDto) })
+  listTasks(@Query() query: ListMeterReadingTasksQueryDto) {
+    return this.meterReadingsService.listTasks(query);
   }
 
   @Post()

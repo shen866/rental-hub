@@ -88,6 +88,25 @@ export const findTenancyReadingAtMonthInList = (
   );
 };
 
+/**
+ * 在已取回的表计读数列表（按月份倒序）中找归属域在指定月份之后最早的一条读数，
+ * 用于抄表录入「下期已登记读数」上限提示。列表倒序，遍历覆盖后即为最早的下期。
+ */
+export const findTenancyReadingAfterMonthInList = (
+  readings: MeterReading[] | undefined,
+  month: Date,
+  tenancy: ReadingTenancy,
+): MeterReading | null => {
+  if (!readings) return null;
+  const anchor = monthKey(month);
+  let found: MeterReading | null = null;
+  for (const reading of readings) {
+    if (monthKey(reading.month) > anchor && matchesTenancy(reading, tenancy))
+      found = reading;
+  }
+  return found;
+};
+
 /** 查找表计在指定月份（含）之前最近的一条读数（不限归属域，估算/统计场景用） */
 export const findReadingAtOrBeforeMonth = async (
   repo: Repository<MeterReading>,

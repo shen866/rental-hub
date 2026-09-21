@@ -8,7 +8,7 @@ import {
   useBillsControllerPendingSummary,
   useLedgerControllerOverview,
   useMasterLeasesControllerExpiring,
-  useMeterReadingsControllerListRooms,
+  useMeterReadingsControllerListTasks,
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
@@ -16,13 +16,11 @@ import {
   DICTIONARY_PAGE_SIZE,
   MAX_PAGE_SIZE,
 } from '../../constants/pagination';
-import { withinBillingWindow } from '../../lib/meter-reading';
+import { daysUntilBilling } from '../../lib/meter-reading';
 
-/** 即将出账摘要：3 天内待出账房间的读数齐备情况 */
+/** 即将出账摘要：3 天内出账的待抄任务数 */
 export interface UpcomingBillingSummary {
   total: number;
-  ready: number;
-  pending: number;
 }
 
 /**
@@ -78,35 +76,30 @@ export function useDashboardData() {
     return { expiringSoon, expired };
   }, [expiringMasterLeasesQuery.data]);
 
-  // 抄表任务全量（口径同「抄表任务」页）。接口需 bill:view 权限，
-  // 失败（如 403）时静默降级：rooms 为空，抄表相关待办自动隐藏
-  const meterRoomsQuery = useMeterReadingsControllerListRooms(
-    { pageSize: MAX_PAGE_SIZE },
+  // 抄表任务（口径同「抄表任务」页，含未来 3 天内出账的任务）。接口需 bill:view 权限，
+  // 失败（如 403）时静默降级：tasks 为空，抄表相关待办自动隐藏
+  const meterTasksQuery = useMeterReadingsControllerListTasks(
+    { pageSize: MAX_PAGE_SIZE, upcomingDays: 3 },
     { query: { retry: false, meta: { silentError: true } } },
   );
-  const meterRooms = useMemo(
-    () => meterRoomsQuery.data?.data?.items ?? [],
-    [meterRoomsQuery.data],
+  const meterTasks = useMemo(
+    () => meterTasksQuery.data?.data?.items ?? [],
+    [meterTasksQuery.data],
   );
 
-  // 本月待抄表：非「本月已抄」即本月尚无齐全读数的房间
-  const meterTodoCount = meterRooms.filter(
-    (room) => room.readingStatus !== 'READ',
+  // 待处理抄表任务：出账日已到或已逾期（未到期任务不计入，避免长期堆积）
+  const meterTodoCount = meterTasks.filter(
+    (task) => (daysUntilBilling(task.billingDate) ?? 0) <= 0,
   ).length;
 
-  // 即将出账摘要：3 天内待出账房间的读数齐备情况（无房间则返回 null）
+  // 即将出账摘要：未来 3 天内出账、尚待抄录的任务数（无则返回 null）
   const upcomingSummary = useMemo<UpcomingBillingSummary | null>(() => {
-    const upcoming = meterRooms.filter((room) =>
-      withinBillingWindow(room.nextBillingDate, 3),
-    );
-    if (upcoming.length === 0) return null;
-    const ready = upcoming.filter((room) => room.readingsReady).length;
-    return {
-      total: upcoming.length,
-      ready,
-      pending: upcoming.length - ready,
-    };
-  }, [meterRooms]);
+    const total = meterTasks.filter((task) => {
+      const days = daysUntilBilling(task.billingDate);
+      return days !== null && days > 0 && days <= 3;
+    }).length;
+    return total > 0 ? { total } : null;
+  }, [meterTasks]);
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
   const paymentsQuery = usePaymentsControllerList({ pageSize: 1000 });

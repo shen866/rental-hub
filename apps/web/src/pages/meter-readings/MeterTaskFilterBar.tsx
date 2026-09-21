@@ -11,7 +11,7 @@ export const UPCOMING_DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7];
 export const DEFAULT_UPCOMING_DAYS = 5;
 
 interface MeterTaskFilterBarProps {
-  /** 出账窗口天数，null 表示不限（看全量） */
+  /** 出账窗口天数，null 表示只看已到期/逾期任务 */
   upcomingDays: number | null;
   onUpcomingDaysChange: (days: number | null) => void;
   /** 公寓筛选，undefined 表示全部公寓 */
@@ -60,7 +60,7 @@ export function MeterTaskFilterBar({
           onChange={onUpcomingDaysChange}
           style={{ width: 132 }}
           options={[
-            { value: null, label: '全部' },
+            { value: null, label: '已到期' },
             ...UPCOMING_DAY_OPTIONS.map((days) => ({
               value: days,
               label: `未来 ${days} 天`,

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Space } from 'antd';
+import dayjs from 'dayjs';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMasterMeterReadingTasksControllerListTasksQueryKey,
@@ -15,9 +16,8 @@ import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
-  defaultReadingMonth,
   mergeReadingsByMonth,
-  withinBillingWindow,
+  previousReadingText,
 } from '../../lib/meter-reading';
 import {
   BillingCountdownCell,
@@ -39,8 +39,8 @@ function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
 }
 
 /**
- * 总表抄表 Tab：全部生效拿房合同（抄表结算）按抄表紧急程度排序，录入读数并查看历史。
- * 深链定位（focusMasterLeaseId）：应付页 / 拿房合同详情「去抄表」跳转而来，自动定位合同并打开录入弹窗。
+ * 总表抄表 Tab（抄表任务视角）：一条 = 一个拿房合同的某一个应抄月份，只列读数未齐的任务，
+ * 已抄月份与房东直缴合同不出现。深链定位（focusMasterLeaseId）：应付页 / 拿房合同详情「去抄表」跳转而来。
  */
 export function MasterReadingTab({
   focusMasterLeaseId,
@@ -51,7 +51,7 @@ export function MasterReadingTab({
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
-  /** 出账窗口天数，null 表示不限（看全量） */
+  /** 出账窗口天数，null 表示只看已到期/逾期任务 */
   const [upcomingDays, setUpcomingDays] = useState<number | null>(
     DEFAULT_UPCOMING_DAYS,
   );
@@ -61,48 +61,29 @@ export function MasterReadingTab({
   );
   const [historyLease, setHistoryLease] =
     useState<MasterLeaseReadingTaskDto | null>(null);
-  const focusConsumedRef = useRef(false);
+  /** 深链定位：仅在该合同任务加载完成前携带，消费后清空 */
+  const [focusLease, setFocusLease] = useState(focusMasterLeaseId);
   const pagination = usePagination({ resetDeps: [upcomingDays, apartmentId] });
 
-  const tasksQuery = useMasterMeterReadingTasksControllerListTasks();
+  const tasksQuery = useMasterMeterReadingTasksControllerListTasks({
+    upcomingDays: upcomingDays ?? undefined,
+    apartmentId,
+    masterLeaseId: focusLease,
+  });
   const tasks: MasterLeaseReadingTaskDto[] = tasksQuery.data?.data?.items ?? [];
 
-  // 深链定位：任务列表加载后定位该合同，解除窗口过滤并打开录入弹窗（仅消费一次）
+  // 深链定位：按合同拉取任务后取最紧急一条打开录入弹窗（仅消费一次）
   useEffect(() => {
-    if (
-      !focusMasterLeaseId ||
-      focusConsumedRef.current ||
-      tasksQuery.isLoading
-    ) {
+    if (!focusLease || tasksQuery.isLoading) return;
+    const target = tasks.find((task) => task.masterLeaseId === focusLease);
+    if (!target) {
+      message.warning('未找到该合同的总表抄表任务：可能已抄齐或未配置总表');
+      setFocusLease(undefined);
       return;
     }
-    focusConsumedRef.current = true;
-    const task = tasks.find(
-      (item) => item.masterLeaseId === focusMasterLeaseId,
-    );
-    if (!task) {
-      message.warning('未找到该合同的总表抄表任务：合同可能未配置总表');
-      return;
-    }
-    setUpcomingDays(null);
-    setApartmentId(undefined);
-    setRecording(task);
-    // 仅在深链标记或任务数据变化时消费一次
-  }, [focusMasterLeaseId, focusConsumedRef, tasksQuery.isLoading, tasks]);
-
-  const visibleTasks = useMemo(
-    () =>
-      tasks.filter(
-        (task) =>
-          (!apartmentId || task.apartmentId === apartmentId) &&
-          withinBillingWindow(
-            task.nextBillingDate,
-            upcomingDays,
-            task.readingStatus,
-          ),
-      ),
-    [tasks, apartmentId, upcomingDays],
-  );
+    setRecording(target);
+    setFocusLease(undefined);
+  }, [focusLease, tasksQuery.isLoading, tasks]);
 
   const historyQuery = useMeterReadingsControllerList(
     historyLease
@@ -145,12 +126,19 @@ export function MasterReadingTab({
       render: (_, row) => masterLeaseLabel(row),
     },
     {
-      title: '出账倒计时',
-      key: 'nextBillingDate',
-      width: 105,
+      title: '应抄月份',
+      dataIndex: 'month',
+      width: 100,
       minWidth: 90,
+      render: (month: string) => formatMonth(month),
+    },
+    {
+      title: '出账倒计时',
+      key: 'billingDate',
+      width: 110,
+      minWidth: 95,
       render: (_, row) => (
-        <BillingCountdownCell nextBillingDate={row.nextBillingDate} />
+        <BillingCountdownCell nextBillingDate={row.billingDate} />
       ),
     },
     {
@@ -162,37 +150,27 @@ export function MasterReadingTab({
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
           startDate={row.startDate}
-          nextBillingDate={row.nextBillingDate}
+          nextBillingDate={row.billingDate}
         />
       ),
     },
     {
-      title: '最近抄表月份',
-      key: 'lastReadingMonth',
-      width: 105,
-      minWidth: 90,
-      render: (_, row) => {
-        const months = [row.lastWaterMonth, row.lastPowerMonth]
-          .filter((m): m is string => !!m)
-          .sort();
-        return months.length ? formatMonth(months[months.length - 1]) : '-';
-      },
+      title: '上一期水表读数',
+      key: 'previousWater',
+      width: 140,
+      minWidth: 110,
+      align: 'right',
+      render: (_, row) =>
+        previousReadingText(row.previousWaterValue, row.previousWaterMonth),
     },
     {
-      title: '最近水表读数',
-      dataIndex: 'lastWaterValue',
-      width: 110,
-      minWidth: 90,
+      title: '上一期电表读数',
+      key: 'previousPower',
+      width: 140,
+      minWidth: 110,
       align: 'right',
-      render: (v: number | null) => v ?? '-',
-    },
-    {
-      title: '最近电表读数',
-      dataIndex: 'lastPowerValue',
-      width: 110,
-      minWidth: 90,
-      align: 'right',
-      render: (v: number | null) => v ?? '-',
+      render: (_, row) =>
+        previousReadingText(row.previousPowerValue, row.previousPowerMonth),
     },
     {
       title: '操作',
@@ -222,30 +200,28 @@ export function MasterReadingTab({
         onApartmentIdChange={setApartmentId}
       />
       <ResizableTable<MasterLeaseReadingTaskDto>
-        rowKey="masterLeaseId"
+        rowKey="taskId"
         loading={tasksQuery.isLoading}
         columns={columns}
-        dataSource={visibleTasks}
+        dataSource={tasks}
         sticky={tableSticky}
         scroll={{ x: 'max-content' }}
         locale={{
-          emptyText: (
-            <EmptyState icon="⚡" text="暂无总表；总表在拿房合同签约后配置" />
-          ),
+          emptyText: <EmptyState icon="⚡" text="暂无待抄表的总表任务" />,
         }}
-        pagination={{ ...pagination.pagination, total: visibleTasks.length }}
+        pagination={{ ...pagination.pagination, total: tasks.length }}
       />
       <MeterReadingRecordModal
         open={!!recording}
         title={`录入总表读数${recording ? `（${masterLeaseLabel(recording)}）` : ''}`}
         confirmLoading={recordMutation.isPending}
-        lastWaterValue={recording?.lastWaterValue}
-        lastPowerValue={recording?.lastPowerValue}
-        defaultMonth={
-          recording
-            ? defaultReadingMonth(recording.readingStatus, recording.startDate)
-            : undefined
-        }
+        lastWaterValue={recording?.previousWaterValue}
+        lastPowerValue={recording?.previousPowerValue}
+        nextWaterValue={recording?.nextWaterValue}
+        nextWaterMonth={recording?.nextWaterMonth}
+        nextPowerValue={recording?.nextPowerValue}
+        nextPowerMonth={recording?.nextPowerMonth}
+        defaultMonth={recording ? dayjs(`${recording.month}-01`) : undefined}
         descriptionSuffix="；录入后将自动重算待补齐的应付水电。"
         onCancel={() => setRecording(null)}
         onSubmit={(payload) => {
