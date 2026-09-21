@@ -11054,6 +11054,12 @@
             "enum": ["CONTRACT", "MANUAL", "DEPOSIT"],
             "type": "string"
           },
+          "billKind": {
+            "nullable": true,
+            "description": "周期账单种类（租金 / 水电）；手工支出、押金账单与拆分前的存量合并账单为 null",
+            "enum": ["RENT", "UTILITY"],
+            "type": "string"
+          },
           "apartmentId": {
             "type": "string",
             "nullable": true
@@ -11154,6 +11160,7 @@
           "id",
           "masterLeaseId",
           "source",
+          "billKind",
           "apartmentId",
           "payee",
           "expenseCategory",

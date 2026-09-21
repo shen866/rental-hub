@@ -316,21 +316,21 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
     });
 
     it('录入期初/期末总表读数后，应付水电回写金额并转 UNPAID', async () => {
+      // 最早的后付窗口 = 期初月（起租月）~ 期末月（起租月次月）
       await http()
         .post(`/api/v1/staff/master-leases/${masterLeaseId}/meter-readings`)
         .set(account.headers)
         .send({
-          readingDate: start.format('YYYY-MM-DD'),
+          month: start.format('YYYY-MM'),
           waterValue: 100,
           powerValue: 500,
         })
         .expect(201);
-      // 期末读数落在后付周期边界内（≤ 出账日前一天）
       await http()
         .post(`/api/v1/staff/master-leases/${masterLeaseId}/meter-readings`)
         .set(account.headers)
         .send({
-          readingDate: today().subtract(1, 'day').format('YYYY-MM-DD'),
+          month: start.add(1, 'month').format('YYYY-MM'),
           waterValue: 130,
           powerValue: 650,
         })

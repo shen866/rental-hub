@@ -88,6 +88,8 @@ describe('ExpenseEngineService', () => {
     expensesRepo.save.mockImplementation((data) =>
       Promise.resolve({ id: `e${++expenseSeq}`, ...data }),
     );
+    // 周期账单存在性兜底默认无存量；需要时按用例覆盖
+    expensesRepo.find.mockResolvedValue([]);
 
     const repoMap = new Map<unknown, RepoMock>([
       [
@@ -230,14 +232,16 @@ describe('ExpenseEngineService', () => {
   });
 
   describe('billExpensesUpTo', () => {
-    const firstSavedItems = () =>
-      expenseItemsRepo.save.mock.calls[0][0] as Array<Partial<ExpenseItem>>;
+    const savedItemsAt = (index: number) =>
+      expenseItemsRepo.save.mock.calls[index][0] as Array<Partial<ExpenseItem>>;
+    const firstSavedItems = () => savedItemsAt(0);
 
     it('幂等重跑：同合同同出账日已有未作废应付则跳过，不新建且游标照推', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-02-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue({ id: 'e0' });
+      // 存量合并账单（billKind 为 null）视为租金与水电均已存在
+      expensesRepo.find.mockResolvedValue([{ id: 'e0', billKind: null }]);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-02-10'),
       });
@@ -252,7 +256,7 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-01-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-01-10'),
       });
@@ -302,7 +306,7 @@ describe('ExpenseEngineService', () => {
           ],
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-10') });
       const items = firstSavedItems();
       expect(items[0]).toEqual(
@@ -314,7 +318,7 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-02-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne
         .mockResolvedValueOnce({ id: 'w1', value: 100 })
         .mockResolvedValueOnce({ id: 'w2', value: 120 })
@@ -324,9 +328,11 @@ describe('ExpenseEngineService', () => {
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: ExpenseStatus.UNPAID }),
       );
-      const items = firstSavedItems();
-      expect(items).toHaveLength(3);
-      expect(items[1]).toEqual(
+      // 租金（call0）与水电（call1）分两张账单
+      expect(firstSavedItems()).toHaveLength(1);
+      const items = savedItemsAt(1);
+      expect(items).toHaveLength(2);
+      expect(items[0]).toEqual(
         expect.objectContaining({
           category: ExpenseCategory.UTILITY,
           name: '水费',
@@ -335,7 +341,7 @@ describe('ExpenseEngineService', () => {
           periodEnd: utc('2025-01-31'),
         }),
       );
-      expect(items[2]).toEqual(
+      expect(items[1]).toEqual(
         expect.objectContaining({
           category: ExpenseCategory.UTILITY,
           name: '电费',
@@ -353,17 +359,17 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-02-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne.mockResolvedValue(null);
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-10') });
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: ExpenseStatus.PENDING }),
       );
-      const items = firstSavedItems();
-      expect(items[1]).toEqual(
+      const items = savedItemsAt(1);
+      expect(items[0]).toEqual(
         expect.objectContaining({ name: '水费', amount: 0 }),
       );
-      expect(items[2]).toEqual(
+      expect(items[1]).toEqual(
         expect.objectContaining({ name: '电费', amount: 0 }),
       );
     });
@@ -373,7 +379,7 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-02-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne
         .mockResolvedValueOnce({ id: 'w1', value: 120 })
         .mockResolvedValueOnce({ id: 'w2', value: 100 })
@@ -383,11 +389,11 @@ describe('ExpenseEngineService', () => {
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: ExpenseStatus.UNPAID }),
       );
-      const items = firstSavedItems();
-      expect(items[1]).toEqual(
+      const items = savedItemsAt(1);
+      expect(items[0]).toEqual(
         expect.objectContaining({ name: '水费', amount: 0 }),
       );
-      expect(items[2]).toEqual(
+      expect(items[1]).toEqual(
         expect.objectContaining({ name: '电费', amount: 0 }),
       );
     });
@@ -399,19 +405,19 @@ describe('ExpenseEngineService', () => {
           utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-10') });
       expect(metersService.findApartmentMeter).not.toHaveBeenCalled();
       expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ status: ExpenseStatus.PENDING }),
       );
-      const items = firstSavedItems();
-      expect(items).toHaveLength(3);
-      expect(items[1]).toEqual(
+      const items = savedItemsAt(1);
+      expect(items).toHaveLength(2);
+      expect(items[0]).toEqual(
         expect.objectContaining({ name: '水费', amount: 0 }),
       );
-      expect(items[2]).toEqual(
+      expect(items[1]).toEqual(
         expect.objectContaining({ name: '电费', amount: 0 }),
       );
     });
@@ -420,11 +426,12 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ rentStartDate: utc('2025-02-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-02-10'),
       });
-      expect(result.expenseIds).toEqual(['e1']);
+      // 起收租日为 2/1（免租 1 月），但出账原点是 startDate 1/1：2/1 期仍带 1 月后付水电，故租金 + 水电两张
+      expect(result.expenseIds).toEqual(['e1', 'e2']);
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ billingDate: utc('2025-02-01') }),
       );
@@ -435,7 +442,7 @@ describe('ExpenseEngineService', () => {
 
     it('懒收养：rentStartDate 为空时回退 startDate（兼容旧数据）', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(buildMasterLease());
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-01-10'),
       });
@@ -456,12 +463,13 @@ describe('ExpenseEngineService', () => {
           nextBillingDate: utc('2025-10-01'),
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-11-15'),
       });
-      expect(result.expenseIds).toHaveLength(2);
+      // 首期租金 1 张；次期租金 + 水电各 1 张
+      expect(result.expenseIds).toHaveLength(3);
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-12-01'),
       });
@@ -501,13 +509,18 @@ describe('ExpenseEngineService', () => {
           nextBillingDate: utc('2025-01-01'),
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2027-06-01'),
       });
-      expect(result.expenseIds).toHaveLength(BILLING_CATCH_UP_LIMIT);
-      expect(expensesRepo.save).toHaveBeenCalledTimes(BILLING_CATCH_UP_LIMIT);
+      // 12 期：首期仅租金，其余 11 期各租金 + 水电
+      expect(result.expenseIds).toHaveLength(
+        BILLING_CATCH_UP_LIMIT + BILLING_CATCH_UP_LIMIT - 1,
+      );
+      expect(expensesRepo.save).toHaveBeenCalledTimes(
+        BILLING_CATCH_UP_LIMIT + BILLING_CATCH_UP_LIMIT - 1,
+      );
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2026-01-01'),
       });
@@ -520,13 +533,16 @@ describe('ExpenseEngineService', () => {
           endDate: utc('2025-03-31'),
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2025-06-01'),
       });
-      expect(result.expenseIds).toHaveLength(3);
-      const lastSaved = expensesRepo.save.mock.calls[2][0] as Partial<Expense>;
+      // 1 月仅租金；2、3 月各租金 + 水电
+      expect(result.expenseIds).toHaveLength(5);
+      const lastSaved = expensesRepo.save.mock.calls.at(
+        -1,
+      )![0] as Partial<Expense>;
       expect(lastSaved.billingDate).toEqual(utc('2025-03-01'));
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-04-01'),
@@ -535,10 +551,9 @@ describe('ExpenseEngineService', () => {
   });
 
   describe('billingFromDate（接管出账起点，数据迁移写入）', () => {
-    const firstSavedItems = () =>
-      expenseItemsRepo.save.mock.calls[0][0] as Array<Partial<ExpenseItem>>;
-    const secondSavedItems = () =>
-      expenseItemsRepo.save.mock.calls[1][0] as Array<Partial<ExpenseItem>>;
+    const savedItemsAt = (index: number) =>
+      expenseItemsRepo.save.mock.calls[index][0] as Array<Partial<ExpenseItem>>;
+    const firstSavedItems = () => savedItemsAt(0);
 
     it('getBillingDatesThrough 以 billingFromDate 钳制起始游标', () => {
       const masterLease = buildMasterLease({
@@ -581,7 +596,7 @@ describe('ExpenseEngineService', () => {
           billingFromDate: utc('2026-09-01'),
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2026-09-10'),
       });
@@ -614,7 +629,7 @@ describe('ExpenseEngineService', () => {
           billingFromDate: utc('2026-09-01'),
         }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       meterReadingsRepo.findOne
         .mockResolvedValueOnce({ id: 'w1', value: 100 })
         .mockResolvedValueOnce({ id: 'w2', value: 120 })
@@ -623,10 +638,13 @@ describe('ExpenseEngineService', () => {
       const result = await service.billExpensesUpTo('ml1', {
         horizon: utc('2026-10-10'),
       });
-      expect(result.expenseIds).toEqual(['e1', 'e2']);
+      // 9 月租金 1 张；10 月租金 1 张 + 水电 1 张
+      expect(result.expenseIds).toEqual(['e1', 'e2', 'e3']);
       expect(firstSavedItems()).toHaveLength(1);
-      expect(secondSavedItems()).toHaveLength(3);
-      expect(secondSavedItems()[1]).toEqual(
+      expect(savedItemsAt(1)).toHaveLength(1);
+      const utilityItems = savedItemsAt(2);
+      expect(utilityItems).toHaveLength(2);
+      expect(utilityItems[0]).toEqual(
         expect.objectContaining({
           category: ExpenseCategory.UTILITY,
           name: '水费',
@@ -641,7 +659,7 @@ describe('ExpenseEngineService', () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({ nextBillingDate: utc('2025-01-01') }),
       );
-      expensesRepo.findOne.mockResolvedValue(null);
+      expensesRepo.find.mockResolvedValue([]);
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-01-10') });
       expect(firstSavedItems()).toHaveLength(1);
       expect(expensesRepo.save).toHaveBeenCalledWith(

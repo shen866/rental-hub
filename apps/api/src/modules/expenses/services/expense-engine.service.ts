@@ -22,7 +22,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, Not } from 'typeorm';
+import { DataSource, EntityManager, IsNull, Not } from 'typeorm';
 import { roundMoney } from '../../../common/utils/money.util';
 import { Meter, MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
@@ -39,6 +39,7 @@ import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import {
   Expense,
+  ExpenseBillKind,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
@@ -341,12 +342,12 @@ export class ExpenseEngineService {
       !cursor.isAfter(bound, 'day') &&
       processed < BILLING_CATCH_UP_LIMIT
     ) {
-      const { expense, created } = await this.createExpenseForBillingDate(
+      const created = await this.createExpenseForBillingDate(
         masterLease,
         cursor.toDate(),
         manager,
       );
-      if (created) expenseIds.push(expense.id);
+      expenseIds.push(...created);
       cursor = cursor.add(months, 'month');
       processed += 1;
     }
@@ -374,41 +375,108 @@ export class ExpenseEngineService {
   }
 
   /**
-   * 为指定出账日生成应付（存在性兜底）：同合同同出账日已有未作废应付则跳过。
+   * 为指定出账日生成应付（存在性兜底）：租金与水电各一张独立账单，
+   * 同合同同出账日同种类已有未作废应付则跳过。
    * 合同锁定与可出账校验由 billExpensesUpTo 负责。
-   * 首期只有租金条目；后续账期附加上期总表水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
+   * 租金账单每期必出，独立于水电——水电待抄表不再阻塞租金付款；
+   * 首期无水电，后续账期附加上期总表水电条目，读数齐全直接算金额，否则置 PENDING 待抄表。
+   * 返回本次新建的应付 id 列表。
    */
   private async createExpenseForBillingDate(
     masterLease: MasterLease,
     billingDate: Date,
     manager: EntityManager,
-  ): Promise<{ expense: Expense; created: boolean }> {
+  ): Promise<string[]> {
     const billingDay = startOfDay(billingDate).toDate();
-    // 已作废应付允许重新生成；押金账单（DEPOSIT）独立于周期出账，不参与本幂等检查
-    const existing = await this.expenses(manager).findOne({
-      where: {
-        masterLeaseId: masterLease.id,
-        billingDate: billingDay,
-        source: ExpenseSource.CONTRACT,
-        status: Not(ExpenseStatus.VOID),
-      },
-    });
-    if (existing) return { expense: existing, created: false };
-
     const periods = this.calculateBillingPeriods(masterLease, billingDate);
-    const rentAmount = this.calculateRentAmount(masterLease, billingDate);
-    const items: Array<Partial<ExpenseItem>> = [
-      {
-        category: ExpenseCategory.RENT,
-        name: '整租租金',
-        amount: rentAmount,
-        periodStart: periods.prepaid.start,
-        periodEnd: periods.prepaid.end,
-      },
-    ];
+    const existing = await this.findExistingContractKinds(
+      masterLease.id,
+      billingDay,
+      manager,
+    );
+    const expenseIds: string[] = [];
 
-    // 出账日晚于出账原点（起租日与接管起点 billingFromDate 的较大者）才产生上期总表水电：
-    // 接管后首期只含租金条目，不带接管前周期的总表水电（水电不参与免租/递增，按实际读数实算）
+    if (!existing.rent) {
+      expenseIds.push(
+        ...(await this.createRentExpense(
+          masterLease,
+          billingDate,
+          billingDay,
+          periods.prepaid,
+          manager,
+        )),
+      );
+    }
+    if (
+      this.hasPostpaidUtility(masterLease, billingDate) &&
+      !existing.utility
+    ) {
+      expenseIds.push(
+        ...(await this.createUtilityExpense(
+          masterLease,
+          billingDate,
+          billingDay,
+          periods.postpaid,
+          manager,
+        )),
+      );
+    }
+    return expenseIds;
+  }
+
+  /**
+   * 同合同同出账日已存在的周期账单种类（存在性兜底，兼容作废重出）。
+   * billKind 为 null 的存量合并账单同时视为已有租金与水电，不再重出。
+   */
+  private async findExistingContractKinds(
+    masterLeaseId: string,
+    billingDate: Date,
+    manager: EntityManager,
+  ): Promise<{ rent: boolean; utility: boolean }> {
+    const existing = await this.expenses(manager).find({
+      where: [
+        {
+          masterLeaseId,
+          billingDate,
+          source: ExpenseSource.CONTRACT,
+          status: Not(ExpenseStatus.VOID),
+          billKind: ExpenseBillKind.RENT,
+        },
+        {
+          masterLeaseId,
+          billingDate,
+          source: ExpenseSource.CONTRACT,
+          status: Not(ExpenseStatus.VOID),
+          billKind: ExpenseBillKind.UTILITY,
+        },
+        {
+          masterLeaseId,
+          billingDate,
+          source: ExpenseSource.CONTRACT,
+          status: Not(ExpenseStatus.VOID),
+          billKind: IsNull(),
+        },
+      ],
+      select: { id: true, billKind: true },
+    });
+    const result = { rent: false, utility: false };
+    for (const expense of existing) {
+      if (expense.billKind === ExpenseBillKind.RENT) result.rent = true;
+      else if (expense.billKind === ExpenseBillKind.UTILITY)
+        result.utility = true;
+      else {
+        result.rent = true;
+        result.utility = true;
+      }
+    }
+    return result;
+  }
+
+  /** 出账日晚于出账原点（起租日与接管起点 billingFromDate 的较大者）才有上期总表水电 */
+  private hasPostpaidUtility(
+    masterLease: MasterLease,
+    billingDate: Date,
+  ): boolean {
     const billingOrigin =
       masterLease.billingFromDate &&
       startOfDay(masterLease.billingFromDate).isAfter(
@@ -417,78 +485,114 @@ export class ExpenseEngineService {
       )
         ? masterLease.billingFromDate
         : masterLease.startDate;
-    const hasPostpaid = startOfDay(billingDate).isAfter(
-      startOfDay(billingOrigin),
-      'day',
+    return startOfDay(billingDate).isAfter(startOfDay(billingOrigin), 'day');
+  }
+
+  /** 生成租金应付账单（独立付款，无应付金额时由总额回写直接结清，如全免租首期） */
+  private async createRentExpense(
+    masterLease: MasterLease,
+    billingDate: Date,
+    billingDay: Date,
+    prepaid: { start: Date; end: Date },
+    manager: EntityManager,
+  ): Promise<string[]> {
+    const expense = await this.expenses(manager).save(
+      this.expenses(manager).create({
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.CONTRACT,
+        billKind: ExpenseBillKind.RENT,
+        billingDate: billingDay,
+        dueDate: billingDay,
+        status: ExpenseStatus.UNPAID,
+      }),
     );
+    await this.expenseItems(manager).save([
+      this.expenseItems(manager).create({
+        expenseId: expense.id,
+        category: ExpenseCategory.RENT,
+        name: '整租租金',
+        amount: this.calculateRentAmount(masterLease, billingDate),
+        periodStart: prepaid.start,
+        periodEnd: prepaid.end,
+      }),
+    ]);
+    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
+    return [expense.id];
+  }
+
+  /**
+   * 生成上期总表水电应付账单（水/电两条目，独立付款）。
+   * 读数齐全直接算金额置 UNPAID；房东直缴或读数不足置 PENDING 待补齐。
+   */
+  private async createUtilityExpense(
+    masterLease: MasterLease,
+    billingDate: Date,
+    billingDay: Date,
+    postpaid: { start: Date; end: Date },
+    manager: EntityManager,
+  ): Promise<string[]> {
+    const waterItem: Partial<ExpenseItem> = {
+      category: ExpenseCategory.UTILITY,
+      name: '水费',
+      amount: 0,
+      periodStart: postpaid.start,
+      periodEnd: postpaid.end,
+    };
+    const powerItem: Partial<ExpenseItem> = {
+      category: ExpenseCategory.UTILITY,
+      name: '电费',
+      amount: 0,
+      periodStart: postpaid.start,
+      periodEnd: postpaid.end,
+    };
     let status = ExpenseStatus.UNPAID;
-    if (hasPostpaid) {
-      const waterItem: Partial<ExpenseItem> = {
-        category: ExpenseCategory.UTILITY,
-        name: '水费',
-        amount: 0,
-        periodStart: periods.postpaid.start,
-        periodEnd: periods.postpaid.end,
-      };
-      const powerItem: Partial<ExpenseItem> = {
-        category: ExpenseCategory.UTILITY,
-        name: '电费',
-        amount: 0,
-        periodStart: periods.postpaid.start,
-        periodEnd: periods.postpaid.end,
-      };
-      if (masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL) {
-        // 房东直缴：占位待录账，水电条目金额 0，待人工录入房东账单金额后转 UNPAID
+    if (masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL) {
+      // 房东直缴：占位待录账，水电条目金额 0，待人工录入房东账单金额后转 UNPAID
+      status = ExpenseStatus.PENDING;
+    } else {
+      const { waterMeter, powerMeter, readings } =
+        await this.findMasterUtilityReadings(masterLease, billingDate, manager);
+      if (!hasCompleteUtilityReadings(readings)) {
+        // 读数不足：仍出账但标记待抄表
         status = ExpenseStatus.PENDING;
       } else {
-        const { waterMeter, powerMeter, readings } =
-          await this.findMasterUtilityReadings(
-            masterLease,
-            billingDate,
-            manager,
-          );
-        if (!hasCompleteUtilityReadings(readings)) {
-          // 读数不足：仍出账但标记待抄表
-          status = ExpenseStatus.PENDING;
-        } else {
-          try {
-            const { waterAmount, powerAmount } =
-              this.calculateMasterUtilityAmounts(
-                masterLease,
-                waterMeter,
-                powerMeter,
-                readings,
-              );
-            waterItem.amount = waterAmount;
-            powerItem.amount = powerAmount;
-          } catch (error) {
-            // 读数倒退：水电按 0 出账，待人工修正
-            this.logger.warn(
-              `拿房合同 ${masterLease.id} 后付账期 ${periods.postpaid.start.toISOString().slice(0, 10)}~${periods.postpaid.end.toISOString().slice(0, 10)} 总表水电读数倒退，按 0 出账待人工修正`,
-              error as Error,
+        try {
+          const { waterAmount, powerAmount } =
+            this.calculateMasterUtilityAmounts(
+              masterLease,
+              waterMeter,
+              powerMeter,
+              readings,
             );
-          }
+          waterItem.amount = waterAmount;
+          powerItem.amount = powerAmount;
+        } catch (error) {
+          // 读数倒退：水电按 0 出账，待人工修正
+          this.logger.warn(
+            `拿房合同 ${masterLease.id} 后付账期 ${postpaid.start.toISOString().slice(0, 10)}~${postpaid.end.toISOString().slice(0, 10)} 总表水电读数倒退，按 0 出账待人工修正`,
+            error as Error,
+          );
         }
       }
-      items.push(waterItem, powerItem);
     }
 
     const expense = await this.expenses(manager).save(
       this.expenses(manager).create({
         masterLeaseId: masterLease.id,
+        source: ExpenseSource.CONTRACT,
+        billKind: ExpenseBillKind.UTILITY,
         billingDate: billingDay,
         dueDate: billingDay,
         status,
       }),
     );
-    const savedItems = await this.expenseItems(manager).save(
-      items.map((item) =>
+    await this.expenseItems(manager).save(
+      [waterItem, powerItem].map((item) =>
         this.expenseItems(manager).create({ ...item, expenseId: expense.id }),
       ),
     );
-    // 回写总额与状态（无应付金额的账单直接结清，如全免租首期）
     await this.paymentsService.refreshExpenseTotals(expense.id, manager);
-    return { expense: { ...expense, items: savedItems }, created: true };
+    return [expense.id];
   }
 
   /**

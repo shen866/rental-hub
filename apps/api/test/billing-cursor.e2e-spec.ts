@@ -215,7 +215,8 @@ describe('Billing Cursor 出账游标 (e2e)', () => {
 
   it('合同应付：签约封顶 12 期，generate 补齐收敛；作废回滚重出', async () => {
     const afterSign = await contractExpenses(masterLeaseId);
-    expect(afterSign).toHaveLength(12);
+    // 12 个出账日：首期仅租金 → 12 张租金 + 11 张水电 = 23 张
+    expect(afterSign).toHaveLength(23);
 
     await generateExpenses(masterLeaseId);
     const caughtUp = await contractExpenses(masterLeaseId);
