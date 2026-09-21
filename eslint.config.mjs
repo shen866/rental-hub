@@ -151,4 +151,11 @@ export default tseslint.config(
       '@typescript-eslint/no-unnecessary-type-assertion': 'off',
     },
   },
+  {
+    // 构建工具配置文件（vite / vitest config）：不在 apps/web/tsconfig.json 的
+    // include（仅 src）内，projectService 找不到所属工程会直接解析失败；
+    // 放在末尾覆盖全局类型感知规则（如 no-floating-promises），对这类文件关闭之
+    files: ['apps/web/*.config.ts'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
 );

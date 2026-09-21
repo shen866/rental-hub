@@ -23,8 +23,8 @@ rental-hub/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
 │       └── src/custom-instance.ts  # 自定义 fetch mutator：注入 Bearer Token、解包 { data }
-├── docker-compose.yml          # 生产部署（服务器上 docker compose 从源码构建：postgres + api + web）
-├── docker-compose.dev.yml      # 开发数据库（仅 PostgreSQL）
+├── docker-compose.yml          # 测试 / 生产部署（全 Docker 构建：postgres + api + web）
+├── docker-compose.dev.yml      # 开发环境（Docker 热更新：postgres + api + web；亦可仅启动数据库）
 ├── .github/workflows/          # ci.yml / security.yml
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
@@ -32,16 +32,20 @@ rental-hub/
 
 ## 快速开始（开发模式）
 
-开发模式下数据库用 Docker，前后端本地运行：
+准备工作：`pnpm install`，`cp .env.example .env.local`（默认已适配 Docker 开发库）。两种启动方式：
 
 ```bash
-pnpm install
-cp .env.example .env.local   # 默认已适配 Docker 开发库
+# 方式 A（推荐）：全 Docker 热更新（postgres + api 热重启 + web HMR，首次启动自动迁移）
+pnpm dev
+
+# 方式 B：本地 pnpm 启动（仅数据库用 Docker）
 pnpm db:dev                  # 启动 Docker 开发数据库
 pnpm migration:run           # 首次 / schema 更新后执行迁移
 pnpm dev:api                 # 后端：http://localhost:3006/api，Swagger UI 在 /api/api-docs
 pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api 代理到 3006
 ```
+
+常用命令：`pnpm dev:logs` / `dev:migrate` / `dev:restart` / `dev:down`（Docker 模式）；`pnpm db:dev:down`（本地模式停库）。部署（测试 / 生产，全 Docker）：`pnpm staging:up` / `pnpm prod:up`，详见 README。
 
 ## API 契约工作流（重要）
 

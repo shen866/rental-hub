@@ -1,7 +1,10 @@
-# 生产部署（在服务器上从源码构建并运行：docker compose up -d --build，或 pnpm prod:up）
+# 测试 / 生产部署：全 Docker 构建并运行（从源码构建 postgres + api + web 三服务）
 #
 # 部署要点：
-#   - 环境变量经项目根目录 .env 或系统环境变量提供（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 仅声明引用
+#   - 生产：pnpm prod:up（等价 docker compose up -d --build），变量经根目录 .env 或系统环境变量提供
+#   - 测试：pnpm staging:up（等价 docker compose --env-file .env.staging -p rental-hub-staging up -d --build），
+#     复用本文件，仅以独立项目名（rental-hub-staging）+ 独立 env 文件隔离（端口、数据库、密钥）
+#   - 环境变量仅声明引用（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 不写死任何密钥
 #   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
 #   - 数据库不映射宿主机端口；web 仅通过 WEB_HTTP_PORT 映射（默认 5178），80/443 由宿主机反向代理接管
 

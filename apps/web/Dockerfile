@@ -20,6 +20,15 @@ ENV HUSKY=0
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
+# 开发热更新阶段：docker-compose.dev.yml 的 web 服务使用（target: dev）。
+# 依赖已装好；源码由 compose 以 bind mount 挂载覆盖，
+# api-client 契约产物在容器启动时按 openapi.json 现场生成（见 compose 的 command）。
+FROM deps AS dev
+
+COPY . .
+EXPOSE 5178
+CMD ["pnpm", "--filter", "@rental-hub/web", "dev"]
+
 FROM deps AS build
 
 COPY . .
