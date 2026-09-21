@@ -1,11 +1,13 @@
 # 开发环境（Docker 热更新）：数据库 + API（nest --watch）+ Web（Vite HMR）
 #
-# 用法（见根目录 package.json）：
+# 用法（见根目录 package.json，脚本已带 --env-file .env.dev）：
 #   pnpm dev          # 构建镜像并启动整套开发栈（首次会先跑数据库迁移）
 #   pnpm dev:logs     # 跟随日志
 #   pnpm dev:migrate  # 在 api 容器内执行数据库迁移
 #   pnpm dev:down     # 停止并移除开发容器（数据卷保留）
 #   pnpm db:dev       # 仅启动数据库（配合 pnpm dev:api / pnpm dev:web 本地 pnpm 启动）
+#
+# 环境变量：统一由根目录 .env.dev 提供（不再读取生产 .env），缺失时从 .env.example 复制。
 #
 # 热更新边界：
 #   - 挂载的源码改动即时生效（api: apps/api/src，web: apps/web/src 等）
@@ -53,8 +55,14 @@ services:
     command: sh -c "pnpm --filter @rental-hub/api migration:run && pnpm --filter @rental-hub/api dev"
     environment:
       <<: *database-url
-      # 开发默认密钥（非生产，env.validation 允许）；如需覆盖在 .env 中配置 JWT_SECRET
+      NODE_ENV: development
+      # 开发默认密钥（非生产，env.validation 允许）；如需覆盖在 .env.dev 中配置 JWT_SECRET
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
+      # 公网开发机需放开来源，且首次初始化须携带 SETUP_TOKEN 防抢注
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
       # nest --watch（chokidar）：bind mount 下用轮询监听保证热重启可靠触发
       CHOKIDAR_USEPOLLING: 'true'
     volumes:
