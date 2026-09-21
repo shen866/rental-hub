@@ -256,7 +256,10 @@ export class ApartmentImportRowValidator {
       );
   }
 
-  /** 抄表结算必须填写总表水电单价；总表读数仅抄表结算使用（留空则迁入后待抄表） */
+  /**
+   * 抄表结算必须填写总表水电单价与总表读数：读数是接管月的水电计费基线，
+   * 缺失会在抄表任务中显示「缺初始读数」；房东直缴无需抄表，不接受总表读数。
+   */
   private validateUtilityPairing(
     row: ApartmentImportRow,
     errors: ImportRowError[],
@@ -267,13 +270,18 @@ export class ApartmentImportRowValidator {
     const hasBaseline =
       row.waterBaseline !== undefined || row.powerBaseline !== undefined;
     if (mode === UtilityBillingMode.METERED) {
-      for (const field of ['waterUnitPrice', 'powerUnitPrice'] as const)
+      for (const [field, label] of [
+        ['waterUnitPrice', '水费单价'],
+        ['powerUnitPrice', '电费单价'],
+        ['waterBaseline', '水表读数'],
+        ['powerBaseline', '电表读数'],
+      ] as const)
         if (row[field] === undefined)
           errors.push(
             this.error(
               row.rowNumber,
               field,
-              `抄表结算必须填写总表${field === 'waterUnitPrice' ? '水' : '电'}费单价；房东直缴则结算方式留空或填 房东直缴`,
+              `抄表结算必须填写总表${label}，缺少读数将在抄表任务中显示缺初始读数；房东直缴则结算方式留空或填 房东直缴`,
             ),
           );
     } else if (hasBaseline) {

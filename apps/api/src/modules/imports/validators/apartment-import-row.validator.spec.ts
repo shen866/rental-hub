@@ -151,15 +151,23 @@ describe('ApartmentImportRowValidator', () => {
     ).toEqual([]);
   });
 
-  it('抄表结算必须填写总表水电单价，基线读数可留空', () => {
+  it('抄表结算必须填写总表水电单价与总表读数', () => {
     const errors = validator.validate(
       [row({ utilityBillingMode: '抄表结算' })],
       TODAY,
     );
     expect(errors).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ field: 'waterUnitPrice' }),
+        expect.objectContaining({
+          field: 'waterUnitPrice',
+          message: expect.stringContaining('水费单价'),
+        }),
         expect.objectContaining({ field: 'powerUnitPrice' }),
+        expect.objectContaining({
+          field: 'waterBaseline',
+          message: expect.stringContaining('缺初始读数'),
+        }),
+        expect.objectContaining({ field: 'powerBaseline' }),
       ]),
     );
     expect(
@@ -173,7 +181,12 @@ describe('ApartmentImportRowValidator', () => {
         ],
         TODAY,
       ),
-    ).toEqual([]);
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'waterBaseline' }),
+        expect.objectContaining({ field: 'powerBaseline' }),
+      ]),
+    );
   });
 
   it('房东直缴不接受总表读数', () => {
