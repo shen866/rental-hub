@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { App, Button, Spin, Typography } from 'antd';
+import { App, Button, Select, Spin, Typography } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  useApartmentsControllerListOptions,
   useBillsControllerLeaseGroups,
   useBillsControllerPendingByLease,
   useLeasePaymentsControllerRecordLeasePayment,
@@ -38,7 +39,10 @@ import {
 } from '../../components';
 import type { ResizableColumnType } from '../../components';
 import { useLeaseFilters } from '../../hooks/useLeaseFilters';
-import { DEFAULT_PAGE_SIZE } from '../../constants/pagination';
+import {
+  DEFAULT_PAGE_SIZE,
+  DICTIONARY_PAGE_SIZE,
+} from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { TenantFormModal } from '../../components/TenantFormModal';
@@ -76,13 +80,28 @@ export default function LeaseListPage() {
   const {
     segment,
     keyword,
+    apartmentId,
     page,
     counts,
     filtered,
     setSegment,
     setKeyword,
+    setApartmentId,
     setPage,
   } = useLeaseFilters(leases);
+
+  // 公寓名选项（走字典接口，避免为下拉拉取整页公寓实体与房间）
+  const { data: apartmentsData } = useApartmentsControllerListOptions({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const apartmentOptions = useMemo(
+    () =>
+      (apartmentsData?.data?.items ?? []).map((apartment) => ({
+        value: apartment.id,
+        label: apartment.name,
+      })),
+    [apartmentsData],
+  );
 
   // 表格分页：本页为客户端筛选（分段/关键词先过滤再分页），沿用筛选器持有的页码状态
   const pagination = buildPagination(page, DEFAULT_PAGE_SIZE, (nextPage) =>
@@ -301,6 +320,14 @@ export default function LeaseListPage() {
             value={segment}
             onChange={(key) => setSegment(key as LeaseSegment)}
           />
+          <Select
+            allowClear
+            placeholder="请选择公寓"
+            style={{ width: 160 }}
+            options={apartmentOptions}
+            value={apartmentId}
+            onChange={(v) => setApartmentId(v)}
+          />
           <SearchInput
             placeholder="请输入房间号或租客姓名"
             value={keyword}
@@ -317,7 +344,7 @@ export default function LeaseListPage() {
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:
-              leases.length === 0 && !keyword.trim() ? (
+              leases.length === 0 && !keyword.trim() && !apartmentId ? (
                 <EmptyState
                   text="还没有租约，创建第一个租约开始收租"
                   action={
