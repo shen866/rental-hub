@@ -4399,21 +4399,30 @@
             }
           },
           {
-            "name": "apartmentId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
             "name": "status",
             "required": false,
             "in": "query",
             "schema": {
               "type": "string",
               "enum": ["UNPAID", "PENDING", "PAID", "VOID"]
+            }
+          },
+          {
+            "name": "view",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["ALL", "TODO", "PAID", "VOID"]
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
             }
           },
           {
@@ -10981,6 +10990,18 @@
             "type": "number",
             "minimum": 0.01
           },
+          "method": {
+            "type": "string",
+            "description": "支付方式：登记即完成支出，按发生日期登记一笔付款",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
           "occurredDate": {
             "type": "string"
           },
@@ -11029,6 +11050,18 @@
           "amount": {
             "type": "number",
             "minimum": 0.01
+          },
+          "method": {
+            "description": "支付方式：登记即完成支出，按发生日期登记一笔付款",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
           },
           "occurredDate": {
             "type": "string"

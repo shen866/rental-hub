@@ -9,8 +9,7 @@ import {
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
   type Expense,
-  type ExpensesControllerListStatus,
-  type ExpensesControllerListSource,
+  type ExpensesControllerListView,
   type RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
 import {
@@ -34,6 +33,7 @@ import {
   PageHeader,
   PaymentModal,
   ResizableTable,
+  SegmentedFilter,
 } from '../../components';
 import type { ResizableColumnType } from '../../components';
 import { usePagination } from '../../hooks/usePagination';
@@ -47,6 +47,14 @@ import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
 import { GenerateExpenseModal } from './GenerateExpenseModal';
 import { MasterUtilityBackfillModal } from './MasterUtilityBackfillModal';
 import { UtilityBillModal } from './UtilityBillModal';
+
+/** 应付列表视图：待办（未付+待抄表）为默认口径 */
+const EXPENSE_VIEW_ITEMS = [
+  { key: 'ALL', label: '全部' },
+  { key: 'TODO', label: '待办' },
+  { key: 'PAID', label: '已付' },
+  { key: 'VOID', label: '已作废' },
+];
 
 function renderCategories(expense: Expense) {
   const categories = expenseCategoryList(expense);
@@ -67,8 +75,7 @@ export default function ExpenseListPage() {
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
-  const [status, setStatus] = useState<ExpensesControllerListStatus>();
-  const [source, setSource] = useState<ExpensesControllerListSource>();
+  const [view, setView] = useState<ExpensesControllerListView>('TODO');
   const [masterLeaseId, setMasterLeaseId] = useState<string>();
   const [apartmentId, setApartmentId] = useState<string>();
   const { page, pageSize, setPage, pagination } = usePagination();
@@ -85,14 +92,13 @@ export default function ExpenseListPage() {
 
   const params = useMemo(
     () => ({
-      ...(status ? { status } : {}),
-      ...(source ? { source } : {}),
+      view,
       ...(masterLeaseId ? { masterLeaseId } : {}),
       ...(apartmentId ? { apartmentId } : {}),
       page,
       pageSize,
     }),
-    [status, source, masterLeaseId, apartmentId, page, pageSize],
+    [view, masterLeaseId, apartmentId, page, pageSize],
   );
 
   const { data, isLoading, refetch } = useExpensesControllerList(params);
@@ -387,25 +393,11 @@ export default function ExpenseListPage() {
       />
       <PageCard>
         <Space style={{ marginBottom: 16 }} wrap>
-          <Select
-            allowClear
-            placeholder="请选择状态"
-            style={{ width: 160 }}
-            options={enumOptions(EXPENSE_STATUS)}
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-          />
-          <Select
-            allowClear
-            placeholder="请选择来源"
-            style={{ width: 140 }}
-            options={enumOptions(EXPENSE_SOURCE)}
-            value={source}
-            onChange={(value) => {
-              setSource(value);
+          <SegmentedFilter
+            items={EXPENSE_VIEW_ITEMS}
+            value={view}
+            onChange={(key) => {
+              setView(key as ExpensesControllerListView);
               setPage(1);
             }}
           />
@@ -446,7 +438,7 @@ export default function ExpenseListPage() {
           scroll={{ x: 'max-content' }}
           locale={{
             emptyText:
-              status || source || masterLeaseId || apartmentId ? (
+              view !== 'TODO' || masterLeaseId || apartmentId ? (
                 <EmptyState text="没有符合条件的应付记录" />
               ) : (
                 <EmptyState
