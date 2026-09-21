@@ -165,7 +165,11 @@ function summarizeGroup(leaseId: string, bills: Bill[]): LeaseBillGroupDto {
     .map((b) => b.dueDate)
     .filter((d): d is string => !!d)
     .sort();
-  const totalRemaining = bills.reduce((sum, b) => sum + billRemaining(b), 0);
+  // 单笔余额钳制非负（负净额结算单不拉低合计待收），与服务端口径一致
+  const totalRemaining = bills.reduce(
+    (sum, b) => sum + Math.max(0, billRemaining(b)),
+    0,
+  );
   return {
     leaseId,
     roomNo: bills[0]?.lease?.room?.roomNo ?? '',
@@ -360,6 +364,25 @@ describe('BillListPage 按房间视图（默认）', () => {
     expect(screen.queryByText('303')).not.toBeInTheDocument();
   });
 
+  it('分组内含负净额结算账单时标注「含 N 笔待退付」，且不拉低合计待收', () => {
+    const { billA, billB, billC, billE, lease1 } = buildBills();
+    const negativeSettlement = makeBill({
+      id: 'bill-neg',
+      leaseId: 'lease-1',
+      source: 'SETTLEMENT',
+      status: 'UNPAID',
+      billingDate: '2026-09-21',
+      totalAmount: -500,
+      paidAmount: 0,
+      lease: lease1,
+    });
+    setupPage([billA, billB, billC, billE, negativeSettlement]);
+
+    // 合计待收钳制负数：1500 + 100 = 1600，不因 -500 结算单变成 1100
+    expect(within(rowOf('101')).getByText(/含 1 笔待退付/)).toBeInTheDocument();
+    expect(within(rowOf('101')).getByText('1,600.00')).toBeInTheDocument();
+  });
+
   it('分组账单列表中退租结算账单注明「退租结算」，不按账期展示', () => {
     const { billA, billB, billC, billE } = buildBills();
     const settlement = makeBill({
@@ -464,6 +487,46 @@ describe('BillListPage 按账单视图', () => {
     await switchToBillView();
     expect(within(rowOf(/已逾期 5 天/)).getByText(/已逾期 5 天/));
   });
+
+  it('负净额结算账单展示待退付金额并提供登记退付入口，不提供收款', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    const settlementLease = makeLease({
+      id: 'lease-5',
+      roomId: 'room-5',
+      tenantId: 'tenant-5',
+      room: {
+        id: 'room-5',
+        roomNo: '505',
+        apartmentId: 'apt-1',
+        status: 'VACANT',
+        apartment: { id: 'apt-1', name: '幸福公寓' },
+      } as never,
+      tenant: { id: 'tenant-5', name: '孙七' } as never,
+    });
+    const negativeSettlement = makeBill({
+      id: 'bill-neg',
+      leaseId: 'lease-5',
+      source: 'SETTLEMENT',
+      status: 'UNPAID',
+      billingDate: '2026-09-21',
+      totalAmount: -8205,
+      paidAmount: 0,
+      lease: settlementLease,
+    });
+    setupPage([billA, billB, billC, billD, billE, negativeSettlement]);
+    await switchToBillView();
+
+    const row = rowOf('505');
+    expect(within(row).getByText('待退付 8,205.00')).toBeInTheDocument();
+    expect(
+      within(row).getByRole('button', { name: '登记退付' }),
+    ).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: '收款' })).toBeNull();
+    // 正常待收账单不受影响
+    expect(
+      within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
+    ).toBeInTheDocument();
+  }, 15000);
 
   it('类型列标注账单来源（周期账单 / 退租结算）', async () => {
     const { billA, billC } = buildBills();

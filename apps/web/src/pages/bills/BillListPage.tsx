@@ -18,6 +18,7 @@ import type {
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
 import { BILL_SOURCE, BILL_STATUS } from '../../constants/enums';
+import RefundButton from '../../components/RefundButton';
 import {
   DICTIONARY_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
@@ -44,6 +45,7 @@ import {
   billRemaining,
   isBackfillablePendingBill,
   isOverdueBill,
+  isRefundDueBill,
   overdueDays,
   renderBillContent,
 } from '../../lib/bill';
@@ -170,7 +172,10 @@ export default function BillListPage() {
       if (viewMode !== 'room') setViewMode('room');
       setPaymentGroup(group);
     } else {
-      message.info('该租约暂无待收账单');
+      message.info({
+        content: '该租约暂无待收账单',
+        key: 'collect-empty-lease',
+      });
     }
     setCollectLeaseId(undefined);
     // 仅在深链标记或分组数据变化时消费一次
@@ -219,6 +224,7 @@ export default function BillListPage() {
       minWidth: 160,
       render: (_, group) => {
         const allPending = group.pendingCount === group.unsettled.length;
+        const refundDueCount = group.unsettled.filter(isRefundDueBill).length;
         return (
           <div>
             <div>
@@ -227,6 +233,9 @@ export default function BillListPage() {
                 <StatusTag tone="gray">
                   含 {group.pendingCount} 笔待抄表
                 </StatusTag>
+              )}
+              {refundDueCount > 0 && (
+                <StatusTag tone="amber">含 {refundDueCount} 笔待退付</StatusTag>
               )}
             </div>
             <div className="ux-note" style={{ marginTop: 2, fontSize: 12 }}>
@@ -380,6 +389,13 @@ export default function BillListPage() {
         if (record.status === BillStatus.UNVERIFIED) {
           return <StatusTag tone="amber">待核实</StatusTag>;
         }
+        if (isRefundDueBill(record)) {
+          return (
+            <StatusTag tone="amber">
+              待退付 {formatAmount(Math.abs(billRemaining(record)))}
+            </StatusTag>
+          );
+        }
         return (
           <MoneyText
             value={billRemaining(record)}
@@ -396,6 +412,7 @@ export default function BillListPage() {
       align: 'center',
       render: (_, record) => {
         const overdue = isOverdueBill(record);
+        const refundDue = isRefundDueBill(record);
         return (
           <div
             style={{
@@ -406,6 +423,9 @@ export default function BillListPage() {
             }}
           >
             <EnumStatusTag map={BILL_STATUS} value={record.status} />
+            {refundDue && record.status !== BillStatus.REFUND_PENDING && (
+              <StatusTag tone="amber">待退付</StatusTag>
+            )}
             {overdue && <StatusTag tone="red">逾期</StatusTag>}
           </div>
         );
@@ -420,7 +440,9 @@ export default function BillListPage() {
       fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
-          {record.status === BillStatus.PENDING ? (
+          {isRefundDueBill(record) ? (
+            <RefundButton billId={record.id} onSuccess={refresh} />
+          ) : record.status === BillStatus.PENDING ? (
             <Space>
               {billRemaining(record) > 0 && (
                 <Button size="small" onClick={() => setPaymentBill(record)}>

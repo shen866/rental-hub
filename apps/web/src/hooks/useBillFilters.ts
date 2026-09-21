@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { App } from 'antd';
 import { useSearchParams } from 'react-router-dom';
 import { BillStatus } from '@rental-hub/api-client';
@@ -22,6 +22,9 @@ export const BILL_SEGMENT_LABELS: Record<BillSegment, string> = {
 
 /** 关键词输入防抖间隔（服务端筛选，避免逐字符发请求） */
 const KEYWORD_DEBOUNCE_MS = 300;
+
+/** 一次收齐深链提示的消息 key：相同 key 的连续弹出会复用同一条消息 */
+const COLLECT_DEEPLINK_MESSAGE_KEY = 'collect-deeplink';
 
 /**
  * 分段 + 仅看逾期开关 → 账单列表的状态维度筛选参数。
@@ -63,9 +66,13 @@ export function useBillFilters() {
   const [failuresAutoOpen, setFailuresAutoOpenState] = useState(false);
   const [page, setPage] = useState(1);
   const [debouncedKeyword, setDebouncedKeyword] = useState('');
+  /** 深链消费幂等标记：StrictMode 开发期 effect 双调用时提示与状态只生效一次 */
+  const deepLinkConsumedRef = useRef(false);
 
   // 处理 URL 参数：?overdue=1 / ?unverified=1 / ?due=today / ?q=关键词 / ?collect=1 / ?leaseId=租约
   useEffect(() => {
+    if (deepLinkConsumedRef.current) return;
+    deepLinkConsumedRef.current = true;
     const overdue = searchParams.get('overdue');
     const unverified = searchParams.get('unverified');
     const due = searchParams.get('due');
@@ -87,12 +94,19 @@ export function useBillFilters() {
     if (leaseIdParam) setLeaseIdState(leaseIdParam);
     if (searchParams.get('collect') === '1') {
       setSegmentState('unpaid');
+      // key 去重：StrictMode 开发期 effect 双调用时只保留一条提示
       if (leaseIdParam) {
         // 带租约的一次收齐深链（租约列表/租约详情/退房结算跳转而来）
         setCollectLeaseIdState(leaseIdParam);
-        message.info('已定位该租约的待收账单，确认金额后即可一次收齐');
+        message.info({
+          content: '已定位该租约的待收账单，确认金额后即可一次收齐',
+          key: COLLECT_DEEPLINK_MESSAGE_KEY,
+        });
       } else {
-        message.info('请选择一笔待收账单后点击「收款」');
+        message.info({
+          content: '请选择一笔待收账单后点击「收款」',
+          key: COLLECT_DEEPLINK_MESSAGE_KEY,
+        });
       }
     }
     if (searchParams.get('failures') === '1') {
@@ -164,14 +178,14 @@ export function useBillFilters() {
 
   /**
    * 三类查询共用的内容筛选参数（关键词/公寓/租约，不含状态维度）。
-   * 账单收款页只面向周期收款：退租结算单归属退房结算页，统一排除。
+   * 退租结算单也在本页展示：正净额收款、负净额登记退付，
+   * 与工作台待收/逾期汇总口径一致。
    */
   const filterParams = useMemo(
     (): BillsControllerStatusCountsParams => ({
       keyword: debouncedKeyword || undefined,
       apartmentId,
       leaseId,
-      excludeSource: 'SETTLEMENT',
     }),
     [debouncedKeyword, apartmentId, leaseId],
   );

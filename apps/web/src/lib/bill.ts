@@ -46,6 +46,18 @@ export function billRemaining(bill: Bill): number {
   return (bill.confirmedAmount ?? bill.totalAmount) - bill.paidAmount;
 }
 
+/**
+ * 账单是否待退付：剩余待收为负（退租结算负净额单，或普通账单超收），
+ * 此时应「登记退付」而非收款
+ */
+export function isRefundDueBill(bill: Bill): boolean {
+  return (
+    (bill.source === BillSource.SETTLEMENT ||
+      bill.status === BillStatus.REFUND_PENDING) &&
+    billRemaining(bill) < 0
+  );
+}
+
 /** 账单逾期天数（未逾期为负数）；无截止日时返回 0 */
 export function overdueDays(bill: Bill): number {
   if (!bill.dueDate) return 0;
