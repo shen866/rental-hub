@@ -3,7 +3,10 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { MasterLeaseQueryService } from '../../master-leases';
+import {
+  LandlordDepositService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
 import { Disbursement } from '../entities/disbursement.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import {
@@ -88,6 +91,10 @@ describe('ExpensePaymentsService', () => {
         ExpensePaymentsService,
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
+        {
+          provide: LandlordDepositService,
+          useValue: { syncPayFromExpense: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(ExpensePaymentsService);

@@ -63,7 +63,7 @@ export class SignMasterLeaseService {
     return this.masterLeasesService.getById(masterLeaseId);
   }
 
-  /** 生效联动：建付房东押金、出首期应付（供签约/激活/续租复用） */
+  /** 生效联动：建付房东押金台账、生成押金应付账单、出首期应付（供签约/激活复用） */
   async activateSideEffects(
     masterLease: MasterLease,
     manager: EntityManager,
@@ -76,6 +76,9 @@ export class SignMasterLeaseService {
         },
         manager,
       );
+      // 押金与首期租金分开出账：房东侧有免租期，押金按签约时点缴纳，
+      // 首期应付会因免租/起收租日推后，两者不是一起交的（详见 createDepositExpense）
+      await this.expenseEngine.createDepositExpense(masterLease, manager);
     }
     await this.expenseEngine.billExpensesUpTo(masterLease.id, { manager });
   }

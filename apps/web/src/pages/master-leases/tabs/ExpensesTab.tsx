@@ -1,19 +1,37 @@
 import { useState } from 'react';
-import { App, Button, Form, Input, InputNumber, Modal, Typography } from 'antd';
+import {
+  App,
+  Button,
+  Form,
+  Input,
+  InputNumber,
+  Modal,
+  Space,
+  Typography,
+} from 'antd';
 import {
   useExpensesControllerList,
+  useExpensesControllerPay,
   useExpensesControllerRecordUtilityBill,
 } from '@rental-hub/api-client';
 import type {
   Expense,
   MasterLeaseUtilityBillingMode,
+  RecordDisbursementDtoMethod,
 } from '@rental-hub/api-client';
-import { EnumStatusTag, ResizableTable } from '../../../components';
+import {
+  EnumStatusTag,
+  ExpensePaySummary,
+  PaymentModal,
+  ResizableTable,
+} from '../../../components';
 import type { ResizableColumnType } from '../../../components';
 import {
   enumLabel,
+  enumOptions,
   EXPENSE_CATEGORY,
   EXPENSE_STATUS,
+  PAYMENT_METHOD,
 } from '../../../constants/enums';
 import { formatAmount, formatDate } from '../../../lib/format';
 import { usePagination } from '../../../hooks/usePagination';
@@ -31,9 +49,12 @@ interface UtilityBillFormValues {
 export function ExpensesTab({
   masterLeaseId,
   utilityBillingMode,
+  masterLeaseLabel,
 }: {
   masterLeaseId: string;
   utilityBillingMode?: MasterLeaseUtilityBillingMode;
+  /** 拿房合同展示文案，供付款弹窗账单摘要使用 */
+  masterLeaseLabel?: string;
 }) {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
@@ -48,7 +69,19 @@ export function ExpensesTab({
   const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
     null,
   );
+  const [payTarget, setPayTarget] = useState<Expense | null>(null);
   const [utilityBillForm] = Form.useForm<UtilityBillFormValues>();
+
+  const payMutation = useExpensesControllerPay({
+    mutation: {
+      onSuccess: () => {
+        message.success('付款成功');
+        setPayTarget(null);
+        void expensesQuery.refetch();
+      },
+      onError: showError,
+    },
+  });
 
   const recordUtilityBillMutation = useExpensesControllerRecordUtilityBill({
     mutation: {
@@ -131,19 +164,35 @@ export function ExpensesTab({
       minWidth: 120,
       align: 'right',
       fixed: 'right',
-      render: (_, r) =>
+      render: (_, r) => {
+        const actions = [];
+        if (r.status === 'UNPAID') {
+          actions.push(
+            <Button
+              key="pay"
+              type="link"
+              size="small"
+              onClick={() => setPayTarget(r)}
+            >
+              付款
+            </Button>,
+          );
+        }
         // 房东直缴的待录账应付，按房东账单录入水电金额
-        r.status === 'PENDING' && utilityBillingMode === 'LANDLORD_BILL' ? (
-          <Button
-            type="link"
-            size="small"
-            onClick={() => setUtilityBillTarget(r)}
-          >
-            录入水电账单
-          </Button>
-        ) : (
-          '-'
-        ),
+        if (r.status === 'PENDING' && utilityBillingMode === 'LANDLORD_BILL') {
+          actions.push(
+            <Button
+              key="utility"
+              type="link"
+              size="small"
+              onClick={() => setUtilityBillTarget(r)}
+            >
+              录入水电账单
+            </Button>,
+          );
+        }
+        return actions.length > 0 ? <Space size={0}>{actions}</Space> : '-';
+      },
     },
   ];
 
@@ -194,6 +243,43 @@ export function ExpensesTab({
           </Form.Item>
         </Form>
       </Modal>
+
+      <PaymentModal
+        open={payTarget !== null}
+        direction="pay"
+        title="应付付款"
+        methods={enumOptions(PAYMENT_METHOD)}
+        initialAmount={
+          payTarget
+            ? Number((payTarget.totalAmount - payTarget.paidAmount).toFixed(2))
+            : undefined
+        }
+        amountMin={0.01}
+        confirmLoading={payMutation.isPending}
+        summary={
+          payTarget && (
+            <ExpensePaySummary
+              expense={payTarget}
+              masterLeaseLabel={masterLeaseLabel}
+            />
+          )
+        }
+        onCancel={() => setPayTarget(null)}
+        onSubmit={(values) => {
+          if (!payTarget) return;
+          payMutation.mutate({
+            id: payTarget.id,
+            data: {
+              amount: values.amount,
+              method: values.method as RecordDisbursementDtoMethod,
+              ...(values.note ? { note: values.note } : {}),
+              ...(values.paidAt
+                ? { paidAt: values.paidAt.format('YYYY-MM-DD') }
+                : {}),
+            },
+          });
+        }}
+      />
     </>
   );
 }

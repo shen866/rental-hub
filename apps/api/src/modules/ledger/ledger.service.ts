@@ -20,7 +20,11 @@ import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { BillCategory } from '../bills/entities/bill-item.entity';
-import { Expense, ExpenseStatus } from '../expenses/entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../expenses/entities/expense.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import {
   EFFECTIVE_LEASE_STATUSES,
@@ -126,10 +130,14 @@ export class LedgerService {
       where: [
         {
           status: Not(ExpenseStatus.VOID),
-          source: 'CONTRACT',
+          source: ExpenseSource.CONTRACT,
           masterLease: { apartmentId },
         },
-        { status: Not(ExpenseStatus.VOID), source: 'MANUAL', apartmentId },
+        {
+          status: Not(ExpenseStatus.VOID),
+          source: ExpenseSource.MANUAL,
+          apartmentId,
+        },
       ],
     });
     const payable = addMoney(

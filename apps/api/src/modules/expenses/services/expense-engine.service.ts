@@ -35,7 +35,11 @@ import {
 import { MasterLeaseQueryService } from '../../master-leases';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
 
 /**
@@ -337,11 +341,12 @@ export class ExpenseEngineService {
     manager: EntityManager,
   ): Promise<{ expense: Expense; created: boolean }> {
     const billingDay = startOfDay(billingDate).toDate();
-    // 已作废应付允许重新生成
+    // 已作废应付允许重新生成；押金账单（DEPOSIT）独立于周期出账，不参与本幂等检查
     const existing = await this.expenses(manager).findOne({
       where: {
         masterLeaseId: masterLease.id,
         billingDate: billingDay,
+        source: ExpenseSource.CONTRACT,
         status: Not(ExpenseStatus.VOID),
       },
     });
@@ -443,6 +448,57 @@ export class ExpenseEngineService {
     return { expense: { ...expense, items: savedItems }, created: true };
   }
 
+  /**
+   * 生成押金应付账单（签约/激活/续租生效联动）：同合同仅一张未作废押金账单。
+   *
+   * 房东侧押金与首期租金分开出账（独立账单，不并入首期应付）：房东侧有免租期概念，
+   * 首期应付会因免租/起收租日（rentStartDate）推后，而押金按签约时点单独缴纳，
+   * 两者不是一起交的；故押金单独成账、单独付款。租客侧无免租期概念、押金与首期租金
+   * 同期缴纳，才把押金并入首期账单（见应收侧 BillingEngineService.buildDepositItems）。
+   *
+   * amount 缺省取合同押金；续租结转已付部分时由调用方传入差额，避免重复出账。
+   * 账单落库后回写总额；押金台账实收由 ExpensePaymentsService 从付款流水同步。
+   */
+  async createDepositExpense(
+    masterLease: MasterLease,
+    manager: EntityManager,
+    options?: { amount?: number },
+  ): Promise<Expense | null> {
+    const amount = roundMoney(options?.amount ?? masterLease.depositAmount);
+    if (amount <= 0) return null;
+    const existing = await this.expenses(manager).findOne({
+      where: {
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.DEPOSIT,
+        status: Not(ExpenseStatus.VOID),
+      },
+    });
+    if (existing) return existing;
+
+    const billingDay = startOfDay(masterLease.startDate).toDate();
+    const expense = await this.expenses(manager).save(
+      this.expenses(manager).create({
+        masterLeaseId: masterLease.id,
+        source: ExpenseSource.DEPOSIT,
+        billingDate: billingDay,
+        dueDate: billingDay,
+        status: ExpenseStatus.UNPAID,
+      }),
+    );
+    const item = await this.expenseItems(manager).save(
+      this.expenseItems(manager).create({
+        expenseId: expense.id,
+        category: ExpenseCategory.DEPOSIT,
+        name: '付房东押金',
+        amount,
+        periodStart: startOfDay(masterLease.startDate).toDate(),
+        periodEnd: startOfDay(masterLease.endDate).toDate(),
+      }),
+    );
+    await this.paymentsService.refreshExpenseTotals(expense.id, manager);
+    return { ...expense, items: [item] };
+  }
+
   /** 生成应付入口：指定拿房合同或全部生效合同 */
   async generateExpenses(options?: {
     masterLeaseId?: string;
@@ -521,7 +577,7 @@ export class ExpenseEngineService {
       throw new BadRequestException('已作废应付不能重新计费');
     if (expense.paidAmount > 0)
       throw new BadRequestException('已有付款的应付不能直接重算金额');
-    if (expense.source === 'MANUAL' || !expense.masterLease)
+    if (expense.source === ExpenseSource.MANUAL || !expense.masterLease)
       throw new BadRequestException('手工支出不参与周期重算');
     // 房东直缴：读数永不适用，直接返回（同时挡住总表抄表后的自动重试）
     if (

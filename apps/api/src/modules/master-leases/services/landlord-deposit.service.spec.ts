@@ -1,4 +1,3 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
@@ -80,36 +79,30 @@ describe('LandlordDepositService', () => {
     });
   });
 
-  describe('pay（PAY 流水是唯一事实源，不经应付）', () => {
-    it('押金记录不存在时抛出 404', async () => {
+  describe('syncPayFromExpense（押金应付付款回写 PAY 流水）', () => {
+    it('押金记录不存在时不处理', async () => {
       depositsRepo.findOne.mockResolvedValue(null);
-      await expect(
-        service.pay('ml1', { amount: 100, method: PaymentMethod.CASH }),
-      ).rejects.toThrow(NotFoundException);
+      await service.syncPayFromExpense('ml1', 100);
+      expect(transactionsRepo.save).not.toHaveBeenCalled();
     });
 
-    it('支付金额不能超过押金未付部分', async () => {
-      depositsRepo.findOne.mockResolvedValue(
-        buildDeposit({ paidAmount: 2500 }),
+    it('按应付实付差额记 PAY 流水（带付款方式/流水关联）', async () => {
+      depositsRepo.findOne.mockResolvedValue(buildDeposit());
+      const saved: Array<Record<string, unknown>> = [];
+      transactionsRepo.find.mockImplementation(() =>
+        Promise.resolve([...saved]),
       );
-      await expect(
-        service.pay('ml1', { amount: 600, method: PaymentMethod.CASH }),
-      ).rejects.toThrow(BadRequestException);
-      await expect(
-        service.pay('ml1', { amount: 0, method: PaymentMethod.CASH }),
-      ).rejects.toThrow(BadRequestException);
-    });
-
-    it('记录 PAY 流水（自带 method/paidAt）并重算快照', async () => {
-      const deposit = buildDeposit();
-      depositsRepo.findOne.mockResolvedValue(deposit);
-      transactionsRepo.find.mockResolvedValue([
-        { type: LandlordDepositTransactionType.PAY, amount: 3000 },
-      ]);
-      await service.pay('ml1', {
-        amount: 3000,
+      transactionsRepo.save.mockImplementation((data) => {
+        const transaction = { id: 'tx1', ...data };
+        saved.push(transaction);
+        return Promise.resolve(transaction);
+      });
+      const paidAt = new Date('2026-01-01T00:00:00Z');
+      await service.syncPayFromExpense('ml1', 3000, undefined, {
+        id: 'dis1',
         method: PaymentMethod.BANK_TRANSFER,
-        note: '签约付款',
+        paidAt,
+        operatorId: 'u1',
       });
       expect(transactionsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -117,7 +110,10 @@ describe('LandlordDepositService', () => {
           type: LandlordDepositTransactionType.PAY,
           amount: 3000,
           method: PaymentMethod.BANK_TRANSFER,
-          note: '签约付款',
+          disbursementId: 'dis1',
+          operatorId: 'u1',
+          paidAt,
+          note: '押金应付付款',
         }),
       );
       expect(depositsRepo.update).toHaveBeenCalledWith(
@@ -125,6 +121,54 @@ describe('LandlordDepositService', () => {
         expect.objectContaining({
           paidAmount: 3000,
           status: LandlordDepositStatus.PAID,
+        }),
+      );
+    });
+
+    it('已结转部分不重复入账，仅对差额记 PAY', async () => {
+      depositsRepo.findOne.mockResolvedValue(buildDeposit());
+      transactionsRepo.find.mockResolvedValue([
+        {
+          type: LandlordDepositTransactionType.PAY,
+          amount: 2000,
+          disbursementId: null,
+        },
+      ]);
+      await service.syncPayFromExpense('ml1', 1000, undefined, {
+        id: 'dis2',
+        method: PaymentMethod.CASH,
+        paidAt: new Date('2026-01-02T00:00:00Z'),
+        operatorId: 'u1',
+      });
+      expect(transactionsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: 1000,
+          disbursementId: 'dis2',
+        }),
+      );
+    });
+
+    it('付款冲回时记负向 PAY 流水', async () => {
+      depositsRepo.findOne.mockResolvedValue(
+        buildDeposit({ paidAmount: 3000 }),
+      );
+      transactionsRepo.find.mockResolvedValue([
+        {
+          type: LandlordDepositTransactionType.PAY,
+          amount: 3000,
+          disbursementId: 'dis1',
+        },
+      ]);
+      await service.syncPayFromExpense('ml1', 1000, undefined, {
+        id: 'dis3',
+        method: PaymentMethod.CASH,
+        paidAt: new Date('2026-01-03T00:00:00Z'),
+        operatorId: 'u1',
+      });
+      expect(transactionsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: -2000,
+          note: '押金应付付款冲回',
         }),
       );
     });

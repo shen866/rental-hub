@@ -35,7 +35,10 @@ describe('RenewMasterLeaseService', () => {
     recordTransaction: jest.Mock;
     create: jest.Mock;
   };
-  let expenseEngine: { billExpensesUpTo: jest.Mock };
+  let expenseEngine: {
+    billExpensesUpTo: jest.Mock;
+    createDepositExpense: jest.Mock;
+  };
   let apartmentsService: { updateStatusFromMasterLease: jest.Mock };
 
   const oldLease = {
@@ -92,7 +95,10 @@ describe('RenewMasterLeaseService', () => {
       ),
       create: jest.fn().mockResolvedValue({ id: 'd2', masterLeaseId: 'ml2' }),
     };
-    expenseEngine = { billExpensesUpTo: jest.fn() };
+    expenseEngine = {
+      billExpensesUpTo: jest.fn(),
+      createDepositExpense: jest.fn(),
+    };
     apartmentsService = { updateStatusFromMasterLease: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -176,6 +182,12 @@ describe('RenewMasterLeaseService', () => {
         note: expect.stringContaining('ml1'),
       }),
       expect.anything(),
+    );
+    // 押金全额结转：无需新出押金应付账单（差额 0）
+    expect(expenseEngine.createDepositExpense).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'ml2' }),
+      expect.anything(),
+      { amount: 0 },
     );
     // 新合同首期应付
     expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml2', {

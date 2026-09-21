@@ -24,6 +24,7 @@ export {
 } from './meter-reading/MeterReadingTaskStatusTag';
 export { BatchMeterReadingModal } from './meter-reading/BatchMeterReadingModal';
 export { default as LeaseCollectSummary } from './LeaseCollectSummary';
+export { default as ExpensePaySummary } from './ExpensePaySummary';
 export { default as ResizableTable } from './ResizableTable';
 export type {
   ResizableColumnType,

@@ -281,9 +281,12 @@ describe('ExpenseEngineService', () => {
           periodEnd: utc('2025-01-31'),
         }),
       );
-      // 条目里不含押金（付房东押金不经应付）
+      // 周期账单不含押金条目（押金走独立押金应付账单）
       expect(
         items.some((item) => item.category === ExpenseCategory.OTHER),
+      ).toBe(false);
+      expect(
+        items.some((item) => item.category === ExpenseCategory.DEPOSIT),
       ).toBe(false);
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-02-01'),
@@ -644,6 +647,71 @@ describe('ExpenseEngineService', () => {
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ billingDate: utc('2025-01-01') }),
       );
+    });
+  });
+
+  describe('createDepositExpense（独立押金应付账单）', () => {
+    it('按合同押金生成 DEPOSIT 账单与押金条目，并回写总额', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      const masterLease = buildMasterLease();
+      const expense = await service.createDepositExpense(
+        masterLease,
+        undefined as never,
+      );
+      expect(expensesRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          masterLeaseId: 'ml1',
+          source: 'DEPOSIT',
+          billingDate: utc('2025-01-01'),
+          dueDate: utc('2025-01-01'),
+          status: ExpenseStatus.UNPAID,
+        }),
+      );
+      expect(expenseItemsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          expenseId: 'e1',
+          category: ExpenseCategory.DEPOSIT,
+          name: '付房东押金',
+          amount: 3000,
+        }),
+      );
+      expect(paymentsService.refreshExpenseTotals).toHaveBeenCalledWith(
+        'e1',
+        undefined,
+      );
+      expect(expense?.id).toBe('e1');
+    });
+
+    it('可指定差额（续租结转后仅出未付部分）', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      await service.createDepositExpense(
+        buildMasterLease(),
+        undefined as never,
+        { amount: 1000 },
+      );
+      expect(expenseItemsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 1000 }),
+      );
+    });
+
+    it('金额为 0 或已存在未作废押金账单时不生成', async () => {
+      expensesRepo.findOne.mockResolvedValue(null);
+      expect(
+        await service.createDepositExpense(
+          buildMasterLease({ depositAmount: 0 }),
+          undefined as never,
+        ),
+      ).toBeNull();
+      expect(expensesRepo.save).not.toHaveBeenCalled();
+
+      expensesRepo.findOne.mockResolvedValue({ id: 'existing' });
+      expect(
+        await service.createDepositExpense(
+          buildMasterLease(),
+          undefined as never,
+        ),
+      ).toEqual({ id: 'existing' });
+      expect(expensesRepo.save).not.toHaveBeenCalled();
     });
   });
 

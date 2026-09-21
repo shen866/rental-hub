@@ -105,20 +105,31 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       expect(apartment.body.data.currentMasterLeaseId).toBe(masterLeaseId);
     });
 
-    it('首期应付：免租天数不参与计费（T1 口径，金额=全额租金）', async () => {
+    it('签约自动生成押金应付账单 + 首期租金应付（免租天数不计费）', async () => {
       const list = await http()
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
-      expect(list.body.data.items).toHaveLength(1);
-      const expense = list.body.data.items[0];
+      // 独立押金账单 + 首期租金应付
+      expect(list.body.data.items).toHaveLength(2);
+
+      const depositExpense = list.body.data.items.find(
+        (e: any) => e.source === 'DEPOSIT',
+      );
+      expect(depositExpense).toBeDefined();
+      expect(Number(depositExpense.totalAmount)).toBe(3000);
+      expect(depositExpense.items[0].category).toBe('DEPOSIT');
+      expect(depositExpense.items[0].name).toBe('付房东押金');
+
+      const expense = list.body.data.items.find(
+        (e: any) => e.source === 'CONTRACT',
+      );
       firstExpenseId = expense.id;
       expect(expense.status).toBe('UNPAID');
-
       // T1 决策：freeRentDays 仅展示/追溯；首期应付按名义租金全额出账
       const rentItem = expense.items.find((i: any) => i.category === 'RENT');
       expect(Number(rentItem.amount)).toBe(rentAmount);
-      // 首期无水电条目、无押金条目
+      // 周期应付只含租金条目（押金走独立账单）
       expect(expense.items.every((i: any) => i.category === 'RENT')).toBe(true);
     });
 
@@ -179,9 +190,16 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .expect(400);
     });
 
-    it('支付付房东押金：只落 PAY 流水，不经应付', async () => {
+    it('支付付房东押金：走押金应付账单付款并回写台账 PAY 流水', async () => {
+      const list = await http()
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
+        .set(account.headers)
+        .expect(200);
+      const depositExpense = list.body.data.items.find(
+        (e: any) => e.source === 'DEPOSIT',
+      );
       await http()
-        .post(`/api/v1/staff/master-leases/${masterLeaseId}/deposit/pay`)
+        .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
         .set(account.headers)
         .send({ amount: 3000, method: 'BANK_TRANSFER' })
         .expect(201);
@@ -196,12 +214,12 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       expect(deposit.body.data.transactions[0].type).toBe('PAY');
       expect(deposit.body.data.transactions[0].method).toBe('BANK_TRANSFER');
 
-      // 押金不进应付：应付仍只有首期一张
+      // 押金账单与周期应付各自独立（不重复计入周期出账）
       const expenses = await http()
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
         .set(account.headers)
         .expect(200);
-      expect(expenses.body.data.items).toHaveLength(1);
+      expect(expenses.body.data.items).toHaveLength(2);
     });
 
     it('应付付款：全额付款后置 PAID', async () => {
@@ -358,8 +376,15 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         })
         .expect(201);
       masterLeaseId = res.body.data.id;
+      const expenses = await http()
+        .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
+        .set(account.headers)
+        .expect(200);
+      const depositExpense = expenses.body.data.items.find(
+        (e: any) => e.source === 'DEPOSIT',
+      );
       await http()
-        .post(`/api/v1/staff/master-leases/${masterLeaseId}/deposit/pay`)
+        .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
         .set(account.headers)
         .send({ amount: 3000, method: 'CASH' })
         .expect(201);

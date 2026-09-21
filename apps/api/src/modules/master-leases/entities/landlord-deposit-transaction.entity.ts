@@ -52,6 +52,10 @@ export class LandlordDepositTransaction {
   @Column({ type: 'varchar', nullable: true })
   operatorId?: string | null;
 
+  /** 押金应付付款流水（付款经应付账单 Disbursement，回写时记录；结转/迁入等无现金流流水为空） */
+  @Column({ type: 'uuid', nullable: true })
+  disbursementId?: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 

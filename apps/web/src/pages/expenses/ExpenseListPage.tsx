@@ -22,11 +22,13 @@ import {
 } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
+import { expenseCategoryList, expensePeriodText } from '../../lib/expense';
 import { useErrorMessage } from '../../lib/http';
 import {
   ConfirmButton,
   EmptyState,
   EnumStatusTag,
+  ExpensePaySummary,
   MoneyText,
   PageCard,
   PageHeader,
@@ -46,19 +48,8 @@ import { GenerateExpenseModal } from './GenerateExpenseModal';
 import { MasterUtilityBackfillModal } from './MasterUtilityBackfillModal';
 import { UtilityBillModal } from './UtilityBillModal';
 
-function renderPeriod(expense: Expense) {
-  if (!expense.items?.length) {
-    return '-';
-  }
-  const starts = expense.items.map((item) => item.periodStart).sort();
-  const ends = expense.items.map((item) => item.periodEnd).sort();
-  return `${formatDate(starts[0])} ~ ${formatDate(ends[ends.length - 1])}`;
-}
-
 function renderCategories(expense: Expense) {
-  const categories = [
-    ...new Set((expense.items ?? []).map((item) => item.category)),
-  ];
+  const categories = expenseCategoryList(expense);
   if (!categories.length) {
     return '-';
   }
@@ -172,7 +163,7 @@ export default function ExpenseListPage() {
       key: 'period',
       width: 200,
       minWidth: 160,
-      render: (_, record) => renderPeriod(record),
+      render: (_, record) => expensePeriodText(record),
     },
     {
       title: '来源',
@@ -525,6 +516,18 @@ export default function ExpenseListPage() {
         }
         amountMin={0.01}
         confirmLoading={payMutation.isPending}
+        summary={
+          payTarget && (
+            <ExpensePaySummary
+              expense={payTarget}
+              masterLeaseLabel={
+                payTarget.masterLeaseId
+                  ? masterLeaseMap.get(payTarget.masterLeaseId)
+                  : undefined
+              }
+            />
+          )
+        }
         onCancel={() => setPayTarget(null)}
         onSubmit={(values) => {
           if (!payTarget) return;

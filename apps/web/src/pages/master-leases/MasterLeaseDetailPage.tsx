@@ -270,6 +270,7 @@ export default function MasterLeaseDetailPage() {
                 <ExpensesTab
                   masterLeaseId={id}
                   utilityBillingMode={lease.utilityBillingMode}
+                  masterLeaseLabel={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
                 />
               ),
             },
