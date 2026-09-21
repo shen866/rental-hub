@@ -4,13 +4,17 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
-import { paginate } from '../../../common/utils/paginate';
+import { DataSource, EntityManager, In } from 'typeorm';
+import { resolvePagination } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
 import {
   MasterLease,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
+import {
+  ExpenseListView,
+  ListExpensesQueryDto,
+} from '../dto/list-expenses-query.dto';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
@@ -33,39 +37,68 @@ export class ExpensesService {
     return this.dataSource.getRepository(Expense);
   }
 
-  /** 应付列表（可按状态/合同过滤，含条目、付款） */
-  list(
-    filters?: {
-      status?: ExpenseStatus;
-      masterLeaseId?: string;
-      source?: ExpenseSource;
-      apartmentId?: string;
-    },
-    page?: number,
-    pageSize?: number,
-  ) {
-    return paginate(
-      this.expenses(),
-      {
-        where: {
-          ...(filters?.source ? { source: filters.source } : {}),
-          ...(filters?.apartmentId ? { apartmentId: filters.apartmentId } : {}),
-          ...(filters?.status ? { status: filters.status } : {}),
-          ...(filters?.masterLeaseId
-            ? { masterLeaseId: filters.masterLeaseId }
-            : {}),
-        },
-        relations: {
-          apartment: true,
-          masterLease: true,
-          items: true,
-          disbursements: true,
-        },
-        order: { dueDate: 'ASC' },
+  /**
+   * 应付列表（按视图/合同过滤，含条目、付款）：待办（未付/待抄表）排前，
+   * 同组按应付日期升序；分页与关系加载分离，避免集合关系 join 分页错位。
+   */
+  async list(filters?: ListExpensesQueryDto, page?: number, pageSize?: number) {
+    const { skip, take } = resolvePagination(page, pageSize);
+    const statuses = this.resolveListStatuses(filters);
+    const query = this.expenses()
+      .createQueryBuilder('expense')
+      .orderBy(
+        `CASE expense.status WHEN 'UNPAID' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PAID' THEN 2 WHEN 'VOID' THEN 3 ELSE 4 END`,
+        'ASC',
+      )
+      .addOrderBy('expense.dueDate', 'ASC')
+      .addOrderBy('expense.id', 'ASC');
+    if (filters?.source)
+      query.andWhere('expense.source = :source', { source: filters.source });
+    if (filters?.apartmentId)
+      query.andWhere('expense.apartmentId = :apartmentId', {
+        apartmentId: filters.apartmentId,
+      });
+    if (filters?.masterLeaseId)
+      query.andWhere('expense.masterLeaseId = :masterLeaseId', {
+        masterLeaseId: filters.masterLeaseId,
+      });
+    if (statuses.length > 0)
+      query.andWhere('expense.status IN (:...statuses)', { statuses });
+
+    const total = await query.getCount();
+    const pageRows = await query.skip(skip).take(take).getMany();
+    if (pageRows.length === 0) return { items: [], total };
+
+    const loaded = await this.expenses().find({
+      where: { id: In(pageRows.map((row) => row.id)) },
+      relations: {
+        apartment: true,
+        masterLease: true,
+        items: true,
+        disbursements: true,
       },
-      page,
-      pageSize,
-    );
+    });
+    const byId = new Map(loaded.map((expense) => [expense.id, expense]));
+    return {
+      items: pageRows.map((row) => byId.get(row.id) as Expense),
+      total,
+    };
+  }
+
+  /** 列表视图 → 状态集合：待办 = 未付 + 待抄表；未指定视图时兼容 status 单值过滤 */
+  private resolveListStatuses(filters?: ListExpensesQueryDto): ExpenseStatus[] {
+    switch (filters?.view) {
+      case ExpenseListView.TODO:
+        return [ExpenseStatus.UNPAID, ExpenseStatus.PENDING];
+      case ExpenseListView.PAID:
+        return [ExpenseStatus.PAID];
+      case ExpenseListView.VOID:
+        return [ExpenseStatus.VOID];
+      case ExpenseListView.ALL:
+        return [];
+      default:
+        return filters?.status ? [filters.status] : [];
+    }
   }
 
   /** 应付详情 */

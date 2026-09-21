@@ -1,0 +1,88 @@
+import { Test, TestingModule } from '@nestjs/testing';
+import { DataSource } from 'typeorm';
+import { Apartment } from '../../apartments/entities/apartment.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { ManualExpenseDto } from '../dto/manual-expense.dto';
+import { ExpenseAudit } from '../entities/expense-audit.entity';
+import { ExpenseItem } from '../entities/expense-item.entity';
+import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import { ExpensePaymentsService } from './expense-payments.service';
+import { ManualExpensesService } from './manual-expenses.service';
+
+const dto: ManualExpenseDto = {
+  apartmentId: 'apt1',
+  payee: '维修公司',
+  expenseCategory: '维修',
+  amount: 100,
+  method: PaymentMethod.BANK_TRANSFER,
+  occurredDate: '2026-01-05',
+  dueDate: '2026-01-05',
+};
+
+describe('ManualExpensesService.create（登记即完成支出）', () => {
+  let service: ManualExpensesService;
+  let expensePayments: { recordExpensePayment: jest.Mock };
+  let manager: { getRepository: (entity: unknown) => unknown };
+
+  beforeEach(async () => {
+    const expenseRepo = {
+      save: jest.fn((data: object) => Promise.resolve({ id: 'e1', ...data })),
+      findOne: jest.fn().mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.PAID,
+        paidAmount: 100,
+      }),
+    };
+    const repoMap = new Map<unknown, unknown>([
+      [Apartment, { existsBy: jest.fn().mockResolvedValue(true) }],
+      [MasterLease, { existsBy: jest.fn().mockResolvedValue(true) }],
+      [Expense, expenseRepo],
+      [ExpenseItem, { save: jest.fn((data: object) => data) }],
+      [ExpenseAudit, { save: jest.fn((data: object) => data) }],
+    ]);
+    manager = { getRepository: (entity) => repoMap.get(entity) };
+    expensePayments = {
+      recordExpensePayment: jest.fn().mockResolvedValue({ id: 'dis1' }),
+    };
+
+    const dataSource = {
+      transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ManualExpensesService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: ExpensePaymentsService, useValue: expensePayments },
+      ],
+    }).compile();
+    service = module.get(ManualExpensesService);
+  });
+
+  it('登记后按发生日期与所选方式登记一笔全额付款', async () => {
+    const result = await service.create(dto, 'op1');
+
+    expect(expensePayments.recordExpensePayment).toHaveBeenCalledWith(
+      'e1',
+      'op1',
+      {
+        amount: 100,
+        method: PaymentMethod.BANK_TRANSFER,
+        paidAt: new Date('2026-01-05'),
+      },
+      manager,
+    );
+    expect(result.status).toBe(ExpenseStatus.PAID);
+  });
+
+  it('未指定支付方式时按 OTHER 兜底', async () => {
+    await service.create({ ...dto, method: undefined }, 'op1');
+    expect(expensePayments.recordExpensePayment).toHaveBeenCalledWith(
+      'e1',
+      'op1',
+      expect.objectContaining({ method: PaymentMethod.OTHER }),
+      manager,
+    );
+  });
+});

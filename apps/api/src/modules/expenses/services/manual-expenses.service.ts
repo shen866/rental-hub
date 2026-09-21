@@ -7,6 +7,7 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
   ExpenseSource,
@@ -18,10 +19,14 @@ import {
   ManualExpenseDto,
   AdjustManualExpenseDto,
 } from '../dto/manual-expense.dto';
+import { ExpensePaymentsService } from './expense-payments.service';
 
 @Injectable()
 export class ManualExpensesService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly expensePayments: ExpensePaymentsService,
+  ) {}
 
   /** 公寓必填，合同可选；已终止合同也可登记实际发生的清退损失。 */
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
@@ -69,7 +74,10 @@ export class ManualExpensesService {
     };
   }
 
-  /** 手工支出按发生日计入费用，付款通过现有负债付款入口登记。 */
+  /**
+   * 登记手工支出即完成支出：按发生日期与所选方式同事务登记一笔全额付款，
+   * 落库后即为已付，无需再到列表中点付款。
+   */
   async create(input: ManualExpenseDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       await this.validate(manager, input);
@@ -82,15 +90,28 @@ export class ManualExpensesService {
       await manager
         .getRepository(ExpenseItem)
         .save(this.item(expense.id, input));
+      await this.expensePayments.recordExpensePayment(
+        expense.id,
+        operatorId,
+        {
+          amount: input.amount,
+          method: input.method ?? PaymentMethod.OTHER,
+          paidAt: new Date(input.occurredDate),
+        },
+        manager,
+      );
+      const paid = await manager
+        .getRepository(Expense)
+        .findOne({ where: { id: expense.id } });
       await manager.getRepository(ExpenseAudit).save({
         expenseId: expense.id,
         operatorId,
         action: 'CREATE',
         reason: '登记手工经营支出',
         before: {},
-        after: { ...expense },
+        after: { ...(paid ?? expense) },
       });
-      return expense;
+      return paid ?? expense;
     });
   }
 

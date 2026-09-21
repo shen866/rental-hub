@@ -23,9 +23,15 @@ import {
 import { ResizableTable } from '../../components';
 import type { ResizableColumnType } from '../../components';
 import { SnapshotChanges } from '../../components/SnapshotChanges';
+import { enumOptions, PAYMENT_METHOD } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+
+/** 手工支出支付方式（排除已停用的押金抵扣） */
+const MANUAL_EXPENSE_METHOD_OPTIONS = enumOptions(PAYMENT_METHOD).filter(
+  (option) => option.value !== 'DEPOSIT_DEDUCT',
+);
 
 /** 手工支出表单值（日期字段为表单载体，提交时转 YYYY-MM-DD） */
 interface ManualExpenseFormValues {
@@ -34,6 +40,7 @@ interface ManualExpenseFormValues {
   payee: string;
   expenseCategory: string;
   amount: number;
+  method: string;
   occurredDate: Dayjs;
   dueDate: Dayjs;
   voucher?: string;
@@ -65,6 +72,7 @@ function toDto(values: ManualExpenseFormValues): ManualExpenseDto {
     payee: values.payee,
     expenseCategory: values.expenseCategory,
     amount: values.amount,
+    method: values.method as NonNullable<ManualExpenseDto['method']>,
     occurredDate: values.occurredDate.format('YYYY-MM-DD'),
     dueDate: values.dueDate.format('YYYY-MM-DD'),
     ...(values.voucher ? { voucher: values.voucher } : {}),
@@ -74,7 +82,7 @@ function toDto(values: ManualExpenseFormValues): ManualExpenseDto {
 
 /**
  * 手工经营支出登记（清退、维修、赔偿等）：公寓必填、拿房合同可选；
- * 支出按发生月份计入经营台账，付款通过应付付款入口另行登记。
+ * 支出按发生月份计入经营台账，登记即按发生日期与所选方式完成全额付款，无需另行点付款。
  */
 export function ManualExpenseModal({
   open,
@@ -122,6 +130,7 @@ export function ManualExpenseModal({
         payee: initial?.payee,
         expenseCategory: initial?.expenseCategory,
         amount: initial?.amount,
+        method: 'BANK_TRANSFER',
         occurredDate: dayjs(),
         dueDate: dayjs(),
       });
@@ -209,6 +218,17 @@ export function ManualExpenseModal({
           rules={[{ required: true, message: '请输入金额' }]}
         >
           <InputNumber min={0.01} precision={2} style={{ width: '100%' }} />
+        </Form.Item>
+        <Form.Item
+          name="method"
+          label="支付方式"
+          extra="登记即完成支出，按发生日期登记一笔付款"
+          rules={[{ required: true, message: '请选择支付方式' }]}
+        >
+          <Select
+            placeholder="请选择支付方式"
+            options={MANUAL_EXPENSE_METHOD_OPTIONS}
+          />
         </Form.Item>
         <Form.Item
           name="occurredDate"
