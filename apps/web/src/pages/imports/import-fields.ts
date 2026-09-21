@@ -45,10 +45,30 @@ export const LEASE_SHEET_FIELDS: ImportFieldDef[] = [
   { field: 'sanitationFee', label: '卫生费', kind: 'number' },
   { field: 'depositAmount', label: '押金', kind: 'number' },
   { field: 'keyDepositAmount', label: '钥匙押金', kind: 'number' },
-  { field: 'waterUnitPrice', label: '水费单价', kind: 'number' },
-  { field: 'powerUnitPrice', label: '电费单价', kind: 'number' },
-  { field: 'waterBaseline', label: '水表上期读数', kind: 'number' },
-  { field: 'powerBaseline', label: '电表上期读数', kind: 'number' },
+  {
+    field: 'waterUnitPrice',
+    label: '水费单价',
+    kind: 'number',
+    required: true,
+  },
+  {
+    field: 'powerUnitPrice',
+    label: '电费单价',
+    kind: 'number',
+    required: true,
+  },
+  {
+    field: 'waterBaseline',
+    label: '水表上期读数',
+    kind: 'number',
+    required: true,
+  },
+  {
+    field: 'powerBaseline',
+    label: '电表上期读数',
+    kind: 'number',
+    required: true,
+  },
   { field: 'note', label: '备注', kind: 'text' },
 ];
 

@@ -7,6 +7,10 @@ const row = (values: Partial<ImportBatchRow> = {}): ImportBatchRow => ({
   roomNo: '0101',
   startDate: '2026-01-01',
   rentAmount: 1800,
+  waterUnitPrice: 4.5,
+  waterBaseline: 128,
+  powerUnitPrice: 1.2,
+  powerBaseline: 3000,
   ...values,
 });
 
@@ -23,8 +27,6 @@ describe('HistoryRowValidator', () => {
           endDate: '2026-12-31',
           managementFee: 50,
           depositAmount: 3600,
-          waterUnitPrice: 4.5,
-          waterBaseline: 128,
         }),
       ]),
     ).toEqual([]);
@@ -69,13 +71,46 @@ describe('HistoryRowValidator', () => {
     );
   });
 
-  it('水电读数与单价必须成对出现', () => {
-    expect(validator.validate([row({ waterUnitPrice: 4.5 })])).toEqual([
-      expect.objectContaining({ field: 'waterBaseline' }),
+  it('水电单价与上期读数必填，缺失时逐字段报错', () => {
+    expect(
+      validator.validate([
+        row({
+          waterUnitPrice: undefined,
+          waterBaseline: undefined,
+          powerUnitPrice: undefined,
+          powerBaseline: undefined,
+        }),
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          field: 'waterUnitPrice',
+          message: expect.stringContaining('水费单价'),
+        }),
+        expect.objectContaining({
+          field: 'waterBaseline',
+          message: expect.stringContaining('缺初始读数'),
+        }),
+        expect.objectContaining({ field: 'powerUnitPrice' }),
+        expect.objectContaining({ field: 'powerBaseline' }),
+      ]),
+    );
+    // 只填水电不填电也逐字段报错，不因「成对」放过缺失
+    const errors = validator.validate([
+      row({ powerUnitPrice: undefined, powerBaseline: undefined }),
     ]);
-    expect(validator.validate([row({ powerBaseline: 3000 })])).toEqual([
-      expect.objectContaining({ field: 'powerUnitPrice' }),
-    ]);
+    expect(errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'powerUnitPrice' }),
+        expect.objectContaining({ field: 'powerBaseline' }),
+      ]),
+    );
+    expect(errors).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'waterUnitPrice' }),
+        expect.objectContaining({ field: 'waterBaseline' }),
+      ]),
+    );
   });
 
   it('批内重复编号与重复房间分别报错', () => {

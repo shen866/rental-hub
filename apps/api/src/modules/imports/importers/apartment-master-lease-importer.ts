@@ -51,7 +51,7 @@ export function takeoverBillingAnchor(
   return rentDay(rentStartKey).add(months, 'month').format('YYYY-MM-DD');
 }
 
-/** 行级提示：占位房东、抄表结算缺读数、结束日早于首个出账日在提交前明示 */
+/** 行级提示：占位房东、结束日早于首个出账日在提交前明示 */
 export function predictApartmentImportWarnings(
   rows: ApartmentImportRow[],
   today: string = businessToday(),
@@ -62,16 +62,6 @@ export function predictApartmentImportWarnings(
       warnings.push({
         rowNumber: row.rowNumber,
         message: '房东手机号为空，迁入后将建立待补录房东档案，请后续补录',
-      });
-    const mode = resolveUtilityMode(row);
-    if (
-      mode === UtilityBillingMode.METERED &&
-      row.waterBaseline === undefined &&
-      row.powerBaseline === undefined
-    )
-      warnings.push({
-        rowNumber: row.rowNumber,
-        message: '抄表结算未填写总表读数，接管后首个水电账期将置为待抄表',
       });
     const anchor = anchorOfRow(row, today);
     const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;

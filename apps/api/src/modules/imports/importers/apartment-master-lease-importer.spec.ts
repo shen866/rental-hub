@@ -515,7 +515,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(leaseSave.billingFromDate).toEqual(new Date('2026-10-15T00:00:00Z'));
   });
 
-  it('抄表结算未填基线读数与房东缺手机号为提示而非错误', async () => {
+  it('房东缺手机号为提示而非错误；未填基线读数不落读数', async () => {
     const { manager, importer } = setup();
     const { warnings } = await importer.execute(
       manager,
@@ -531,12 +531,9 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       '公寓台账.xlsx',
       'op-1',
     );
-    expect(warnings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ message: expect.stringContaining('房东') }),
-        expect.objectContaining({ message: expect.stringContaining('待抄表') }),
-      ]),
-    );
+    expect(warnings).toEqual([
+      expect.objectContaining({ message: expect.stringContaining('房东') }),
+    ]);
     expect(saveMeterReading).not.toHaveBeenCalled();
   });
 });

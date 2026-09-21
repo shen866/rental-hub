@@ -19,9 +19,29 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '卫生费', field: 'sanitationFee', numeric: true },
   { header: '押金', field: 'depositAmount', numeric: true },
   { header: '钥匙押金', field: 'keyDepositAmount', numeric: true },
-  { header: '水费单价', field: 'waterUnitPrice', numeric: true },
-  { header: '电费单价', field: 'powerUnitPrice', numeric: true },
-  { header: '水表上期读数', field: 'waterBaseline', numeric: true },
-  { header: '电表上期读数', field: 'powerBaseline', numeric: true },
+  {
+    header: '水费单价',
+    field: 'waterUnitPrice',
+    numeric: true,
+    required: true,
+  },
+  {
+    header: '电费单价',
+    field: 'powerUnitPrice',
+    numeric: true,
+    required: true,
+  },
+  {
+    header: '水表上期读数',
+    field: 'waterBaseline',
+    numeric: true,
+    required: true,
+  },
+  {
+    header: '电表上期读数',
+    field: 'powerBaseline',
+    numeric: true,
+    required: true,
+  },
   { header: '备注', field: 'note' },
 ];

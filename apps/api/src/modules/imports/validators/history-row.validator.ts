@@ -51,7 +51,7 @@ const AMOUNT_FIELDS = [
 @Injectable()
 export class HistoryRowValidator {
   /**
-   * 校验全部行的格式与批内一致性（重复编号、重复房间、水电读数与单价成对）。
+   * 校验全部行的格式与批内一致性（重复编号、重复房间、水电单价与上期读数必填）。
    * 返回逐字段定位的错误列表；空列表表示格式层面全部可提交。
    */
   validate(
@@ -66,7 +66,7 @@ export class HistoryRowValidator {
       this.validateDuplicates(row, seenRefs, seenRooms, errors);
       this.validateDates(row, today, errors);
       this.validateAmounts(row, errors);
-      this.validateUtilityPairing(row, errors);
+      this.validateUtilities(row, errors);
     }
     return errors;
   }
@@ -190,8 +190,11 @@ export class HistoryRowValidator {
     }
   }
 
-  /** 水电按表计费必须读数与单价成对；都留空表示包含在租金内，不单独出水电费 */
-  private validateUtilityPairing(
+  /**
+   * 水电按表计费：单价与上期读数均为必填，用于迁入后接续水电计量；
+   * 缺少上期读数会在抄表台产生「缺初始读数」任务，让用户误以为迁入出了问题。
+   */
+  private validateUtilities(
     row: ImportBatchRow,
     errors: ImportRowError[],
   ): void {
@@ -199,22 +202,20 @@ export class HistoryRowValidator {
       ['waterUnitPrice', 'waterBaseline', '水'],
       ['powerUnitPrice', 'powerBaseline', '电'],
     ] as const) {
-      const hasPrice = row[price] !== undefined;
-      const hasBaseline = row[baseline] !== undefined;
-      if (hasPrice && !hasBaseline)
-        errors.push(
-          this.error(
-            row.rowNumber,
-            baseline,
-            `填写了${label}费单价但未填${label}表上期读数；按表计费需两者都填，不单独收费则都留空`,
-          ),
-        );
-      if (!hasPrice && hasBaseline)
+      if (row[price] === undefined)
         errors.push(
           this.error(
             row.rowNumber,
             price,
-            `填写了${label}表上期读数但未填${label}费单价，请补齐单价`,
+            `请填写${label}费单价；迁入按表计费，单价与${label}表上期读数缺一不可`,
+          ),
+        );
+      if (row[baseline] === undefined)
+        errors.push(
+          this.error(
+            row.rowNumber,
+            baseline,
+            `请填写${label}表上期读数；缺少上期读数将在抄表台产生缺初始读数任务，无法接续水电计量`,
           ),
         );
     }
