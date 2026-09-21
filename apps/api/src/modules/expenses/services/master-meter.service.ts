@@ -227,6 +227,7 @@ export class MasterMeterService {
         apartmentId: masterLease.apartmentId,
         apartmentName: masterLease.apartment?.name ?? '未知公寓',
         landlordName: masterLease.landlord?.name ?? '未知房东',
+        startDate: masterLease.startDate,
         lastWaterMonth: waterByMeter.latest
           ? monthKeyOf(waterByMeter.latest.month)
           : null,

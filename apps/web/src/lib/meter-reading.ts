@@ -1,4 +1,8 @@
-import type { MeterReading, MeterTransitionDto } from '@rental-hub/api-client';
+import type {
+  MeterReading,
+  MeterReadingRoomDtoReadingStatus,
+  MeterTransitionDto,
+} from '@rental-hub/api-client';
 import type { Rule } from 'antd/es/form';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs, { type Dayjs } from 'dayjs';
@@ -20,14 +24,49 @@ export function billingCountdownText(days: number | null): string {
   return `${days} 天后出账`;
 }
 
-/** 是否落在「未来 N 天内出账」窗口（含今天与已逾期；无出账日只在不限窗口时显示） */
+/**
+ * 是否落在「未来 N 天内出账」窗口（含今天与已逾期；无出账日只在不限窗口时显示）。
+ * 缺初始读数与任务逾期视为需要立即处理，不论窗口大小都保留显示。
+ */
 export function withinBillingWindow(
   nextBillingDate: string | null | undefined,
   days: number | null,
+  readingStatus?: MeterReadingRoomDtoReadingStatus,
 ): boolean {
   if (days === null) return true;
+  if (readingStatus === 'MISSING_INITIAL' || readingStatus === 'OVERDUE') {
+    return true;
+  }
   const remaining = daysUntilBilling(nextBillingDate);
   return remaining !== null && remaining <= days;
+}
+
+/**
+ * 录入读数弹窗的默认抄表月份：缺初始读数补租约/合同起始月，其余任务用当月
+ */
+export function defaultReadingMonth(
+  readingStatus: MeterReadingRoomDtoReadingStatus | undefined,
+  startDate: string | null | undefined,
+): Dayjs {
+  if (readingStatus === 'MISSING_INITIAL' && startDate) {
+    return dayjs(startDate);
+  }
+  return dayjs();
+}
+
+/** 批量录入共用的默认抄表月份：取各任务应抄月份中最早的（空列表回落当月） */
+export function earliestReadingMonth(
+  rooms: {
+    readingStatus: MeterReadingRoomDtoReadingStatus;
+    startDate?: string | null;
+  }[],
+): Dayjs {
+  return rooms
+    .map((room) => defaultReadingMonth(room.readingStatus, room.startDate))
+    .reduce(
+      (earliest, month) => (month.isBefore(earliest) ? month : earliest),
+      dayjs(),
+    );
 }
 
 /** 读数衔接种类（表单）：NORMAL=正常抄表，提交时不携带衔接信息 */

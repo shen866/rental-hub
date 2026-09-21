@@ -386,6 +386,7 @@ export class MeterReadingsService {
         roomNo: lease.room.roomNo,
         apartmentId: lease.room.apartmentId,
         apartmentName: lease.room.apartment.name,
+        startDate: lease.startDate,
         lastWaterMonth: water ? monthKeyOf(water.month) : null,
         lastWaterRecordedAt: water?.createdAt ?? null,
         lastWaterValue: water?.value ?? null,

@@ -18,6 +18,8 @@ import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   mergeReadingsByMonth,
+  defaultReadingMonth,
+  earliestReadingMonth,
   withinBillingWindow,
   type MergedReadingRow,
   type ReadingCorrectionItem,
@@ -71,7 +73,11 @@ export function RoomsReadingTab() {
       rooms.filter(
         (room) =>
           (!apartmentId || room.apartmentId === apartmentId) &&
-          withinBillingWindow(room.nextBillingDate, upcomingDays),
+          withinBillingWindow(
+            room.nextBillingDate,
+            upcomingDays,
+            room.readingStatus,
+          ),
       ),
     [rooms, apartmentId, upcomingDays],
   );
@@ -194,6 +200,7 @@ export function RoomsReadingTab() {
       render: (_, row) => (
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
+          startDate={row.startDate}
           nextBillingDate={row.nextBillingDate}
         />
       ),
@@ -291,6 +298,11 @@ export function RoomsReadingTab() {
         confirmLoading={recordMutation.isPending}
         lastWaterValue={recording?.lastWaterValue}
         lastPowerValue={recording?.lastPowerValue}
+        defaultMonth={
+          recording
+            ? defaultReadingMonth(recording.readingStatus, recording.startDate)
+            : undefined
+        }
         onCancel={() => setRecording(null)}
         onSubmit={(payload) => {
           if (!recording) return;
@@ -318,6 +330,7 @@ export function RoomsReadingTab() {
       {batchOpen && (
         <BatchMeterReadingModal
           rooms={selectedRooms}
+          defaultMonth={earliestReadingMonth(selectedRooms)}
           onClose={closeBatchModal}
           onAnySaved={() => void refreshRooms()}
         />

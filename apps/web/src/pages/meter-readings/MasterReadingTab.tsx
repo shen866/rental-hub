@@ -15,6 +15,7 @@ import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatMonth } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
+  defaultReadingMonth,
   mergeReadingsByMonth,
   withinBillingWindow,
 } from '../../lib/meter-reading';
@@ -62,7 +63,11 @@ export function MasterReadingTab() {
       tasks.filter(
         (task) =>
           (!apartmentId || task.apartmentId === apartmentId) &&
-          withinBillingWindow(task.nextBillingDate, upcomingDays),
+          withinBillingWindow(
+            task.nextBillingDate,
+            upcomingDays,
+            task.readingStatus,
+          ),
       ),
     [tasks, apartmentId, upcomingDays],
   );
@@ -124,6 +129,7 @@ export function MasterReadingTab() {
       render: (_, row) => (
         <MeterReadingTaskStatusTag
           status={row.readingStatus}
+          startDate={row.startDate}
           nextBillingDate={row.nextBillingDate}
         />
       ),
@@ -203,6 +209,11 @@ export function MasterReadingTab() {
         confirmLoading={recordMutation.isPending}
         lastWaterValue={recording?.lastWaterValue}
         lastPowerValue={recording?.lastPowerValue}
+        defaultMonth={
+          recording
+            ? defaultReadingMonth(recording.readingStatus, recording.startDate)
+            : undefined
+        }
         descriptionSuffix="；录入后将自动重算待补齐的应付水电。"
         onCancel={() => setRecording(null)}
         onSubmit={(payload) => {

@@ -457,6 +457,7 @@ describe('MeterReadingsService', () => {
             leaseId: 'l1',
             roomNo: '101',
             apartmentName: '公寓A',
+            startDate: '2025-01-01',
             lastWaterMonth: '2025-02',
             lastWaterValue: 130,
             lastPowerMonth: '2025-02',

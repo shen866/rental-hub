@@ -14,6 +14,9 @@ export class MasterLeaseReadingTaskDto {
   /** 房东名称 */
   landlordName: string;
 
+  /** 合同起始日（缺初始读数任务缺失的月份即起始月） */
+  startDate: Date;
+
   /** 本合同最近一次水表读数月份（YYYY-MM，无读数时为 null） */
   lastWaterMonth: string | null;
 

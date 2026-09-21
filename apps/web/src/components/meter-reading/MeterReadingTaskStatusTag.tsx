@@ -1,5 +1,6 @@
 import { Space, Typography } from 'antd';
 import type { MeterReadingRoomDtoReadingStatus } from '@rental-hub/api-client';
+import { formatMonth } from '../../lib/format';
 import {
   billingCountdownText,
   daysUntilBilling,
@@ -21,23 +22,30 @@ interface MeterReadingTaskStatusTagProps {
   status: MeterReadingRoomDtoReadingStatus;
   /** 下次出账日（待抄表状态展示倒计时天数用） */
   nextBillingDate?: string | null;
+  /** 租约/合同起始日（缺初始读数状态展示缺失月份用） */
+  startDate?: string | null;
 }
 
-/** 抄表任务状态标签：待抄表追加出账倒计时，其余状态只显示标签 */
+/** 抄表任务状态标签：待抄表追加出账倒计时，缺初始读数追加缺失月份 */
 export function MeterReadingTaskStatusTag({
   status,
   nextBillingDate,
+  startDate,
 }: MeterReadingTaskStatusTagProps) {
   const meta = TASK_STATUS_META[status];
   if (!meta) return <StatusTag>{status}</StatusTag>;
-  if (status !== 'PENDING')
+  const secondaryText =
+    status === 'PENDING'
+      ? billingCountdownText(daysUntilBilling(nextBillingDate))
+      : status === 'MISSING_INITIAL' && startDate
+        ? `缺少 ${formatMonth(startDate)} 读数`
+        : null;
+  if (!secondaryText)
     return <StatusTag tone={meta.tone}>{meta.label}</StatusTag>;
   return (
     <Space size={4}>
       <StatusTag tone={meta.tone}>{meta.label}</StatusTag>
-      <Typography.Text type="secondary">
-        {billingCountdownText(daysUntilBilling(nextBillingDate))}
-      </Typography.Text>
+      <Typography.Text type="secondary">{secondaryText}</Typography.Text>
     </Space>
   );
 }

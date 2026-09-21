@@ -8626,6 +8626,11 @@
             "type": "string",
             "description": "公寓名称"
           },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "租约起始日（缺初始读数任务缺失的月份即起始月）"
+          },
           "lastWaterMonth": {
             "type": "string",
             "nullable": true,
@@ -8681,6 +8686,7 @@
           "roomNo",
           "apartmentId",
           "apartmentName",
+          "startDate",
           "lastWaterMonth",
           "lastWaterRecordedAt",
           "lastWaterValue",
@@ -11374,6 +11380,11 @@
             "type": "string",
             "description": "房东名称"
           },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "合同起始日（缺初始读数任务缺失的月份即起始月）"
+          },
           "lastWaterMonth": {
             "type": "string",
             "nullable": true,
@@ -11423,6 +11434,7 @@
           "apartmentId",
           "apartmentName",
           "landlordName",
+          "startDate",
           "lastWaterMonth",
           "lastWaterRecordedAt",
           "lastWaterValue",
