@@ -1,5 +1,5 @@
 import { DatePicker, Form, Input, Modal, Typography } from 'antd';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import {
   buildReadingPayload,
   type MeterReadingFormValues,
@@ -13,6 +13,8 @@ interface MeterReadingRecordModalProps {
   confirmLoading: boolean;
   lastWaterValue?: number | null;
   lastPowerValue?: number | null;
+  /** 默认抄表月份（缺省当月；缺初始读数任务传起始月） */
+  defaultMonth?: Dayjs;
   /** 追加在「上次读数」说明后的提示文案 */
   descriptionSuffix?: string;
   onCancel: () => void;
@@ -29,6 +31,7 @@ export function MeterReadingRecordModal({
   confirmLoading,
   lastWaterValue,
   lastPowerValue,
+  defaultMonth,
   descriptionSuffix,
   onCancel,
   onSubmit,
@@ -60,7 +63,7 @@ export function MeterReadingRecordModal({
         layout="vertical"
         preserve={false}
         initialValues={{
-          month: dayjs(),
+          month: defaultMonth ?? dayjs(),
           waterTransition: { kind: 'NORMAL' },
           powerTransition: { kind: 'NORMAL' },
         }}

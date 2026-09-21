@@ -145,6 +145,7 @@ describe('MasterMeterService listTasks', () => {
         masterLeaseId: 'ml1',
         apartmentName: '公寓ml1',
         landlordName: '房东ml1',
+        startDate: '2025-01-01',
         lastWaterMonth: '2025-02',
         lastWaterValue: 130,
         lastPowerMonth: '2025-02',

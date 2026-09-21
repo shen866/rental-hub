@@ -20,6 +20,9 @@ export class MeterReadingRoomDto {
   /** 公寓名称 */
   apartmentName: string;
 
+  /** 租约起始日（缺初始读数任务缺失的月份即起始月） */
+  startDate: Date;
+
   /** 本租约最近一次水表读数月份（YYYY-MM，无读数时为 null） */
   lastWaterMonth: string | null;
 

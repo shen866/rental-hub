@@ -26,11 +26,14 @@ interface BatchReadingFormValues {
  */
 export function BatchMeterReadingModal({
   rooms,
+  defaultMonth,
   onClose,
   onAnySaved,
 }: {
   /** 打开时的待抄房间快照（父组件条件渲染，每次打开重新挂载） */
   rooms: MeterReadingRoomDto[];
+  /** 默认抄表月份（缺省当月；勾选缺初始读数任务时传最早起始月） */
+  defaultMonth?: Dayjs;
   onClose: () => void;
   /** 任一房间录入成功后回调（父组件刷新待抄列表） */
   onAnySaved: () => void;
@@ -191,7 +194,7 @@ export function BatchMeterReadingModal({
         form={form}
         layout="vertical"
         initialValues={{
-          month: dayjs(),
+          month: defaultMonth ?? dayjs(),
           readings: rooms.map((room) => ({
             roomId: room.roomId,
             waterValue: room.lastWaterValue ?? undefined,
