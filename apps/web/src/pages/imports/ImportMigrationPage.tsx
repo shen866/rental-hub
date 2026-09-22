@@ -26,7 +26,6 @@ export default function ImportMigrationPage() {
     <div>
       <PageHeader
         title="数据迁入"
-        sub="上传含「公寓台账」「租约台账」两个工作表的 Excel 迁入存量房源与租约；提交前可在线编辑，提交即启用经营。"
         actions={
           <Space wrap>
             <ImportTemplateButton config={MIGRATION_IMPORT_CONFIG} />

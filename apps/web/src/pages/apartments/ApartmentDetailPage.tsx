@@ -66,20 +66,11 @@ export default function ApartmentDetailPage() {
     );
   }
 
-  const rooms = apartment.rooms ?? [];
-  const vacantCount = rooms.filter((room) => room.status === 'VACANT').length;
-
   return (
     <div>
       <DetailHeader
         avatarText={apartment.name?.[0] ?? '寓'}
         title={apartment.name}
-        sub={
-          <>
-            {apartment.address ?? '暂无地址'} · 共 {apartment.floors ?? '-'} 层
-            · {rooms.length} 间房（空置 {vacantCount} 间）
-          </>
-        }
         tags={
           <>
             <EnumStatusTag map={APARTMENT_STATUS} value={apartment.status} />

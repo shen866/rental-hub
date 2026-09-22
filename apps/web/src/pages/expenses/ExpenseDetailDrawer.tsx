@@ -18,6 +18,7 @@ import {
   PAYMENT_METHOD,
 } from '../../constants/enums';
 import { flowAmountTone } from '../../lib/flow';
+import { useIsMobile } from '../../hooks/useResponsive';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 
 const itemColumns: ResizableColumnType<ExpenseItem>[] = [
@@ -121,6 +122,7 @@ export function ExpenseDetailDrawer({
   expenseId: string | null;
   onClose: () => void;
 }) {
+  const isMobile = useIsMobile();
   const { data, isLoading } = useExpensesControllerGetById(expenseId ?? '', {
     query: { enabled: expenseId !== null },
   });
@@ -134,7 +136,7 @@ export function ExpenseDetailDrawer({
       title="应付明细"
       open={expenseId !== null}
       onClose={onClose}
-      styles={{ wrapper: { width: 640 } }}
+      styles={{ wrapper: { width: isMobile ? '100%' : 640 } }}
     >
       {isLoading || !expense ? (
         <Spin style={{ display: 'block', margin: '40px auto' }} />

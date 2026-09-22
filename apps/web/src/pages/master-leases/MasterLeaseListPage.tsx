@@ -294,7 +294,6 @@ export default function MasterLeaseListPage() {
     <>
       <PageHeader
         title="拿房合同"
-        sub="与房东的整租合同，支持免租期、租金递增与两种水电结算方式。"
         actions={
           <Button
             type="primary"

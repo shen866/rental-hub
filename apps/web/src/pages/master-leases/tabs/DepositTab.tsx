@@ -97,7 +97,7 @@ export function DepositTab({ masterLeaseId }: { masterLeaseId: string }) {
         showIcon
         message="押金付款在「应付记录」的押金应付账单中办理，付款后本台账自动同步。"
       />
-      <Descriptions column={5} size="small">
+      <Descriptions column={{ xs: 1, sm: 2, md: 5 }} size="small">
         <Descriptions.Item label="押金金额">
           {formatAmount(deposit?.amount)}
         </Descriptions.Item>

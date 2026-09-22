@@ -210,7 +210,6 @@ export default function CreateLeasePage() {
     >
       <DetailHeader
         title="新建租约"
-        sub="选房间 → 选租客 → 定租金押金 → 定租期。押金默认按两个月房租计算，可直接修改。"
         onBack={() => void navigate('/leases')}
         actions={
           <Space>

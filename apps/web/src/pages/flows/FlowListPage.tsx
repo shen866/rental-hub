@@ -7,10 +7,7 @@ import PaymentFlowsTab from './PaymentFlowsTab';
 export default function FlowListPage() {
   return (
     <>
-      <PageHeader
-        title="收支流水"
-        sub="全部收款与付款流水，可按方向切换查看，分别按收付方式与时间段筛选核对金额。"
-      />
+      <PageHeader title="收支流水" />
       <PageCard>
         <Tabs
           items={[

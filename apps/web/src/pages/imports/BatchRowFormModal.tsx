@@ -3,6 +3,7 @@ import { DatePicker, Form, Input, InputNumber, Modal } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useErrorMessage } from '../../lib/http';
+import { useIsMobile } from '../../hooks/useResponsive';
 import {
   rowNumberOf,
   rowValue,
@@ -32,6 +33,7 @@ export default function BatchRowFormModal({
 }) {
   const showError = useErrorMessage();
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const [form] = Form.useForm<Record<string, unknown>>();
   const isEdit = initial !== null;
   const sheetConfig = config.sheets.find((item) => item.key === sheet);
@@ -110,7 +112,7 @@ export default function BatchRowFormModal({
       confirmLoading={updateMutation.isPending || addMutation.isPending}
       okText="保存"
       cancelText="取消"
-      width={720}
+      width={isMobile ? '100%' : 720}
       forceRender
     >
       <Form
@@ -122,7 +124,7 @@ export default function BatchRowFormModal({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gridTemplateColumns: isMobile ? '1fr' : 'repeat(2, minmax(0, 1fr))',
             gap: '0 16px',
           }}
         >

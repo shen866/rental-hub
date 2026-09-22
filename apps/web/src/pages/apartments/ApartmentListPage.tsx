@@ -362,7 +362,6 @@ export default function ApartmentListPage() {
     <>
       <PageHeader
         title="公寓管理"
-        sub="管理整租公寓（拿房）与分租房间（出租），维护楼层与地址信息。"
         actions={
           <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>
             新建公寓

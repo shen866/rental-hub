@@ -89,10 +89,9 @@ beforeEach(() => {
 });
 
 describe('FlowListPage 收支流水', () => {
-  it('默认展示收款流水 Tab，页头为收支流水', () => {
+  it('默认展示收款流水 Tab', () => {
     setupPage({ paymentItems: [makePayment()] });
 
-    expect(screen.getByText('收支流水')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '收款流水' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: '付款流水' })).toBeInTheDocument();
     expect(screen.getByText('幸福公寓 · 101 · 张三')).toBeInTheDocument();

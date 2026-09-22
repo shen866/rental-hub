@@ -4,6 +4,7 @@ import {
   readingHistoryColumns,
   type MergedReadingRow,
 } from '../../lib/meter-reading';
+import { useIsMobile } from '../../hooks/useResponsive';
 import StatusTag from '../StatusTag';
 import ResizableTable, { type ResizableColumnType } from '../ResizableTable';
 
@@ -26,6 +27,7 @@ export function MeterReadingHistoryModal({
   onCorrect,
   onCancel,
 }: MeterReadingHistoryModalProps) {
+  const isMobile = useIsMobile();
   const columns = useMemo<ResizableColumnType<MergedReadingRow>[]>(() => {
     // 共享列定义未声明宽度（备注列），补齐 width/minWidth 以启用拖拽调宽
     const baseColumns: ResizableColumnType<MergedReadingRow>[] =
@@ -68,7 +70,7 @@ export function MeterReadingHistoryModal({
       onCancel={onCancel}
       footer={null}
       destroyOnHidden
-      width={880}
+      width={isMobile ? '100%' : 880}
     >
       <ResizableTable<MergedReadingRow>
         rowKey="key"

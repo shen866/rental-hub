@@ -275,10 +275,7 @@ export default function CheckoutListPage() {
 
   return (
     <div>
-      <PageHeader
-        title="退房结算"
-        sub="退租/退房提交后自动生成结算单：净额为正到「账单·收款」补收，净额为负在结算单登记退付；结算可作废回退重算。"
-      />
+      <PageHeader title="退房结算" />
 
       <PageCard>
         <div className="ux-filterbar">

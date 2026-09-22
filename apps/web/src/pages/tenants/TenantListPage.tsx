@@ -150,7 +150,6 @@ export default function TenantListPage() {
     <>
       <PageHeader
         title="租客管理"
-        sub="维护租客档案，签约时可直接从已有档案中选择，无需重复录入。"
         actions={
           <>
             <Space>
