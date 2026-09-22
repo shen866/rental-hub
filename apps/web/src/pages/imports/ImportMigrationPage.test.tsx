@@ -51,8 +51,9 @@ it('展示双工作表迁入规则说明', () => {
   renderWithProviders(<ImportMigrationPage />);
 
   expect(screen.getByText('迁入规则')).toBeInTheDocument();
-  expect(screen.getByText(/先填公寓再填租约/)).toBeInTheDocument();
-  expect(screen.getByText(/公寓编号批内唯一/)).toBeInTheDocument();
+  expect(screen.getByText(/租约编号留空表示新增/)).toBeInTheDocument();
+  expect(screen.getByText(/转为不定期租约/)).toBeInTheDocument();
+  expect(screen.getByText(/租客押金视为全部收齐/)).toBeInTheDocument();
 });
 
 it('上传 Excel 后创建批次并跳转迁入确认', async () => {
