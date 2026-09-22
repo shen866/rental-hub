@@ -66,9 +66,13 @@ export default function SetupPage() {
         alignItems: 'center',
         justifyContent: 'center',
         background: '#f0f2f5',
+        padding: 16,
       }}
     >
-      <Card style={{ width: 440 }} title="欢迎使用 rental-hub 公寓租赁管理">
+      <Card
+        style={{ width: '100%', maxWidth: 440 }}
+        title="欢迎使用 rental-hub 公寓租赁管理"
+      >
         <Alert
           type="info"
           showIcon

@@ -39,10 +39,7 @@ export default function MeterReadingTasksPage() {
 
   return (
     <>
-      <PageHeader
-        title="抄表"
-        sub="全系统唯一的读数录入入口：分表用于生成租客水电账单，总表用于生成房东水电应付；支持当期、批量与任意历史月份补录，录入后自动重算受影响账单。"
-      />
+      <PageHeader title="抄表" />
       <PageCard>
         <Tabs
           activeKey={activeKey}

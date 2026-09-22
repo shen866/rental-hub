@@ -1,6 +1,7 @@
 import { Descriptions, Drawer, Spin } from 'antd';
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import { formatAmount, formatPercent } from '../../../lib/format';
+import { useIsMobile } from '../../../hooks/useResponsive';
 
 interface ReconcileDrawerProps {
   /** 当前对账的公寓 id；null 时抽屉关闭 */
@@ -17,6 +18,7 @@ export default function ReconcileDrawer({
   period,
   onClose,
 }: ReconcileDrawerProps) {
+  const isMobile = useIsMobile();
   const detailQuery = useLedgerControllerApartmentPeriod(
     apartmentId ?? '',
     { period },
@@ -29,7 +31,7 @@ export default function ReconcileDrawer({
       title={`对账：${apartmentName}（${period}）`}
       open={apartmentId !== null}
       onClose={onClose}
-      styles={{ wrapper: { width: 560 } }}
+      styles={{ wrapper: { width: isMobile ? '100%' : 560 } }}
     >
       <Spin spinning={detailQuery.isLoading}>
         <Descriptions

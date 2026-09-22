@@ -40,6 +40,7 @@ import {
 import { flowAmountTone, isReversibleFlow } from '../../lib/flow';
 import { formatAmount, formatDate, formatDateTime } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { useIsMobile } from '../../hooks/useResponsive';
 
 /** 账单明细抽屉：账单详情 + 收款流水（只读，冲正深链到收支流水页）+ 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
 export function BillDetailDrawer({
@@ -56,6 +57,7 @@ export function BillDetailDrawer({
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   const retryMutation = useBillsControllerRetryBilling({
     mutation: {
@@ -186,7 +188,7 @@ export function BillDetailDrawer({
       title="账单明细"
       open={bill !== null}
       onClose={onClose}
-      styles={{ wrapper: { width: 640 } }}
+      styles={{ wrapper: { width: isMobile ? '100%' : 640 } }}
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>

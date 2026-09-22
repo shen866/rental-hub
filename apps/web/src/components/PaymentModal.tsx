@@ -144,6 +144,7 @@ export default function PaymentModal({
             <Radio.Group
               optionType="button"
               buttonStyle="solid"
+              style={{ display: 'flex', flexWrap: 'wrap' }}
               options={methods.map((methodOption) => ({
                 value: methodOption.value,
                 label: `${methodOption.emoji ?? ''} ${methodOption.label}`,
@@ -152,6 +153,7 @@ export default function PaymentModal({
           ) : (
             <Select
               placeholder={`请选择${methodLabel}`}
+              style={{ width: '100%' }}
               options={methods.map((m) => ({
                 value: m.value,
                 label: m.label,
@@ -161,7 +163,7 @@ export default function PaymentModal({
         </Form.Item>
 
         <Row gutter={16}>
-          <Col span={12}>
+          <Col xs={24} md={12}>
             <Form.Item
               name="amount"
               label={amountLabel}
@@ -176,7 +178,7 @@ export default function PaymentModal({
               />
             </Form.Item>
           </Col>
-          <Col span={12}>
+          <Col xs={24} md={12}>
             <Form.Item name="paidAt" label={dateLabel}>
               <DatePicker style={{ width: '100%' }} placeholder="默认今天" />
             </Form.Item>

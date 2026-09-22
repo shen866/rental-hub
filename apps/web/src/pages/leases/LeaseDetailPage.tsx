@@ -331,13 +331,6 @@ export default function LeaseDetailPage() {
             {isOpenEnded && <StatusTag tone="blue">自动续租中</StatusTag>}
           </>
         }
-        sub={
-          <>
-            {periodText(lease.startDate, lease.endDate)} · 账期{' '}
-            {enumLabel(RENT_CYCLE, lease.rentCycle)} · 每期租金{' '}
-            {formatAmount(lease.rentAmount)}
-          </>
-        }
         actions={
           <Space wrap>
             {canActivate && (

@@ -19,7 +19,7 @@ export default function ApartmentOverviewTab({
   const vacantCount = rooms.filter((room) => room.status === 'VACANT').length;
 
   return (
-    <Descriptions column={3}>
+    <Descriptions column={{ xs: 1, sm: 2, md: 3 }}>
       <Descriptions.Item label="名称">
         {apartment.name ?? '-'}
       </Descriptions.Item>

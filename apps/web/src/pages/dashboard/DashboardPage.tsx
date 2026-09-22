@@ -51,9 +51,6 @@ export default function DashboardPage() {
     ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
     : '';
 
-  const hour = dayjs().hour();
-  const greeting = hour < 11 ? '早上好' : hour < 18 ? '下午好' : '晚上好';
-
   const handleMonthChange = (value: Dayjs | null) => {
     if (value) setMonth(value);
   };
@@ -64,20 +61,6 @@ export default function DashboardPage() {
       <BillingFailureAlerts />
       <PageHeader
         title="工作台"
-        sub={
-          <>
-            {greeting}
-            {overdueSummary && overdueSummary.totalCount > 0 && (
-              <>
-                ，今天有{' '}
-                <b style={{ color: 'var(--danger)' }}>
-                  {overdueSummary.totalCount} 笔逾期
-                </b>
-              </>
-            )}
-            {overdueSummary && overdueSummary.totalCount > 0 && ' 需要处理。'}
-          </>
-        }
         actions={
           <>
             <DatePicker

@@ -199,7 +199,6 @@ export default function LandlordListPage() {
     <>
       <PageHeader
         title="房东管理"
-        sub="维护房东档案（姓名、联系方式、收款账户），用于拿房合同与付款打款。"
         actions={
           <>
             <Input.Search

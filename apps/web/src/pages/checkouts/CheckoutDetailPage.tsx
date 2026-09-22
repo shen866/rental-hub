@@ -167,11 +167,6 @@ export default function CheckoutDetailPage() {
             {isVoided && <StatusTag tone="gray">已作废</StatusTag>}
           </>
         }
-        sub={
-          <>
-            {leasePeriod} ｜ 退租日期 {formatDate(checkout.terminateDate)}
-          </>
-        }
         actions={
           canVoid || canRegisterLoss ? (
             <Space>

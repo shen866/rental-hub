@@ -26,29 +26,31 @@ export default function SegmentedFilter({
   className,
 }: SegmentedFilterProps) {
   return (
-    <Segmented
-      className={className}
-      value={value}
-      onChange={(key) => onChange(String(key))}
-      options={items.map((item) => ({
-        value: item.key,
-        label: (
-          <span>
-            {item.label}
-            {item.count !== undefined && (
-              <span
-                style={{
-                  marginLeft: 4,
-                  color: 'var(--text-3)',
-                  fontSize: 12,
-                }}
-              >
-                {item.count}
-              </span>
-            )}
-          </span>
-        ),
-      }))}
-    />
+    <div className="ux-segmented-scroll">
+      <Segmented
+        className={className}
+        value={value}
+        onChange={(key) => onChange(String(key))}
+        options={items.map((item) => ({
+          value: item.key,
+          label: (
+            <span>
+              {item.label}
+              {item.count !== undefined && (
+                <span
+                  style={{
+                    marginLeft: 4,
+                    color: 'var(--text-3)',
+                    fontSize: 12,
+                  }}
+                >
+                  {item.count}
+                </span>
+              )}
+            </span>
+          ),
+        }))}
+      />
+    </div>
   );
 }

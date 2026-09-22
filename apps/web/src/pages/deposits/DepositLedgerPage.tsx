@@ -307,10 +307,7 @@ export default function DepositLedgerPage() {
 
   return (
     <>
-      <PageHeader
-        title="押金台账"
-        sub="收租客押金与付房东押金双向台账，押金净头寸 = 收租客可用额 − 付房东可用额。"
-      />
+      <PageHeader title="押金台账" />
       <PageCard>
         <div className="ux-kpi-grid" style={{ marginBottom: 20 }}>
           <StatCard

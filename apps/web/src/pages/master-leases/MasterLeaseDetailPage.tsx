@@ -130,13 +130,6 @@ export default function MasterLeaseDetailPage() {
         avatarText={lease.apartment?.name?.[0] ?? '房'}
         title={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
         tags={<EnumStatusTag map={LEASE_STATUS} value={lease.status} />}
-        sub={
-          <>
-            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
-            {enumLabel(RENT_CYCLE, lease.rentCycle)} · 整租租金{' '}
-            {formatAmount(lease.rentAmount)}
-          </>
-        }
         actions={
           <Space>
             <Popconfirm
@@ -184,7 +177,11 @@ export default function MasterLeaseDetailPage() {
               key: 'overview',
               label: '概览',
               children: (
-                <Descriptions column={3} bordered size="small">
+                <Descriptions
+                  column={{ xs: 1, sm: 2, md: 3 }}
+                  bordered
+                  size="small"
+                >
                   <Descriptions.Item label="公寓">
                     {lease.apartment?.name ?? '-'}
                   </Descriptions.Item>

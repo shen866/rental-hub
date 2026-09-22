@@ -2,16 +2,15 @@ import type { ReactNode } from 'react';
 import { Button, Tooltip } from 'antd';
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { usePageHeadSticky } from '../hooks/useStickyScroll';
+import { useTopbarTitle } from '../hooks/useTopbarTitle';
 
 interface DetailHeaderProps {
   /** 首字块文字（取实体名称首字，如「李」「蓝」） */
   avatarText?: string;
-  /** 主标题（实体名称） */
+  /** 主标题（实体名称，发布到顶栏展示，页面内不再重复渲染） */
   title: ReactNode;
   /** 标题右侧状态标签区（StatusTag / EnumStatusTag 等） */
   tags?: ReactNode;
-  /** 副标题：关键编号 / 起止日期 / 金额等（等宽字体） */
-  sub?: ReactNode;
   /** 右侧操作区（1 个主操作 + 1 个危险操作） */
   actions?: ReactNode;
   /** 返回回调（可选，不传则不渲染返回按钮） */
@@ -19,17 +18,17 @@ interface DetailHeaderProps {
 }
 
 /**
- * 详情页页头身份区：返回按钮 + 首字块 + 名称 + 状态标签 + 关键编号副标题 + 操作区。
- * 详情页统一模板「页头身份区 + Tabs」的上半部分，让人 3 秒认出「这是谁」。
+ * 详情页页头身份区：返回按钮 + 首字块 + 状态标签 + 操作区。
+ * 标题由顶栏统一展示（唯一标题源），页内不再重复标题与说明，避免信息冗余。
  */
 export default function DetailHeader({
   avatarText,
   title,
   tags,
-  sub,
   actions,
   onBack,
 }: DetailHeaderProps) {
+  useTopbarTitle(title);
   const headRef = usePageHeadSticky<HTMLDivElement>();
 
   return (
@@ -47,37 +46,22 @@ export default function DetailHeader({
       )}
       {avatarText && <div className="ux-detail-avatar">{avatarText}</div>}
       <div style={{ minWidth: 0, flex: 1 }}>
-        <div
-          className="ux-page-title"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
-          {title}
-          {tags && (
-            <span
-              style={{
-                display: 'inline-flex',
-                gap: 6,
-                alignItems: 'center',
-                flexWrap: 'wrap',
-              }}
-            >
-              {tags}
-            </span>
-          )}
-        </div>
-        {sub && (
-          <div className="ux-page-sub" style={{ marginTop: 4 }}>
-            {sub}
-          </div>
+        {tags && (
+          <span
+            style={{
+              display: 'inline-flex',
+              gap: 6,
+              alignItems: 'center',
+              flexWrap: 'wrap',
+            }}
+          >
+            {tags}
+          </span>
         )}
       </div>
       {actions && (
         <div
+          className="ux-detail-actions"
           style={{
             display: 'flex',
             gap: 10,

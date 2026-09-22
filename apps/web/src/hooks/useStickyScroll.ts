@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import type { TableProps } from 'antd';
+import { useIsMobile } from './useResponsive';
 
 /** 顶栏高度（px），与 index.css 中 --topbar-h 保持一致 */
 const TOPBAR_HEIGHT = 56;
@@ -62,8 +63,10 @@ export function usePageHeadSticky<
  * 表格表头吸顶：返回 antd Table 的 sticky 配置。
  * 表头吸顶在「顶栏 + 页面头部 + 筛选栏」之下，滚动容器为布局主区 .ux-main；
  * 页头高度来自 --ux-page-head-h，筛选栏高度实时测量（换行折叠时自动修正）。
+ * 移动端视口高度有限，放弃表头吸顶以留出内容空间，返回 false 关闭 sticky。
  */
 export function useStickyTable(): NonNullable<TableProps['sticky']> {
+  const isMobile = useIsMobile();
   const [offsetHeader, setOffsetHeader] = useState(
     () => TOPBAR_HEIGHT + readPageHeadHeight(),
   );
@@ -89,6 +92,8 @@ export function useStickyTable(): NonNullable<TableProps['sticky']> {
     if (pageHead) observer.observe(pageHead);
     return () => observer.disconnect();
   }, []);
+
+  if (isMobile) return false;
 
   return {
     offsetHeader,

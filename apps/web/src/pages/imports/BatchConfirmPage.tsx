@@ -21,7 +21,6 @@ export default function BatchConfirmPage({
     <div>
       <PageHeader
         title={batch ? `迁入确认 · ${batch.fileName}` : '迁入确认'}
-        sub={config.copy.confirmPageSub}
         actions={
           <Button onClick={() => void navigate(config.listRoute)}>
             返回批次列表

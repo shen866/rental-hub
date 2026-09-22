@@ -153,7 +153,7 @@ export default function MigrationBatchResult({
               </Space>
             }
           />
-          <Descriptions size="small" column={3}>
+          <Descriptions size="small" column={{ xs: 1, sm: 2, md: 3 }}>
             <Descriptions.Item label="批次状态">
               <Tag color="green">已迁入</Tag>
             </Descriptions.Item>

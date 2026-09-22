@@ -45,9 +45,13 @@ export default function LoginPage() {
         alignItems: 'center',
         justifyContent: 'center',
         background: '#f0f2f5',
+        padding: 16,
       }}
     >
-      <Card style={{ width: 400 }} title="rental-hub 公寓租赁管理">
+      <Card
+        style={{ width: '100%', maxWidth: 400 }}
+        title="rental-hub 公寓租赁管理"
+      >
         <Form<LoginForm>
           layout="vertical"
           onFinish={(values) => login.mutate({ data: values })}

@@ -37,7 +37,7 @@ export default function SearchInput({
       placeholder={placeholder}
       value={value}
       defaultValue={defaultValue}
-      style={{ width }}
+      style={{ width, maxWidth: '100%' }}
       onChange={(e) => onChange?.(e.target.value)}
       onPressEnter={(e) => {
         const kw = (e.target as HTMLInputElement).value.trim();
