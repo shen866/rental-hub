@@ -573,89 +573,41 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ============ 工作台：经营概览横幅 ============ */
-/* antd 无横幅/hero 类容器，这里用页面级布局结构承载渐变概览（纯静态展示，无交互控件） */
-.ux-hero {
+/* ============ 工作台：分公寓统计卡片 ============ */
+.ux-dash-section {
+  min-width: 0;
+}
+.ux-apt-grid {
   display: grid;
-  grid-template-columns: minmax(230px, 1fr) 2fr;
-  gap: 28px;
-  padding: 24px 28px;
-  margin-bottom: 16px;
-  border-radius: var(--radius);
-  background: linear-gradient(120deg, #312e81 0%, var(--primary) 48%, #7c3aed 100%);
-  color: #fff;
-  box-shadow: var(--shadow);
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
 }
-.ux-hero .h-period {
-  font-size: 12.5px;
-  opacity: 0.72;
-  letter-spacing: 0.6px;
+.ux-apt-card {
+  cursor: pointer;
 }
-.ux-hero .h-label {
-  margin-top: 10px;
-  font-size: 13px;
-  opacity: 0.85;
-}
-.ux-hero .h-value {
+.ux-apt-rooms {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 34px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-  margin-top: 2px;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
 }
-.ux-hero .h-value.neg {
-  color: #fecaca;
-}
-.ux-hero .h-sub {
-  font-size: 12.5px;
-  opacity: 0.72;
-  margin-top: 6px;
-}
-.ux-hero .h-groups {
+.ux-apt-fin {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
-  align-content: center;
+  gap: 8px;
 }
-.ux-hero .h-group + .h-group {
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
-  padding-left: 20px;
-}
-.ux-hero .g-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  opacity: 0.7;
-  margin-bottom: 8px;
-}
-.ux-hstat {
+.ux-apt-fin .f-item {
   display: flex;
   flex-direction: column;
-  padding: 5px 0;
+  gap: 2px;
+  min-width: 0;
 }
-.ux-hstat .l {
+.ux-apt-fin .f-label {
   font-size: 12.5px;
-  opacity: 0.78;
+  color: var(--text-3);
 }
-.ux-hstat .v {
-  font-size: 19px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.3;
-}
-.ux-hstat .v.neg {
-  color: #fecaca;
-}
-.ux-hstat .v.gain {
-  color: #86efac;
-}
-.ux-hstat .s {
-  font-size: 12px;
-  opacity: 0.66;
+.ux-apt-fin .f-item .ux-money {
+  font-size: 15px;
 }
 
 /* ============ 工作台：进度卡 / 双栏 ============ */
@@ -666,41 +618,11 @@ body {
   align-items: start;
   margin-bottom: 16px;
 }
-.ux-prog-list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.ux-prog-row .p-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 4px;
-}
-.ux-prog-row .p-label {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: var(--text-1);
-}
-.ux-prog-row .p-text {
-  font-size: 12.5px;
-  color: var(--text-3);
-  font-variant-numeric: tabular-nums;
-}
 
 /* ============ 响应式：原型 1080px 断点 ============ */
 @media (max-width: 1080px) {
   .ux-kpi-grid {
     grid-template-columns: repeat(3, 1fr);
-  }
-  .ux-hero {
-    grid-template-columns: 1fr;
-    gap: 18px;
-  }
-  .ux-hero .h-groups {
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
   }
   .ux-dash-grid {
     grid-template-columns: 1fr;
@@ -816,25 +738,6 @@ body {
   /* KPI 6 列 → 2 列 */
   .ux-kpi-grid {
     grid-template-columns: repeat(2, 1fr);
-  }
-
-  /* 工作台横幅：收入/成本/资产改为单列堆叠 */
-  .ux-hero {
-    padding: 18px;
-    gap: 18px;
-  }
-  .ux-hero .h-value {
-    font-size: 28px;
-  }
-  .ux-hero .h-groups {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .ux-hero .h-group + .h-group {
-    border-left: none;
-    border-top: 1px solid rgba(255, 255, 255, 0.16);
-    padding-left: 0;
-    padding-top: 14px;
   }
 
   /* 工作台双栏 → 单栏 */
