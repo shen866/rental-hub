@@ -23,6 +23,7 @@ export default function DashboardPage() {
   const {
     month,
     setMonth,
+    period,
     overviewQuery,
     overview,
     apartmentCards,
@@ -99,7 +100,7 @@ export default function DashboardPage() {
         />
       )}
 
-      <SummaryStats overview={overview} />
+      <SummaryStats overview={overview} period={period} />
 
       <div className="ux-dash-grid">
         <ApartmentCardGrid

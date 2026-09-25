@@ -4643,6 +4643,37 @@
         "tags": ["Expenses"]
       }
     },
+    "/api/v1/staff/expenses/summary": {
+      "get": {
+        "operationId": "ExpensesController_summary",
+        "parameters": [
+          {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "账期（YYYY-MM，缺省为当前月）",
+            "schema": {
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseSummaryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "支出汇总（按类别，某账期 YYYY-MM）",
+        "tags": ["Expenses"]
+      }
+    },
     "/api/v1/staff/expenses/{id}": {
       "get": {
         "operationId": "ExpensesController_getById",
@@ -11396,6 +11427,64 @@
           }
         },
         "required": ["masterLeaseCount", "expenseIds"]
+      },
+      "RentExpenseSummaryDto": {
+        "type": "object",
+        "properties": {
+          "payable": {
+            "type": "string",
+            "description": "应付合计（元，两位小数）"
+          },
+          "paid": {
+            "type": "string",
+            "description": "已付合计（元，两位小数）"
+          }
+        },
+        "required": ["payable", "paid"]
+      },
+      "PaidExpenseSummaryDto": {
+        "type": "object",
+        "properties": {
+          "paid": {
+            "type": "string",
+            "description": "实际支付合计（元，两位小数）"
+          }
+        },
+        "required": ["paid"]
+      },
+      "ExpenseSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "description": "账期（YYYY-MM）"
+          },
+          "rent": {
+            "description": "固定支出（房租）：应付 / 已付",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RentExpenseSummaryDto"
+              }
+            ]
+          },
+          "utility": {
+            "description": "水电支出：实际支付（账期内付款且未被红冲的流水）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaidExpenseSummaryDto"
+              }
+            ]
+          },
+          "other": {
+            "description": "其他支出（手工支出）：实际支付（账期内付款且未被红冲的流水）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PaidExpenseSummaryDto"
+              }
+            ]
+          }
+        },
+        "required": ["period", "rent", "utility", "other"]
       },
       "RecordUtilityBillDto": {
         "type": "object",

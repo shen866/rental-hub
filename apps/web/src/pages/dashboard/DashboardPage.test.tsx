@@ -7,6 +7,7 @@ import {
   useBillsControllerList,
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
+  useExpensesControllerSummary,
   useLedgerControllerOverview,
   useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListTasks,
@@ -38,6 +39,7 @@ vi.mock('@rental-hub/api-client', async (importOriginal) => {
     useBillsControllerList: vi.fn(),
     useMasterLeasesControllerExpiring: vi.fn(),
     useMeterReadingsControllerListTasks: vi.fn(),
+    useExpensesControllerSummary: vi.fn(),
   };
 });
 
@@ -207,6 +209,13 @@ const meterTasksQuery = createQueryMock({
   ],
   total: 4,
 });
+// 支出汇总：房租应付 3000 / 已付 2400；水电实付 135.50；其他实付 70
+const expenseSummaryQuery = createQueryMock({
+  period: dayjs().format('YYYY-MM'),
+  rent: { payable: '3000.00', paid: '2400.00' },
+  utility: { paid: '135.50' },
+  other: { paid: '70.00' },
+});
 
 /** 路由探测：渲染「探测:路径+查询串」验证跳转 */
 function RouteProbe() {
@@ -240,6 +249,7 @@ beforeEach(() => {
   mockHook(useBillsControllerList, billsQuery.hook);
   mockHook(useMasterLeasesControllerExpiring, expiringMasterLeasesQuery.hook);
   mockHook(useMeterReadingsControllerListTasks, meterTasksQuery.hook);
+  mockHook(useExpensesControllerSummary, expenseSummaryQuery.hook);
 });
 
 /** 按标题取汇总统计里的指标卡（标题可能与卡片内标签同名，仅匹配 ux-kpi 内的） */
@@ -297,6 +307,30 @@ describe('DashboardPage 汇总统计', () => {
     setupDashboard();
 
     expect(within(kpi('利润（毛利）')).getByText('-500.00')).toHaveClass('red');
+  });
+
+  it('点击支出详情按钮打开抽屉，按账期展示三类支出', async () => {
+    setupDashboard();
+
+    await userEvent.click(screen.getByLabelText('支出详情'));
+
+    const drawer = await screen.findByRole('dialog');
+    expect(
+      within(drawer).getByText(`支出详情（${dayjs().format('YYYY-MM')}）`),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText('固定支出（房租）')).toBeInTheDocument();
+    expect(within(drawer).getByText('3,000')).toBeInTheDocument();
+    expect(within(drawer).getByText('2,400')).toBeInTheDocument();
+    expect(within(drawer).getByText('水电支出')).toBeInTheDocument();
+    expect(within(drawer).getByText('135')).toBeInTheDocument();
+    expect(
+      within(drawer).getByText('其他支出（手工支出）'),
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText('70')).toBeInTheDocument();
+    expect(vi.mocked(useExpensesControllerSummary)).toHaveBeenCalledWith(
+      { period: dayjs().format('YYYY-MM') },
+      expect.anything(),
+    );
   });
 });
 

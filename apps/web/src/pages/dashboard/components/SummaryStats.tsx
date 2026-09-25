@@ -1,16 +1,23 @@
+import { useState } from 'react';
+import { Button, Tooltip } from 'antd';
+import { ProfileOutlined } from '@ant-design/icons';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import { StatCard } from '../../../components';
 import { formatPercent } from '../../../lib/format';
+import ExpenseSummaryDrawer from './ExpenseSummaryDrawer';
 
 interface SummaryStatsProps {
   overview: LedgerOverviewResponseDto | null;
+  /** 当前账期（YYYY-MM），支出详情抽屉按此账期查询 */
+  period: string;
 }
 
 /**
  * 汇总统计：名下所有公寓在当前账期的收入（应收）/ 支出（应付）/ 利润（毛利）
  * 及入住率、水电差价、空置成本等辅助指标
  */
-export default function SummaryStats({ overview }: SummaryStatsProps) {
+export default function SummaryStats({ overview, period }: SummaryStatsProps) {
+  const [expenseDetailOpen, setExpenseDetailOpen] = useState(false);
   const vacancyCount =
     (overview?.totalRoomCount ?? 0) - (overview?.occupiedRoomCount ?? 0);
   // overview 顶层无入住率字段，由房间数计算
@@ -36,6 +43,17 @@ export default function SummaryStats({ overview }: SummaryStatsProps) {
         amount
         value={overview?.payable}
         sub="拿房租金及运营成本"
+        extra={
+          <Tooltip title="支出详情">
+            <Button
+              type="text"
+              size="small"
+              icon={<ProfileOutlined />}
+              onClick={() => setExpenseDetailOpen(true)}
+              aria-label="支出详情"
+            />
+          </Tooltip>
+        }
       />
       <StatCard
         title="利润（毛利）"
@@ -61,6 +79,11 @@ export default function SummaryStats({ overview }: SummaryStatsProps) {
         amount
         value={overview?.vacancyCost}
         sub="空置房间摊占的整租租金"
+      />
+      <ExpenseSummaryDrawer
+        open={expenseDetailOpen}
+        onClose={() => setExpenseDetailOpen(false)}
+        period={period}
       />
     </div>
   );

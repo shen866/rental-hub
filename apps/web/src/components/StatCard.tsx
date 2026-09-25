@@ -14,6 +14,8 @@ interface StatCardProps {
   small?: boolean;
   /** 底部说明 */
   sub?: ReactNode;
+  /** 标题右侧附加操作区（如图标按钮） */
+  extra?: ReactNode;
 }
 
 const TONE_CLASS: Record<StatTone, string> = {
@@ -30,6 +32,7 @@ export default function StatCard({
   tone = 'plain',
   small = false,
   sub,
+  extra,
 }: StatCardProps) {
   const display =
     value === undefined || value === null || value === ''
@@ -39,7 +42,18 @@ export default function StatCard({
         : value;
   return (
     <div className="ux-kpi">
-      <div className="k-label">{title}</div>
+      <div
+        className="k-label"
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        <span>{title}</span>
+        {extra}
+      </div>
       <div
         className={`k-value${small ? ' sm' : ''}${
           TONE_CLASS[tone] ? ` ${TONE_CLASS[tone]}` : ''

@@ -4,7 +4,12 @@ import { DataSource } from 'typeorm';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseBillKind,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
 import { ExpensesService } from './expenses.service';
@@ -244,5 +249,210 @@ describe('ExpensesService.void / remove', () => {
       paidAmount: 0,
     });
     await expect(service.remove('e1')).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('ExpensesService.summary', () => {
+  let service: ExpensesService;
+  let expensesRepo: { find: jest.Mock };
+  let disbursementsRepo: { find: jest.Mock };
+  let expensePayments: { refreshExpenseTotals: jest.Mock };
+
+  // 2026-08 账期：[2026-08-01, 2026-09-01)
+  const MONTH_START = new Date('2026-08-01T00:00:00.000Z');
+  const MONTH_END = new Date('2026-09-01T00:00:00.000Z');
+  const BEFORE_MONTH = new Date('2026-07-31T00:00:00.000Z');
+  const IN_MONTH = new Date('2026-08-15T00:00:00.000Z');
+
+  const rentExpense = (overrides: Record<string, unknown> = {}) => ({
+    id: 'e-rent',
+    source: ExpenseSource.CONTRACT,
+    billKind: ExpenseBillKind.RENT,
+    status: ExpenseStatus.UNPAID,
+    billingDate: IN_MONTH,
+    totalAmount: 1000,
+    paidAmount: 0,
+    ...overrides,
+  });
+
+  const disbursement = (
+    expense: Record<string, unknown>,
+    overrides: Record<string, unknown> = {},
+  ) => ({
+    id: 'd-1',
+    expenseId: 'e-1',
+    amount: 100,
+    paidAt: IN_MONTH,
+    reversedAt: null,
+    reversalOfId: null,
+    expense: {
+      source: ExpenseSource.CONTRACT,
+      billKind: ExpenseBillKind.UTILITY,
+      ...expense,
+    },
+    ...overrides,
+  });
+
+  beforeEach(async () => {
+    expensesRepo = { find: jest.fn().mockResolvedValue([]) };
+    disbursementsRepo = { find: jest.fn().mockResolvedValue([]) };
+    expensePayments = { refreshExpenseTotals: jest.fn() };
+    const repoMap = new Map<unknown, unknown>([
+      [Expense, expensesRepo],
+      [Disbursement, disbursementsRepo],
+    ]);
+    const dataSource = {
+      getRepository: (entity: unknown) => repoMap.get(entity),
+    };
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        ExpensesService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: ExpensePaymentsService, useValue: expensePayments },
+      ],
+    }).compile();
+    service = module.get(ExpensesService);
+  });
+
+  it('固定支出（房租）只归集合同租金账单：Σ 应付与 Σ 已付，剔除作废', async () => {
+    expensesRepo.find.mockResolvedValue([
+      rentExpense({ id: 'r1', totalAmount: 1000, paidAmount: 400 }),
+      rentExpense({
+        id: 'r2',
+        status: ExpenseStatus.PAID,
+        totalAmount: 2000,
+        paidAmount: 2000,
+      }),
+      // VOID 不计入
+      rentExpense({ id: 'r3', status: ExpenseStatus.VOID, totalAmount: 500 }),
+      // 水电合同账单不计入房租
+      rentExpense({
+        id: 'u1',
+        billKind: ExpenseBillKind.UTILITY,
+        totalAmount: 300,
+      }),
+      // 手工支出不计入房租
+      rentExpense({
+        id: 'm1',
+        source: ExpenseSource.MANUAL,
+        billKind: null,
+        totalAmount: 200,
+      }),
+    ]);
+
+    const result = await service.summary('2026-08');
+
+    expect(result.period).toBe('2026-08');
+    expect(result.rent).toEqual({ payable: '3000.00', paid: '2400.00' });
+    expect(expensesRepo.find).toHaveBeenCalledWith();
+  });
+
+  it('水电与其他支出按实际支付归集：按所属应付的 billKind / source 分类求和', async () => {
+    disbursementsRepo.find.mockResolvedValue([
+      disbursement({ billKind: ExpenseBillKind.UTILITY }, { amount: 100 }),
+      disbursement({ billKind: ExpenseBillKind.UTILITY }, { amount: 35.5 }),
+      // 手工支出（source = MANUAL，billKind 为 null）
+      disbursement(
+        { source: ExpenseSource.MANUAL, billKind: null },
+        { amount: 50 },
+      ),
+      disbursement(
+        { source: ExpenseSource.MANUAL, billKind: null },
+        { amount: 20 },
+      ),
+    ]);
+
+    const result = await service.summary('2026-08');
+
+    expect(result.utility).toEqual({ paid: '135.50' });
+    expect(result.other).toEqual({ paid: '70.00' });
+    expect(disbursementsRepo.find).toHaveBeenCalledWith({
+      relations: { expense: true },
+    });
+  });
+
+  it('红冲流水不计入实际支付：被红冲原流水与红冲单都排除', async () => {
+    disbursementsRepo.find.mockResolvedValue([
+      // 被红冲的原流水（reversedAt 非空）
+      disbursement(
+        { billKind: ExpenseBillKind.UTILITY },
+        { amount: 100, reversedAt: new Date('2026-08-20T00:00:00.000Z') },
+      ),
+      // 红冲单本身（reversalOfId 非空、负额）
+      disbursement(
+        { billKind: ExpenseBillKind.UTILITY },
+        { amount: -100, reversalOfId: 'd-orig' },
+      ),
+      disbursement({ billKind: ExpenseBillKind.UTILITY }, { amount: 60 }),
+    ]);
+
+    const result = await service.summary('2026-08');
+
+    expect(result.utility).toEqual({ paid: '60.00' });
+  });
+
+  it('账期边界：出账日 / 付款时间在月初（含）与次月初（不含）之间才计入', async () => {
+    expensesRepo.find.mockResolvedValue([
+      // 月初当天：计入
+      rentExpense({
+        id: 'r-start',
+        billingDate: MONTH_START,
+        totalAmount: 100,
+        paidAmount: 100,
+      }),
+      // 次月初当天：不计入
+      rentExpense({ id: 'r-end', billingDate: MONTH_END, totalAmount: 999 }),
+      // 上月末：不计入
+      rentExpense({
+        id: 'r-before',
+        billingDate: BEFORE_MONTH,
+        totalAmount: 999,
+      }),
+    ]);
+    disbursementsRepo.find.mockResolvedValue([
+      // 月初 0 点：计入
+      disbursement(
+        { billKind: ExpenseBillKind.UTILITY },
+        {
+          amount: 10,
+          paidAt: MONTH_START,
+        },
+      ),
+      // 次月初 0 点：不计入
+      disbursement(
+        { billKind: ExpenseBillKind.UTILITY },
+        {
+          amount: 999,
+          paidAt: MONTH_END,
+        },
+      ),
+      // 上月末：不计入
+      disbursement(
+        { billKind: ExpenseBillKind.UTILITY },
+        {
+          amount: 999,
+          paidAt: BEFORE_MONTH,
+        },
+      ),
+    ]);
+
+    const result = await service.summary('2026-08');
+
+    expect(result.rent).toEqual({ payable: '100.00', paid: '100.00' });
+    expect(result.utility).toEqual({ paid: '10.00' });
+  });
+
+  it('缺省账期为当前月，无数据时各项为 0.00', async () => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-08-15T12:00:00.000Z'));
+
+    const result = await service.summary();
+
+    expect(result.period).toBe('2026-08');
+    expect(result.rent).toEqual({ payable: '0.00', paid: '0.00' });
+    expect(result.utility).toEqual({ paid: '0.00' });
+    expect(result.other).toEqual({ paid: '0.00' });
+
+    jest.useRealTimers();
   });
 });

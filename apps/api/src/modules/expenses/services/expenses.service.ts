@@ -5,6 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
 import {
@@ -15,15 +18,22 @@ import {
   ExpenseListView,
   ListExpensesQueryDto,
 } from '../dto/list-expenses-query.dto';
+import type { ExpenseSummaryResponseDto } from '../dto/expense-summary-response.dto';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import {
   Expense,
+  ExpenseBillKind,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
+
+dayjs.extend(utc);
+
+/** 账期边界（YYYY-MM → [起, 止)） */
+type PeriodRange = { start: Date; end: Date };
 
 /** 应付查询与管理：列表、详情、作废、删除、房东水电账单录入 */
 @Injectable()
@@ -35,6 +45,10 @@ export class ExpensesService {
 
   private expenses() {
     return this.dataSource.getRepository(Expense);
+  }
+
+  private disbursements() {
+    return this.dataSource.getRepository(Disbursement);
   }
 
   /**
@@ -114,6 +128,83 @@ export class ExpensesService {
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     return expense;
+  }
+
+  /**
+   * 支出汇总（按类别，某账期）：
+   * - 固定支出（房租）：合同租金应付按出账日归期（billingDate ∈ [月初, 次月初)），
+   *   剔除作废账单；应付 = Σ totalAmount，已付 = Σ paidAmount。
+   * - 水电 / 其他支出：按实际支付统计——账期内 paidAt 的付款流水（被红冲的原流水
+   *   reversedAt 非空、红冲单本身 reversalOfId 非空，均排除），按其所属应付的
+   *   billKind = UTILITY / source = MANUAL 归类求和。
+   */
+  async summary(period?: string): Promise<ExpenseSummaryResponseDto> {
+    const resolvedPeriod = period ?? dayjs.utc().format('YYYY-MM');
+    const { start, end } = this.resolvePeriod(resolvedPeriod);
+
+    const rentInPeriod = (await this.expenses().find()).filter(
+      (expense) =>
+        expense.source === ExpenseSource.CONTRACT &&
+        expense.billKind === ExpenseBillKind.RENT &&
+        expense.status !== ExpenseStatus.VOID &&
+        this.inPeriod(expense.billingDate, start, end),
+    );
+    const rentPayable = addMoney(
+      ...rentInPeriod.map((expense) => expense.totalAmount),
+    );
+    const rentPaid = addMoney(
+      ...rentInPeriod.map((expense) => expense.paidAmount),
+    );
+
+    // 红冲语义：被红冲的原流水 reversedAt 非空、红冲单本身 reversalOfId 非空，两者都排除
+    const paidInPeriod = (
+      await this.disbursements().find({ relations: { expense: true } })
+    ).filter(
+      (disbursement) =>
+        disbursement.reversedAt === null &&
+        disbursement.reversalOfId === null &&
+        disbursement.paidAt >= start &&
+        disbursement.paidAt < end,
+    );
+    const utilityPaid = addMoney(
+      ...paidInPeriod
+        .filter(
+          (disbursement) =>
+            disbursement.expense.billKind === ExpenseBillKind.UTILITY,
+        )
+        .map((disbursement) => disbursement.amount),
+    );
+    const otherPaid = addMoney(
+      ...paidInPeriod
+        .filter(
+          (disbursement) =>
+            disbursement.expense.source === ExpenseSource.MANUAL,
+        )
+        .map((disbursement) => disbursement.amount),
+    );
+
+    return {
+      period: resolvedPeriod,
+      rent: { payable: rentPayable.toFixed(2), paid: rentPaid.toFixed(2) },
+      utility: { paid: utilityPaid.toFixed(2) },
+      other: { paid: otherPaid.toFixed(2) },
+    };
+  }
+
+  /** 解析 YYYY-MM 账期边界（口径同 ledger：billingDate ∈ [月初, 次月初)） */
+  private resolvePeriod(period: string): PeriodRange {
+    const parsed = dayjs.utc(`${period}-01`, 'YYYY-MM-DD');
+    if (!parsed.isValid()) throw new NotFoundException('账期格式应为 YYYY-MM');
+    return {
+      start: parsed.startOf('month').toDate(),
+      end: parsed.add(1, 'month').startOf('month').toDate(),
+    };
+  }
+
+  /** date 字段是否落在 [start, end)（按天粒度，UTC） */
+  private inPeriod(date: Date, start: Date, end: Date): boolean {
+    const day = dayjs.utc(date);
+    return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
   }
 
   /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */

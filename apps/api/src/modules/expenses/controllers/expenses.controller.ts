@@ -32,6 +32,8 @@ import { User } from '../../identity/entities/user.entity';
 import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
 import { GenerateExpensesDto } from '../dto/generate-expenses.dto';
 import { VoidExpenseResponseDto } from '../dto/expense-response.dto';
+import { ExpenseSummaryQueryDto } from '../dto/expense-summary-query.dto';
+import { ExpenseSummaryResponseDto } from '../dto/expense-summary-response.dto';
 import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
@@ -105,6 +107,14 @@ export class ExpensesController {
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
   retryFailure(@Param('id', ParseUUIDPipe) id: string) {
     return this.expenseEngine.retryFailure(id);
+  }
+
+  @Get('summary')
+  @RequirePermissions(PERMISSIONS.EXPENSE_VIEW)
+  @ApiOperation({ summary: '支出汇总（按类别，某账期 YYYY-MM）' })
+  @ApiOkResponse({ type: ExpenseSummaryResponseDto })
+  summary(@Query() query: ExpenseSummaryQueryDto) {
+    return this.expensesService.summary(query.period);
   }
 
   @Get(':id')
