@@ -1,10 +1,12 @@
 import dayjs from 'dayjs';
 import type {
+  Apartment,
   Bill,
   Disbursement,
   Expense,
   Lease,
   Payment,
+  Room,
 } from '@rental-hub/api-client';
 
 /** N 天前的 YYYY-MM-DD（逾期 fixture 用，相对今天保证稳定） */
@@ -162,6 +164,40 @@ export function makeDisbursement(
     expense: makeExpense(),
     paidBy: { id: 'user-1', username: 'admin' } as Disbursement['paidBy'],
     createdAt: daysAgo(1),
+    ...overrides,
+  };
+}
+
+/** 基础房间 fixture */
+export function makeRoom(overrides: Partial<Room> = {}): Room {
+  return {
+    id: 'room-1',
+    apartmentId: 'apt-1',
+    roomNo: '101',
+    layout: '一室一厅',
+    furnishings: [],
+    status: 'OCCUPIED',
+    apartment: { id: 'apt-1', name: '幸福公寓' } as Room['apartment'],
+    createdAt: daysAgo(100),
+    updatedAt: daysAgo(10),
+    ...overrides,
+  };
+}
+
+/** 基础公寓 fixture（内嵌房间，默认无房间） */
+export function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
+  return {
+    id: 'apt-1',
+    name: '幸福公寓',
+    code: null,
+    address: '幸福路 1 号',
+    currentMasterLeaseId: null,
+    floors: null,
+    status: 'DELIVERED',
+    operationStatus: 'NORMAL',
+    rooms: [],
+    createdAt: daysAgo(200),
+    updatedAt: daysAgo(10),
     ...overrides,
   };
 }

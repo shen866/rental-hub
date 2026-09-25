@@ -2,54 +2,39 @@ import { AlertOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Alert, Button, DatePicker, Spin } from 'antd';
 import dayjs from 'dayjs';
 import type { Dayjs } from 'dayjs';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ApartmentPeriodResultDto } from '@rental-hub/api-client';
 import { BillingFailureAlerts } from '../../components/BillingFailures';
 import { PageHeader } from '../../components';
 import { formatAmount } from '../../lib/format';
-import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useDashboardData } from './useDashboardData';
-import OverviewBanner from './components/OverviewBanner';
-import OperationsProgressCard from './components/OperationsProgressCard';
+import SummaryStats from './components/SummaryStats';
+import ApartmentCardGrid from './components/ApartmentCardGrid';
 import TodoSection from './components/TodoSection';
-import ApartmentTable from './components/ApartmentTable';
-import ReconcileDrawer from './components/ReconcileDrawer';
 
-/** 工作台：经营概览横幅 + 进度/待办双栏 + 公寓明细表 + 对账抽屉 */
+/** 工作台：汇总统计 + 分公寓统计 / 待办双栏 + 逾期提醒 */
 export default function DashboardPage() {
-  const tableSticky = useStickyTable();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [selected, setSelected] = useState<ApartmentPeriodResultDto | null>(
-    null,
-  );
   const monthPickerId = useId();
 
   const data = useDashboardData();
   const {
     month,
     setMonth,
-    period,
     overviewQuery,
     overview,
-    rows,
-    apartmentNames,
+    apartmentCards,
+    apartmentsLoading,
     overdueSummary,
     earliestOverdue,
-    pendingTotal,
     dueTodayCount,
     dueTodayTotal,
     expiringMasterLeases,
     meterTodoCount,
     upcomingSummary,
-    monthCollected,
   } = data;
-
-  const selectedName = selected
-    ? (apartmentNames.get(selected.apartmentId) ?? selected.apartmentId)
-    : '';
 
   const handleMonthChange = (value: Dayjs | null) => {
     if (value) setMonth(value);
@@ -114,17 +99,12 @@ export default function DashboardPage() {
         />
       )}
 
-      <OverviewBanner
-        overview={overview}
-        monthCollected={monthCollected}
-        pendingTotal={pendingTotal}
-        overdueSummary={overdueSummary}
-      />
+      <SummaryStats overview={overview} />
 
       <div className="ux-dash-grid">
-        <OperationsProgressCard
-          overview={overview}
-          monthCollected={monthCollected}
+        <ApartmentCardGrid
+          cards={apartmentCards}
+          loading={apartmentsLoading || overviewQuery.isLoading}
         />
         <TodoSection
           overdueCount={overdueSummary?.totalCount ?? 0}
@@ -138,22 +118,6 @@ export default function DashboardPage() {
           upcomingSummary={upcomingSummary}
         />
       </div>
-
-      <ApartmentTable
-        rows={rows}
-        apartmentNames={apartmentNames}
-        loading={overviewQuery.isLoading}
-        sticky={tableSticky}
-        period={period}
-        onReconcile={setSelected}
-      />
-
-      <ReconcileDrawer
-        apartmentId={selected?.apartmentId ?? null}
-        apartmentName={selectedName}
-        period={period}
-        onClose={() => setSelected(null)}
-      />
     </Spin>
   );
 }
