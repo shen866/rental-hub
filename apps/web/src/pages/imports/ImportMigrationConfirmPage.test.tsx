@@ -254,3 +254,26 @@ it('编辑行保存后按工作表与行号提交字段集合', async () => {
     ),
   );
 });
+
+it('编辑弹窗回显当前行的文本、数字与日期字段', async () => {
+  const user = userEvent.setup();
+  setupBatch();
+  renderConfirmPage();
+
+  await clickRowEdit(user);
+  const dialog = await screen.findByRole('dialog');
+
+  expect(
+    (dialog.querySelector('#apartmentCode') as HTMLInputElement).value,
+  ).toBe('GY-001');
+  expect(
+    (dialog.querySelector('#apartmentName') as HTMLInputElement).value,
+  ).toBe('阳光公寓');
+  // InputNumber 按 precision=2 展示两位小数
+  expect((dialog.querySelector('#rentAmount') as HTMLInputElement).value).toBe(
+    '5000.00',
+  );
+  expect((dialog.querySelector('#startDate') as HTMLInputElement).value).toBe(
+    '2026-01-01',
+  );
+});
