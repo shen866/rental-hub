@@ -91,11 +91,15 @@ export default function BatchRowFormModal({
     else addMutation.mutate({ batchId, sheet, data: { set } });
   };
 
+  /** 表单初值：日期字符串转 dayjs 供 DatePicker 回显，其余原样 */
   const initialValues = useMemo(() => {
     if (!initial) return {};
-    const values: Record<string, string | number | undefined> = {};
-    for (const field of fields)
-      values[field.field] = rowValue(initial, field.field);
+    const values: Record<string, unknown> = {};
+    for (const field of fields) {
+      const value = rowValue(initial, field.field);
+      values[field.field] =
+        field.kind === 'date' && value !== undefined ? dayjs(value) : value;
+    }
     return values;
   }, [initial, fields]);
 
@@ -149,13 +153,37 @@ export default function BatchRowFormModal({
   );
 }
 
-/** 按字段类型选择输入控件 */
-function FieldControl({ field }: { field: ImportFieldDef }) {
+/**
+ * 按字段类型选择输入控件。
+ * Form.Item 通过 cloneElement 把 value/onChange/id 等绑定注入到直接子组件，
+ * 必须原样透传到底层 antd 控件，否则表单既不回显、编辑也不生效。
+ */
+function FieldControl({
+  field,
+  ...controlProps
+}: {
+  field: ImportFieldDef;
+} & Record<string, unknown>) {
   if (field.kind === 'date')
-    return <DatePicker style={{ width: '100%' }} format={DATE_FIELD} />;
+    return (
+      <DatePicker
+        {...controlProps}
+        style={{ width: '100%' }}
+        format={DATE_FIELD}
+      />
+    );
   if (field.kind === 'number')
-    return <InputNumber min={0} precision={2} style={{ width: '100%' }} />;
+    return (
+      <InputNumber
+        {...controlProps}
+        min={0}
+        precision={2}
+        style={{ width: '100%' }}
+      />
+    );
   if (field.field === 'note')
-    return <Input.TextArea autoSize={{ minRows: 1, maxRows: 3 }} />;
-  return <Input maxLength={100} />;
+    return (
+      <Input.TextArea {...controlProps} autoSize={{ minRows: 1, maxRows: 3 }} />
+    );
+  return <Input {...controlProps} maxLength={100} />;
 }
