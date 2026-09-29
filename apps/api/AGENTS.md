@@ -8,8 +8,8 @@ NestJS 11 + TypeORM + PostgreSQL 16。修改本目录代码前必读本文档；
 apps/api/
 ├── src/
 │   ├── modules/        # 业务域模块：apartments / auth / bills / checkouts / events /
-│   │                   # expenses / identity / imports / landlords / leases /
-│   │                   # ledger / master-leases / scheduling / setup / tenants
+│   │                   # expenses / identity / imports / investments（投资测算）/ landlords /
+│   │                   # leases / ledger / master-leases / scheduling / setup / tenants
 │   ├── common/         # decorators / dto / filters / guards / interceptors / utils
 │   ├── config/         # app.config / database.config / env.validation（zod 校验）
 │   ├── shared/         # database（TypeORM DatabaseModule、decimal transformer）、

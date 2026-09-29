@@ -17,6 +17,8 @@ export const PERMISSIONS = {
   EXPENSE_VIEW: 'expense:view',
   EXPENSE_MANAGE: 'expense:manage',
   LEDGER_VIEW: 'ledger:view',
+  INVESTMENT_VIEW: 'investment:view',
+  INVESTMENT_MANAGE: 'investment:manage',
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',

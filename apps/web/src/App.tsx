@@ -35,6 +35,10 @@ import OrganizationPage from './pages/organization/OrganizationPage';
 import ImportMigrationPage from './pages/imports/ImportMigrationPage';
 import ImportMigrationConfirmPage from './pages/imports/ImportMigrationConfirmPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
+import InvestmentListPage from './pages/investments/InvestmentListPage';
+import InvestmentFormPage from './pages/investments/InvestmentFormPage';
+import InvestmentDetailPage from './pages/investments/InvestmentDetailPage';
+import InvestmentComparePage from './pages/investments/InvestmentComparePage';
 
 dayjs.locale('zh-cn');
 
@@ -117,6 +121,26 @@ export default function App() {
                         element={<Navigate to="/payments" replace />}
                       />
                       <Route path="/deposits" element={<DepositLedgerPage />} />
+                      <Route
+                        path="/investments"
+                        element={<InvestmentListPage />}
+                      />
+                      <Route
+                        path="/investments/new"
+                        element={<InvestmentFormPage />}
+                      />
+                      <Route
+                        path="/investments/compare"
+                        element={<InvestmentComparePage />}
+                      />
+                      <Route
+                        path="/investments/:id"
+                        element={<InvestmentDetailPage />}
+                      />
+                      <Route
+                        path="/investments/:id/edit"
+                        element={<InvestmentFormPage />}
+                      />
                       <Route
                         path="/organization"
                         element={<OrganizationPage />}
