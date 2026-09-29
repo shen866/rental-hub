@@ -59,7 +59,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/expenses': '应付 · 付款',
   '/deposits': '押金台账',
   '/investments': '投资测算',
-  '/organization': '组织管理',
+  '/organization': '系统设置',
   '/imports/migration': '数据迁入',
 };
 
@@ -263,14 +263,9 @@ export default function AdminLayout() {
           {
             key: '/organization',
             icon: <SettingOutlined />,
-            label: '组织管理',
+            label: '系统设置',
             path: '/organization',
           },
-        ],
-      },
-      {
-        title: '数据迁移',
-        items: [
           {
             key: '/imports/migration',
             icon: <ImportOutlined />,

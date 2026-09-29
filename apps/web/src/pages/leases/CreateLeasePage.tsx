@@ -432,7 +432,7 @@ export default function CreateLeasePage() {
             type="warning"
             showIcon
             style={{ marginBottom: 12 }}
-            message="尚无附加费类型，请先在「组织管理 → 附加费类型」中添加。"
+            message="尚无附加费类型，请先在「系统设置 → 附加费类型」中添加。"
           />
         )}
         <LeaseFeeList feeTypes={feeTypes} />
