@@ -7,6 +7,7 @@ export * from './generated/disbursements/disbursements';
 export * from './generated/expenses/expenses';
 export * from './generated/fee-types/fee-types';
 export * from './generated/health/health';
+export * from './generated/investments/investments';
 export * from './generated/landlord-deposits/landlord-deposits';
 export * from './generated/landlords/landlords';
 export * from './generated/lease-payments/lease-payments';

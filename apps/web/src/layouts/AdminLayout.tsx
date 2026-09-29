@@ -4,6 +4,7 @@ import {
   DashboardOutlined,
   ExportOutlined,
   FileTextOutlined,
+  FundProjectionScreenOutlined,
   HomeOutlined,
   ImportOutlined,
   MenuOutlined,
@@ -57,6 +58,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/payments': '收支流水',
   '/expenses': '应付 · 付款',
   '/deposits': '押金台账',
+  '/investments': '投资测算',
   '/organization': '组织管理',
   '/imports/migration': '数据迁入',
 };
@@ -75,6 +77,7 @@ const MENU_KEYS = [
   '/payments',
   '/expenses',
   '/deposits',
+  '/investments',
   '/organization',
   '/imports/migration',
 ];
@@ -245,6 +248,12 @@ export default function AdminLayout() {
             icon: <AccountBookOutlined />,
             label: '押金台账',
             path: '/deposits',
+          },
+          {
+            key: '/investments',
+            icon: <FundProjectionScreenOutlined />,
+            label: '投资测算',
+            path: '/investments',
           },
         ],
       },

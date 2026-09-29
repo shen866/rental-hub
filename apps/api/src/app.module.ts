@@ -21,6 +21,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { BillingScheduleModule } from './modules/scheduling/billing-schedule.module';
 import { LeaseLifecycleScheduleModule } from './modules/scheduling/lease-lifecycle-schedule.module';
 import { ImportsModule } from './modules/imports/imports.module';
+import { InvestmentsModule } from './modules/investments/investments.module';
 import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { DatabaseModule } from './shared/database/database.module';
@@ -55,6 +56,7 @@ import { HealthModule } from './health/health.module';
     BillingScheduleModule,
     LeaseLifecycleScheduleModule,
     ImportsModule,
+    InvestmentsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SystemReadyGuard },

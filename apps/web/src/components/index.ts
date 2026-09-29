@@ -26,6 +26,8 @@ export { BatchMeterReadingModal } from './meter-reading/BatchMeterReadingModal';
 export { default as LeaseCollectSummary } from './LeaseCollectSummary';
 export { default as ExpensePaySummary } from './ExpensePaySummary';
 export { default as ResizableTable } from './ResizableTable';
+export { default as EChart } from './EChartLazy';
+export type { EChartOption } from './EChart';
 export type {
   ResizableColumnType,
   ResizableTableProps,

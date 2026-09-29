@@ -4,6 +4,7 @@ import type {
   Bill,
   Disbursement,
   Expense,
+  InvestmentScenarioDto,
   Lease,
   Payment,
   Room,
@@ -198,6 +199,44 @@ export function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
     rooms: [],
     createdAt: daysAgo(200),
     updatedAt: daysAgo(10),
+    ...overrides,
+  };
+}
+
+/** 基础投资测算方案 fixture（默认参数与表单默认值一致） */
+export function makeInvestmentScenario(
+  overrides: Partial<InvestmentScenarioDto> = {},
+): InvestmentScenarioDto {
+  return {
+    id: 's1',
+    name: '幸福公寓测算',
+    holdingYears: 5,
+    rentFreeMonths: 0,
+    deposit: 100000,
+    transferFee: 0,
+    renovationCost: 300000,
+    otherCost: 20000,
+    roomCount: 20,
+    unitRent: 2500,
+    occupancy: 90,
+    revenueGrowth: 2,
+    revenueGrowthStep: 1,
+    otherIncome: 0,
+    landlordRent: 400000,
+    landlordGrowth: 2,
+    landlordGrowthStep: 1,
+    monthlyOpCost: 8000,
+    opCostRate: 5,
+    loanAmount: 0,
+    loanRate: 4.9,
+    loanYears: 5,
+    repayMethod: '等额本息',
+    exitPrice: 0,
+    exitCostRate: 0,
+    depositRefundable: true,
+    discountRate: 8,
+    createdAt: daysAgo(20),
+    updatedAt: daysAgo(5),
     ...overrides,
   };
 }
