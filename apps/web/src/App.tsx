@@ -19,8 +19,6 @@ import DashboardPage from './pages/dashboard/DashboardPage';
 import ApartmentListPage from './pages/apartments/ApartmentListPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
 import LandlordListPage from './pages/landlords/LandlordListPage';
-import MasterLeaseListPage from './pages/master-leases/MasterLeaseListPage';
-import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
 import TenantListPage from './pages/tenants/TenantListPage';
 import LeaseListPage from './pages/leases/LeaseListPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
@@ -92,14 +90,6 @@ export default function App() {
                         element={<ApartmentDetailPage />}
                       />
                       <Route path="/landlords" element={<LandlordListPage />} />
-                      <Route
-                        path="/master-leases"
-                        element={<MasterLeaseListPage />}
-                      />
-                      <Route
-                        path="/master-leases/:id"
-                        element={<MasterLeaseDetailPage />}
-                      />
                       <Route path="/tenants" element={<TenantListPage />} />
                       <Route path="/leases" element={<LeaseListPage />} />
                       <Route path="/leases/new" element={<CreateLeasePage />} />
