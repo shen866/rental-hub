@@ -144,8 +144,8 @@ export default function MigrationBatchResult({
             description="公寓、拿房合同与房东已就绪（付房东押金按已付登记，自接管月起出应付账单）；租约已进入日常经营，出账将从各自的下一个账期开始接续。"
             action={
               <Space wrap>
-                <Link to="/master-leases">
-                  <Button type="primary">前往拿房合同</Button>
+                <Link to="/apartments">
+                  <Button type="primary">前往公寓房间</Button>
                 </Link>
                 <Link to="/leases">
                   <Button>前往租约管理</Button>

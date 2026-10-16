@@ -1,5 +1,4 @@
-import { Descriptions, Space } from 'antd';
-import { Link } from 'react-router-dom';
+import { Button, Descriptions, Space } from 'antd';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
 import { EnumStatusTag } from '../../components';
 import { LEASE_STATUS } from '../../constants/enums';
@@ -8,12 +7,18 @@ import { formatDate } from '../../lib/format';
 interface ApartmentOverviewTabProps {
   apartment: Apartment;
   currentMasterLease: MasterLease | null;
+  /** 未签约时的签约入口（弹窗由父级承载） */
+  onSign?: () => void;
+  /** 查看当前拿房合同：切换到父级的合同页签 */
+  onViewLease?: () => void;
 }
 
 /** 公寓详情「概览」标签页：纯展示，无数据请求与副作用 */
 export default function ApartmentOverviewTab({
   apartment,
   currentMasterLease,
+  onSign,
+  onViewLease,
 }: ApartmentOverviewTabProps) {
   const rooms = apartment.rooms ?? [];
   const vacantCount = rooms.filter((room) => room.status === 'VACANT').length;
@@ -34,16 +39,28 @@ export default function ApartmentOverviewTab({
       <Descriptions.Item label="当前拿房合同">
         {currentMasterLease ? (
           <Space size={4}>
-            <Link to={`/master-leases/${currentMasterLease.id}`}>
+            <Button
+              type="link"
+              size="small"
+              style={{ padding: 0 }}
+              onClick={onViewLease}
+            >
               {currentMasterLease.landlord?.name ?? '-'}
-            </Link>
+            </Button>
             <EnumStatusTag
               map={LEASE_STATUS}
               value={currentMasterLease.status}
             />
           </Space>
         ) : (
-          <Link to="/master-leases">未签约，去签约</Link>
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0 }}
+            onClick={onSign}
+          >
+            未签约，去签约
+          </Button>
         )}
       </Descriptions.Item>
       <Descriptions.Item label="创建时间">

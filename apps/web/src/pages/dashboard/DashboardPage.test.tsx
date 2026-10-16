@@ -234,7 +234,7 @@ function setupDashboard() {
     <Routes>
       <Route path="/" element={<DashboardPage />} />
       <Route path="/bills" element={<RouteProbe />} />
-      <Route path="/master-leases" element={<RouteProbe />} />
+      <Route path="/apartments" element={<RouteProbe />} />
       <Route path="/meter-readings" element={<RouteProbe />} />
       <Route path="/apartments/:id" element={<RouteProbe />} />
     </Routes>,
@@ -400,7 +400,7 @@ describe('DashboardPage 逾期提醒与待办', () => {
     ).toBeInTheDocument();
   });
 
-  it('拿房合同到期待办展示数量并跳转拿房合同列表', async () => {
+  it('拿房合同到期待办展示数量并跳转公寓房间', async () => {
     setupDashboard();
 
     expect(
@@ -410,7 +410,7 @@ describe('DashboardPage 逾期提醒与待办', () => {
     await userEvent.click(
       screen.getByText('1 份拿房合同 30 天内到期，1 份已到期'),
     );
-    expect(await screen.findByText('探测:/master-leases')).toBeInTheDocument();
+    expect(await screen.findByText('探测:/apartments')).toBeInTheDocument();
   });
 
   it('今日到期待办跳转带 due 参数', async () => {

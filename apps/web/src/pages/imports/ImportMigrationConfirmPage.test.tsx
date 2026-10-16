@@ -216,7 +216,7 @@ it('已迁入批次展示两个工作表的逐行结果与经营入口', () => {
   expect(screen.getByText('ZL0001')).toBeInTheDocument();
   expect(screen.getByText('GY-001')).toBeInTheDocument();
   expect(
-    screen.getByRole('button', { name: '前往拿房合同' }),
+    screen.getByRole('button', { name: '前往公寓房间' }),
   ).toBeInTheDocument();
   expect(
     screen.getByRole('button', { name: '前往租约管理' }),

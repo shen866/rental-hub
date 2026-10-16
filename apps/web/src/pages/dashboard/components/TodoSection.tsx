@@ -77,7 +77,7 @@ export default function TodoSection({
             }`}
             sub="到期后公寓占用与合同保留，请及时办理续租或退房"
             goText="去处理 →"
-            onClick={() => void navigate('/master-leases')}
+            onClick={() => void navigate('/apartments')}
             hidden={expiringSoonCount === 0 && expiredCount === 0}
           />
           <TodoItem
