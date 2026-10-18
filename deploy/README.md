@@ -1,0 +1,210 @@
+# 部署与运维手册
+
+目标：Gitee 推送后，在腾讯云服务器本地完成校验、构建、部署，不依赖 GitHub 和镜像仓库。
+
+## 1. 部署模型
+
+```
+Gitee push main
+  → Gitee Go Host Agent（腾讯云 CVM）
+      deploy/ci.sh      校验：lint / 类型 / 单测
+      deploy/build.sh   本地构建 rental-hub/{api,web}:sha-xxxxxxx
+      release.sh staging  自动部署 staging
+      release.sh production  手动触发（Gitee Go 人工阶段）
+          → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
+```
+
+- 镜像只存在服务器本地，不推 TCR/GHCR。
+- 服务器不执行 `pnpm build` 产物发布，镜像由 Dockerfile 多阶段构建。
+- 迁移与应用启动解耦；应用容器启动时不迁移。
+
+## 2. 流水线
+
+| 文件                    | 触发       | 内容                                         |
+| ----------------------- | ---------- | -------------------------------------------- |
+| `.workflow/ci.yml`      | PR 到 main | `deploy/ci.sh`                               |
+| `.workflow/release.yml` | push main  | 校验 → 构建 → staging 自动 → production 手动 |
+
+把两个文件里的 `YOUR_HOST_GROUP_ID` 替换成 Gitee Go 主机组标识。
+不需要 staging 时，删除 `release.yml` 里的 `deploy-staging` 阶段。
+
+Gitee Go 计费：每个仓库 200 分钟免费，账号每月 500 分钟；超出需购买加时包。
+
+## 3. 服务器初始化（一次性）
+
+以下以 Ubuntu + `/opt/rental-hub` 为例。
+
+```bash
+# 1. Docker Engine + Compose 插件
+#    推荐按官方文档安装：https://docs.docker.com/engine/install/
+#    安装后确认 `docker compose version` 可用（不要用旧的 docker-compose v1）
+sudo apt-get update
+sudo apt-get install -y curl util-linux git
+
+# 2. 部署用户（docker 组需重新登录才生效）
+sudo adduser --disabled-password --gecos "" deploy
+sudo usermod -aG docker deploy
+sudo mkdir -p /opt/rental-hub /opt/rental-hub-backups /etc/rental-hub
+sudo chown -R deploy:deploy /opt/rental-hub /opt/rental-hub-backups /etc/rental-hub
+
+# 3. 可选：SOPS / age
+sudo apt-get install -y age
+# sops 按发行版安装，确认 sops --version 可用
+
+# 4. 拉取仓库（用部署用户执行）
+sudo -iu deploy
+git clone https://gitee.com/shen0000/rental-hub.git /opt/rental-hub
+cd /opt/rental-hub
+
+# 5. Node 22 + pnpm（用于 ci.sh）
+#    推荐 mise，或按团队方式安装；确认 node -v / pnpm -v
+```
+
+> 2C2G 机器构建两个镜像会比较吃力，建议 2C4G 起步或加 swap。
+> 构建和运行在同一台机器时，发布期间会短暂占用 CPU/内存；后续可把构建拆到独立小机器。
+> 首次构建需要拉取 Docker Hub 基础镜像和 npm 依赖；国内机器建议配置 Docker 镜像加速，
+> 或提前 pull `node:22-alpine`、`postgres:16-alpine`、`nginxinc/nginx-unprivileged:1.27-alpine`。
+
+### 安全组
+
+- 22：仅自己/办公 IP。
+- 80/443：按需开放，由宿主机 Nginx/Caddy 转发到 `WEB_HTTP_PORT`。
+- 5432：不要开放。
+
+## 4. Gitee Go 主机组
+
+1. Gitee 企业/仓库 → 流水线 → 开启 Gitee Go。
+2. 企业设置 → 主机管理 → 新建主机组，选择「腾讯云 / 公网主机」，按页面命令在 CVM 安装 Agent。
+3. 把主机组关联到 `rental-hub` 仓库。
+4. 确认 Agent 运行用户有 Docker 权限，并且能读写 `/opt/rental-hub`。
+5. 把 `.workflow/*.yml` 的 `hostGroupID` 改成实际主机组标识。
+   主机组只绑定这一台 CVM：build 与 deploy 必须在同一台机器上共享本地镜像。
+
+私有仓库需要在服务器配置只读部署公钥，保证 `ci.sh` 里的 `git fetch` 可用。
+
+## 5. 环境变量
+
+```bash
+cd /opt/rental-hub
+cp .env.example .env            # production
+cp .env.example .env.staging    # staging
+chmod 600 .env .env.staging
+```
+
+至少修改：
+
+```dotenv
+JWT_SECRET=<openssl rand -hex 32>
+DB_PASSWORD=<强密码>
+WEB_HTTP_PORT=5178              # staging 用另一个端口，如 5179
+IMAGE_PREFIX=rental-hub         # 与 build.sh 的本地镜像前缀一致
+BACKUP_DIR=/opt/rental-hub-backups
+CORS_ORIGINS=https://your-domain.example
+# SETUP_TOKEN=<首次初始化令牌>
+```
+
+也可以使用 SOPS 加密环境文件，见 [env/README.md](../env/README.md)。
+
+## 6. 首次部署
+
+```bash
+cd /opt/rental-hub
+
+# 手动跑一遍流水线等价流程
+./deploy/ci.sh --skip-git
+./deploy/build.sh --skip-git
+./deploy/release.sh --env production
+```
+
+或在 Gitee 页面手动执行 `rental-hub-release` 流水线。
+首次部署完成后访问 `http://<host>:<WEB_HTTP_PORT>`，按向导初始化组织与管理员。
+公网实例务必先配置 `SETUP_TOKEN`。
+
+## 7. 日常发布与回滚
+
+- 发布：合并 PR 到 main → Gitee Go 自动校验、构建、部署 staging → 手动执行 production 阶段。
+- 回滚：
+
+  ```bash
+  cd /opt/rental-hub
+  ./deploy/deploy.sh --env production --rollback
+  ```
+
+- 回滚只切回上一个本地镜像，不重新构建；服务器需保留最近若干镜像，不要盲目 `docker image prune -a`。
+- 迁移只做 expand；破坏性变更拆到下一次发布，否则旧镜像无法回滚。
+
+## 8. 备份与恢复
+
+### 预发布备份
+
+`deploy.sh` 每次发布前执行 `pg_dump -Fc`，写入 `BACKUP_DIR`，保留最近 7 天。
+配置 `AGE_RECIPIENT` 且安装 `age` 时会加密。
+
+### 定时全量备份
+
+```bash
+# /etc/cron.d/rental-hub-backup
+0 3 * * * deploy cd /opt/rental-hub && ./deploy/backup.sh
+```
+
+`backup.sh` 默认保留 30 天，支持 `RCLONE_REMOTE` 同步到对象存储。至少每季度做一次恢复演练。
+
+### 恢复
+
+```bash
+cd /opt/rental-hub
+export IMAGE_PREFIX=rental-hub
+export IMAGE_TAG=$(cat deploy/.state/current)
+
+# 1. 停止写入
+docker compose --env-file .env -p rental-hub -f docker-compose.yml stop api web
+
+# 2. 解密（如备份被 age 加密）
+age -d -i /etc/rental-hub/age.key pre-deploy-xxx.dump.age > /tmp/restore.dump
+
+# 3. 恢复
+docker compose --env-file .env -p rental-hub -f docker-compose.yml exec -T postgres \
+  pg_restore -U postgres -d rental_hub --clean --if-exists < /tmp/restore.dump
+
+# 4. 启动
+docker compose --env-file .env -p rental-hub -f docker-compose.yml up -d --wait api web
+./deploy/smoke.sh http://127.0.0.1:5178
+```
+
+## 9. 日志与排障
+
+```bash
+cd /opt/rental-hub
+export IMAGE_PREFIX=rental-hub
+export IMAGE_TAG=$(cat deploy/.state/current)
+docker compose --env-file .env -p rental-hub -f docker-compose.yml ps
+docker compose --env-file .env -p rental-hub -f docker-compose.yml logs -f --tail=200 api web
+```
+
+| 现象                | 排查                                                             |
+| ------------------- | ---------------------------------------------------------------- |
+| Gitee Go 任务失败   | 看阶段日志；确认 Agent 在线、主机组已关联仓库                    |
+| `ci.sh` 失败        | 服务器 Node/pnpm 版本、`git fetch` 权限、依赖安装                |
+| `build.sh` 失败     | Docker/磁盘/内存；先手动执行一次看完整日志                       |
+| 镜像不存在          | 先 `./deploy/build.sh`，或检查 `IMAGE_PREFIX` 是否与 `.env` 一致 |
+| 新版本 healthy 失败 | `deploy.sh` 会自动回滚；查容器日志与 `deploy/.state`             |
+| 页面 502            | api 未 healthy 或 Nginx 解析不到 api；检查 `docker compose ps`   |
+| 首次访问 503        | 未完成初始化向导，属预期                                         |
+| 磁盘增长            | 清理旧备份/旧镜像；日志已限制 10m × 3                            |
+
+## 10. 迁移约定
+
+- schema 变更一律走迁移：`pnpm db:generate src/database/migrations/<Name>`。
+- 发布顺序：备份 → 迁移 → 切换 api → 切换 web。
+- expand / contract：
+  - 本次只加表、加可空列、加索引；
+  - 删列、改类型、加非空约束拆到下一次发布；
+  - 保证新旧代码都能兼容当前 schema，才能安全回滚。
+
+## 11. 已知取舍
+
+- 构建和运行在同一台服务器，发布时会有 CPU/内存竞争；机器较小建议加 swap 或拆分构建机。
+- 单机单实例，发布有短暂中断，没有做蓝绿/多副本。
+- 本地镜像不推 registry，换机器/重装服务器需要重新构建。
+- Gitee Go 人工阶段替代 GitHub Environments，审批记录在 Gitee 流水线中。
+- 当前流水线未包含 CodeQL/gitleaks；需要时在 Gitee 侧接入代码扫描/依赖审计。

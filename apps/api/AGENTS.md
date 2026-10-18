@@ -68,14 +68,14 @@ apps/api/
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
 - `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件。已删除独立 `scheduling` 模块。
-- 生产容器启动时自动执行迁移（`RUN_MIGRATIONS=true`，entrypoint 默认），迁移失败进程退出、容器 unhealthy。
+- 生产容器启动时**不**自动执行迁移（`RUN_MIGRATIONS=false`，entrypoint 默认）；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
 
 ## 命令
 
 - 单测：`pnpm --filter @rental-hub/api test`（Jest，`src/**/*.spec.ts`）
 - 架构规则测试：`pnpm test:architecture`（Node test，验证自定义 ESLint 边界规则）
 - e2e：`pnpm --filter @rental-hub/api test:e2e`（Jest + supertest，**连真实 PostgreSQL**；`maxWorkers: 1`，超时 60s）
-- 迁移：`migration:generate` / `migration:run` / `migration:revert` / `migration:show`（基于 `src/database/data-source.ts`）；schema 变更一律走迁移文件
+- 迁移：根目录 `pnpm db:migrate` / `db:revert` / `db:show` / `db:generate`（底层为 `src/database/data-source.ts`）；schema 变更一律走迁移文件，发布迁移只做 expand
 - 导出 OpenAPI 契约：`pnpm --filter @rental-hub/api generate:openapi`（契约工作流见根目录 AGENTS.md）
 
 ## 安全注意

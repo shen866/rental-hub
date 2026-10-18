@@ -1,6 +1,7 @@
 # compiled output
 dist/
 node_modules/
+.pnpm-store/
 build/
 
 # Logs
@@ -22,6 +23,10 @@ coverage/
 # 部署产物：数据库备份与发布状态（含环境相关信息，不入库）
 backups/
 deploy/.state/
+
+# 明文环境文件不入库；SOPS 加密后的 env/*.enc.env 需要提交
+env/*.env
+!env/*.enc.env
 
 # OpenAPI generated client
 packages/api-client/src/generated
