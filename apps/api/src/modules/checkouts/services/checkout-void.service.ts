@@ -4,15 +4,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService, ApartmentsService } from '../../apartments';
 import { SettlementBillService } from '../../bills';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseLifecycleService } from '../../leases';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleService } from '../../master-leases';
+import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.entity';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
 import { CheckoutQueryService } from './checkout-query.service';
@@ -31,6 +28,7 @@ export class CheckoutVoidService {
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly leaseLifecycle: LeaseLifecycleService,
+    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
     private readonly settlementBills: SettlementBillService,
     private readonly checkoutQueries: CheckoutQueryService,
   ) {}
@@ -106,31 +104,19 @@ export class CheckoutVoidService {
     manager: EntityManager,
   ) {
     // 锁定合同行后回退，与终止拿房合同的加锁顺序一致，串行化并发结算/作废
-    const masterLease = await manager.getRepository(MasterLease).findOne({
-      where: { id: checkout.masterLeaseId! },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!masterLease || masterLease.status !== MasterLeaseStatus.TERMINATED)
+    const restored =
+      await this.masterLeaseLifecycle.restoreAfterTerminationVoid(
+        manager,
+        checkout.masterLeaseId!,
+      );
+    if (!restored || restored.previousStatus !== MasterLeaseStatus.TERMINATED)
       return;
-    const restored = startOfDay(masterLease.endDate).isBefore(
-      startOfDay(new Date()),
-      'day',
-    )
-      ? MasterLeaseStatus.EXPIRED
-      : MasterLeaseStatus.ACTIVE;
-    await manager.getRepository(MasterLease).update(masterLease.id, {
-      status: restored,
-      terminatedAt: null,
-    });
     await this.apartmentsService.setCurrentMasterLease(
-      masterLease.apartmentId,
-      masterLease.id,
+      restored.apartmentId,
+      checkout.masterLeaseId!,
       manager,
     );
     // 房态防御性回退（仅仍为 VACANT 的房间；避免误伤已入住/维护中房间）
-    await this.roomLifecycle.restoreVacantRooms(
-      manager,
-      masterLease.apartmentId,
-    );
+    await this.roomLifecycle.restoreVacantRooms(manager, restored.apartmentId);
   }
 }

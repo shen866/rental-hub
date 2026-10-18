@@ -20,6 +20,7 @@ import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
+import { RoomLifecycleService } from './services/room-lifecycle.service';
 import {
   Apartment,
   ApartmentOperationStatus,
@@ -65,6 +66,7 @@ export class ApartmentsService {
     @InjectRepository(Lease)
     private readonly leasesRepository: Repository<Lease>,
     private readonly dataSource: DataSource,
+    private readonly roomLifecycle: RoomLifecycleService,
   ) {}
 
   /** 分页列出公寓（含可见房间） */
@@ -173,6 +175,22 @@ export class ApartmentsService {
     manager?: EntityManager,
   ): Promise<void> {
     await this.apartmentRepo(manager).update(apartmentId, { status });
+  }
+
+  /**
+   * 拿房合同终止：清空当前合同指针、公寓置终态，并防御性释放仍占用房间。
+   * 维修/自用房间保持原状态。
+   */
+  async terminateApartment(
+    apartmentId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await this.apartmentRepo(manager).update(apartmentId, {
+      currentMasterLeaseId: null,
+      status: ApartmentStatus.TERMINATED,
+      operationStatus: ApartmentOperationStatus.NORMAL,
+    });
+    await this.roomLifecycle.releaseOccupiedRooms(manager, apartmentId);
   }
 
   /** 根据当前拿房合同重新计算并更新公寓状态 */

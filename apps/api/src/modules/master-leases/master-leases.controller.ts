@@ -2,12 +2,15 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiBody,
   ApiConflictResponse,
@@ -26,6 +29,7 @@ import { ListMasterLeasesQueryDto } from './dto/list-master-leases-query.dto';
 import { MasterLeaseExpiringResponseDto } from './dto/master-lease-expiring-response.dto';
 import { ForceTerminateMasterLeaseResultDto } from './dto/force-terminate-master-lease-result.dto';
 import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease.dto';
+import { MasterLeaseTerminationTaskDto } from './dto/master-lease-termination-task.dto';
 import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
 import { RenewMasterLeaseDto } from './dto/renew-master-lease.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
@@ -33,8 +37,8 @@ import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
 import { TerminateMasterLeaseResultDto } from './dto/terminate-master-lease-result.dto';
 import { MasterLease } from './entities/master-lease.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
-import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
 import { LandlordDepositService } from './services/landlord-deposit.service';
+import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
 import { RenewMasterLeaseService } from './services/renew-master-lease.service';
 import { SignMasterLeaseService } from './services/sign-master-lease.service';
@@ -50,7 +54,7 @@ export class MasterLeasesController {
     private readonly activateMasterLeaseService: ActivateMasterLeaseService,
     private readonly renewMasterLeaseService: RenewMasterLeaseService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
-    private readonly forceTerminateMasterLeaseService: ForceTerminateMasterLeaseService,
+    private readonly terminationTaskService: MasterLeaseTerminationTaskService,
     private readonly landlordDepositService: LandlordDepositService,
   ) {}
 
@@ -131,17 +135,49 @@ export class MasterLeasesController {
 
   @Post(':id/force-terminate')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
-  @ApiOperation({ summary: '强制清退（masterLease.forceTerminate）' })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: '强制清退（后台任务受理；按 taskId 查询进度）',
+  })
   @ApiBody({ type: ForceTerminateMasterLeaseDto })
-  @ApiCreatedResponse({ type: ForceTerminateMasterLeaseResultDto })
+  @ApiAcceptedResponse({ type: ForceTerminateMasterLeaseResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   @ApiBadRequestResponse({ description: '仅生效中的拿房合同可以强制清退' })
-  forceTerminate(
+  async forceTerminate(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: ForceTerminateMasterLeaseDto,
   ) {
-    return this.forceTerminateMasterLeaseService.execute(id, dto, user.id);
+    const task = await this.terminationTaskService.create(id, dto, user.id);
+    return { taskId: task.id, status: task.status };
+  }
+
+  @Get('termination-tasks/:taskId')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
+  @ApiOperation({ summary: '强制清退任务进度（逐租约步骤）' })
+  @ApiOkResponse({ type: MasterLeaseTerminationTaskDto })
+  @ApiNotFoundResponse({ description: '清退任务不存在' })
+  getTerminationTask(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.terminationTaskService.get(taskId);
+  }
+
+  @Post('termination-tasks/:taskId/retry')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: '重试失败的强制清退任务（沿用原请求参数）' })
+  @ApiAcceptedResponse({ type: MasterLeaseTerminationTaskDto })
+  @ApiNotFoundResponse({ description: '清退任务不存在' })
+  @ApiBadRequestResponse({ description: '仅失败任务可以重试' })
+  retryTerminationTask(@Param('taskId', ParseUUIDPipe) taskId: string) {
+    return this.terminationTaskService.retry(taskId);
+  }
+
+  @Get(':id/termination-task')
+  @RequirePermissions(PERMISSIONS.MASTER_LEASE_VIEW)
+  @ApiOperation({ summary: '拿房合同最新清退任务（详情页恢复进度入口）' })
+  @ApiOkResponse({ type: MasterLeaseTerminationTaskDto })
+  getLatestTerminationTask(@Param('id', ParseUUIDPipe) id: string) {
+    return this.terminationTaskService.getLatestByMasterLease(id);
   }
 
   @Get(':id/deposit')

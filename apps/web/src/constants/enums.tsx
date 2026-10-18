@@ -16,6 +16,9 @@ import type {
   LeaseRentCycle,
   LeaseStatus,
   MasterLeaseEscalationType,
+  MasterLeaseStatus,
+  MasterLeaseTerminationStepDtoStatus,
+  MasterLeaseTerminationTaskDtoStatus,
   MasterLeaseUtilityBillingMode,
   MeterType,
   PaymentMethod,
@@ -53,6 +56,39 @@ export const LEASE_STATUS: Record<LeaseStatus, EnumMeta> = {
   EXPIRED: meta('已到期', 'warning'),
   RENEWED: meta('已续租', 'cyan'),
   TERMINATED: meta('已终止', 'red'),
+};
+
+/** 拿房合同状态（TERMINATING 为强制清退任务执行中） */
+export const MASTER_LEASE_STATUS: Record<MasterLeaseStatus, EnumMeta> = {
+  DRAFT: meta('草稿', 'default'),
+  ACTIVE: meta('生效中', 'processing'),
+  TERMINATING: meta('终止中', 'warning'),
+  EXPIRED: meta('已到期', 'warning'),
+  RENEWED: meta('已续租', 'cyan'),
+  TERMINATED: meta('已终止', 'red'),
+};
+
+/** 强制清退任务整体状态 */
+export const MASTER_LEASE_TERMINATION_TASK_STATUS: Record<
+  MasterLeaseTerminationTaskDtoStatus,
+  EnumMeta
+> = {
+  PENDING: meta('等待执行', 'default'),
+  RUNNING: meta('执行中', 'processing'),
+  SUCCEEDED: meta('已完成', 'success'),
+  FAILED: meta('失败', 'error'),
+};
+
+/** 强制清退任务单步状态 */
+export const MASTER_LEASE_TERMINATION_STEP_STATUS: Record<
+  MasterLeaseTerminationStepDtoStatus,
+  EnumMeta
+> = {
+  PENDING: meta('等待执行', 'default'),
+  RUNNING: meta('执行中', 'processing'),
+  SUCCEEDED: meta('已完成', 'success'),
+  FAILED: meta('失败', 'error'),
+  SKIPPED: meta('已跳过', 'default'),
 };
 
 export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {

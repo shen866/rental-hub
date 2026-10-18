@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   App,
   Button,
   Descriptions,
@@ -11,11 +12,18 @@ import {
 } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  getApartmentsControllerListQueryKey,
   getExpensesControllerListQueryKey,
+  getLeasesControllerListQueryKey,
+  getMasterLeasesControllerGetByIdQueryKey,
+  getMasterLeasesControllerGetDepositQueryKey,
+  getMasterLeasesControllerGetLatestTerminationTaskQueryKey,
+  getMasterLeasesControllerListQueryKey,
   useExpensesControllerList,
   useMasterLeasesControllerActivate,
   useMasterLeasesControllerGetById,
   useMasterLeasesControllerGetDeposit,
+  useMasterLeasesControllerGetLatestTerminationTask,
 } from '@rental-hub/api-client';
 import type {
   LandlordDepositDetailDto,
@@ -25,12 +33,13 @@ import type {
 import { EnumStatusTag } from '../../components';
 import {
   enumLabel,
-  LEASE_STATUS,
+  MASTER_LEASE_STATUS,
   RENT_CYCLE,
   UTILITY_BILLING_MODE,
 } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
+import { MasterLeaseTerminationTaskPanel } from './MasterLeaseTerminationTaskPanel';
 import { RenewMasterLeaseModal } from './RenewMasterLeaseModal';
 import { TerminateMasterLeaseModal } from './TerminateMasterLeaseModal';
 
@@ -62,7 +71,7 @@ function LeaseDescriptions({ lease }: { lease: MasterLease }) {
         {lease.landlord?.name ?? '-'}
       </Descriptions.Item>
       <Descriptions.Item label="状态">
-        <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
+        <EnumStatusTag map={MASTER_LEASE_STATUS} value={lease.status} />
       </Descriptions.Item>
       <Descriptions.Item label="起止日期">
         {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
@@ -125,7 +134,7 @@ export function MasterLeaseOverviewTab({
   const queryClient = useQueryClient();
 
   const detailQuery = useMasterLeasesControllerGetById(leaseId);
-  const lease = detailQuery.data?.data;
+  const lease = detailQuery.data?.data as MasterLease | undefined;
 
   const expensesQuery = useExpensesControllerList({
     masterLeaseId: leaseId,
@@ -136,6 +145,11 @@ export function MasterLeaseOverviewTab({
   const depositQuery = useMasterLeasesControllerGetDeposit(leaseId);
   const deposit = (depositQuery.data?.data ??
     null) as LandlordDepositDetailDto | null;
+
+  const latestTaskQuery = useMasterLeasesControllerGetLatestTerminationTask(
+    leaseId,
+    { query: { enabled: lease?.status === 'TERMINATING' } },
+  );
 
   const unpaidExpensesTotal = expenses
     .filter((e) => e.status === 'UNPAID' || e.status === 'PENDING')
@@ -149,6 +163,8 @@ export function MasterLeaseOverviewTab({
   const [terminateMode, setTerminateMode] = useState<
     'terminate' | 'force' | null
   >(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const activeTaskId = taskId ?? latestTaskQuery.data?.data?.taskId ?? null;
 
   const refetchDetail = () => {
     void detailQuery.refetch();
@@ -159,6 +175,33 @@ export function MasterLeaseOverviewTab({
     onChanged?.();
     void queryClient.invalidateQueries({
       queryKey: getExpensesControllerListQueryKey({ masterLeaseId: leaseId }),
+    });
+  };
+
+  const handleTaskSettled = () => {
+    refetchDetail();
+    onChanged?.();
+    void queryClient.invalidateQueries({
+      queryKey: getMasterLeasesControllerGetByIdQueryKey(leaseId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getMasterLeasesControllerListQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getMasterLeasesControllerGetDepositQueryKey(leaseId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey:
+        getMasterLeasesControllerGetLatestTerminationTaskQueryKey(leaseId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getExpensesControllerListQueryKey({ masterLeaseId: leaseId }),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getLeasesControllerListQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getApartmentsControllerListQueryKey(),
     });
   };
 
@@ -229,6 +272,22 @@ export function MasterLeaseOverviewTab({
 
       <LeaseDescriptions lease={lease} />
 
+      {lease.status === 'TERMINATING' && !activeTaskId ? (
+        <Alert
+          type="info"
+          showIcon
+          message="合同终止中"
+          description="强制清退任务执行期间公寓仍被占用，不能续租或签订新合同。"
+        />
+      ) : null}
+
+      {activeTaskId ? (
+        <MasterLeaseTerminationTaskPanel
+          taskId={activeTaskId}
+          onSettled={handleTaskSettled}
+        />
+      ) : null}
+
       <RenewMasterLeaseModal
         open={renewOpen}
         lease={lease}
@@ -248,6 +307,9 @@ export function MasterLeaseOverviewTab({
         depositAvailable={depositAvailable}
         onClose={() => setTerminateMode(null)}
         onSaved={handleTerminateSaved}
+        onForceAccepted={(acceptedTaskId) => {
+          setTaskId(acceptedTaskId);
+        }}
       />
     </Space>
   );

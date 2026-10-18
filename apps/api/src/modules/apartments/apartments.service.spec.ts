@@ -20,9 +20,11 @@ import {
   ApartmentOperationStatus,
   ApartmentStatus,
 } from './entities/apartment.entity';
+import { RoomLifecycleService } from './services/room-lifecycle.service';
 
 describe('ApartmentsService', () => {
   let service: ApartmentsService;
+  let roomLifecycle: { releaseOccupiedRooms: jest.Mock };
   let apartmentsRepository: {
     find: jest.Mock;
     findAndCount: jest.Mock;
@@ -52,6 +54,7 @@ describe('ApartmentsService', () => {
     };
     leasesRepository = { count: jest.fn() };
     dataSource = { getRepository: jest.fn(), transaction: jest.fn() };
+    roomLifecycle = { releaseOccupiedRooms: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ApartmentsService,
@@ -61,6 +64,7 @@ describe('ApartmentsService', () => {
         },
         { provide: getRepositoryToken(Lease), useValue: leasesRepository },
         { provide: DataSource, useValue: dataSource },
+        { provide: RoomLifecycleService, useValue: roomLifecycle },
       ],
     }).compile();
     service = module.get(ApartmentsService);
@@ -365,6 +369,24 @@ describe('ApartmentsService', () => {
         status: ApartmentStatus.DRAFT,
       });
       await expect(service.deliver('a1')).rejects.toThrow(BadRequestException);
+    });
+  });
+
+  describe('terminateApartment', () => {
+    it('清空合同指针、公寓置终态并释放仍占用房间', async () => {
+      await service.terminateApartment('a1', {
+        getRepository: () => apartmentsRepository,
+      } as never);
+
+      expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', {
+        currentMasterLeaseId: null,
+        status: ApartmentStatus.TERMINATED,
+        operationStatus: ApartmentOperationStatus.NORMAL,
+      });
+      expect(roomLifecycle.releaseOccupiedRooms).toHaveBeenCalledWith(
+        expect.anything(),
+        'a1',
+      );
     });
   });
 });

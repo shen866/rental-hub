@@ -13,7 +13,10 @@ import {
   useMasterLeasesControllerForceTerminate,
   useMasterLeasesControllerTerminate,
 } from '@rental-hub/api-client';
-import type { TerminateMasterLeaseDto } from '@rental-hub/api-client';
+import type {
+  ForceTerminateMasterLeaseResultDto,
+  TerminateMasterLeaseDto,
+} from '@rental-hub/api-client';
 import {
   enumLabel,
   enumOptions,
@@ -76,6 +79,7 @@ export function TerminateMasterLeaseModal({
   depositAvailable,
   onClose,
   onSaved,
+  onForceAccepted,
 }: {
   open: boolean;
   mode: 'terminate' | 'force';
@@ -85,6 +89,8 @@ export function TerminateMasterLeaseModal({
   depositAvailable: number;
   onClose: () => void;
   onSaved: () => void;
+  /** 强制清退受理后返回 taskId，供合同详情页展示后台进度 */
+  onForceAccepted?: (taskId: string) => void;
 }) {
   const { message, modal } = App.useApp();
   const showError = useErrorMessage();
@@ -133,12 +139,17 @@ export function TerminateMasterLeaseModal({
 
   const forceTerminateMutation = useMasterLeasesControllerForceTerminate({
     mutation: {
-      onSuccess: () => {
-        message.success('强制清退完成，合同已终止');
+      onSuccess: (response) => {
+        const result =
+          response.data as unknown as ForceTerminateMasterLeaseResultDto;
+        message.success('强制清退任务已提交，后台执行中');
         onClose();
         onSaved();
+        onForceAccepted?.(result.taskId);
       },
-      onError: showError,
+      onError: (err) => {
+        showError(err);
+      },
     },
   });
 
@@ -164,7 +175,7 @@ export function TerminateMasterLeaseModal({
           type="warning"
           showIcon
           style={{ marginBottom: 16 }}
-          message="强制清退将逐个办理在住租约退租，再终止拿房合同。清退损失可在退房结算页「登记清退损失」登记为经营支出。"
+          message="强制清退将提交后台任务：逐个办理在住租约退租，再终止拿房合同。受理后可在合同详情查看进度，失败可重试；清退损失可在退房结算页「登记清退损失」登记为经营支出。"
         />
       )}
       <Typography.Paragraph type="secondary">

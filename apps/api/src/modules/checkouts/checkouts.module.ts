@@ -2,11 +2,13 @@ import { RentSettlementService } from './services/rent-settlement.service';
 import { CheckoutQueryService } from './services/checkout-query.service';
 import { CheckoutVoidService } from './services/checkout-void.service';
 import { DepositSettlementService } from './services/deposit-settlement.service';
+import { LandlordCheckoutService } from './services/landlord-checkout.service';
 import { LeaseCheckoutService } from './services/lease-checkout.service';
 import { Module } from '@nestjs/common';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { BillsModule } from '../bills/bills.module';
 import { LeaseDataModule } from '../leases/lease-data.module';
+import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
 import { CheckoutsController } from './checkouts.controller';
 import { LeaseTerminationController } from './controllers/lease-termination.controller';
 import { CheckoutService } from './checkout.service';
@@ -18,7 +20,12 @@ import { CheckoutService } from './checkout.service';
  * CheckoutService 只作为控制器统一入口。
  */
 @Module({
-  imports: [BillsModule, LeaseDataModule, ApartmentsModule],
+  imports: [
+    BillsModule,
+    LeaseDataModule,
+    MasterLeaseDataModule,
+    ApartmentsModule,
+  ],
   controllers: [CheckoutsController, LeaseTerminationController],
   providers: [
     CheckoutService,
@@ -26,8 +33,9 @@ import { CheckoutService } from './checkout.service';
     LeaseCheckoutService,
     CheckoutVoidService,
     DepositSettlementService,
+    LandlordCheckoutService,
     RentSettlementService,
   ],
-  exports: [CheckoutService],
+  exports: [CheckoutService, LandlordCheckoutService],
 })
 export class CheckoutsModule {}

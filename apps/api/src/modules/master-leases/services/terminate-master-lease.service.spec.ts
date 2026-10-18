@@ -1,14 +1,8 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
-import { ApartmentsService, RoomLifecycleService } from '../../apartments';
-import {
-  Apartment,
-  ApartmentOperationStatus,
-  ApartmentStatus,
-} from '../../apartments/entities/apartment.entity';
-import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { DataSource, EntityManager } from 'typeorm';
+import { ApartmentsService } from '../../apartments';
+import { LandlordCheckoutService } from '../../checkouts';
 import {
   Checkout,
   CheckoutStatus,
@@ -17,10 +11,7 @@ import {
   Settlement,
   SettlementStatus,
 } from '../../checkouts/entities/settlement.entity';
-import { ExpenseCategory } from '../../expenses/entities/expense-item.entity';
-import { Expense } from '../../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../../expenses';
-import { ExpensePaymentsService } from '../../expenses';
+import { MasterLeaseExpenseSettlementService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
@@ -29,6 +20,7 @@ import {
   MasterLeaseStatus,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
+import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
 import { MasterLeasesService } from './master-leases.service';
 import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
@@ -37,36 +29,29 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
 type RepoMock = {
-  find: jest.Mock;
   findOne: jest.Mock;
-  create: jest.Mock;
-  save: jest.Mock;
-  update: jest.Mock;
 };
 
 const createRepoMock = (): RepoMock => ({
-  find: jest.fn(),
   findOne: jest.fn(),
-  create: jest.fn((data) => data),
-  save: jest.fn((data) => Promise.resolve(data)),
-  update: jest.fn(),
 });
 
 describe('TerminateMasterLeaseService', () => {
   let service: TerminateMasterLeaseService;
   let checkoutRepo: RepoMock;
   let settlementRepo: RepoMock;
-  let masterLeaseRepo: RepoMock;
-  let expenseRepo: RepoMock;
-  let apartmentRepo: RepoMock;
-  let roomRepo: RepoMock;
   let masterLeasesService: { getById: jest.Mock };
-  let apartmentsService: { setCurrentMasterLease: jest.Mock };
+  let apartmentsService: { terminateApartment: jest.Mock };
+  let landlordCheckout: {
+    createInspectedCheckout: jest.Mock;
+    createSettlementSnapshot: jest.Mock;
+    settleCheckout: jest.Mock;
+  };
   let leaseQueries: { findEffectiveByApartment: jest.Mock };
-  let expenseEngine: { billExpensesUpTo: jest.Mock };
-  let expensePayments: { recordMasterLeasePayment: jest.Mock };
+  let expenseSettlement: { settleUpToTermination: jest.Mock };
   let landlordDepositService: { findByMasterLease: jest.Mock };
   let settleDeposit: { execute: jest.Mock };
+  let masterLeaseLifecycle: { completeTermination: jest.Mock };
 
   const masterLease = {
     id: 'ml1',
@@ -87,15 +72,6 @@ describe('TerminateMasterLeaseService', () => {
   beforeEach(async () => {
     checkoutRepo = createRepoMock();
     settlementRepo = createRepoMock();
-    masterLeaseRepo = createRepoMock();
-    expenseRepo = createRepoMock();
-    roomRepo = createRepoMock();
-    checkoutRepo.save.mockImplementation((data) =>
-      Promise.resolve({ id: 'c1', ...data }),
-    );
-    settlementRepo.save.mockImplementation((data) =>
-      Promise.resolve({ id: 's1', ...data }),
-    );
     checkoutRepo.findOne.mockResolvedValue({
       id: 'c1',
       status: CheckoutStatus.SETTLED,
@@ -104,29 +80,11 @@ describe('TerminateMasterLeaseService', () => {
       id: 's1',
       status: SettlementStatus.SETTLED,
     });
-    // 退房后仍有 400 应付差额（200 为总表水电）
-    expenseRepo.find.mockResolvedValue([
-      {
-        id: 'e1',
-        totalAmount: 1000,
-        paidAmount: 600,
-        items: [
-          { category: ExpenseCategory.RENT, amount: 800 },
-          { category: ExpenseCategory.UTILITY, amount: 200 },
-        ],
-      },
-    ]);
-
-    apartmentRepo = createRepoMock();
     const repoMap = new Map<unknown, RepoMock>([
       [Checkout, checkoutRepo],
       [Settlement, settlementRepo],
-      [MasterLease, masterLeaseRepo],
-      [Expense, expenseRepo],
-      [Apartment, apartmentRepo],
-      [Room, roomRepo],
     ]);
-    const manager = { getRepository: (entity: unknown) => repoMap.get(entity) };
+    const manager = {} as EntityManager;
     const dataSource = {
       getRepository: (entity: unknown) => repoMap.get(entity),
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
@@ -135,12 +93,25 @@ describe('TerminateMasterLeaseService', () => {
     masterLeasesService = {
       getById: jest.fn().mockResolvedValue(masterLease),
     };
-    apartmentsService = { setCurrentMasterLease: jest.fn() };
+    apartmentsService = { terminateApartment: jest.fn() };
+    landlordCheckout = {
+      createInspectedCheckout: jest
+        .fn()
+        .mockResolvedValue({ id: 'c1', status: CheckoutStatus.INSPECTED }),
+      createSettlementSnapshot: jest
+        .fn()
+        .mockResolvedValue({ id: 's1', status: SettlementStatus.SETTLED }),
+      settleCheckout: jest.fn(),
+    };
     leaseQueries = {
       findEffectiveByApartment: jest.fn().mockResolvedValue([]),
     };
-    expenseEngine = { billExpensesUpTo: jest.fn() };
-    expensePayments = { recordMasterLeasePayment: jest.fn() };
+    expenseSettlement = {
+      settleUpToTermination: jest.fn().mockResolvedValue({
+        outstanding: 400,
+        utilityOutstanding: 200,
+      }),
+    };
     landlordDepositService = {
       findByMasterLease: jest.fn().mockResolvedValue({
         id: 'd1',
@@ -152,20 +123,26 @@ describe('TerminateMasterLeaseService', () => {
       }),
     };
     settleDeposit = { execute: jest.fn() };
+    masterLeaseLifecycle = { completeTermination: jest.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TerminateMasterLeaseService,
-        RoomLifecycleService,
-        { provide: getRepositoryToken(Room), useValue: roomRepo },
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeasesService, useValue: masterLeasesService },
         { provide: ApartmentsService, useValue: apartmentsService },
+        { provide: LandlordCheckoutService, useValue: landlordCheckout },
         { provide: LeaseQueryService, useValue: leaseQueries },
-        { provide: ExpenseEngineService, useValue: expenseEngine },
-        { provide: ExpensePaymentsService, useValue: expensePayments },
+        {
+          provide: MasterLeaseExpenseSettlementService,
+          useValue: expenseSettlement,
+        },
         { provide: LandlordDepositService, useValue: landlordDepositService },
         { provide: SettleLandlordDepositService, useValue: settleDeposit },
+        {
+          provide: MasterLeaseLifecycleService,
+          useValue: masterLeaseLifecycle,
+        },
         { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
     }).compile();
@@ -180,6 +157,19 @@ describe('TerminateMasterLeaseService', () => {
     await expect(service.execute('ml1', dto, 'u1')).rejects.toThrow(
       BadRequestException,
     );
+  });
+
+  it('清退任务重试时允许从 TERMINATING 继续', async () => {
+    masterLeasesService.getById.mockResolvedValue({
+      ...masterLease,
+      status: MasterLeaseStatus.TERMINATING,
+    });
+    await expect(service.execute('ml1', dto, 'u1')).rejects.toThrow(
+      BadRequestException,
+    );
+    await expect(
+      service.execute('ml1', dto, 'u1', { allowTerminating: true }),
+    ).resolves.toBeDefined();
   });
 
   it('公寓存在生效租约时 409 并返回待清租约列表', async () => {
@@ -201,43 +191,26 @@ describe('TerminateMasterLeaseService', () => {
         ],
       }),
     );
-    expect(checkoutRepo.save).not.toHaveBeenCalled();
+    expect(landlordCheckout.createInspectedCheckout).not.toHaveBeenCalled();
   });
 
-  it('结清应付时必须指定付款方式', async () => {
-    await expect(
-      service.execute('ml1', { paymentAmount: 100 }, 'u1'),
-    ).rejects.toThrow(BadRequestException);
-  });
-
-  it('退房全流程：Checkout 流转 → 结清应付 → 押金清算 → SETTLED/TERMINATED → 清指针 → 防御性清 OCCUPIED', async () => {
+  it('退房全流程：验收单 → 应付结算 → 押金清算 → 结算快照 → 合同/公寓终止', async () => {
     const result = await service.execute('ml1', dto, 'u1');
 
-    // Checkout 创建即 INSPECTED → SETTLED
-    expect(checkoutRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(landlordCheckout.createInspectedCheckout).toHaveBeenCalledWith(
+      {
         masterLeaseId: 'ml1',
-        status: CheckoutStatus.INSPECTED,
         inspectionNote: '墙面轻微污损',
         damageDeduction: 500,
-      }),
-    );
-    expect(checkoutRepo.update).toHaveBeenCalledWith('c1', {
-      status: CheckoutStatus.SETTLED,
-    });
-
-    // 补齐到期应付 + 现场付款分摊
-    expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml1', {
-      manager: expect.anything(),
-    });
-    expect(expensePayments.recordMasterLeasePayment).toHaveBeenCalledWith(
-      'ml1',
-      'u1',
-      { amount: 600, method: PaymentMethod.BANK_TRANSFER },
+      },
       expect.anything(),
     );
-
-    // 押金清算：被扣 500 + 回收 2500
+    expect(expenseSettlement.settleUpToTermination).toHaveBeenCalledWith(
+      'ml1',
+      { paymentAmount: 600, paymentMethod: PaymentMethod.BANK_TRANSFER },
+      'u1',
+      expect.anything(),
+    );
     expect(settleDeposit.execute).toHaveBeenCalledWith(
       'ml1',
       {
@@ -249,39 +222,27 @@ describe('TerminateMasterLeaseService', () => {
       },
       expect.anything(),
     );
-
-    // Settlement 只读快照：未结差额转 outstandingAmount
-    expect(settlementRepo.create).toHaveBeenCalledWith(
-      expect.objectContaining({
+    expect(landlordCheckout.createSettlementSnapshot).toHaveBeenCalledWith(
+      {
         checkoutId: 'c1',
         masterLeaseId: 'ml1',
-        unpaidAmount: 400,
-        utilityAmount: 200,
-        damageAmount: 500,
-        depositAppliedAmount: 500,
-        depositReturnedAmount: 2500,
-        outstandingAmount: 400,
-        status: SettlementStatus.SETTLED,
-      }),
-    );
-
-    // 合同 TERMINATED + 清当前合同指针 + 防御性清 OCCUPIED
-    expect(masterLeaseRepo.update).toHaveBeenCalledWith(
-      'ml1',
-      expect.objectContaining({ status: MasterLeaseStatus.TERMINATED }),
-    );
-    expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
-      'a1',
-      null,
+        damageDeduction: 500,
+        outstanding: { outstanding: 400, utilityOutstanding: 200 },
+        depositSettlement: { applied: 500, returned: 2500 },
+      },
       expect.anything(),
     );
-    expect(apartmentRepo.update).toHaveBeenCalledWith('a1', {
-      status: ApartmentStatus.TERMINATED,
-      operationStatus: ApartmentOperationStatus.NORMAL,
-    });
-    expect(roomRepo.update).toHaveBeenCalledWith(
-      { apartmentId: 'a1', status: RoomStatus.OCCUPIED },
-      { status: RoomStatus.VACANT },
+    expect(landlordCheckout.settleCheckout).toHaveBeenCalledWith(
+      'c1',
+      expect.anything(),
+    );
+    expect(masterLeaseLifecycle.completeTermination).toHaveBeenCalledWith(
+      expect.anything(),
+      'ml1',
+    );
+    expect(apartmentsService.terminateApartment).toHaveBeenCalledWith(
+      'a1',
+      expect.anything(),
     );
 
     expect(result.masterLease).toBeDefined();
@@ -293,11 +254,11 @@ describe('TerminateMasterLeaseService', () => {
     landlordDepositService.findByMasterLease.mockResolvedValue(null);
     await service.execute('ml1', {}, 'u1');
     expect(settleDeposit.execute).not.toHaveBeenCalled();
-    expect(settlementRepo.create).toHaveBeenCalledWith(
+    expect(landlordCheckout.createSettlementSnapshot).toHaveBeenCalledWith(
       expect.objectContaining({
-        depositAppliedAmount: 0,
-        depositReturnedAmount: 0,
+        depositSettlement: { applied: 0, returned: 0 },
       }),
+      expect.anything(),
     );
   });
 });

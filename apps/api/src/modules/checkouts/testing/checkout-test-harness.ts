@@ -10,6 +10,7 @@ import { DepositTransaction } from '../../leases/entities/deposit-transaction.en
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseLifecycleService } from '../../leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleService } from '../../master-leases';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { CheckoutService } from '../checkout.service';
 import { Checkout } from '../entities/checkout.entity';
@@ -191,6 +192,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       RoomLifecycleService,
       SettlementBillService,
       LeaseLifecycleService,
+      MasterLeaseLifecycleService,
       { provide: getRepositoryToken(Room), useValue: repos.room },
       { provide: getRepositoryToken(Lease), useValue: repos.lease },
       { provide: RentSettlementService, useValue: rentSettlement },
