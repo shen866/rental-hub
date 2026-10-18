@@ -9,11 +9,10 @@ triggers:
       precise: [main]
 
 stages:
-  - stage:
-      name: verify
-      displayName: 校验
-      strategy: naturally
-      trigger: auto
+  - name: verify
+    displayName: 校验
+    strategy: naturally
+    trigger: auto
     steps:
       - step: shell@agent
         name: verify
