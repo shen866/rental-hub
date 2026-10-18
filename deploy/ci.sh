@@ -52,6 +52,9 @@ fi
 echo "→ 安装依赖"
 pnpm install --frozen-lockfile
 
+echo "→ 生成 API 客户端（generated 不入库，服务器需要现场生成）"
+pnpm --filter @rental-hub/api-client codegen
+
 echo "→ 静态检查"
 pnpm lint:ci
 pnpm test:architecture
