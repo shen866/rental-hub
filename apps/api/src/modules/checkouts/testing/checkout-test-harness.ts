@@ -5,10 +5,10 @@ import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill } from '../../bills/entities/bill.entity';
 import { BillItem } from '../../bills/entities/bill-item.entity';
-import { PaymentsService } from '../../bills';
+import { PaymentsService, SettlementBillService } from '../../bills';
 import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService } from '../../leases';
+import { DepositService, LeaseLifecycleService } from '../../leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { CheckoutService } from '../checkout.service';
@@ -25,6 +25,7 @@ import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 export type RepoMock = {
   find: jest.Mock;
   findOne: jest.Mock;
+  findOneByOrFail: jest.Mock;
   findAndCount: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
@@ -58,6 +59,13 @@ export const createRepoMock = (idPrefix: string): RepoMock => {
   return {
     find: jest.fn(),
     findOne: jest.fn(),
+    findOneByOrFail: jest.fn((criteria: { id?: string }) =>
+      Promise.resolve({
+        id: criteria?.id ?? `${idPrefix}-found`,
+        totalAmount: 0,
+        status: 'UNPAID',
+      }),
+    ),
     findAndCount: jest.fn(),
     create: jest.fn((data: Record<string, unknown>) => data),
     save: jest.fn(
@@ -68,7 +76,7 @@ export const createRepoMock = (idPrefix: string): RepoMock => {
           ? data.map((item) => ({ id: `${idPrefix}${++seq}`, ...item }))
           : { id: `${idPrefix}${++seq}`, ...data },
     ),
-    update: jest.fn(),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
     delete: jest.fn(),
     createQueryBuilder: jest.fn(createQueryBuilderMock),
   };
@@ -99,6 +107,8 @@ export type CheckoutTestHarness = {
     nonBillChargeTotal: jest.Mock;
     syncChargeFromBill: jest.Mock;
     recordTransaction: jest.Mock;
+    refundForCheckout: jest.Mock;
+    reverseCheckoutRefunds: jest.Mock;
     remove: jest.Mock;
   };
   paymentsService: { refreshBillTotals: jest.Mock };
@@ -135,6 +145,8 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     nonBillChargeTotal: jest.fn().mockResolvedValue(0),
     syncChargeFromBill: jest.fn(),
     recordTransaction: jest.fn(),
+    refundForCheckout: jest.fn(),
+    reverseCheckoutRefunds: jest.fn(),
     remove: jest.fn(),
   };
   const paymentsService = { refreshBillTotals: jest.fn() };
@@ -177,7 +189,10 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       CheckoutVoidService,
       DepositSettlementService,
       RoomLifecycleService,
+      SettlementBillService,
+      LeaseLifecycleService,
       { provide: getRepositoryToken(Room), useValue: repos.room },
+      { provide: getRepositoryToken(Lease), useValue: repos.lease },
       { provide: RentSettlementService, useValue: rentSettlement },
       { provide: DataSource, useValue: dataSource },
       { provide: PaymentsService, useValue: paymentsService },

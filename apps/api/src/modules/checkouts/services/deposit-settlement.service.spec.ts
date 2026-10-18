@@ -1,12 +1,10 @@
 import { BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { BillCategory } from '../../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { AggregateType, DomainEventType } from '../../events/domain-event';
 import {
   DepositStatus,
   DepositType,
 } from '../../leases/entities/deposit.entity';
-import { DepositTransactionType } from '../../leases/entities/deposit-transaction.entity';
 import { DepositSettlementService } from './deposit-settlement.service';
 import {
   CheckoutTestHarness,
@@ -57,23 +55,14 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       harness.manager,
       'u1',
     );
-    expect(harness.depositService.recordTransaction).toHaveBeenCalledWith(
+    expect(harness.depositService.refundForCheckout).toHaveBeenCalledWith(
       expect.objectContaining({
         depositId: 'd1',
-        type: DepositTransactionType.REFUND,
+        leaseId: 'l1',
         amount: 1000,
         method: PaymentMethod.CASH,
         operatorId: 'u1',
         checkoutId: 'c1',
-      }),
-      harness.manager,
-    );
-    expect(harness.outbox.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        eventType: DomainEventType.DepositSettled,
-        aggregateType: AggregateType.Deposit,
-        aggregateId: 'd1',
-        payload: { depositId: 'd1', leaseId: 'l1' },
       }),
       harness.manager,
     );

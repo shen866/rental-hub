@@ -6,7 +6,6 @@ import {
 import { BillRefund } from '../entities/bill-refund.entity';
 import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
 import { allocateDepositShares } from '../utils/deposit-allocation';
-import { Deposit } from '../../leases/entities/deposit.entity';
 import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
 import {
   And,
@@ -349,16 +348,7 @@ export class PaymentsService {
         throw new BadRequestException(
           '该账单已登记实际退款，请通过退款纠错处理原收款',
         );
-      const linkedDeposits = await manager.getRepository(Deposit).find({
-        where: { billId: payment.billId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      for (const deposit of linkedDeposits) {
-        if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
-          throw new BadRequestException(
-            '押金已退付或结转，请先撤销对应处置后再冲正原收款',
-          );
-      }
+      await this.depositService.assertReversibleByBill(payment.billId, manager);
 
       const reversal = await this.payments(manager).save(
         this.payments(manager).create({

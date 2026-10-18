@@ -7,7 +7,9 @@ import {
 } from '../../../common/utils/date.util';
 import {
   findTenancyReadingAfterMonthInList,
+  findTenancyReadingAtMonth,
   findTenancyReadingAtMonthInList,
+  findTenancyReadingBeforeMonth,
 } from '../../../common/utils/meter-readings';
 import {
   MeterReadingTaskStatus,
@@ -30,6 +32,7 @@ import { MeterReadingTaskDto } from '../dto/meter-reading-task.dto';
 import { lockRoomMeters } from '../utils/lock-meter-bills';
 import { correctMeterReading } from '../utils/correct-meter-reading';
 import { saveMeterReading } from '../utils/save-meter-reading';
+import { billingValue, utilityAmount } from '../utils/meter-usage';
 import {
   BadRequestException,
   Injectable,
@@ -38,9 +41,10 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Between, DataSource, In } from 'typeorm';
+import { Between, DataSource, EntityManager, In } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { MAX_PAGE_SIZE, paginate } from '../../../common/utils/paginate';
+import { addMoney } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
@@ -291,6 +295,93 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
+  }
+
+  /**
+   * 退租终表读数：按退租日终读结算尾期水电并返回应计金额。
+   * 终读月晚于最后出账月时，终读作为该月读数入账，尾期 = 终读月 − 最后出账月读数；
+   * 同月退租时当月用量已随周期账单出账，尾期只轧差「终读 − 当月已出账读数」，
+   * 当月尚无读数（账单缺读数）时终读直接入账、上期取上一月读数，差额计入尾期。
+   * 同月已有读数时以已有读数为止、终读为当前值轧差，不重复写入（重复读数校验由 saveMeterReading 兜底）。
+   */
+  async recordFinalReading(input: {
+    lease: Lease;
+    type: MeterType;
+    tailStart: Date;
+    finalValue: number;
+    terminateDate: Date;
+    manager: EntityManager;
+  }): Promise<number> {
+    const { lease, type, tailStart, finalValue, terminateDate, manager } =
+      input;
+    const meter = await this.metersService.findOrCreateRoomMeter(
+      lease.roomId,
+      type,
+      manager,
+    );
+    const repo = manager.getRepository(MeterReading);
+    const tenancy = { leaseId: lease.id };
+    const finalMonth = monthOf(terminateDate);
+    const lastBilledMonth = monthOf(tailStart);
+    const unitPrice =
+      type === MeterType.WATER ? lease.waterUnitPrice : lease.powerUnitPrice;
+
+    if (finalMonth <= lastBilledMonth) {
+      const monthReading = await findTenancyReadingAtMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      );
+      if (monthReading)
+        return utilityAmount(
+          billingValue(monthReading),
+          addMoney(finalValue, monthReading.usageOffset ?? 0),
+          unitPrice,
+        );
+      await saveMeterReading(manager, {
+        meterId: meter.id,
+        leaseId: lease.id,
+        month: finalMonth,
+        value: finalValue,
+      });
+      const previous = await findTenancyReadingBeforeMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      );
+      return utilityAmount(
+        previous ? billingValue(previous) : meter.initialValue,
+        finalValue,
+        unitPrice,
+      );
+    }
+
+    const current = await saveMeterReading(manager, {
+      meterId: meter.id,
+      leaseId: lease.id,
+      month: finalMonth,
+      value: finalValue,
+    });
+    const previous =
+      (await findTenancyReadingAtMonth(
+        repo,
+        meter.id,
+        lastBilledMonth,
+        tenancy,
+      )) ??
+      (await findTenancyReadingBeforeMonth(
+        repo,
+        meter.id,
+        finalMonth,
+        tenancy,
+      ));
+    return utilityAmount(
+      previous ? billingValue(previous) : meter.initialValue,
+      billingValue(current),
+      unitPrice,
+    );
   }
 
   /**

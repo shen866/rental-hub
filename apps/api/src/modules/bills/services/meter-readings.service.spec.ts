@@ -105,6 +105,7 @@ describe('MeterReadingsService', () => {
         Promise.resolve({
           id: type === MeterType.WATER ? 'mw1' : 'mp1',
           multiplier: 1,
+          initialValue: 0,
         }),
       ),
     };
@@ -202,6 +203,100 @@ describe('MeterReadingsService', () => {
       billsRepo.find.mockResolvedValue([]);
       await service.record(input);
       expect(billingEngine.billUpTo).toHaveBeenCalledWith('l1');
+    });
+  });
+
+  describe('recordFinalReading', () => {
+    const lease = {
+      id: 'l1',
+      roomId: 'r1',
+      waterUnitPrice: 4,
+      powerUnitPrice: 1,
+    };
+    const manager = {
+      getRepository: (entity: unknown) => {
+        if (entity === MeterReading) return meterReadingsRepo;
+        if (entity === Meter) return meterRepo;
+        throw new Error('unexpected repository');
+      },
+    } as never;
+
+    it('终读月晚于最后出账月：终读入账并计算尾期用量', async () => {
+      meterRepo.findOneOrFail.mockResolvedValue({ initialValue: 0 });
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+      meterReadingsRepo.save.mockResolvedValue({
+        id: 'mr-final',
+        month: new Date('2025-02-01T00:00:00Z'),
+        value: 100,
+      });
+
+      const amount = await service.recordFinalReading({
+        lease: lease as never,
+        type: MeterType.WATER,
+        tailStart: new Date('2025-01-01T00:00:00Z'),
+        finalValue: 100,
+        terminateDate: new Date('2025-02-15T00:00:00Z'),
+        manager,
+      });
+
+      expect(meterReadingsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          meterId: 'mw1',
+          leaseId: 'l1',
+          value: 100,
+          month: new Date('2025-02-01T00:00:00Z'),
+        }),
+      );
+      expect(amount).toBe(400);
+    });
+
+    it('同月已有读数：以已有读数为止轧差终读，不重复写入', async () => {
+      meterRepo.findOneOrFail.mockResolvedValue({ initialValue: 0 });
+      meterReadingsRepo.findOne.mockResolvedValue({
+        id: 'mr-jan',
+        month: new Date('2025-01-01T00:00:00Z'),
+        value: 80,
+        usageOffset: 0,
+      });
+
+      const amount = await service.recordFinalReading({
+        lease: lease as never,
+        type: MeterType.WATER,
+        tailStart: new Date('2025-01-01T00:00:00Z'),
+        finalValue: 100,
+        terminateDate: new Date('2025-01-15T00:00:00Z'),
+        manager,
+      });
+
+      expect(meterReadingsRepo.save).not.toHaveBeenCalled();
+      expect(amount).toBe(80);
+    });
+
+    it('同月尚无读数：终读入账，尾期从上一月读数起算', async () => {
+      meterRepo.findOneOrFail.mockResolvedValue({ initialValue: 0 });
+      meterReadingsRepo.findOne
+        .mockResolvedValueOnce(null) // 当月已有读数
+        .mockResolvedValueOnce(null) // saveMeterReading 的 previous
+        .mockResolvedValueOnce(null) // saveMeterReading 的 next
+        .mockResolvedValueOnce(null) // findTenancyReadingAtMonth 最后出账月
+        .mockResolvedValueOnce({ value: 50 }); // findTenancyReadingBeforeMonth
+      meterReadingsRepo.save.mockResolvedValue({
+        id: 'mr-final',
+        month: new Date('2025-01-01T00:00:00Z'),
+        value: 100,
+      });
+
+      const amount = await service.recordFinalReading({
+        lease: lease as never,
+        type: MeterType.WATER,
+        tailStart: new Date('2025-01-01T00:00:00Z'),
+        finalValue: 100,
+        terminateDate: new Date('2025-01-15T00:00:00Z'),
+        manager,
+      });
+
+      expect(meterReadingsRepo.save).toHaveBeenCalled();
+      expect(amount).toBe(200);
     });
   });
 

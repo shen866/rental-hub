@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import { BillCategory } from '../../bills/entities/bill-item.entity';
-import { Bill } from '../../bills/entities/bill.entity';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from '../entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
@@ -154,7 +153,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
             utilityAmount: 100,
           }),
           depositResult: { items: [], refundedAmount: 1000 },
-          settlementBill: { id: 'b1' } as Bill,
+          settlementBillId: 'b1',
           settlementNetAmount: 300,
           unpaidPeriodicAmount: 1200,
         },
@@ -197,7 +196,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
         collected: {
           rentResult: emptyRentResult(),
           depositResult: { items: [], refundedAmount: 1000 },
-          settlementBill: null,
+          settlementBillId: null,
           settlementNetAmount: -1000,
           unpaidPeriodicAmount: 0,
         },

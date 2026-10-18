@@ -2,7 +2,7 @@
 
 > 更新日期：2026-10-18
 >
-> 当前状态：Phase 2 已完成，下一阶段为 Phase 3。
+> 当前状态：Phase 3 已完成，下一阶段为 Phase 4。
 >
 > 本文档同时记录目标方案、具体改动点、验收方式和实施进度。
 
@@ -333,6 +333,8 @@
 
 ## 7. Phase 3：统一账单、租约状态和押金写入
 
+**状态：已完成（2026-10-18）。**
+
 本阶段分为三个可独立交付的小步骤。
 
 ### 7.1 结算账单写入移到 `bills`
@@ -388,6 +390,60 @@ Checkout 调用这些方法，不再直接更新 `Lease`。
 - 账单总额始终等于费用项合计。
 - 收款、退付、冲正和作废后，账单和押金状态一致。
 - 每种业务事实只发布一次事件。
+
+### 7.5 实施结果
+
+7.1 结算账单与终表读数：
+
+- 新增 `apps/api/src/modules/bills/services/settlement-bill.service.ts`：
+  - `createSettlementBill()`：生成编号、名称、账单与费用项，重算总额/状态并发布 `BillGenerated`，返回 `billId / totalAmount / status`；
+  - `voidSettlementBill()`：条目清零、账单 `VOID`、总额清零，保持原退租作废口径；
+  - `reconcileDepositBillForCheckout()`：收敛未收押金账单（独立押金账单单据作废、首期合并账单仅收敛押金条目）。
+- `MeterReadingsService.recordFinalReading()` 接管终表读数保存、同月重复读数校验与尾期水电金额计算；`RentSettlementService` 不再读写 `MeterReading`。
+
+7.2 租约状态：
+
+- `LeaseLifecycleService` 增加：
+  - `startTermination()`：`ACTIVE/EXPIRED → TERMINATING`（条件更新，失败 400）；
+  - `completeTermination()`：`TERMINATING → TERMINATED`，记录终止时间并发布 `LeaseTerminated`；
+  - `restoreAfterTerminationVoid()`：`TERMINATED/TERMINATING → ACTIVE/EXPIRED`，返回恢复前状态与房间 id。
+- 新增 `lease.terminated` 域事件与 payload 类型。
+- `LeaseDataModule` 统一导出生命周期服务；定时任务模块改为依赖 `LeaseDataModule`。
+- Checkout 的退租、发起退租、结算作废不再直接更新 `Lease`：
+  - 一次性退租先完成补出账与结算条目汇总，再进入 `TERMINATING`，避免提前停止 `billUpTo`；
+  - 两阶段发起退租直接进入 `TERMINATING`，结算完成时进入 `TERMINATED`。
+
+7.3 押金写入：
+
+- `DepositService` 增加：
+  - `linkToBill()`：账单落库后回写押金关联；
+  - `assertReversibleByBill()`：收款冲正前锁定并检查关联押金是否已退付/结转；
+  - `refundForCheckout()`：记 REFUND 流水并发布 `DepositSettled`；
+  - `reverseCheckoutRefunds()`：按验收单负冲退付流水。
+- `bills` 不再直接读写 `Deposit`：账单关联经 `linkToBill()`，冲正检查经 `assertReversibleByBill()`。
+- `DepositSettlementService` 只保留结算金额与条目组装，押金与押金账单写入全部委托给归属服务。
+- `DepositSettled` 由实际完成租客押金退付的 `DepositService` 发布；房东押金继续由 `SettleLandlordDepositService` 发布。
+
+事件归属：
+
+| 事件              | 发布模块                                          |
+| ----------------- | ------------------------------------------------- |
+| `BillGenerated`   | `bills`（结算账单服务或出账引擎）                 |
+| `LeaseTerminated` | `leases`（生命周期服务）                          |
+| `DepositSettled`  | `leases`（租客押金）/ `master-leases`（房东押金） |
+| `CheckoutSettled` | `checkouts`                                       |
+
+清理结果：
+
+- Checkout 不再直接写 `Bill`、`BillItem`、`MeterReading`、`Lease`、`Deposit`，仅保留读取与流程编排；
+- `domain-writes` 临时豁免移除 `checkout-void.service.ts` 的租约/押金写入依赖后，仅保留其房东侧合同写入（Phase 4 处理），并移除 `lease-checkout.service.ts`、`deposit-settlement.service.ts` 两个条目。
+
+验证结果：
+
+- 后端全量单元测试：70 个套件、722 个测试通过；
+- 相关端到端测试：`checkouts`、`rent-settlement`、`billing-funds-loop`、`leases-bills`、`apartments`、`imports`、`master-leases`、`force-terminate-master-lease`、`ledger`、`bill-confirmation` 共 10 个套件、85 个测试通过；
+- 架构规则测试通过；
+- 全仓库 ESLint、前后端类型检查、后端构建、格式检查、OpenAPI 一致性检查与 `git diff --check` 通过。
 
 ## 8. Phase 4：整理拿房终止，改造强制清退
 
@@ -625,6 +681,6 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 | Phase 0 | 测试、事件基础设施和边界检查 | 已完成   |
 | Phase 1 | 拆分退租结算服务             | 已完成   |
 | Phase 2 | 统一房间状态修改             | 已完成   |
-| Phase 3 | 统一账单、租约状态和押金写入 | 下一阶段 |
-| Phase 4 | 整理拿房终止，改造强制清退   | 未开始   |
+| Phase 3 | 统一账单、租约状态和押金写入 | 已完成   |
+| Phase 4 | 整理拿房终止，改造强制清退   | 下一阶段 |
 | Phase 5 | 清理定时任务和公共导出       | 未开始   |

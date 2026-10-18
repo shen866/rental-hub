@@ -6,11 +6,9 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService, ApartmentsService } from '../../apartments';
-import { Bill, BillStatus } from '../../bills/entities/bill.entity';
-import { BillItem } from '../../bills/entities/bill-item.entity';
-import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
-import { DepositService } from '../../leases';
+import { SettlementBillService } from '../../bills';
+import { LeaseStatus } from '../../leases/entities/lease.entity';
+import { DepositService, LeaseLifecycleService } from '../../leases';
 import {
   MasterLease,
   MasterLeaseStatus,
@@ -32,6 +30,8 @@ export class CheckoutVoidService {
     private readonly depositService: DepositService,
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly leaseLifecycle: LeaseLifecycleService,
+    private readonly settlementBills: SettlementBillService,
     private readonly checkoutQueries: CheckoutQueryService,
   ) {}
 
@@ -83,64 +83,20 @@ export class CheckoutVoidService {
   ) {
     // 结算账单强制作废（条目清零、总额清零；已发生的收款/退付流水保留留痕）
     if (checkout.settlementBillId) {
-      await manager
-        .getRepository(BillItem)
-        .update({ billId: checkout.settlementBillId }, { amount: 0 });
-      await manager.getRepository(Bill).update(checkout.settlementBillId, {
-        status: BillStatus.VOID,
-        totalAmount: 0,
-      });
-    }
-    await this.reverseDepositRefunds(checkout.id, manager);
-
-    // 锁定租约行后回退，与 terminateLease 的加锁顺序一致，串行化并发结算/作废
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: checkout.leaseId! },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (
-      !lease ||
-      (lease.status !== LeaseStatus.TERMINATED &&
-        lease.status !== LeaseStatus.TERMINATING)
-    )
-      return;
-    // 不定期租约（无结束日）回退为 ACTIVE；固定期限按结束日是否已过判定
-    const restored =
-      lease.endDate !== null &&
-      startOfDay(lease.endDate).isBefore(startOfDay(new Date()), 'day')
-        ? LeaseStatus.EXPIRED
-        : LeaseStatus.ACTIVE;
-    await manager.getRepository(Lease).update(lease.id, {
-      status: restored,
-      terminatedAt: null,
-    });
-    // 仅已终止（结算完成）的退租释放过房间；退租中作废时房间本仍占用
-    if (lease.status === LeaseStatus.TERMINATED) {
-      await this.roomLifecycle.restoreOccupiedRoom(manager, lease.roomId);
-    }
-  }
-
-  /** 按验收单负冲本次押金退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
-  private async reverseDepositRefunds(
-    checkoutId: string,
-    manager: EntityManager,
-  ) {
-    const transactions = await manager
-      .getRepository(DepositTransaction)
-      .find({ where: { checkoutId } });
-    for (const transaction of transactions) {
-      if (transaction.amount <= 0) continue;
-      await this.depositService.recordTransaction(
-        {
-          depositId: transaction.depositId,
-          type: transaction.type,
-          amount: -transaction.amount,
-          method: transaction.method ?? null,
-          checkoutId,
-          note: '结算作废冲回',
-        },
+      await this.settlementBills.voidSettlementBill(
+        checkout.settlementBillId,
         manager,
       );
+    }
+    await this.depositService.reverseCheckoutRefunds(checkout.id, manager);
+
+    // 锁定租约行并回退；仅已终止（结算完成）的退租释放过房间，退租中作废时房间本仍占用
+    const restored = await this.leaseLifecycle.restoreAfterTerminationVoid(
+      manager,
+      checkout.leaseId!,
+    );
+    if (restored?.previousStatus === LeaseStatus.TERMINATED) {
+      await this.roomLifecycle.restoreOccupiedRoom(manager, restored.roomId);
     }
   }
 

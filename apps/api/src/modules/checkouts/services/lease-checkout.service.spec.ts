@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import { BillSource } from '../../bills/entities/bill.entity';
-import { DepositTransactionType } from '../../leases/entities/deposit-transaction.entity';
 import { DepositType } from '../../leases/entities/deposit.entity';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { CheckoutStatus } from '../entities/checkout.entity';
@@ -121,11 +120,11 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         ['损坏扣款（验收定损）', 100],
       ]);
       expect(result.settlementNetAmount).toBe(-1300);
-      // 押金全额记 REFUND 流水并关联验收单
-      expect(harness.depositService.recordTransaction).toHaveBeenCalledWith(
+      // 押金全额通过 DepositService 记 REFUND 流水并关联验收单
+      expect(harness.depositService.refundForCheckout).toHaveBeenCalledWith(
         expect.objectContaining({
           depositId: 'd1',
-          type: DepositTransactionType.REFUND,
+          leaseId: 'l1',
           amount: 1000,
           checkoutId: expect.any(String),
         }),
@@ -156,10 +155,13 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         { id: 'r1', status: 'OCCUPIED' },
         { status: 'VACANT' },
       );
-      expect(harness.repos.lease.update).toHaveBeenCalledWith('l1', {
-        status: 'TERMINATED',
-        terminatedAt: expect.any(Date),
-      });
+      expect(harness.repos.lease.update).toHaveBeenCalledWith(
+        { id: 'l1', status: expect.anything() },
+        {
+          status: 'TERMINATED',
+          terminatedAt: expect.any(Date),
+        },
+      );
       expect(result.unpaidPeriodicAmount).toBe(1200);
     });
 
@@ -315,9 +317,12 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         }),
       );
       // 租约进入退租中（由退租流程接管），房间保持占用；无结算账单/快照
-      expect(harness.repos.lease.update).toHaveBeenCalledWith('l1', {
-        status: LeaseStatus.TERMINATING,
-      });
+      expect(harness.repos.lease.update).toHaveBeenCalledWith(
+        { id: 'l1', status: expect.anything() },
+        {
+          status: LeaseStatus.TERMINATING,
+        },
+      );
       expect(harness.repos.room.update).not.toHaveBeenCalled();
       expect(harness.repos.bill.save).not.toHaveBeenCalled();
       expect(harness.repos.settlement.save).not.toHaveBeenCalled();
@@ -410,10 +415,13 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         }),
       );
       // 结算完成时才终止租约、释放房间
-      expect(harness.repos.lease.update).toHaveBeenCalledWith('l1', {
-        status: 'TERMINATED',
-        terminatedAt: expect.any(Date),
-      });
+      expect(harness.repos.lease.update).toHaveBeenCalledWith(
+        { id: 'l1', status: expect.anything() },
+        {
+          status: 'TERMINATED',
+          terminatedAt: expect.any(Date),
+        },
+      );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
         { id: 'r1', status: 'OCCUPIED' },
         { status: 'VACANT' },

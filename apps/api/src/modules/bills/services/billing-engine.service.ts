@@ -673,9 +673,11 @@ export class BillingEngineService {
           candidate.name === name,
       );
       if (!item) continue;
-      await manager
-        .getRepository(Deposit)
-        .update(deposit.id, { billId: bill.id, itemId: item.id });
+      await this.depositService.linkToBill(
+        deposit.id,
+        { billId: bill.id, itemId: item.id },
+        manager,
+      );
     }
   }
 

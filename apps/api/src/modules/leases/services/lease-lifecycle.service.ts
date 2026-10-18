@@ -1,7 +1,14 @@
 import { businessDateStart } from '../../../common/utils/date.util';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, LessThan, Repository, Raw } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  LessThan,
+  Repository,
+  Raw,
+} from 'typeorm';
 import { startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -47,6 +54,83 @@ export class LeaseLifecycleService {
       ...lease,
       hasExpired: this.hasExpired(lease, today),
     }));
+  }
+
+  /**
+   * 发起退租：ACTIVE/EXPIRED → TERMINATING。
+   * 条件更新保证并发下不会把已终止/续租接替的租约改回退租中。
+   */
+  async startTermination(
+    manager: EntityManager,
+    leaseId: string,
+  ): Promise<void> {
+    const result = await manager.getRepository(Lease).update(
+      {
+        id: leaseId,
+        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+      },
+      { status: LeaseStatus.TERMINATING },
+    );
+    if (!result.affected) {
+      throw new BadRequestException('仅生效租约可以退租');
+    }
+  }
+
+  /** 完成退租：TERMINATING → TERMINATED，记录终止时间并发布租约终止事件。 */
+  async completeTermination(
+    manager: EntityManager,
+    leaseId: string,
+  ): Promise<void> {
+    const result = await manager
+      .getRepository(Lease)
+      .update(
+        { id: leaseId, status: LeaseStatus.TERMINATING },
+        { status: LeaseStatus.TERMINATED, terminatedAt: new Date() },
+      );
+    if (!result.affected) {
+      throw new BadRequestException('仅退租中的租约可以完成终止');
+    }
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.LeaseTerminated,
+        aggregateType: AggregateType.Lease,
+        aggregateId: leaseId,
+        payload: { leaseId },
+      },
+      manager,
+    );
+  }
+
+  /**
+   * 结算作废恢复租约：TERMINATED/TERMINATING → ACTIVE/EXPIRED（按结束日是否已过）。
+   * 返回恢复前状态与房间 id；租约不在可恢复状态时返回 null，供调用方决定是否回退房间占用。
+   */
+  async restoreAfterTerminationVoid(
+    manager: EntityManager,
+    leaseId: string,
+  ): Promise<{ previousStatus: LeaseStatus; roomId: string } | null> {
+    const lease = await manager.getRepository(Lease).findOne({
+      where: { id: leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (
+      !lease ||
+      (lease.status !== LeaseStatus.TERMINATED &&
+        lease.status !== LeaseStatus.TERMINATING)
+    ) {
+      return null;
+    }
+    const previousStatus = lease.status;
+    const restored =
+      lease.endDate !== null &&
+      startOfDay(lease.endDate).isBefore(startOfDay(new Date()), 'day')
+        ? LeaseStatus.EXPIRED
+        : LeaseStatus.ACTIVE;
+    await manager.getRepository(Lease).update(lease.id, {
+      status: restored,
+      terminatedAt: null,
+    });
+    return { previousStatus, roomId: lease.roomId };
   }
 
   /**

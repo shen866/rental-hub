@@ -1,4 +1,3 @@
-import type { Bill } from '../../bills/entities/bill.entity';
 import type { BillItem } from '../../bills/entities/bill-item.entity';
 import type { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import type { Lease } from '../../leases/entities/lease.entity';
@@ -55,11 +54,11 @@ export type PenaltyAmounts = {
   landlordCompensationAmount: number;
 };
 
-/** 结算编排的中间结果：租金/水电/押金条目、结算账单与未收余额 */
+/** 结算编排的中间结果：租金/水电/押金条目、结算账单 id 与未收余额 */
 export type CollectedSettlement = {
   rentResult: SettlementItemsResult;
   depositResult: DepositSettlementResult;
-  settlementBill: Bill | null;
+  settlementBillId: string | null;
   settlementNetAmount: number;
   unpaidPeriodicAmount: number;
 };

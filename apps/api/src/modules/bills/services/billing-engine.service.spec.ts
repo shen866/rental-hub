@@ -55,7 +55,11 @@ describe('BillingEngineService', () => {
   let leasesRepo: RepoMock;
   let paymentsService: { refreshBillTotals: jest.Mock };
   let leaseQueryService: { findById: jest.Mock; findActive: jest.Mock };
-  let depositService: { create: jest.Mock; findByLeaseId: jest.Mock };
+  let depositService: {
+    create: jest.Mock;
+    findByLeaseId: jest.Mock;
+    linkToBill: jest.Mock;
+  };
   let depositsRepo: RepoMock;
   let metersService: {
     findRoomMeter: jest.Mock;
@@ -182,6 +186,7 @@ describe('BillingEngineService', () => {
           }),
       ),
       findByLeaseId: jest.fn().mockResolvedValue([]),
+      linkToBill: jest.fn(),
     };
     depositsRepo = createRepoMock();
     // 分表按类型解析：水表 mw1 / 电表 mp1（倍率 1）
@@ -823,13 +828,15 @@ describe('BillingEngineService', () => {
         }),
       );
       // 落库后按条目名称回写押金台账关联
-      expect(depositsRepo.update).toHaveBeenCalledWith(
+      expect(depositService.linkToBill).toHaveBeenCalledWith(
         'd-ROOM',
         expect.objectContaining({ billId: 'b1' }),
+        expect.anything(),
       );
-      expect(depositsRepo.update).toHaveBeenCalledWith(
+      expect(depositService.linkToBill).toHaveBeenCalledWith(
         'd-KEY',
         expect.objectContaining({ billId: 'b1' }),
+        expect.anything(),
       );
     });
 
@@ -891,7 +898,7 @@ describe('BillingEngineService', () => {
         Partial<BillItem>
       >;
       expect(items).toHaveLength(2);
-      expect(depositsRepo.update).not.toHaveBeenCalled();
+      expect(depositService.linkToBill).not.toHaveBeenCalled();
     });
 
     it('非首期出账日不并押金条目', async () => {

@@ -71,15 +71,9 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       status: 'VOID',
       totalAmount: 0,
     });
-    // 押金退付流水负冲
-    expect(harness.depositService.recordTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        depositId: 'd1',
-        type: DepositTransactionType.REFUND,
-        amount: -1000,
-        checkoutId: 'c1',
-        note: '结算作废冲回',
-      }),
+    // 押金退付流水负冲统一委托押金服务
+    expect(harness.depositService.reverseCheckoutRefunds).toHaveBeenCalledWith(
+      'c1',
       expect.anything(),
     );
     // 租约回退 ACTIVE（结束日在未来）、清空终止时间
@@ -94,7 +88,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     );
   });
 
-  it('已负冲的押金流水不重复冲回', async () => {
+  it('作废时委托押金服务统一负冲退付流水', async () => {
     harness.repos.checkout.findOne
       .mockResolvedValueOnce({
         id: 'c1',
@@ -120,7 +114,10 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     );
 
     await service.void('c1', '重算');
-    expect(harness.depositService.recordTransaction).not.toHaveBeenCalled();
+    expect(harness.depositService.reverseCheckoutRefunds).toHaveBeenCalledWith(
+      'c1',
+      expect.anything(),
+    );
   });
 
   it('结束日已过：租约回退 EXPIRED', async () => {
