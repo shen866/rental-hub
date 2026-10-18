@@ -33,7 +33,7 @@ stages:
         strategy:
           retry: '0'
         script: |
-          set -euo pipefail
+          set -eu
           cd /opt/rental-hub
           ./deploy/ci.sh
 
@@ -55,7 +55,7 @@ stages:
         strategy:
           retry: '0'
         script: |
-          set -euo pipefail
+          set -eu
           cd /opt/rental-hub
           ./deploy/build.sh
 
@@ -77,7 +77,7 @@ stages:
         strategy:
           retry: '0'
         script: |
-          set -euo pipefail
+          set -eu
           cd /opt/rental-hub
           ./deploy/release.sh --env staging
 
@@ -99,6 +99,6 @@ stages:
         strategy:
           retry: '0'
         script: |
-          set -euo pipefail
+          set -eu
           cd /opt/rental-hub
           ./deploy/release.sh --env production
