@@ -4,6 +4,7 @@ displayName: rental-hub 构建部署
 
 # 仅在 main 推送时触发；PR 走 ci.yml。
 triggers:
+  trigger: auto
   push:
     branches:
       precise: [main]
@@ -18,12 +19,16 @@ stages:
     displayName: 校验
     strategy: naturally
     trigger: auto
+    executor: []
     steps:
       - step: shell@agent
         name: verify
         displayName: lint / typecheck / test
         # 替换为 Gitee Go 主机组标识（企业设置 → 主机管理）
         hostGroupID: YOUR_HOST_GROUP_ID
+        notify: []
+        strategy:
+          retry: '0'
         script: |
           set -euo pipefail
           cd /opt/rental-hub
@@ -34,11 +39,15 @@ stages:
     displayName: 构建镜像
     strategy: naturally
     trigger: auto
+    executor: []
     steps:
       - step: shell@agent
         name: build
         displayName: docker build api/web
         hostGroupID: YOUR_HOST_GROUP_ID
+        notify: []
+        strategy:
+          retry: '0'
         script: |
           set -euo pipefail
           cd /opt/rental-hub
@@ -49,11 +58,15 @@ stages:
     displayName: 部署 staging
     strategy: naturally
     trigger: auto
+    executor: []
     steps:
       - step: shell@agent
         name: deploy-staging
         displayName: deploy.sh --env staging
         hostGroupID: YOUR_HOST_GROUP_ID
+        notify: []
+        strategy:
+          retry: '0'
         script: |
           set -euo pipefail
           cd /opt/rental-hub
@@ -64,11 +77,15 @@ stages:
     displayName: 部署 production（手动）
     strategy: naturally
     trigger: manual
+    executor: []
     steps:
       - step: shell@agent
         name: deploy-production
         displayName: deploy.sh --env production
         hostGroupID: YOUR_HOST_GROUP_ID
+        notify: []
+        strategy:
+          retry: '0'
         script: |
           set -euo pipefail
           cd /opt/rental-hub

@@ -4,6 +4,7 @@ displayName: rental-hub 校验
 
 # PR 只做质量门禁，不构建、不部署。
 triggers:
+  trigger: auto
   pr:
     branches:
       precise: [main]
@@ -13,12 +14,16 @@ stages:
     displayName: 校验
     strategy: naturally
     trigger: auto
+    executor: []
     steps:
       - step: shell@agent
         name: verify
         displayName: lint / typecheck / test
         # 替换为 Gitee Go 主机组标识（企业设置 → 主机管理）
         hostGroupID: YOUR_HOST_GROUP_ID
+        notify: []
+        strategy:
+          retry: '0'
         script: |
           set -euo pipefail
           cd /opt/rental-hub
