@@ -1,6 +1,6 @@
 version: '1.0'
 name: rental-hub-release
-displayName: rental-hub 构建部署
+displayName: rental-hub构建部署
 
 # 仅在 main 推送时触发；PR 走 ci.yml。
 triggers:
@@ -23,9 +23,12 @@ stages:
     steps:
       - step: shell@agent
         name: verify
-        displayName: lint / typecheck / test
-        # 替换为 Gitee Go 主机组标识（企业设置 → 主机管理）
-        hostGroupID: YOUR_HOST_GROUP_ID
+        displayName: lint-typecheck-test
+        # Gitee Go 主机组 tx4c；主机组变更时同步替换 5 处
+        hostGroupID:
+          ID: tx4c
+          hostID:
+            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
         notify: []
         strategy:
           retry: '0'
@@ -43,8 +46,11 @@ stages:
     steps:
       - step: shell@agent
         name: build
-        displayName: docker build api/web
-        hostGroupID: YOUR_HOST_GROUP_ID
+        displayName: docker-build-api-web
+        hostGroupID:
+          ID: tx4c
+          hostID:
+            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
         notify: []
         strategy:
           retry: '0'
@@ -55,15 +61,18 @@ stages:
 
   # 3) 自动部署 staging；不需要 staging 时删除本阶段
   - name: deploy-staging
-    displayName: 部署 staging
+    displayName: 部署staging
     strategy: naturally
     trigger: auto
     executor: []
     steps:
       - step: shell@agent
         name: deploy-staging
-        displayName: deploy.sh --env staging
-        hostGroupID: YOUR_HOST_GROUP_ID
+        displayName: deploy-staging
+        hostGroupID:
+          ID: tx4c
+          hostID:
+            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
         notify: []
         strategy:
           retry: '0'
@@ -74,15 +83,18 @@ stages:
 
   # 4) production 手动触发：staging 成功后点击执行
   - name: deploy-production
-    displayName: 部署 production（手动）
+    displayName: 部署production
     strategy: naturally
     trigger: manual
     executor: []
     steps:
       - step: shell@agent
         name: deploy-production
-        displayName: deploy.sh --env production
-        hostGroupID: YOUR_HOST_GROUP_ID
+        displayName: deploy-production
+        hostGroupID:
+          ID: tx4c
+          hostID:
+            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
         notify: []
         strategy:
           retry: '0'
