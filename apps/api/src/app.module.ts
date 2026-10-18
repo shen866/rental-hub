@@ -18,8 +18,6 @@ import { LeasesModule } from './modules/leases/leases.module';
 import { LedgerModule } from './modules/ledger/ledger.module';
 import { MasterLeasesModule } from './modules/master-leases/master-leases.module';
 import { IdentityModule } from './modules/identity/identity.module';
-import { BillingScheduleModule } from './modules/scheduling/billing-schedule.module';
-import { LeaseLifecycleScheduleModule } from './modules/scheduling/lease-lifecycle-schedule.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { InvestmentsModule } from './modules/investments/investments.module';
 import { SetupModule } from './modules/setup/setup.module';
@@ -53,8 +51,6 @@ import { HealthModule } from './health/health.module';
     MasterLeasesModule,
     ExpensesModule,
     LedgerModule,
-    BillingScheduleModule,
-    LeaseLifecycleScheduleModule,
     ImportsModule,
     InvestmentsModule,
   ],

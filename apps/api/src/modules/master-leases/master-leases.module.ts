@@ -7,7 +7,8 @@ import { CheckoutsModule } from '../checkouts/checkouts.module';
 import { ExpensesModule } from '../expenses/expenses.module';
 import { LandlordsModule } from '../landlords/landlords.module';
 import { LeaseDataModule } from '../leases/lease-data.module';
-import { MasterLeaseDataModule } from './master-lease-data.module';
+import { MasterLeaseDepositModule } from './master-lease-deposit.module';
+import { MasterLeaseLifecycleModule } from './master-lease-lifecycle.module';
 import { MasterLeasesController } from './master-leases.controller';
 import { LandlordDepositsController } from './controllers/landlord-deposits.controller';
 import { MasterLease } from './entities/master-lease.entity';
@@ -15,6 +16,7 @@ import { MasterLeaseTerminationTask } from './entities/master-lease-termination-
 import { MasterLeaseTerminationTaskStep } from './entities/master-lease-termination-task-step.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ExpireMasterLeasesService } from './services/expire-master-leases.service';
+import { MasterLeaseExpiryJob } from './services/master-lease-expiry.job';
 import { MasterLeaseTerminationTaskRunner } from './services/master-lease-termination-task.runner';
 import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
@@ -34,7 +36,8 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     LandlordsModule,
     LeaseDataModule,
     CheckoutsModule,
-    MasterLeaseDataModule,
+    MasterLeaseDepositModule,
+    MasterLeaseLifecycleModule,
     ExpensesModule,
     TypeOrmModule.forFeature([
       MasterLease,
@@ -55,7 +58,7 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     MasterLeaseTerminationTaskRunner,
     SettleLandlordDepositService,
     ExpireMasterLeasesService,
+    MasterLeaseExpiryJob,
   ],
-  exports: [MasterLeasesService, ExpireMasterLeasesService],
 })
 export class MasterLeasesModule {}

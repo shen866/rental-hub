@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Lease } from '../leases/entities/lease.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { ApartmentsController } from './apartments.controller';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentDeliveryOverdueJob } from './services/apartment-delivery-overdue.job';
@@ -16,6 +17,7 @@ import { RoomsService } from './rooms.service';
 
 @Module({
   imports: [
+    MasterLeaseLifecycleModule,
     TypeOrmModule.forFeature([Apartment, Room, Meter, Lease, MasterLease]),
   ],
   controllers: [ApartmentsController, RoomsController, MetersController],
@@ -26,11 +28,6 @@ import { RoomsService } from './rooms.service';
     RoomLifecycleService,
     ApartmentDeliveryOverdueJob,
   ],
-  exports: [
-    ApartmentsService,
-    RoomsService,
-    MetersService,
-    RoomLifecycleService,
-  ],
+  exports: [ApartmentsService, MetersService, RoomLifecycleService],
 })
 export class ApartmentsModule {}

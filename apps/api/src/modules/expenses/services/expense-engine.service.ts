@@ -34,7 +34,10 @@ import {
   MasterLease,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
-import { MasterLeaseQueryService } from '../../master-leases';
+import {
+  MasterLeaseLifecycleService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import {
@@ -57,6 +60,7 @@ export class ExpenseEngineService {
     private readonly dataSource: DataSource,
     private readonly paymentsService: ExpensePaymentsService,
     private readonly masterLeaseQueries: MasterLeaseQueryService,
+    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
     private readonly metersService: MetersService,
   ) {}
 
@@ -351,9 +355,11 @@ export class ExpenseEngineService {
       cursor = cursor.add(months, 'month');
       processed += 1;
     }
-    await manager.getRepository(MasterLease).update(masterLease.id, {
-      nextBillingDate: cursor.toDate(),
-    });
+    await this.masterLeaseLifecycle.advanceBillingCursor(
+      manager,
+      masterLease.id,
+      cursor.toDate(),
+    );
     return { expenseIds };
   }
 

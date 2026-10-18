@@ -105,4 +105,43 @@ export class MasterLeaseLifecycleService {
     });
     return { previousStatus, apartmentId: masterLease.apartmentId };
   }
+
+  /** 应付出账完成后推进合同出账游标 */
+  async advanceBillingCursor(
+    manager: EntityManager,
+    masterLeaseId: string,
+    nextBillingDate: Date,
+  ): Promise<void> {
+    await manager
+      .getRepository(MasterLease)
+      .update(masterLeaseId, { nextBillingDate });
+  }
+
+  /** 应付作废：仅当游标为空或晚于该出账日时回滚 */
+  async resetBillingCursorIfAfter(
+    manager: EntityManager,
+    masterLeaseId: string,
+    billingDate: Date,
+  ): Promise<void> {
+    await manager
+      .getRepository(MasterLease)
+      .createQueryBuilder()
+      .update()
+      .set({ nextBillingDate: billingDate })
+      .where('id = :masterLeaseId')
+      .andWhere('"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate')
+      .setParameters({ masterLeaseId, billingDate })
+      .execute();
+  }
+
+  /** 确认实际交付：写入合同 deliveredAt */
+  async markDelivered(
+    manager: EntityManager,
+    masterLeaseId: string,
+    deliveredAt: Date,
+  ): Promise<void> {
+    await manager
+      .getRepository(MasterLease)
+      .update(masterLeaseId, { deliveredAt });
+  }
 }

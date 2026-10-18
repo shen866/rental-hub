@@ -3,7 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases';
+import { DepositService, LeaseBillingCursorService } from '../../leases';
 import { BillsService } from './bills.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
@@ -102,6 +102,10 @@ describe('BillsService', () => {
         BillsService,
         { provide: DataSource, useValue: dataSource },
         { provide: DepositService, useValue: depositService },
+        {
+          provide: LeaseBillingCursorService,
+          useValue: { advance: jest.fn(), resetIfAfter: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(BillsService);

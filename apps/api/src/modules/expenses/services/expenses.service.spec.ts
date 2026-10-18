@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleService } from '../../master-leases';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
@@ -50,6 +51,13 @@ describe('ExpensesService.recordUtilityBill', () => {
         ExpensesService,
         { provide: DataSource, useValue: dataSource },
         { provide: ExpensePaymentsService, useValue: expensePayments },
+        {
+          provide: MasterLeaseLifecycleService,
+          useValue: {
+            advanceBillingCursor: jest.fn(),
+            resetBillingCursorIfAfter: jest.fn(),
+          },
+        },
       ],
     }).compile();
     service = module.get(ExpensesService);
@@ -154,6 +162,13 @@ describe('ExpensesService.void / remove', () => {
         ExpensesService,
         { provide: DataSource, useValue: dataSource },
         { provide: ExpensePaymentsService, useValue: expensePayments },
+        {
+          provide: MasterLeaseLifecycleService,
+          useValue: {
+            advanceBillingCursor: jest.fn(),
+            resetBillingCursorIfAfter: jest.fn(),
+          },
+        },
       ],
     }).compile();
     service = module.get(ExpensesService);
@@ -310,6 +325,13 @@ describe('ExpensesService.summary', () => {
         ExpensesService,
         { provide: DataSource, useValue: dataSource },
         { provide: ExpensePaymentsService, useValue: expensePayments },
+        {
+          provide: MasterLeaseLifecycleService,
+          useValue: {
+            advanceBillingCursor: jest.fn(),
+            resetBillingCursorIfAfter: jest.fn(),
+          },
+        },
       ],
     }).compile();
     service = module.get(ExpensesService);

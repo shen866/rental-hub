@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
-import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
+import { MasterLeaseDepositModule } from '../master-leases/master-lease-deposit.module';
 import { ImportBatch } from './entities/import-batch.entity';
 import { ApartmentMasterLeaseImporter } from './importers/apartment-master-lease-importer';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
@@ -21,7 +21,7 @@ import { ImportsService } from './imports.service';
   imports: [
     TypeOrmModule.forFeature([ImportBatch]),
     ApartmentsModule,
-    MasterLeaseDataModule,
+    MasterLeaseDepositModule,
   ],
   controllers: [MigrationImportsController],
   providers: [

@@ -15,7 +15,11 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import { DepositService, LeaseQueryService } from '../../leases';
+import {
+  DepositService,
+  LeaseBillingCursorService,
+  LeaseQueryService,
+} from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
@@ -259,6 +263,7 @@ describe('BillingEngineService', () => {
         { provide: PaymentsService, useValue: paymentsService },
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
+        LeaseBillingCursorService,
         { provide: MetersService, useValue: metersService },
         { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
@@ -1299,6 +1304,12 @@ describe('BillingEngineService', () => {
           paymentsService as unknown as PaymentsService,
           leaseQueryService as unknown as LeaseQueryService,
           depositService as unknown as DepositService,
+          {
+            advance: jest.fn((_manager, id: string, date: Date) =>
+              importedLeaseRepo.update(id, { nextBillingDate: date }),
+            ),
+            resetIfAfter: jest.fn(),
+          } as unknown as LeaseBillingCursorService,
           metersService as unknown as MetersService,
           { record: jest.fn() } as unknown as OutboxPublisher,
         ),

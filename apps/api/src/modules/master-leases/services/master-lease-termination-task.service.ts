@@ -85,7 +85,9 @@ export class MasterLeaseTerminationTaskService {
     const task = await this.tasks.findOne({
       where: { id: taskId },
       relations: { steps: true },
-      order: { steps: { createdAt: 'ASC' } },
+      order: {
+        steps: { stepType: 'ASC', roomNo: 'ASC', createdAt: 'ASC' },
+      },
     });
     if (!task) throw new NotFoundException('清退任务不存在');
     return this.toDto(task);
@@ -98,7 +100,10 @@ export class MasterLeaseTerminationTaskService {
     const task = await this.tasks.findOne({
       where: { masterLeaseId },
       relations: { steps: true },
-      order: { createdAt: 'DESC', steps: { createdAt: 'ASC' } },
+      order: {
+        createdAt: 'DESC',
+        steps: { stepType: 'ASC', roomNo: 'ASC', createdAt: 'ASC' },
+      },
     });
     return task ? this.toDto(task) : null;
   }

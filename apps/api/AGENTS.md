@@ -9,7 +9,8 @@ apps/api/
 ├── src/
 │   ├── modules/        # 业务域模块：apartments / auth / bills / checkouts / events /
 │   │                   # expenses / identity / imports / investments（投资测算）/ landlords /
-│   │                   # leases / ledger / master-leases / scheduling / setup / tenants
+│   │                   # leases / ledger / master-leases / setup / tenants
+│   │                   # 每个域内可拆 Data（只读查询）/ 写入 / 生命周期模块
 │   ├── common/         # decorators / dto / filters / guards / interceptors / utils
 │   ├── config/         # app.config / database.config / env.validation（zod 校验）
 │   ├── shared/         # database（TypeORM DatabaseModule、decimal transformer）、
@@ -31,10 +32,33 @@ apps/api/
   2. 对方的 `*.module.ts` 模块类（仅限其 exports）；
   3. 对方的 `index.ts` 门面 barrel（仅导出服务/类型/纯函数，**严禁导出模块类**，避免 ESM 循环加载）；
   4. `identity/permissions.constants.ts` 共享权限常量。
-- 跨域只读查询经对方的 Data 模块（如 `lease-data.module.ts`、`master-lease-data.module.ts`，本质是上述第 2 条通道的特例）。
+- 跨域只读查询经对方的 Data 模块（如 `lease-data.module.ts`、`master-lease-data.module.ts`，本质是上述第 2 条通道的特例）。Data 模块只提供查询，不导出写入服务。
+- 跨域写入必须经归属域的写入模块：租客押金 `LeaseDepositModule`、租约状态 `LeaseLifecycleModule`、房东押金 `MasterLeaseDepositModule`、拿房合同状态 `MasterLeaseLifecycleModule`。
 - 规则已是 error 级（ESLint `boundaries/dependencies`，见根目录 `eslint.config.mjs`），新增跨域依赖必须走上述通道，CI 会直接拦截。
-- 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务；`eslint.config.mjs` 的 `allowFiles` 仅是存量豁免，随重构逐文件移除，禁止新增条目。
+- 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务；`eslint.config.mjs` 的 `allowFiles` 仅是存量豁免（当前只剩历史迁移导入），随重构逐文件移除，禁止新增条目。
 - 必须在请求数据库事务内完成的跨域变更使用同步公开服务；Outbox 事件只用于允许稍后处理的审计、通知、报表等下游。异步消费者必须等待处理完成、向 dispatcher 传递异常，并保证重复投递不会重复产生业务结果。
+
+## 数据归属与唯一写入口
+
+| 数据                     | 归属模块      | 写入入口                                                                                      |
+| ------------------------ | ------------- | --------------------------------------------------------------------------------------------- |
+| 房间档案与状态           | apartments    | `RoomLifecycleService`（签约/激活/退租/作废/拿房终止/导入/人工编辑）                          |
+| 账单、费用项、抄表、收款 | bills         | `BillingEngineService` / `SettlementBillService` / `MeterReadingsService` / `PaymentsService` |
+| 租约状态、租约费用       | leases        | `LeaseLifecycleService` / `LeasesService`                                                     |
+| 租客押金与押金流水       | leases        | `DepositService`（`LeaseDepositModule`）                                                      |
+| 验收单、结算单           | checkouts     | `LeaseCheckoutService` / `CheckoutVoidService` / `LandlordCheckoutService`                    |
+| 拿房合同状态             | master-leases | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
+| 房东押金与押金流水       | master-leases | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
+| 应付、付款               | expenses      | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
+| 领域事件                 | events        | `OutboxPublisher`（与业务变更同事务写入）                                                     |
+
+跨域写服务必须接收调用方 `EntityManager` 并留在同一事务；不得在子服务内擅自开启新事务。历史迁移导入仍是存量多域直写豁免，新增导入逻辑优先复用上述写入服务。
+
+## 同步流程与后台任务
+
+- **请求内同步完成**：签约、激活、退租结算、收款/退款/冲正、普通拿房终止、房间状态变更。请求结束即返回最终状态。
+- **后台任务**：强制清退。接口返回 202 + `taskId`，任务/步骤表记录进度；只有 `FAILED` 任务可重试，重试沿用原请求并跳过已成功步骤；应用启动时把中断的 `RUNNING` 任务恢复为 `PENDING` 继续执行。
+- 强制清退期间拿房合同为 `TERMINATING`：仍占用公寓、禁止新合同，但不参与续租/自动到期/周期出账。失败保留该状态并通过任务入口重试。
 
 ## 运行时架构要点
 
@@ -43,7 +67,7 @@ apps/api/
 - 全局守卫：`SystemReadyGuard`（未初始化时拦截）、`ThrottlerGuard`（60s/120 次）；鉴权用 `JwtAuthGuard` + `PermissionsGuard`，装饰器：`@Public()`、`@RequirePermissions(...)`、`@CurrentUser()`。
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
-- `@nestjs/schedule` 定时任务：`scheduling` 模块的账单生成（billing-schedule）。
+- `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件。已删除独立 `scheduling` 模块。
 - 生产容器启动时自动执行迁移（`RUN_MIGRATIONS=true`，entrypoint 默认），迁移失败进程退出、容器 unhealthy。
 
 ## 命令

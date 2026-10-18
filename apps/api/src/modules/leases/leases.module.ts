@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
-import { Meter } from '../apartments/entities/meter.entity';
 import { Room } from '../apartments/entities/room.entity';
 import { BillsModule } from '../bills/bills.module';
 import { Tenant } from '../tenants/entities/tenant.entity';
@@ -9,14 +8,15 @@ import { LeasesService } from './services/leases.service';
 import { ActivateLeaseService } from './services/activate-lease.service';
 import { SignLeaseService } from './services/sign-lease.service';
 import { RenewLeaseService } from './services/renew-lease.service';
-import { Deposit } from './entities/deposit.entity';
-import { DepositTransaction } from './entities/deposit-transaction.entity';
 import { FeeType } from './entities/fee-type.entity';
 import { LeaseFee } from './entities/lease-fee.entity';
 import { Lease } from './entities/lease.entity';
 import { LeaseContract } from './entities/lease-contract.entity';
 import { LeaseContractsService } from './services/lease-contracts.service';
 import { LeaseDataModule } from './lease-data.module';
+import { LeaseDepositModule } from './lease-deposit.module';
+import { LeaseLifecycleModule } from './lease-lifecycle.module';
+import { LeaseLifecycleJob } from './services/lease-lifecycle.job';
 import { LeasesController } from './controllers/leases.controller';
 import { LeaseContractsController } from './controllers/lease-contracts.controller';
 import { DepositsController } from './controllers/deposits.controller';
@@ -34,17 +34,16 @@ import { FeeTypesService } from './services/fee-types.service';
   imports: [
     BillsModule,
     LeaseDataModule,
+    LeaseDepositModule,
+    LeaseLifecycleModule,
     ApartmentsModule,
     TypeOrmModule.forFeature([
       Lease,
       LeaseFee,
       FeeType,
-      Deposit,
-      DepositTransaction,
       LeaseContract,
       Room,
       Tenant,
-      Meter,
     ]),
   ],
   controllers: [
@@ -60,7 +59,7 @@ import { FeeTypesService } from './services/fee-types.service';
     RenewLeaseService,
     LeaseContractsService,
     FeeTypesService,
+    LeaseLifecycleJob,
   ],
-  exports: [LeasesService],
 })
 export class LeasesModule {}
