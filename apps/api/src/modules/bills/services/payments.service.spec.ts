@@ -125,6 +125,7 @@ describe('PaymentsService', () => {
   let depositService: {
     listByBillId: jest.Mock;
     syncChargeFromBill: jest.Mock;
+    assertReversibleByBill: jest.Mock;
   };
   let outbox: { record: jest.Mock };
 
@@ -136,6 +137,7 @@ describe('PaymentsService', () => {
     depositService = {
       listByBillId: jest.fn().mockResolvedValue([]),
       syncChargeFromBill: jest.fn(),
+      assertReversibleByBill: jest.fn(),
     };
     outbox = { record: jest.fn() };
 

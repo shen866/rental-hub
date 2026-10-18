@@ -14,6 +14,8 @@ export const DomainEventType = {
   LeaseActivated: 'lease.activated',
   /** 租约到期自动续租（固定期限 → 不定期，无固定结束日） */
   LeaseAutoRenewed: 'lease.auto-renewed',
+  /** 租约终止（租客侧退租结算完成） */
+  LeaseTerminated: 'lease.terminated',
   /** 拿房合同签约（创建即生效） */
   MasterLeaseSigned: 'master-lease.signed',
   /** 账单生成（周期/押金/退租结算/续租补差） */
@@ -58,6 +60,7 @@ export type DomainEventPayloadMap = {
   [DomainEventType.LeaseSigned]: { leaseId: string };
   [DomainEventType.LeaseActivated]: { leaseId: string };
   [DomainEventType.LeaseAutoRenewed]: { leaseId: string };
+  [DomainEventType.LeaseTerminated]: { leaseId: string };
   [DomainEventType.MasterLeaseSigned]: { masterLeaseId: string };
   [DomainEventType.BillGenerated]: { billId: string; leaseId: string };
   [DomainEventType.PaymentRecorded]: { paymentId: string; billId: string };

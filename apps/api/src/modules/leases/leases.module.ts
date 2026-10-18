@@ -15,7 +15,6 @@ import { FeeType } from './entities/fee-type.entity';
 import { LeaseFee } from './entities/lease-fee.entity';
 import { Lease } from './entities/lease.entity';
 import { LeaseContract } from './entities/lease-contract.entity';
-import { LeaseLifecycleService } from './services/lease-lifecycle.service';
 import { LeaseContractsService } from './services/lease-contracts.service';
 import { LeaseDataModule } from './lease-data.module';
 import { LeasesController } from './controllers/leases.controller';
@@ -56,13 +55,12 @@ import { FeeTypesService } from './services/fee-types.service';
   ],
   providers: [
     LeasesService,
-    LeaseLifecycleService,
     SignLeaseService,
     ActivateLeaseService,
     RenewLeaseService,
     LeaseContractsService,
     FeeTypesService,
   ],
-  exports: [LeasesService, LeaseLifecycleService],
+  exports: [LeasesService],
 })
 export class LeasesModule {}

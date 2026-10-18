@@ -73,7 +73,7 @@ export function buildTerminationResult(input: {
     leaseId: context.lease.id,
     checkoutId: context.checkout.id,
     settlementId: settlement.id,
-    settlementBillId: collected.settlementBill?.id ?? null,
+    settlementBillId: collected.settlementBillId,
     settlementNetAmount: collected.settlementNetAmount,
     isEarly: context.isEarly,
     terminationReason: dto.terminationReason ?? null,

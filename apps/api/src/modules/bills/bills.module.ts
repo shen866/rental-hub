@@ -10,6 +10,7 @@ import { LeaseDataModule } from '../leases/lease-data.module';
 import { BillsService } from './services/bills.service';
 import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
+import { SettlementBillService } from './services/settlement-bill.service';
 import { BillItem } from './entities/bill-item.entity';
 import { Bill } from './entities/bill.entity';
 import { MeterReading } from './entities/meter-reading.entity';
@@ -53,6 +54,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsService,
     BillsService,
     MeterReadingsService,
+    SettlementBillService,
     BillingEventListener,
   ],
   exports: [
@@ -60,6 +62,7 @@ import { PaymentsController } from './controllers/payments.controller';
     PaymentsService,
     BillsService,
     MeterReadingsService,
+    SettlementBillService,
   ],
 })
 export class BillsModule {}

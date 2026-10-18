@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
@@ -8,6 +8,8 @@ import {
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { paginate } from '../../../common/utils/paginate';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
+import { AggregateType, DomainEventType } from '../../events/domain-event';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { ListDepositsQueryDto } from '../dto/list-deposits-query.dto';
 import {
   DepositTransaction,
@@ -40,7 +42,10 @@ export type RecordDepositTransactionInput = {
 
 @Injectable()
 export class DepositService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly outbox: OutboxPublisher,
+  ) {}
 
   private deposits(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Deposit);
@@ -148,6 +153,94 @@ export class DepositService {
     );
     await this.refresh(input.depositId, manager);
     return transaction;
+  }
+
+  /** 账单落库后回写押金台账关联（账单 + 费用项）。 */
+  async linkToBill(
+    depositId: string,
+    link: { billId: string; itemId: string },
+    manager?: EntityManager,
+  ): Promise<void> {
+    await this.deposits(manager).update(depositId, link);
+  }
+
+  /** 收款冲正前置检查：账单关联押金已退付或结转时禁止冲正（按账单锁定押金行）。 */
+  async assertReversibleByBill(
+    billId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const linkedDeposits = await this.deposits(manager).find({
+      where: { billId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    for (const deposit of linkedDeposits) {
+      if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
+        throw new BadRequestException(
+          '押金已退付或结转，请先撤销对应处置后再冲正原收款',
+        );
+    }
+  }
+
+  /**
+   * 退租押金退付：按已收押金全额记 REFUND，并由押金归属模块发布 DepositSettled。
+   */
+  async refundForCheckout(
+    input: {
+      depositId: string;
+      leaseId: string;
+      amount: number;
+      method: PaymentMethod;
+      operatorId?: string | null;
+      checkoutId: string;
+      note?: string | null;
+    },
+    manager?: EntityManager,
+  ): Promise<void> {
+    await this.recordTransaction(
+      {
+        depositId: input.depositId,
+        type: DepositTransactionType.REFUND,
+        amount: input.amount,
+        method: input.method,
+        operatorId: input.operatorId ?? null,
+        checkoutId: input.checkoutId,
+        note: input.note ?? '退租清算：按已收押金全额退付，扣减见结算账单',
+      },
+      manager,
+    );
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.DepositSettled,
+        aggregateType: AggregateType.Deposit,
+        aggregateId: input.depositId,
+        payload: { depositId: input.depositId, leaseId: input.leaseId },
+      },
+      manager,
+    );
+  }
+
+  /** 结算作废：按验收单负冲退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
+  async reverseCheckoutRefunds(
+    checkoutId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const transactions = await this.transactions(manager).find({
+      where: { checkoutId },
+    });
+    for (const transaction of transactions) {
+      if (transaction.amount <= 0) continue;
+      await this.recordTransaction(
+        {
+          depositId: transaction.depositId,
+          type: transaction.type,
+          amount: -transaction.amount,
+          method: transaction.method ?? null,
+          checkoutId,
+          note: '结算作废冲回',
+        },
+        manager,
+      );
+    }
   }
 
   /**

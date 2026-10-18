@@ -8,15 +8,11 @@ import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { BillItem } from '../../bills/entities/bill-item.entity';
-import {
-  PaymentsService,
-  allocateBillRef,
-  billDisplayNameOf,
-} from '../../bills';
+import { SettlementBillService } from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
+import { LeaseLifecycleService } from '../../leases';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
@@ -53,8 +49,9 @@ export class LeaseCheckoutService {
     private readonly dataSource: DataSource,
     private readonly rentSettlement: RentSettlementService,
     private readonly depositSettlement: DepositSettlementService,
-    private readonly paymentsService: PaymentsService,
+    private readonly settlementBills: SettlementBillService,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
   ) {}
 
@@ -73,9 +70,7 @@ export class LeaseCheckoutService {
       const context = await this.loadTerminationContext(leaseId, dto, manager);
       if (dto.initiateOnly) {
         // 房间保持占用（退租完成时才释放）；仅租约状态进入退租中
-        await manager.getRepository(Lease).update(context.lease.id, {
-          status: LeaseStatus.TERMINATING,
-        });
+        await this.leaseLifecycle.startTermination(manager, context.lease.id);
         return {
           leaseId: context.lease.id,
           checkoutId: context.checkout.id,
@@ -155,7 +150,7 @@ export class LeaseCheckoutService {
       await this.finalizeTermination(
         lease,
         checkout,
-        collected.settlementBill,
+        collected.settlementBillId,
         manager,
       );
       return buildTerminationResult({
@@ -256,6 +251,8 @@ export class LeaseCheckoutService {
       amounts,
       manager,
     );
+    // 先完成出账与结算条目汇总，再把租约推进为退租中，避免 TERMINATING 停止补出账
+    await this.leaseLifecycle.startTermination(manager, context.lease.id);
     const settlement = await this.saveSettlementSnapshot(
       { context, dto, amounts, collected },
       manager,
@@ -263,7 +260,7 @@ export class LeaseCheckoutService {
     await this.finalizeTermination(
       context.lease,
       context.checkout,
-      collected.settlementBill,
+      collected.settlementBillId,
       manager,
     );
     return buildTerminationResult({
@@ -309,16 +306,14 @@ export class LeaseCheckoutService {
         ...amounts,
       }),
     ];
-    const settlementBill = await this.createSettlementBill(
-      lease,
-      terminateDate,
-      items,
+    const settlementBill = await this.settlementBills.createSettlementBill(
+      { lease, terminateDate, items },
       manager,
     );
     return {
       rentResult,
       depositResult,
-      settlementBill,
+      settlementBillId: settlementBill?.billId ?? null,
       settlementNetAmount: settlementNetAmountOf(items),
       unpaidPeriodicAmount: await this.sumUnpaidPeriodic(lease.id, manager),
     };
@@ -368,18 +363,15 @@ export class LeaseCheckoutService {
   private async finalizeTermination(
     lease: Lease,
     checkout: Checkout,
-    settlementBill: Bill | null,
+    settlementBillId: string | null,
     manager: EntityManager,
   ) {
     await manager.getRepository(Checkout).update(checkout.id, {
       status: CheckoutStatus.SETTLED,
-      settlementBillId: settlementBill?.id ?? null,
+      settlementBillId,
     });
     await this.roomLifecycle.releaseRoom(manager, lease.roomId);
-    await manager.getRepository(Lease).update(lease.id, {
-      status: LeaseStatus.TERMINATED,
-      terminatedAt: new Date(),
-    });
+    await this.leaseLifecycle.completeTermination(manager, lease.id);
     await this.outbox.record(
       {
         eventType: DomainEventType.CheckoutSettled,
@@ -389,50 +381,6 @@ export class LeaseCheckoutService {
       },
       manager,
     );
-  }
-
-  /** 退租轧差结算账单：正项补收、负项退付；无任何条目时不建单。 */
-  private async createSettlementBill(
-    lease: Lease,
-    terminateDate: Date,
-    items: Array<Partial<BillItem>>,
-    manager: EntityManager,
-  ): Promise<Bill | null> {
-    if (items.length === 0) return null;
-    const bill = await manager.getRepository(Bill).save(
-      manager.getRepository(Bill).create({
-        leaseId: lease.id,
-        ref: await allocateBillRef(manager, terminateDate),
-        name: billDisplayNameOf({
-          source: BillSource.SETTLEMENT,
-          billingDate: terminateDate,
-          apartmentName: lease.room?.apartment?.name,
-          roomNo: lease.room?.roomNo,
-        }),
-        billingDate: terminateDate,
-        dueDate: terminateDate,
-        source: BillSource.SETTLEMENT,
-        status: BillStatus.UNPAID,
-      }),
-    );
-    await manager
-      .getRepository(BillItem)
-      .save(
-        items.map((item) =>
-          manager.getRepository(BillItem).create({ ...item, billId: bill.id }),
-        ),
-      );
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-    await this.outbox.record(
-      {
-        eventType: DomainEventType.BillGenerated,
-        aggregateType: AggregateType.Bill,
-        aggregateId: bill.id,
-        payload: { billId: bill.id, leaseId: lease.id },
-      },
-      manager,
-    );
-    return bill;
   }
 
   /** 周期账单未收余额：退租后保留待收，按原额走正常收款流程。 */
