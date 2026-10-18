@@ -49,11 +49,18 @@ if [ "$SKIP_GIT" = false ]; then
   fi
 fi
 
+echo "→ 代码版本：$(git rev-parse --short HEAD)"
+
 echo "→ 安装依赖"
 pnpm install --frozen-lockfile
 
 echo "→ 生成 API 客户端（generated 不入库，服务器需要现场生成）"
 pnpm --filter @rental-hub/api-client codegen
+
+if [ ! -d packages/api-client/src/generated/models ]; then
+  echo "✗ API 客户端生成失败：packages/api-client/src/generated/models 不存在"
+  exit 1
+fi
 
 echo "→ 静态检查"
 pnpm lint:ci
