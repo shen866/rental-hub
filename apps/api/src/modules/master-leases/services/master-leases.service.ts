@@ -12,9 +12,9 @@ import { ApartmentsService } from '../../apartments';
 import { LandlordsService } from '../../landlords';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
 import {
-  EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
+  OCCUPYING_MASTER_LEASE_STATUSES,
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
@@ -123,7 +123,7 @@ export class MasterLeasesService {
     const existing = await (manager ?? this.dataSource)
       .getRepository(MasterLease)
       .findOne({
-        where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
+        where: OCCUPYING_MASTER_LEASE_STATUSES.map((status) => ({
           apartmentId,
           status,
         })),

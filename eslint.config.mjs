@@ -128,18 +128,16 @@ export default tseslint.config(
         'error',
         {
           // 存量写入随重构逐文件收拢；不得向此列表新增条目。
-          // Phase 2 收拢房间状态写入；Phase 3 收拢租约状态、结算账单与押金写入后，
-          // checkouts 仅保留房东侧作废对拿房合同的写入（Phase 4 处理）。
+          // Phase 3 收拢租约状态、结算账单与押金写入；Phase 4 收拢拿房合同状态与
+          // 房东侧验收/结算写入后，checkouts/master-leases 已无跨域直接写入。
           allowFiles: [
             'apps/api/src/modules/apartments/apartments.service.ts',
             'apps/api/src/modules/bills/services/billing-engine.service.ts',
             'apps/api/src/modules/bills/services/bills.service.ts',
-            'apps/api/src/modules/checkouts/services/checkout-void.service.ts',
             'apps/api/src/modules/expenses/services/expense-engine.service.ts',
             'apps/api/src/modules/expenses/services/expenses.service.ts',
             'apps/api/src/modules/imports/importers/apartment-master-lease-importer.ts',
             'apps/api/src/modules/imports/importers/history-importer.ts',
-            'apps/api/src/modules/master-leases/services/terminate-master-lease.service.ts',
           ],
         },
       ],

@@ -11,9 +11,12 @@ import { MasterLeaseDataModule } from './master-lease-data.module';
 import { MasterLeasesController } from './master-leases.controller';
 import { LandlordDepositsController } from './controllers/landlord-deposits.controller';
 import { MasterLease } from './entities/master-lease.entity';
+import { MasterLeaseTerminationTask } from './entities/master-lease-termination-task.entity';
+import { MasterLeaseTerminationTaskStep } from './entities/master-lease-termination-task-step.entity';
 import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ExpireMasterLeasesService } from './services/expire-master-leases.service';
-import { ForceTerminateMasterLeaseService } from './services/force-terminate-master-lease.service';
+import { MasterLeaseTerminationTaskRunner } from './services/master-lease-termination-task.runner';
+import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
 import { RenewMasterLeaseService } from './services/renew-master-lease.service';
 import { SettleLandlordDepositService } from './services/settle-landlord-deposit.service';
@@ -33,7 +36,13 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     CheckoutsModule,
     MasterLeaseDataModule,
     ExpensesModule,
-    TypeOrmModule.forFeature([MasterLease, Checkout, Settlement]),
+    TypeOrmModule.forFeature([
+      MasterLease,
+      Checkout,
+      Settlement,
+      MasterLeaseTerminationTask,
+      MasterLeaseTerminationTaskStep,
+    ]),
   ],
   controllers: [MasterLeasesController, LandlordDepositsController],
   providers: [
@@ -42,7 +51,8 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     ActivateMasterLeaseService,
     RenewMasterLeaseService,
     TerminateMasterLeaseService,
-    ForceTerminateMasterLeaseService,
+    MasterLeaseTerminationTaskService,
+    MasterLeaseTerminationTaskRunner,
     SettleLandlordDepositService,
     ExpireMasterLeasesService,
   ],

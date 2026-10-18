@@ -3,34 +3,13 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
-import {
-  addMoney,
-  depositAvailable,
-  subMoney,
-} from '../../../common/utils/money.util';
-import { ApartmentsService, RoomLifecycleService } from '../../apartments';
-import {
-  Apartment,
-  ApartmentOperationStatus,
-  ApartmentStatus,
-} from '../../apartments/entities/apartment.entity';
-import {
-  Checkout,
-  CheckoutStatus,
-} from '../../checkouts/entities/checkout.entity';
-import {
-  Settlement,
-  SettlementStatus,
-} from '../../checkouts/entities/settlement.entity';
-import { ExpenseCategory } from '../../expenses/entities/expense-item.entity';
-import {
-  Expense,
-  ExpenseSource,
-  ExpenseStatus,
-} from '../../expenses/entities/expense.entity';
-import { ExpenseEngineService } from '../../expenses';
-import { ExpensePaymentsService } from '../../expenses';
+import { DataSource, EntityManager } from 'typeorm';
+import { depositAvailable, subMoney } from '../../../common/utils/money.util';
+import { ApartmentsService } from '../../apartments';
+import { LandlordCheckoutService } from '../../checkouts';
+import { Checkout } from '../../checkouts/entities/checkout.entity';
+import { Settlement } from '../../checkouts/entities/settlement.entity';
+import { MasterLeaseExpenseSettlementService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
 import {
@@ -39,6 +18,7 @@ import {
   MasterLeaseStatus,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
+import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
 import { MasterLeasesService } from './master-leases.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -51,12 +31,17 @@ export type TerminateMasterLeaseResult = {
   settlement: Settlement;
 };
 
+export type TerminateMasterLeaseOptions = {
+  /** 强制清退任务重试时允许从 TERMINATING 继续（普通端点不允许） */
+  allowTerminating?: boolean;
+};
+
 /**
  * 退房编排（masterLease.terminate，§5.4）：
  * 前置校验（合同生效 + 公寓无生效租约，否则 409 返回待清租约列表）→
- * Checkout（PENDING→INSPECTED）→ 结清未结应付（差额转 Settlement.outstandingAmount）→
- * 押金清算（DEDUCT/RECOVER 流水）→ Checkout/Settlement 置 SETTLED、合同 TERMINATED、
- * 清空 currentMasterLeaseId；房态仅防御性清 OCCUPIED。
+ * 房东侧验收单 → 结清未结应付 → 押金清算 → 结算快照 →
+ * 验收单/结算单 SETTLED、合同 TERMINATED、公寓终止。
+ * 验收单、结算单由 checkouts 服务写入；应付结算由 expenses 服务完成。
  */
 @Injectable()
 export class TerminateMasterLeaseService {
@@ -64,12 +49,12 @@ export class TerminateMasterLeaseService {
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly apartmentsService: ApartmentsService,
-    private readonly roomLifecycle: RoomLifecycleService,
+    private readonly landlordCheckout: LandlordCheckoutService,
     private readonly leaseQueries: LeaseQueryService,
-    private readonly expenseEngine: ExpenseEngineService,
-    private readonly expensePayments: ExpensePaymentsService,
+    private readonly expenseSettlement: MasterLeaseExpenseSettlementService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly settleDeposit: SettleLandlordDepositService,
+    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
   ) {}
 
@@ -77,9 +62,13 @@ export class TerminateMasterLeaseService {
     id: string,
     dto: TerminateMasterLeaseDto,
     operatorId: string,
+    options?: TerminateMasterLeaseOptions,
   ): Promise<TerminateMasterLeaseResult> {
     const masterLease = await this.masterLeasesService.getById(id);
-    if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)) {
+    const allowedStatuses = options?.allowTerminating
+      ? [...EFFECTIVE_MASTER_LEASE_STATUSES, MasterLeaseStatus.TERMINATING]
+      : EFFECTIVE_MASTER_LEASE_STATUSES;
+    if (!allowedStatuses.includes(masterLease.status)) {
       throw new BadRequestException('仅生效中的拿房合同可以退房');
     }
     await this.assertNoBlockingLeases(masterLease);
@@ -89,10 +78,20 @@ export class TerminateMasterLeaseService {
 
     const { checkoutId, settlementId } = await this.dataSource.transaction(
       async (manager) => {
-        const checkout = await this.createInspectedCheckout(id, dto, manager);
-        const outstanding = await this.settleOpenExpenses(
-          masterLease,
-          dto,
+        const checkout = await this.landlordCheckout.createInspectedCheckout(
+          {
+            masterLeaseId: id,
+            inspectionNote: dto.inspectionNote ?? null,
+            damageDeduction: dto.damageDeduction ?? 0,
+          },
+          manager,
+        );
+        const outstanding = await this.expenseSettlement.settleUpToTermination(
+          id,
+          {
+            paymentAmount: dto.paymentAmount,
+            paymentMethod: dto.paymentMethod,
+          },
           operatorId,
           manager,
         );
@@ -102,16 +101,18 @@ export class TerminateMasterLeaseService {
           operatorId,
           manager,
         );
-        const settlement = await this.createSettlementSnapshot(
-          checkout.id,
-          id,
-          dto,
-          outstanding,
-          depositSettlement,
+        const settlement = await this.landlordCheckout.createSettlementSnapshot(
+          {
+            checkoutId: checkout.id,
+            masterLeaseId: id,
+            damageDeduction: dto.damageDeduction ?? 0,
+            outstanding,
+            depositSettlement,
+          },
           manager,
         );
         await this.finalizeTermination(masterLease, checkout.id, manager);
-        await this.recordTerminateEvents(id, checkout.id, manager);
+        await this.recordCheckoutSettledEvent(id, checkout.id, manager);
 
         return { checkoutId: checkout.id, settlementId: settlement.id };
       },
@@ -153,41 +154,6 @@ export class TerminateMasterLeaseService {
     });
   }
 
-  /** 步骤 1：创建验收单并录入验收说明与损坏扣款（创建即已验收） */
-  private async createInspectedCheckout(
-    masterLeaseId: string,
-    dto: TerminateMasterLeaseDto,
-    manager: EntityManager,
-  ): Promise<Checkout> {
-    return manager.getRepository(Checkout).save(
-      manager.getRepository(Checkout).create({
-        masterLeaseId,
-        status: CheckoutStatus.INSPECTED,
-        inspectionNote: dto.inspectionNote ?? null,
-        damageDeduction: dto.damageDeduction ?? 0,
-      }),
-    );
-  }
-
-  /** 步骤 2：补齐到期应付（幂等）后按付款参数结清，返回未结差额与其中水电部分 */
-  private async settleOpenExpenses(
-    masterLease: MasterLease,
-    dto: TerminateMasterLeaseDto,
-    operatorId: string,
-    manager: EntityManager,
-  ): Promise<{ outstanding: number; utilityOutstanding: number }> {
-    await this.expenseEngine.billExpensesUpTo(masterLease.id, { manager });
-    if (dto.paymentAmount) {
-      await this.expensePayments.recordMasterLeasePayment(
-        masterLease.id,
-        operatorId,
-        { amount: dto.paymentAmount, method: dto.paymentMethod! },
-        manager,
-      );
-    }
-    return this.sumOutstandingAmounts(masterLease.id, manager);
-  }
-
   /** 押金清算入参（按验收结果被扣 + 回收） */
   private async settleDepositByInspection(
     masterLeaseId: string,
@@ -217,74 +183,29 @@ export class TerminateMasterLeaseService {
     return { applied, returned };
   }
 
-  /** 步骤 4：创建清算单（只读快照）并置 SETTLED */
-  private async createSettlementSnapshot(
-    checkoutId: string,
-    masterLeaseId: string,
-    dto: TerminateMasterLeaseDto,
-    outstanding: { outstanding: number; utilityOutstanding: number },
-    depositSettlement: { applied: number; returned: number },
-    manager: EntityManager,
-  ): Promise<Settlement> {
-    return manager.getRepository(Settlement).save(
-      manager.getRepository(Settlement).create({
-        checkoutId,
-        masterLeaseId,
-        unpaidAmount: outstanding.outstanding,
-        utilityAmount: outstanding.utilityOutstanding,
-        damageAmount: dto.damageDeduction ?? 0,
-        depositAppliedAmount: depositSettlement.applied,
-        depositReturnedAmount: depositSettlement.returned,
-        outstandingAmount: outstanding.outstanding,
-        status: SettlementStatus.SETTLED,
-      }),
-    );
-  }
-
-  /** 步骤 5/6：验收单 SETTLED、合同 TERMINATED、清空合同指针、公寓置终态、防御性释放房间 */
+  /** 步骤 5/6：验收单 SETTLED、合同 TERMINATED、公寓终止并释放房间 */
   private async finalizeTermination(
     masterLease: MasterLease,
     checkoutId: string,
     manager: EntityManager,
   ): Promise<void> {
-    await manager.getRepository(Checkout).update(checkoutId, {
-      status: CheckoutStatus.SETTLED,
-    });
-    await manager.getRepository(MasterLease).update(masterLease.id, {
-      status: MasterLeaseStatus.TERMINATED,
-      terminatedAt: new Date(),
-    });
-    await this.apartmentsService.setCurrentMasterLease(
-      masterLease.apartmentId,
-      null,
+    await this.landlordCheckout.settleCheckout(checkoutId, manager);
+    await this.masterLeaseLifecycle.completeTermination(
       manager,
+      masterLease.id,
     );
-    await manager.getRepository(Apartment).update(masterLease.apartmentId, {
-      status: ApartmentStatus.TERMINATED,
-      operationStatus: ApartmentOperationStatus.NORMAL,
-    });
-    // 房态仅防御性清 OCCUPIED（MAINTENANCE/SELF_USE 不动）
-    await this.roomLifecycle.releaseOccupiedRooms(
-      manager,
+    await this.apartmentsService.terminateApartment(
       masterLease.apartmentId,
+      manager,
     );
   }
 
-  /** 域事件：拿房合同终止 + 退房结算完成（同事务，ADR-002） */
-  private async recordTerminateEvents(
+  /** 域事件：退房结算完成（MasterLeaseTerminated 由生命周期服务发布） */
+  private async recordCheckoutSettledEvent(
     masterLeaseId: string,
     checkoutId: string,
     manager: EntityManager,
   ): Promise<void> {
-    await this.outbox.record(
-      {
-        eventType: DomainEventType.MasterLeaseTerminated,
-        aggregateType: AggregateType.MasterLease,
-        aggregateId: masterLeaseId,
-        payload: { masterLeaseId },
-      },
-      manager,
-    );
     await this.outbox.record(
       {
         eventType: DomainEventType.CheckoutSettled,
@@ -294,38 +215,5 @@ export class TerminateMasterLeaseService {
       },
       manager,
     );
-  }
-
-  /**
-   * 未结应付差额与其中总表水电部分（清算快照口径）。
-   * 一次取回含条目的应付列表合并计算，避免同条件查库两次。
-   */
-  private async sumOutstandingAmounts(
-    masterLeaseId: string,
-    manager: EntityManager,
-  ): Promise<{ outstanding: number; utilityOutstanding: number }> {
-    const expenses = await manager.getRepository(Expense).find({
-      where: {
-        masterLeaseId,
-        source: ExpenseSource.CONTRACT,
-        status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
-      },
-      relations: { items: true },
-    });
-    let outstanding = 0;
-    let utilityOutstanding = 0;
-    for (const expense of expenses) {
-      outstanding = addMoney(
-        outstanding,
-        Math.max(0, subMoney(expense.totalAmount, expense.paidAmount)),
-      );
-      utilityOutstanding = addMoney(
-        utilityOutstanding,
-        ...expense.items
-          .filter((item) => item.category === ExpenseCategory.UTILITY)
-          .map((item) => item.amount),
-      );
-    }
-    return { outstanding, utilityOutstanding };
   }
 }

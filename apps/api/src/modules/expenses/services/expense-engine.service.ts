@@ -29,9 +29,9 @@ import { MetersService } from '../../apartments';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
-  MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
@@ -357,13 +357,9 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
-  /** 可出账前置：生效状态（ACTIVE/EXPIRED） */
+  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；终止中由清退任务接管，不自动出账 */
   private isExpenseBillable(masterLease: MasterLease): boolean {
-    return ![
-      MasterLeaseStatus.DRAFT,
-      MasterLeaseStatus.RENEWED,
-      MasterLeaseStatus.TERMINATED,
-    ].includes(masterLease.status);
+    return EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status);
   }
 
   /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */

@@ -16,6 +16,7 @@ import { ExpenseEngineService } from './services/expense-engine.service';
 import { ExpenseEventListener } from './services/expense-listener.service';
 import { ExpensePaymentsService } from './services/expense-payments.service';
 import { ExpensesService } from './services/expenses.service';
+import { MasterLeaseExpenseSettlementService } from './services/master-lease-expense-settlement.service';
 import { MasterMeterService } from './services/master-meter.service';
 
 /**
@@ -46,9 +47,15 @@ import { MasterMeterService } from './services/master-meter.service';
     ExpenseEngineService,
     ExpensePaymentsService,
     ExpensesService,
+    MasterLeaseExpenseSettlementService,
     MasterMeterService,
     ExpenseEventListener,
   ],
-  exports: [ExpenseEngineService, ExpensePaymentsService, ExpensesService],
+  exports: [
+    ExpenseEngineService,
+    ExpensePaymentsService,
+    ExpensesService,
+    MasterLeaseExpenseSettlementService,
+  ],
 })
 export class ExpensesModule {}

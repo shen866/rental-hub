@@ -1,0 +1,353 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { CheckoutService, TerminationReason } from '../../checkouts';
+import { Checkout } from '../../checkouts/entities/checkout.entity';
+import { Settlement } from '../../checkouts/entities/settlement.entity';
+import { LeaseQueryService } from '../../leases';
+import { LeaseStatus } from '../../leases/entities/lease.entity';
+import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
+import {
+  MasterLeaseTerminationStepStatus,
+  MasterLeaseTerminationStepType,
+  MasterLeaseTerminationTaskStep,
+} from '../entities/master-lease-termination-task-step.entity';
+import {
+  MasterLeaseTerminationTask,
+  MasterLeaseTerminationTaskStatus,
+} from '../entities/master-lease-termination-task.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../entities/master-lease.entity';
+import { MasterLeasesService } from './master-leases.service';
+import { TerminateMasterLeaseService } from './terminate-master-lease.service';
+
+/**
+ * 强制清退任务执行器：领取 PENDING 任务，逐租约退租，再执行普通拿房终止。
+ * - 步骤以稳定 stepKey 记录，成功步骤在重试时跳过；
+ * - 应用启动时把中断的 RUNNING 任务恢复为 PENDING 继续执行；
+ * - 失败保留合同 TERMINATING，任务标记 FAILED 供重试。
+ */
+@Injectable()
+export class MasterLeaseTerminationTaskRunner implements OnApplicationBootstrap {
+  private readonly logger = new Logger(MasterLeaseTerminationTaskRunner.name);
+
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly masterLeasesService: MasterLeasesService,
+    private readonly leaseQueries: LeaseQueryService,
+    private readonly checkoutService: CheckoutService,
+    private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
+    @InjectRepository(MasterLeaseTerminationTask)
+    private readonly tasks: Repository<MasterLeaseTerminationTask>,
+    @InjectRepository(MasterLeaseTerminationTaskStep)
+    private readonly steps: Repository<MasterLeaseTerminationTaskStep>,
+    @InjectRepository(Checkout)
+    private readonly checkouts: Repository<Checkout>,
+    @InjectRepository(Settlement)
+    private readonly settlements: Repository<Settlement>,
+  ) {}
+
+  /** 应用重启恢复：中断的 RUNNING 任务回到 PENDING 后继续执行 */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.tasks.update(
+      { status: MasterLeaseTerminationTaskStatus.RUNNING },
+      {
+        status: MasterLeaseTerminationTaskStatus.PENDING,
+        currentStep: 'RECOVERING',
+      },
+    );
+    const pending = await this.tasks.find({
+      where: { status: MasterLeaseTerminationTaskStatus.PENDING },
+      select: { id: true },
+    });
+    for (const task of pending) this.kick(task.id);
+  }
+
+  /** 异步触发执行，不阻塞受理请求 */
+  kick(taskId: string): void {
+    setImmediate(() => {
+      void this.run(taskId).catch((error: unknown) => {
+        this.logger.error(
+          `清退任务 ${taskId} 执行异常：${this.errorMessage(error)}`,
+          error instanceof Error ? error.stack : undefined,
+        );
+      });
+    });
+  }
+
+  async run(taskId: string): Promise<void> {
+    const task = await this.tasks.findOneBy({ id: taskId });
+    if (!task || task.status !== MasterLeaseTerminationTaskStatus.PENDING)
+      return;
+    const claimed = await this.tasks.update(
+      { id: taskId, status: MasterLeaseTerminationTaskStatus.PENDING },
+      {
+        status: MasterLeaseTerminationTaskStatus.RUNNING,
+        startedAt: new Date(),
+        error: null,
+        currentStep: 'PREPARING',
+      },
+    );
+    if (!claimed.affected) return;
+
+    try {
+      await this.execute(task);
+    } catch (error) {
+      await this.fail(taskId, error);
+    }
+  }
+
+  private async execute(task: MasterLeaseTerminationTask): Promise<void> {
+    const masterLease = await this.masterLeasesService.getById(
+      task.masterLeaseId,
+    );
+    const dto = task.request as unknown as ForceTerminateMasterLeaseDto;
+    const steps = await this.prepareSteps(task, masterLease);
+
+    await this.updateCurrentStep(task.id, 'TERMINATING_LEASES');
+    for (const step of steps.filter(
+      (item) => item.stepType === MasterLeaseTerminationStepType.LEASE,
+    )) {
+      if (
+        step.status === MasterLeaseTerminationStepStatus.SUCCEEDED ||
+        step.status === MasterLeaseTerminationStepStatus.SKIPPED
+      )
+        continue;
+      await this.steps.update(step.id, {
+        status: MasterLeaseTerminationStepStatus.RUNNING,
+        startedAt: new Date(),
+        error: null,
+      });
+      try {
+        const checkoutId = await this.terminateLeaseStep(step, task, dto);
+        await this.steps.update(step.id, {
+          status: MasterLeaseTerminationStepStatus.SUCCEEDED,
+          checkoutId: checkoutId ?? null,
+          completedAt: new Date(),
+          error: null,
+        });
+      } catch (error) {
+        await this.steps.update(step.id, {
+          status: MasterLeaseTerminationStepStatus.FAILED,
+          error: this.errorMessage(error),
+          completedAt: new Date(),
+        });
+        await this.fail(task.id, error);
+        return;
+      }
+    }
+
+    const finalStep = steps.find(
+      (item) => item.stepType === MasterLeaseTerminationStepType.MASTER_LEASE,
+    );
+    if (!finalStep) throw new Error('清退任务缺少拿房合同终止步骤');
+    if (
+      finalStep.status === MasterLeaseTerminationStepStatus.SUCCEEDED ||
+      finalStep.status === MasterLeaseTerminationStepStatus.SKIPPED
+    )
+      return;
+
+    await this.steps.update(finalStep.id, {
+      status: MasterLeaseTerminationStepStatus.RUNNING,
+      startedAt: new Date(),
+      error: null,
+    });
+    await this.updateCurrentStep(task.id, 'TERMINATING_MASTER_LEASE');
+    try {
+      const current = await this.masterLeasesService.getById(
+        task.masterLeaseId,
+      );
+      let checkoutId: string | null = null;
+      let settlementId: string | null = null;
+      if (current.status === MasterLeaseStatus.TERMINATED) {
+        // 合同已终止（上次执行成功但任务落库失败）：直接收尾，不重复付款/出账
+        const checkout = await this.findMasterLeaseCheckout(task.masterLeaseId);
+        checkoutId = checkout?.id ?? null;
+        settlementId = checkout
+          ? ((await this.findSettlement(checkout.id))?.id ?? null)
+          : null;
+      } else {
+        const result = await this.terminateMasterLeaseService.execute(
+          task.masterLeaseId,
+          dto,
+          task.operatorId,
+          { allowTerminating: true },
+        );
+        checkoutId = result.checkout.id;
+        settlementId = result.settlement.id;
+      }
+      await this.steps.update(finalStep.id, {
+        status: MasterLeaseTerminationStepStatus.SUCCEEDED,
+        checkoutId,
+        completedAt: new Date(),
+        error: null,
+      });
+      await this.tasks.update(task.id, {
+        status: MasterLeaseTerminationTaskStatus.SUCCEEDED,
+        currentStep: 'DONE',
+        checkoutId,
+        settlementId,
+        completedAt: new Date(),
+        error: null,
+      });
+    } catch (error) {
+      await this.steps.update(finalStep.id, {
+        status: MasterLeaseTerminationStepStatus.FAILED,
+        error: this.errorMessage(error),
+        completedAt: new Date(),
+      });
+      await this.fail(task.id, error);
+    }
+  }
+
+  /** 完成单个租约退租；已终止租约直接返回其验收单，不重复执行 */
+  private async terminateLeaseStep(
+    step: MasterLeaseTerminationTaskStep,
+    task: MasterLeaseTerminationTask,
+    dto: ForceTerminateMasterLeaseDto,
+  ): Promise<string | null> {
+    if (!step.leaseId) throw new Error('租约步骤缺少 leaseId');
+    const lease = await this.leaseQueries.findById(step.leaseId);
+    if (!lease || lease.status === LeaseStatus.TERMINATED) {
+      return (await this.findLeaseCheckout(step.leaseId))?.id ?? null;
+    }
+    if (lease.status === LeaseStatus.TERMINATING) {
+      throw new BadRequestException('租约处于退租中，请先完成或作废其退房结算');
+    }
+    if (
+      lease.status !== LeaseStatus.ACTIVE &&
+      lease.status !== LeaseStatus.EXPIRED
+    ) {
+      await this.steps.update(step.id, {
+        status: MasterLeaseTerminationStepStatus.SKIPPED,
+        completedAt: new Date(),
+      });
+      return null;
+    }
+    const result = await this.checkoutService.terminateLease(
+      step.leaseId,
+      {
+        inspectionNote: dto.inspectionNote ?? '强制清退',
+        damageDeduction: 0,
+        terminationReason: TerminationReason.MUTUAL,
+      },
+      task.operatorId,
+    );
+    return 'checkoutId' in result ? result.checkoutId : null;
+  }
+
+  /** 首次执行时保存当时需清退的租约列表 + 拿房终止步骤；重试复用既有步骤 */
+  private async prepareSteps(
+    task: MasterLeaseTerminationTask,
+    masterLease: MasterLease,
+  ): Promise<MasterLeaseTerminationTaskStep[]> {
+    const existing = await this.steps.find({ where: { taskId: task.id } });
+    if (existing.length > 0) return this.sortSteps(existing);
+
+    const leases = await this.leaseQueries.findEffectiveByApartment(
+      masterLease.apartmentId,
+    );
+    await this.dataSource.transaction(async (manager) => {
+      const repo = manager.getRepository(MasterLeaseTerminationTaskStep);
+      const rows = leases.map((lease) =>
+        repo.create({
+          taskId: task.id,
+          stepKey: `lease:${lease.id}`,
+          stepType: MasterLeaseTerminationStepType.LEASE,
+          leaseId: lease.id,
+          roomNo: lease.room?.roomNo ?? null,
+          status: MasterLeaseTerminationStepStatus.PENDING,
+        }),
+      );
+      rows.push(
+        repo.create({
+          taskId: task.id,
+          stepKey: 'master-lease',
+          stepType: MasterLeaseTerminationStepType.MASTER_LEASE,
+          status: MasterLeaseTerminationStepStatus.PENDING,
+        }),
+      );
+      await repo.save(rows);
+    });
+    return this.findSteps(task.id);
+  }
+
+  private sortSteps(
+    steps: MasterLeaseTerminationTaskStep[],
+  ): MasterLeaseTerminationTaskStep[] {
+    return [...steps].sort((a, b) => {
+      if (a.stepType !== b.stepType)
+        return a.stepType === MasterLeaseTerminationStepType.LEASE ? -1 : 1;
+      // 逐租约步骤按房间号稳定排序，保证进度与重试顺序可预期
+      const left = a.roomNo ?? a.stepKey;
+      const right = b.roomNo ?? b.stepKey;
+      return left.localeCompare(right, 'zh-CN', { numeric: true });
+    });
+  }
+
+  private findSteps(taskId: string): Promise<MasterLeaseTerminationTaskStep[]> {
+    return this.steps
+      .find({ where: { taskId } })
+      .then((steps) => this.sortSteps(steps));
+  }
+
+  private findLeaseCheckout(leaseId: string): Promise<Checkout | null> {
+    return this.checkouts.findOne({
+      where: { leaseId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private findMasterLeaseCheckout(
+    masterLeaseId: string,
+  ): Promise<Checkout | null> {
+    return this.checkouts.findOne({
+      where: { masterLeaseId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private findSettlement(checkoutId: string): Promise<Settlement | null> {
+    return this.settlements.findOne({
+      where: { checkoutId },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
+  private async updateCurrentStep(
+    taskId: string,
+    currentStep: string,
+  ): Promise<void> {
+    await this.tasks.update(taskId, { currentStep });
+  }
+
+  private async fail(taskId: string, error: unknown): Promise<void> {
+    const message = this.errorMessage(error);
+    await this.steps.update(
+      { taskId, status: MasterLeaseTerminationStepStatus.RUNNING },
+      {
+        status: MasterLeaseTerminationStepStatus.FAILED,
+        error: message,
+        completedAt: new Date(),
+      },
+    );
+    await this.tasks.update(taskId, {
+      status: MasterLeaseTerminationTaskStatus.FAILED,
+      error: message,
+      completedAt: new Date(),
+    });
+    this.logger.warn(`清退任务 ${taskId} 失败：${message}`);
+  }
+
+  private errorMessage(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
+  }
+}

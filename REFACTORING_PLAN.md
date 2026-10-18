@@ -2,7 +2,7 @@
 
 > 更新日期：2026-10-18
 >
-> 当前状态：Phase 3 已完成，下一阶段为 Phase 4。
+> 当前状态：Phase 4 已完成，下一阶段为 Phase 5。
 >
 > 本文档同时记录目标方案、具体改动点、验收方式和实施进度。
 
@@ -447,6 +447,8 @@ Checkout 调用这些方法，不再直接更新 `Lease`。
 
 ## 8. Phase 4：整理拿房终止，改造强制清退
 
+**状态：已完成（2026-10-18）。**
+
 ### 8.1 普通拿房终止保持同步
 
 `POST /api/v1/staff/master-leases/:id/terminate` 保持当前同步响应。
@@ -560,6 +562,63 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 - 终止中不能签下一份拿房合同。
 - 应用重启后任务能够恢复。
 
+### 8.5 实施结果
+
+8.1 普通拿房终止职责拆分：
+
+- `checkouts` 新增 `LandlordCheckoutService`：房东侧验收单、结算单创建与验收单结算，MasterLease 不再直接保存 Checkout/Settlement。
+- `expenses` 新增 `MasterLeaseExpenseSettlementService`：补齐截至终止日应付、登记现场付款、返回未结差额与水电部分。
+- `apartments` 新增 `terminateApartment()`：清空当前合同指针、公寓置终态并释放仍占用房间。
+- `master-leases` 新增 `MasterLeaseLifecycleService`：合同状态流转、终止事件发布、结算作废恢复；MasterLease 不再直接更新合同状态。
+- 普通终止 API 路径、请求与响应不变，仍同步返回退房结果。
+
+8.2 强制清退后台任务：
+
+- 新增 `master_lease_termination_tasks` 与 `master_lease_termination_task_steps` 表；
+  - 同一合同仅允许一个 `PENDING/RUNNING` 任务（部分唯一索引）；
+  - 步骤以 `(taskId, stepKey)` 唯一，`stepKey` 稳定为 `lease:<id>` / `master-lease`；
+  - 保存请求快照、操作人、整体状态、当前步骤、失败原因、开始/完成时间和最终验收/结算单 id。
+- `MasterLeaseStatus` 增加 `TERMINATING`：任务创建时进入，完成后进入 `TERMINATED`，失败保留供重试。
+- 公寓排他唯一索引改为包含 `TERMINATING`；续租、自动到期与周期出账仍只认 `ACTIVE/EXPIRED`。
+- 接口调整：
+  - `POST /staff/master-leases/:id/force-terminate` 返回 **202** 与 `{ taskId, status }`；
+  - 新增 `GET /staff/master-leases/termination-tasks/:taskId`；
+  - 新增 `POST /staff/master-leases/termination-tasks/:taskId/retry`；
+  - 新增 `GET /staff/master-leases/:id/termination-task`（详情页恢复任务入口）。
+- 执行器：
+  - 任务创建后异步执行，逐租约退租并保存步骤结果；
+  - 全部租约完成后执行普通拿房终止；
+  - 成功/失败步骤可重试，已成功步骤跳过；
+  - 应用启动时把中断的 `RUNNING` 任务恢复为 `PENDING` 并继续；
+  - 合同已终止但任务未收尾时直接复用既有验收/结算单，不重复付款/出账。
+- 迁移：
+  - `1790400000000-AddMasterLeaseTerminatingStatus`：枚举加值 + 公寓排他索引重建；
+  - `1790400000100-CreateMasterLeaseTerminationTasks`：任务表、步骤表、枚举与索引。
+
+8.3 前端：
+
+- 新增 `MasterLeaseTerminationTaskPanel`：`Steps` + `Progress` + `Alert` + `List` 展示整体与逐租约进度，失败可重试，成功/失败停止轮询。
+- `TerminateMasterLeaseModal`：强制清退改为“任务已提交”，返回 taskId 交给详情页展示进度；普通终止仍提示“退房完成”。
+- `MasterLeaseOverviewTab`：
+  - `TERMINATING` 时禁用续租、终止和强制清退；
+  - 自动加载合同最新任务并展示进度/失败重试入口；
+  - 任务结束后刷新合同、公寓、租约、应付、押金与任务查询。
+- 状态映射新增“终止中”及任务/步骤状态中文标签。
+
+行为调整：
+
+- 强制清退不再同步返回退房结果，改为 202 + 任务进度；
+- 强制清退失败时合同保持 `TERMINATING`，需通过任务重试继续；
+- 重复提交同一合同的清退请求复用未完成任务。
+
+验证结果：
+
+- 后端全量单元测试：74 个套件、746 个测试通过；
+- 相关端到端测试：`force-terminate-master-lease`、`master-leases`、`checkouts`、`rent-settlement`、`billing-funds-loop`、`leases-bills`、`apartments`、`imports`、`ledger`、`bill-confirmation` 共 10 个套件、86 个测试通过；
+- 前端全量测试：41 个文件、276 个测试通过；
+- 架构规则测试通过；
+- 全仓库 ESLint、前后端类型检查、后端/前端构建、格式检查、OpenAPI 一致性检查与 `git diff --check` 通过。
+
 ## 9. Phase 5：清理定时任务和公共导出
 
 ### 9.1 定时任务归属调整
@@ -591,14 +650,14 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 
 ## 10. 接口和数据库变更汇总
 
-| 阶段    | 接口变化                                 | 数据库变化                                                               | 前端变化                         |
-| ------- | ---------------------------------------- | ------------------------------------------------------------------------ | -------------------------------- |
-| Phase 0 | 无                                       | 无                                                                       | 无                               |
-| Phase 1 | 无                                       | 无                                                                       | 无                               |
-| Phase 2 | 并发占用失败时返回明确冲突错误           | 无新增表；使用现有锁和唯一约束                                           | 使用现有错误提示                 |
-| Phase 3 | 无外部接口变化                           | 无                                                                       | 无                               |
-| Phase 4 | 强制清退返回 202；新增任务查询和重试接口 | 新增任务表、步骤表；`MasterLeaseStatus` 增加 `TERMINATING`；调整唯一约束 | 增加任务进度、状态展示和失败重试 |
-| Phase 5 | 无                                       | 无                                                                       | 无                               |
+| 阶段    | 接口变化                                              | 数据库变化                                                               | 前端变化                         |
+| ------- | ----------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------- |
+| Phase 0 | 无                                                    | 无                                                                       | 无                               |
+| Phase 1 | 无                                                    | 无                                                                       | 无                               |
+| Phase 2 | 并发占用失败时返回明确冲突错误                        | 无新增表；使用现有锁和唯一约束                                           | 使用现有错误提示                 |
+| Phase 3 | 无外部接口变化                                        | 无                                                                       | 无                               |
+| Phase 4 | 强制清退返回 202；新增任务查询/重试与合同最新任务入口 | 新增任务表、步骤表；`MasterLeaseStatus` 增加 `TERMINATING`；调整唯一约束 | 增加任务进度、状态展示和失败重试 |
+| Phase 5 | 无                                                    | 无                                                                       | 无                               |
 
 除 Phase 4 明确列出的内容外，不改变现有 HTTP 路径、请求字段、响应字段和页面交互。
 
@@ -682,5 +741,5 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 | Phase 1 | 拆分退租结算服务             | 已完成   |
 | Phase 2 | 统一房间状态修改             | 已完成   |
 | Phase 3 | 统一账单、租约状态和押金写入 | 已完成   |
-| Phase 4 | 整理拿房终止，改造强制清退   | 下一阶段 |
-| Phase 5 | 清理定时任务和公共导出       | 未开始   |
+| Phase 4 | 整理拿房终止，改造强制清退   | 已完成   |
+| Phase 5 | 清理定时任务和公共导出       | 下一阶段 |

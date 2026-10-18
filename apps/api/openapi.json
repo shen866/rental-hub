@@ -4001,7 +4001,14 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["DRAFT", "ACTIVE", "EXPIRED", "RENEWED", "TERMINATED"]
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "EXPIRED",
+                "RENEWED",
+                "TERMINATING",
+                "TERMINATED"
+              ]
             }
           },
           {
@@ -4277,7 +4284,7 @@
           }
         },
         "responses": {
-          "201": {
+          "202": {
             "description": "",
             "content": {
               "application/json": {
@@ -4294,7 +4301,103 @@
             "description": "拿房合同不存在"
           }
         },
-        "summary": "强制清退（masterLease.forceTerminate）",
+        "summary": "强制清退（后台任务受理；按 taskId 查询进度）",
+        "tags": ["MasterLeases"]
+      }
+    },
+    "/api/v1/staff/master-leases/termination-tasks/{taskId}": {
+      "get": {
+        "operationId": "MasterLeasesController_getTerminationTask",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLeaseTerminationTaskDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "清退任务不存在"
+          }
+        },
+        "summary": "强制清退任务进度（逐租约步骤）",
+        "tags": ["MasterLeases"]
+      }
+    },
+    "/api/v1/staff/master-leases/termination-tasks/{taskId}/retry": {
+      "post": {
+        "operationId": "MasterLeasesController_retryTerminationTask",
+        "parameters": [
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLeaseTerminationTaskDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "仅失败任务可以重试"
+          },
+          "404": {
+            "description": "清退任务不存在"
+          }
+        },
+        "summary": "重试失败的强制清退任务（沿用原请求参数）",
+        "tags": ["MasterLeases"]
+      }
+    },
+    "/api/v1/staff/master-leases/{id}/termination-task": {
+      "get": {
+        "operationId": "MasterLeasesController_getLatestTerminationTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MasterLeaseTerminationTaskDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "拿房合同最新清退任务（详情页恢复进度入口）",
         "tags": ["MasterLeases"]
       }
     },
@@ -9956,7 +10059,14 @@
             "description": "实际交付时间"
           },
           "status": {
-            "enum": ["DRAFT", "ACTIVE", "EXPIRED", "RENEWED", "TERMINATED"],
+            "enum": [
+              "DRAFT",
+              "ACTIVE",
+              "EXPIRED",
+              "RENEWED",
+              "TERMINATING",
+              "TERMINATED"
+            ],
             "type": "string"
           },
           "terminatedAt": {
@@ -10854,57 +10964,124 @@
           }
         }
       },
-      "ForceTerminatedLeaseItemDto": {
-        "type": "object",
-        "properties": {
-          "leaseId": {
-            "type": "string",
-            "description": "已退租的租约 id"
-          }
-        },
-        "required": ["leaseId"]
-      },
       "ForceTerminateMasterLeaseResultDto": {
         "type": "object",
         "properties": {
-          "masterLease": {
-            "description": "已置为 TERMINATED 的拿房合同（含公寓、房东）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MasterLease"
-              }
-            ]
+          "taskId": {
+            "type": "string",
+            "description": "强制清退任务 id"
           },
-          "checkout": {
-            "description": "验收单（SETTLED）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Checkout"
-              }
-            ]
+          "status": {
+            "enum": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED"],
+            "type": "string",
+            "description": "任务整体状态（受理后为 PENDING/RUNNING）"
+          }
+        },
+        "required": ["taskId", "status"]
+      },
+      "MasterLeaseTerminationStepDto": {
+        "type": "object",
+        "properties": {
+          "stepKey": {
+            "type": "string",
+            "description": "稳定步骤标识（lease:<id> / master-lease）"
           },
-          "settlement": {
-            "description": "清算单（SETTLED 只读快照）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Settlement"
-              }
-            ]
+          "stepType": {
+            "enum": ["LEASE", "MASTER_LEASE"],
+            "type": "string"
           },
-          "terminatedLeases": {
-            "description": "被逐个执行退租的租约列表",
+          "leaseId": {
+            "type": "string",
+            "nullable": true,
+            "description": "租约 id（房东侧终止步骤为空）"
+          },
+          "roomNo": {
+            "type": "string",
+            "nullable": true,
+            "description": "房间号快照"
+          },
+          "status": {
+            "enum": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED", "SKIPPED"],
+            "type": "string"
+          },
+          "checkoutId": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租产生的验收单 id"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "失败原因"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["stepKey", "stepType", "status"]
+      },
+      "MasterLeaseTerminationTaskDto": {
+        "type": "object",
+        "properties": {
+          "taskId": {
+            "type": "string"
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "status": {
+            "enum": ["PENDING", "RUNNING", "SUCCEEDED", "FAILED"],
+            "type": "string"
+          },
+          "currentStep": {
+            "type": "string",
+            "nullable": true,
+            "description": "当前执行步骤"
+          },
+          "error": {
+            "type": "string",
+            "nullable": true,
+            "description": "整体失败原因"
+          },
+          "checkoutId": {
+            "type": "string",
+            "nullable": true,
+            "description": "最终房东侧验收单 id"
+          },
+          "settlementId": {
+            "type": "string",
+            "nullable": true,
+            "description": "最终房东侧结算单 id"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "steps": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/ForceTerminatedLeaseItemDto"
+              "$ref": "#/components/schemas/MasterLeaseTerminationStepDto"
             }
           }
         },
-        "required": [
-          "masterLease",
-          "checkout",
-          "settlement",
-          "terminatedLeases"
-        ]
+        "required": ["taskId", "masterLeaseId", "status", "createdAt", "steps"]
       },
       "LandlordDeposit": {
         "type": "object",

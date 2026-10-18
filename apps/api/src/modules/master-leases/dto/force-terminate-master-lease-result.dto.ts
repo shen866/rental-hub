@@ -1,13 +1,14 @@
-import { TerminateMasterLeaseResultDto } from './terminate-master-lease-result.dto';
+import { ApiProperty } from '@nestjs/swagger';
+import { MasterLeaseTerminationTaskStatus } from '../entities/master-lease-termination-task.entity';
 
-/** 强制清退时被清退的租约 */
-export class ForceTerminatedLeaseItemDto {
-  /** 已退租的租约 id */
-  leaseId: string;
-}
+/** 强制清退受理结果：任务已提交，前端按 taskId 轮询进度 */
+export class ForceTerminateMasterLeaseResultDto {
+  @ApiProperty({ description: '强制清退任务 id' })
+  taskId: string;
 
-/** 强制清退结果（masterLease.forceTerminate）：退房结果 + 被清退租约列表 */
-export class ForceTerminateMasterLeaseResultDto extends TerminateMasterLeaseResultDto {
-  /** 被逐个执行退租的租约列表 */
-  terminatedLeases: ForceTerminatedLeaseItemDto[];
+  @ApiProperty({
+    enum: MasterLeaseTerminationTaskStatus,
+    description: '任务整体状态（受理后为 PENDING/RUNNING）',
+  })
+  status: MasterLeaseTerminationTaskStatus;
 }

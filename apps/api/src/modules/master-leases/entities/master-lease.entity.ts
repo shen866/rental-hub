@@ -20,13 +20,22 @@ export enum MasterLeaseStatus {
   ACTIVE = 'ACTIVE',
   EXPIRED = 'EXPIRED',
   RENEWED = 'RENEWED',
+  /** 终止中：强制清退任务执行期间仍占用公寓，禁止新合同 */
+  TERMINATING = 'TERMINATING',
   TERMINATED = 'TERMINATED',
 }
 
-/** 「生效」= ACTIVE/EXPIRED：占用公寓、参与排他 */
+/** 「生效」= ACTIVE/EXPIRED：可续租、自动到期、周期出账（不含终止中） */
 export const EFFECTIVE_MASTER_LEASE_STATUSES = [
   MasterLeaseStatus.ACTIVE,
   MasterLeaseStatus.EXPIRED,
+];
+
+/** 「占用公寓」= ACTIVE/EXPIRED/TERMINATING：参与公寓排他、禁止新合同 */
+export const OCCUPYING_MASTER_LEASE_STATUSES = [
+  MasterLeaseStatus.ACTIVE,
+  MasterLeaseStatus.EXPIRED,
+  MasterLeaseStatus.TERMINATING,
 ];
 
 /** 房东侧水电结算方式：METERED=抄表结算，LANDLORD_BILL=房东直缴（实报实销，无需抄表） */
@@ -56,9 +65,9 @@ export class MasterLeaseEscalation {
 /** 拿房合同：二房东从房东处整租公寓的一段契约 */
 @Entity('master_leases')
 // 公寓排他：同一公寓同一时间最多一份生效拿房合同
-@Index(['apartmentId'], {
+@Index('IDX_master_leases_apartment_occupying', ['apartmentId'], {
   unique: true,
-  where: "status IN ('ACTIVE','EXPIRED')",
+  where: "status IN ('ACTIVE','EXPIRED','TERMINATING')",
 })
 export class MasterLease {
   @PrimaryGeneratedColumn('uuid')

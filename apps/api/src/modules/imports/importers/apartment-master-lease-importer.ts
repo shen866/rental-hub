@@ -14,9 +14,9 @@ import { Landlord } from '../../landlords/entities/landlord.entity';
 import { CYCLE_MONTHS, RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
 import {
-  EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
+  OCCUPYING_MASTER_LEASE_STATUSES,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDepositService } from '../../master-leases';
@@ -242,7 +242,7 @@ export class ApartmentMasterLeaseImporter {
     const effective = await manager.getRepository(MasterLease).findOne({
       where: {
         apartmentId: apartment.id,
-        status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
+        status: In(OCCUPYING_MASTER_LEASE_STATUSES),
       },
     });
     if (effective)
