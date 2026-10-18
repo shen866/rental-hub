@@ -1,9 +1,9 @@
 /**
  * 域事件定义（ADR-002）。
  *
- * 首批域事件（数量随业务演进增长，以 DomainEventType 枚举为准）：跨上下文协作一律以「发布事件 → 下游订阅」进行，
- * 事件与业务变更同事务写入 outbox_events 表（OutboxPublisher），
- * 由 OutboxDispatcher 轮询投递到进程内 DomainEventBus。
+ * 域事件表示已经提交的业务事实，供审计、通知、报表等允许稍后处理的下游使用。
+ * 事件与业务变更同事务写入 outbox_events 表（OutboxPublisher），由 OutboxDispatcher
+ * 轮询投递到进程内 DomainEventBus；必须在请求内完成的跨模块变更仍使用同步服务调用。
  */
 
 /** 首批域事件类型（聚合根变更的事实，落 Outbox） */
@@ -53,21 +53,40 @@ export const AggregateType = {
 
 export type AggregateType = (typeof AggregateType)[keyof typeof AggregateType];
 
-/** 域事件负载（各事件对应一种形状） */
-export type DomainEventPayload =
-  | { leaseId: string }
-  | { masterLeaseId: string }
-  | { apartmentId: string; masterLeaseId: string }
-  | { billId: string; leaseId: string }
-  | { paymentId: string; billId: string }
-  | { disbursementId: string; expenseId: string }
-  | {
-      checkoutId: string;
-      leaseId?: string | null;
-      masterLeaseId?: string | null;
-    }
-  | { depositId: string; leaseId: string }
-  | { depositId: string; masterLeaseId: string };
+/** 各域事件对应的负载结构；新增或修改事件时必须同步维护此映射。 */
+export type DomainEventPayloadMap = {
+  [DomainEventType.LeaseSigned]: { leaseId: string };
+  [DomainEventType.LeaseActivated]: { leaseId: string };
+  [DomainEventType.LeaseAutoRenewed]: { leaseId: string };
+  [DomainEventType.MasterLeaseSigned]: { masterLeaseId: string };
+  [DomainEventType.BillGenerated]: { billId: string; leaseId: string };
+  [DomainEventType.PaymentRecorded]: { paymentId: string; billId: string };
+  [DomainEventType.PaymentReversed]: { paymentId: string; billId: string };
+  [DomainEventType.DisbursementRecorded]: {
+    disbursementId: string;
+    expenseId: string;
+  };
+  [DomainEventType.DisbursementReversed]: {
+    disbursementId: string;
+    expenseId: string;
+  };
+  [DomainEventType.CheckoutSettled]: {
+    checkoutId: string;
+    leaseId?: string | null;
+    masterLeaseId?: string | null;
+  };
+  [DomainEventType.DepositSettled]:
+    | { depositId: string; leaseId: string }
+    | { depositId: string; masterLeaseId: string };
+  [DomainEventType.MasterLeaseTerminated]: { masterLeaseId: string };
+  [DomainEventType.MasterLeaseExpired]: { masterLeaseId: string };
+  [DomainEventType.ApartmentDeliveryOverdue]: {
+    apartmentId: string;
+    masterLeaseId: string;
+  };
+};
+
+export type DomainEventPayload = DomainEventPayloadMap[DomainEventType];
 
 /**
  * 进程内应用事件（非域事实，不入 Outbox；丢失可容忍，触发方幂等可重试）。

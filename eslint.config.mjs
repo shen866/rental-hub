@@ -4,6 +4,7 @@ import boundaries from 'eslint-plugin-boundaries';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import noCrossDomainWrites from './eslint-rules/no-cross-domain-writes.mjs';
 
 export default tseslint.config(
   {
@@ -57,7 +58,12 @@ export default tseslint.config(
     //      实体文件归域所有（表结构归口），但允许跨域引用。
     // 存量已清零，规则为 error 级：新增跨域依赖必须走上述通道。
     files: ['apps/api/**/*.ts'],
-    plugins: { boundaries },
+    plugins: {
+      boundaries,
+      'domain-writes': {
+        rules: { 'no-cross-domain-writes': noCrossDomainWrites },
+      },
+    },
     settings: {
       // 固定基准目录，保证从 apps/api（pnpm -r）或根目录（lint-staged）运行结果一致
       'boundaries/root-path': import.meta.dirname,
@@ -115,6 +121,24 @@ export default tseslint.config(
                 ],
               },
             },
+          ],
+        },
+      ],
+      'domain-writes/no-cross-domain-writes': [
+        'error',
+        {
+          // 存量写入随重构逐文件收拢；不得向此列表新增条目。
+          allowFiles: [
+            'apps/api/src/modules/apartments/apartments.service.ts',
+            'apps/api/src/modules/bills/services/billing-engine.service.ts',
+            'apps/api/src/modules/bills/services/bills.service.ts',
+            'apps/api/src/modules/checkouts/checkout.service.ts',
+            'apps/api/src/modules/expenses/services/expense-engine.service.ts',
+            'apps/api/src/modules/expenses/services/expenses.service.ts',
+            'apps/api/src/modules/imports/importers/apartment-master-lease-importer.ts',
+            'apps/api/src/modules/imports/importers/history-importer.ts',
+            'apps/api/src/modules/leases/services/leases.service.ts',
+            'apps/api/src/modules/master-leases/services/terminate-master-lease.service.ts',
           ],
         },
       ],

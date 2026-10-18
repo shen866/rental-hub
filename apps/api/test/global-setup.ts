@@ -2,6 +2,15 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { createDataSource } from '../src/database/data-source';
 
+const DEFAULT_FEE_TYPES = [
+  '管理费',
+  '卫生费',
+  '电梯费',
+  '物业费',
+  '网络费',
+  '其他',
+];
+
 /**
  * jest globalSetup：
  * 1. 确保 e2e 独立测试库存在
@@ -49,7 +58,7 @@ export default async function globalSetup(): Promise<void> {
     await dataSource.runMigrations();
     // 清空上一轮运行遗留的业务数据：各套件共享同一个测试库，
     // 累积数据会突破分页上限、改变统计断言的前提，使运行结果依赖历史。
-    // 保留迁移簿记（migrations）与初始化标记（system_state）本身。
+    // 保留迁移簿记与初始化标记；角色由应用启动时重新播种，费用字典在下方重建。
     const tables = await dataSource.query(
       `SELECT tablename FROM pg_tables
        WHERE schemaname = 'public' AND tablename NOT IN ('migrations', 'system_state')`,
@@ -57,6 +66,11 @@ export default async function globalSetup(): Promise<void> {
     if (tables.length) {
       const list = tables.map((row) => `"${row.tablename}"`).join(', ');
       await dataSource.query(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+    }
+    for (const name of DEFAULT_FEE_TYPES) {
+      await dataSource.query(`INSERT INTO "fee_types" ("name") VALUES ($1)`, [
+        name,
+      ]);
     }
     // 测试库直接视为已完成初始化，使全部业务 e2e 不受 SystemReadyGuard 的 503 影响；
     // setup 自身的 e2e 用例（setup.e2e-spec.ts）会在用例内显式重置该状态

@@ -1,13 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { DomainEventPayload } from './domain-event';
+import {
+  AggregateType,
+  DomainEventPayloadMap,
+  DomainEventType,
+} from './domain-event';
 import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
 
-export type RecordOutboxInput = {
-  eventType: string;
-  aggregateType: string;
+export type RecordOutboxInput<
+  TEventType extends DomainEventType = DomainEventType,
+> = {
+  eventType: TEventType;
+  aggregateType: AggregateType;
   aggregateId: string;
-  payload: DomainEventPayload;
+  payload: DomainEventPayloadMap[TEventType];
 };
 
 /**
@@ -20,8 +26,8 @@ export class OutboxPublisher {
   constructor(private readonly dataSource: DataSource) {}
 
   /** 写入一条 PENDING Outbox 事件（与业务同事务提交，由派发器异步投递，ADR-002） */
-  async record(
-    input: RecordOutboxInput,
+  async record<TEventType extends DomainEventType>(
+    input: RecordOutboxInput<TEventType>,
     manager?: EntityManager,
   ): Promise<OutboxEvent> {
     const repository = (manager ?? this.dataSource).getRepository(OutboxEvent);

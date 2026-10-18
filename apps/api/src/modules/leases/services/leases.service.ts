@@ -148,7 +148,10 @@ export class LeasesService {
         autoRenew: dto.autoRenew ?? true,
       }),
     );
-    const fees = await this.buildLeaseFees(manager, lease.id, dto.fees);
+    const feeItems = await this.buildLeaseFees(manager, lease.id, dto.fees);
+    const fees = feeItems.length
+      ? await manager.getRepository(LeaseFee).save(feeItems)
+      : [];
     return { lease, fees };
   }
 

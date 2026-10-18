@@ -16,6 +16,7 @@ import {
   createUserAndOrg,
   deliverApartment,
   randomPhone,
+  seedInitialReadings,
   TestAccount,
 } from './helpers';
 
@@ -81,12 +82,12 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
         powerUnitPrice: 1,
         roomDepositAmount: 1000,
         keyDepositAmount: 0,
-        initialWaterReading: 100,
-        initialPowerReading: 200,
         status: 'ACTIVE',
       })
       .expect(201);
-    return { apartmentId, roomId, leaseId: lease.body.data.id as string };
+    const leaseId = lease.body.data.id as string;
+    await seedInitialReadings(app, leaseId, 100, 200);
+    return { apartmentId, roomId, leaseId };
   }
 
   /** 用独立租约限定查询范围，避免共享测试库分页截断影响断言。 */
@@ -186,22 +187,23 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     }
   }
 
-  /** 验证首期只有租金和管理费，再登记部分收款。 */
+  /** 验证首期合并租金、管理费和押金，再登记部分收款。 */
   async function collectFirstBill(leaseId: string) {
     const initial = await billsFor(leaseId);
-    // 签约补出账：押金账单 + 首期（UNPAID）+ 第二期（PENDING，出账日 = 今天）
-    expect(initial).toHaveLength(3);
+    // 签约补出账：首期（UNPAID，合并押金）+ 第二期（PENDING，出账日 = 今天）
+    expect(initial).toHaveLength(2);
     const first = initial.find(
       (bill) =>
         bill.source === BillSource.PERIODIC &&
         bill.status !== BillStatus.PENDING,
     )!;
     expect(first).toMatchObject({
-      totalAmount: 3100,
+      totalAmount: 4100,
       paidAmount: 0,
       status: 'UNPAID',
     });
     expect(first.items.map((item) => item.category).sort()).toEqual([
+      'DEPOSIT',
       'FEE',
       'RENT',
     ]);
@@ -231,7 +233,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       .set(account.headers)
       .send({
         roomId,
-        readingDate: second.subtract(1, 'day').format('YYYY-MM-DD'),
+        month: second.format('YYYY-MM'),
         waterValue: 110,
         powerValue: 220,
       })
@@ -280,7 +282,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     const before = await billsFor(leaseId);
     before.forEach(assertBillBalanced);
     expect(await billDetail(first.id)).toMatchObject({
-      paidAmount: 3100,
+      paidAmount: 4100,
       status: 'PAID',
     });
     expect(await billDetail(secondId)).toMatchObject({

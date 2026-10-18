@@ -30,6 +30,12 @@ import { LEASE_SHEET_NAME } from '../src/modules/imports/types/history-row.type'
 import { createTestApp, createUserAndOrg, type TestAccount } from './helpers';
 
 const BASE = '/api/v1/staff/imports/migration';
+const VALID_METERED_INPUT = {
+  waterUnitPrice: 5,
+  waterBaseline: 100,
+  powerUnitPrice: 1,
+  powerBaseline: 200,
+};
 
 /** Excel 输入行：按列字段取值，行号由解析器赋予（与真实文件一致） */
 type WorkbookInput = {
@@ -154,6 +160,7 @@ describe('数据迁入（合并迁入，批次制）(e2e)', () => {
       leases: [
         {
           apartmentCode: 'NOT-EXISTS',
+          ...VALID_METERED_INPUT,
           roomNo: '901',
           startDate: '2026-01-01',
           rentAmount: 1800,
@@ -202,6 +209,7 @@ describe('数据迁入（合并迁入，批次制）(e2e)', () => {
       leases: [
         {
           apartmentCode: inFileApartmentCode,
+          ...VALID_METERED_INPUT,
           roomNo: '001',
           tenantName: '张三',
           tenantPhone: '13800000001',
@@ -277,6 +285,7 @@ describe('数据迁入（合并迁入，批次制）(e2e)', () => {
       leases: [
         {
           apartmentCode: existingApartmentCode,
+          ...VALID_METERED_INPUT,
           roomNo: '101',
           tenantName: '王五',
           tenantPhone: '13800000002',
@@ -317,6 +326,7 @@ describe('数据迁入（合并迁入，批次制）(e2e)', () => {
         {
           leaseRef,
           apartmentCode: existingApartmentCode,
+          ...VALID_METERED_INPUT,
           roomNo: '101',
           tenantName: '王五',
           tenantPhone: '13800000002',

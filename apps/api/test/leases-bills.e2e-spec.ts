@@ -8,6 +8,7 @@ import {
   createUserAndOrg,
   deliverApartment,
   randomPhone,
+  seedInitialReadings,
   TestAccount,
 } from './helpers';
 
@@ -30,9 +31,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   // 起租日前移一个月：签约时出账上界为服务器当天，首期与第二期（出账日 = 今天）会一并出账
   const startDate = dayjs.utc().subtract(1, 'month').format('YYYY-MM-DD');
   const endDate = dayjs.utc(startDate).add(1, 'year').format('YYYY-MM-DD');
-  /** 第二期出账日（起租日 + 1 个月 = 今天）与上期（后付）账期截止日 */
+  /** 第二期出账日（起租日 + 1 个月 = 今天） */
   const nextBillingDate = dayjs.utc(startDate).add(1, 'month');
-  const periodEnd = nextBillingDate.subtract(1, 'day').format('YYYY-MM-DD');
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -113,13 +113,12 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         powerUnitPrice: POWER_PRICE,
         roomDepositAmount: ROOM_DEPOSIT,
         keyDepositAmount: KEY_DEPOSIT,
-        initialWaterReading: 100,
-        initialPowerReading: 200,
         status: 'ACTIVE',
         fees: [{ feeTypeId: managementFeeTypeId, amount: FEE }],
       })
       .expect(201);
     leaseId = res.body.data.id;
+    await seedInitialReadings(app, leaseId, 100, 200);
     expect(res.body.data.status).toBe('ACTIVE');
     expect(res.body.data.hasExpired).toBe(false);
 
@@ -176,6 +175,45 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       .expect(400);
   });
 
+  it('并发签约同一房间时仅创建一份生效租约', async () => {
+    const apartment = await http()
+      .post('/api/v1/staff/apartments')
+      .set(account.headers)
+      .send({ name: `并发签约公寓-${Date.now()}`, address: '并发路 1 号' })
+      .expect(201);
+    const apartmentId = apartment.body.data.id as string;
+    const rooms = await http()
+      .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
+      .set(account.headers)
+      .send({ rooms: [{ roomNo: '101', layout: '单间' }] })
+      .expect(201);
+    const concurrentRoomId = rooms.body.data[0].id as string;
+    await deliverApartment(app, account.headers, apartmentId);
+    const sign = () =>
+      http().post('/api/v1/staff/leases').set(account.headers).send({
+        roomId: concurrentRoomId,
+        tenantId,
+        startDate,
+        endDate,
+        rentCycle: 'MONTHLY',
+        rentAmount: RENT,
+        waterUnitPrice: WATER_PRICE,
+        powerUnitPrice: POWER_PRICE,
+        status: 'ACTIVE',
+      });
+
+    const responses = await Promise.all([sign(), sign()]);
+
+    expect(responses.filter((res) => res.status === 201)).toHaveLength(1);
+    expect(responses.filter((res) => res.status !== 201)).toHaveLength(1);
+    const leases = await http()
+      .get('/api/v1/staff/leases')
+      .query({ roomId: concurrentRoomId, pageSize: 1000 })
+      .set(account.headers)
+      .expect(200);
+    expect(leases.body.data.items).toHaveLength(1);
+  });
+
   describe('第二期账单：抄表前后状态与金额', () => {
     let secondBillId: string;
 
@@ -226,7 +264,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .set(account.headers)
         .send({
           roomId,
-          readingDate: periodEnd,
+          month: nextBillingDate.format('YYYY-MM'),
           waterValue: 130,
           powerValue: 260,
         })
@@ -248,7 +286,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .set(account.headers)
         .expect(200);
       const powerReading = (readings.body.data.items as any[]).find(
-        (reading) => reading.meter?.type === 'POWER' && reading.value === 260,
+        (reading) => reading.meterType === 'POWER' && reading.value === 260,
       );
       expect(powerReading).toBeTruthy();
 
@@ -269,7 +307,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bill.items.find((i: any) => i.name === '电费').amount).toBe(30);
       expect(bill.totalAmount).toBe(RENT + FEE + 150 + 30);
 
-      // 只改数值不得移动抄表日期（date 列往返不能少一天）
+      // 只改数值不得移动读数归属月份
       const reread = await http()
         .get('/api/v1/staff/meter-readings')
         .query({ roomId, pageSize: 100 })
@@ -278,7 +316,9 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       const stored = (reread.body.data.items as any[]).find(
         (reading) => reading.id === powerReading.id,
       );
-      expect(dayjs(stored.readingDate).format('YYYY-MM-DD')).toBe(periodEnd);
+      expect(dayjs(stored.month).format('YYYY-MM')).toBe(
+        nextBillingDate.format('YYYY-MM'),
+      );
 
       // 改回实际读数，保证后续用例金额口径不变
       await http()
@@ -445,7 +485,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bills.filter((b) => b.leaseId === draftLeaseId)).toHaveLength(0);
     });
 
-    it('activate：出账（无押金则只有租金账单；起租一个月补出两期）、房间置已租', async () => {
+    it('activate：出首期账单，缺当期读数时第二期暂不出账', async () => {
       const res = await http()
         .post(`/api/v1/staff/leases/${draftLeaseId}/activate`)
         .set(account.headers)
@@ -459,7 +499,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(room.body.data.status).toBe('OCCUPIED');
 
       const bills = await listBills(undefined, draftLeaseId);
-      expect(bills).toHaveLength(2);
+      expect(bills).toHaveLength(1);
       expect(bills[0].status).toBe('UNPAID');
       expect(bills[0].totalAmount).toBe(1200);
 
@@ -545,12 +585,12 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
             powerUnitPrice: POWER_PRICE,
             roomDepositAmount: 0,
             keyDepositAmount: 0,
-            initialWaterReading: 100,
-            initialPowerReading: 200,
             status: 'ACTIVE',
           })
           .expect(201);
-        return res.body.data.id as string;
+        const leaseId = res.body.data.id as string;
+        await seedInitialReadings(app, leaseId, 100, 200);
+        return leaseId;
       };
       batchLeaseId = await createLease(batchRoomAId);
       await createLease(batchRoomBId);
@@ -655,8 +695,8 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
     });
 
     it('批量录入读数：好房间成功、不存在的房间逐条报错不互相影响', async () => {
-      // 起租后第 2 天抄表，避开租约初始读数所在日
-      const readingDate = dayjs.utc(start).add(2, 'day').format('YYYY-MM-DD');
+      // 使用尚未录入的下一月份，验证批量接口逐房间独立处理
+      const month = dayjs.utc(start).add(3, 'month').format('YYYY-MM');
       const res = await http()
         .post('/api/v1/staff/meter-readings/batch')
         .set(account.headers)
@@ -664,19 +704,19 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
           readings: [
             {
               roomId: batchRoomAId,
-              readingDate,
-              waterValue: 105,
-              powerValue: 210,
+              month,
+              waterValue: 180,
+              powerValue: 340,
             },
             {
               roomId: batchRoomBId,
-              readingDate,
+              month,
               waterValue: 110,
               powerValue: 220,
             },
             {
               roomId: missingRoomId,
-              readingDate,
+              month,
               waterValue: 1,
               powerValue: 1,
             },

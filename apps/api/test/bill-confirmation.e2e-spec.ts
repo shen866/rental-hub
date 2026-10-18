@@ -16,6 +16,7 @@ import {
   createUserAndOrg,
   deliverApartment,
   randomPhone,
+  seedInitialReadings,
   TestAccount,
 } from './helpers';
 
@@ -78,12 +79,12 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
         powerUnitPrice: 1,
         roomDepositAmount: 1000,
         keyDepositAmount: 0,
-        initialWaterReading: 100,
-        initialPowerReading: 200,
         status: 'ACTIVE',
       })
       .expect(201);
-    return { apartmentId, roomId, leaseId: lease.body.data.id as string };
+    const leaseId = lease.body.data.id as string;
+    await seedInitialReadings(app, leaseId, 100, 200);
+    return { apartmentId, roomId, leaseId };
   }
 
   /** 用独立租约限定查询范围，避免共享测试库分页截断影响断言。 */

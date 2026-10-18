@@ -7,7 +7,7 @@ import { Room } from '../../apartments/entities/room.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { FeeType } from '../entities/fee-type.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -44,7 +44,7 @@ describe('LeasesService', () => {
   let txFeeTypeRepo: RepoMock;
   let txRoomRepo: RepoMock;
   let dataSource: { transaction: jest.Mock };
-  let manager: { getRepository: jest.Mock };
+  let manager: { getRepository: jest.Mock; query: jest.Mock };
   let apartmentsService: { assertApartmentRentable: jest.Mock };
 
   beforeEach(async () => {
@@ -62,7 +62,10 @@ describe('LeasesService', () => {
       [FeeType, txFeeTypeRepo],
       [Room, txRoomRepo],
     ]);
-    manager = { getRepository: jest.fn((entity) => txRepoMap.get(entity)) };
+    manager = {
+      getRepository: jest.fn((entity) => txRepoMap.get(entity)),
+      query: jest.fn(),
+    };
     dataSource = {
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
     };
@@ -155,6 +158,37 @@ describe('LeasesService', () => {
         }),
       );
       expect(result.hasExpired).toBe(false);
+    });
+  });
+
+  describe('createLeaseRecord', () => {
+    it('保存签约时选择的附加费', async () => {
+      txLeaseRepo.find.mockResolvedValue([]);
+      txLeaseRepo.save.mockImplementation((data) =>
+        Promise.resolve({ ...data, id: 'l1' }),
+      );
+      txFeeTypeRepo.findBy.mockResolvedValue([{ id: 'ft1', name: '管理费' }]);
+
+      await service.createLeaseRecord(manager as never, {
+        roomId: 'r1',
+        tenantId: 't1',
+        startDate: '2026-01-01',
+        endDate: '2027-01-01',
+        rentCycle: RentCycle.MONTHLY,
+        rentAmount: 1000,
+        waterUnitPrice: 5,
+        powerUnitPrice: 1,
+        fees: [{ feeTypeId: 'ft1', amount: 100 }],
+      });
+
+      expect(txFeeRepo.save).toHaveBeenCalledWith([
+        expect.objectContaining({
+          leaseId: 'l1',
+          feeTypeId: 'ft1',
+          name: '管理费',
+          amount: 100,
+        }),
+      ]);
     });
   });
 
