@@ -287,11 +287,26 @@ describe('退租轧差结算闭环（e2e）', () => {
     expect((await getBill(settlement.id)).status).toBe('PAID');
   });
 
-  it('缺日租价、缺转换日、非租赁月边界或早于起租日均拒绝，且不产生结算账单', async () => {
+  it('日租缺省转换日时按最后一个完整租赁月起始日结算', async () => {
+    const { leaseId } = await setup(3000);
+
+    const result = await terminate(leaseId, {
+      rentSettlementMode: 'DAILY',
+      dailyRent: 120,
+    });
+
+    expect(result.status).toBe(201);
+    expect(result.body.data.rentAdjustmentAmount).toBe(-1800);
+    expect(result.body.data.dailyRentDays).toBe(10);
+    expect(
+      dayjs.utc(result.body.data.dailyRentStartDate).format('YYYY-MM-DD'),
+    ).toBe(start);
+  });
+
+  it('缺日租价、非租赁月边界或早于起租日均拒绝，且不产生结算账单', async () => {
     const { leaseId, bill } = await setup(3000);
     for (const data of [
       { rentSettlementMode: 'DAILY', dailyRentStartDate: start },
-      { rentSettlementMode: 'DAILY', dailyRent: 120 },
       {
         rentSettlementMode: 'DAILY',
         dailyRent: 120,

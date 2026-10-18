@@ -15,6 +15,7 @@
     "dev:migrate": "docker compose --env-file .env.dev -f docker-compose.dev.yml exec api pnpm --filter @rental-hub/api migration:run",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
     "lint:ci": "pnpm -r lint:ci",
     "typecheck": "pnpm --filter @rental-hub/api typecheck && pnpm --filter @rental-hub/web typecheck",

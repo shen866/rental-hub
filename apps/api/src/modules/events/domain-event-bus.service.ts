@@ -46,16 +46,17 @@ export class DomainEventBus implements OnApplicationShutdown {
     eventType: string,
     handler: DomainEventHandler<T>,
   ): () => void {
-    const listener = (...args: unknown[]) => {
-      const promise = Promise.resolve(
+    const listener = (...args: unknown[]): Promise<void> => {
+      const promise = Promise.resolve().then(() =>
         handler(args[0] as T, args[1] as DomainEventMeta),
       );
       this.inFlight.add(promise);
-      void promise.finally(() => this.inFlight.delete(promise));
+      return promise.finally(() => this.inFlight.delete(promise));
     };
-    this.emitter.on(eventType, listener);
+    const registeredListener = listener as (...args: unknown[]) => void;
+    this.emitter.on(eventType, registeredListener);
     return () => {
-      this.emitter.off(eventType, listener);
+      this.emitter.off(eventType, registeredListener);
     };
   }
 

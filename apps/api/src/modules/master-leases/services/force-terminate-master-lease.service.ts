@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { CheckoutService } from '../../checkouts';
+import { CheckoutService, TerminationReason } from '../../checkouts';
 import { LeaseQueryService } from '../../leases';
 import { ForceTerminateMasterLeaseDto } from '../dto/force-terminate-master-lease.dto';
 import { MasterLease } from '../entities/master-lease.entity';
@@ -49,6 +49,7 @@ export class ForceTerminateMasterLeaseService {
         {
           inspectionNote: dto.inspectionNote ?? '强制清退',
           damageDeduction: 0,
+          terminationReason: TerminationReason.MUTUAL,
         },
         operatorId,
       );

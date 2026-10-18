@@ -157,4 +157,47 @@ describe('OutboxDispatcher', () => {
       lastError: null,
     });
   });
+
+  it('真实总线的异步订阅者失败时保留事件待重试', async () => {
+    const realBus = new DomainEventBus();
+    realBus.subscribe('lease.signed', async () => {
+      await Promise.resolve();
+      throw new Error('异步订阅者异常');
+    });
+    const realDispatcher = new OutboxDispatcher(dataSource as never, realBus);
+    qb.getMany.mockResolvedValue([buildEvent()]);
+
+    const delivered = await realDispatcher.dispatchPending();
+
+    expect(delivered).toBe(0);
+    expect(repo.update).toHaveBeenCalledWith('evt1', {
+      attempts: 1,
+      status: OutboxStatus.PENDING,
+      lastError: '异步订阅者异常',
+    });
+  });
+
+  it('异步处理失败后再次投递成功时标记为已投递', async () => {
+    const realBus = new DomainEventBus();
+    const handler = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('暂时失败'))
+      .mockResolvedValueOnce(undefined);
+    realBus.subscribe('lease.signed', handler);
+    const realDispatcher = new OutboxDispatcher(dataSource as never, realBus);
+    qb.getMany
+      .mockResolvedValueOnce([buildEvent()])
+      .mockResolvedValueOnce([buildEvent({ attempts: 1 })]);
+
+    expect(await realDispatcher.dispatchPending()).toBe(0);
+    expect(await realDispatcher.dispatchPending()).toBe(1);
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(repo.update).toHaveBeenNthCalledWith(2, 'evt1', {
+      status: OutboxStatus.DISPATCHED,
+      dispatchedAt: expect.any(Date),
+      attempts: 2,
+      lastError: null,
+    });
+  });
 });

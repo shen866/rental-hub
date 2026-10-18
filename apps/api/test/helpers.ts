@@ -10,6 +10,8 @@ import { AppModule } from '../src/app.module';
 import { applyAppConfig } from '../src/app.setup';
 import { Role } from '../src/modules/identity/entities/role.entity';
 import { User } from '../src/modules/identity/entities/user.entity';
+import { Lease } from '../src/modules/leases/entities/lease.entity';
+import { BillingEngineService } from '../src/modules/bills';
 
 dayjs.extend(utc);
 
@@ -66,6 +68,22 @@ export async function deliverApartment(
     })
     .expect(201);
   return res.body.data.id as string;
+}
+
+/** 在签约生成待抄表账单后补写初始读数，作为后续水电算费基线。 */
+export async function seedInitialReadings(
+  app: INestApplication,
+  leaseId: string,
+  waterValue: number,
+  powerValue: number,
+): Promise<void> {
+  const lease = await app
+    .get(DataSource)
+    .getRepository(Lease)
+    .findOneByOrFail({ id: leaseId });
+  await app
+    .get(BillingEngineService)
+    .saveInitialReadings(lease, waterValue, powerValue);
 }
 
 function signToken(userId: string): Promise<string> {

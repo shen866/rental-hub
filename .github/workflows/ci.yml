@@ -54,6 +54,9 @@ jobs:
       - name: ESLint
         run: pnpm lint:ci
 
+      - name: 架构规则测试
+        run: pnpm test:architecture
+
       - name: 格式检查
         run: pnpm format:check
 

@@ -33,6 +33,8 @@ apps/api/
   4. `identity/permissions.constants.ts` 共享权限常量。
 - 跨域只读查询经对方的 Data 模块（如 `lease-data.module.ts`、`master-lease-data.module.ts`，本质是上述第 2 条通道的特例）。
 - 规则已是 error 级（ESLint `boundaries/dependencies`，见根目录 `eslint.config.mjs`），新增跨域依赖必须走上述通道，CI 会直接拦截。
+- 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务；`eslint.config.mjs` 的 `allowFiles` 仅是存量豁免，随重构逐文件移除，禁止新增条目。
+- 必须在请求数据库事务内完成的跨域变更使用同步公开服务；Outbox 事件只用于允许稍后处理的审计、通知、报表等下游。异步消费者必须等待处理完成、向 dispatcher 传递异常，并保证重复投递不会重复产生业务结果。
 
 ## 运行时架构要点
 
@@ -47,6 +49,7 @@ apps/api/
 ## 命令
 
 - 单测：`pnpm --filter @rental-hub/api test`（Jest，`src/**/*.spec.ts`）
+- 架构规则测试：`pnpm test:architecture`（Node test，验证自定义 ESLint 边界规则）
 - e2e：`pnpm --filter @rental-hub/api test:e2e`（Jest + supertest，**连真实 PostgreSQL**；`maxWorkers: 1`，超时 60s）
 - 迁移：`migration:generate` / `migration:run` / `migration:revert` / `migration:show`（基于 `src/database/data-source.ts`）；schema 变更一律走迁移文件
 - 导出 OpenAPI 契约：`pnpm --filter @rental-hub/api generate:openapi`（契约工作流见根目录 AGENTS.md）
