@@ -1,23 +1,22 @@
 #!/bin/sh
 set -e
 
-# 容器内工作目录为 /app/apps/api
+# 容器内工作目录为 /app
 #
 # 用法：
-#   ./docker-entrypoint.sh            # 启动应用（启动前先执行迁移）
-#   ./docker-entrypoint.sh migrate    # 仅执行迁移后退出，供手工运维调用
+#   ./docker-entrypoint.sh            # 启动应用（默认不执行迁移）
+#   ./docker-entrypoint.sh migrate    # 仅执行迁移后退出，供部署脚本调用
 #
-# 生产 compose 默认 RUN_MIGRATIONS=true：单实例部署，启动时自动迁移，
-# 迁移失败进程即退出，容器保持 unhealthy。
+# 迁移与应用启动解耦：部署脚本先执行 migrate，成功后再切换 api 容器。
+# 仅当显式设置 RUN_MIGRATIONS=true 时才会在启动前迁移（不推荐，仅用于特殊场景）。
 
-RUN_MIGRATIONS="${RUN_MIGRATIONS:-true}"
+RUN_MIGRATIONS="${RUN_MIGRATIONS:-false}"
 
 run_migrations() {
   echo "[api] Running database migrations..."
-  npx typeorm migration:run -d dist/database/data-source.js
+  ./node_modules/.bin/typeorm migration:run -d dist/database/data-source.js
 }
 
-# 仅迁移模式：失败即以非零码退出，阻断发布流程
 if [ "$1" = "migrate" ]; then
   run_migrations
   echo "[api] Migrations completed."
@@ -27,7 +26,7 @@ fi
 if [ "$RUN_MIGRATIONS" = "true" ]; then
   run_migrations
 else
-  echo "[api] Skipping migrations (RUN_MIGRATIONS=false)."
+  echo "[api] Skipping migrations (one-shot migrate step is handled by deploy.sh)."
 fi
 
 echo "[api] Starting NestJS application..."

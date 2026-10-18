@@ -1,21 +1,17 @@
-# 开发环境（Docker 热更新）：数据库 + API（nest --watch）+ Web（Vite HMR）
+# 开发环境（Docker 兜底）：仅在需要“完全容器化”复现环境时使用。
 #
-# 用法（见根目录 package.json，脚本已带 --env-file .env.dev）：
-#   pnpm dev          # 构建镜像并启动整套开发栈（首次会先跑数据库迁移）
-#   pnpm dev:logs     # 跟随日志
-#   pnpm dev:migrate  # 在 api 容器内执行数据库迁移
-#   pnpm dev:down     # 停止并移除开发容器（数据卷保留）
-#   pnpm db:dev       # 仅启动数据库（配合 pnpm dev:api / pnpm dev:web 本地 pnpm 启动）
+# 默认开发方式是宿主运行 api/web，只有 postgres 进容器：
+#   pnpm dev            # 启动 postgres + 迁移 + 并行启动 api/web
+#   pnpm dev:docker     # 本文件 full profile：容器内跑 api(热重启) + web(HMR)
+#   pnpm db:dev         # 只启动 postgres
+#   pnpm dev:down       # 停止全部开发容器（数据卷保留）
 #
-# 环境变量：统一由根目录 .env.dev 提供（不再读取生产 .env），缺失时从 .env.example 复制。
-#
+# 环境变量统一由根目录 .env.local 提供；容器内的 api/web 由下方 environment 覆盖。
 # 热更新边界：
 #   - 挂载的源码改动即时生效（api: apps/api/src，web: apps/web/src 等）
-#   - 依赖变更（package.json / pnpm-lock.yaml）需重新执行 pnpm dev（内含 --build）
-#   - 后端接口契约变更后执行 pnpm dev:restart（web 容器启动时会按 openapi.json 重新生成 api-client）
-#
-# 独立项目名（rental-hub-dev）：与生产 docker-compose.yml 区分开，
-# 避免同项目同服务名互相覆盖容器（先后 up 两个 compose 会顶替对方）
+#   - 依赖变更（package.json / pnpm-lock.yaml）需重新执行 pnpm dev:docker（内含 --build）
+#   - 后端契约变更后执行 pnpm codegen，再 pnpm dev:docker（web 启动时会重新生成 api-client）
+
 name: rental-hub-dev
 
 x-database-url: &database-url
@@ -44,7 +40,9 @@ services:
       timeout: 5s
       retries: 5
 
+  # 以下两个服务仅在 --profile full 时启动，避免 pnpm dev 误拉起容器化前后端。
   api:
+    profiles: ['full']
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -56,11 +54,9 @@ services:
     environment:
       <<: *database-url
       NODE_ENV: development
-      # 开发默认密钥（非生产，env.validation 允许）；如需覆盖在 .env.dev 中配置 JWT_SECRET
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
-      # 公网开发机需放开来源，且首次初始化须携带 SETUP_TOKEN 防抢注
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SETUP_TOKEN: ${SETUP_TOKEN:-}
       # nest --watch（chokidar）：bind mount 下用轮询监听保证热重启可靠触发
@@ -75,6 +71,7 @@ services:
         condition: service_healthy
 
   web:
+    profiles: ['full']
     build:
       context: .
       dockerfile: apps/web/Dockerfile

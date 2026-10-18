@@ -1,12 +1,14 @@
-# 测试 / 生产部署：全 Docker 构建并运行（从源码构建 postgres + api + web 三服务）
+# 测试 / 生产运行：使用服务器本地构建的镜像（build.sh），不在容器启动时构建。
 #
-# 部署要点：
-#   - 生产：pnpm prod:up（等价 docker compose up -d --build），变量经根目录 .env 或系统环境变量提供
-#   - 测试：pnpm staging:up（等价 docker compose --env-file .env.staging -p rental-hub-staging up -d --build），
-#     复用本文件，仅以独立项目名（rental-hub-staging）+ 独立 env 文件隔离（端口、数据库、密钥）
-#   - 环境变量仅声明引用（JWT_SECRET / DB_PASSWORD / WEB_HTTP_PORT 等），compose 不写死任何密钥
-#   - 无独立 migrate 一次性容器：api 启动时自动执行迁移（单实例，entrypoint 默认 RUN_MIGRATIONS=true）
+# 使用方式（统一由 deploy/deploy.sh 调用）：
+#   IMAGE_PREFIX=ghcr.io/<owner>/<repo> IMAGE_TAG=sha-abc1234 \
+#     docker compose --env-file .env -p rental-hub -f docker-compose.yml up -d
+#
+# 要点：
+#   - api / web 镜像由 build.sh 在服务器本地构建，deploy.sh 只切换 tag；回滚 = 换 IMAGE_TAG
+#   - 迁移不在应用启动时执行：deploy.sh 先跑 `api migrate` 一次性容器，成功后再切换 api
 #   - 数据库不映射宿主机端口；web 仅通过 WEB_HTTP_PORT 映射（默认 5178），80/443 由宿主机反向代理接管
+#   - 需要在本机构建镜像时叠加 docker-compose.build.yml（见 README）
 
 x-logging: &default-logging
   driver: json-file
@@ -27,9 +29,9 @@ services:
       POSTGRES_DB: ${DB_NAME:-rental_hub}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # 数据库备份目录（宿主机路径）；供宿主机定时任务 pg_dump 备份写入
+      # 数据库备份目录（宿主机路径）；供 deploy.sh / 宿主机定时任务写入
       - ${BACKUP_DIR:-/opt/rental-hub-backups}:/backups
-    # 不映射任何宿主机端口：数据库不应对外暴露，运维通过 docker exec 访问
+    shm_size: 256mb
     healthcheck:
       test:
         [
@@ -43,17 +45,15 @@ services:
     logging: *default-logging
 
   api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
+    image: ${IMAGE_PREFIX:?IMAGE_PREFIX is required}/api:${IMAGE_TAG:?IMAGE_TAG is required}
     restart: unless-stopped
     environment:
       <<: *database-url
       NODE_ENV: production
       API_PORT: 3006
-      # 单实例部署：启动时自动执行迁移（迁移失败进程即退出，容器不健康）
-      RUN_MIGRATIONS: 'true'
-      JWT_SECRET: ${JWT_SECRET}
+      # 迁移由 deploy.sh 显式执行，应用启动不再隐式改库
+      RUN_MIGRATIONS: 'false'
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
@@ -61,8 +61,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 30s
     healthcheck:
-      # 存活探针：进程可响应即健康，数据库抖动不应触发容器重启
       test:
         [
           'CMD-SHELL',
@@ -71,26 +78,34 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-      start_period: 40s
+      start_period: 20s
     logging: *default-logging
 
   web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
+    image: ${IMAGE_PREFIX:?IMAGE_PREFIX is required}/web:${IMAGE_TAG:?IMAGE_TAG is required}
     restart: unless-stopped
-    # 本项目使用静态 nginx.conf，无需官方 entrypoint 的模板/IPv6 检测脚本；
-    # 该脚本依赖 apk checksum，在部分环境会卡住导致 nginx 不启动，故直接启动 nginx。
-    entrypoint: ['nginx', '-g', 'daemon off;']
+    # 非特权镜像默认 8080；直接启动 nginx，跳过官方 entrypoint 的环境探测脚本
+    # entrypoint 覆盖后必须显式 command，避免镜像默认 CMD 被追加成重复参数
+    entrypoint: ['nginx']
+    command: ['-g', 'daemon off;']
     depends_on:
       api:
         condition: service_healthy
-    # 宿主机端口 -> web 容器 80：多环境时用 WEB_HTTP_PORT 区分（如 staging=5178、prod=5179）
     ports:
-      - '${WEB_HTTP_PORT:-5178}:80'
+      - '${WEB_HTTP_PORT:-5178}:8080'
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     healthcheck:
       test:
-        ['CMD-SHELL', 'wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1']
+        [
+          'CMD-SHELL',
+          'wget -qO- http://127.0.0.1:8080/healthz >/dev/null 2>&1 || exit 1',
+        ]
       interval: 15s
       timeout: 5s
       retries: 3

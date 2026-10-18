@@ -23,29 +23,38 @@ rental-hub/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
 │       └── src/custom-instance.ts  # 自定义 fetch mutator：注入 Bearer Token、解包 { data }
-├── docker-compose.yml          # 测试 / 生产部署（全 Docker 构建：postgres + api + web）
-├── docker-compose.dev.yml      # 开发环境（Docker 热更新：postgres + api + web；亦可仅启动数据库）
-├── .github/workflows/          # ci.yml / security.yml
+├── docker-compose.yml          # 测试 / 生产：运行服务器本地构建的镜像
+├── docker-compose.build.yml    # 本地/离线构建覆盖（正常发布不使用）
+├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
+├── deploy/                     # ci.sh / build.sh / release.sh / deploy.sh / backup.sh / 运维手册
+├── env/                        # SOPS 加密环境文件与说明
+├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
+├── .workflow/                  # Gitee Go：ci.yml / release.yml
+├── mise.toml / .nvmrc          # Node 22 + pnpm 10.33 工具链锁定
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
 ```
 
 ## 快速开始（开发模式）
 
-准备工作：`pnpm install`，`cp .env.example .env.local`（默认已适配 Docker 开发库）。两种启动方式：
+准备工作（一次性）：`mise install`（或 `nvm use`）安装 Node 22，然后 `pnpm install`。默认开发方式是**宿主运行前后端、只有数据库用 Docker**：
 
 ```bash
-# 方式 A（推荐）：全 Docker 热更新（postgres + api 热重启 + web HMR，首次启动自动迁移）
+# 方式 A（默认）：一条命令，自动生成 .env.local、启动 postgres、跑迁移、并行启动 api/web
 pnpm dev
 
-# 方式 B：本地 pnpm 启动（仅数据库用 Docker）
+# 方式 B：分步控制
 pnpm db:dev                  # 启动 Docker 开发数据库
-pnpm migration:run           # 首次 / schema 更新后执行迁移
+pnpm db:migrate              # 首次 / schema 更新后执行迁移
 pnpm dev:api                 # 后端：http://localhost:3006/api，Swagger UI 在 /api/api-docs
 pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api 代理到 3006
+
+# 方式 C：完全容器化兜底（验证 Dockerfile / 复现环境）
+pnpm dev:docker
+pnpm dev:down
 ```
 
-常用命令：`pnpm dev:logs` / `dev:migrate` / `dev:restart` / `dev:down`（Docker 模式）；`pnpm db:dev:down`（本地模式停库）。部署（测试 / 生产，全 Docker）：`pnpm staging:up` / `pnpm prod:up`，详见 README。
+常用命令：`pnpm db:dev:down`（停库）、`pnpm db:generate` / `db:revert` / `db:show`（迁移）。部署走 Gitee Go + 服务器本地构建：`ci.sh` → `build.sh` → `release.sh`；staging 自动、production 手动，详见 `README.md` 与 `deploy/README.md`。
 
 ## API 契约工作流（重要）
 
@@ -53,7 +62,7 @@ pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api �
 
 1. 修改后端接口后运行 `pnpm codegen`（会重建后端、导出 `apps/api/openapi.json`、用 orval 按 tags 拆分生成到 `packages/api-client/src/generated/`）。
 2. `src/generated` 是产物、不入库；手写层是 `custom-instance.ts`（注入 `Authorization: Bearer`，解包统一响应 `{ data: ... }`，401 时清除 token 并跳转 `/login`，错误抛 `ApiError`）。
-3. CI 的 `codegen:check` 会验证契约与产物一致，改接口忘跑 codegen 会导致 CI 失败。
+3. `apps/api/openapi.json` 与 `packages/api-client/src/index.ts` 需随接口提交；Gitee Go 流水线目前不自动比对，PR 审核时检查。
 
 ## 代码规范
 

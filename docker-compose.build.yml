@@ -1,0 +1,16 @@
+# 本地/离线构建覆盖文件：正常发布使用 deploy/build.sh，不使用它。
+#
+#   IMAGE_PREFIX=rental-hub IMAGE_TAG=local \
+#     docker compose -f docker-compose.yml -f docker-compose.build.yml build
+#
+# 适用于没有 registry 或需要在一台机器上验证镜像的场景。
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile

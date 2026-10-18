@@ -1,0 +1,6 @@
+# 本地工具链版本（mise install 后与 CI / Docker 保持一致）
+# Node 22 与 apps/*/Dockerfile、.workflow/*.yml 的 NODE_VERSION 同步；
+# pnpm 版本与 package.json 的 packageManager 同步。
+[tools]
+node = "22"
+pnpm = "10.33.0"

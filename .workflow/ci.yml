@@ -1,0 +1,26 @@
+version: '1.0'
+name: rental-hub-ci
+displayName: rental-hub 校验
+
+# PR 只做质量门禁，不构建、不部署。
+triggers:
+  pr:
+    branches:
+      precise: [main]
+
+stages:
+  - stage:
+      name: verify
+      displayName: 校验
+      strategy: naturally
+      trigger: auto
+    steps:
+      - step: shell@agent
+        name: verify
+        displayName: lint / typecheck / test
+        # 替换为 Gitee Go 主机组标识（企业设置 → 主机管理）
+        hostGroupID: YOUR_HOST_GROUP_ID
+        script: |
+          set -euo pipefail
+          cd /opt/rental-hub
+          ./deploy/ci.sh
