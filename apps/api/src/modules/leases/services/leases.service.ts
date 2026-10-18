@@ -179,13 +179,6 @@ export class LeasesService {
     });
   }
 
-  /** 房间置占用（签约/激活时由编排层调用） */
-  async occupyRoom(manager: EntityManager, roomId: string): Promise<void> {
-    await manager.getRepository(Room).update(roomId, {
-      status: RoomStatus.OCCUPIED,
-    });
-  }
-
   /** 变更生效租约的租金/单价/费用（费用整体替换：软删旧费用后写入新费用） */
   async update(
     id: string,

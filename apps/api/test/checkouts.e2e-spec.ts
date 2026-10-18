@@ -313,6 +313,42 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     expect(mine.map((c: any) => c.status).sort()).toEqual(['SETTLED', 'VOID']);
   });
 
+  it('结算作废不覆盖房间上已经发生的维护状态', async () => {
+    const { leaseId, roomId } = await setupLease('304', 0);
+
+    const term = await http()
+      .post(`/api/v1/staff/leases/${leaseId}/terminate`)
+      .set(account.headers)
+      .send({ terminationReason: 'MUTUAL' })
+      .expect(201);
+    const checkoutId = term.body.data.checkoutId as string;
+
+    // 结算完成后房间空置；人工改为维护中，模拟结算后发生的新状态
+    await http()
+      .patch(`/api/v1/staff/rooms/${roomId}`)
+      .set(account.headers)
+      .send({ status: 'MAINTENANCE' })
+      .expect(200);
+
+    await http()
+      .post(`/api/v1/staff/checkouts/${checkoutId}/void`)
+      .set(account.headers)
+      .send({ reason: '重算' })
+      .expect(201);
+
+    // 租约回退生效，但房间只从 VACANT 恢复，维护状态不被覆盖
+    const lease = await http()
+      .get(`/api/v1/staff/leases/${leaseId}`)
+      .set(account.headers)
+      .expect(200);
+    expect(lease.body.data.status).toBe('ACTIVE');
+    const room = await http()
+      .get(`/api/v1/staff/rooms/${roomId}`)
+      .set(account.headers)
+      .expect(200);
+    expect(room.body.data.status).toBe('MAINTENANCE');
+  });
+
   it('逾期派生与汇总：过期未结账单标记 isOverdue 并计入 overdue-summary', async () => {
     // 一个月前起租（签约只出最近一期），手动 generate 补齐上月账单
     const { leaseId } = await setupLease('303', 0, 1);

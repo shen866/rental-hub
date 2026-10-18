@@ -1,0 +1,243 @@
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { ApartmentsService, RoomLifecycleService } from '../../apartments';
+import { Room } from '../../apartments/entities/room.entity';
+import { Bill } from '../../bills/entities/bill.entity';
+import { BillItem } from '../../bills/entities/bill-item.entity';
+import { PaymentsService } from '../../bills';
+import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
+import { Lease } from '../../leases/entities/lease.entity';
+import { DepositService } from '../../leases';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { CheckoutService } from '../checkout.service';
+import { Checkout } from '../entities/checkout.entity';
+import { Settlement } from '../entities/settlement.entity';
+import { CheckoutQueryService } from '../services/checkout-query.service';
+import { CheckoutVoidService } from '../services/checkout-void.service';
+import { DepositSettlementService } from '../services/deposit-settlement.service';
+import { LeaseCheckoutService } from '../services/lease-checkout.service';
+import { RentSettlementService } from '../services/rent-settlement.service';
+import type { SettlementItemsResult } from '../services/checkout-settlement.types';
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
+
+export type RepoMock = {
+  find: jest.Mock;
+  findOne: jest.Mock;
+  findAndCount: jest.Mock;
+  create: jest.Mock;
+  save: jest.Mock;
+  update: jest.Mock;
+  delete: jest.Mock;
+  createQueryBuilder: jest.Mock;
+};
+
+export type QueryBuilderMock = {
+  where: jest.Mock;
+  orderBy: jest.Mock;
+  getMany: jest.Mock;
+};
+
+/** UTC 零点日期（与业务账期日口径一致） */
+export const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+const createQueryBuilderMock = (): QueryBuilderMock => {
+  const builder = {
+    where: jest.fn(),
+    orderBy: jest.fn(),
+    getMany: jest.fn().mockResolvedValue([]),
+  };
+  builder.where.mockReturnValue(builder);
+  builder.orderBy.mockReturnValue(builder);
+  return builder;
+};
+
+export const createRepoMock = (idPrefix: string): RepoMock => {
+  let seq = 0;
+  return {
+    find: jest.fn(),
+    findOne: jest.fn(),
+    findAndCount: jest.fn(),
+    create: jest.fn((data: Record<string, unknown>) => data),
+    save: jest.fn(
+      (
+        data: Record<string, unknown> | Array<Record<string, unknown>>,
+      ): Record<string, unknown> | Array<Record<string, unknown>> =>
+        Array.isArray(data)
+          ? data.map((item) => ({ id: `${idPrefix}${++seq}`, ...item }))
+          : { id: `${idPrefix}${++seq}`, ...data },
+    ),
+    update: jest.fn(),
+    delete: jest.fn(),
+    createQueryBuilder: jest.fn(createQueryBuilderMock),
+  };
+};
+
+export type CheckoutTestHarness = {
+  services: {
+    checkout: CheckoutService;
+    queries: CheckoutQueryService;
+    leaseCheckout: LeaseCheckoutService;
+    voids: CheckoutVoidService;
+    depositSettlement: DepositSettlementService;
+  };
+  repos: {
+    checkout: RepoMock;
+    settlement: RepoMock;
+    lease: RepoMock;
+    room: RepoMock;
+    bill: RepoMock;
+    billItem: RepoMock;
+    depositTransaction: RepoMock;
+    masterLease: RepoMock;
+  };
+  settlementQueryBuilder: QueryBuilderMock;
+  rentSettlement: { buildSettlementItems: jest.Mock };
+  depositService: {
+    findByLeaseId: jest.Mock;
+    nonBillChargeTotal: jest.Mock;
+    syncChargeFromBill: jest.Mock;
+    recordTransaction: jest.Mock;
+    remove: jest.Mock;
+  };
+  paymentsService: { refreshBillTotals: jest.Mock };
+  apartmentsService: { setCurrentMasterLease: jest.Mock };
+  outbox: { record: jest.Mock };
+  manager: EntityManager;
+};
+
+/**
+ * checkouts 各服务共用的测试装配：真实服务 + 仓库/跨域服务 mock。
+ * 子服务按职责拆分后仍共享同一事务 mock（getRepository 映射到同一组仓库）。
+ */
+export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> {
+  const repos = {
+    checkout: createRepoMock('c'),
+    settlement: createRepoMock('s'),
+    lease: createRepoMock('l'),
+    room: createRepoMock('r'),
+    bill: createRepoMock('b'),
+    billItem: createRepoMock('i'),
+    depositTransaction: createRepoMock('tx'),
+    masterLease: createRepoMock('ml'),
+  };
+  // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
+  repos.bill.find.mockResolvedValue([]);
+  const settlementQueryBuilder = createQueryBuilderMock();
+  repos.settlement.createQueryBuilder.mockReturnValue(settlementQueryBuilder);
+
+  const rentSettlement = {
+    buildSettlementItems: jest.fn().mockResolvedValue(emptyRentResult()),
+  };
+  const depositService = {
+    findByLeaseId: jest.fn().mockResolvedValue([]),
+    nonBillChargeTotal: jest.fn().mockResolvedValue(0),
+    syncChargeFromBill: jest.fn(),
+    recordTransaction: jest.fn(),
+    remove: jest.fn(),
+  };
+  const paymentsService = { refreshBillTotals: jest.fn() };
+  const apartmentsService = { setCurrentMasterLease: jest.fn() };
+  const outbox = { record: jest.fn() };
+
+  const repoMap = new Map<unknown, RepoMock>([
+    [Checkout, repos.checkout],
+    [Settlement, repos.settlement],
+    [Lease, repos.lease],
+    [Room, repos.room],
+    [Bill, repos.bill],
+    [BillItem, repos.billItem],
+    [DepositTransaction, repos.depositTransaction],
+    [MasterLease, repos.masterLease],
+  ]);
+  const getRepository = jest.fn((entity: unknown) => {
+    const repo = repoMap.get(entity);
+    if (!repo) throw new Error(`missing repo mock for ${String(entity)}`);
+    return repo;
+  });
+  const manager = {
+    getRepository,
+    query: jest.fn().mockResolvedValue([]),
+  } as unknown as EntityManager;
+  const dataSource = {
+    getRepository,
+    // 账单编号取号的咨询锁（allocateBillRef）
+    query: jest.fn().mockResolvedValue([]),
+    transaction: jest.fn((cb: (manager: EntityManager) => unknown) =>
+      cb(manager),
+    ),
+  };
+
+  const module = await Test.createTestingModule({
+    providers: [
+      CheckoutService,
+      CheckoutQueryService,
+      LeaseCheckoutService,
+      CheckoutVoidService,
+      DepositSettlementService,
+      RoomLifecycleService,
+      { provide: getRepositoryToken(Room), useValue: repos.room },
+      { provide: RentSettlementService, useValue: rentSettlement },
+      { provide: DataSource, useValue: dataSource },
+      { provide: PaymentsService, useValue: paymentsService },
+      { provide: DepositService, useValue: depositService },
+      { provide: ApartmentsService, useValue: apartmentsService },
+      { provide: OutboxPublisher, useValue: outbox },
+    ],
+  }).compile();
+
+  return {
+    services: {
+      checkout: module.get(CheckoutService),
+      queries: module.get(CheckoutQueryService),
+      leaseCheckout: module.get(LeaseCheckoutService),
+      voids: module.get(CheckoutVoidService),
+      depositSettlement: module.get(DepositSettlementService),
+    },
+    repos,
+    settlementQueryBuilder,
+    rentSettlement,
+    depositService,
+    paymentsService,
+    apartmentsService,
+    outbox,
+    manager,
+  };
+}
+
+/** 租金结算服务的缺省结果：无租金/水电调整 */
+export function emptyRentResult(
+  overrides: Record<string, unknown> = {},
+): SettlementItemsResult {
+  return {
+    rentItems: [],
+    utilityItems: [],
+    rentAdjustmentAmount: 0,
+    utilityAmount: 0,
+    rentSettlementMode: RentSettlementMode.MONTHLY,
+    dailyRent: null,
+    dailyRentStartDate: null,
+    dailyRentDays: 0,
+    ...overrides,
+  };
+}
+
+/** 测试用租约：默认 2025-01-01 起租、2025-06-30 到期、月租与房租押金 3000 */
+export function buildLease(overrides: Partial<Lease> = {}): Lease {
+  return {
+    id: 'l1',
+    roomId: 'r1',
+    tenantId: 't1',
+    startDate: utc('2025-01-01'),
+    endDate: utc('2025-06-30'),
+    rentAmount: 3000,
+    depositAmount: 3000,
+    keyDepositAmount: 100,
+    rentCycle: 'MONTHLY',
+    waterUnitPrice: 4,
+    powerUnitPrice: 0.8,
+    status: 'ACTIVE',
+    ...overrides,
+  } as Lease;
+}

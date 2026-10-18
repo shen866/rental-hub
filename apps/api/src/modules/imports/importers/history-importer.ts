@@ -18,6 +18,7 @@ import {
   MeterType,
 } from '../../apartments/entities/meter.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { RoomLifecycleService } from '../../apartments';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import {
   Lease,
@@ -96,6 +97,8 @@ export type LeaseApartmentResolver = (
 /** 批次执行器：在同一事务内完成「校验通过」行的新建与更新；不发布签约、出账或收款事件。 */
 @Injectable()
 export class HistoryImporter {
+  constructor(private readonly roomLifecycle: RoomLifecycleService) {}
+
   /**
    * 数据库约束校验（只读）：公寓编号可命中、房间占用不冲突、
    * 已出账租约只允许修改租客与备注。与 execute 使用同一套行分类规则。
@@ -644,10 +647,7 @@ export class HistoryImporter {
     await manager
       .getRepository(Lease)
       .update(lease.id, { importHandover: handover });
-    await manager.getRepository(Room).update(room.id, {
-      status: RoomStatus.OCCUPIED,
-      managedAt: new Date(),
-    });
+    await this.roomLifecycle.occupyImportedRoom(manager, room.id);
     await manager
       .getRepository(Tenant)
       .update(tenant.id, { managedAt: new Date() });
@@ -672,16 +672,12 @@ export class HistoryImporter {
       roomNo: row.roomNo!,
     });
     if (!room)
-      room = await repo.save(
-        repo.create({
-          apartmentId: apartment.id,
-          roomNo: row.roomNo!,
-          layout: '待补录',
-          status: RoomStatus.VACANT,
-          importBatchId: batchId,
-          managedAt: null,
-        }),
-      );
+      room = await this.roomLifecycle.createImportedRoom(manager, {
+        apartmentId: apartment.id,
+        roomNo: row.roomNo!,
+        layout: '待补录',
+        importBatchId: batchId,
+      });
     await repo.findOne({
       where: { id: room.id },
       lock: { mode: 'pessimistic_write' },

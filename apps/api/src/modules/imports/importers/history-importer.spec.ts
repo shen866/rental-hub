@@ -1,5 +1,6 @@
-import type { EntityManager } from 'typeorm';
+import type { EntityManager, Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
+import { RoomLifecycleService } from '../../apartments';
 import {
   Apartment,
   ApartmentStatus,
@@ -161,7 +162,9 @@ const setup = () => {
     repos.get(Lease)!.findOne.mockResolvedValue(lease);
     return lease;
   };
-  const importer = new HistoryImporter();
+  const importer = new HistoryImporter(
+    new RoomLifecycleService(repos.get(Room) as unknown as Repository<Room>),
+  );
   return { repos, manager, importer, givenApartment, givenRoom, givenLease };
 };
 
@@ -456,6 +459,9 @@ describe('HistoryImporter.execute', () => {
       'room-1',
       expect.objectContaining({ status: RoomStatus.OCCUPIED }),
     );
+    expect(repos.get(Room)!.update).toHaveBeenCalledWith('room-1', {
+      managedAt: expect.any(Date),
+    });
   });
 
   it('出账日在迁入日之后时基准读数归属上月', async () => {

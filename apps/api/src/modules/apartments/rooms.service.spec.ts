@@ -10,6 +10,7 @@ import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentStatus } from './entities/apartment.entity';
 import { Room, RoomStatus } from './entities/room.entity';
+import { RoomLifecycleService } from './services/room-lifecycle.service';
 import { RoomsService } from './rooms.service';
 
 describe('RoomsService', () => {
@@ -54,6 +55,7 @@ describe('RoomsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         RoomsService,
+        RoomLifecycleService,
         { provide: getRepositoryToken(Room), useValue: roomsRepository },
         { provide: getRepositoryToken(Lease), useValue: leasesRepository },
         { provide: ApartmentsService, useValue: apartmentsService },
