@@ -10,10 +10,8 @@ import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
-import {
-  MasterLease,
-  UtilityBillingMode,
-} from '../../master-leases/entities/master-lease.entity';
+import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   ExpenseListView,
   ListExpensesQueryDto,
@@ -41,6 +39,7 @@ export class ExpensesService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly expensePayments: ExpensePaymentsService,
+    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
   private expenses() {
@@ -282,20 +281,11 @@ export class ExpensesService {
       await manager.getRepository(Expense).update(id, after);
       // 合同应付作废：出账游标回滚到该出账日，允许后续 billExpensesUpTo 重出（已有付款流水上方已拦截）
       if (expense.source === ExpenseSource.CONTRACT && expense.masterLeaseId) {
-        await manager
-          .getRepository(MasterLease)
-          .createQueryBuilder()
-          .update()
-          .set({ nextBillingDate: expense.billingDate })
-          .where('id = :masterLeaseId')
-          .andWhere(
-            '"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate',
-          )
-          .setParameters({
-            masterLeaseId: expense.masterLeaseId,
-            billingDate: expense.billingDate,
-          })
-          .execute();
+        await this.masterLeaseLifecycle.resetBillingCursorIfAfter(
+          manager,
+          expense.masterLeaseId,
+          expense.billingDate,
+        );
       }
       await manager.getRepository(ExpenseAudit).save({
         expenseId: id,

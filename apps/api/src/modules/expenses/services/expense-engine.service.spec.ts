@@ -13,7 +13,11 @@ import {
   MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
-import { MasterLeaseQueryService } from '../../master-leases';
+import {
+  MasterLeaseLifecycleService,
+  MasterLeaseQueryService,
+} from '../../master-leases';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
@@ -122,6 +126,8 @@ describe('ExpenseEngineService', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: ExpensePaymentsService, useValue: paymentsService },
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
+        MasterLeaseLifecycleService,
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
         { provide: MetersService, useValue: metersService },
       ],
     }).compile();

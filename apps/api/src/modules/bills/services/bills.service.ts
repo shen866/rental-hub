@@ -21,7 +21,11 @@ import {
 } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { DepositService, isImportedLeaseManaged } from '../../leases';
+import {
+  DepositService,
+  LeaseBillingCursorService,
+  isImportedLeaseManaged,
+} from '../../leases';
 import { BillStatusCountsDto } from '../dto/bill-status-counts.dto';
 import {
   LeaseBillGroupDto,
@@ -35,7 +39,6 @@ import {
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
-import { Lease } from '../../leases/entities/lease.entity';
 
 dayjs.extend(utc);
 
@@ -132,6 +135,7 @@ export class BillsService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly depositService: DepositService,
+    private readonly billingCursor: LeaseBillingCursorService,
   ) {}
 
   private bills() {
@@ -652,20 +656,11 @@ export class BillsService {
       });
       // 周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
       if (bill.source === BillSource.PERIODIC) {
-        await manager
-          .getRepository(Lease)
-          .createQueryBuilder()
-          .update()
-          .set({ nextBillingDate: bill.billingDate })
-          .where('id = :leaseId')
-          .andWhere(
-            '"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate',
-          )
-          .setParameters({
-            leaseId: bill.leaseId,
-            billingDate: bill.billingDate,
-          })
-          .execute();
+        await this.billingCursor.resetIfAfter(
+          manager,
+          bill.leaseId,
+          bill.billingDate,
+        );
       }
       // 合并口径下一张账单可挂多笔押金（首期押金条目）；作废时一并清理未收押金台账
       const deposits = await this.depositService.listByBillId(id, manager);

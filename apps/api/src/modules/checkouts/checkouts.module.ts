@@ -7,8 +7,9 @@ import { LeaseCheckoutService } from './services/lease-checkout.service';
 import { Module } from '@nestjs/common';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { BillsModule } from '../bills/bills.module';
-import { LeaseDataModule } from '../leases/lease-data.module';
-import { MasterLeaseDataModule } from '../master-leases/master-lease-data.module';
+import { LeaseDepositModule } from '../leases/lease-deposit.module';
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
+import { MasterLeaseLifecycleModule } from '../master-leases/master-lease-lifecycle.module';
 import { CheckoutsController } from './checkouts.controller';
 import { LeaseTerminationController } from './controllers/lease-termination.controller';
 import { CheckoutService } from './checkout.service';
@@ -22,8 +23,9 @@ import { CheckoutService } from './checkout.service';
 @Module({
   imports: [
     BillsModule,
-    LeaseDataModule,
-    MasterLeaseDataModule,
+    LeaseDepositModule,
+    LeaseLifecycleModule,
+    MasterLeaseLifecycleModule,
     ApartmentsModule,
   ],
   controllers: [CheckoutsController, LeaseTerminationController],

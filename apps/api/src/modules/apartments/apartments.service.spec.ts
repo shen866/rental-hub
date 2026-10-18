@@ -10,6 +10,7 @@ import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
+import { MasterLeaseLifecycleService } from '../master-leases';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import {
   ApartmentsService,
@@ -25,6 +26,7 @@ import { RoomLifecycleService } from './services/room-lifecycle.service';
 describe('ApartmentsService', () => {
   let service: ApartmentsService;
   let roomLifecycle: { releaseOccupiedRooms: jest.Mock };
+  let masterLeaseLifecycle: { markDelivered: jest.Mock };
   let apartmentsRepository: {
     find: jest.Mock;
     findAndCount: jest.Mock;
@@ -55,6 +57,7 @@ describe('ApartmentsService', () => {
     leasesRepository = { count: jest.fn() };
     dataSource = { getRepository: jest.fn(), transaction: jest.fn() };
     roomLifecycle = { releaseOccupiedRooms: jest.fn() };
+    masterLeaseLifecycle = { markDelivered: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ApartmentsService,
@@ -65,6 +68,10 @@ describe('ApartmentsService', () => {
         { provide: getRepositoryToken(Lease), useValue: leasesRepository },
         { provide: DataSource, useValue: dataSource },
         { provide: RoomLifecycleService, useValue: roomLifecycle },
+        {
+          provide: MasterLeaseLifecycleService,
+          useValue: masterLeaseLifecycle,
+        },
       ],
     }).compile();
     service = module.get(ApartmentsService);
@@ -346,9 +353,11 @@ describe('ApartmentsService', () => {
 
       await service.deliver('a1');
 
-      expect(masterLeaseRepo.update).toHaveBeenCalledWith('ml1', {
-        deliveredAt: expect.any(Date),
-      });
+      expect(masterLeaseLifecycle.markDelivered).toHaveBeenCalledWith(
+        expect.anything(),
+        'ml1',
+        expect.any(Date),
+      );
       expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', {
         status: ApartmentStatus.DELIVERED,
       });

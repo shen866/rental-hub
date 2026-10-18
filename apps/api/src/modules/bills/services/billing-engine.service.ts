@@ -30,7 +30,7 @@ import {
 import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
-import { DepositService } from '../../leases';
+import { DepositService, LeaseBillingCursorService } from '../../leases';
 import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import {
   CYCLE_MONTHS,
@@ -155,6 +155,7 @@ export class BillingEngineService {
     private readonly paymentsService: PaymentsService,
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
+    private readonly billingCursor: LeaseBillingCursorService,
     private readonly metersService: MetersService,
     private readonly outbox: OutboxPublisher,
   ) {}
@@ -431,9 +432,7 @@ export class BillingEngineService {
       cursor = rentMonthStart(lease.startDate, index);
       processed += 1;
     }
-    await manager.getRepository(Lease).update(lease.id, {
-      nextBillingDate: cursor.toDate(),
-    });
+    await this.billingCursor.advance(manager, lease.id, cursor.toDate());
     return { billIds };
   }
 

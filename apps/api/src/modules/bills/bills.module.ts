@@ -7,7 +7,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { Room } from '../apartments/entities/room.entity';
 import { LeaseDataModule } from '../leases/lease-data.module';
+import { LeaseDepositModule } from '../leases/lease-deposit.module';
+import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
 import { BillsService } from './services/bills.service';
+import { BillingDueJob } from './services/billing-due.job';
 import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
 import { SettlementBillService } from './services/settlement-bill.service';
@@ -23,14 +26,16 @@ import { MeterReadingsController } from './controllers/meter-readings.controller
 import { PaymentsController } from './controllers/payments.controller';
 
 /**
- * 账单模块：账单生成引擎、收款、抄表。
- * 读取租约与押金统一走 LeaseDataModule 导出的 LeaseQueryService / DepositService，
+ * 账单模块：账单生成引擎、收款、抄表与每日出账触发。
+ * 读取租约走 LeaseDataModule，押金写入走 LeaseDepositModule，
  * 不再直接操作 Lease / Deposit 仓库。
  */
 @Module({
   imports: [
     ApartmentsModule,
     LeaseDataModule,
+    LeaseDepositModule,
+    LeaseBillingCursorModule,
     TypeOrmModule.forFeature([
       BillingAttempt,
       BillRefund,
@@ -55,14 +60,9 @@ import { PaymentsController } from './controllers/payments.controller';
     BillsService,
     MeterReadingsService,
     SettlementBillService,
+    BillingDueJob,
     BillingEventListener,
   ],
-  exports: [
-    BillingEngineService,
-    PaymentsService,
-    BillsService,
-    MeterReadingsService,
-    SettlementBillService,
-  ],
+  exports: [BillingEngineService, MeterReadingsService, SettlementBillService],
 })
 export class BillsModule {}

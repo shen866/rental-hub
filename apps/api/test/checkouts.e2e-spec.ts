@@ -4,7 +4,7 @@ import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
-import { BillingScheduleService } from '../src/modules/scheduling/billing-schedule.service';
+import { BillingDueJob } from '../src/modules/bills/services/billing-due.job';
 import {
   createTestApp,
   createUserAndOrg,
@@ -383,7 +383,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
 
   it('月度自动出账幂等：重复触发不重复出账（B-10）', async () => {
     const { leaseId } = await setupLease('304', 0);
-    const scheduler = app.get(BillingScheduleService);
+    const scheduler = app.get(BillingDueJob);
 
     await scheduler.generateDaily();
     const billsAfterFirst = (

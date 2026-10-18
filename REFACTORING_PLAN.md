@@ -2,7 +2,7 @@
 
 > 更新日期：2026-10-18
 >
-> 当前状态：Phase 4 已完成，下一阶段为 Phase 5。
+> 当前状态：Phase 5 已完成，重构计划全部阶段收尾。
 >
 > 本文档同时记录目标方案、具体改动点、验收方式和实施进度。
 
@@ -621,6 +621,8 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 
 ## 9. Phase 5：清理定时任务和公共导出
 
+**状态：已完成（2026-10-18）。**
+
 ### 9.1 定时任务归属调整
 
 - 租约到期和自动续租任务移到 `leases`。
@@ -647,6 +649,52 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 - 同步流程与后台任务的选择标准；
 - 事件重试和重复执行保护要求；
 - 强制清退任务状态和恢复方式。
+
+### 9.4 实施结果
+
+定时任务归属：
+
+| 任务               | 归属模块      | 时间       | 说明                                     |
+| ------------------ | ------------- | ---------- | ---------------------------------------- |
+| 租约到期与自动续租 | leases        | 每日 00:00 | `LeaseLifecycleJob`                      |
+| 拿房合同到期       | master-leases | 每日 00:01 | `MasterLeaseExpiryJob`                   |
+| 应收/应付出账触发  | bills         | 每日 00:05 | `BillingDueJob` 发布 `MonthlyBillingDue` |
+
+- 保留原执行顺序：先合同到期分流，再出账；
+- 删除 `src/modules/scheduling` 及 `app.module.ts` 中的两个定时模块注册；
+- 三个任务均有独立单元测试，异常只记录不抛出。
+
+公共接口清理：
+
+- `LeaseDataModule` / `MasterLeaseDataModule` 只保留查询服务，不再导出押金或生命周期写入服务。
+- 新增窄口径写入模块：
+  - `LeaseDepositModule`（租客押金）；
+  - `LeaseLifecycleModule`（租约状态）；
+  - `MasterLeaseDepositModule`（房东押金）；
+  - `MasterLeaseLifecycleModule`（拿房合同状态）。
+- bills/checkouts/expenses/imports/master-leases 改为按需依赖上述写入模块或 Data 模块。
+- 删除不再使用或宽口径的 barrel 导出：
+  - `leases`：`LeasesService`、`LeaseListItemResponseDto`；
+  - `master-leases`：`ExpireMasterLeasesService`；
+  - `bills`：`BillsService`、`allocateDepositShares`、`billDisplayNameOf`、`depositItemNameOf`、`allocateBillRef`；
+  - 模块导出同步收敛：`RoomsService`、`ExpensesService`、`BillsService`、`PaymentsService`、`LeasesService` 不再对跨域公开。
+
+边界检查豁免：
+
+- 仍保留的存量豁免仅剩历史迁移导入的多域直写（一次性迁入入口）；其余 Phase 0 豁免已全部移除，禁止新增条目。
+- 迁移导入是历史数据一次性入口，新增导入逻辑优先复用各域写入服务。
+
+文档：
+
+- `apps/api/AGENTS.md` 已补充数据归属与唯一写入口、跨域调用方式、同步/后台任务边界、事件幂等要求、强制清退任务状态与恢复方式、定时任务归属。
+
+验证结果：
+
+- 后端全量单元测试：77 个套件、752 个测试通过；
+- 相关端到端测试：10 个套件、86 个测试通过；
+- 前端全量测试：41 个文件、276 个测试通过；
+- 架构规则测试通过；
+- 全仓库 ESLint、前后端类型检查、后端/前端构建、格式检查、OpenAPI 一致性检查与 `git diff --check` 通过。
 
 ## 10. 接口和数据库变更汇总
 
@@ -735,11 +783,11 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 
 ## 14. 阶段进度
 
-| 阶段    | 内容                         | 状态     |
-| ------- | ---------------------------- | -------- |
-| Phase 0 | 测试、事件基础设施和边界检查 | 已完成   |
-| Phase 1 | 拆分退租结算服务             | 已完成   |
-| Phase 2 | 统一房间状态修改             | 已完成   |
-| Phase 3 | 统一账单、租约状态和押金写入 | 已完成   |
-| Phase 4 | 整理拿房终止，改造强制清退   | 已完成   |
-| Phase 5 | 清理定时任务和公共导出       | 下一阶段 |
+| 阶段    | 内容                         | 状态   |
+| ------- | ---------------------------- | ------ |
+| Phase 0 | 测试、事件基础设施和边界检查 | 已完成 |
+| Phase 1 | 拆分退租结算服务             | 已完成 |
+| Phase 2 | 统一房间状态修改             | 已完成 |
+| Phase 3 | 统一账单、租约状态和押金写入 | 已完成 |
+| Phase 4 | 整理拿房终止，改造强制清退   | 已完成 |
+| Phase 5 | 清理定时任务和公共导出       | 已完成 |

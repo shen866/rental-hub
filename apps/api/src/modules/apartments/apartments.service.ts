@@ -20,6 +20,7 @@ import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
+import { MasterLeaseLifecycleService } from '../master-leases';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 import {
   Apartment,
@@ -67,6 +68,7 @@ export class ApartmentsService {
     private readonly leasesRepository: Repository<Lease>,
     private readonly dataSource: DataSource,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
   /** 分页列出公寓（含可见房间） */
@@ -232,9 +234,11 @@ export class ApartmentsService {
 
     await (manager ?? this.dataSource).transaction(async (tx) => {
       const m = manager ?? tx;
-      await m
-        .getRepository(MasterLease)
-        .update(masterLease.id, { deliveredAt: new Date() });
+      await this.masterLeaseLifecycle.markDelivered(
+        m,
+        masterLease.id,
+        new Date(),
+      );
       await this.apartmentRepo(m).update(apartmentId, {
         status: ApartmentStatus.DELIVERED,
       });
