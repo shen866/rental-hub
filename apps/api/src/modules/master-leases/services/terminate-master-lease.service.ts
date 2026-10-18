@@ -9,13 +9,12 @@ import {
   depositAvailable,
   subMoney,
 } from '../../../common/utils/money.util';
-import { ApartmentsService } from '../../apartments';
+import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import {
   Apartment,
   ApartmentOperationStatus,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
-import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import {
   Checkout,
   CheckoutStatus,
@@ -65,6 +64,7 @@ export class TerminateMasterLeaseService {
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly apartmentsService: ApartmentsService,
+    private readonly roomLifecycle: RoomLifecycleService,
     private readonly leaseQueries: LeaseQueryService,
     private readonly expenseEngine: ExpenseEngineService,
     private readonly expensePayments: ExpensePaymentsService,
@@ -264,12 +264,9 @@ export class TerminateMasterLeaseService {
       operationStatus: ApartmentOperationStatus.NORMAL,
     });
     // 房态仅防御性清 OCCUPIED（MAINTENANCE/SELF_USE 不动）
-    await manager.getRepository(Room).update(
-      {
-        apartmentId: masterLease.apartmentId,
-        status: RoomStatus.OCCUPIED,
-      },
-      { status: RoomStatus.VACANT },
+    await this.roomLifecycle.releaseOccupiedRooms(
+      manager,
+      masterLease.apartmentId,
     );
   }
 

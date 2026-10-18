@@ -1,5 +1,7 @@
+import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
+import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
 import { LeaseStatus } from '../entities/lease.entity';
 import { LeasesService } from './leases.service';
@@ -13,9 +15,9 @@ describe('ActivateLeaseService', () => {
   let leasesService: {
     assertActivatable: jest.Mock;
     activateLeaseRecord: jest.Mock;
-    occupyRoom: jest.Mock;
     getById: jest.Mock;
   };
+  let roomLifecycle: { occupyVacantRoom: jest.Mock };
   let billingEngine: {
     countLeaseReadings: jest.Mock;
     saveInitialReadings: jest.Mock;
@@ -43,12 +45,12 @@ describe('ActivateLeaseService', () => {
       activateLeaseRecord: jest
         .fn()
         .mockResolvedValue({ ...draftLease, status: LeaseStatus.ACTIVE }),
-      occupyRoom: jest.fn(),
       getById: jest.fn().mockResolvedValue({
         id: 'lease1',
         status: LeaseStatus.ACTIVE,
       }),
     };
+    roomLifecycle = { occupyVacantRoom: jest.fn() };
     billingEngine = {
       countLeaseReadings: jest.fn().mockResolvedValue(0),
       saveInitialReadings: jest.fn(),
@@ -60,6 +62,7 @@ describe('ActivateLeaseService', () => {
         ActivateLeaseService,
         { provide: DataSource, useValue: dataSource },
         { provide: LeasesService, useValue: leasesService },
+        { provide: RoomLifecycleService, useValue: roomLifecycle },
         { provide: BillingEngineService, useValue: billingEngine },
         { provide: OutboxPublisher, useValue: { record: jest.fn() } },
       ],
@@ -67,7 +70,7 @@ describe('ActivateLeaseService', () => {
     useCase = module.get(ActivateLeaseService);
   });
 
-  it('激活：置 ACTIVE、无读数按 0 补齐、占房、生成首期账单（押金随首期出账）', async () => {
+  it('激活：先占房，再置 ACTIVE、补齐读数并生成首期账单（押金随首期出账）', async () => {
     const result = await useCase.execute('lease1');
 
     expect(leasesService.assertActivatable).toHaveBeenCalledWith('lease1');
@@ -85,7 +88,15 @@ describe('ActivateLeaseService', () => {
       0,
       manager,
     );
-    expect(leasesService.occupyRoom).toHaveBeenCalledWith(manager, 'room1');
+    expect(roomLifecycle.occupyVacantRoom).toHaveBeenCalledWith(
+      manager,
+      'room1',
+    );
+    expect(
+      roomLifecycle.occupyVacantRoom.mock.invocationCallOrder[0],
+    ).toBeLessThan(
+      leasesService.activateLeaseRecord.mock.invocationCallOrder[0],
+    );
     expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease1', { manager });
     expect(leasesService.getById).toHaveBeenCalledWith('lease1');
     expect(result).toEqual({ id: 'lease1', status: LeaseStatus.ACTIVE });
@@ -95,5 +106,17 @@ describe('ActivateLeaseService', () => {
     billingEngine.countLeaseReadings.mockResolvedValue(2);
     await useCase.execute('lease1');
     expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
+  });
+
+  it('占房冲突时租约保持草稿，不补齐读数也不生成账单', async () => {
+    roomLifecycle.occupyVacantRoom.mockRejectedValue(
+      new ConflictException('房间当前不是空置状态，无法占用，请刷新后重试'),
+    );
+
+    await expect(useCase.execute('lease1')).rejects.toThrow(ConflictException);
+
+    expect(leasesService.activateLeaseRecord).not.toHaveBeenCalled();
+    expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
+    expect(billingEngine.billUpTo).not.toHaveBeenCalled();
   });
 });

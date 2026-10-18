@@ -1,7 +1,9 @@
 # rental-hub 重构计划
 
-> 更新日期：2026-10-18  
-> 当前状态：Phase 0 已完成，下一阶段为 Phase 1。  
+> 更新日期：2026-10-18
+>
+> 当前状态：Phase 2 已完成，下一阶段为 Phase 3。
+>
 > 本文档同时记录目标方案、具体改动点、验收方式和实施进度。
 
 ## 1. 背景与目标
@@ -164,7 +166,7 @@
 
 ## 5. Phase 1：拆分退租结算服务
 
-**状态：待开始。**
+**状态：已完成（2026-10-18）。**
 
 主要修改：
 
@@ -209,7 +211,43 @@
 - `checkout.service.ts` 只保留入口转发，建议控制在 300 行以内。
 - 新服务分别具有对应单元测试。
 
+### 5.5 实施结果
+
+拆分结果：
+
+| 服务或文件                     | 职责                                                                              |
+| ------------------------------ | --------------------------------------------------------------------------------- |
+| `CheckoutService`              | 控制器统一入口，只转发；49 行                                                     |
+| `CheckoutQueryService`         | `list()`、`getById()`，组装最新结算单快照与结算账单                               |
+| `LeaseCheckoutService`         | 租客侧退租入口、两阶段退租、结算编排、结算单快照与结算账单写入                    |
+| `CheckoutVoidService`          | 结算作废、押金退付流水负冲、租约/房间状态回退、房东侧合同回退                     |
+| `DepositSettlementService`     | 结算中的押金退付、押金账单作废与首期合并账单收敛                                  |
+| `checkout-settlement.ts`       | 纯计算：提前退租判定、违约责任金额、定损/违约金/赔偿条目、结算净额与结果 DTO 组装 |
+| `rent-settlement-rules.ts`     | 提取退租日期与日租转换参数校验；租金折算继续复用 `bills/utils/rent-calculator.ts` |
+| `checkout-settlement.types.ts` | 退租上下文、结算输入、结算条目与编排中间结果类型                                  |
+| `RentSettlementService`        | 保持租金/尾期水电计算职责，仅改为引用提取后的纯校验函数                           |
+
+约束保持不变：
+
+- 数据库事务仍只在 `terminateLease()`、`settleCheckout()`、`void()` 三个公开入口开启；子服务全部接收调用方 `EntityManager`，未新增独立事务。
+- 控制器路径、请求 DTO、响应 DTO 未调整，重新生成的 `openapi.json` 无差异。
+- 本阶段未改变跨模块调用方式；Phase 3/4 再收拢账单、租约、押金和房间状态写入。
+
+验证结果：
+
+- checkouts 单元测试：7 个套件、61 个测试通过；
+- 后端全量单元测试：67 个套件、689 个测试通过；
+- 退租/结算端到端测试：`checkouts`、`rent-settlement` 共 2 个套件、19 个测试通过；
+- 资金闭环端到端测试：`billing-funds-loop` 1 个套件、5 个测试通过；
+- 强制清退端到端测试：`force-terminate-master-lease` 1 个套件、2 个测试通过（复用退租流程）；
+- 架构规则测试通过；
+- 全仓库 ESLint、前后端类型检查、后端构建、格式检查与 `git diff --check` 通过。
+
+说明：`domain-writes/no-cross-domain-writes` 的临时豁免随拆分从 `checkout.service.ts` 迁移到 `lease-checkout.service.ts`、`checkout-void.service.ts`、`deposit-settlement.service.ts`，对应 Phase 1 之前已有的同一批跨模块写入，未新增写点；待 Phase 3/4 收拢后移除。
+
 ## 6. Phase 2：统一房间状态修改
+
+**状态：已完成（2026-10-18）。**
 
 ### 6.1 新增房间状态服务
 
@@ -252,6 +290,46 @@
 - 并发签约测试通过。
 - 退租、作废、拿房终止和历史导入符合既定状态规则。
 - 结算作废不会覆盖房间上已经发生的新状态。
+
+### 6.6 实施结果
+
+新增 `apps/api/src/modules/apartments/services/room-lifecycle.service.ts`，作为房间状态唯一写入口：
+
+| 方法                     | 规则与使用场景                                                   |
+| ------------------------ | ---------------------------------------------------------------- |
+| `occupyVacantRoom()`     | 事务内锁定房间行，仅 `VACANT → OCCUPIED`；非空置抛 409           |
+| `releaseRoom()`          | 退租结算完成，仅释放仍为 `OCCUPIED` 的房间                       |
+| `restoreOccupiedRoom()`  | 租客侧结算作废，仅 `VACANT → OCCUPIED`，不覆盖新租约、维修或自用 |
+| `restoreVacantRooms()`   | 房东侧结算作废，按公寓批量 `VACANT → OCCUPIED`                   |
+| `releaseOccupiedRooms()` | 拿房终止，按公寓批量释放仍为 `OCCUPIED` 的房间                   |
+| `createImportedRoom()`   | 历史迁入新建待补录空置房间，记录导入批次且 `managedAt` 为空      |
+| `occupyImportedRoom()`   | 历史迁入占用，`VACANT → OCCUPIED` 并写入 `managedAt`             |
+| `saveManualEdit()`       | 人工编辑；保留“已租不能直接改空置”，其余字段与状态同一次更新     |
+
+替换的写入点：
+
+- 签约：事务内先占用房间，再创建租约、初始读数和首期账单；占用失败整体回滚；
+- 激活：事务内先占用房间，再置 `ACTIVE`、补齐读数并生成首期账单；
+- 删除 `LeasesService.occupyRoom()`，租约模块不再直接写房间状态；
+- 租客侧退租完成、结算作废、房东侧作废全部改为调用 `RoomLifecycleService`；
+- 拿房终止改为 `releaseOccupiedRooms()`；
+- 历史导入的房间创建与占用改为 `createImportedRoom()` / `occupyImportedRoom()`；
+- `RoomsService.update()` 改为 `saveManualEdit()`；
+- `domain-writes` 临时豁免移除 `leases.service.ts`（Phase 2 后其不再跨域写房间）。
+
+行为调整：
+
+- 并发占用失败由数据库唯一约束的通用 409「数据已存在」变为明确的 409「房间当前不是空置状态，无法占用，请刷新后重试」；
+- 结算作废只恢复仍为空置的房间，房间已被改为维护/自用或已被新租约占用时保持现状；
+- 人工编辑规则保持不变，仍允许空置/维护/自用之间调整，仅禁止已租直接改空置。
+
+验证结果：
+
+- 后端全量单元测试：68 个套件、702 个测试通过（新增 `RoomLifecycleService` 单测与并发占用失败用例）；
+- 房间相关端到端测试：`apartments`、`checkouts`、`leases-bills`、`imports`、`master-leases`、`force-terminate-master-lease`、`rent-settlement`、`billing-funds-loop` 共 8 个套件、78 个测试通过；
+- 经营报表端到端测试：`ledger` 1 个套件、2 个测试通过；
+- 架构规则测试通过；
+- 全仓库 ESLint、前后端类型检查、后端构建、格式检查、OpenAPI 一致性检查与 `git diff --check` 通过。
 
 ## 7. Phase 3：统一账单、租约状态和押金写入
 
@@ -545,8 +623,8 @@ POST /api/v1/staff/master-leases/termination-tasks/:taskId/retry
 | 阶段    | 内容                         | 状态     |
 | ------- | ---------------------------- | -------- |
 | Phase 0 | 测试、事件基础设施和边界检查 | 已完成   |
-| Phase 1 | 拆分退租结算服务             | 下一阶段 |
-| Phase 2 | 统一房间状态修改             | 未开始   |
-| Phase 3 | 统一账单、租约状态和押金写入 | 未开始   |
+| Phase 1 | 拆分退租结算服务             | 已完成   |
+| Phase 2 | 统一房间状态修改             | 已完成   |
+| Phase 3 | 统一账单、租约状态和押金写入 | 下一阶段 |
 | Phase 4 | 整理拿房终止，改造强制清退   | 未开始   |
 | Phase 5 | 清理定时任务和公共导出       | 未开始   |

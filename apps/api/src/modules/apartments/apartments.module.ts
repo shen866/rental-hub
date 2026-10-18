@@ -5,6 +5,7 @@ import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { ApartmentsController } from './apartments.controller';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentDeliveryOverdueJob } from './services/apartment-delivery-overdue.job';
+import { RoomLifecycleService } from './services/room-lifecycle.service';
 import { Apartment } from './entities/apartment.entity';
 import { Meter } from './entities/meter.entity';
 import { Room } from './entities/room.entity';
@@ -22,8 +23,14 @@ import { RoomsService } from './rooms.service';
     ApartmentsService,
     RoomsService,
     MetersService,
+    RoomLifecycleService,
     ApartmentDeliveryOverdueJob,
   ],
-  exports: [ApartmentsService, RoomsService, MetersService],
+  exports: [
+    ApartmentsService,
+    RoomsService,
+    MetersService,
+    RoomLifecycleService,
+  ],
 })
 export class ApartmentsModule {}

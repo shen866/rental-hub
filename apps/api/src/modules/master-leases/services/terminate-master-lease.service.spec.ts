@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
-import { ApartmentsService } from '../../apartments';
+import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import {
   Apartment,
   ApartmentOperationStatus,
@@ -155,6 +156,8 @@ describe('TerminateMasterLeaseService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TerminateMasterLeaseService,
+        RoomLifecycleService,
+        { provide: getRepositoryToken(Room), useValue: roomRepo },
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeasesService, useValue: masterLeasesService },
         { provide: ApartmentsService, useValue: apartmentsService },

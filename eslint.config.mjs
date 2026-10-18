@@ -128,16 +128,19 @@ export default tseslint.config(
         'error',
         {
           // 存量写入随重构逐文件收拢；不得向此列表新增条目。
+          // Phase 1 将 checkouts 结算写入拆到三个服务；Phase 2 已把房间状态写入收拢到 apartments，
+          // 因此移除 leases.service 条目（其余条目待 Phase 3/4/5 继续收拢）。
           allowFiles: [
             'apps/api/src/modules/apartments/apartments.service.ts',
             'apps/api/src/modules/bills/services/billing-engine.service.ts',
             'apps/api/src/modules/bills/services/bills.service.ts',
-            'apps/api/src/modules/checkouts/checkout.service.ts',
+            'apps/api/src/modules/checkouts/services/checkout-void.service.ts',
+            'apps/api/src/modules/checkouts/services/deposit-settlement.service.ts',
+            'apps/api/src/modules/checkouts/services/lease-checkout.service.ts',
             'apps/api/src/modules/expenses/services/expense-engine.service.ts',
             'apps/api/src/modules/expenses/services/expenses.service.ts',
             'apps/api/src/modules/imports/importers/apartment-master-lease-importer.ts',
             'apps/api/src/modules/imports/importers/history-importer.ts',
-            'apps/api/src/modules/leases/services/leases.service.ts',
             'apps/api/src/modules/master-leases/services/terminate-master-lease.service.ts',
           ],
         },

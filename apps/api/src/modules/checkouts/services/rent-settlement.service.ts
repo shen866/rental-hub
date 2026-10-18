@@ -16,72 +16,14 @@ import { MeterReading } from '../../bills/entities/meter-reading.entity';
 import { BillingEngineService } from '../../bills';
 import { billingValue, utilityAmount } from '../../bills';
 import { saveMeterReading } from '../../bills';
-import {
-  calculateSettledRent,
-  rentDay,
-  rentalMonthIndex,
-  rentMonthStart,
-} from '../../bills';
+import { calculateSettledRent, rentDay } from '../../bills';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
+import { validateRentSettlement } from './rent-settlement-rules';
+import type { SettlementItemsResult } from './checkout-settlement.types';
 
 dayjs.extend(utc);
-
-/** 校验日租独立定价与转换区间；显式起点避免隐式重算历史月份。 */
-function validateRentSettlement(
-  lease: Lease,
-  dto: TerminateLeaseDto,
-  terminateDate: Date,
-) {
-  if (rentDay(terminateDate).isBefore(rentDay(lease.startDate))) {
-    throw new BadRequestException('退租日不能早于起租日');
-  }
-  if (
-    (dto.rentSettlementMode ?? RentSettlementMode.MONTHLY) ===
-    RentSettlementMode.MONTHLY
-  ) {
-    if (dto.dailyRent != null || dto.dailyRentStartDate != null) {
-      throw new BadRequestException('按月结算不能填写日租金或转换日期');
-    }
-    return;
-  }
-  if (!Number.isFinite(dto.dailyRent) || dto.dailyRent! <= 0) {
-    throw new BadRequestException('转日租必须填写独立日租金');
-  }
-  // 转日租起始日缺省时按租约推导：最后一个完整租赁月的起始日，超出整月的天数按日租计费
-  if (!dto.dailyRentStartDate) {
-    dto.dailyRentStartDate = rentMonthStart(
-      lease.startDate,
-      rentalMonthIndex(lease.startDate, terminateDate),
-    ).format('YYYY-MM-DD');
-  }
-  const start = rentDay(dto.dailyRentStartDate);
-  const index = rentalMonthIndex(lease.startDate, dto.dailyRentStartDate);
-  if (
-    !start.isValid() ||
-    index < 0 ||
-    start.isAfter(rentDay(terminateDate)) ||
-    !start.isSame(rentMonthStart(lease.startDate, index))
-  ) {
-    throw new BadRequestException(
-      '转日租起始日须为起租日或后续租赁月起始日，且不能晚于退租日',
-    );
-  }
-}
-
-/** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差。 */
-export type SettlementItemsResult = {
-  rentItems: Array<Partial<BillItem>>;
-  utilityItems: Array<Partial<BillItem>>;
-  /** 租金调整净额（正=补收、负=多退） */
-  rentAdjustmentAmount: number;
-  utilityAmount: number;
-  rentSettlementMode: RentSettlementMode;
-  dailyRent: number | null;
-  dailyRentStartDate: Date | null;
-  dailyRentDays: number;
-};
 
 @Injectable()
 export class RentSettlementService {

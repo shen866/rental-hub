@@ -15,7 +15,8 @@ import {
   RoomOptionDto,
 } from './dto/list-room-options-query.dto';
 import { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
-import { Room, RoomStatus } from './entities/room.entity';
+import { Room } from './entities/room.entity';
+import { RoomLifecycleService } from './services/room-lifecycle.service';
 
 /** 房间管理 */
 @Injectable()
@@ -26,6 +27,7 @@ export class RoomsService {
     @InjectRepository(Lease)
     private readonly leasesRepository: Repository<Lease>,
     private readonly apartmentsService: ApartmentsService,
+    private readonly roomLifecycle: RoomLifecycleService,
   ) {}
 
   /** 分页列出房间（含所属公寓） */
@@ -131,23 +133,17 @@ export class RoomsService {
     );
   }
 
-  /** 更新房间；已租房间不能直接改为空置（需走退租流程） */
+  /** 更新房间；状态写入统一经 RoomLifecycleService（已租房间不能直接改为空置） */
   async update(roomId: string, data: Partial<Room>): Promise<void> {
     const room = await this.getById(roomId);
     await this.apartmentsService.assertApartmentEditable(room.apartmentId);
-    if (
-      room.status === RoomStatus.OCCUPIED &&
-      data.status === RoomStatus.VACANT
-    ) {
-      throw new BadRequestException('已租房间不能直接改为空置，请先办理退租');
-    }
     if (data.roomNo && data.roomNo !== room.roomNo) {
       const duplicates = await this.roomsRepository.count({
         where: { apartmentId: room.apartmentId, roomNo: data.roomNo },
       });
       if (duplicates > 0) throw new ConflictException('房间号已存在');
     }
-    await this.roomsRepository.update(roomId, data);
+    await this.roomLifecycle.saveManualEdit(room, data);
   }
 
   /** 删除房间（软删）；存在生效租约时拒绝 */
