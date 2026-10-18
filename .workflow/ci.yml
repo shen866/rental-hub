@@ -28,6 +28,6 @@ stages:
         strategy:
           retry: '0'
         script: |
-          set -euo pipefail
+          set -eu
           cd /opt/rental-hub
           ./deploy/ci.sh
