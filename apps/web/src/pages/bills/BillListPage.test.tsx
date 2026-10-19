@@ -320,6 +320,18 @@ function rowOf(marker: string | RegExp) {
   return cell.closest('tr') as HTMLElement;
 }
 
+/** 行内按可见文本定位按钮：jsdom 下 getByRole 的可访问名计算在 antd 表格中开销极大 */
+function buttonInRow(row: HTMLElement, name: string | RegExp) {
+  const button = within(row).getByText(name).closest('button');
+  if (!button) throw new Error(`行内未找到按钮：${String(name)}`);
+  return button;
+}
+
+/** 行内按可见文本查找按钮，不存在时返回 null */
+function queryButtonInRow(row: HTMLElement, name: string | RegExp) {
+  return within(row).queryByText(name)?.closest('button') ?? null;
+}
+
 /** 表格主体行（按 DOM 顺序） */
 function tableRows(): HTMLElement[] {
   return Array.from(
@@ -454,32 +466,23 @@ describe('BillListPage 按账单视图', () => {
     await clickSegment('按账单');
   }
 
-  // 首次切换到按账单视图需整表重渲染，jsdom 下单测约 3 秒，并发负载下放宽超时上限
-  it(
-    'UNPAID 显示收款、PENDING 显示去补录、PAID 仅明细',
-    { timeout: 15000 },
-    async () => {
-      const { billA, billB, billC, billD, billE } = buildBills();
-      setupPage([billA, billB, billC, billD, billE]);
-      await switchToBillView();
+  it('UNPAID 显示收款、PENDING 显示去补录、PAID 仅明细', async () => {
+    const { billA, billB, billC, billD, billE } = buildBills();
+    setupPage([billA, billB, billC, billD, billE]);
+    await switchToBillView();
 
-      // billA（101，逾期）与 billC（202）为 UNPAID
-      expect(
-        within(rowOf(/已逾期 5 天/)).getByRole('button', { name: '收款' }),
-      );
-      expect(within(rowOf('202')).getByRole('button', { name: '收款' }));
-      // billB（101，PENDING）与 billE（404）为待抄表 → 去抄表台补录深链
-      expect(screen.getAllByRole('button', { name: '去补录' })).toHaveLength(2);
-      // billD（303，PAID）无收款/补录，仅明细
-      expect(
-        within(rowOf('303')).queryByRole('button', { name: '收款' }),
-      ).not.toBeInTheDocument();
-      expect(
-        within(rowOf('303')).queryByRole('button', { name: '去补录' }),
-      ).not.toBeInTheDocument();
-      expect(within(rowOf('303')).getByRole('button', { name: '明细' }));
-    },
-  );
+    // billA（101，逾期）与 billC（202）为 UNPAID
+    expect(buttonInRow(rowOf(/已逾期 5 天/), '收款')).toBeInTheDocument();
+    expect(buttonInRow(rowOf('202'), '收款')).toBeInTheDocument();
+    // billB（101，PENDING）与 billE（404）为待抄表 → 去抄表台补录深链
+    const backfillLabels = screen.getAllByText('去补录');
+    expect(backfillLabels).toHaveLength(2);
+    expect(backfillLabels.every((label) => label.closest('button'))).toBe(true);
+    // billD（303，PAID）无收款/补录，仅明细
+    expect(queryButtonInRow(rowOf('303'), '收款')).toBeNull();
+    expect(queryButtonInRow(rowOf('303'), '去补录')).toBeNull();
+    expect(buttonInRow(rowOf('303'), '明细')).toBeInTheDocument();
+  });
 
   it('逾期账单行显示已逾期天数', async () => {
     const { billA, billB, billC, billD, billE } = buildBills();
@@ -786,21 +789,13 @@ describe('BillListPage 补读数深链（读数录入收敛在抄表台）', () 
     const { billPending, billNormal } = buildBackfillBills();
     setupPage([billPending, billNormal]);
 
-    expect(
-      within(rowOf('101')).getByRole('button', { name: '去补录' }),
-    ).toBeInTheDocument();
-    expect(
-      within(rowOf('202')).queryByRole('button', { name: '去补录' }),
-    ).not.toBeInTheDocument();
+    expect(buttonInRow(rowOf('101'), '去补录')).toBeInTheDocument();
+    expect(queryButtonInRow(rowOf('202'), '去补录')).toBeNull();
 
     // 按账单视图：PENDING 行提供去补录，UNPAID 行不提供
     return clickSegment('按账单').then(() => {
-      expect(
-        within(rowOf('101')).getByRole('button', { name: '去补录' }),
-      ).toBeInTheDocument();
-      expect(
-        within(rowOf('202')).queryByRole('button', { name: '去补录' }),
-      ).not.toBeInTheDocument();
+      expect(buttonInRow(rowOf('101'), '去补录')).toBeInTheDocument();
+      expect(queryButtonInRow(rowOf('202'), '去补录')).toBeNull();
     });
   });
 });
