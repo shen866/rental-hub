@@ -136,14 +136,18 @@ export function useBillFilters() {
     // 仅在首次挂载时消费 URL 参数（react-hooks 插件未启用，无需禁用注释）
   }, []);
 
-  // 关键词防抖：输入停顿后再触发服务端查询
+  // 关键词防抖：仅在关键词实际变化时延迟提交并回到第 1 页。
+  // 挂载时 keyword 与 debouncedKeyword 都是空串，不能无条件起定时器，
+  // 否则 300ms 后会把用户刚点的页码重置回 1。
   useEffect(() => {
+    const nextKeyword = keyword.trim();
+    if (nextKeyword === debouncedKeyword) return;
     const timer = setTimeout(() => {
-      setDebouncedKeyword(keyword.trim());
+      setDebouncedKeyword(nextKeyword);
       setPage(1);
     }, KEYWORD_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [keyword]);
+  }, [keyword, debouncedKeyword]);
 
   const changeSegment = (next: BillSegment) => {
     setSegmentState(next);

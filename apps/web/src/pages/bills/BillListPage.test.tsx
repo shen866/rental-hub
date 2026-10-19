@@ -458,6 +458,9 @@ describe('BillListPage 按房间视图（默认）', () => {
     setupPage([billA, billB, billC, billE], { groupsTotal: 40 });
     await userEvent.click(screen.getByTitle('2'));
     await waitFor(() => expect(lastGroupParams()).toMatchObject({ page: 2 }));
+    // 挂载时的空关键词防抖不能把刚点的页码重置回 1（等待超过 300ms 防抖窗口）
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(lastGroupParams()).toMatchObject({ page: 2 });
   });
 });
 
