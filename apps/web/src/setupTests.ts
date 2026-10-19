@@ -1,4 +1,8 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
+
+// 默认 waitFor 只等 1s；CI 上多个 jsdom 文件并行时表单校验/重渲染会超过该值
+configure({ asyncUtilTimeout: 5000 });
 
 // jsdom 未实现 matchMedia，antd 响应式组件（Grid/ConfigProvider）依赖它
 Object.defineProperty(window, 'matchMedia', {

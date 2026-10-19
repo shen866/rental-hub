@@ -25,7 +25,7 @@
     "db:show": "pnpm --filter @rental-hub/api migration:show",
     "db:generate": "pnpm --filter @rental-hub/api migration:generate",
     "build": "pnpm -r build",
-    "test": "pnpm -r test",
+    "test": "pnpm -r --workspace-concurrency=1 test",
     "test:e2e": "pnpm --filter @rental-hub/api test:e2e",
     "test:architecture": "node --test eslint-rules/*.test.mjs",
     "lint": "pnpm -r lint",
