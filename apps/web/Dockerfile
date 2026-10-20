@@ -18,8 +18,8 @@ COPY apps/api/package.json ./apps/api/package.json
 COPY apps/web/package.json ./apps/web/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 
-RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+# 服务器仍使用 legacy builder（未安装 buildx），不支持 --mount=type=cache
+RUN pnpm install --frozen-lockfile
 
 # 开发热更新阶段：docker-compose.dev.yml 的 web 服务使用（target: dev）
 FROM deps AS dev
