@@ -1,4 +1,4 @@
-import { Button, SearchBar, Selector } from 'antd-mobile';
+import { Button, SearchBar, Tabs } from 'antd-mobile';
 import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -57,17 +57,14 @@ export default function ApartmentsPage() {
         value={query}
         onChange={setQuery}
       />
-      <Selector
-        className="filter-selector"
-        options={['全部', '经营中', '筹备中'].map((value) => ({
-          label: value,
-          value,
-        }))}
-        value={[filter]}
-        onChange={(value) =>
-          setParams(value[0] === '全部' ? {} : { status: value[0] ?? '全部' })
-        }
-      />
+      <Tabs
+        activeKey={filter}
+        onChange={(key) => setParams(key === '全部' ? {} : { status: key })}
+      >
+        {['全部', '经营中', '筹备中'].map((key) => (
+          <Tabs.Tab title={key} key={key} />
+        ))}
+      </Tabs>
       <div className="property-summary">
         <Metric label="公寓" value={`${apartments.length} 栋`} />
         <Metric label="房间" value={`${roomCount} 间`} />
