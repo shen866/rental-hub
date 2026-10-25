@@ -24,7 +24,8 @@ export default function BillsPage() {
   const [query, setQuery] = useState('');
   const [generationResult, setGenerationResult] =
     useState<GenerateBillsResultDto | null>(null);
-  const { bills, pending, overdue, loading, refresh } = useRentalData();
+  const { bills, pending, overdue, loading, error, refresh, retry } =
+    useRentalData();
   const leaseId = params.get('lease') ?? undefined;
   const tab = params.get('status') ?? '全部';
   const leaseBills = useBillsControllerList(
@@ -120,6 +121,8 @@ export default function BillsPage() {
       </div>
       <ListState
         loading={loading || (Boolean(leaseId) && leaseBills.isLoading)}
+        error={leaseId ? leaseBills.error : error}
+        onRetry={() => void (leaseId ? leaseBills.refetch() : retry())}
         empty={!filtered.length}
       />
       <section className="bill-list">

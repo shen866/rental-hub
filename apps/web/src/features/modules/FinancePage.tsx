@@ -59,6 +59,8 @@ export default function FinancePage() {
           <>
             <ListState
               loading={payments.isLoading}
+              error={payments.error}
+              onRetry={() => void payments.refetch()}
               empty={!paymentItems.length}
             />
             {paymentItems.map((item) => (
@@ -81,6 +83,8 @@ export default function FinancePage() {
           <>
             <ListState
               loading={disbursements.isLoading}
+              error={disbursements.error}
+              onRetry={() => void disbursements.refetch()}
               empty={!disbursementItems.length}
             />
             {disbursementItems.map((item) => (

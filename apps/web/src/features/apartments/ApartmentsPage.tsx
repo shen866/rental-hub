@@ -14,7 +14,8 @@ export default function ApartmentsPage() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const { apartments, overview, loading, refresh } = useRentalData();
+  const { apartments, overview, loading, error, refresh, retry } =
+    useRentalData();
   const filter = params.get('status') ?? '全部';
   const filtered = useMemo(
     () =>
@@ -75,7 +76,12 @@ export default function ApartmentsPage() {
       <div className="list-caption">
         {filtered.length} 栋公寓<span>真实房源台账</span>
       </div>
-      <ListState loading={loading} empty={!filtered.length} />
+      <ListState
+        loading={loading}
+        error={error}
+        onRetry={() => void retry()}
+        empty={!filtered.length}
+      />
       <section className="apartment-list">
         {filtered.map((apartment) => {
           const rooms = apartment.rooms.length;

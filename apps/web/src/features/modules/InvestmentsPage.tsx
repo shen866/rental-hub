@@ -13,7 +13,12 @@ export default function InvestmentsPage() {
         <p>整合租金差、装修投入、空置率与资金成本，比较不同经营方案。</p>
       </div>
       <section className="investment-list">
-        <ListState loading={query.isLoading} empty={!items.length} />
+        <ListState
+          loading={query.isLoading}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          empty={!items.length}
+        />
         {items.map((item, index) => (
           <div className="investment-card" key={item.id}>
             <span className="task-index">

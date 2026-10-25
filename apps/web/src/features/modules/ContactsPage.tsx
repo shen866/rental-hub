@@ -12,7 +12,7 @@ export default function ContactsPage() {
   const [tab, setTab] = useState<'租客' | '房东'>('租客');
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const { tenants, refresh } = useRentalData();
+  const { tenants, tenantsError, refresh } = useRentalData();
   const landlordsQuery = useLandlordsControllerList({ pageSize: 100 });
   const landlords = landlordsQuery.data?.data.items ?? [];
   const contacts =
@@ -51,6 +51,10 @@ export default function ContactsPage() {
       />
       <ListState
         loading={tab === '房东' && landlordsQuery.isLoading}
+        error={tab === '房东' ? landlordsQuery.error : tenantsError}
+        onRetry={() =>
+          void (tab === '房东' ? landlordsQuery.refetch() : refresh())
+        }
         empty={!filteredContacts.length}
       />
       <section className="contact-list">

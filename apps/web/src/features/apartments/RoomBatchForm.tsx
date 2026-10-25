@@ -3,40 +3,33 @@ import { AddOutline, DeleteOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
+import NumberInput from '../../components/NumberInput';
 import { errorMessage } from '../../lib/format';
+import {
+  integerRule,
+  nonNegativeNumber,
+  positiveNumber,
+  required,
+} from '../../lib/validation';
 
-const emptyRoom = () => ({
+type RoomDraft = {
+  roomNo: string;
+  layout: string;
+  area?: number | null;
+  floor?: number | null;
+  targetRent?: number | null;
+};
+
+type RoomsDraft = { rooms: RoomDraft[] };
+
+const emptyRoom = (): RoomDraft => ({
   roomNo: '',
   layout: '',
-  area: '',
-  floor: '',
-  targetRent: '',
+  area: null,
+  floor: null,
+  targetRent: null,
 });
 
-const optionalNumber = (value: string) =>
-  value.trim() ? Number(value) : undefined;
-
-/** 校验并转换房间草稿，避免向批量接口提交不完整行。 */
-function toRoomPayload(rows: ReturnType<typeof emptyRoom>[]) {
-  if (rows.some((room) => !room.roomNo.trim() || !room.layout.trim())) {
-    Toast.show('请填写每个房间的房号和户型');
-    return null;
-  }
-  const roomNumbers = rows.map((room) => room.roomNo.trim());
-  if (new Set(roomNumbers).size !== roomNumbers.length) {
-    Toast.show('同一批次的房号不能重复');
-    return null;
-  }
-  return rows.map((room) => ({
-    roomNo: room.roomNo.trim(),
-    layout: room.layout.trim(),
-    area: optionalNumber(room.area),
-    floor: optionalNumber(room.floor),
-    targetRent: optionalNumber(room.targetRent),
-  }));
-}
-
-/** 提供可逐条增删的多行房间录入，并调用公寓批量创建接口。 */
 export default function RoomBatchForm({
   apartmentId,
   open,
@@ -48,12 +41,14 @@ export default function RoomBatchForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [rows, setRows] = useState([emptyRoom()]);
+  const [form] = Form.useForm<RoomsDraft>();
+  const [rowIds, setRowIds] = useState([0]);
   const createRooms = useApartmentsControllerBatchCreateRooms({
     mutation: {
       onSuccess() {
         Toast.show('房间已创建，重复房号已由系统跳过');
-        setRows([emptyRoom()]);
+        form.setFieldsValue({ rooms: [emptyRoom()] });
+        setRowIds([0]);
         onSaved();
         onClose();
       },
@@ -63,104 +58,127 @@ export default function RoomBatchForm({
     },
   });
 
-  /** 只更新指定行的指定字段，保留其他房间草稿。 */
-  const updateRoom = (
-    index: number,
-    key: keyof ReturnType<typeof emptyRoom>,
-    value: string,
-  ) => {
-    setRows((current) =>
-      current.map((room, roomIndex) =>
-        roomIndex === index ? { ...room, [key]: value } : room,
-      ),
+  const addRoom = () => {
+    const rooms = form.getFieldValue('rooms') as RoomDraft[];
+    form.setFieldsValue({ rooms: [...rooms, emptyRoom()] });
+    setRowIds((current) => [...current, Math.max(...current) + 1]);
+  };
+
+  const removeRoom = (index: number) => {
+    const rooms = form.getFieldValue('rooms') as RoomDraft[];
+    form.setFieldsValue({
+      rooms: rooms.filter((_, roomIndex) => roomIndex !== index),
+    });
+    setRowIds((current) =>
+      current.filter((_, roomIndex) => roomIndex !== index),
     );
   };
 
-  /** 校验所有录入行后，一次提交到当前公寓的批量房间接口。 */
-  const handleSubmit = () => {
-    const rooms = toRoomPayload(rows);
-    if (!rooms) return;
-    createRooms.mutate({ id: apartmentId, data: { rooms } });
+  const handleSubmit = ({ rooms }: RoomsDraft) => {
+    createRooms.mutate({
+      id: apartmentId,
+      data: {
+        rooms: rooms.map((room) => ({
+          ...room,
+          roomNo: room.roomNo.trim(),
+          layout: room.layout.trim(),
+          area: room.area ?? undefined,
+          floor: room.floor ?? undefined,
+          targetRent: room.targetRent ?? undefined,
+        })),
+      },
+    });
   };
 
   return (
     <FormSheet
       open={open}
+      form={form}
       title="逐行录入房间资料"
       subtitle="批量创建房间"
-      submitText={`创建 ${rows.length} 个房间`}
+      submitText={`创建 ${rowIds.length} 个房间`}
       loading={createRooms.isPending}
       onClose={onClose}
-      onSubmit={handleSubmit}
     >
-      {rows.map((room, index) => (
-        <section className="room-draft" key={index}>
-          <div className="room-draft-heading">
-            <strong>房间 {index + 1}</strong>
-            <Button
-              fill="none"
-              size="mini"
-              aria-label={`删除房间 ${index + 1}`}
-              disabled={rows.length === 1}
-              onClick={() =>
-                setRows((current) =>
-                  current.filter((_, roomIndex) => roomIndex !== index),
-                )
-              }
-            >
-              <DeleteOutline />
-            </Button>
-          </div>
-          <Form layout="vertical">
-            <div className="form-two">
-              <Form.Item label="房号" required>
-                <Input
-                  value={room.roomNo}
-                  placeholder="例如 301"
-                  onChange={(value) => updateRoom(index, 'roomNo', value)}
-                />
-              </Form.Item>
-              <Form.Item label="户型" required>
-                <Input
-                  value={room.layout}
-                  placeholder="例如 一室一厅"
-                  onChange={(value) => updateRoom(index, 'layout', value)}
-                />
-              </Form.Item>
-            </div>
-            <div className="form-two">
-              <Form.Item label="面积（㎡）">
-                <Input
-                  type="number"
-                  min={0}
-                  value={room.area}
-                  onChange={(value) => updateRoom(index, 'area', value)}
-                />
-              </Form.Item>
-              <Form.Item label="楼层">
-                <Input
-                  type="number"
-                  value={room.floor}
-                  onChange={(value) => updateRoom(index, 'floor', value)}
-                />
-              </Form.Item>
-            </div>
-            <Form.Item label="目标租金（元/月）">
-              <Input
-                type="number"
-                min={0}
-                value={room.targetRent}
-                onChange={(value) => updateRoom(index, 'targetRent', value)}
-              />
-            </Form.Item>
-          </Form>
-        </section>
-      ))}
-      <Button
-        block
-        fill="outline"
-        onClick={() => setRows((current) => [...current, emptyRoom()])}
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={{ rooms: [emptyRoom()] }}
+        onFinish={handleSubmit}
       >
+        {rowIds.map((rowId, index) => (
+          <section className="room-draft" key={rowId}>
+            <div className="room-draft-heading">
+              <strong>房间 {index + 1}</strong>
+              <Button
+                fill="none"
+                size="mini"
+                aria-label={`删除房间 ${index + 1}`}
+                disabled={rowIds.length === 1}
+                onClick={() => removeRoom(index)}
+              >
+                <DeleteOutline />
+              </Button>
+            </div>
+            <div className="form-two">
+              <Form.Item
+                name={['rooms', index, 'roomNo']}
+                label="房号"
+                rules={[
+                  required('请输入房号'),
+                  {
+                    validator: (_rule, value: string) => {
+                      const rooms =
+                        (form.getFieldValue('rooms') as RoomDraft[]) ?? [];
+                      const duplicate = rooms.some(
+                        (room, roomIndex) =>
+                          roomIndex !== index &&
+                          room.roomNo.trim() === value?.trim(),
+                      );
+                      return duplicate
+                        ? Promise.reject(new Error('同一批次的房号不能重复'))
+                        : Promise.resolve();
+                    },
+                  },
+                ]}
+              >
+                <Input placeholder="例如 301" maxLength={30} />
+              </Form.Item>
+              <Form.Item
+                name={['rooms', index, 'layout']}
+                label="户型"
+                rules={[required('请输入户型')]}
+              >
+                <Input placeholder="例如 一室一厅" maxLength={50} />
+              </Form.Item>
+            </div>
+            <div className="form-two">
+              <Form.Item
+                name={['rooms', index, 'area']}
+                label="面积（㎡）"
+                rules={[positiveNumber('面积须大于 0')]}
+              >
+                <NumberInput ariaLabel={`房间 ${index + 1} 面积`} />
+              </Form.Item>
+              <Form.Item
+                name={['rooms', index, 'floor']}
+                label="楼层"
+                rules={[integerRule]}
+              >
+                <NumberInput digits={0} ariaLabel={`房间 ${index + 1} 楼层`} />
+              </Form.Item>
+            </div>
+            <Form.Item
+              name={['rooms', index, 'targetRent']}
+              label="目标租金（元/月）"
+              rules={[nonNegativeNumber('目标租金不能小于 0')]}
+            >
+              <NumberInput ariaLabel={`房间 ${index + 1} 目标租金`} />
+            </Form.Item>
+          </section>
+        ))}
+      </Form>
+      <Button block fill="outline" onClick={addRoom}>
         <AddOutline /> 添加一行
       </Button>
     </FormSheet>

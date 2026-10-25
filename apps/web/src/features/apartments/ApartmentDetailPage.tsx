@@ -66,7 +66,11 @@ export default function ApartmentDetailPage() {
     return (
       <div className="page">
         <DetailHeader title="公寓详情" />
-        <p className="empty-note">未找到该公寓</p>
+        <ListState
+          error={apartmentQuery.error}
+          onRetry={() => void apartmentQuery.refetch()}
+        />
+        {!apartmentQuery.isError && <p className="empty-note">未找到该公寓</p>}
       </div>
     );
   }
@@ -169,6 +173,8 @@ export default function ApartmentDetailPage() {
           </div>
           <ListState
             loading={masterLeases.isLoading}
+            error={masterLeases.error}
+            onRetry={() => void masterLeases.refetch()}
             empty={!contracts.length}
           />
           {contracts.map((lease) => (

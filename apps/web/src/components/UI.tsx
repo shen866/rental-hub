@@ -1,4 +1,4 @@
-import { Button, Empty, Skeleton } from 'antd-mobile';
+import { Button, Empty, ErrorBlock, Skeleton } from 'antd-mobile';
 import { LeftOutline, RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -113,9 +113,13 @@ export function DetailHeader({
 export function ListState({
   loading,
   empty,
+  error,
+  onRetry,
 }: {
   loading?: boolean;
   empty?: boolean;
+  error?: unknown;
+  onRetry?: () => void;
 }) {
   if (loading)
     return (
@@ -123,6 +127,20 @@ export function ListState({
         <Skeleton.Title animated />
         <Skeleton.Paragraph lineCount={5} animated />
       </div>
+    );
+  if (error)
+    return (
+      <ErrorBlock
+        status="default"
+        title="数据加载失败"
+        description="请检查网络连接，或稍后重新加载"
+      >
+        {onRetry && (
+          <Button color="primary" size="small" onClick={onRetry}>
+            重新加载
+          </Button>
+        )}
+      </ErrorBlock>
     );
   if (empty) return <Empty description="暂无数据" />;
   return null;

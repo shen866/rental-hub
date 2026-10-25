@@ -8,7 +8,13 @@ import {
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import { Eyebrow, Metric, SectionTitle, Status } from '../../components/UI';
+import {
+  Eyebrow,
+  ListState,
+  Metric,
+  SectionTitle,
+  Status,
+} from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { money } from '../../lib/format';
 
@@ -24,6 +30,8 @@ export default function HomePage() {
     overdue,
     readings,
     checkouts,
+    error,
+    retry,
   } = useRentalData();
   const [period, setPeriod] = useState('本月');
   const receivable = overview?.receivable ?? 0;
@@ -45,6 +53,7 @@ export default function HomePage() {
     (overdue.data?.data.totalCount ?? 0);
   return (
     <div className="page home-page">
+      <ListState error={error} onRetry={() => void retry()} />
       <header className="home-header">
         <div>
           <Eyebrow>YUXU · 寓序</Eyebrow>
