@@ -1,2 +1,13 @@
 # 提交前：对暂存文件执行 lint 修复与格式化
+# IDE 的 PATH 可能不包含 pnpm，仅在需要时加载 nvm
+if ! command -v pnpm >/dev/null 2>&1; then
+  export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
+  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
+fi
+
+if ! command -v pnpm >/dev/null 2>&1; then
+  echo "pnpm 未找到，请先安装 Node.js 22 与 pnpm 10，或配置 IDE 的 PATH。" >&2
+  exit 1
+fi
+
 pnpm exec lint-staged
