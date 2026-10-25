@@ -29,7 +29,7 @@ rental-hub/
 ├── deploy/                     # ci.sh / build.sh / release.sh / deploy.sh / backup.sh / 运维手册
 ├── env/                        # SOPS 加密环境文件与说明
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
-├── .workflow/                  # Gitee Go：ci.yml / release.yml
+├── .workflow/                  # Gitee Go：ci.yml（PR 校验）/ release.yml（发布）
 ├── mise.toml / .nvmrc          # Node 22 + pnpm 10.33 工具链锁定
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json

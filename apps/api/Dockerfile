@@ -35,18 +35,21 @@ COPY . .
 RUN pnpm --filter @rental-hub/api build
 RUN pnpm --filter @rental-hub/api --prod --legacy deploy /out
 
-# 运行阶段：非 root、带 tini、只包含 dist + 生产依赖
+# 运行阶段：非 root、只包含 dist + 生产依赖
+#
+# PID 1 的信号转发与僵尸回收交给 Docker 自带的 init（compose 的 init: true，
+# 独立运行时用 docker run --init）。构建期因此不再 apk add tini：
+# 服务器访问 dl-cdn.alpinelinux.org 会 TLS 失败并挂起十几分钟，直接导致构建失败。
 FROM node:22-alpine AS runner
-
-RUN apk add --no-cache tini
 
 ENV NODE_ENV=production
 WORKDIR /app
 
 COPY --from=build /out/package.json ./package.json
 COPY --from=build /out/node_modules ./node_modules
-COPY --from=build /out/dist ./dist
-COPY --from=build /out/scripts ./scripts
+# dist 与入口脚本直接取自构建阶段，不依赖 deploy 输出包含哪些文件
+COPY --from=build /app/apps/api/dist ./dist
+COPY --from=build /app/apps/api/scripts ./scripts
 
 RUN chmod +x ./scripts/docker-entrypoint.sh
 
@@ -54,4 +57,4 @@ USER node
 
 EXPOSE 3006
 
-ENTRYPOINT ["/sbin/tini", "--", "./scripts/docker-entrypoint.sh"]
+ENTRYPOINT ["/app/scripts/docker-entrypoint.sh"]

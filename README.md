@@ -70,7 +70,7 @@ pnpm dev:logs
 
 使用 Gitee Go，在腾讯云服务器上完成校验、构建和部署，不依赖 GitHub/TCR：
 
-- `.workflow/ci.yml`：PR 触发，执行 `deploy/ci.sh`（lint / 类型 / 单测）。
+- `.workflow/ci.yml`：PR 触发，执行 `deploy/ci.sh`（lint / 类型 / 单测），不构建、不部署。
 - `.workflow/release.yml`：main 推送触发，依次执行：
   1. `deploy/ci.sh` 质量门禁；
   2. `deploy/build.sh` 本地构建 `rental-hub/{api,web}:sha-xxxxxxx`；
@@ -82,7 +82,7 @@ push main → 校验 → 本地构建镜像 → staging 自动 → production �
 → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
 ```
 
-- 服务器需安装 Gitee Go Agent，并配置主机组；把 `.workflow/*.yml` 里的 `YOUR_HOST_GROUP_ID` 换成实际主机组标识。
+- 服务器需安装 Gitee Go Agent，并配置主机组；`.workflow/*.yml` 中的 `hostGroupID` 当前为 `tx4c`。
 - 服务器需要 Docker、Node 22 + pnpm，仓库固定放在 `/opt/rental-hub`。
 - 镜像只在服务器本地，不推 registry；`deploy.sh` 默认使用本地镜像。
 - 回滚：`./deploy/deploy.sh --env production --rollback`。
