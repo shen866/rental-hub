@@ -1,103 +1,76 @@
 import {
   createContext,
-  useCallback,
   useContext,
   useMemo,
   useState,
+  type ReactNode,
 } from 'react';
-import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { Spin } from 'antd';
+import { SpinLoading } from 'antd-mobile';
+import type { AuthUserDto } from '@rental-hub/api-client';
 
-const TOKEN_KEY = 'token';
-const USER_KEY = 'user';
-
-export interface CurrentUser {
-  id: string;
-  phone: string;
-  username: string;
-  roleId?: string | null;
-  role?: { id: string; name: string; permissions: string[] } | null;
-}
-
-interface AuthContextValue {
+type AuthValue = {
   token: string | null;
-  user: CurrentUser | null;
-  signIn: (token: string, user: CurrentUser) => void;
+  user: AuthUserDto | null;
+  signIn: (token: string, user: AuthUserDto) => void;
   signOut: () => void;
-  setUser: (user: CurrentUser) => void;
-}
+};
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+const AuthContext = createContext<AuthValue | null>(null);
 
-function readUser(): CurrentUser | null {
+function storedUser(): AuthUserDto | null {
   try {
-    const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as CurrentUser) : null;
+    const value = localStorage.getItem('user');
+    return value ? (JSON.parse(value) as AuthUserDto) : null;
   } catch {
     return null;
   }
 }
 
+/** 提供与 API 客户端共用的本地登录态。 */
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem(TOKEN_KEY),
-  );
-  const [user, setUserState] = useState<CurrentUser | null>(readUser);
-
-  const signIn = useCallback((nextToken: string, nextUser: CurrentUser) => {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setToken(nextToken);
-    setUserState(nextUser);
-  }, []);
-
-  const signOut = useCallback(() => {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
-    setToken(null);
-    setUserState(null);
-  }, []);
-
-  const setUser = useCallback((nextUser: CurrentUser) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setUserState(nextUser);
-  }, []);
-
-  const value = useMemo(
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const [user, setUser] = useState<AuthUserDto | null>(storedUser);
+  const value = useMemo<AuthValue>(
     () => ({
       token,
       user,
-      signIn,
-      signOut,
-      setUser,
+      signIn(nextToken, nextUser) {
+        localStorage.setItem('token', nextToken);
+        localStorage.setItem('user', JSON.stringify(nextUser));
+        setToken(nextToken);
+        setUser(nextUser);
+      },
+      signOut() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        setToken(null);
+        setUser(null);
+      },
     }),
-    [token, user, signIn, signOut, setUser],
+    [token, user],
   );
-
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth 必须在 AuthProvider 内使用');
-  }
-  return ctx;
+export function useAuth() {
+  const value = useContext(AuthContext);
+  if (!value) throw new Error('useAuth 必须在 AuthProvider 内使用');
+  return value;
 }
 
 export function RequireAuth() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const location = useLocation();
-  if (!token) {
+  if (!token)
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-  if (!user) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: 80 }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
   return <Outlet />;
+}
+
+export function PageLoading() {
+  return (
+    <div className="page-loading">
+      <SpinLoading color="primary" />
+    </div>
+  );
 }

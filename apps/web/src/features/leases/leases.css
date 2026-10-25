@@ -1,0 +1,42 @@
+.lease-form-inline-action {
+  justify-content: flex-start;
+  margin-top: 8px;
+  padding-left: 0;
+}
+
+.lease-form-help,
+.lease-settlement-hint {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.lease-terminate-entry {
+  width: calc(100% - 40px);
+  margin: 18px 20px 0;
+}
+
+.detail-page .lease-actions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.detail-page .lease-actions button {
+  min-width: 0;
+  height: auto;
+}
+
+.lease-settlement-result {
+  padding-bottom: 8px;
+}
+
+.lease-contract-title {
+  padding-top: 12px;
+}
+
+@media (min-width: 900px) {
+  .lease-terminate-entry {
+    width: calc(100% - 88px);
+    margin-inline: 44px;
+  }
+}

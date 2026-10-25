@@ -4,9 +4,9 @@
 
 ## 架构要点
 
-- 路由 react-router-dom 7，布局 `AdminLayout`，登录态在 `AuthContext`（token + 当前用户存 localStorage）。
-- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；mutation 错误提示用 `lib/http.ts` 的 `useErrorMessage()` / `getErrorMessage()`。
-- 全局错误提示：QueryClient 在 React 树外，antd message 实例由 `GlobalMessageBridge` 注入（`lib/http.ts` 的 `setMessageInstance` / `notifyError`）。
+- 路由 react-router-dom 7，应用外壳为 `components/AppShell.tsx`：移动端五栏底部导航、桌面左侧导航；登录态在 `auth/AuthContext.tsx`（token + 当前用户存 localStorage）。
+- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；高频查询由 `data/RentalDataContext.tsx` 聚合，mutation 错误通过 `lib/format.ts` 的 `errorMessage()` 与 antd-mobile Toast 展示。
+- 全局错误提示：QueryClient 在 React 树外，通过 QueryCache 的 `onError` 调用 Toast；401 由 API 客户端统一跳转登录页。
 - 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。
 - 单测：`pnpm --filter @rental-hub/web test`（Vitest 4 + jsdom + @testing-library，`src/**/*.test.ts(x)`）；构建：`tsc --noEmit` + `vite build`（构建内含类型检查）。
 

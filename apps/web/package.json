@@ -16,12 +16,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@ant-design/icons": "^6.3.2",
     "@rental-hub/api-client": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
-    "antd": "^6.6.0",
-    "dayjs": "^1.11.21",
-    "echarts": "^6.1.0",
+    "antd-mobile": "5.43.0",
+    "antd-mobile-icons": "^0.3.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"

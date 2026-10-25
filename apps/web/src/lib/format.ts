@@ -1,46 +1,40 @@
-import dayjs from 'dayjs';
+import { ApiError } from '@rental-hub/api-client';
 
-/** 金额格式化：1,234.50（后端金额均为 number，单位元） */
-export function formatAmount(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) {
-    return '-';
-  }
-  return value.toLocaleString('zh-CN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+export const money = (value: number) =>
+  `¥ ${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+
+export const date = (value?: string | null) =>
+  value ? value.slice(0, 10).replaceAll('-', '.') : '—';
+
+export const period = (value: string) =>
+  `${value.slice(0, 4)} 年 ${value.slice(5, 7)} 月`;
+
+export function errorMessage(error: unknown) {
+  if (error instanceof ApiError || error instanceof Error) return error.message;
+  return '操作失败，请稍后重试';
 }
 
-/** 日期格式化：YYYY-MM-DD */
-export function formatDate(value: string | Date | null | undefined): string {
-  if (!value) {
-    return '-';
-  }
-  return dayjs(value).format('YYYY-MM-DD');
-}
-
-/** 月份格式化：YYYY-MM */
-export function formatMonth(value: string | Date | null | undefined): string {
-  if (!value) {
-    return '-';
-  }
-  return dayjs(value).format('YYYY-MM');
-}
-
-/** 日期时间格式化：YYYY-MM-DD HH:mm */
-export function formatDateTime(
-  value: string | Date | null | undefined,
-): string {
-  if (!value) {
-    return '-';
-  }
-  return dayjs(value).format('YYYY-MM-DD HH:mm');
-}
-
-/** 百分比格式化：85.3%（入参为 0-1 或 0-100 时需调用方注意，这里按 0-1 处理） */
-export function formatPercent(ratio: number | null | undefined): string {
-  if (ratio === null || ratio === undefined || Number.isNaN(ratio)) {
-    return '-';
-  }
-  return `${(ratio * 100).toFixed(1)}%`;
-}
+export const statusText = (status: string) =>
+  ({
+    ACTIVE: '履约中',
+    DRAFT: '草稿',
+    TERMINATING: '退租中',
+    TERMINATED: '已终止',
+    EXPIRED: '已到期',
+    RENEWED: '已续租',
+    UNPAID: '待收',
+    PENDING: '待抄表',
+    UNVERIFIED: '待核实',
+    PAID: '已结清',
+    VOID: '已作废',
+    WRITTEN_OFF: '已核销',
+    REFUND_PENDING: '待退付',
+    SETTLED: '已结算',
+    PENDING_CHECKOUT: '待结算',
+    DELIVERED: '经营中',
+    PREPARING: '筹备中',
+    OCCUPIED: '在租',
+    VACANT: '空置',
+    MAINTENANCE: '维修中',
+    SELF_USE: '自用',
+  })[status] ?? status;
