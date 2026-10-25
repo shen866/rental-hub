@@ -83,7 +83,6 @@ button svg { font-size: 20px; }
 .property-glance-row b { font-size: 13px; text-align: right; }
 .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .page-header h1 { font-size: 30px; letter-spacing: -.05em; margin-top: 3px; }
-.filter-selector { margin-bottom: 20px; }
 .property-summary, .master-summary { display: grid; grid-template-columns: repeat(3, 1fr); padding: 16px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
 .property-summary .metric + .metric, .master-summary .metric + .metric { padding-left: 18px; border-left: 1px solid var(--line); }
 .apartment-card, .lease-card, .bill-row { display: block; width: 100%; padding: 19px 0; border-bottom: 1px solid var(--line); text-align: left; }
