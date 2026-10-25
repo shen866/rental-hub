@@ -32,6 +32,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
+  MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import {
@@ -306,10 +307,16 @@ export class ExpenseEngineService {
    * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
    * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
+   * 日常调用最多补 12 期且不接受 TERMINATING；forTermination 仅由终止结算传入，
+   * 允许 TERMINATING 并完整推进到 horizon，避免未收敛账期随合同进入终态。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
-    options?: { horizon?: Date; manager?: EntityManager },
+    options?: {
+      horizon?: Date;
+      manager?: EntityManager;
+      forTermination?: boolean;
+    },
   ): Promise<{ expenseIds: string[] }> {
     if (!options?.manager) {
       return this.dataSource.transaction((transaction) =>
@@ -324,7 +331,10 @@ export class ExpenseEngineService {
       where: { id: masterLeaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!masterLease || !this.isExpenseBillable(masterLease)) {
+    if (
+      !masterLease ||
+      !this.isExpenseBillable(masterLease, options.forTermination)
+    ) {
       return { expenseIds: [] };
     }
 
@@ -341,11 +351,11 @@ export class ExpenseEngineService {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
 
     const expenseIds: string[] = [];
+    const processLimit = options.forTermination
+      ? Number.POSITIVE_INFINITY
+      : BILLING_CATCH_UP_LIMIT;
     let processed = 0;
-    while (
-      !cursor.isAfter(bound, 'day') &&
-      processed < BILLING_CATCH_UP_LIMIT
-    ) {
+    while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
       const created = await this.createExpenseForBillingDate(
         masterLease,
         cursor.toDate(),
@@ -363,9 +373,15 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
-  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；终止中由清退任务接管，不自动出账 */
-  private isExpenseBillable(masterLease: MasterLease): boolean {
-    return EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status);
+  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许 TERMINATING 并完整补账。 */
+  private isExpenseBillable(
+    masterLease: MasterLease,
+    forTermination = false,
+  ): boolean {
+    return (
+      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
+      (forTermination && masterLease.status === MasterLeaseStatus.TERMINATING)
+    );
   }
 
   /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */

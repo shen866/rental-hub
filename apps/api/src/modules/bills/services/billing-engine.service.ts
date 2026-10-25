@@ -373,6 +373,8 @@ export class BillingEngineService {
    * 存在性检查仅作作废回滚窗口的兜底。上界：ACTIVE 固定期限钳 endDate，EXPIRED/不定期钳 horizon。
    * 统一口径：水电按表计费的租约未完成抄表无法出账——游标停在缺读数的出账日，
    * 抄表补齐读数后由抄表入口自动续出；ignoreReadings 供退租结算绕过。
+   * 日常调用最多补 12 期且不接受 TERMINATING；forTermination 仅由终止结算传入，
+   * 允许 TERMINATING 并完整推进到 horizon，避免未收敛账期随租约进入终态。
    */
   async billUpTo(
     leaseId: string,
@@ -380,6 +382,7 @@ export class BillingEngineService {
       horizon?: Date;
       manager?: EntityManager;
       ignoreReadings?: boolean;
+      forTermination?: boolean;
     },
   ): Promise<{ billIds: string[] }> {
     if (!options?.manager) {
@@ -392,7 +395,8 @@ export class BillingEngineService {
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!locked || !this.isBillable(locked)) return { billIds: [] };
+    if (!locked || !this.isBillable(locked, options.forTermination))
+      return { billIds: [] };
     // 行锁与关联加载分两步：Postgres 不允许对 LEFT JOIN 可空侧加 FOR UPDATE
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
@@ -414,11 +418,11 @@ export class BillingEngineService {
     let index = Math.max(0, rentalMonthIndex(lease.startDate, cursor.toDate()));
 
     const billIds: string[] = [];
+    const processLimit = options.forTermination
+      ? Number.POSITIVE_INFINITY
+      : BILLING_CATCH_UP_LIMIT;
     let processed = 0;
-    while (
-      !cursor.isAfter(bound, 'day') &&
-      processed < BILLING_CATCH_UP_LIMIT
-    ) {
+    while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
       if (!rentFrom || !cursor.isBefore(rentFrom, 'day')) {
         const { bill, created, blockedByReadings } =
           await this.createBillForBillingDate(lease, cursor.toDate(), manager, {
@@ -436,15 +440,13 @@ export class BillingEngineService {
     return { billIds };
   }
 
-  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；TERMINATING（退租中）由退租结算接管，停止自动出账 */
-  private isBillable(lease: Lease): boolean {
+  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许 TERMINATING 并完整补账。 */
+  private isBillable(lease: Lease, forTermination = false): boolean {
     if (
-      [
-        LeaseStatus.DRAFT,
-        LeaseStatus.TERMINATING,
-        LeaseStatus.TERMINATED,
-        LeaseStatus.RENEWED,
-      ].includes(lease.status)
+      [LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.RENEWED].includes(
+        lease.status,
+      ) ||
+      (lease.status === LeaseStatus.TERMINATING && !forTermination)
     )
       return false;
     const handover = lease.importHandover;

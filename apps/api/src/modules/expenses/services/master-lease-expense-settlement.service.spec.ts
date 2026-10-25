@@ -59,6 +59,7 @@ describe('MasterLeaseExpenseSettlementService', () => {
 
     expect(expenseEngine.billExpensesUpTo).toHaveBeenCalledWith('ml1', {
       manager,
+      forTermination: true,
     });
     expect(expensePayments.recordMasterLeasePayment).toHaveBeenCalledWith(
       'ml1',

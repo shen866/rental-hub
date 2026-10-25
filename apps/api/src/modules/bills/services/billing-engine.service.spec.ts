@@ -540,6 +540,42 @@ describe('BillingEngineService', () => {
       });
     });
 
+    it('终止结算：允许 TERMINATING 并越过日常 12 期上限完整补账', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({
+          status: LeaseStatus.TERMINATING,
+          endDate: null,
+          nextBillingDate: utc('2025-01-01'),
+        }),
+      );
+      billsRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
+
+      const { billIds } = await service.billUpTo('l1', {
+        horizon: utc('2026-06-01'),
+        ignoreReadings: true,
+        forTermination: true,
+      });
+
+      expect(billsRepo.save).toHaveBeenCalledTimes(18);
+      expect(billIds).toHaveLength(18);
+      expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
+        nextBillingDate: utc('2026-07-01'),
+      });
+    });
+
+    it('日常出账：TERMINATING 仍不出账且不推进游标', async () => {
+      leasesRepo.findOne.mockResolvedValue(
+        buildLease({ status: LeaseStatus.TERMINATING }),
+      );
+
+      await expect(
+        service.billUpTo('l1', { horizon: utc('2026-06-01') }),
+      ).resolves.toEqual({ billIds: [] });
+      expect(billsRepo.save).not.toHaveBeenCalled();
+      expect(leasesRepo.update).not.toHaveBeenCalled();
+    });
+
     it('为上界内的每个出账日各生成一张账单', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({

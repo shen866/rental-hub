@@ -532,6 +532,41 @@ describe('ExpenseEngineService', () => {
       });
     });
 
+    it('终止结算：允许 TERMINATING 并越过日常 12 期上限完整补账', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({
+          status: MasterLeaseStatus.TERMINATING,
+          startDate: utc('2025-01-01'),
+          endDate: utc('2027-12-31'),
+          nextBillingDate: utc('2025-01-01'),
+        }),
+      );
+      expensesRepo.find.mockResolvedValue([]);
+      meterReadingsRepo.findOne.mockResolvedValue(null);
+
+      const result = await service.billExpensesUpTo('ml1', {
+        horizon: utc('2026-06-01'),
+        forTermination: true,
+      });
+
+      expect(result.expenseIds).toHaveLength(35);
+      expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
+        nextBillingDate: utc('2026-07-01'),
+      });
+    });
+
+    it('日常出账：TERMINATING 仍不出应付且不更新游标', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({ status: MasterLeaseStatus.TERMINATING }),
+      );
+
+      await expect(
+        service.billExpensesUpTo('ml1', { horizon: utc('2026-06-01') }),
+      ).resolves.toEqual({ expenseIds: [] });
+      expect(expensesRepo.save).not.toHaveBeenCalled();
+      expect(masterLeasesRepo.update).not.toHaveBeenCalled();
+    });
+
     it('上界钳 endDate：horizon 超过合同结束日时出到结束日为止', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({
