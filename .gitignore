@@ -32,7 +32,7 @@ env/*.env
 packages/api-client/src/generated
 
 # IDEs and editors
-/.idea
+.idea/
 .project
 .classpath
 .c9/
@@ -43,11 +43,7 @@ packages/api-client/src/generated
 .zcode/
 
 # IDE - VSCode
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
+.vscode/
 
 # dotenv environment variable files
 .env
