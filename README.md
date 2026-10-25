@@ -74,11 +74,10 @@ pnpm dev:logs
 - `.workflow/release.yml`：main 推送触发，依次执行：
   1. `deploy/ci.sh` 质量门禁；
   2. `deploy/build.sh` 本地构建 `rental-hub/{api,web}:sha-xxxxxxx`；
-  3. `deploy/release.sh --env staging` 自动部署 staging；
-  4. `deploy/release.sh --env production` 手动触发（Gitee Go 阶段 `trigger: manual`）。
+  3. `deploy/release.sh --env production` 手动触发（Gitee Go 阶段 `trigger: manual`）。
 
 ```text
-push main → 校验 → 本地构建镜像 → staging 自动 → production 手动
+push main → 校验 → 本地构建镜像 → production 手动
 → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
 ```
 

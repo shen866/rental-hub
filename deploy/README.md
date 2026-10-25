@@ -9,7 +9,6 @@ Gitee push main
   → Gitee Go Host Agent（腾讯云 CVM）
       deploy/ci.sh      校验：lint / 类型 / 单测
       deploy/build.sh   本地构建 rental-hub/{api,web}:sha-xxxxxxx
-      release.sh staging  自动部署 staging
       release.sh production  手动触发（Gitee Go 人工阶段）
           → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
 ```
@@ -20,13 +19,12 @@ Gitee push main
 
 ## 2. 流水线
 
-| 文件                    | 触发       | 内容                                         |
-| ----------------------- | ---------- | -------------------------------------------- |
-| `.workflow/ci.yml`      | PR 到 main | `deploy/ci.sh`                               |
-| `.workflow/release.yml` | push main  | 校验 → 构建 → staging 自动 → production 手动 |
+| 文件                    | 触发       | 内容                          |
+| ----------------------- | ---------- | ----------------------------- |
+| `.workflow/ci.yml`      | PR 到 main | `deploy/ci.sh`                |
+| `.workflow/release.yml` | push main  | 校验 → 构建 → production 手动 |
 
-两个文件中的 `hostGroupID` 当前配置为 `tx4c`；主机组变更时，替换所有任务的 `hostGroupID` 值，不需要配置具体 `hostID`。
-不需要 staging 时，删除 `release.yml` 里的 `deploy-staging` 阶段。
+两个文件中的 `hostGroupID.ID` 当前配置为 `tx4c`，`hostID` 指向当前 CVM；主机组或主机变更时，同步替换所有任务中的对应值。
 
 Gitee Go 计费：每个仓库 200 分钟免费，账号每月 500 分钟；超出需购买加时包。
 
@@ -79,7 +77,7 @@ cd /opt/rental-hub
 2. 企业设置 → 主机管理 → 新建主机组，选择「腾讯云 / 公网主机」，按页面命令在 CVM 安装 Agent。
 3. 把主机组关联到 `rental-hub` 仓库。
 4. 确认 Agent 运行用户有 Docker 权限，并且能读写 `/opt/rental-hub`。
-5. 把 `.workflow/*.yml` 的 `hostGroupID` 改成实际主机组标识。
+5. 把 `.workflow/*.yml` 的 `hostGroupID.ID` 和 `hostID` 改成实际主机组与主机标识。
    主机组只绑定这一台 CVM：build 与 deploy 必须在同一台机器上共享本地镜像。
 
 私有仓库需要在服务器配置只读部署公钥，保证 `ci.sh` 里的 `git fetch` 可用。
@@ -88,9 +86,8 @@ cd /opt/rental-hub
 
 ```bash
 cd /opt/rental-hub
-cp .env.example .env            # production
-cp .env.example .env.staging    # staging
-chmod 600 .env .env.staging
+cp .env.example .env
+chmod 600 .env
 ```
 
 至少修改：
@@ -98,7 +95,7 @@ chmod 600 .env .env.staging
 ```dotenv
 JWT_SECRET=<openssl rand -hex 32>
 DB_PASSWORD=<强密码>
-WEB_HTTP_PORT=5178              # staging 用另一个端口，如 5179
+WEB_HTTP_PORT=5178
 IMAGE_PREFIX=rental-hub         # 与 build.sh 的本地镜像前缀一致
 BACKUP_DIR=/opt/rental-hub-backups
 CORS_ORIGINS=https://your-domain.example
@@ -124,7 +121,7 @@ cd /opt/rental-hub
 
 ## 7. 日常发布与回滚
 
-- 发布：合并 PR 到 main → Gitee Go 自动校验、构建、部署 staging → 手动执行 production 阶段。
+- 发布：合并 PR 到 main → Gitee Go 自动校验、构建 → 手动执行 production 阶段。
 - 回滚：
 
   ```bash

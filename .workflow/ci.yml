@@ -19,7 +19,7 @@ stages:
       - step: shell@agent
         name: verify
         displayName: lint-typecheck-test
-        # Gitee Go 主机组 tx4c；主机组变更时同步替换 5 处
+        # Gitee Go 主机组 tx4c；主机组变更时同步替换 4 处
         hostGroupID:
           ID: tx4c
           hostID:
