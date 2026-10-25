@@ -1,0 +1,126 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useApartmentsControllerList,
+  useBillsControllerList,
+  useBillsControllerOverdueSummary,
+  useBillsControllerPendingByLease,
+  useBillsControllerPendingSummary,
+  useCheckoutsControllerList,
+  useLeasesControllerList,
+  useLedgerControllerOverview,
+  useMeterReadingsControllerListTasks,
+  useRoomsControllerListOptions,
+  useTenantsControllerList,
+  type Bill,
+  type Lease,
+} from '@rental-hub/api-client';
+
+const PAGE_SIZE = 1000;
+const period = new Date().toISOString().slice(0, 7);
+
+type RentalData = ReturnType<typeof useRentalQueries>;
+const RentalContext = createContext<RentalData | null>(null);
+
+/** 聚合高频业务查询，页面只消费真实 API 数据。 */
+function useRentalQueries() {
+  const queryClient = useQueryClient();
+  const apartments = useApartmentsControllerList({ pageSize: PAGE_SIZE });
+  const leases = useLeasesControllerList({ pageSize: PAGE_SIZE });
+  const bills = useBillsControllerList({ pageSize: PAGE_SIZE });
+  const pendingByLease = useBillsControllerPendingByLease();
+  const overview = useLedgerControllerOverview({ period });
+  const pending = useBillsControllerPendingSummary();
+  const overdue = useBillsControllerOverdueSummary();
+  const readings = useMeterReadingsControllerListTasks({ pageSize: PAGE_SIZE });
+  const checkouts = useCheckoutsControllerList({ pageSize: PAGE_SIZE });
+  const vacantRooms = useRoomsControllerListOptions({
+    pageSize: PAGE_SIZE,
+    status: 'VACANT',
+  });
+  const tenants = useTenantsControllerList({ pageSize: PAGE_SIZE });
+  const refresh = () => queryClient.invalidateQueries();
+  return {
+    apartments: apartments.data?.data.items ?? [],
+    leases: leases.data?.data.items ?? [],
+    bills: bills.data?.data.items ?? [],
+    readings: readings.data?.data.items ?? [],
+    checkouts: checkouts.data?.data.items ?? [],
+    vacantRooms: vacantRooms.data?.data.items ?? [],
+    tenants: tenants.data?.data.items ?? [],
+    pendingByLease: pendingByLease.data?.data ?? [],
+    overview: overview.data?.data ?? null,
+    pending: pending.data?.data ?? null,
+    overdue,
+    loading:
+      apartments.isLoading ||
+      leases.isLoading ||
+      bills.isLoading ||
+      overview.isLoading,
+    refresh,
+  };
+}
+
+export function RentalDataProvider({ children }: { children: ReactNode }) {
+  const value = useRentalQueries();
+  return (
+    <RentalContext.Provider value={value}>{children}</RentalContext.Provider>
+  );
+}
+
+export function useRentalData() {
+  const value = useContext(RentalContext);
+  if (!value) throw new Error('useRentalData 必须在 RentalDataProvider 内使用');
+  return value;
+}
+
+export function outstanding(
+  bill: Pick<Bill, 'confirmedAmount' | 'paidAmount'>,
+) {
+  return Math.max(0, bill.confirmedAmount - bill.paidAmount);
+}
+
+export function leaseStatus(lease: Lease) {
+  if (lease.status === 'ACTIVE' && lease.endDate) {
+    const days = Math.ceil(
+      (new Date(lease.endDate).getTime() - Date.now()) / 86400000,
+    );
+    if (days <= 30) return '即将到期';
+  }
+  return (
+    (
+      {
+        ACTIVE: '履约中',
+        DRAFT: '草稿',
+        TERMINATING: '退租中',
+        TERMINATED: '已退租',
+        EXPIRED: '已到期',
+        RENEWED: '已续租',
+      } as Record<string, string>
+    )[lease.status] ?? lease.status
+  );
+}
+
+export function billStatus(
+  bill: Pick<Bill, 'confirmedAmount' | 'paidAmount' | 'status' | 'dueDate'>,
+) {
+  if (
+    bill.dueDate &&
+    new Date(bill.dueDate) < new Date() &&
+    outstanding(bill) > 0
+  )
+    return '逾期';
+  return (
+    (
+      {
+        UNPAID: '待收',
+        PENDING: '待抄表',
+        UNVERIFIED: '待核实',
+        PAID: '已结清',
+        VOID: '已作废',
+        WRITTEN_OFF: '已核销',
+        REFUND_PENDING: '待退付',
+      } as Record<string, string>
+    )[bill.status] ?? bill.status
+  );
+}
