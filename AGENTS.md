@@ -54,7 +54,7 @@ pnpm dev:docker
 pnpm dev:down
 ```
 
-常用命令：`pnpm db:dev:down`（停库）、`pnpm db:generate` / `db:revert` / `db:show`（迁移）。部署走 Gitee Go + 服务器本地构建：`ci.sh` → `build.sh` → `release.sh`；staging 自动、production 手动，详见 `README.md` 与 `deploy/README.md`。
+常用命令：`pnpm db:dev:down`（停库）、`pnpm db:generate` / `db:revert` / `db:show`（迁移）。部署走 Gitee Go + 服务器本地构建：`ci.sh` → `build.sh` → `release.sh`；production 在流水线手动触发，详见 `README.md` 与 `deploy/README.md`。
 
 ## API 契约工作流（重要）
 
