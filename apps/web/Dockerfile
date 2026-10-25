@@ -31,6 +31,10 @@ CMD ["pnpm", "--filter", "@rental-hub/web", "dev"]
 # 构建阶段：按已提交的 openapi.json 生成客户端，再构建静态站点
 FROM deps AS build
 
+# 部署基路径：子路径部署（如 /rental-hub/）时通过 --build-arg 传入；默认根路径
+ARG VITE_BASE_PATH=/
+ENV VITE_BASE_PATH=$VITE_BASE_PATH
+
 COPY . .
 RUN pnpm --filter @rental-hub/api-client codegen \
     && pnpm --filter @rental-hub/web build
