@@ -25,7 +25,7 @@ Gitee push main
 | `.workflow/ci.yml`      | PR 到 main | `deploy/ci.sh`                               |
 | `.workflow/release.yml` | push main  | 校验 → 构建 → staging 自动 → production 手动 |
 
-把两个文件里的 `YOUR_HOST_GROUP_ID` 替换成 Gitee Go 主机组标识。
+两个文件中的 `hostGroupID` 当前配置为 `tx4c`；主机组变更时，替换所有任务的 `hostGroupID` 值，不需要配置具体 `hostID`。
 不需要 staging 时，删除 `release.yml` 里的 `deploy-staging` 阶段。
 
 Gitee Go 计费：每个仓库 200 分钟免费，账号每月 500 分钟；超出需购买加时包。
@@ -64,6 +64,8 @@ cd /opt/rental-hub
 > 构建和运行在同一台机器时，发布期间会短暂占用 CPU/内存；后续可把构建拆到独立小机器。
 > 首次构建需要拉取 Docker Hub 基础镜像和 npm 依赖；国内机器建议配置 Docker 镜像加速，
 > 或提前 pull `node:22-alpine`、`postgres:16-alpine`、`nginxinc/nginx-unprivileged:1.27-alpine`。
+> api 运行镜像不再在构建期 `apk add`，构建过程不访问 Alpine 软件源
+> （PID 1 的 init 由 `docker-compose.yml` 的 `init: true` 提供）。
 
 ### 安全组
 
@@ -186,6 +188,7 @@ docker compose --env-file .env -p rental-hub -f docker-compose.yml logs -f --tai
 | Gitee Go 任务失败   | 看阶段日志；确认 Agent 在线、主机组已关联仓库                    |
 | `ci.sh` 失败        | 服务器 Node/pnpm 版本、`git fetch` 权限、依赖安装                |
 | `build.sh` 失败     | Docker/磁盘/内存；先手动执行一次看完整日志                       |
+| 构建长时间无输出    | 基础镜像 / npm 源网络不通（api 镜像不使用 apk 源）               |
 | 镜像不存在          | 先 `./deploy/build.sh`，或检查 `IMAGE_PREFIX` 是否与 `.env` 一致 |
 | 新版本 healthy 失败 | `deploy.sh` 会自动回滚；查容器日志与 `deploy/.state`             |
 | 页面 502            | api 未 healthy 或 Nginx 解析不到 api；检查 `docker compose ps`   |
@@ -206,5 +209,6 @@ docker compose --env-file .env -p rental-hub -f docker-compose.yml logs -f --tai
 - 构建和运行在同一台服务器，发布时会有 CPU/内存竞争；机器较小建议加 swap 或拆分构建机。
 - 单机单实例，发布有短暂中断，没有做蓝绿/多副本。
 - 本地镜像不推 registry，换机器/重装服务器需要重新构建。
+- api 镜像不含 tini，PID 1 由 compose 的 `init: true` 提供；直接 `docker run` 调试时需加 `--init`。
 - Gitee Go 人工阶段替代 GitHub Environments，审批记录在 Gitee 流水线中。
 - 当前流水线未包含 CodeQL/gitleaks；需要时在 Gitee 侧接入代码扫描/依赖审计。

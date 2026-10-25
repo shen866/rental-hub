@@ -1,32 +1,25 @@
 version: '1.0'
 name: rental-hub-ci
-displayName: rental-hub校验
+displayName: rental-hub 校验
 
 # PR 只做质量门禁，不构建、不部署。
 triggers:
-  trigger: auto
   pr:
     branches:
-      precise: [main]
+      precise:
+        - main
 
 stages:
-  - name: verify
-    displayName: 校验
-    strategy: naturally
-    trigger: auto
-    executor: []
+  - stage:
+      name: verify
+      displayName: 校验
+      strategy: naturally
+      trigger: auto
     steps:
       - step: shell@agent
         name: verify
-        displayName: lint-typecheck-test
-        # Gitee Go 主机组 tx4c；主机组变更时同步替换 5 处
-        hostGroupID:
-          ID: tx4c
-          hostID:
-            - 6e49b070-3bc1-4c76-82ad-7bcd81d3955b
-        notify: []
-        strategy:
-          retry: '0'
+        displayName: lint / typecheck / test
+        hostGroupID: tx4c
         script: |
           set -eu
           cd /opt/rental-hub

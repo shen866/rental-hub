@@ -47,6 +47,9 @@ services:
   api:
     image: ${IMAGE_PREFIX:?IMAGE_PREFIX is required}/api:${IMAGE_TAG:?IMAGE_TAG is required}
     restart: unless-stopped
+    # 由 Docker 内置 init（tini）接管 PID 1 的信号转发与僵尸回收；
+    # 镜像构建不再 apk add tini，构建过程不依赖 Alpine 软件源。
+    init: true
     environment:
       <<: *database-url
       NODE_ENV: production
