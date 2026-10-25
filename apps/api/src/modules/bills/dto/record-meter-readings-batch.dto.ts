@@ -14,7 +14,10 @@ export class RecordMeterReadingsBatchDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
-  @ArrayUnique((item: RecordMeterReadingDto) => `${item.roomId}:${item.month}`)
+  @ArrayUnique(
+    (item: RecordMeterReadingDto) =>
+      `${item.roomId}:${item.month}:${item.leaseId ?? ''}`,
+  )
   @ValidateNested({ each: true })
   @Type(() => RecordMeterReadingDto)
   readings: RecordMeterReadingDto[];

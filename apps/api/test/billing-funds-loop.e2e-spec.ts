@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -114,7 +115,12 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     return http()
       .post(`/api/v1/staff/${path}/payments`)
       .set(account.headers)
-      .send({ amount, discountAmount, method: 'CASH' });
+      .send({
+        requestId: randomUUID(),
+        amount,
+        discountAmount,
+        method: 'CASH',
+      });
   }
 
   /** 同时校验表头、明细、现金和减免；paidAmount 保持实收加减免的既定口径。 */
@@ -233,6 +239,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       .set(account.headers)
       .send({
         roomId,
+        leaseId,
         month: second.format('YYYY-MM'),
         waterValue: 110,
         powerValue: 220,
@@ -384,7 +391,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       await http()
         .post(`/api/v1/staff/bills/${settlementId}/refunds`)
         .set(account.headers)
-        .send({ amount: 100, method: 'BANK_TRANSFER' })
+        .send({ requestId: randomUUID(), amount: 100, method: 'BANK_TRANSFER' })
         .expect(201);
       expect(await billDetail(settlementId)).toMatchObject({
         paidAmount: -100,
@@ -393,7 +400,11 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
       await http()
         .post(`/api/v1/staff/bills/${settlementId}/refunds`)
         .set(account.headers)
-        .send({ amount: -net - 100, method: 'BANK_TRANSFER' })
+        .send({
+          requestId: randomUUID(),
+          amount: -net - 100,
+          method: 'BANK_TRANSFER',
+        })
         .expect(201);
     } else if (net > 0) {
       await pay(`bills/${settlementId}`, net).expect(201);
@@ -401,7 +412,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${settlementId}/refunds`)
       .set(account.headers)
-      .send({ amount: 1, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
       .expect(400);
     // 负结算单不抵消原账单欠款；租约级收款仍可把 500 全额分摊给原周期单。
     await pay(`leases/${leaseId}`, 500).expect(201);
@@ -520,7 +531,7 @@ describe('账单资金闭环与台账勾稽（e2e）', () => {
         `/api/v1/staff/bills/${recomputed.body.data.settlementBillId}/refunds`,
       )
       .set(account.headers)
-      .send({ amount: 500, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 500, method: 'BANK_TRANSFER' })
       .expect(201);
     const final = await billsFor(leaseId);
     final.forEach(assertBillBalanced);

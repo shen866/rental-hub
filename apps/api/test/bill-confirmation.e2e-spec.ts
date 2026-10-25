@@ -108,7 +108,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     const payment = await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3700, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 3700, method: 'CASH' })
       .expect(201);
     await http()
       .post(`/api/v1/staff/payments/${payment.body.data.id}/reverse`)
@@ -123,7 +123,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3500, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 3500, method: 'CASH' })
       .expect(201);
     deposit = await app
       .get(DataSource)
@@ -151,12 +151,12 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3100, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 3100, method: 'CASH' })
       .expect(201);
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 1, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
       .expect(400);
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/write-off`)
@@ -166,6 +166,42 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     expect(
       (await billsFor(leaseId)).find((item) => item.id === bill.id)?.status,
     ).toBe('PENDING');
+  });
+
+  it('核销后可追缴并保留原处置与回收审计', async () => {
+    const { leaseId } = await signLease();
+    const bill = (await billsFor(leaseId)).find(
+      (item) => item.source === BillSource.PERIODIC,
+    )!;
+    await http()
+      .post(`/api/v1/staff/bills/${bill.id}/payments`)
+      .set(account.headers)
+      .send({ requestId: randomUUID(), amount: 400, method: 'CASH' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/staff/bills/${bill.id}/write-off`)
+      .set(account.headers)
+      .send({ note: '暂时无法联系租客' })
+      .expect(201);
+    await http()
+      .post(`/api/v1/staff/bills/${bill.id}/payments`)
+      .set(account.headers)
+      .send({ requestId: randomUUID(), amount: 200, method: 'CASH' })
+      .expect(201);
+    const recovered = (await billsFor(leaseId)).find(
+      (item) => item.id === bill.id,
+    )!;
+    expect(recovered.status).toBe('WRITTEN_OFF');
+    expect(recovered.paidAmount).toBe(600);
+    const history = await http()
+      .get(`/api/v1/staff/bills/${bill.id}/history`)
+      .set(account.headers)
+      .expect(200);
+    expect(
+      history.body.data.some(
+        (entry: any) => entry.action === 'WRITE_OFF_RECOVERY',
+      ),
+    ).toBe(true);
   });
 
   it('作废保留应收事实，重算不得重新打开终态', async () => {
@@ -197,7 +233,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 4100, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 4100, method: 'CASH' })
       .expect(201);
     const rent = bill.items.find(
       (item) => item.category === BillCategory.RENT,
@@ -238,6 +274,35 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
       .send({ ...input, requestId: randomUUID(), amount: 51 })
       .expect(400);
   });
+  it('并发相同 requestId 重放首次收款且不重复入账', async () => {
+    const { leaseId } = await signLease();
+    const bill = (await billsFor(leaseId)).find(
+      (item) => item.source === BillSource.PERIODIC,
+    )!;
+    const input = {
+      requestId: randomUUID(),
+      amount: 100,
+      method: 'CASH',
+    };
+    const responses = await Promise.all(
+      Array.from({ length: 10 }, () =>
+        http()
+          .post(`/api/v1/staff/bills/${bill.id}/payments`)
+          .set(account.headers)
+          .send(input),
+      ),
+    );
+    expect(responses.every((response) => response.status === 201)).toBe(true);
+    expect(
+      new Set(responses.map((response) => response.body.data.id)).size,
+    ).toBe(1);
+    const saved = (await billsFor(leaseId)).find(
+      (item) => item.id === bill.id,
+    )!;
+    expect(saved.paidAmount).toBe(100);
+    expect(saved.payments).toHaveLength(1);
+  });
+
   it('并发收款共用账单锁，只有一笔可使用同一可收余额', async () => {
     const { leaseId } = await signLease();
     const bill = (await billsFor(leaseId)).find(
@@ -248,7 +313,7 @@ describe('金额确认、押金冲正和退款（e2e）', () => {
         http()
           .post(`/api/v1/staff/bills/${bill.id}/payments`)
           .set(account.headers)
-          .send({ amount: 3000, method: 'CASH' }),
+          .send({ requestId: randomUUID(), amount: 3000, method: 'CASH' }),
       ),
     );
     expect(responses.map((response) => response.status).sort()).toEqual([

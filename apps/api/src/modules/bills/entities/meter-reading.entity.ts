@@ -19,7 +19,20 @@ export { MeterType };
 
 /** 水电抄表读数：统一挂在表计（Meter）上，分表读数归属租约、总表读数归属拿房合同；按出账月份归属，每表每租约每月一条 */
 @Entity('meter_readings')
-@Index(['leaseId', 'month'])
+@Index('IDX_meter_readings_lease_month', ['leaseId', 'month'])
+@Index('uq_readings_lease_month', ['meterId', 'leaseId', 'month'], {
+  unique: true,
+  where: '"leaseId" IS NOT NULL AND "deletedAt" IS NULL',
+})
+@Index('uq_readings_master_month', ['meterId', 'masterLeaseId', 'month'], {
+  unique: true,
+  where: '"masterLeaseId" IS NOT NULL AND "deletedAt" IS NULL',
+})
+@Index('uq_readings_orphan_month', ['meterId', 'month'], {
+  unique: true,
+  where:
+    '"leaseId" IS NULL AND "masterLeaseId" IS NULL AND "deletedAt" IS NULL',
+})
 export class MeterReading {
   @PrimaryGeneratedColumn('uuid')
   id: string;

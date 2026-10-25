@@ -1,5 +1,5 @@
 import { Form, Input, Selector, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   useBillsControllerRecordPayment,
   type Bill,
@@ -20,6 +20,12 @@ export default function PaymentSheet({
   const { refresh } = useRentalData();
   const [method, setMethod] = useState<RecordPaymentDtoMethod>('WECHAT');
   const [note, setNote] = useState('');
+  const requestId = useRef(crypto.randomUUID());
+  const intentBillId = useRef<string | null>(null);
+  if (intentBillId.current !== (bill?.id ?? null)) {
+    intentBillId.current = bill?.id ?? null;
+    requestId.current = crypto.randomUUID();
+  }
   const payment = useBillsControllerRecordPayment({
     mutation: {
       onSuccess() {
@@ -48,13 +54,16 @@ export default function PaymentSheet({
       submitText={`确认收款 ${money(amount)}`}
       loading={payment.isPending}
       onClose={onClose}
-      onSubmit={() =>
-        bill &&
-        payment.mutate({
-          id: bill.id,
-          data: { amount, method, note: note || undefined },
-        })
-      }
+      onSubmit={() => {
+        if (!bill) return;
+        const data = {
+          requestId: requestId.current,
+          amount,
+          method,
+          note: note || undefined,
+        };
+        payment.mutate({ id: bill.id, data });
+      }}
     >
       <div className="payment-amount">
         <span>收款金额</span>

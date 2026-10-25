@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -80,7 +81,7 @@ describe('退租轧差结算闭环（e2e）', () => {
       await http()
         .post(`/api/v1/staff/bills/${bill.id}/payments`)
         .set(account.headers)
-        .send({ amount: paid, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: paid, method: 'CASH' })
         .expect(201);
     return { leaseId, bill };
   }
@@ -133,7 +134,11 @@ describe('退租轧差结算闭环（e2e）', () => {
         await http()
           .post(`/api/v1/staff/bills/${bill.id}/payments`)
           .set(account.headers)
-          .send({ amount: 3000 - paid, method: 'CASH' })
+          .send({
+            requestId: randomUUID(),
+            amount: 3000 - paid,
+            method: 'CASH',
+          })
           .expect(201);
       // 重复退租拒绝
       await terminate(leaseId).then((duplicate) =>
@@ -173,18 +178,18 @@ describe('退租轧差结算闭环（e2e）', () => {
       await http()
         .post(`/api/v1/staff/bills/${settlementBillId}/payments`)
         .set(account.headers)
-        .send({ amount: 1, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
         .expect(400);
       // 登记退付：满额后结清，重复退付拒绝
       await http()
         .post(`/api/v1/staff/bills/${settlementBillId}/refunds`)
         .set(account.headers)
-        .send({ amount: 1800, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1800, method: 'CASH' })
         .expect(201);
       await http()
         .post(`/api/v1/staff/bills/${settlementBillId}/refunds`)
         .set(account.headers)
-        .send({ amount: 1, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
         .expect(400);
       const refunded = await getBill(settlementBillId);
       expect(refunded.paidAmount).toBe(-1800);
@@ -199,12 +204,16 @@ describe('退租轧差结算闭环（e2e）', () => {
         await http()
           .post(`/api/v1/staff/bills/${bill.id}/payments`)
           .set(account.headers)
-          .send({ amount: 3000 - paid, method: 'CASH' })
+          .send({
+            requestId: randomUUID(),
+            amount: 3000 - paid,
+            method: 'CASH',
+          })
           .expect(201);
     },
   );
 
-  it('日租总价超月租时净额为正（补收），撤销后按月重新结算', async () => {
+  it('日租净额为正且已补收后，拒绝作废退租', async () => {
     const { leaseId, bill } = await setup(3000);
     const result = await terminate(leaseId, {
       rentSettlementMode: 'DAILY',
@@ -220,25 +229,20 @@ describe('退租轧差结算闭环（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${settlementBillId}/payments`)
       .set(account.headers)
-      .send({ amount: 500, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 500, method: 'CASH' })
       .expect(201);
     expect((await getBill(settlementBillId)).status).toBe('PAID');
-    // 撤销重算：结算账单作废、租约回退（已收款流水保留留痕）
     await http()
       .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
       .set(account.headers)
       .send({ reason: '改为月付' })
-      .expect(201);
-    const voided = await getBill(settlementBillId);
-    expect(voided.status).toBe('VOID');
-    expect(voided.totalAmount).toBe(0);
-    // 原周期账单始终未动
+      .expect(400);
+    expect(await getBill(settlementBillId)).toMatchObject({
+      status: 'PAID',
+      totalAmount: 500,
+      paidAmount: 500,
+    });
     expect((await getBill(bill.id)).totalAmount).toBe(3000);
-    // 重新按月退租：整月不退，无租金调整
-    const monthly = await terminate(leaseId);
-    expect(monthly.status).toBe(201);
-    expect(monthly.body.data.rentAdjustmentAmount).toBe(0);
-    expect(monthly.body.data.settlementNetAmount).toBe(0);
   });
 
   it('押金 1000 + 定损 100 + 水电 100：结算账单轧差净退 800，押金台账全额退付', async () => {
@@ -247,7 +251,7 @@ describe('退租轧差结算闭环（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 4000, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 4000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const result = await terminate(leaseId, {
@@ -282,7 +286,7 @@ describe('退租轧差结算闭环（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${settlement.id}/refunds`)
       .set(account.headers)
-      .send({ amount: 800, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 800, method: 'BANK_TRANSFER' })
       .expect(201);
     expect((await getBill(settlement.id)).status).toBe('PAID');
   });

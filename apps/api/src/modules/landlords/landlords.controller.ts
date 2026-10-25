@@ -17,6 +17,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { User } from '../identity/entities/user.entity';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
@@ -47,8 +49,8 @@ export class LandlordsController {
   @RequirePermissions(PERMISSIONS.LANDLORD_MANAGE)
   @ApiOperation({ summary: '创建房东' })
   @ApiConflictResponse({ description: '该手机号的房东已存在' })
-  create(@Body() dto: CreateLandlordDto) {
-    return this.landlordsService.create(dto);
+  create(@Body() dto: CreateLandlordDto, @CurrentUser() user: User) {
+    return this.landlordsService.create(dto, user.id);
   }
 
   @Get(':id')
@@ -67,9 +69,10 @@ export class LandlordsController {
   @ApiConflictResponse({ description: '该手机号的房东已存在' })
   async update(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
     @Body() dto: UpdateLandlordDto,
   ) {
-    await this.landlordsService.update(id, dto);
+    await this.landlordsService.update(id, dto, user.id);
     return { success: true };
   }
 
@@ -78,8 +81,11 @@ export class LandlordsController {
   @ApiOperation({ summary: '删除房东' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '房东不存在' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.landlordsService.remove(id);
+  async remove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.landlordsService.remove(id, user.id);
     return { success: true };
   }
 }

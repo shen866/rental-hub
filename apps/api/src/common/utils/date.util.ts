@@ -62,6 +62,6 @@ export const businessToday = (instant: Date = new Date()): string =>
     day: '2-digit',
   }).format(instant);
 
-/** 给账期算法使用的上海业务日载体（UTC 零点代表日历日期，不代表上海时间点）。 */
+/** 给账期算法使用的 UTC 业务日载体（UTC 零点代表日历日期）。 */
 export const businessDateStart = (instant: Date = new Date()): Date =>
   new Date(`${businessToday(instant)}T00:00:00Z`);

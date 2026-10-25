@@ -17,7 +17,7 @@ x-logging: &default-logging
     max-file: '3'
 
 x-database-url: &database-url
-  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-postgres}@postgres:5432/${DB_NAME:-rental_hub}
+  DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/${DB_NAME:-rental_hub}
 
 services:
   postgres:
@@ -25,7 +25,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       POSTGRES_DB: ${DB_NAME:-rental_hub}
     volumes:
       - postgres_data:/var/lib/postgresql/data
@@ -60,7 +60,8 @@ services:
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-30d}
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      SETUP_TOKEN: ${SETUP_TOKEN:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:?SETUP_TOKEN is required}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
     depends_on:
       postgres:
         condition: service_healthy

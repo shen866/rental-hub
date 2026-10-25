@@ -36,26 +36,43 @@ for cmd in pnpm git; do
   }
 done
 
+WORKTREE_DIR=""
+cleanup_worktree() {
+  status=$?
+  trap - EXIT
+  if [ -n "$WORKTREE_DIR" ]; then
+    git -C "$ROOT_DIR" worktree remove --force "$WORKTREE_DIR" || true
+  fi
+  exit "$status"
+}
+
 if [ "$SKIP_GIT" = false ]; then
-  echo "→ 更新代码"
+  echo "→ 创建干净 worktree"
   git fetch --prune origin
   # PR 构建用源分支 commit；push/tag 用 GITEE_COMMIT
-  SHA="${GITEE_SOURCE_COMMIT:-${GITEE_COMMIT:-}}"
-  if [ -n "$SHA" ]; then
-    git fetch origin "$SHA" 2>/dev/null || true
-    git checkout --force "$SHA"
+  REQUESTED_SHA="${GITEE_SOURCE_COMMIT:-${GITEE_COMMIT:-}}"
+  if [ -n "$REQUESTED_SHA" ]; then
+    git fetch origin "$REQUESTED_SHA" 2>/dev/null || true
+    SHA="$(git rev-parse --verify "${REQUESTED_SHA}^{commit}")"
   else
     git pull --ff-only
+    SHA="$(git rev-parse HEAD)"
   fi
+  WORKTREE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rental-hub-ci.XXXXXXXX")"
+  trap cleanup_worktree EXIT
+  git worktree add --detach "$WORKTREE_DIR" "$SHA"
+  cd "$WORKTREE_DIR"
+else
+  SHA="$(git rev-parse HEAD)"
 fi
 
-echo "→ 代码版本：$(git rev-parse --short HEAD)"
+echo "→ 代码版本：$SHA"
 
 echo "→ 安装依赖"
 pnpm install --frozen-lockfile
 
-echo "→ 生成 API 客户端（generated 不入库，服务器需要现场生成）"
-pnpm --filter @rental-hub/api-client codegen
+echo "→ 校验 OpenAPI 与 API 客户端契约（generated 在干净 worktree 现场生成）"
+pnpm codegen:check
 
 if [ ! -d packages/api-client/src/generated/models ]; then
   echo "✗ API 客户端生成失败：packages/api-client/src/generated/models 不存在"

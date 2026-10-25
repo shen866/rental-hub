@@ -3,11 +3,21 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  FindOptionsOrder,
+  FindOptionsRelations,
+  FindOptionsWhere,
+  In,
+  MoreThan,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
 import { Lease } from '../leases/entities/lease.entity';
+import { AuditService } from '../audit';
 import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
 import { IMPORT_COLUMNS } from './history-columns';
 import {
@@ -64,6 +74,7 @@ export class ImportsService {
     private readonly apartmentValidator: ApartmentImportRowValidator,
     private readonly leaseValidator: HistoryRowValidator,
     private readonly migrationImporter: MigrationImporter,
+    private readonly auditService: AuditService,
   ) {}
 
   /** 空白模板：公寓台账 + 租约台账双工作表 + 表头行，填写说明在页面上展示 */
@@ -86,7 +97,15 @@ export class ImportsService {
       status: ImportBatchStatus.PENDING,
       operatorId,
     });
-    return this.revalidate(batch.id);
+    const result = await this.revalidate(batch.id);
+    await this.auditService.record({
+      action: 'import.batch.create',
+      actorId: operatorId,
+      targetType: 'import_batch',
+      targetId: batch.id,
+      details: { totalRows: result.totalRows },
+    });
+    return result;
   }
 
   /** 用重新上传的文件整体替换批次行；仅待提交批次可用 */
@@ -95,12 +114,22 @@ export class ImportsService {
     buffer: Buffer,
     fileName: string,
   ): Promise<ImportBatch> {
-    const batch = await this.findPendingBatch(batchId);
     const rows = this.parser.parseMigrationWorkbook(buffer);
-    await this.dataSource.getRepository(ImportBatch).update(batch.id, {
-      rows,
-      fileName: this.sanitizeFileName(fileName),
-      totalRows: this.totalOf(rows),
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      await manager.getRepository(ImportBatch).update(batch.id, {
+        rows,
+        fileName: this.sanitizeFileName(fileName),
+        totalRows: this.totalOf(rows),
+      });
+      await this.auditService.record(
+        {
+          action: 'import.batch.replace',
+          actorId: batch.operatorId,
+          targetType: 'import_batch',
+          targetId: batch.id,
+        },
+        manager,
+      );
     });
     return this.revalidate(batchId);
   }
@@ -146,13 +175,14 @@ export class ImportsService {
     set: Record<string, unknown>,
   ): Promise<ImportBatch> {
     const target = this.assertSheet(sheet);
-    const batch = await this.findPendingBatch(batchId);
-    const rows = this.migrationRows(batch);
-    const list = rows[target] as AnyImportRow[];
-    const rowNumber =
-      list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
-    list.push({ rowNumber, ...this.normalizeSet(target, set) });
-    await this.saveRows(batch.id, rows);
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      const rows = this.migrationRows(batch);
+      const list = rows[target] as AnyImportRow[];
+      const rowNumber =
+        list.reduce((max, row) => Math.max(max, row.rowNumber), 1) + 1;
+      list.push({ rowNumber, ...this.normalizeSet(target, set) });
+      await this.saveRows(manager, batch.id, rows);
+    });
     return this.revalidate(batchId);
   }
 
@@ -164,26 +194,28 @@ export class ImportsService {
     set: Record<string, unknown>,
   ): Promise<ImportBatch> {
     const target = this.assertSheet(sheet);
-    const batch = await this.findPendingBatch(batchId);
     this.assertRowNumber(rowNumber);
-    const rows = this.migrationRows(batch);
-    const list = rows[target] as AnyImportRow[];
-    const row = list.find((item) => item.rowNumber === rowNumber);
-    if (!row) throw new NotFoundException(`第 ${rowNumber} 行不存在`);
-    const values = this.normalizeSet(target, set);
-    const merged: AnyImportRow = { ...row };
-    for (const [field, value] of Object.entries(values)) {
-      if (value === null || value === '') delete merged[field];
-      else merged[field] = value;
-    }
-    await this.saveRows(
-      batch.id,
-      this.withRow(
-        rows,
-        target,
-        list.map((item) => (item.rowNumber === rowNumber ? merged : item)),
-      ),
-    );
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      const rows = this.migrationRows(batch);
+      const list = rows[target] as AnyImportRow[];
+      const row = list.find((item) => item.rowNumber === rowNumber);
+      if (!row) throw new NotFoundException(`第 ${rowNumber} 行不存在`);
+      const values = this.normalizeSet(target, set);
+      const merged: AnyImportRow = { ...row };
+      for (const [field, value] of Object.entries(values)) {
+        if (value === null || value === '') delete merged[field];
+        else merged[field] = value;
+      }
+      await this.saveRows(
+        manager,
+        batch.id,
+        this.withRow(
+          rows,
+          target,
+          list.map((item) => (item.rowNumber === rowNumber ? merged : item)),
+        ),
+      );
+    });
     return this.revalidate(batchId);
   }
 
@@ -194,21 +226,36 @@ export class ImportsService {
     rowNumber: number,
   ): Promise<ImportBatch> {
     const target = this.assertSheet(sheet);
-    const batch = await this.findPendingBatch(batchId);
     this.assertRowNumber(rowNumber);
-    const rows = this.migrationRows(batch);
-    const list = rows[target] as AnyImportRow[];
-    const remaining = list.filter((item) => item.rowNumber !== rowNumber);
-    if (remaining.length === list.length)
-      throw new NotFoundException(`第 ${rowNumber} 行不存在`);
-    await this.saveRows(batch.id, this.withRow(rows, target, remaining));
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      const rows = this.migrationRows(batch);
+      const list = rows[target] as AnyImportRow[];
+      const remaining = list.filter((item) => item.rowNumber !== rowNumber);
+      if (remaining.length === list.length)
+        throw new NotFoundException(`第 ${rowNumber} 行不存在`);
+      await this.saveRows(
+        manager,
+        batch.id,
+        this.withRow(rows, target, remaining),
+      );
+    });
     return this.revalidate(batchId);
   }
 
   /** 清除草稿批次（连同其校验记录）；已迁入批次保留作台账 */
   async removeBatch(batchId: string): Promise<void> {
-    const batch = await this.findPendingBatch(batchId);
-    await this.dataSource.getRepository(ImportBatch).delete(batch.id);
+    await this.mutatePendingBatch(batchId, async (manager, batch) => {
+      await manager.getRepository(ImportBatch).delete(batch.id);
+      await this.auditService.record(
+        {
+          action: 'import.batch.remove',
+          actorId: batch.operatorId,
+          targetType: 'import_batch',
+          targetId: batch.id,
+        },
+        manager,
+      );
+    });
   }
 
   /** 下载当前行数据（含校验问题表），修正后可直接重新上传 */
@@ -221,30 +268,63 @@ export class ImportsService {
     );
   }
 
-  /** 导出系统数据：公寓、租约、账单各一个工作表，供线下留存与核对 */
-  async exportSystemData(): Promise<Buffer> {
+  /** 导出系统数据：三张主表按 id keyset 分批读取，避免全表单次加载。 */
+  async exportSystemData(operatorId: string): Promise<Buffer> {
     const [apartments, leases, bills] = await Promise.all([
-      this.dataSource.getRepository(Apartment).find({
-        relations: { rooms: true },
-        order: { createdAt: 'ASC' },
+      this.loadKeyset(this.dataSource.getRepository(Apartment), {
+        rooms: true,
       }),
-      this.dataSource.getRepository(Lease).find({
-        relations: { room: { apartment: true }, tenant: true, fees: true },
+      this.loadKeyset(this.dataSource.getRepository(Lease), {
+        room: { apartment: true },
+        tenant: true,
+        fees: true,
       }),
-      this.dataSource.getRepository(Bill).find({
-        relations: {
-          items: true,
-          lease: { room: { apartment: true }, tenant: true },
-        },
+      this.loadKeyset(this.dataSource.getRepository(Bill), {
+        items: true,
+        lease: { room: { apartment: true }, tenant: true },
       }),
     ]);
     const [meters, readings] = await Promise.all([
       this.roomMetersOfBills(bills),
       this.leaseReadingsOfBills(bills),
     ]);
-    return this.parser.buildSheetsWorkbook(
+    const workbook = this.parser.buildSheetsWorkbook(
       buildSystemExportSheets({ apartments, leases, bills, meters, readings }),
     );
+    await this.auditService.record({
+      action: 'data.export',
+      actorId: operatorId,
+      targetType: 'system_data',
+      details: {
+        apartments: apartments.length,
+        leases: leases.length,
+        bills: bills.length,
+      },
+    });
+    return workbook;
+  }
+
+  /** 通用 keyset 加载：每批按主键续读，嵌套关系统一由 TypeORM 处理。 */
+  private async loadKeyset<T extends { id: string }>(
+    repository: Repository<T>,
+    relations: FindOptionsRelations<T>,
+  ): Promise<T[]> {
+    const batchSize = 500;
+    const result: T[] = [];
+    let cursor: string | undefined;
+    while (true) {
+      const page = await repository.find({
+        where: cursor
+          ? ({ id: MoreThan(cursor) } as FindOptionsWhere<T>)
+          : undefined,
+        relations,
+        order: { id: 'ASC' } as FindOptionsOrder<T>,
+        take: batchSize,
+      });
+      result.push(...page);
+      if (page.length < batchSize) return result;
+      cursor = page[page.length - 1].id;
+    }
   }
 
   /** 账单涉及房间的分表（水/电），供账单表回溯出账读数 */
@@ -315,6 +395,16 @@ export class ImportsService {
         errors: [],
         failedRows: 0,
       });
+      await this.auditService.record(
+        {
+          action: 'import.batch.confirm',
+          actorId: operatorId,
+          targetType: 'import_batch',
+          targetId: batch.id,
+          details: { totalRows: batch.totalRows },
+        },
+        manager,
+      );
       return this.summarize(batchId, outcomes);
     });
   }
@@ -445,8 +535,30 @@ export class ImportsService {
     return values;
   }
 
-  private saveRows(batchId: string, rows: MigrationBatchRows) {
-    return this.dataSource.getRepository(ImportBatch).update(batchId, {
+  /** 在事务内锁定待提交批次，串行化行编辑与文件替换，防止丢更新。 */
+  private mutatePendingBatch<T>(
+    batchId: string,
+    mutate: (manager: EntityManager, batch: ImportBatch) => Promise<T>,
+  ): Promise<T> {
+    return this.dataSource.transaction(async (manager) => {
+      const batch = await manager.getRepository(ImportBatch).findOne({
+        where: { id: batchId, kind: KIND },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!batch) throw new NotFoundException('迁移批次不存在');
+      if (batch.status !== ImportBatchStatus.PENDING) {
+        throw new BadRequestException('该批次已迁入，不能继续修改');
+      }
+      return mutate(manager, batch);
+    });
+  }
+
+  private saveRows(
+    manager: EntityManager,
+    batchId: string,
+    rows: MigrationBatchRows,
+  ) {
+    return manager.getRepository(ImportBatch).update(batchId, {
       rows,
       totalRows: this.totalOf(rows),
     });

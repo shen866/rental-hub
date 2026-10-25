@@ -37,8 +37,16 @@ export default function FinancePage() {
         <Metric label="本月应收" value={money(overview?.receivable ?? 0)} />
         <Metric label="本月应付" value={money(overview?.payable ?? 0)} />
         <Metric label="本月毛利" value={money(overview?.grossProfit ?? 0)} />
+        <Metric label="核销损失" value={money(overview?.writeOffLoss ?? 0)} />
         <Metric label="水电差价" value={money(overview?.utilityDiff ?? 0)} />
-        <Metric label="空置成本" value={money(overview?.vacancyCost ?? 0)} />
+        <Metric
+          label="空置成本"
+          value={
+            overview?.vacancyCost === null
+              ? '历史未知'
+              : money(overview?.vacancyCost ?? 0)
+          }
+        />
         <Metric label="当前待收" value={money(pending?.pendingAmount ?? 0)} />
       </div>
       <SectionTitle title="现金流水（每类最多加载 100 笔）" />

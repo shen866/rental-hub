@@ -1,5 +1,7 @@
 import { CheckoutStatus } from './entities/checkout.entity';
 import { CheckoutService } from './checkout.service';
+import { User } from '../identity/entities/user.entity';
+import { CHECKOUT_ALL_ACCESS } from './services/checkout-access';
 import {
   CheckoutTestHarness,
   createCheckoutTestHarness,
@@ -8,6 +10,7 @@ import {
 describe('CheckoutService（控制器统一入口）', () => {
   let harness: CheckoutTestHarness;
   let service: CheckoutService;
+  const user = { id: 'u1', role: { permissions: ['*'] } } as User;
 
   beforeEach(async () => {
     harness = await createCheckoutTestHarness();
@@ -22,11 +25,16 @@ describe('CheckoutService（控制器统一入口）', () => {
       .spyOn(harness.services.queries, 'getById')
       .mockResolvedValue(undefined as never);
 
-    await service.list(CheckoutStatus.SETTLED, 2, 10);
-    await service.getById('c1');
+    await service.list(user, CheckoutStatus.SETTLED, 2, 10);
+    await service.getById('c1', user);
 
-    expect(list).toHaveBeenCalledWith(CheckoutStatus.SETTLED, 2, 10);
-    expect(getById).toHaveBeenCalledWith('c1');
+    expect(list).toHaveBeenCalledWith(
+      CheckoutStatus.SETTLED,
+      2,
+      10,
+      CHECKOUT_ALL_ACCESS,
+    );
+    expect(getById).toHaveBeenCalledWith('c1', CHECKOUT_ALL_ACCESS);
   });
 
   it('terminateLease / settleCheckout 转发到 LeaseCheckoutService', async () => {
@@ -51,8 +59,13 @@ describe('CheckoutService（控制器统一入口）', () => {
       .spyOn(harness.services.voids, 'void')
       .mockResolvedValue(undefined as never);
 
-    await service.void('c1', '结算金额算错');
+    await service.void('c1', '结算金额算错', user);
 
-    expect(voidCheckout).toHaveBeenCalledWith('c1', '结算金额算错');
+    expect(voidCheckout).toHaveBeenCalledWith(
+      'c1',
+      '结算金额算错',
+      'u1',
+      CHECKOUT_ALL_ACCESS,
+    );
   });
 });

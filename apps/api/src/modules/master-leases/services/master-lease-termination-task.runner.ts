@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   OnApplicationBootstrap,
+  OnApplicationShutdown,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
@@ -32,11 +33,16 @@ import { TerminateMasterLeaseService } from './terminate-master-lease.service';
  * 强制清退任务执行器：领取 PENDING 任务，逐租约退租，再执行普通拿房终止。
  * - 步骤以稳定 stepKey 记录，成功步骤在重试时跳过；
  * - 应用启动时把中断的 RUNNING 任务恢复为 PENDING 继续执行；
+ * - 关闭时停止领取新任务，并等待在途任务完成；
  * - 失败保留合同 TERMINATING，任务标记 FAILED 供重试。
  */
 @Injectable()
-export class MasterLeaseTerminationTaskRunner implements OnApplicationBootstrap {
+export class MasterLeaseTerminationTaskRunner
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly logger = new Logger(MasterLeaseTerminationTaskRunner.name);
+  private readonly inFlight = new Set<Promise<void>>();
+  private shuttingDown = false;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -70,16 +76,38 @@ export class MasterLeaseTerminationTaskRunner implements OnApplicationBootstrap 
     for (const task of pending) this.kick(task.id);
   }
 
-  /** 异步触发执行，不阻塞受理请求 */
+  /** 异步触发执行并登记在途任务，不阻塞受理请求 */
   kick(taskId: string): void {
-    setImmediate(() => {
-      void this.run(taskId).catch((error: unknown) => {
-        this.logger.error(
-          `清退任务 ${taskId} 执行异常：${this.errorMessage(error)}`,
-          error instanceof Error ? error.stack : undefined,
-        );
+    if (this.shuttingDown) {
+      this.logger.warn(`应用正在关闭，跳过清退任务 ${taskId} 的新执行`);
+      return;
+    }
+    const execution = new Promise<void>((resolve) => {
+      setImmediate(() => {
+        if (this.shuttingDown) {
+          resolve();
+          return;
+        }
+        void this.run(taskId)
+          .catch((error: unknown) => {
+            this.logger.error(
+              `清退任务 ${taskId} 执行异常：${this.errorMessage(error)}`,
+              error instanceof Error ? error.stack : undefined,
+            );
+          })
+          .finally(resolve);
       });
     });
+    this.inFlight.add(execution);
+    void execution.finally(() => this.inFlight.delete(execution));
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    this.shuttingDown = true;
+    if (this.inFlight.size > 0) {
+      this.logger.log(`等待 ${this.inFlight.size} 个清退任务执行完毕`);
+      await Promise.allSettled(this.inFlight);
+    }
   }
 
   async run(taskId: string): Promise<void> {

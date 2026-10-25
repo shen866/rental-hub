@@ -122,7 +122,11 @@ export default function HomePage() {
           />
           <Metric
             label="空置成本"
-            value={money(overview?.vacancyCost ?? 0)}
+            value={
+              overview?.vacancyCost === null
+                ? '历史未知'
+                : money(overview?.vacancyCost ?? 0)
+            }
             note="按可租房间分摊"
           />
         </div>

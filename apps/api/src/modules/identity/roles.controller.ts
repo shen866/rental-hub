@@ -21,6 +21,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
@@ -39,6 +40,7 @@ export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Get()
+  @RequireAny(PERMISSIONS.USER_MANAGE, PERMISSIONS.ROLE_MANAGE)
   @ApiOperation({
     summary: '角色列表（系统预置 + 自定义，服务端分页，可按名称/编码搜索）',
   })
@@ -81,8 +83,8 @@ export class RolesController {
   @Post()
   @RequirePermissions(PERMISSIONS.ROLE_MANAGE)
   @ApiOperation({ summary: '创建自定义角色' })
-  createRole(@Body() dto: CreateRoleDto) {
-    return this.rolesService.createRole(dto);
+  createRole(@Body() dto: CreateRoleDto, @CurrentUser() user: User) {
+    return this.rolesService.createRole(dto, user.id);
   }
 
   @Patch(':id')
@@ -108,8 +110,11 @@ export class RolesController {
     description: '系统预置角色不可删除或该角色下仍有活跃用户',
   })
   @ApiNotFoundResponse({ description: '角色不存在' })
-  async deleteRole(@Param('id', ParseUUIDPipe) id: string) {
-    await this.rolesService.deleteRole(id);
+  async deleteRole(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.rolesService.deleteRole(id, user.id);
     return { success: true };
   }
 }

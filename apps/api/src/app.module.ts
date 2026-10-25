@@ -9,6 +9,7 @@ import { EventsModule } from './modules/events/events.module';
 import databaseConfig from './config/database.config';
 import { validateEnv } from './config/env.validation';
 import { ApartmentsModule } from './modules/apartments/apartments.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
 import { CheckoutsModule } from './modules/checkouts/checkouts.module';
@@ -35,8 +36,9 @@ import { HealthModule } from './health/health.module';
       validate: validateEnv,
     }),
     ScheduleModule.forRoot(),
-    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60, limit: 120 }] }),
+    ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 120 }] }),
     DatabaseModule,
+    AuditModule,
     EventsModule,
     HealthModule,
     IdentityModule,

@@ -10,6 +10,8 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import { hashPassword } from '../../common/utils/password.util';
+import { secretsEqual } from '../../common/utils/secret.util';
+import { AuditService } from '../audit';
 import { Role } from '../identity/entities/role.entity';
 import { User } from '../identity/entities/user.entity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
@@ -30,6 +32,7 @@ export class SetupService implements OnApplicationBootstrap {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly configService: ConfigService,
+    private readonly auditService: AuditService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -37,7 +40,7 @@ export class SetupService implements OnApplicationBootstrap {
       process.env.NODE_ENV === 'production' &&
       !this.configService.get<string | null>('app.setupToken')
     ) {
-      this.logger.warn('生产环境建议配置 SETUP_TOKEN');
+      this.logger.warn('生产环境必须配置至少 32 字符的 SETUP_TOKEN');
     }
   }
 
@@ -65,7 +68,7 @@ export class SetupService implements OnApplicationBootstrap {
     const expectedToken = this.configService.get<string | null>(
       'app.setupToken',
     );
-    if (expectedToken !== null && dto.setupToken !== expectedToken) {
+    if (expectedToken && !secretsEqual(dto.setupToken, expectedToken)) {
       throw new BadRequestException('初始化令牌错误');
     }
     if (dto.password !== dto.confirmPassword) {
@@ -113,6 +116,16 @@ export class SetupService implements OnApplicationBootstrap {
         },
       );
 
+      await this.auditService.record(
+        {
+          action: 'system.initialize',
+          actorId: user.id,
+          targetType: 'user',
+          targetId: user.id,
+          details: { organizationName: dto.organizationName },
+        },
+        manager,
+      );
       this.logger.log(`系统初始化完成：${dto.organizationName}`);
       return { userId: user.id };
     });

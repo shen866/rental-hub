@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
-import { startOfDay } from '../../../common/utils/date.util';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { SettlementBillService } from '../../bills';
@@ -109,7 +109,7 @@ export class LeaseCheckoutService {
       if (!lease) throw new NotFoundException('租约不存在');
 
       const terminateDate =
-        checkout.terminateDate ?? startOfDay(new Date()).toDate();
+        checkout.terminateDate ?? startOfDay(businessDateStart()).toDate();
       const isEarly = isEarlyTermination(lease.endDate, terminateDate);
 
       // 结算时录入验收与终表事实（发起退租时只记录日期与发起方式）
@@ -213,7 +213,7 @@ export class LeaseCheckoutService {
 
     const terminateDate = dto.terminateDate
       ? startOfDay(dto.terminateDate).toDate()
-      : startOfDay(new Date()).toDate();
+      : startOfDay(businessDateStart()).toDate();
     const isEarly = isEarlyTermination(lease.endDate, terminateDate);
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
 
