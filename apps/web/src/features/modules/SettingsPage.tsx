@@ -15,7 +15,12 @@ export default function SettingsPage() {
     <ModuleLayout title="费用与押金" eyebrow="DEPOSIT & FEES">
       <SectionTitle title="押金台账" />
       <section className="deposit-list">
-        <ListState loading={deposits.isLoading} empty={!depositItems.length} />
+        <ListState
+          loading={deposits.isLoading}
+          error={deposits.error}
+          onRetry={() => void deposits.refetch()}
+          empty={!depositItems.length}
+        />
         {depositItems.map((deposit) => (
           <div className="ledger-row" key={deposit.id}>
             <div>
@@ -38,6 +43,12 @@ export default function SettingsPage() {
         ))}
       </section>
       <SectionTitle title="附加费类型" />
+      <ListState
+        loading={feeTypes.isLoading}
+        error={feeTypes.error}
+        onRetry={() => void feeTypes.refetch()}
+        empty={!fees.length}
+      />
       <div className="fee-types">
         {fees.map((fee) => (
           <span key={fee.id}>

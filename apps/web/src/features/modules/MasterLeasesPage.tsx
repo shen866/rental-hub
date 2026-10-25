@@ -51,7 +51,12 @@ export default function MasterLeasesPage() {
         />
       </div>
       <section className="master-list">
-        <ListState loading={query.isLoading} empty={!leases.length} />
+        <ListState
+          loading={query.isLoading}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          empty={!leases.length}
+        />
         {leases.map((lease) => (
           <div className="master-row" key={lease.id}>
             <div>

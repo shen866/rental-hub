@@ -1,5 +1,4 @@
 import { Form, Input, Selector, Toast } from 'antd-mobile';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useLeasesControllerTerminate,
@@ -8,33 +7,35 @@ import {
   type TerminateLeaseResultDto,
 } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
+import NumberInput from '../../components/NumberInput';
 import { useRentalData } from '../../data/RentalDataContext';
 import { errorMessage } from '../../lib/format';
+import {
+  nonNegativeNumber,
+  positiveNumber,
+  required,
+  selectorValueProps,
+} from '../../lib/validation';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-/** 创建默认一步结算的退租表单。 */
 function createInitialDraft() {
   return {
     terminateDate: today(),
     terminationReason: '',
     rentSettlementMode: 'MONTHLY' as TerminateLeaseDto['rentSettlementMode'],
-    dailyRent: '',
+    dailyRent: null as number | null,
     dailyRentStartDate: '',
     initiateOnly: 'SETTLE',
     inspectionNote: '',
-    damageDeduction: '',
-    finalWaterReading: '',
-    finalPowerReading: '',
+    damageDeduction: null as number | null,
+    finalWaterReading: null as number | null,
+    finalPowerReading: null as number | null,
   };
 }
 
 type TerminationDraft = ReturnType<typeof createInitialDraft>;
 
-const optionalNumber = (value: string) =>
-  value.trim() === '' ? undefined : Number(value);
-
-/** 仅在一步结算时提交租金与验收字段，两阶段退租只记录发起事实。 */
 function toTerminateLeaseDto(draft: TerminationDraft): TerminateLeaseDto {
   const initiateOnly = draft.initiateOnly === 'INITIATE';
   return {
@@ -48,22 +49,21 @@ function toTerminateLeaseDto(draft: TerminationDraft): TerminateLeaseDto {
           rentSettlementMode: draft.rentSettlementMode,
           dailyRent:
             draft.rentSettlementMode === 'DAILY'
-              ? Number(draft.dailyRent)
+              ? (draft.dailyRent ?? undefined)
               : undefined,
           dailyRentStartDate:
             draft.rentSettlementMode === 'DAILY'
               ? draft.dailyRentStartDate || undefined
               : undefined,
           inspectionNote: draft.inspectionNote.trim() || undefined,
-          damageDeduction: optionalNumber(draft.damageDeduction),
-          finalWaterReading: optionalNumber(draft.finalWaterReading),
-          finalPowerReading: optionalNumber(draft.finalPowerReading),
+          damageDeduction: draft.damageDeduction ?? undefined,
+          finalWaterReading: draft.finalWaterReading ?? undefined,
+          finalPowerReading: draft.finalPowerReading ?? undefined,
           refundMethod: 'BANK_TRANSFER',
         }),
   };
 }
 
-/** 发起两阶段退租或一步完成验收结算。 */
 export default function TerminationForm({
   lease,
   open,
@@ -77,14 +77,17 @@ export default function TerminationForm({
 }) {
   const navigate = useNavigate();
   const { refresh } = useRentalData();
-  const [draft, setDraft] = useState<TerminationDraft>(createInitialDraft);
+  const [form] = Form.useForm<TerminationDraft>();
+  const terminateDate = Form.useWatch('terminateDate', form);
+  const initiateOnly = Form.useWatch('initiateOnly', form);
+  const rentSettlementMode = Form.useWatch('rentSettlementMode', form);
   const terminate = useLeasesControllerTerminate({
     mutation: {
       async onSuccess(response, variables) {
         await refresh();
         if (variables.data.initiateOnly) {
           Toast.show('退租已发起，验收单已创建');
-          setDraft(createInitialDraft());
+          form.resetFields();
           onClose();
           void navigate('/checkouts');
           return;
@@ -95,7 +98,7 @@ export default function TerminationForm({
         }
         Toast.show('退租结算已完成');
         onSettled(response.data);
-        setDraft(createInitialDraft());
+        form.resetFields();
         onClose();
       },
       onError(error) {
@@ -104,150 +107,121 @@ export default function TerminationForm({
     },
   });
 
-  const update = <Key extends keyof TerminationDraft>(
-    key: Key,
-    value: TerminationDraft[Key],
-  ) => {
-    setDraft((current) => ({ ...current, [key]: value }));
-  };
-
-  /** 按提前退租、日租和结算方式校验后调用真实退租接口。 */
-  const handleSubmit = () => {
-    const isEarly = Boolean(
-      lease.endDate && draft.terminateDate < lease.endDate.slice(0, 10),
-    );
-    if (!draft.terminateDate) {
-      Toast.show('请选择退租日期');
-      return;
-    }
-    if (isEarly && !draft.terminationReason) {
-      Toast.show('提前退租必须选择退租发起方式');
-      return;
-    }
-    if (
-      draft.initiateOnly === 'SETTLE' &&
-      draft.rentSettlementMode === 'DAILY' &&
-      (!Number.isFinite(Number(draft.dailyRent)) ||
-        Number(draft.dailyRent) <= 0)
-    ) {
-      Toast.show('按日结算请填写有效的独立日租金');
-      return;
-    }
-    terminate.mutate({ id: lease.id, data: toTerminateLeaseDto(draft) });
-  };
-
   const isEarly = Boolean(
-    lease.endDate && draft.terminateDate < lease.endDate.slice(0, 10),
+    lease.endDate && terminateDate < lease.endDate.slice(0, 10),
   );
-  const oneStep = draft.initiateOnly === 'SETTLE';
+  const oneStep = initiateOnly !== 'INITIATE';
 
   return (
     <FormSheet
       open={open}
+      form={form}
       title="发起退租"
       subtitle={`${lease.room.apartment.name} · ${lease.room.roomNo}`}
       submitText={oneStep ? '验收并完成结算' : '创建退租验收单'}
       loading={terminate.isPending}
       onClose={onClose}
-      onSubmit={handleSubmit}
     >
-      <Form layout="vertical">
-        <Form.Item label="退租日期" required>
-          <Input
-            type="date"
-            value={draft.terminateDate}
-            onChange={(value) => update('terminateDate', value)}
-          />
+      <Form
+        form={form}
+        layout="vertical"
+        initialValues={createInitialDraft()}
+        onFinish={(draft: TerminationDraft) =>
+          terminate.mutate({ id: lease.id, data: toTerminateLeaseDto(draft) })
+        }
+      >
+        <Form.Item
+          name="terminateDate"
+          label="退租日期"
+          rules={[required('请选择退租日期')]}
+        >
+          <Input type="date" />
         </Form.Item>
-        <Form.Item label="退租发起方式" required={isEarly}>
+        <Form.Item
+          name="terminationReason"
+          label="退租发起方式"
+          required={isEarly}
+          rules={isEarly ? [required('提前退租请选择退租发起方式')] : []}
+          {...selectorValueProps}
+        >
           <Selector
             options={[
               { value: 'TENANT', label: '租客单方' },
               { value: 'LANDLORD', label: '房东单方' },
               { value: 'MUTUAL', label: '双方协商' },
             ]}
-            value={draft.terminationReason ? [draft.terminationReason] : []}
-            onChange={(value) => update('terminationReason', value[0] ?? '')}
           />
-          {isEarly && <small className="lease-form-help">提前退租必填</small>}
         </Form.Item>
-        <Form.Item label="办理方式" required>
+        <Form.Item
+          name="initiateOnly"
+          label="办理方式"
+          rules={[required('请选择办理方式')]}
+          {...selectorValueProps}
+        >
           <Selector
             options={[
               { value: 'INITIATE', label: '两阶段：稍后验收结算' },
               { value: 'SETTLE', label: '一步完成验收结算' },
             ]}
-            value={[draft.initiateOnly]}
-            onChange={(value) => update('initiateOnly', value[0] ?? 'SETTLE')}
           />
         </Form.Item>
         {oneStep && (
           <>
-            <Form.Item label="租金结算方式" required>
+            <Form.Item
+              name="rentSettlementMode"
+              label="租金结算方式"
+              rules={[required('请选择租金结算方式')]}
+              {...selectorValueProps}
+            >
               <Selector
                 options={[
-                  { value: 'MONTHLY', label: 'MONTHLY · 完整月租' },
-                  { value: 'DAILY', label: 'DAILY · 独立日租' },
+                  { value: 'MONTHLY', label: '完整月租' },
+                  { value: 'DAILY', label: '独立日租' },
                 ]}
-                value={[draft.rentSettlementMode ?? 'MONTHLY']}
-                onChange={(value) =>
-                  update('rentSettlementMode', value[0] ?? 'MONTHLY')
-                }
               />
             </Form.Item>
-            {draft.rentSettlementMode === 'DAILY' && (
+            {rentSettlementMode === 'DAILY' && (
               <div className="form-two">
-                <Form.Item label="独立日租金" required>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={draft.dailyRent}
-                    onChange={(value) => update('dailyRent', value)}
-                    placeholder="元 / 天"
-                  />
+                <Form.Item
+                  name="dailyRent"
+                  label="独立日租金"
+                  rules={[
+                    required('请输入独立日租金'),
+                    positiveNumber('日租金须大于 0'),
+                  ]}
+                >
+                  <NumberInput ariaLabel="独立日租金" />
                 </Form.Item>
-                <Form.Item label="转日租起始日">
-                  <Input
-                    type="date"
-                    value={draft.dailyRentStartDate}
-                    onChange={(value) => update('dailyRentStartDate', value)}
-                  />
+                <Form.Item name="dailyRentStartDate" label="转日租起始日">
+                  <Input type="date" />
                 </Form.Item>
               </div>
             )}
-            <Form.Item label="定损扣款">
-              <Input
-                type="number"
-                min={0}
-                value={draft.damageDeduction}
-                onChange={(value) => update('damageDeduction', value)}
-                placeholder="选填，由后端计入结算"
-              />
+            <Form.Item
+              name="damageDeduction"
+              label="定损扣款"
+              rules={[nonNegativeNumber('定损扣款不能小于 0')]}
+            >
+              <NumberInput ariaLabel="定损扣款" />
             </Form.Item>
             <div className="form-two">
-              <Form.Item label="终表水表读数">
-                <Input
-                  type="number"
-                  min={0}
-                  value={draft.finalWaterReading}
-                  onChange={(value) => update('finalWaterReading', value)}
-                />
+              <Form.Item
+                name="finalWaterReading"
+                label="终表水表读数"
+                rules={[nonNegativeNumber('读数不能小于 0')]}
+              >
+                <NumberInput ariaLabel="终表水表读数" />
               </Form.Item>
-              <Form.Item label="终表电表读数">
-                <Input
-                  type="number"
-                  min={0}
-                  value={draft.finalPowerReading}
-                  onChange={(value) => update('finalPowerReading', value)}
-                />
+              <Form.Item
+                name="finalPowerReading"
+                label="终表电表读数"
+                rules={[nonNegativeNumber('读数不能小于 0')]}
+              >
+                <NumberInput ariaLabel="终表电表读数" />
               </Form.Item>
             </div>
-            <Form.Item label="验收说明">
-              <Input
-                value={draft.inspectionNote}
-                onChange={(value) => update('inspectionNote', value)}
-                placeholder="选填"
-              />
+            <Form.Item name="inspectionNote" label="验收说明">
+              <Input maxLength={500} placeholder="选填" />
             </Form.Item>
           </>
         )}

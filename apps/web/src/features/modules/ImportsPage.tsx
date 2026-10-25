@@ -18,7 +18,12 @@ export default function ImportsPage() {
       </div>
       <SectionTitle title="迁入批次" />
       <section className="import-list">
-        <ListState loading={query.isLoading} empty={!batches.length} />
+        <ListState
+          loading={query.isLoading}
+          error={query.error}
+          onRetry={() => void query.refetch()}
+          empty={!batches.length}
+        />
         {batches.map((batch) => (
           <div className="import-batch" key={batch.id}>
             <div>

@@ -12,7 +12,8 @@ export default function LeasesPage() {
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const { leases, pendingByLease, loading, refresh } = useRentalData();
+  const { leases, pendingByLease, loading, error, refresh, retry } =
+    useRentalData();
   const tab = params.get('status') ?? '全部';
   const filtered = useMemo(
     () =>
@@ -57,7 +58,12 @@ export default function LeasesPage() {
       <div className="list-caption">
         {filtered.length} 份租约<span>合同与账务已关联</span>
       </div>
-      <ListState loading={loading} empty={!filtered.length} />
+      <ListState
+        loading={loading}
+        error={error}
+        onRetry={() => void retry()}
+        empty={!filtered.length}
+      />
       <section className="lease-list">
         {filtered.map((lease) => {
           const pending =

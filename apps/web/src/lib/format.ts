@@ -10,7 +10,21 @@ export const period = (value: string) =>
   `${value.slice(0, 4)} 年 ${value.slice(5, 7)} 月`;
 
 export function errorMessage(error: unknown) {
-  if (error instanceof ApiError || error instanceof Error) return error.message;
+  if (error instanceof ApiError) {
+    if (error.status === 403) return '没有执行此操作的权限，请联系管理员';
+    if (error.status === 404) return '请求的数据不存在或已被删除';
+    if (error.status === 409)
+      return error.message || '数据已被修改，请刷新后重试';
+    if (error.status >= 500) return '服务暂时不可用，请稍后重试';
+    return error.message;
+  }
+  if (error instanceof Error) {
+    if (error.name === 'AbortError' || /timeout/i.test(error.message))
+      return '请求超时，请检查网络后重试';
+    if (/fetch|network|load failed/i.test(error.message))
+      return '网络连接失败，请检查网络后重试';
+    return error.message;
+  }
   return '操作失败，请稍后重试';
 }
 

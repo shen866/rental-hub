@@ -63,6 +63,12 @@ function useRentalQueries() {
       leases.isLoading ||
       bills.isLoading ||
       overview.isLoading,
+    error: apartments.error ?? leases.error ?? bills.error ?? overview.error,
+    readingsError: readings.error,
+    checkoutsError: checkouts.error,
+    tenantsError: tenants.error,
+    optionsError: vacantRooms.error ?? tenants.error,
+    retry: refresh,
     refresh,
   };
 }
