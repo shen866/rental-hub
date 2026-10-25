@@ -57,17 +57,17 @@ apps/api/
 ## 同步流程与后台任务
 
 - **请求内同步完成**：签约、激活、退租结算、收款/退款/冲正、普通拿房终止、房间状态变更。请求结束即返回最终状态。
-- **后台任务**：强制清退。接口返回 202 + `taskId`，任务/步骤表记录进度；只有 `FAILED` 任务可重试，重试沿用原请求并跳过已成功步骤；应用启动时把中断的 `RUNNING` 任务恢复为 `PENDING` 继续执行。
+- **后台任务**：强制清退。接口返回 202 + `taskId`，任务/步骤表记录进度；只有 `FAILED` 任务可重试，重试沿用原请求并跳过已成功步骤；应用启动时把中断的 `RUNNING` 任务恢复为 `PENDING` 继续执行；关闭时停止领取新任务并等待在途任务完成。
 - 强制清退期间拿房合同为 `TERMINATING`：仍占用公寓、禁止新合同，但不参与续租/自动到期/周期出账。失败保留该状态并通过任务入口重试。
 
 ## 运行时架构要点
 
 - 全局前缀 `api/v1`（ADR-003）：业务端点为 `/api/v1/staff/<域>/...`（运营端 controller 自带 `staff/` 前缀）；`/api/health`、`/api/health/ready`、Swagger（`/api/api-docs`）属基础设施，不带版本号（`app.setup.ts`）。
 - 成功响应由 `TransformInterceptor` 统一包装为 `{ data: ... }`；错误由 `HttpExceptionFilter` 统一为 `{ statusCode, message }`。
-- 全局守卫：`SystemReadyGuard`（未初始化时拦截）、`ThrottlerGuard`（60s/120 次）；鉴权用 `JwtAuthGuard` + `PermissionsGuard`，装饰器：`@Public()`、`@RequirePermissions(...)`、`@CurrentUser()`。
+- 全局守卫：`SystemReadyGuard`（未初始化时拦截）、`ThrottlerGuard`（60s/120 次）；鉴权用 `JwtAuthGuard` + `PermissionsGuard`，装饰器：`@Public()`、`@Authenticated()`、`@RequirePermissions(...)`、`@RequireAny(...)`、`@CurrentUser()`。非公开路由未显式声明访问策略时默认拒绝。
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
-- `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件。已删除独立 `scheduling` 模块。
+- `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件；`BillingDueJob` 启动时补跑一次，进程内合并并发触发并在关闭时等待在途任务。已删除独立 `scheduling` 模块。
 - 生产容器启动时**不**自动执行迁移（`RUN_MIGRATIONS=false`，entrypoint 默认）；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
 
 ## 命令
@@ -87,5 +87,6 @@ apps/api/
 
 模板见根目录 `.env.example`（环境变量统一放 monorepo 根目录）：
 
-- `API_PORT`（默认 3006）、`JWT_SECRET`（部署必须换成强随机串）、`JWT_EXPIRES_IN`、`BCRYPT_SALT_ROUNDS`、`CORS_ORIGINS`（生产必填）、`SETUP_TOKEN`（可选，防初始化抢注）
-- `DATABASE_URL`（开发指向 Docker 开发库）、`TEST_DATABASE_URL`（e2e 专用，必须是独立库）、`DB_SYNCHRONIZE`（生产必须 false）
+- `API_PORT`（默认 3006）、`JWT_SECRET`（生产至少 32 字符）、`JWT_EXPIRES_IN`、`BCRYPT_SALT_ROUNDS`、`CORS_ORIGINS`、`SETUP_TOKEN`（生产必填且至少 32 字符）、`TRUST_PROXY`（0~10 的受信代理跳数，默认 0）
+- `DATABASE_URL`（生产数据库密码至少 32 字符；开发指向 Docker 开发库）、`TEST_DATABASE_URL`（e2e 专用，必须是独立库）、`DB_SYNCHRONIZE`（生产必须 false）
+- 生产不挂载 Swagger UI/JSON；新密码统一使用 `@StrongPassword()`（12–72 位，含字母和数字）。

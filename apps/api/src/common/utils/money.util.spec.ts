@@ -5,6 +5,8 @@ describe('money.util', () => {
     it('保留两位小数并四舍五入', () => {
       expect(roundMoney(1.005)).toBe(1.01);
       expect(roundMoney(1.004)).toBe(1);
+      expect(roundMoney(-1.005)).toBe(-1.01);
+      expect(roundMoney(-1.004)).toBe(-1);
       expect(roundMoney(2)).toBe(2);
     });
   });

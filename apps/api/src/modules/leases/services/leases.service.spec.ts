@@ -21,6 +21,7 @@ type RepoMock = {
   save: jest.Mock;
   update: jest.Mock;
   softDelete: jest.Mock;
+  createQueryBuilder: jest.Mock;
 };
 
 const createRepoMock = (): RepoMock => ({
@@ -32,6 +33,7 @@ const createRepoMock = (): RepoMock => ({
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
   softDelete: jest.fn(),
+  createQueryBuilder: jest.fn(),
 });
 
 describe('LeasesService', () => {
@@ -43,7 +45,7 @@ describe('LeasesService', () => {
   let txFeeRepo: RepoMock;
   let txFeeTypeRepo: RepoMock;
   let txRoomRepo: RepoMock;
-  let dataSource: { transaction: jest.Mock };
+  let dataSource: { transaction: jest.Mock; getRepository: jest.Mock };
   let manager: { getRepository: jest.Mock; query: jest.Mock };
   let apartmentsService: { assertApartmentRentable: jest.Mock };
 
@@ -68,6 +70,7 @@ describe('LeasesService', () => {
     };
     dataSource = {
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
+      getRepository: jest.fn(),
     };
     apartmentsService = { assertApartmentRentable: jest.fn() };
 
@@ -158,6 +161,52 @@ describe('LeasesService', () => {
         }),
       );
       expect(result.hasExpired).toBe(false);
+    });
+  });
+
+  describe('assertSignable', () => {
+    const dto = {
+      roomId: 'r1',
+      tenantId: 't1',
+      startDate: '2026-01-01',
+      endDate: '2027-01-01',
+      rentCycle: RentCycle.MONTHLY,
+      rentAmount: 1000,
+      waterUnitPrice: 5,
+      powerUnitPrice: 1,
+    };
+
+    it('结束日期必须晚于起租日期', async () => {
+      await expect(
+        service.assertSignable({ ...dto, endDate: dto.startDate }),
+      ).rejects.toThrow('结束日期必须晚于起租日期');
+      expect(roomsRepo.findOne).not.toHaveBeenCalled();
+    });
+
+    it('分租结束日期不得超过当前拿房合同结束日期', async () => {
+      roomsRepo.findOne.mockResolvedValue({
+        id: 'r1',
+        apartmentId: 'a1',
+        status: 'VACANT',
+        apartment: { currentMasterLeaseId: 'ml1' },
+      });
+      const builder = {
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getExists: jest.fn().mockResolvedValue(false),
+      };
+      leasesRepo.createQueryBuilder.mockReturnValue(builder);
+      const masterLeaseRepo = createRepoMock();
+      masterLeaseRepo.findOne.mockResolvedValue({
+        id: 'ml1',
+        startDate: new Date('2025-01-01T00:00:00Z'),
+        endDate: new Date('2026-12-31T00:00:00Z'),
+      });
+      dataSource.getRepository.mockReturnValue(masterLeaseRepo);
+
+      await expect(service.assertSignable(dto)).rejects.toThrow(
+        '分租租期不得超过拿房合同期限',
+      );
     });
   });
 

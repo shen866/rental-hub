@@ -84,21 +84,32 @@ export class LeaseContractsService {
     side: LeaseContractSide,
     file: Express.Multer.File,
   ): Promise<LeaseContractResponseDto> {
-    await this.assertLeaseExists(leaseId);
     this.assertFileValid(file);
-    await this.assertUnderSideLimit(leaseId, side);
-
-    const contract = await this.contractsRepository.save(
-      this.contractsRepository.create({
-        leaseId,
-        side,
-        originalName: decodeMultipartFileName(file.originalname),
-        contentType: sniffImageContentType(file.buffer)!,
-        size: file.buffer.length,
-        data: file.buffer,
-      }),
-    );
-    return this.toResponseDto(contract);
+    return this.leasesRepository.manager.transaction(async (manager) => {
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id: leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lease) throw new NotFoundException('租约不存在');
+      const contracts = manager.getRepository(LeaseContract);
+      const count = await contracts.countBy({ leaseId, side });
+      if (count >= MAX_CONTRACTS_PER_SIDE) {
+        throw new BadRequestException(
+          `同一归属侧最多保存 ${MAX_CONTRACTS_PER_SIDE} 张照片，请先删除多余照片`,
+        );
+      }
+      const contract = await contracts.save(
+        contracts.create({
+          leaseId,
+          side,
+          originalName: decodeMultipartFileName(file.originalname),
+          contentType: sniffImageContentType(file.buffer)!,
+          size: file.buffer.length,
+          data: file.buffer,
+        }),
+      );
+      return this.toResponseDto(contract);
+    });
   }
 
   /** 取照片文件内容（预览/下载端点用；显式加回 select: false 的 data 列） */
@@ -147,18 +158,6 @@ export class LeaseContractsService {
     }
     if (file.mimetype !== sniffed) {
       throw new BadRequestException('图片类型与文件内容不符');
-    }
-  }
-
-  private async assertUnderSideLimit(
-    leaseId: string,
-    side: LeaseContractSide,
-  ): Promise<void> {
-    const count = await this.contractsRepository.countBy({ leaseId, side });
-    if (count >= MAX_CONTRACTS_PER_SIDE) {
-      throw new BadRequestException(
-        `同一归属侧最多保存 ${MAX_CONTRACTS_PER_SIDE} 张照片，请先删除多余照片`,
-      );
     }
   }
 

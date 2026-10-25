@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { addMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Deposit } from '../../leases/entities/deposit.entity';
-import type { Lease } from '../../leases/entities/lease.entity';
+import { Lease } from '../../leases/entities/lease.entity';
+import { Payment } from '../entities/payment.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { allocateBillRef } from '../utils/bill-ref';
@@ -87,16 +88,30 @@ export class SettlementBillService {
     };
   }
 
-  /**
-   * 作废退租结算账单：条目清零、状态 VOID、总额清零（留痕）。
-   * 第一版保持当前退租作废口径，已发生的收款/退付流水保留。
-   */
+  /** 作废未发生现金流的结算账单；与收退款共用父租约锁，已收付则整笔拒绝。 */
   async voidSettlementBill(
     billId: string,
     manager: EntityManager,
   ): Promise<void> {
+    const billRepo = manager.getRepository(Bill);
+    const target = await billRepo.findOne({ where: { id: billId } });
+    if (!target) return;
+    await manager.getRepository(Lease).findOne({
+      where: { id: target.leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const bill = await billRepo.findOne({
+      where: { id: billId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const cashFlow = await manager.getRepository(Payment).findOne({
+      where: { billId },
+      select: { id: true },
+    });
+    if (cashFlow || (bill && (bill.paidAmount ?? 0) !== 0))
+      throw new BadRequestException('结算账单已发生收款或退款，不能作废退租');
     await manager.getRepository(BillItem).update({ billId }, { amount: 0 });
-    await manager.getRepository(Bill).update(billId, {
+    await billRepo.update(billId, {
       status: BillStatus.VOID,
       totalAmount: 0,
     });

@@ -11,7 +11,9 @@ import { ILike, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { hashPassword } from '../../common/utils/password.util';
+import { AuditService } from '../audit';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
+import { toUserResponse, UserResponseDto } from './dto/user-response.dto';
 import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
 
@@ -25,6 +27,7 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
     private readonly rolesService: RolesService,
     private readonly configService: ConfigService,
+    private readonly auditService: AuditService,
   ) {}
 
   /** 创建用户账号 */
@@ -51,20 +54,38 @@ export class UsersService {
     );
   }
 
-  /** 按手机号查找用户，不存在返回 null */
-  async findByPhone(phone: string): Promise<User | null> {
+  findByPhone(phone: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { phone },
       relations: { role: true },
     });
   }
 
-  /** 按 ID 查找用户，不存在返回 null */
-  async findById(id: string): Promise<User | null> {
+  findById(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { id },
       relations: { role: true },
     });
+  }
+
+  /** 仅认证流程显式加载密码散列。 */
+  findByPhoneForAuth(phone: string): Promise<User | null> {
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .leftJoinAndSelect('user.role', 'role')
+      .where('user.phone = :phone', { phone })
+      .getOne();
+  }
+
+  /** 仅改密流程显式加载密码散列。 */
+  findByIdForAuth(id: string): Promise<User | null> {
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .leftJoinAndSelect('user.role', 'role')
+      .where('user.id = :id', { id })
+      .getOne();
   }
 
   /** 更新密码散列并刷新密码修改时间（使旧令牌失效） */
@@ -76,29 +97,41 @@ export class UsersService {
   }
 
   /** 管理员创建新成员（创建账号+设置角色） */
-  async addMember(data: {
-    phone: string;
-    username: string;
-    password: string;
-    roleId: string;
-  }): Promise<User> {
+  async addMember(
+    data: {
+      phone: string;
+      username: string;
+      password: string;
+      roleId: string;
+    },
+    actorId: string,
+  ): Promise<UserResponseDto> {
     const existing = await this.findByPhone(data.phone);
     if (existing) throw new ConflictException('该手机号已注册');
     const role = await this.rolesService.findById(data.roleId);
     if (!role) throw new NotFoundException('角色不存在');
     const passwordHash = await hashPassword(data.password, this.configService);
-    return this.createUser({
+    const user = await this.createUser({
       phone: data.phone,
       username: data.username,
       passwordHash,
       roleId: role.id,
     });
+    await this.auditService.record({
+      action: 'member.create',
+      actorId,
+      targetType: 'user',
+      targetId: user.id,
+      details: { roleId: role.id },
+    });
+    return toUserResponse({ ...user, role });
   }
 
-  /** 更新成员（用户名/角色） */
+  /** 更新成员用户名、角色或停用状态。 */
   async updateMember(
+    actorId: string,
     id: string,
-    data: { username?: string; roleId?: string },
+    data: { username?: string; roleId?: string; disabled?: boolean },
   ): Promise<void> {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('用户不存在');
@@ -106,7 +139,24 @@ export class UsersService {
       const role = await this.rolesService.findById(data.roleId);
       if (!role) throw new NotFoundException('角色不存在');
     }
-    await this.usersRepository.update(id, data);
+    const { disabled, ...profile } = data;
+    await this.usersRepository.update(id, {
+      ...profile,
+      ...(disabled === undefined
+        ? {}
+        : { disabledAt: disabled ? new Date() : null }),
+    });
+    await this.auditService.record({
+      action: 'member.update',
+      actorId,
+      targetType: 'user',
+      targetId: id,
+      details: {
+        username: data.username !== undefined,
+        roleId: data.roleId,
+        disabled: data.disabled,
+      },
+    });
   }
 
   /** 移除成员（删除账号；禁止删除自己） */
@@ -115,5 +165,11 @@ export class UsersService {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException('用户不存在');
     await this.usersRepository.delete(id);
+    await this.auditService.record({
+      action: 'member.remove',
+      actorId,
+      targetType: 'user',
+      targetId: id,
+    });
   }
 }

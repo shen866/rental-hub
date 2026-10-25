@@ -138,6 +138,8 @@ export class MasterLeasesService {
     manager: EntityManager,
     dto: SignMasterLeaseDto,
   ): Promise<MasterLease> {
+    if (!startOfDay(dto.endDate).isAfter(startOfDay(dto.startDate), 'day'))
+      throw new BadRequestException('结束日期必须晚于起租日期');
     const status = dto.status ?? MasterLeaseStatus.DRAFT;
     return manager.getRepository(MasterLease).save(
       manager.getRepository(MasterLease).create({

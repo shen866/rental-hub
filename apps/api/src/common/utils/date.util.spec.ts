@@ -27,6 +27,7 @@ describe('上海业务日期与日历日期', () => {
   it('上海午夜改变业务日，不受服务器时区影响', () => {
     expect(businessToday(new Date('2026-09-13T15:59:59Z'))).toBe('2026-09-13');
     expect(businessToday(new Date('2026-09-13T16:00:00Z'))).toBe('2026-09-14');
+    expect(businessToday(new Date('2026-02-28T23:30:00Z'))).toBe('2026-03-01');
     expect(
       businessDateStart(new Date('2026-09-13T16:00:00Z')).toISOString(),
     ).toBe('2026-09-14T00:00:00.000Z');

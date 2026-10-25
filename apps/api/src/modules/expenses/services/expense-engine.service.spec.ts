@@ -134,6 +134,44 @@ describe('ExpenseEngineService', () => {
     service = module.get(ExpenseEngineService);
   });
 
+  describe('月末锚定', () => {
+    it('1 月 31 日起租跨闰年 2 月后仍回到 31 日，短月只钳当期', () => {
+      const masterLease = buildMasterLease({
+        startDate: utc('2024-01-31'),
+        endDate: utc('2024-05-31'),
+      });
+      const dates = service.getBillingDatesThrough(
+        masterLease,
+        utc('2024-05-31'),
+      );
+      expect(dates).toEqual([
+        utc('2024-01-31'),
+        utc('2024-02-29'),
+        utc('2024-03-31'),
+        utc('2024-04-30'),
+        utc('2024-05-31'),
+      ]);
+      expect(
+        service.calculateBillingPeriods(masterLease, utc('2024-03-31'))
+          .postpaid,
+      ).toEqual({ start: utc('2024-02-29'), end: utc('2024-03-30') });
+    });
+
+    it('游标处于 2 月 28 日时下一期仍按原点回到 3 月 31 日', async () => {
+      masterLeasesRepo.findOne.mockResolvedValue(
+        buildMasterLease({
+          startDate: utc('2025-01-31'),
+          endDate: utc('2025-04-30'),
+          nextBillingDate: utc('2025-02-28'),
+        }),
+      );
+      await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-28') });
+      expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
+        nextBillingDate: utc('2025-03-31'),
+      });
+    });
+  });
+
   describe('nominalRent（递增公式，§5.5）', () => {
     it('无递增档位时各期均为基数租金', () => {
       const masterLease = buildMasterLease();

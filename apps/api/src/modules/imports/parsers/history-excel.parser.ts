@@ -4,6 +4,7 @@ import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS } from '../history-columns';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
+import { preflightXlsxZip } from './xlsx-zip-preflight';
 import {
   APARTMENT_IMPORT_SHEET_NAME,
   type ApartmentImportRow,
@@ -176,6 +177,7 @@ export class HistoryExcelParser {
   /** 至少一行非空内容（Excel 自动创建的空白 Sheet 排除在外） */
   private hasContent(worksheet: XLSX.WorkSheet | undefined): boolean {
     if (!worksheet) return false;
+    this.assertSheetDimensions(worksheet);
     const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       blankrows: false,
@@ -197,10 +199,25 @@ export class HistoryExcelParser {
 
   /** 解析工作簿对象（日期单元格解析为 Date，避免拿到 Excel 序列号） */
   readWorkbook(buffer: Buffer): XLSX.WorkBook {
+    preflightXlsxZip(buffer);
     try {
       return XLSX.read(buffer, { type: 'buffer', cellDates: true });
     } catch {
       throw new BadRequestException('无法解析 Excel 文件，请检查文件格式');
+    }
+  }
+
+  /** 在展开单元格数组前限制工作表尺寸，避免伪造范围消耗内存。 */
+  private assertSheetDimensions(worksheet: XLSX.WorkSheet): void {
+    const ref = worksheet['!ref'];
+    if (!ref) return;
+    const range = XLSX.utils.decode_range(ref);
+    const rows = range.e.r - range.s.r + 1;
+    const columns = range.e.c - range.s.c + 1;
+    if (rows > MAX_IMPORT_ROWS + 1 || columns > 100) {
+      throw new BadRequestException(
+        `工作表范围超过上限（最多 ${MAX_IMPORT_ROWS} 行、100 列）`,
+      );
     }
   }
 
@@ -210,15 +227,12 @@ export class HistoryExcelParser {
     columns: ImportColumnDescriptor[],
     sheetName: string,
   ): T[] {
+    this.assertSheetDimensions(worksheet);
     const rows = XLSX.utils.sheet_to_json<unknown[]>(worksheet, {
       header: 1,
       blankrows: true,
     });
     if (rows.length < 2) return [];
-    if (rows.length > MAX_IMPORT_ROWS + 1)
-      throw new BadRequestException(
-        `「${sheetName}」最多 ${MAX_IMPORT_ROWS} 行`,
-      );
     for (const [address, cell] of Object.entries(worksheet)) {
       if (
         !address.startsWith('!') &&

@@ -20,10 +20,11 @@ import type {
   ImportRowWarning,
 } from '../types/history-row.type';
 
-/** 导入批次状态：待提交（可继续办理或清除）/ 已迁入 */
+/** 导入批次状态：待提交（可继续办理或清除）/ 已迁入；FAILED 为存量状态 */
 export enum ImportBatchStatus {
   PENDING = 'PENDING',
   COMPLETED = 'COMPLETED',
+  FAILED = 'FAILED',
 }
 
 /**

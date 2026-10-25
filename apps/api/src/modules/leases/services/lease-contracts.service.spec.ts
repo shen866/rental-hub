@@ -41,7 +41,11 @@ describe('LeaseContractsService', () => {
     delete: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
-  let leasesRepository: { exists: jest.Mock };
+  let leasesRepository: {
+    exists: jest.Mock;
+    findOne: jest.Mock;
+    manager: { transaction: jest.Mock };
+  };
 
   beforeEach(async () => {
     contractsRepository = {
@@ -52,7 +56,18 @@ describe('LeaseContractsService', () => {
       delete: jest.fn().mockResolvedValue({ affected: 1 }),
       createQueryBuilder: jest.fn(),
     };
-    leasesRepository = { exists: jest.fn().mockResolvedValue(true) };
+    leasesRepository = {
+      exists: jest.fn().mockResolvedValue(true),
+      findOne: jest.fn().mockResolvedValue({ id: 'lease1' }),
+      manager: {
+        transaction: jest.fn((callback) =>
+          callback({
+            getRepository: (entity: unknown) =>
+              entity === Lease ? leasesRepository : contractsRepository,
+          }),
+        ),
+      },
+    };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -89,8 +104,9 @@ describe('LeaseContractsService', () => {
       pngFile(),
     );
 
-    expect(leasesRepository.exists).toHaveBeenCalledWith({
+    expect(leasesRepository.findOne).toHaveBeenCalledWith({
       where: { id: 'lease1' },
+      lock: { mode: 'pessimistic_write' },
     });
     expect(contractsRepository.save).toHaveBeenCalled();
     expect(result).toMatchObject({
@@ -102,7 +118,7 @@ describe('LeaseContractsService', () => {
   });
 
   it('上传：租约不存在抛 NotFound', async () => {
-    leasesRepository.exists.mockResolvedValue(false);
+    leasesRepository.findOne.mockResolvedValue(null);
     await expect(
       service.upload('missing', LeaseContractSide.TENANT, pngFile()),
     ).rejects.toThrow(NotFoundException);

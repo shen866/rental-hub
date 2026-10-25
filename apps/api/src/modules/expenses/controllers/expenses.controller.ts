@@ -38,6 +38,7 @@ import { ListExpensesQueryDto } from '../dto/list-expenses-query.dto';
 import { RecordDisbursementDto } from '../dto/record-disbursement.dto';
 import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Expense } from '../entities/expense.entity';
+import { Disbursement } from '../entities/disbursement.entity';
 import { ExpenseEngineService } from '../services/expense-engine.service';
 import { ExpensePaymentsService } from '../services/expense-payments.service';
 import { ExpensesService } from '../services/expenses.service';
@@ -137,6 +138,21 @@ export class ExpensesController {
     @Body() dto: RecordUtilityBillDto,
   ) {
     return this.expensesService.recordUtilityBill(id, dto);
+  }
+
+  @Post(':id/recover')
+  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
+  @ApiOperation({ summary: '登记多付应付的实际追回（写负向付款流水）' })
+  @ApiCreatedResponse({ type: Disbursement })
+  recover(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: RecordDisbursementDto,
+  ) {
+    return this.expensePayments.recordExpensePayment(id, user.id, {
+      ...dto,
+      amount: -dto.amount,
+    });
   }
 
   @Post(':id/pay')

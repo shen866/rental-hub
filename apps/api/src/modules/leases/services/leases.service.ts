@@ -6,11 +6,12 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Raw, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
-import { startOfDay } from '../../../common/utils/date.util';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
 import { mulMoney } from '../../../common/utils/money.util';
 import { ApartmentsService } from '../../apartments';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto, LeaseFeeItemDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
@@ -91,8 +92,9 @@ export class LeasesService {
     return { ...lease, hasExpired: this.lifecycle.hasExpired(lease) };
   }
 
-  /** 签约前置校验：房间存在且空置、公寓可租、租客存在 */
+  /** 签约前置校验：房间存在且空置、公寓可租、租客存在、租期合法 */
   async assertSignable(dto: CreateLeaseDto): Promise<{ room: Room }> {
+    this.assertDateOrder(dto.startDate, dto.endDate);
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
       relations: { apartment: true },
@@ -112,11 +114,41 @@ export class LeasesService {
         '该房间存在待迁入的租约，请先在数据迁移中处理',
       );
     await this.apartmentsService.assertApartmentRentable(room.apartmentId);
+    await this.assertWithinMasterLease(room, dto.startDate, dto.endDate);
     const tenant = await this.tenantsRepository.findOne({
       where: { id: dto.tenantId },
     });
     if (!tenant) throw new NotFoundException('租客不存在');
     return { room };
+  }
+
+  private assertDateOrder(startDate: Date | string, endDate: Date | string) {
+    if (!startOfDay(endDate).isAfter(startOfDay(startDate), 'day'))
+      throw new BadRequestException('结束日期必须晚于起租日期');
+  }
+
+  /** 校验分租起止日均处于当前拿房合同期限内。 */
+  async assertWithinMasterLease(
+    room: Room,
+    startDate: Date | string,
+    endDate: Date | string,
+  ) {
+    const masterLeaseId = room.apartment?.currentMasterLeaseId;
+    if (!masterLeaseId)
+      throw new BadRequestException('公寓无生效拿房合同，不能分租');
+    const masterLease = await this.dataSource
+      .getRepository(MasterLease)
+      .findOne({ where: { id: masterLeaseId } });
+    if (!masterLease)
+      throw new BadRequestException('当前拿房合同不存在，不能分租');
+    if (
+      startOfDay(startDate).isBefore(
+        startOfDay(masterLease.startDate),
+        'day',
+      ) ||
+      startOfDay(endDate).isAfter(startOfDay(masterLease.endDate), 'day')
+    )
+      throw new BadRequestException('分租租期不得超过拿房合同期限');
   }
 
   /** 创建租约记录（日期对齐 UTC 零点；押金缺省为房租两倍，可覆盖） */
@@ -194,9 +226,14 @@ export class LeasesService {
       if (!endDate.isAfter(startOfDay(lease.startDate), 'day')) {
         throw new BadRequestException('结束日期必须晚于起租日期');
       }
-      if (endDate.isBefore(startOfDay(new Date()), 'day')) {
+      if (endDate.isBefore(startOfDay(businessDateStart()), 'day')) {
         throw new BadRequestException('结束日期不能早于今天');
       }
+      await this.assertWithinMasterLease(
+        lease.room,
+        lease.startDate,
+        endDate.toDate(),
+      );
     }
     await this.dataSource.transaction(async (manager) => {
       const data: Partial<Lease> = {};
@@ -240,12 +277,19 @@ export class LeasesService {
     }
     const room = await this.roomsRepository.findOne({
       where: { id: lease.roomId },
+      relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');
     if (room.status !== RoomStatus.VACANT) {
       throw new BadRequestException('房间非空置，无法激活租约');
     }
     await this.apartmentsService.assertApartmentRentable(room.apartmentId);
+    if (!lease.endDate)
+      throw new BadRequestException(
+        '分租租期必须有结束日期且不得超过拿房合同期限',
+      );
+    this.assertDateOrder(lease.startDate, lease.endDate);
+    await this.assertWithinMasterLease(room, lease.startDate, lease.endDate);
     return { lease };
   }
 

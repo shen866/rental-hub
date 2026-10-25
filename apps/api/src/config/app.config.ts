@@ -22,6 +22,7 @@ export default registerAs('app', () => {
     );
   }
   return {
+    nodeEnv: process.env.NODE_ENV ?? 'development',
     /** 服务监听端口 */
     port: parseInt(process.env.API_PORT ?? String(DEFAULT_API_PORT), 10),
     /** JWT 签名密钥 */
@@ -32,6 +33,8 @@ export default registerAs('app', () => {
     bcryptSaltRounds: parseInt(process.env.BCRYPT_SALT_ROUNDS ?? '10', 10),
     /** CORS 允许的来源列表 */
     corsOrigins: parseCorsOrigins(),
+    /** 受信反向代理跳数；0 表示不信任转发头 */
+    trustProxy: parseInt(process.env.TRUST_PROXY ?? '0', 10),
     /** 首次初始化令牌：配置后 /setup 必须提交该令牌；未配置或为空则不启用校验 */
     setupToken: process.env.SETUP_TOKEN?.trim()
       ? process.env.SETUP_TOKEN

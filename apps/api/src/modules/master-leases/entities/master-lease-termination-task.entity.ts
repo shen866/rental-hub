@@ -31,7 +31,7 @@ export class MasterLeaseTerminationTask {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
+  @Column({ type: 'uuid' })
   masterLeaseId: string;
 
   @Column({
@@ -49,7 +49,7 @@ export class MasterLeaseTerminationTask {
   @Column('jsonb')
   request: Record<string, unknown>;
 
-  @Column()
+  @Column({ type: 'uuid' })
   operatorId: string;
 
   @Column({ type: 'text', nullable: true })

@@ -29,14 +29,14 @@ export default function MeterReadingsPage() {
     const draft = drafts[task.taskId];
     if (!draft?.water || !draft.power)
       return Toast.show('请填写水表和电表读数');
-    record.mutate({
-      data: {
-        roomId: task.roomId,
-        month: task.month,
-        waterValue: Number(draft.water),
-        powerValue: Number(draft.power),
-      },
-    });
+    const input = {
+      roomId: task.roomId,
+      leaseId: task.leaseId,
+      month: task.month,
+      waterValue: Number(draft.water),
+      powerValue: Number(draft.power),
+    };
+    record.mutate({ data: input });
   };
   return (
     <ModuleLayout

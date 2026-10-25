@@ -70,6 +70,8 @@ export type MeterReadingFilters = {
 /** 录入抄表入参（每表计每租约每月一条） */
 export type RecordMeterReadingInput = {
   roomId: string;
+  /** 目标租约；历史月份补抄必填 */
+  leaseId?: string;
   /** 读数归属月份（YYYY-MM，可提前录入下月） */
   month: string;
   waterValue: number;
@@ -225,11 +227,7 @@ export class MeterReadingsService {
     if (!room) throw new NotFoundException('房间不存在');
 
     const month = parseMonthKey(input.month);
-    // 读数归属录入时刻生效的租约（可能为空，如房间空闲）
-    const lease = await this.leaseQueries.findByRoomOnDate(
-      room.id,
-      businessDateStart(),
-    );
+    const lease = await this.resolveRecordLease(input, room.id, month);
 
     const waterMeter = await this.metersService.findOrCreateRoomMeter(
       room.id,
@@ -295,6 +293,30 @@ export class MeterReadingsService {
         .filter((bill): bill is Bill => !!bill)
         .map((bill) => bill.id),
     };
+  }
+
+  /** 解析读数归属租约：历史月份必须显式指定，且目标租约须覆盖该房间与读数月份。 */
+  private async resolveRecordLease(
+    input: RecordMeterReadingInput,
+    roomId: string,
+    month: Date,
+  ): Promise<Lease | null> {
+    const historical = month < monthOf(businessDateStart());
+    if (historical && !input.leaseId)
+      throw new BadRequestException('历史月份补抄必须指定目标租约');
+    if (!input.leaseId)
+      return this.leaseQueries.findByRoomOnDate(roomId, businessDateStart());
+
+    const lease = await this.leaseQueries.findById(input.leaseId);
+    if (!lease) throw new NotFoundException('目标租约不存在');
+    if (lease.roomId !== roomId)
+      throw new BadRequestException('目标租约不属于该房间');
+    if (
+      month < monthOf(lease.startDate) ||
+      (lease.endDate && month > monthOf(lease.endDate))
+    )
+      throw new BadRequestException('读数月份不在目标租约合同区间内');
+    return lease;
   }
 
   /**

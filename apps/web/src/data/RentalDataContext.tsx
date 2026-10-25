@@ -14,7 +14,13 @@ import {
   useTenantsControllerList,
   type Bill,
   type Lease,
+  type LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
+
+type LedgerOverview = Omit<LedgerOverviewResponseDto, 'vacancyCost'> & {
+  vacancyCost: number | null;
+  writeOffLoss: number;
+};
 
 const PAGE_SIZE = 1000;
 const period = new Date().toISOString().slice(0, 7);
@@ -49,7 +55,7 @@ function useRentalQueries() {
     vacantRooms: vacantRooms.data?.data.items ?? [],
     tenants: tenants.data?.data.items ?? [],
     pendingByLease: pendingByLease.data?.data ?? [],
-    overview: overview.data?.data ?? null,
+    overview: (overview.data?.data as LedgerOverview | undefined) ?? null,
     pending: pending.data?.data ?? null,
     overdue,
     loading:

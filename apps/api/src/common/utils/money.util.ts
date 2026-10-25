@@ -2,7 +2,7 @@
 
 /** 四舍五入到分 */
 export const roundMoney = (value: number): number =>
-  Math.round((value + Number.EPSILON) * 100) / 100;
+  Math.round((value + Math.sign(value) * Number.EPSILON) * 100) / 100;
 
 /** 多笔金额求和 */
 export const addMoney = (...values: number[]): number =>

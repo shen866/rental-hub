@@ -1,6 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  Lease,
+} from '../../leases/entities/lease.entity';
 import { ExpenseEngineService } from '../../expenses';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
@@ -44,6 +48,15 @@ export class RenewMasterLeaseService {
     }
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(MasterLease).findOne({
+        where: { id: oldLease.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      await this.assertSuccessorCoversLeases(
+        oldLease.apartmentId,
+        dto.endDate,
+        manager,
+      );
       const newLease = await this.createSuccessorLease(oldLease, dto, manager);
       // 旧合同置 RENEWED（不生效、退出排他索引）
       await manager.getRepository(MasterLease).update(oldLease.id, {
@@ -97,6 +110,33 @@ export class RenewMasterLeaseService {
         status: MasterLeaseStatus.DRAFT,
       }),
     );
+  }
+
+  /** 新拿房合同必须覆盖现存有效分租，不定期分租需先明确结束日。 */
+  private async assertSuccessorCoversLeases(
+    apartmentId: string,
+    successorEndDate: string,
+    manager: EntityManager,
+  ) {
+    const leases = await manager.getRepository(Lease).find({
+      where: {
+        room: { apartmentId },
+        status: In(EFFECTIVE_LEASE_STATUSES),
+      },
+    });
+    if (leases.some((lease) => lease.endDate === null)) {
+      throw new BadRequestException('存在不定期分租，请先明确租约结束日再续租');
+    }
+    const latestEndDate = leases.reduce(
+      (latest, lease) =>
+        lease.endDate && startOfDay(lease.endDate).isAfter(latest, 'day')
+          ? startOfDay(lease.endDate)
+          : latest,
+      startOfDay(successorEndDate).subtract(1, 'day'),
+    );
+    if (startOfDay(successorEndDate).isBefore(latestEndDate, 'day')) {
+      throw new BadRequestException('拿房续租结束日不能早于有效分租结束日');
+    }
   }
 
   /**

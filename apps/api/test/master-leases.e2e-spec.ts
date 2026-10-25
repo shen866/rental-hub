@@ -1,7 +1,14 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import request from 'supertest';
+import { JwtService } from '@nestjs/jwt';
+import { DataSource } from 'typeorm';
+import * as bcrypt from 'bcryptjs';
+import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
+import { Role } from '../src/modules/identity/entities/role.entity';
+import { User } from '../src/modules/identity/entities/user.entity';
 import {
   createTestApp,
   createUserAndOrg,
@@ -198,11 +205,27 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       const depositExpense = list.body.data.items.find(
         (e: any) => e.source === 'DEPOSIT',
       );
+      const input = {
+        requestId: randomUUID(),
+        amount: 3000,
+        method: 'BANK_TRANSFER',
+      };
+      const payment = await http()
+        .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
+        .set(account.headers)
+        .send(input)
+        .expect(201);
+      const replay = await http()
+        .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
+        .set(account.headers)
+        .send(input)
+        .expect(201);
+      expect(replay.body.data).toEqual(payment.body.data);
       await http()
         .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
         .set(account.headers)
-        .send({ amount: 3000, method: 'BANK_TRANSFER' })
-        .expect(201);
+        .send({ ...input, amount: 2999 })
+        .expect(409);
 
       const deposit = await http()
         .get(`/api/v1/staff/master-leases/${masterLeaseId}/deposit`)
@@ -231,6 +254,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         .post(`/api/v1/staff/expenses/${firstExpenseId}/pay`)
         .set(account.headers)
         .send({
+          requestId: randomUUID(),
           amount: Number(detail.body.data.totalAmount),
           method: 'BANK_TRANSFER',
         })
@@ -270,10 +294,51 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         'RECOVER',
       ]);
     });
+
+    it('仅租客权限不能读取或作废房东验收单', async () => {
+      const dataSource = app.get(DataSource);
+      const checkout = await dataSource
+        .getRepository(Checkout)
+        .findOneByOrFail({ masterLeaseId });
+      const role = await dataSource.getRepository(Role).save({
+        code: `lease_only_${Date.now()}`,
+        name: '仅租客权限',
+        permissions: ['lease:view', 'lease:manage'],
+        system: false,
+      });
+      const user = await dataSource.getRepository(User).save({
+        phone: randomPhone(),
+        username: '低权限测试账号',
+        passwordHash: await bcrypt.hash('test-only-password', 10),
+        roleId: role.id,
+      });
+      const token = await new JwtService({
+        secret: process.env.JWT_SECRET,
+      }).signAsync({ sub: user.id });
+      const headers = { Authorization: `Bearer ${token}` };
+      const list = await http()
+        .get('/api/v1/staff/checkouts')
+        .set(headers)
+        .expect(200);
+      expect(
+        list.body.data.items.some((item: any) => item.id === checkout.id),
+      ).toBe(false);
+      await http()
+        .get(`/api/v1/staff/checkouts/${checkout.id}`)
+        .set(headers)
+        .expect(403);
+      await http()
+        .post(`/api/v1/staff/checkouts/${checkout.id}/void`)
+        .set(headers)
+        .send({ reason: '越权测试' })
+        .expect(403);
+    });
   });
 
   describe('总表抄表回写应付水电（PENDING→UNPAID）', () => {
     let masterLeaseId: string;
+    let currentReadingId: string;
+    let utilityExpenseId: string;
     const start = today().subtract(2, 'month');
 
     it('两个月前起租的合同签约生效：当期应付出账，总表读数缺失置 PENDING', async () => {
@@ -326,7 +391,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
           powerValue: 500,
         })
         .expect(201);
-      await http()
+      const currentReading = await http()
         .post(`/api/v1/staff/master-leases/${masterLeaseId}/meter-readings`)
         .set(account.headers)
         .send({
@@ -335,6 +400,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
           powerValue: 650,
         })
         .expect(201);
+      currentReadingId = currentReading.body.data.waterReading.id;
 
       const expenses = await http()
         .get(`/api/v1/staff/expenses?masterLeaseId=${masterLeaseId}`)
@@ -344,10 +410,82 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
         (e: any) => e.items.length > 1 && e.status === 'UNPAID',
       );
       expect(completed).toBeDefined();
+      utilityExpenseId = completed.id;
       const water = completed.items.find((i: any) => i.name === '水费');
       const power = completed.items.find((i: any) => i.name === '电费');
       expect(Number(water.amount)).toBe(120); // 30 吨 × 4
       expect(Number(power.amount)).toBe(120); // 150 度 × 0.8
+    });
+
+    it('已付总表更正先产生待追回义务，实际追回后结清并保留审计', async () => {
+      await http()
+        .post(`/api/v1/staff/expenses/${utilityExpenseId}/pay`)
+        .set(account.headers)
+        .send({ requestId: randomUUID(), amount: 240, method: 'BANK_TRANSFER' })
+        .expect(201);
+      const corrected = await http()
+        .patch(
+          `/api/v1/staff/master-leases/meter-readings/${currentReadingId}/correct`,
+        )
+        .set(account.headers)
+        .send({ value: 120, reason: '期末水表录高' })
+        .expect(200);
+      expect(corrected.body.data.recalculatedExpenseIds).toContain(
+        utilityExpenseId,
+      );
+      expect(corrected.body.data.recoveryRequiredExpenseIds).toContain(
+        utilityExpenseId,
+      );
+
+      let expense = await http()
+        .get(`/api/v1/staff/expenses/${utilityExpenseId}`)
+        .set(account.headers)
+        .expect(200);
+      expect(expense.body.data).toMatchObject({
+        totalAmount: 200,
+        paidAmount: 240,
+        status: 'REFUND_PENDING',
+      });
+      expect(
+        expense.body.data.disbursements.map((item: any) => item.amount),
+      ).toEqual([240]);
+
+      const recoveryInput = {
+        requestId: randomUUID(),
+        amount: 40,
+        method: 'BANK_TRANSFER',
+      };
+      const recovery = await http()
+        .post(`/api/v1/staff/expenses/${utilityExpenseId}/recover`)
+        .set(account.headers)
+        .send(recoveryInput)
+        .expect(201);
+      const replay = await http()
+        .post(`/api/v1/staff/expenses/${utilityExpenseId}/recover`)
+        .set(account.headers)
+        .send(recoveryInput)
+        .expect(201);
+      expect(replay.body.data).toEqual(recovery.body.data);
+      expense = await http()
+        .get(`/api/v1/staff/expenses/${utilityExpenseId}`)
+        .set(account.headers)
+        .expect(200);
+      expect(expense.body.data).toMatchObject({
+        totalAmount: 200,
+        paidAmount: 200,
+        status: 'PAID',
+      });
+      expect(
+        expense.body.data.disbursements.map((item: any) => item.amount),
+      ).toEqual(expect.arrayContaining([240, -40]));
+      const history = await http()
+        .get(`/api/v1/staff/expenses/${utilityExpenseId}/history`)
+        .set(account.headers)
+        .expect(200);
+      expect(history.body.data[0]).toMatchObject({
+        action: 'READING_CORRECTION',
+        reason: '期末水表录高',
+      });
     });
   });
 
@@ -386,7 +524,7 @@ describe('MasterLeases & Expenses（房东侧闭环，e2e）', () => {
       await http()
         .post(`/api/v1/staff/expenses/${depositExpense.id}/pay`)
         .set(account.headers)
-        .send({ amount: 3000, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 3000, method: 'CASH' })
         .expect(201);
     });
 

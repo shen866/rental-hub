@@ -23,7 +23,7 @@ export class ApartmentDeliveryOverdueJob {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 每日 00:10 检测交付逾期（上海时区，晚于出账触发 5 分钟，避免并发） */
+  /** 每日 UTC 00:10 检测交付逾期（晚于出账触发 5 分钟，避免并发） */
   @Cron('10 0 * * *', { timeZone: BUSINESS_TIME_ZONE })
   async checkOverdue(): Promise<void> {
     const overdueApartments =

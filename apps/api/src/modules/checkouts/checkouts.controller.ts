@@ -17,6 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
+import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
@@ -36,21 +37,27 @@ export class CheckoutsController {
   constructor(private readonly checkoutService: CheckoutService) {}
 
   @Get()
-  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
-  @ApiOperation({ summary: '验收单列表（可按状态筛选，双侧共用）' })
+  @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.MASTER_LEASE_VIEW)
+  @ApiOperation({ summary: '验收单列表（按权限过滤双侧数据）' })
   @ApiOkResponse({ type: PaginatedResponse(Checkout) })
-  list(@Query() query: ListCheckoutsQueryDto) {
-    return this.checkoutService.list(query.status, query.page, query.pageSize);
+  list(@CurrentUser() user: User, @Query() query: ListCheckoutsQueryDto) {
+    return this.checkoutService.list(
+      user,
+      query.status,
+      query.page,
+      query.pageSize,
+    );
   }
 
   @Get(':id')
-  @RequirePermissions(PERMISSIONS.LEASE_VIEW)
+  @RequireAny(PERMISSIONS.LEASE_VIEW, PERMISSIONS.MASTER_LEASE_VIEW)
   @ApiOperation({ summary: '验收单详情（含结算单快照）' })
   @ApiNotFoundResponse({ description: '验收单不存在' })
   getById(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
   ): Promise<Checkout & { settlement: Settlement | null }> {
-    return this.checkoutService.getById(id);
+    return this.checkoutService.getById(id, user);
   }
 
   @Post(':id/settle')
@@ -71,7 +78,7 @@ export class CheckoutsController {
   }
 
   @Post(':id/void')
-  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @RequireAny(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.MASTER_LEASE_MANAGE)
   @ApiOperation({
     summary: '作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）',
   })
@@ -80,8 +87,9 @@ export class CheckoutsController {
   @ApiBadRequestResponse({ description: '仅待结算或已结算的验收单可以作废' })
   void(
     @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
     @Body() dto: VoidCheckoutDto,
   ): Promise<Checkout & { settlement: Settlement | null }> {
-    return this.checkoutService.void(id, dto.reason);
+    return this.checkoutService.void(id, dto.reason, user);
   }
 }

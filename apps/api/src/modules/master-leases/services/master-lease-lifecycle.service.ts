@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
-import { startOfDay } from '../../../common/utils/date.util';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
@@ -94,7 +94,7 @@ export class MasterLeaseLifecycleService {
     }
     const previousStatus = masterLease.status;
     const restored = startOfDay(masterLease.endDate).isBefore(
-      startOfDay(new Date()),
+      startOfDay(businessDateStart()),
       'day',
     )
       ? MasterLeaseStatus.EXPIRED
