@@ -8,11 +8,15 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, rootDir, '');
 
   const apiTarget = env.VITE_API_TARGET ?? 'http://localhost:3006';
+  // 部署基路径：子路径部署（如 /rental-hub/）时由 Dockerfile 的 VITE_BASE_PATH 注入；
+  // 本地开发不设置，保持根路径。
+  const base = process.env.VITE_BASE_PATH ?? env.VITE_BASE_PATH ?? '/';
   // Docker 热更新开发（docker-compose.dev.yml 的 web 服务）注入 DOCKERIZED=true：
   // 需监听 0.0.0.0 供宿主机访问、开启轮询监听（bind mount 下 inotify 事件不可靠）
   const dockerized = process.env.DOCKERIZED === 'true';
 
   return {
+    base,
     envDir: rootDir,
     plugins: [react()],
     server: {
