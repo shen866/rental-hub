@@ -15,61 +15,61 @@ strategy:
 
 stages:
   - stage:
-      name: verify
-      displayName: 校验
-      strategy: naturally
-      trigger: auto
-      steps:
-        - step: shell@agent
-          name: verify
-          displayName: lint / typecheck / test
-          hostGroupID: tx4c
-          script: |
-            set -eu
-            cd /opt/rental-hub
-            ./deploy/ci.sh
+    name: verify
+    displayName: 校验
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: verify
+        displayName: lint / typecheck / test
+        hostGroupID: tx4c
+        script: |
+          set -eu
+          cd /opt/rental-hub
+          ./deploy/ci.sh
 
   - stage:
-      name: build
-      displayName: 构建镜像
-      strategy: naturally
-      trigger: auto
-      steps:
-        - step: shell@agent
-          name: build
-          displayName: docker build api/web
-          hostGroupID: tx4c
-          script: |
-            set -eu
-            cd /opt/rental-hub
-            ./deploy/build.sh
+    name: build
+    displayName: 构建镜像
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: build
+        displayName: docker build api/web
+        hostGroupID: tx4c
+        script: |
+          set -eu
+          cd /opt/rental-hub
+          ./deploy/build.sh
 
   - stage:
-      name: deploy-staging
-      displayName: 部署 staging
-      strategy: naturally
-      trigger: auto
-      steps:
-        - step: shell@agent
-          name: deploy-staging
-          displayName: deploy staging
-          hostGroupID: tx4c
-          script: |
-            set -eu
-            cd /opt/rental-hub
-            ./deploy/release.sh --env staging
+    name: deploy-staging
+    displayName: 部署 staging
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: deploy-staging
+        displayName: deploy staging
+        hostGroupID: tx4c
+        script: |
+          set -eu
+          cd /opt/rental-hub
+          ./deploy/release.sh --env staging
 
   - stage:
-      name: deploy-production
-      displayName: 部署 production（手动）
-      strategy: naturally
-      trigger: manual
-      steps:
-        - step: shell@agent
-          name: deploy-production
-          displayName: deploy production
-          hostGroupID: tx4c
-          script: |
-            set -eu
-            cd /opt/rental-hub
-            ./deploy/release.sh --env production
+    name: deploy-production
+    displayName: 部署 production（手动）
+    strategy: naturally
+    trigger: manual
+    steps:
+      - step: shell@agent
+        name: deploy-production
+        displayName: deploy production
+        hostGroupID: tx4c
+        script: |
+          set -eu
+          cd /opt/rental-hub
+          ./deploy/release.sh --env production
