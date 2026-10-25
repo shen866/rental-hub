@@ -12,6 +12,14 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
+# 读取根目录 .env（构建期变量，如子路径部署的 VITE_BASE_PATH）；与 deploy.sh 行为一致
+if [ -f "$ROOT_DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  . "$ROOT_DIR/.env"
+  set +a
+fi
+
 SKIP_GIT=false
 TAG=""
 while [ $# -gt 0 ]; do
@@ -60,8 +68,11 @@ mkdir -p "$ROOT_DIR/deploy/.state"
 echo "→ 构建 api：$IMAGE_PREFIX/api:$TAG"
 docker build -f apps/api/Dockerfile -t "$IMAGE_PREFIX/api:$TAG" .
 
-echo "→ 构建 web：$IMAGE_PREFIX/web:$TAG"
-docker build -f apps/web/Dockerfile -t "$IMAGE_PREFIX/web:$TAG" .
+echo "→ 构建 web：$IMAGE_PREFIX/web:$TAG（base=${VITE_BASE_PATH:-/}）"
+docker build \
+  --build-arg "VITE_BASE_PATH=${VITE_BASE_PATH:-/}" \
+  -f apps/web/Dockerfile \
+  -t "$IMAGE_PREFIX/web:$TAG" .
 
 printf '%s\n' "$TAG" >"$ROOT_DIR/deploy/.state/built-tag"
 printf '%s\n' "$IMAGE_PREFIX" >"$ROOT_DIR/deploy/.state/built-prefix"

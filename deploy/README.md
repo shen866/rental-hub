@@ -71,6 +71,27 @@ cd /opt/rental-hub
 - 80/443：按需开放，由宿主机 Nginx/Caddy 转发到 `WEB_HTTP_PORT`。
 - 5432：不要开放。
 
+### 子路径部署（可选）
+
+默认按根路径 `/` 构建和访问。如果 80 端口还要挂其他服务，可以把应用放到子路径：
+
+1. `.env` 增加 `VITE_BASE_PATH=/rental-hub/`
+2. Caddy 增加前缀路由（`handle_path` 会去掉前缀再转发给 web 容器）：
+
+```caddyfile
+:80 {
+    redir /rental-hub /rental-hub/
+    handle_path /rental-hub/* {
+        reverse_proxy 127.0.0.1:5178
+    }
+    # 其他服务...
+}
+```
+
+3. 重新构建并部署。`build.sh` 会把 `VITE_BASE_PATH` 作为构建参数传给 web 镜像；前端会自动把资源、路由和 `/api/v1` 请求都挂到该前缀下，api 服务无需改动。
+
+> 切回根路径：把 `VITE_BASE_PATH` 改成 `/`（或删掉）并移除 Caddy 前缀，然后重新构建部署。
+
 ## 4. Gitee Go 主机组
 
 1. Gitee 企业/仓库 → 流水线 → 开启 Gitee Go。

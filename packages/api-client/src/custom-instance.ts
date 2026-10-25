@@ -4,6 +4,17 @@
  * customInstance<T>(url, options) 形式调用，返回值需符合 orval fetch client 的
  * { data, status, headers } 约定。
  */
+/**
+ * 部署基路径（Vite 注入的 BASE_URL，如 /rental-hub/）。
+ * 生成代码里的请求是 /api/v1/... 这种根路径，宿主机把应用挂在子路径时需补上前缀。
+ */
+const BASE_URL =
+  (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ??
+  '/';
+const BASE_PATH = BASE_URL.replace(/\/$/, '');
+const withBase = (url: string) =>
+  url.startsWith('/') ? `${BASE_PATH}${url}` : url;
+
 export const customInstance = async <T>(
   url: string,
   options: RequestInit = {},
@@ -15,14 +26,15 @@ export const customInstance = async <T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(withBase(url), { ...options, headers });
   const body = await parseBody(response);
 
   if (!response.ok) {
     if (response.status === 401 && !url.includes('/api/v1/staff/auth/')) {
       localStorage.removeItem('token');
-      if (window.location.pathname !== '/login') {
-        window.location.href = '/login';
+      const loginPath = `${BASE_PATH}/login`;
+      if (window.location.pathname !== loginPath) {
+        window.location.href = loginPath;
       }
     }
     throw new ApiError(response.status, extractMessage(body), body);
