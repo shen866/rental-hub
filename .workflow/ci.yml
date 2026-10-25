@@ -11,16 +11,16 @@ triggers:
 
 stages:
   - stage:
-      name: verify
-      displayName: 校验
-      strategy: naturally
-      trigger: auto
-      steps:
-        - step: shell@agent
-          name: verify
-          displayName: lint / typecheck / test
-          hostGroupID: tx4c
-          script: |
-            set -eu
-            cd /opt/rental-hub
-            ./deploy/ci.sh
+    name: verify
+    displayName: 校验
+    strategy: naturally
+    trigger: auto
+    steps:
+      - step: shell@agent
+        name: verify
+        displayName: lint / typecheck / test
+        hostGroupID: tx4c
+        script: |
+          set -eu
+          cd /opt/rental-hub
+          ./deploy/ci.sh
