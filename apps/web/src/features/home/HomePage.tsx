@@ -17,6 +17,7 @@ import {
 } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { money } from '../../lib/format';
+import { HomeFunctionGrid } from './HomeFunctionGrid';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -85,6 +86,7 @@ export default function HomePage() {
         <div className="overview-heading">
           <span>经营概览</span>
           <Selector
+            className="soft-selector"
             options={[{ label: '本月', value: '本月' }]}
             value={[period]}
             onChange={(value) => setPeriod(value[0] ?? '本月')}
@@ -95,9 +97,8 @@ export default function HomePage() {
           <strong>
             <small>¥</small> {receivable.toLocaleString('zh-CN')}
           </strong>
-          <em>实时台账</em>
         </div>
-        <div className="metrics-grid">
+        <div className="metrics-grid metrics-grid-primary">
           <Metric
             label="待收金额"
             value={money(pending?.pendingAmount ?? 0)}
@@ -114,58 +115,21 @@ export default function HomePage() {
             value={`${occupied} / ${roomCount}`}
             note={`出租率 ${roomCount ? ((occupied / roomCount) * 100).toFixed(1) : '0.0'}%`}
           />
+        </div>
+        <div className="metrics-grid metrics-grid-secondary">
+          <Metric label="本月应付" value={money(overview?.payable ?? 0)} />
+          <Metric label="本月毛利" value={money(overview?.grossProfit ?? 0)} />
+          <Metric label="水电差价" value={money(overview?.utilityDiff ?? 0)} />
           <Metric
-            label="本月应付"
-            value={money(overview?.payable ?? 0)}
-            note="房东租金及经营支出"
-          />
-          <Metric
-            label="本月毛利"
-            value={money(overview?.grossProfit ?? 0)}
-            note="应收减应付"
-          />
-          <Metric
-            label="水电差价"
-            value={money(overview?.utilityDiff ?? 0)}
-            note="分表费用减总表费用"
-          />
-          <Metric
+            className="vacancy-cost"
             label="空置成本"
             value={
               overview?.vacancyCost === null
                 ? '历史未知'
                 : money(overview?.vacancyCost ?? 0)
             }
-            note="按可租房间分摊"
           />
         </div>
-      </section>
-      <section className="quick-actions" aria-label="快捷操作">
-        <button type="button" onClick={() => void navigate('/meter-readings')}>
-          <span>⌁</span>
-          <b>抄表</b>
-          <small>{readings.length} 项待办</small>
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            void navigate(firstBill ? `/bills/${firstBill.id}` : '/bills')
-          }
-        >
-          <span>¥</span>
-          <b>收款</b>
-          <small>自动销账</small>
-        </button>
-        <button type="button" onClick={() => void navigate('/checkouts')}>
-          <span>✓</span>
-          <b>退租</b>
-          <small>{pendingCheckouts.length} 项待办</small>
-        </button>
-        <button type="button" onClick={() => void navigate('/finance')}>
-          <span>↗</span>
-          <b>对账</b>
-          <small>经营账本</small>
-        </button>
       </section>
       <section className="task-section">
         <SectionTitle title="今天该处理" extra={`全部 ${taskCount} 项`} />
@@ -220,6 +184,7 @@ export default function HomePage() {
           </div>
         )}
       </section>
+      <HomeFunctionGrid firstUnpaidBillId={firstBill?.id} />
       <section className="property-glance">
         <SectionTitle title="公寓经营" extra="查看房源" to="/apartments" />
         {apartments.slice(0, 4).map((apartment) => {
