@@ -59,6 +59,7 @@ export default function ApartmentDeliveryActions({
   return (
     <div className="apartment-delivery-actions">
       <Selector
+        className="soft-selector"
         options={[
           { label: '正常经营', value: 'NORMAL' },
           { label: '装修中', value: 'RENOVATING' },

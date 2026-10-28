@@ -143,6 +143,7 @@ export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={[
                 { label: '完整月租（不退）', value: 'MONTHLY' },
                 { label: '转日租多退少补', value: 'DAILY' },
@@ -196,6 +197,7 @@ export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={[
                 { label: '银行转账', value: 'BANK_TRANSFER' },
                 { label: '微信支付', value: 'WECHAT' },

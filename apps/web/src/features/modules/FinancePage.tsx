@@ -50,7 +50,12 @@ export default function FinancePage() {
         <Metric label="当前待收" value={money(pending?.pendingAmount ?? 0)} />
       </div>
       <SectionTitle title="现金流水（每类最多加载 100 笔）" />
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={setTab}
+      >
         <Tabs.Tab title="收款记录" key="收款记录" />
         <Tabs.Tab title="付款记录" key="付款记录" />
       </Tabs>

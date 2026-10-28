@@ -120,6 +120,7 @@ export default function MasterLeaseForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={(apartmentsQuery.data?.data.items ?? []).map(
               (apartment) => ({
                 label: `${apartment.name} · ${apartment.address}`,
@@ -135,6 +136,7 @@ export default function MasterLeaseForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={(landlordsQuery.data?.data.items ?? []).map(
               (landlord) => ({
                 label: `${landlord.name} · ${landlord.phone}`,
@@ -176,6 +178,7 @@ export default function MasterLeaseForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={[
               { label: '月付', value: 'MONTHLY' },
               { label: '季付', value: 'QUARTERLY' },
@@ -238,6 +241,7 @@ export default function MasterLeaseForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={[
               { label: '保存草稿，稍后激活', value: 'DRAFT' },
               { label: '立即生效', value: 'ACTIVE' },

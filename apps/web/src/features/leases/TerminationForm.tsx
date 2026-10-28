@@ -145,6 +145,7 @@ export default function TerminationForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={[
               { value: 'TENANT', label: '租客单方' },
               { value: 'LANDLORD', label: '房东单方' },
@@ -159,6 +160,7 @@ export default function TerminationForm({
           {...selectorValueProps}
         >
           <Selector
+            className="soft-selector"
             options={[
               { value: 'INITIATE', label: '两阶段：稍后验收结算' },
               { value: 'SETTLE', label: '一步完成验收结算' },
@@ -174,6 +176,7 @@ export default function TerminationForm({
               {...selectorValueProps}
             >
               <Selector
+                className="soft-selector"
                 options={[
                   { value: 'MONTHLY', label: '完整月租' },
                   { value: 'DAILY', label: '独立日租' },

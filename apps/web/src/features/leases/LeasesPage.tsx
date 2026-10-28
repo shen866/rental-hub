@@ -43,11 +43,14 @@ export default function LeasesPage() {
         }
       />
       <SearchBar
+        className="soft-search-bar"
         placeholder="搜索租客、手机号或房间"
         value={query}
         onChange={setQuery}
       />
       <Tabs
+        className="soft-tabs"
+        stretch={false}
         activeKey={tab}
         onChange={(key) => setParams(key === '全部' ? {} : { status: key })}
       >

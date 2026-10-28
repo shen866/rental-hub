@@ -53,11 +53,14 @@ export default function ApartmentsPage() {
         }
       />
       <SearchBar
+        className="soft-search-bar"
         placeholder="搜索公寓名称或地址"
         value={query}
         onChange={setQuery}
       />
       <Tabs
+        className="soft-tabs"
+        stretch={false}
         activeKey={filter}
         onChange={(key) => setParams(key === '全部' ? {} : { status: key })}
       >

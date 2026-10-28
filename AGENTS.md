@@ -7,7 +7,7 @@
 本项目是公寓租赁管理系统的全栈 monorepo，采用 pnpm workspace（Node 22 + pnpm 10）：
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/web`：React 19 + Vite 8 前端 SPA（`@rental-hub/web`，UI 组件库为 antd 6）
+- `apps/web`：React 19 + Vite 8 前端 SPA（`@rental-hub/web`，UI 组件库为 antd-mobile 5）
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
 业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、投资测算（收益计算）、数据迁移、初始化向导等。

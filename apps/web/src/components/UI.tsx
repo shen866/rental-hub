@@ -12,14 +12,16 @@ export function Metric({
   value,
   note,
   danger,
+  className = '',
 }: {
   label: string;
   value: string;
   note?: string;
   danger?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="metric">
+    <div className={`metric ${className}`}>
       <span>{label}</span>
       <strong className={danger ? 'danger-text' : ''}>{value}</strong>
       {note && <small>{note}</small>}
