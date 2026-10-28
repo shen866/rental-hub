@@ -11,8 +11,8 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-# Gitee Go Agent 可能使用非登录 shell；补上 mise / 用户级安装的 PATH
-export PATH="$HOME/.local/bin:$HOME/.local/share/mise/shims:$PATH"
+# Gitee Go Agent 可能使用非登录 shell；补上用户级安装的 PATH
+export PATH="$HOME/.local/bin:$PATH"
 
 SKIP_GIT=false
 for arg in "$@"; do
