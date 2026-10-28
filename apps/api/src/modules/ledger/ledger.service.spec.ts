@@ -1,0 +1,187 @@
+import { DataSource } from 'typeorm';
+import { Apartment } from '../apartments/entities/apartment.entity';
+import { Room, RoomStatus } from '../apartments/entities/room.entity';
+import { BillCategory } from '../bills/entities/bill-item.entity';
+import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
+import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
+import { Deposit } from '../leases/entities/deposit.entity';
+import { LeaseStatus, RentCycle } from '../leases/entities/lease.entity';
+import { Lease } from '../leases/entities/lease.entity';
+import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
+import { Expense } from '../expenses/entities/expense.entity';
+import { LandlordDepositTransactionType } from '../master-leases/entities/landlord-deposit-transaction.entity';
+import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../master-leases/entities/master-lease.entity';
+import { LedgerService } from './ledger.service';
+
+const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+/** 历史台账参考边界：不依赖当前房态、当前合同单价或押金冗余快照。 */
+describe('LedgerService historical snapshots', () => {
+  it('保留核销原收入、单列损失，并按合同区间/条目/流水重建历史月', async () => {
+    const periodBill = {
+      id: 'b1',
+      billingDate: utc('2025-01-01'),
+      source: BillSource.PERIODIC,
+      status: BillStatus.WRITTEN_OFF,
+      totalAmount: 1000,
+      paidAmount: 200,
+      lease: { importHandover: null },
+      items: [
+        {
+          category: BillCategory.RENT,
+          amount: 900,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+        {
+          category: BillCategory.UTILITY,
+          amount: 100,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+      ],
+    };
+    const historicalLease = {
+      id: 'l1',
+      roomId: 'r1',
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-03-31'),
+      status: LeaseStatus.TERMINATED,
+      rentCycle: RentCycle.QUARTERLY,
+      rentAmount: 3000,
+      importHandover: null,
+    };
+    const currentLeaseOutsidePeriod = {
+      ...historicalLease,
+      id: 'l2',
+      startDate: utc('2026-01-01'),
+      endDate: null,
+      status: LeaseStatus.ACTIVE,
+      rentAmount: 99999,
+    };
+    const masterLease = {
+      id: 'ml1',
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-12-31'),
+      status: MasterLeaseStatus.TERMINATED,
+      rentCycle: RentCycle.YEARLY,
+      rentAmount: 12000,
+    };
+    const expense = {
+      billingDate: utc('2025-02-01'),
+      totalAmount: 500,
+      items: [
+        {
+          category: ExpenseCategory.UTILITY,
+          amount: 80,
+          periodStart: utc('2025-01-01'),
+          periodEnd: utc('2025-01-31'),
+        },
+      ],
+    };
+    const tenantDeposit = {
+      paidAmount: 0,
+      refundedAmount: 10000,
+      deductedAmount: 0,
+      transactions: [
+        {
+          type: DepositTransactionType.CHARGE,
+          amount: 1000,
+          createdAt: utc('2025-01-02'),
+        },
+        {
+          type: DepositTransactionType.REFUND,
+          amount: 100,
+          createdAt: utc('2025-01-20'),
+        },
+        {
+          type: DepositTransactionType.REFUND,
+          amount: 900,
+          createdAt: utc('2025-02-02'),
+        },
+      ],
+    };
+    const landlordDeposit = {
+      paidAmount: 0,
+      refundedAmount: 10000,
+      deductedAmount: 0,
+      transactions: [
+        {
+          type: LandlordDepositTransactionType.PAY,
+          amount: 500,
+          paidAt: utc('2025-01-02'),
+        },
+        {
+          type: LandlordDepositTransactionType.RECOVER,
+          amount: 50,
+          paidAt: utc('2025-01-20'),
+        },
+        {
+          type: LandlordDepositTransactionType.RECOVER,
+          amount: 450,
+          paidAt: utc('2025-02-02'),
+        },
+      ],
+    };
+    const repos = new Map<unknown, unknown>([
+      [
+        Apartment,
+        { findOne: jest.fn().mockResolvedValue({ id: 'a1' }), find: jest.fn() },
+      ],
+      [
+        Room,
+        {
+          find: jest.fn().mockResolvedValue([
+            {
+              id: 'r1',
+              status: RoomStatus.SELF_USE,
+              createdAt: utc('2024-01-01'),
+            },
+          ]),
+        },
+      ],
+      [
+        Lease,
+        {
+          find: jest
+            .fn()
+            .mockResolvedValue([historicalLease, currentLeaseOutsidePeriod]),
+        },
+      ],
+      [MasterLease, { find: jest.fn().mockResolvedValue([masterLease]) }],
+      [Bill, { find: jest.fn().mockResolvedValue([periodBill]) }],
+      [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
+      [Deposit, { find: jest.fn().mockResolvedValue([tenantDeposit]) }],
+      [
+        LandlordDeposit,
+        { find: jest.fn().mockResolvedValue([landlordDeposit]) },
+      ],
+    ]);
+    const service = new LedgerService({
+      getRepository: (entity: unknown) => repos.get(entity),
+    } as unknown as DataSource);
+
+    const result = await service.apartmentPeriod('a1', '2025-01');
+
+    expect(result).toMatchObject({
+      receivable: 1000,
+      writeOffLoss: 800,
+      payable: 0,
+      grossProfit: 200,
+      utilityDiff: 20,
+      rentCoverage: 1,
+      occupancy: null,
+      vacancyCost: null,
+      totalRoomCount: 1,
+      occupiedRoomCount: 1,
+      effectiveLeaseCount: 1,
+      tenantDepositNet: 900,
+      landlordDepositNet: 450,
+      depositNetPosition: 450,
+    });
+  });
+});

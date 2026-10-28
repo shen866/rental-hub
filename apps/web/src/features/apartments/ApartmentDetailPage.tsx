@@ -17,8 +17,10 @@ import {
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from '../modules/MasterLeaseForm';
+import LeaseForm from '../leases/LeaseForm';
 import ApartmentDeliveryActions from './ApartmentDeliveryActions';
 import RoomBatchForm from './RoomBatchForm';
+import RoomMatrix from './RoomMatrix';
 import { apartmentStatusText, operationStatusText } from './apartmentStatus';
 import './apartment-detail.css';
 
@@ -29,8 +31,10 @@ export default function ApartmentDetailPage() {
   const [tab, setTab] = useState('房间');
   const [roomsOpen, setRoomsOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
+  const [rentingOpen, setRentingOpen] = useState(false);
+  const [rentingRoomId, setRentingRoomId] = useState('');
   const [activatingId, setActivatingId] = useState('');
-  const { overview, refresh } = useRentalData();
+  const { overview, leases, refresh } = useRentalData();
   const apartmentQuery = useApartmentsControllerGetById(id ?? '', {
     query: { enabled: Boolean(id) },
   });
@@ -66,7 +70,11 @@ export default function ApartmentDetailPage() {
     return (
       <div className="page">
         <DetailHeader title="公寓详情" />
-        <p className="empty-note">未找到该公寓</p>
+        <ListState
+          error={apartmentQuery.error}
+          onRetry={() => void apartmentQuery.refetch()}
+        />
+        {!apartmentQuery.isError && <p className="empty-note">未找到该公寓</p>}
       </div>
     );
   }
@@ -102,7 +110,12 @@ export default function ApartmentDetailPage() {
           }}
         />
       </section>
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={setTab}
+      >
         {['房间', '拿房合同', '基础资料'].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}
@@ -122,38 +135,22 @@ export default function ApartmentDetailPage() {
             </Button>
           </div>
           <ListState empty={!rooms} />
-          <div className="room-grid">
-            {apartment.rooms.map((room) => {
-              const content = (
-                <>
-                  <strong>{room.roomNo}</strong>
-                  <span>{room.layout || statusText(room.status)}</span>
-                  <small>
-                    {room.targetRent
-                      ? money(room.targetRent)
-                      : statusText(room.status)}
-                  </small>
-                </>
-              );
-              return room.status === 'OCCUPIED' ? (
-                <Button
-                  fill="none"
-                  key={room.id}
-                  className={`room-card ${room.status.toLowerCase()}`}
-                  onClick={() => void navigate('/leases')}
-                >
-                  {content}
-                </Button>
-              ) : (
-                <div
-                  key={room.id}
-                  className={`room-card ${room.status.toLowerCase()}`}
-                >
-                  {content}
-                </div>
-              );
-            })}
-          </div>
+          <RoomMatrix
+            rooms={apartment.rooms}
+            leases={leases}
+            onRoomSelect={(room, lease) => {
+              if (lease?.status === 'TERMINATING') {
+                void navigate('/checkouts');
+              } else if (lease) {
+                void navigate(`/leases/${lease.id}`);
+              } else if (room.status === 'VACANT') {
+                setRentingRoomId(room.id);
+                setRentingOpen(true);
+              } else {
+                Toast.show(`该房间当前为${statusText(room.status)}状态`);
+              }
+            }}
+          />
         </section>
       )}
       {tab === '拿房合同' && (
@@ -169,6 +166,8 @@ export default function ApartmentDetailPage() {
           </div>
           <ListState
             loading={masterLeases.isLoading}
+            error={masterLeases.error}
+            onRetry={() => void masterLeases.refetch()}
             empty={!contracts.length}
           />
           {contracts.map((lease) => (
@@ -240,6 +239,16 @@ export default function ApartmentDetailPage() {
         onClose={() => setLeaseOpen(false)}
         onSaved={() => {
           void refresh();
+        }}
+      />
+      <LeaseForm
+        key={rentingRoomId || 'unselected'}
+        initialRoomId={rentingRoomId}
+        open={rentingOpen}
+        onClose={() => setRentingOpen(false)}
+        onSaved={() => {
+          void refresh();
+          void apartmentQuery.refetch();
         }}
       />
     </div>

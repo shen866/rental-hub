@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -133,7 +134,7 @@ describe('Bills 列表分页与筛选 (e2e)', () => {
     await http()
       .post(`/api/v1/staff/bills/${firstNewBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 800, method: 'CASH' })
+      .send({ requestId: randomUUID(), amount: 800, method: 'CASH' })
       .expect(201);
   });
 

@@ -47,6 +47,7 @@ export class MasterLeaseTerminationTaskStep {
   @Column({
     type: 'enum',
     enum: MasterLeaseTerminationStepType,
+    enumName: 'master_lease_termination_task_steps_type_enum',
   })
   stepType: MasterLeaseTerminationStepType;
 
@@ -80,7 +81,10 @@ export class MasterLeaseTerminationTaskStep {
   @ManyToOne(() => MasterLeaseTerminationTask, (task) => task.steps, {
     onDelete: 'CASCADE',
   })
-  @JoinColumn({ name: 'taskId' })
+  @JoinColumn({
+    name: 'taskId',
+    foreignKeyConstraintName: 'FK_master_lease_termination_steps_task',
+  })
   task: MasterLeaseTerminationTask;
 
   @CreateDateColumn()

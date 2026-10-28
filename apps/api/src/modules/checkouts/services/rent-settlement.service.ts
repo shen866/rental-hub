@@ -52,6 +52,7 @@ export class RentSettlementService {
       horizon: terminateDate,
       manager,
       ignoreReadings: true,
+      forTermination: true,
     });
     const bills = await manager.getRepository(Bill).find({
       where: {

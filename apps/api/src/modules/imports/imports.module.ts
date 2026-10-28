@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
+import { AuditModule } from '../audit/audit.module';
 import { MasterLeaseDepositModule } from '../master-leases/master-lease-deposit.module';
 import { ImportBatch } from './entities/import-batch.entity';
 import { ApartmentMasterLeaseImporter } from './importers/apartment-master-lease-importer';
@@ -19,6 +20,7 @@ import { ImportsService } from './imports.service';
  */
 @Module({
   imports: [
+    AuditModule,
     TypeOrmModule.forFeature([ImportBatch]),
     ApartmentsModule,
     MasterLeaseDepositModule,

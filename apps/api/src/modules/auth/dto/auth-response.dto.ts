@@ -20,8 +20,8 @@ export class AuthUserDto {
     system: boolean;
   } | null;
 
-  /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
-  passwordChangedAt?: Date | null;
+  /** 停用时间；非空表示账号不可登录 */
+  disabledAt?: Date | null;
 
   createdAt: Date;
 

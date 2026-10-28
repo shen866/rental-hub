@@ -57,6 +57,7 @@ packages/api-client/src/generated
 # temp directory
 .temp
 .tmp
+.superpowers/
 
 # Runtime data
 pids

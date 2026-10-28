@@ -1,10 +1,15 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { DataSource, In, IsNull, Not } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { Bill } from '../../bills/entities/bill.entity';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
+import { assertCheckoutView, CheckoutAccess } from './checkout-access';
 
 /** 验收单查询（双侧共用）：列表附带结算快照与结算账单收付状态，详情附带最新结算单 */
 @Injectable()
@@ -16,9 +21,10 @@ export class CheckoutQueryService {
    * 每项附带结算单快照与结算账单收付状态，供列表直接展示「待补收 / 待退付 / 已结清」。
    */
   async list(
-    status?: CheckoutStatus,
-    page?: number,
-    pageSize?: number,
+    status: CheckoutStatus | undefined,
+    page: number | undefined,
+    pageSize: number | undefined,
+    access: CheckoutAccess,
   ): Promise<
     PaginatedResult<
       Checkout & {
@@ -29,10 +35,19 @@ export class CheckoutQueryService {
       }
     >
   > {
+    if (!access.leaseView && !access.masterLeaseView) {
+      throw new ForbiddenException('缺少验收单查看权限');
+    }
+    const sideWhere =
+      access.leaseView && access.masterLeaseView
+        ? {}
+        : access.leaseView
+          ? { leaseId: Not(IsNull()) }
+          : { masterLeaseId: Not(IsNull()) };
     const result = await paginate(
       this.dataSource.getRepository(Checkout),
       {
-        where: { ...(status ? { status } : {}) },
+        where: { ...sideWhere, ...(status ? { status } : {}) },
         relations: {
           lease: { room: { apartment: true }, tenant: true },
           masterLease: { apartment: true, landlord: true },
@@ -81,7 +96,7 @@ export class CheckoutQueryService {
   }
 
   /** 验收单详情（含结算单快照与双侧关联） */
-  async getById(id: string) {
+  async getById(id: string, access: CheckoutAccess) {
     const checkout = await this.dataSource.getRepository(Checkout).findOne({
       where: { id },
       relations: {
@@ -90,6 +105,7 @@ export class CheckoutQueryService {
       },
     });
     if (!checkout) throw new NotFoundException('验收单不存在');
+    assertCheckoutView(checkout, access);
     const settlement = await this.dataSource.getRepository(Settlement).findOne({
       where: { checkoutId: id },
       order: { createdAt: 'DESC' },

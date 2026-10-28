@@ -14,6 +14,7 @@ import { ListRolesQueryDto } from './dto/list-roles-query.dto';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { PERMISSIONS } from './permissions.constants';
+import { AuditService } from '../audit';
 
 /** 角色管理：系统预置角色 + 自定义角色（独立部署，全局角色） */
 type SystemRolePreset = Pick<
@@ -48,6 +49,7 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
       PERMISSIONS.INVESTMENT_VIEW,
       PERMISSIONS.INVESTMENT_MANAGE,
       PERMISSIONS.IMPORT_MANAGE,
+      PERMISSIONS.DATA_EXPORT,
     ],
     system: true,
   },
@@ -76,6 +78,7 @@ export class RolesService implements OnApplicationBootstrap {
     private readonly rolesRepository: Repository<Role>,
     @InjectRepository(User)
     private readonly usersRepository: Repository<User>,
+    private readonly auditService: AuditService,
   ) {}
 
   /** 应用启动时确保预置角色存在 */
@@ -121,13 +124,16 @@ export class RolesService implements OnApplicationBootstrap {
   }
 
   /** 创建自定义角色 */
-  async createRole(data: {
-    name: string;
-    description?: string;
-    permissions: string[];
-  }): Promise<Role> {
+  async createRole(
+    data: {
+      name: string;
+      description?: string;
+      permissions: string[];
+    },
+    operatorId: string | null = null,
+  ): Promise<Role> {
     this.assertPermissions(data.permissions);
-    return this.rolesRepository.save(
+    const role = await this.rolesRepository.save(
       this.rolesRepository.create({
         code: `custom_${Date.now()}`,
         name: data.name,
@@ -136,6 +142,14 @@ export class RolesService implements OnApplicationBootstrap {
         system: false,
       }),
     );
+    await this.auditService.record({
+      action: 'role.create',
+      actorId: operatorId,
+      targetType: 'role',
+      targetId: role.id,
+      details: { permissions: role.permissions },
+    });
+    return role;
   }
 
   /** 更新自定义角色（系统角色不可修改） */
@@ -160,11 +174,27 @@ export class RolesService implements OnApplicationBootstrap {
           reason: '管理员更新角色权限',
         });
       await manager.getRepository(Role).update(id, data);
+      await this.auditService.record(
+        {
+          action: 'role.update',
+          actorId: operatorId,
+          targetType: 'role',
+          targetId: id,
+          details: {
+            name: data.name !== undefined,
+            permissionsChanged: data.permissions !== undefined,
+          },
+        },
+        manager,
+      );
     });
   }
 
   /** 删除自定义角色（系统角色、仍有用户使用的角色不可删除） */
-  async deleteRole(id: string): Promise<void> {
+  async deleteRole(
+    id: string,
+    operatorId: string | null = null,
+  ): Promise<void> {
     const role = await this.assertCustomRole(id, '删除');
     const activeUsers = await this.usersRepository.count({
       where: { roleId: role.id },
@@ -173,6 +203,12 @@ export class RolesService implements OnApplicationBootstrap {
       throw new BadRequestException('该角色下仍有活跃用户，无法删除');
     }
     await this.rolesRepository.delete(role.id);
+    await this.auditService.record({
+      action: 'role.delete',
+      actorId: operatorId,
+      targetType: 'role',
+      targetId: id,
+    });
   }
 
   /** 权限来源由后端统一提供；未知旧值不自动映射为更大权限。 */
@@ -224,6 +260,16 @@ export class RolesService implements OnApplicationBootstrap {
       await manager
         .getRepository(Role)
         .update(id, { permissions: input.permissions });
+      await this.auditService.record(
+        {
+          action: 'role.permissions.repair',
+          actorId: operatorId,
+          targetType: 'role',
+          targetId: id,
+          details: { reason: input.reason.trim() },
+        },
+        manager,
+      );
       return { success: true };
     });
   }

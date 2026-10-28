@@ -15,6 +15,7 @@ import { Expense } from './expense.entity';
 /** 付款记录：一笔针对应付的实付（与收款同构，无抹零；负额为冲正红冲流水） */
 @Entity('disbursements')
 @Index(['expenseId', 'paidAt'])
+@Index('IDX_disbursement_request', ['requestId'])
 @Index('uq_disbursements_reversal_of', ['reversalOfId'], { unique: true })
 export class Disbursement {
   @PrimaryGeneratedColumn('uuid')
@@ -22,6 +23,9 @@ export class Disbursement {
 
   @Column()
   expenseId: string;
+
+  @Column({ type: 'uuid', nullable: true })
+  requestId?: string | null;
 
   /** 操作人 */
   @Column()

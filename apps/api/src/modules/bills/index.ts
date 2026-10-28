@@ -5,6 +5,8 @@ export { MeterReadingsService } from './services/meter-readings.service';
 export { MeterTransitionDto } from './dto/meter-transition.dto';
 export { billingValue, utilityAmount } from './utils/meter-usage';
 export { saveMeterReading } from './utils/save-meter-reading';
+export { correctMeterReading } from './utils/correct-meter-reading';
+export { CorrectMeterReadingDto } from './dto/correct-meter-reading.dto';
 export {
   calculateSettledRent,
   rentDay,

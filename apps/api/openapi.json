@@ -119,7 +119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/UserResponseDto"
                 }
               }
             }
@@ -183,7 +183,7 @@
             "bearer": []
           }
         ],
-        "summary": "更新成员（用户名/角色）",
+        "summary": "更新成员（用户名/角色/停用状态）",
         "tags": ["Users"]
       },
       "delete": {
@@ -3608,7 +3608,7 @@
             "bearer": []
           }
         ],
-        "summary": "验收单列表（可按状态筛选，双侧共用）",
+        "summary": "验收单列表（按权限过滤双侧数据）",
         "tags": ["Checkouts"]
       }
     },
@@ -4528,7 +4528,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["UNPAID", "PENDING", "PAID", "VOID"]
+              "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"]
             }
           },
           {
@@ -4887,6 +4887,45 @@
         "tags": ["Expenses"]
       }
     },
+    "/api/v1/staff/expenses/{id}/recover": {
+      "post": {
+        "operationId": "ExpensesController_recover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordDisbursementDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Disbursement"
+                }
+              }
+            }
+          }
+        },
+        "summary": "登记多付应付的实际追回（写负向付款流水）",
+        "tags": ["Expenses"]
+      }
+    },
     "/api/v1/staff/expenses/{id}/pay": {
       "post": {
         "operationId": "ExpensesController_pay",
@@ -5006,6 +5045,51 @@
           }
         },
         "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
+        "tags": ["MasterMeterReadings"]
+      }
+    },
+    "/api/v1/staff/master-leases/meter-readings/{readingId}/correct": {
+      "patch": {
+        "operationId": "MasterMeterReadingsController_correct",
+        "parameters": [
+          {
+            "name": "readingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectMeterReadingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorrectMasterMeterReadingResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "读数顺序不合法或该读数不支持更正"
+          },
+          "404": {
+            "description": "总表读数或拿房合同不存在"
+          }
+        },
+        "summary": "更正总表读数、重算应付并追回多付差额",
         "tags": ["MasterMeterReadings"]
       }
     },
@@ -5368,7 +5452,7 @@
             "description": "按状态筛选导入批次",
             "schema": {
               "type": "string",
-              "enum": ["PENDING", "COMPLETED"]
+              "enum": ["PENDING", "COMPLETED", "FAILED"]
             }
           }
         ],
@@ -5964,6 +6048,12 @@
             "nullable": true,
             "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
           },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "停用时间；非空时禁止登录并立即使既有 JWT 失效"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -6015,6 +6105,51 @@
         },
         "required": ["phone", "username", "password", "roleId"]
       },
+      "UserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "roleId": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "object",
+            "nullable": true
+          },
+          "disabledAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phone",
+          "username",
+          "roleId",
+          "role",
+          "disabledAt",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "UpdateMemberDto": {
         "type": "object",
         "properties": {
@@ -6023,6 +6158,9 @@
           },
           "roleId": {
             "type": "string"
+          },
+          "disabled": {
+            "type": "boolean"
           }
         }
       },
@@ -6205,11 +6343,11 @@
             },
             "required": ["id", "code", "name", "permissions", "system"]
           },
-          "passwordChangedAt": {
+          "disabledAt": {
             "format": "date-time",
             "type": "string",
             "nullable": true,
-            "description": "密码最后修改时间，早于该时间签发的 JWT 一律失效"
+            "description": "停用时间；非空表示账号不可登录"
           },
           "createdAt": {
             "format": "date-time",
@@ -6284,8 +6422,7 @@
             "type": "string"
           },
           "newPassword": {
-            "type": "string",
-            "minLength": 6
+            "type": "string"
           }
         },
         "required": ["oldPassword", "newPassword"]
@@ -6330,14 +6467,11 @@
           },
           "password": {
             "type": "string",
-            "description": "登录密码：至少 8 位，须同时包含字母和数字",
-            "minLength": 8,
-            "pattern": "^(?=.*[A-Za-z])(?=.*\\d).+$"
+            "description": "登录密码：12–72 位，须同时包含字母和数字"
           },
           "confirmPassword": {
             "type": "string",
-            "description": "确认密码（须与密码一致）",
-            "minLength": 8
+            "description": "确认密码（须与密码一致）"
           },
           "setupToken": {
             "type": "string",
@@ -8829,11 +8963,16 @@
             ]
           }
         },
-        "required": ["amount", "method"]
+        "required": ["requestId", "amount", "method"]
       },
       "RecordPaymentDto": {
         "type": "object",
         "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
+            "format": "uuid"
+          },
           "amount": {
             "type": "number",
             "minimum": 1
@@ -8861,7 +9000,7 @@
             "type": "string"
           }
         },
-        "required": ["amount", "method"]
+        "required": ["requestId", "amount", "method"]
       },
       "MeterTransitionDto": {
         "type": "object",
@@ -9147,6 +9286,11 @@
           "month": {
             "type": "string",
             "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+          },
+          "leaseId": {
+            "type": "string",
+            "description": "目标租约；历史月份补抄必填，禁止隐式关联当前租约",
+            "format": "uuid"
           },
           "waterValue": {
             "type": "number",
@@ -11356,6 +11500,10 @@
           "expenseId": {
             "type": "string"
           },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          },
           "paidById": {
             "type": "string",
             "description": "操作人"
@@ -11499,7 +11647,7 @@
             "description": "应付截止日期"
           },
           "status": {
-            "enum": ["UNPAID", "PENDING", "PAID", "VOID"],
+            "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"],
             "type": "string"
           },
           "totalAmount": {
@@ -11869,12 +12017,16 @@
       "RecordDisbursementDto": {
         "type": "object",
         "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "一次付款意图的稳定请求 ID，重试时原样使用。",
+            "format": "uuid"
+          },
           "amount": {
             "type": "number",
             "minimum": 1
           },
           "method": {
-            "type": "string",
             "enum": [
               "CASH",
               "WECHAT",
@@ -11882,7 +12034,8 @@
               "BANK_TRANSFER",
               "OTHER",
               "DEPOSIT_DEDUCT"
-            ]
+            ],
+            "type": "string"
           },
           "note": {
             "type": "string"
@@ -11891,7 +12044,7 @@
             "type": "string"
           }
         },
-        "required": ["amount", "method"]
+        "required": ["requestId", "amount", "method"]
       },
       "VoidExpenseResponseDto": {
         "type": "object",
@@ -11915,7 +12068,7 @@
           "status": {
             "type": "string",
             "description": "应付状态：待付 / 待总表读数 / 已结清 / 已作废",
-            "enum": ["UNPAID", "PENDING", "PAID", "VOID"]
+            "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"]
           },
           "totalAmount": {
             "type": "number"
@@ -12032,6 +12185,38 @@
           "masterLease",
           "pendingExpenseCount",
           "completedExpenseIds"
+        ]
+      },
+      "CorrectMasterMeterReadingResultDto": {
+        "type": "object",
+        "properties": {
+          "reading": {
+            "description": "更正后的读数记录（含更正审计字段）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MeterReading"
+              }
+            ]
+          },
+          "recalculatedExpenseIds": {
+            "description": "水电金额发生变化的应付 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recoveryRequiredExpenseIds": {
+            "description": "更正后多付、需要登记实际追回的应付 id",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "reading",
+          "recalculatedExpenseIds",
+          "recoveryRequiredExpenseIds"
         ]
       },
       "MasterLeaseReadingTaskDto": {
@@ -12190,7 +12375,11 @@
           },
           "receivable": {
             "type": "number",
-            "description": "应收合计（账期内出账的 PERIODIC/SETTLEMENT 账单，剔除作废/已核销）"
+            "description": "原应收合计（含已核销账单原收入，剔除押金、作废与未核实账单）"
+          },
+          "writeOffLoss": {
+            "type": "number",
+            "description": "核销损失（已核销账单中未收回的经营应收）"
           },
           "payable": {
             "type": "number",
@@ -12198,7 +12387,7 @@
           },
           "grossProfit": {
             "type": "number",
-            "description": "毛利 = 应收 − 应付"
+            "description": "毛利 = 原应收 − 核销损失 − 应付"
           },
           "utilityDiff": {
             "type": "number",
@@ -12206,16 +12395,18 @@
           },
           "vacancyCost": {
             "type": "number",
-            "description": "空置成本（分解指标：整租租金 × 空置房间数 / 可租房间数）"
+            "nullable": true,
+            "description": "空置成本；历史或未来月份房态不可知时为 null"
           },
           "occupancy": {
             "type": "number",
-            "description": "入住率 =（可租房间数 − 空置房间数）/ 可租房间数"
+            "nullable": true,
+            "description": "当前月入住率；历史或未来月份房态不可知时为 null"
           },
           "rentCoverage": {
             "type": "number",
             "nullable": true,
-            "description": "租金覆盖度 = Σ已生效租约租金 / 整租租金（无生效拿房合同时为 null）"
+            "description": "月租金覆盖度 = 账期合同月租合计 / 拿房合同月租（无合同时 null）"
           },
           "tenantDepositNet": {
             "type": "number",
@@ -12235,17 +12426,18 @@
           },
           "occupiedRoomCount": {
             "type": "number",
-            "description": "已租房间数（生效租约数）"
+            "description": "账期合同区间覆盖的房间数（按房间去重）"
           },
           "effectiveLeaseCount": {
             "type": "number",
-            "description": "生效中租约数"
+            "description": "账期合同区间覆盖的租约数"
           }
         },
         "required": [
           "apartmentId",
           "period",
           "receivable",
+          "writeOffLoss",
           "payable",
           "grossProfit",
           "utilityDiff",
@@ -12273,7 +12465,11 @@
           },
           "receivable": {
             "type": "number",
-            "description": "应收合计"
+            "description": "原应收合计（含核销账单原收入）"
+          },
+          "writeOffLoss": {
+            "type": "number",
+            "description": "核销损失合计"
           },
           "payable": {
             "type": "number",
@@ -12289,7 +12485,8 @@
           },
           "vacancyCost": {
             "type": "number",
-            "description": "空置成本合计"
+            "nullable": true,
+            "description": "空置成本合计；全部公寓历史房态不可知时为 null"
           },
           "depositNetPosition": {
             "type": "number",
@@ -12315,6 +12512,7 @@
           "period",
           "apartmentCount",
           "receivable",
+          "writeOffLoss",
           "payable",
           "grossProfit",
           "utilityDiff",
@@ -12342,7 +12540,7 @@
           },
           "status": {
             "description": "批次状态",
-            "enum": ["PENDING", "COMPLETED"],
+            "enum": ["PENDING", "COMPLETED", "FAILED"],
             "type": "string"
           },
           "rows": {

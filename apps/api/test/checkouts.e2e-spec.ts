@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -100,7 +101,7 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
     await http()
       .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 5000, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 5000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const term = await http()
@@ -169,7 +170,11 @@ describe('退房验收单与逾期汇总（B-3/B-4/B-7/B-8/B-10，e2e）', () =>
       await http()
         .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
         .set(account.headers)
-        .send({ amount: payAmount, method: 'BANK_TRANSFER' })
+        .send({
+          requestId: randomUUID(),
+          amount: payAmount,
+          method: 'BANK_TRANSFER',
+        })
         .expect(201);
       // 发起方式缺失/非法均不能产生清算流水或终止租约。
       await http()

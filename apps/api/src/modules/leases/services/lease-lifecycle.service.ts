@@ -123,7 +123,7 @@ export class LeaseLifecycleService {
     const previousStatus = lease.status;
     const restored =
       lease.endDate !== null &&
-      startOfDay(lease.endDate).isBefore(startOfDay(new Date()), 'day')
+      startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
         ? LeaseStatus.EXPIRED
         : LeaseStatus.ACTIVE;
     await manager.getRepository(Lease).update(lease.id, {

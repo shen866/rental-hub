@@ -70,7 +70,7 @@ describe('ActivateLeaseService', () => {
     useCase = module.get(ActivateLeaseService);
   });
 
-  it('激活：先占房，再置 ACTIVE、补齐读数并生成首期账单（押金随首期出账）', async () => {
+  it('激活：先占房再置 ACTIVE 并出账，不虚构初始 0 读数', async () => {
     const result = await useCase.execute('lease1');
 
     expect(leasesService.assertActivatable).toHaveBeenCalledWith('lease1');
@@ -78,16 +78,8 @@ describe('ActivateLeaseService', () => {
       manager,
       draftLease,
     );
-    expect(billingEngine.countLeaseReadings).toHaveBeenCalledWith(
-      'lease1',
-      manager,
-    );
-    expect(billingEngine.saveInitialReadings).toHaveBeenCalledWith(
-      expect.objectContaining({ status: LeaseStatus.ACTIVE }),
-      0,
-      0,
-      manager,
-    );
+    expect(billingEngine.countLeaseReadings).not.toHaveBeenCalled();
+    expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
     expect(roomLifecycle.occupyVacantRoom).toHaveBeenCalledWith(
       manager,
       'room1',

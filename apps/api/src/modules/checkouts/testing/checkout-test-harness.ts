@@ -10,8 +10,12 @@ import { DepositTransaction } from '../../leases/entities/deposit-transaction.en
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseLifecycleService } from '../../leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { LandlordDepositTransaction } from '../../master-leases/entities/landlord-deposit-transaction.entity';
+import { Disbursement } from '../../expenses/entities/disbursement.entity';
+import { Payment } from '../../bills/entities/payment.entity';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { AuditService } from '../../audit';
 import { CheckoutService } from '../checkout.service';
 import { Checkout } from '../entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
@@ -100,6 +104,9 @@ export type CheckoutTestHarness = {
     billItem: RepoMock;
     depositTransaction: RepoMock;
     masterLease: RepoMock;
+    payment: RepoMock;
+    disbursement: RepoMock;
+    landlordDepositTransaction: RepoMock;
   };
   settlementQueryBuilder: QueryBuilderMock;
   rentSettlement: { buildSettlementItems: jest.Mock };
@@ -132,6 +139,9 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     billItem: createRepoMock('i'),
     depositTransaction: createRepoMock('tx'),
     masterLease: createRepoMock('ml'),
+    payment: createRepoMock('p'),
+    disbursement: createRepoMock('d'),
+    landlordDepositTransaction: createRepoMock('ldt'),
   };
   // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
   repos.bill.find.mockResolvedValue([]);
@@ -163,6 +173,9 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     [BillItem, repos.billItem],
     [DepositTransaction, repos.depositTransaction],
     [MasterLease, repos.masterLease],
+    [Payment, repos.payment],
+    [Disbursement, repos.disbursement],
+    [LandlordDepositTransaction, repos.landlordDepositTransaction],
   ]);
   const getRepository = jest.fn((entity: unknown) => {
     const repo = repoMap.get(entity);
@@ -201,6 +214,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       { provide: DepositService, useValue: depositService },
       { provide: ApartmentsService, useValue: apartmentsService },
       { provide: OutboxPublisher, useValue: outbox },
+      { provide: AuditService, useValue: { record: jest.fn() } },
     ],
   }).compile();
 

@@ -85,4 +85,16 @@ describe('JwtAuthGuard', () => {
       guard.canActivate(buildContext({ authorization: 'Bearer good' })),
     ).rejects.toThrow(UnauthorizedException);
   });
+
+  it('账号停用后既有令牌立即失效', async () => {
+    reflector.getAllAndOverride.mockReturnValue(false);
+    jwtService.verifyAsync.mockResolvedValue({ sub: 'u1' });
+    usersService.findById.mockResolvedValue({
+      id: 'u1',
+      disabledAt: new Date(),
+    });
+    await expect(
+      guard.canActivate(buildContext({ authorization: 'Bearer good' })),
+    ).rejects.toThrow('账号已停用');
+  });
 });

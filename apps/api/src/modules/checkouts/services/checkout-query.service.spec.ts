@@ -1,6 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { CheckoutStatus } from '../entities/checkout.entity';
 import { CheckoutQueryService } from './checkout-query.service';
+import { CHECKOUT_ALL_ACCESS } from './checkout-access';
 import {
   CheckoutTestHarness,
   createCheckoutTestHarness,
@@ -42,7 +43,12 @@ describe('CheckoutQueryService（验收单查询）', () => {
     ]);
     harness.repos.bill.find.mockResolvedValueOnce([{ id: 'b1' }]);
 
-    const result = await service.list(CheckoutStatus.SETTLED, 2, 10);
+    const result = await service.list(
+      CheckoutStatus.SETTLED,
+      2,
+      10,
+      CHECKOUT_ALL_ACCESS,
+    );
 
     expect(harness.repos.checkout.findAndCount).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,7 +83,12 @@ describe('CheckoutQueryService（验收单查询）', () => {
   it('list：未筛选状态时不带 where.status，空页直接返回不再查结算单', async () => {
     harness.repos.checkout.findAndCount.mockResolvedValue([[], 0]);
 
-    const result = await service.list();
+    const result = await service.list(
+      undefined,
+      undefined,
+      undefined,
+      CHECKOUT_ALL_ACCESS,
+    );
 
     expect(harness.repos.checkout.findAndCount).toHaveBeenCalledWith(
       expect.objectContaining({ where: {} }),
@@ -91,7 +102,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
     harness.repos.checkout.findOne.mockResolvedValue({ id: 'c1' });
     harness.repos.settlement.findOne.mockResolvedValue({ id: 's1' });
 
-    await expect(service.getById('c1')).resolves.toEqual({
+    await expect(service.getById('c1', CHECKOUT_ALL_ACCESS)).resolves.toEqual({
       id: 'c1',
       settlement: { id: 's1' },
     });
@@ -107,7 +118,9 @@ describe('CheckoutQueryService（验收单查询）', () => {
   it('getById：验收单不存在时抛出 NotFoundException', async () => {
     harness.repos.checkout.findOne.mockResolvedValue(null);
 
-    await expect(service.getById('missing')).rejects.toThrow(NotFoundException);
+    await expect(
+      service.getById('missing', CHECKOUT_ALL_ACCESS),
+    ).rejects.toThrow(NotFoundException);
     expect(harness.repos.settlement.findOne).not.toHaveBeenCalled();
   });
 });

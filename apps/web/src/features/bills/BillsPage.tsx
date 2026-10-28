@@ -24,7 +24,8 @@ export default function BillsPage() {
   const [query, setQuery] = useState('');
   const [generationResult, setGenerationResult] =
     useState<GenerateBillsResultDto | null>(null);
-  const { bills, pending, overdue, loading, refresh } = useRentalData();
+  const { bills, pending, overdue, loading, error, refresh, retry } =
+    useRentalData();
   const leaseId = params.get('lease') ?? undefined;
   const tab = params.get('status') ?? '全部';
   const leaseBills = useBillsControllerList(
@@ -105,11 +106,17 @@ export default function BillsPage() {
       )}
       <BillingFailures leaseId={leaseId} />
       <SearchBar
+        className="soft-search-bar"
         placeholder="搜索租客或房间"
         value={query}
         onChange={setQuery}
       />
-      <Tabs activeKey={tab} onChange={updateStatus}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={updateStatus}
+      >
         {['全部', '待收', '逾期', '待核实', '已结清'].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}
@@ -120,6 +127,8 @@ export default function BillsPage() {
       </div>
       <ListState
         loading={loading || (Boolean(leaseId) && leaseBills.isLoading)}
+        error={leaseId ? leaseBills.error : error}
+        onRetry={() => void (leaseId ? leaseBills.refetch() : retry())}
         empty={!filtered.length}
       />
       <section className="bill-list">

@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import * as bcrypt from 'bcryptjs';
+import { AuditService } from '../audit';
 import { Role } from '../identity/entities/role.entity';
 import { User } from '../identity/entities/user.entity';
 import { UsersService } from '../identity';
@@ -33,16 +34,18 @@ const mockUser = (overrides: Partial<User> = {}): User =>
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: {
-    findByPhone: jest.Mock;
+    findByPhoneForAuth: jest.Mock;
     findById: jest.Mock;
+    findByIdForAuth: jest.Mock;
     updatePassword: jest.Mock;
   };
   let jwtService: { signAsync: jest.Mock };
 
   beforeEach(async () => {
     usersService = {
-      findByPhone: jest.fn(),
+      findByPhoneForAuth: jest.fn(),
       findById: jest.fn(),
+      findByIdForAuth: jest.fn(),
       updatePassword: jest.fn(),
     };
     jwtService = { signAsync: jest.fn().mockResolvedValue('token') };
@@ -51,6 +54,7 @@ describe('AuthService', () => {
         AuthService,
         { provide: UsersService, useValue: usersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: AuditService, useValue: { record: jest.fn() } },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue(4) },
@@ -63,24 +67,36 @@ describe('AuthService', () => {
   describe('login', () => {
     const dto = { phone: '13800000000', password: 'abc123' };
 
-    it('校验通过返回令牌', async () => {
+    it('校验通过返回令牌且不暴露密码散列', async () => {
       const passwordHash = await bcrypt.hash(dto.password, 4);
-      usersService.findByPhone.mockResolvedValue(mockUser({ passwordHash }));
+      usersService.findByPhoneForAuth.mockResolvedValue(
+        mockUser({ passwordHash }),
+      );
       const result = await service.login(dto);
       expect(result.accessToken).toBe('token');
+      expect(result.user).not.toHaveProperty('passwordHash');
       expect(jwtService.signAsync).toHaveBeenCalledWith({ sub: 'u1' });
     });
 
     it('手机号不存在抛出 401', async () => {
-      usersService.findByPhone.mockResolvedValue(null);
+      usersService.findByPhoneForAuth.mockResolvedValue(null);
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
     });
 
     it('密码错误抛出 401', async () => {
-      usersService.findByPhone.mockResolvedValue(
+      usersService.findByPhoneForAuth.mockResolvedValue(
         mockUser({ passwordHash: 'not-a-valid-hash' }),
       );
       await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('停用账号即使密码正确也不能登录', async () => {
+      const passwordHash = await bcrypt.hash(dto.password, 4);
+      usersService.findByPhoneForAuth.mockResolvedValue(
+        mockUser({ passwordHash, disabledAt: new Date() }),
+      );
+      await expect(service.login(dto)).rejects.toThrow(UnauthorizedException);
+      expect(jwtService.signAsync).not.toHaveBeenCalled();
     });
   });
 
@@ -90,7 +106,7 @@ describe('AuthService', () => {
         mockUser({ roleId: ownerRole.id, role: ownerRole }),
       );
       const profile = await service.getProfile('u1');
-      expect(profile).toEqual({
+      expect(profile).toMatchObject({
         id: 'u1',
         phone: '13800000000',
         username: '张三',
@@ -110,7 +126,9 @@ describe('AuthService', () => {
   describe('changePassword', () => {
     it('旧密码正确时更新密码并刷新修改时间', async () => {
       const passwordHash = await bcrypt.hash('old-pass', 4);
-      usersService.findById.mockResolvedValue(mockUser({ passwordHash }));
+      usersService.findByIdForAuth.mockResolvedValue(
+        mockUser({ passwordHash }),
+      );
       await service.changePassword('u1', {
         oldPassword: 'old-pass',
         newPassword: 'new-pass',
@@ -122,7 +140,7 @@ describe('AuthService', () => {
     });
 
     it('旧密码错误抛出 401', async () => {
-      usersService.findById.mockResolvedValue(mockUser());
+      usersService.findByIdForAuth.mockResolvedValue(mockUser());
       await expect(
         service.changePassword('u1', {
           oldPassword: 'wrong',

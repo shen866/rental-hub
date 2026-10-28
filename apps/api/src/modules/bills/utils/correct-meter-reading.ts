@@ -20,7 +20,7 @@ type CorrectReadingInput = {
 };
 
 /**
- * 在事务中锁定表计后更正房间分表读数：
+ * 在事务中锁定表计后更正分表或总表读数：
  * 校验同归属域同月唯一与前后月份读数的累计顺序，只改 value/月份并写入更正留痕，不做物理删除。
  */
 export async function correctMeterReading(
@@ -34,8 +34,8 @@ export async function correctMeterReading(
     relations: { meter: true },
   });
   if (!target) throw new NotFoundException('抄表读数不存在');
-  if (target.masterLeaseId || !target.meter?.roomId)
-    throw new BadRequestException('仅房间分表读数支持更正');
+  if (!target.meter?.roomId && !target.meter?.apartmentId)
+    throw new BadRequestException('读数未关联有效表计');
   if (target.transition)
     throw new BadRequestException(
       '换表/回零衔接记录不支持直接更正，请核对衔接值后重新登记',

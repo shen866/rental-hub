@@ -181,4 +181,36 @@ describe('MasterLeaseTerminationTaskRunner', () => {
       }),
     );
   });
+
+  it('关闭时等待已领取任务完成', async () => {
+    let finishRun: (() => void) | undefined;
+    const run = jest.spyOn(runner, 'run').mockReturnValue(
+      new Promise<void>((resolve) => {
+        finishRun = resolve;
+      }),
+    );
+    runner.kick('task1');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    let closed = false;
+    const shutdown = runner.onApplicationShutdown().then(() => {
+      closed = true;
+    });
+    await Promise.resolve();
+
+    expect(closed).toBe(false);
+    finishRun?.();
+    await shutdown;
+    expect(run).toHaveBeenCalledWith('task1');
+  });
+
+  it('关闭后不领取新任务', async () => {
+    const run = jest.spyOn(runner, 'run').mockResolvedValue(undefined);
+
+    await runner.onApplicationShutdown();
+    runner.kick('task1');
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(run).not.toHaveBeenCalled();
+  });
 });

@@ -8,6 +8,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Authenticated } from '../../common/decorators/authenticated.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import { SuccessResponseDto } from '../../common/dto/success-response.dto';
@@ -19,13 +20,14 @@ import { LoginDto } from './dto/login.dto';
 
 /** 认证接口：登录、个人信息、修改密码 */
 @ApiTags('Auth')
+@Authenticated()
 @Controller('staff/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Public()
   @Post('login')
-  @Throttle({ default: { ttl: 60, limit: 5 } })
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: '登录并获取 JWT' })
   @ApiCreatedResponse({ type: AuthResponseDto })
   @ApiUnauthorizedResponse({ description: '手机号或密码错误' })

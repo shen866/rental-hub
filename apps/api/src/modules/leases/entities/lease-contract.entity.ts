@@ -21,7 +21,7 @@ export enum LeaseContractSide {
  * 文件内容以 bytea 直接入库（无独立对象存储），下载/预览走专用端点。
  */
 @Entity('lease_contracts')
-@Index(['leaseId', 'side'])
+@Index('IDX_lease_contracts_lease_side', ['leaseId', 'side'])
 export class LeaseContract {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -51,7 +51,10 @@ export class LeaseContract {
   data: Buffer;
 
   @ManyToOne(() => Lease, { onDelete: 'CASCADE' })
-  @JoinColumn({ name: 'leaseId' })
+  @JoinColumn({
+    name: 'leaseId',
+    foreignKeyConstraintName: 'FK_lease_contracts_lease',
+  })
   lease: Lease;
 
   @CreateDateColumn()

@@ -5,6 +5,7 @@ import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
+import { Payment } from '../entities/payment.entity';
 import { PaymentsService } from './payments.service';
 import { SettlementBillService } from './settlement-bill.service';
 
@@ -30,6 +31,8 @@ describe('SettlementBillService', () => {
   let service: SettlementBillService;
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
+  let leaseRepo: RepoMock;
+  let paymentsRepo: RepoMock;
   let manager: EntityManager;
   let paymentsService: { refreshBillTotals: jest.Mock };
   let outbox: { record: jest.Mock };
@@ -42,9 +45,13 @@ describe('SettlementBillService', () => {
   beforeEach(() => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
+    leaseRepo = createRepoMock();
+    paymentsRepo = createRepoMock();
     const getRepository = jest.fn((entity: unknown) => {
       if (entity === Bill) return billsRepo;
       if (entity === BillItem) return billItemsRepo;
+      if (entity === Lease) return leaseRepo;
+      if (entity === Payment) return paymentsRepo;
       throw new Error('unexpected repository');
     });
     manager = {
@@ -130,6 +137,7 @@ describe('SettlementBillService', () => {
   });
 
   it('作废结算账单：条目清零、状态 VOID、总额清零', async () => {
+    billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
     await service.voidSettlementBill('b1', manager);
 
     expect(billItemsRepo.update).toHaveBeenCalledWith(
@@ -140,6 +148,17 @@ describe('SettlementBillService', () => {
       status: BillStatus.VOID,
       totalAmount: 0,
     });
+  });
+
+  it('已有收退款流水的结算账单拒绝作废', async () => {
+    billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
+    paymentsRepo.findOne.mockResolvedValue({ id: 'p1' });
+
+    await expect(service.voidSettlementBill('b1', manager)).rejects.toThrow(
+      '结算账单已发生收款或退款，不能作废退租',
+    );
+    expect(billItemsRepo.update).not.toHaveBeenCalled();
+    expect(billsRepo.update).not.toHaveBeenCalled();
   });
 
   it('独立押金账单：整单作废并清零条目', async () => {

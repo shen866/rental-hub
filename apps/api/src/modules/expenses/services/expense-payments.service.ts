@@ -2,9 +2,11 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import {
   And,
   DataSource,
@@ -25,13 +27,13 @@ import { paginate } from '../../../common/utils/paginate';
 import {
   allocateOldestFirst,
   hidePasswordHash,
-  resolveSettlementStatus,
 } from '../../../common/utils/settlement.util';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   LandlordDepositService,
   MasterLeaseQueryService,
 } from '../../master-leases';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
 import {
   Expense,
@@ -41,10 +43,16 @@ import {
 
 /** 付款入参（付款无抹零，与收款侧的不对称点） */
 export type RecordDisbursementInput = {
+  requestId?: string;
   amount: number;
   method: PaymentMethod;
   note?: string;
   paidAt?: Date | string;
+};
+
+type DisbursementReplayScope = {
+  expenseId?: string;
+  masterLeaseId?: string;
 };
 
 /**
@@ -66,7 +74,17 @@ export const assertExpensePaymentAllowed = (
     throw new BadRequestException('该应付已结清或作废，不能继续付款');
   if (expense.status === ExpenseStatus.PENDING)
     throw new BadRequestException('该应付总表水电数据待补齐，暂时不能付款');
-  if (amount <= 0) throw new BadRequestException('付款金额必须大于 0');
+  if (amount < 0) {
+    if (expense.status !== ExpenseStatus.REFUND_PENDING)
+      throw new BadRequestException('仅多付应付可以登记追回');
+    const recoverable = subMoney(expense.paidAmount, expense.totalAmount);
+    if (-amount > recoverable)
+      throw new BadRequestException(
+        `追回金额不能超过待追回金额 ¥${recoverable.toFixed(2)}`,
+      );
+    return;
+  }
+  if (amount === 0) throw new BadRequestException('付款金额必须大于 0');
   const remaining = subMoney(expense.totalAmount, expense.paidAmount);
   if (amount > remaining)
     throw new BadRequestException(
@@ -103,6 +121,119 @@ export class ExpensePaymentsService {
 
   private disbursements(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Disbursement);
+  }
+
+  private lockMasterLease(masterLeaseId: string, manager: EntityManager) {
+    return manager.getRepository(MasterLease).findOne({
+      where: { id: masterLeaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+  }
+
+  /** 按原账期顺序读取请求组，保证重放响应顺序与首次一致。 */
+  private async findRequest(requestId: string, manager?: EntityManager) {
+    const disbursements = await this.disbursements(manager).find({
+      where: { requestId },
+      relations: { expense: true },
+    });
+    return disbursements.sort(
+      (a, b) =>
+        new Date(a.expense.billingDate).getTime() -
+          new Date(b.expense.billingDate).getTime() ||
+        a.expenseId.localeCompare(b.expenseId),
+    );
+  }
+
+  /** 校验请求键对应的原付款组；目标或载荷不同则拒绝复用。 */
+  private async replayRequest(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager?: EntityManager,
+  ): Promise<Disbursement[] | null> {
+    await this.assertRequestDefinition(
+      requestId,
+      input,
+      scope,
+      manager ?? this.dataSource.manager,
+    );
+    const disbursements = await this.findRequest(requestId, manager);
+    if (disbursements.length === 0) return null;
+    const scopeMatches = scope.expenseId
+      ? disbursements.length === 1 &&
+        disbursements[0].expenseId === scope.expenseId
+      : disbursements.every(
+          (disbursement) =>
+            disbursement.expense?.masterLeaseId === scope.masterLeaseId,
+        );
+    const payloadMatches =
+      addMoney(...disbursements.map((disbursement) => disbursement.amount)) ===
+        roundMoney(input.amount) &&
+      disbursements.every(
+        (disbursement) =>
+          disbursement.method === input.method &&
+          (disbursement.note ?? null) === (input.note ?? null) &&
+          (!input.paidAt ||
+            new Date(disbursement.paidAt).getTime() ===
+              new Date(input.paidAt).getTime()),
+      );
+    if (!scopeMatches || !payloadMatches)
+      throw new ConflictException('同一 requestId 不能用于不同付款请求');
+    for (const disbursement of disbursements)
+      delete (disbursement as Partial<Disbursement>).expense;
+    return disbursements;
+  }
+
+  private requestDefinition(scope: DisbursementReplayScope) {
+    return {
+      kind: scope.expenseId ? 'expense-payment' : 'master-lease-payment',
+      targetId: scope.expenseId ?? scope.masterLeaseId!,
+    };
+  }
+
+  /** 核对请求类型、目标及原始时间载荷，防止同键复用于不同操作。 */
+  private async assertRequestDefinition(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager: EntityManager,
+  ) {
+    const rows: Array<{ kind: string; targetId: string; paidAt: Date | null }> =
+      await manager.query(
+        `SELECT "kind", "targetId", "paidAt" FROM "cash_request_ids" WHERE "requestId" = $1`,
+        [requestId],
+      );
+    if (!rows?.length) return;
+    const expected = this.requestDefinition(scope);
+    const actualPaidAt = rows[0].paidAt
+      ? new Date(rows[0].paidAt).getTime()
+      : null;
+    const expectedPaidAt = input.paidAt
+      ? new Date(input.paidAt).getTime()
+      : null;
+    if (
+      rows[0].kind !== expected.kind ||
+      rows[0].targetId !== expected.targetId ||
+      actualPaidAt !== expectedPaidAt
+    )
+      throw new ConflictException('同一 requestId 不能用于不同付款请求');
+  }
+
+  private claimRequest(
+    requestId: string,
+    input: RecordDisbursementInput,
+    scope: DisbursementReplayScope,
+    manager: EntityManager,
+  ) {
+    const { kind, targetId } = this.requestDefinition(scope);
+    return manager.query(
+      `INSERT INTO "cash_request_ids" ("requestId", "kind", "targetId", "paidAt") VALUES ($1, $2, $3, $4)`,
+      [requestId, kind, targetId, input.paidAt ? new Date(input.paidAt) : null],
+    );
+  }
+
+  private isUniqueViolation(error: unknown) {
+    return (error as { code?: string } | null)?.code === '23505';
   }
 
   /** 付款记录列表（分页，按付款时间倒序，可按方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
@@ -166,13 +297,15 @@ export class ExpensePaymentsService {
     const paidAmount = addMoney(
       ...expense.disbursements.map((disbursement) => disbursement.amount),
     );
-    const status = resolveSettlementStatus(expense.status, {
-      frozenStatuses: [ExpenseStatus.VOID, ExpenseStatus.PENDING] as const,
-      totalAmount,
-      paidAmount,
-      paidStatus: ExpenseStatus.PAID,
-      unpaidStatus: ExpenseStatus.UNPAID,
-    });
+    const status = [ExpenseStatus.VOID, ExpenseStatus.PENDING].includes(
+      expense.status,
+    )
+      ? expense.status
+      : paidAmount > totalAmount
+        ? ExpenseStatus.REFUND_PENDING
+        : paidAmount >= totalAmount
+          ? ExpenseStatus.PAID
+          : ExpenseStatus.UNPAID;
 
     await this.expenses(manager).update(expense.id, {
       totalAmount,
@@ -209,25 +342,52 @@ export class ExpensePaymentsService {
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement> {
-    if (!manager)
-      return this.dataSource.transaction((transaction) =>
-        this.recordExpensePayment(expenseId, userId, input, transaction),
-      );
+    const request = { ...input, requestId: input.requestId ?? randomUUID() };
+    if (!manager) {
+      try {
+        return await this.dataSource.transaction((transaction) =>
+          this.recordExpensePayment(expenseId, userId, request, transaction),
+        );
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+        const replay = await this.replayRequest(request.requestId, request, {
+          expenseId,
+        });
+        if (!replay)
+          throw new ConflictException('同一 requestId 不能用于不同付款请求');
+        return replay[0];
+      }
+    }
+    const target = await this.expenses(manager).findOne({
+      where: { id: expenseId },
+    });
+    if (!target) throw new NotFoundException('应付账单不存在');
+    if (target.masterLeaseId)
+      await this.lockMasterLease(target.masterLeaseId, manager);
+    const replay = await this.replayRequest(
+      request.requestId,
+      request,
+      { expenseId },
+      manager,
+    );
+    if (replay) return replay[0];
+    await this.claimRequest(request.requestId, request, { expenseId }, manager);
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
       lock: { mode: 'pessimistic_write' },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
-    assertExpensePaymentAllowed(expense, input.amount);
+    assertExpensePaymentAllowed(expense, request.amount);
 
     const disbursement = await this.disbursements(manager).save(
       this.disbursements(manager).create({
         expenseId: expense.id,
+        requestId: request.requestId,
         paidById: userId,
-        amount: input.amount,
-        method: input.method,
-        note: input.note ?? null,
-        paidAt: input.paidAt ? new Date(input.paidAt) : new Date(),
+        amount: request.amount,
+        method: request.method,
+        note: request.note ?? null,
+        paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
       }),
     );
     await this.refreshExpenseTotals(expense.id, manager);
@@ -256,7 +416,13 @@ export class ExpensePaymentsService {
         where: { id: disbursementId },
       });
       if (!target) throw new NotFoundException('付款流水不存在');
-      // 先锁应付行（与付款路径同一把锁），再锁流水行，避免并发冲正/付款丢写应付金额
+      const targetExpense = await this.expenses(manager).findOne({
+        where: { id: target.expenseId },
+      });
+      if (!targetExpense) throw new NotFoundException('应付账单不存在');
+      if (targetExpense.masterLeaseId)
+        await this.lockMasterLease(targetExpense.masterLeaseId, manager);
+      // 父合同、应付、流水依次加锁，与付款及退房作废路径一致。
       const lockedExpense = await this.expenses(manager).findOne({
         where: { id: target.expenseId },
         lock: { mode: 'pessimistic_write' },
@@ -301,18 +467,43 @@ export class ExpensePaymentsService {
     input: RecordDisbursementInput,
     manager?: EntityManager,
   ): Promise<Disbursement[]> {
-    if (!manager)
-      return this.dataSource.transaction((transaction) =>
-        this.recordMasterLeasePayment(
+    const request = { ...input, requestId: input.requestId ?? randomUUID() };
+    if (!manager) {
+      try {
+        return await this.dataSource.transaction((transaction) =>
+          this.recordMasterLeasePayment(
+            masterLeaseId,
+            userId,
+            request,
+            transaction,
+          ),
+        );
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+        const replay = await this.replayRequest(request.requestId, request, {
           masterLeaseId,
-          userId,
-          input,
-          transaction,
-        ),
-      );
+        });
+        if (!replay)
+          throw new ConflictException('同一 requestId 不能用于不同付款请求');
+        return replay;
+      }
+    }
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
-
+    await this.lockMasterLease(masterLeaseId, manager);
+    const replay = await this.replayRequest(
+      request.requestId,
+      request,
+      { masterLeaseId },
+      manager,
+    );
+    if (replay) return replay;
+    await this.claimRequest(
+      request.requestId,
+      request,
+      { masterLeaseId },
+      manager,
+    );
     const expenses = await this.expenses(manager).find({
       where: {
         masterLeaseId,
@@ -323,9 +514,8 @@ export class ExpensePaymentsService {
       lock: { mode: 'pessimistic_write' },
     });
 
-    const paymentAmount = roundMoney(input.amount);
+    const paymentAmount = roundMoney(request.amount);
     if (paymentAmount <= 0) throw new BadRequestException('付款金额必须大于 0');
-
     const totalRemaining = expenses.reduce(
       (sum, expense) =>
         addMoney(sum, subMoney(expense.totalAmount, expense.paidAmount)),
@@ -335,8 +525,6 @@ export class ExpensePaymentsService {
       throw new BadRequestException(
         `付款金额不能超过剩余应付 ¥${totalRemaining.toFixed(2)}`,
       );
-
-    // 分摊：实付优先填满旧应付（共享算法，与租约级收款同源；付款无减免）
     const { allocations } = allocateOldestFirst(
       expenses.map((expense) => ({
         id: expense.id,
@@ -347,13 +535,23 @@ export class ExpensePaymentsService {
 
     const created: Disbursement[] = [];
     for (const allocation of allocations) {
-      created.push(
-        await this.recordExpensePayment(
-          allocation.targetId,
-          userId,
-          { ...input, amount: allocation.amount },
-          manager,
-        ),
+      const disbursement = await this.disbursements(manager).save(
+        this.disbursements(manager).create({
+          expenseId: allocation.targetId,
+          requestId: request.requestId,
+          paidById: userId,
+          amount: allocation.amount,
+          method: request.method,
+          note: request.note ?? null,
+          paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
+        }),
+      );
+      created.push(disbursement);
+      await this.refreshExpenseTotals(allocation.targetId, manager);
+      await this.recordEvent(
+        disbursement,
+        DomainEventType.DisbursementRecorded,
+        manager,
       );
     }
     return created;

@@ -1,9 +1,15 @@
 import { BillRefund } from '../entities/bill-refund.entity';
+import { BillAudit } from '../entities/bill-audit.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseQueryService } from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
@@ -89,6 +95,21 @@ describe('assertBillPaymentAllowed', () => {
     expect(() => assertBillPaymentAllowed(bill, 100, 5)).not.toThrow();
   });
 
+  it('核销账单允许追缴剩余金额，但拒绝超额回收', () => {
+    const writtenOff = {
+      ...bill,
+      status: BillStatus.WRITTEN_OFF,
+      paidAmount: 400,
+    };
+    expect(() => assertBillPaymentAllowed(writtenOff, 600)).not.toThrow();
+    expect(() => assertBillPaymentAllowed(writtenOff, 601)).toThrow(
+      BadRequestException,
+    );
+    expect(() =>
+      assertBillPaymentAllowed({ ...writtenOff, paidAmount: 1000 }, 1),
+    ).toThrow(BadRequestException);
+  });
+
   it('退付单（负总额）不能收款，只能登记退付', () => {
     expect(() =>
       assertBillPaymentAllowed({ ...bill, totalAmount: -800 }, 1),
@@ -144,14 +165,20 @@ describe('PaymentsService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [BillRefund, { ...createRepoMock(), findOneBy: jest.fn() } as RepoMock],
       [Deposit, createRepoMock()],
+      [Lease, createRepoMock()],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
+      [BillAudit, createRepoMock()],
     ]);
     const dataSource = {
+      manager: { query: jest.fn().mockResolvedValue([]) },
       getRepository: jest.fn((entity) => repoMap.get(entity)),
       transaction: jest.fn((cb: (manager: unknown) => unknown) =>
-        cb({ getRepository: (entity: unknown) => repoMap.get(entity) }),
+        cb({
+          getRepository: (entity: unknown) => repoMap.get(entity),
+          query: jest.fn(),
+        }),
       ),
     };
 
@@ -508,6 +535,7 @@ describe('PaymentsService', () => {
     it('登记负金额退付流水，退付满额后账单结清', async () => {
       billsRepo.findOne
         .mockResolvedValueOnce(settlementBill)
+        .mockResolvedValueOnce(settlementBill)
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,
@@ -602,6 +630,67 @@ describe('PaymentsService', () => {
           method: PaymentMethod.CASH,
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('同一 requestId 重放整个收款组，不重新分摊或新增流水', async () => {
+      leaseQueryService.findById.mockResolvedValue(lease);
+      const previous = [
+        {
+          id: 'p1',
+          billId: 'b1',
+          bill: { leaseId: 'l1' },
+          amount: 600,
+          discountAmount: 0,
+          method: PaymentMethod.CASH,
+          note: null,
+          paidAt: new Date(),
+        },
+        {
+          id: 'p2',
+          billId: 'b2',
+          bill: { leaseId: 'l1' },
+          amount: 200,
+          discountAmount: 0,
+          method: PaymentMethod.CASH,
+          note: null,
+          paidAt: new Date(),
+        },
+      ];
+      paymentsRepo.find.mockResolvedValue(previous);
+
+      const result = await service.recordLeasePayment('l1', 'u1', {
+        requestId: 'request-1',
+        amount: 800,
+        method: PaymentMethod.CASH,
+      });
+
+      expect(result).toEqual(previous);
+      expect(billsRepo.find).not.toHaveBeenCalled();
+      expect(paymentsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('同一 requestId 更改合同级收款金额时返回 409', async () => {
+      leaseQueryService.findById.mockResolvedValue(lease);
+      paymentsRepo.find.mockResolvedValue([
+        {
+          id: 'p1',
+          billId: 'b1',
+          bill: { leaseId: 'l1' },
+          amount: 800,
+          discountAmount: 0,
+          method: PaymentMethod.CASH,
+          note: null,
+          paidAt: new Date(),
+        },
+      ]);
+
+      await expect(
+        service.recordLeasePayment('l1', 'u1', {
+          requestId: 'request-1',
+          amount: 900,
+          method: PaymentMethod.CASH,
+        }),
+      ).rejects.toThrow(ConflictException);
     });
 
     it('收款加减免超过租约剩余应收时拒绝', async () => {

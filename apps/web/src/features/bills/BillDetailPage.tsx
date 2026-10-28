@@ -28,8 +28,14 @@ export default function BillDetailPage() {
     return (
       <div className="page">
         <DetailHeader title="账单详情" />
-        <ListState loading={billQuery.isLoading} />
-        {!billQuery.isLoading && <p className="empty-note">未找到该账单</p>}
+        <ListState
+          loading={billQuery.isLoading}
+          error={billQuery.error}
+          onRetry={() => void billQuery.refetch()}
+        />
+        {!billQuery.isLoading && !billQuery.isError && (
+          <p className="empty-note">未找到该账单</p>
+        )}
       </div>
     );
 

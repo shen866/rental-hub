@@ -79,4 +79,5 @@ stages:
         script: |
           set -eu
           cd /opt/rental-hub
-          ./deploy/release.sh --env production
+          test -n "$GITEE_COMMIT"
+          ./deploy/release.sh --env production --tag "sha-$GITEE_COMMIT"

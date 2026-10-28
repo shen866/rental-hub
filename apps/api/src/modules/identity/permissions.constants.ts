@@ -22,6 +22,7 @@ export const PERMISSIONS = {
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',
+  DATA_EXPORT: 'data:export',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
