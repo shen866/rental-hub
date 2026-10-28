@@ -5,7 +5,8 @@
 前置（一次性）：
 
 ```bash
-mise install        # Node 22 + pnpm 10.33；或 nvm use
+nvm use             # Node 22（.nvmrc）；pnpm 由 corepack 按 packageManager 提供
+corepack enable
 pnpm install
 ```
 
