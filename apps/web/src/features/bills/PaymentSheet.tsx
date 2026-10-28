@@ -73,6 +73,7 @@ export default function PaymentSheet({
       <Form layout="vertical">
         <Form.Item label="收款方式">
           <Selector
+            className="soft-selector"
             options={[
               { label: '微信支付', value: 'WECHAT' },
               { label: '支付宝', value: 'ALIPAY' },

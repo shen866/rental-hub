@@ -40,11 +40,17 @@ export default function ContactsPage() {
       <Button block color="primary" onClick={() => setCreateOpen(true)}>
         <AddOutline /> 新建{tab}
       </Button>
-      <Tabs activeKey={tab} onChange={(key) => setTab(key as '租客' | '房东')}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={(key) => setTab(key as '租客' | '房东')}
+      >
         <Tabs.Tab title="租客" key="租客" />
         <Tabs.Tab title="房东" key="房东" />
       </Tabs>
       <SearchBar
+        className="soft-search-bar"
         placeholder={`搜索${tab}姓名或手机号`}
         value={query}
         onChange={setQuery}

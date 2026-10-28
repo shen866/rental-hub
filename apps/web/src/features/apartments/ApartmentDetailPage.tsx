@@ -106,7 +106,12 @@ export default function ApartmentDetailPage() {
           }}
         />
       </section>
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={setTab}
+      >
         {['房间', '拿房合同', '基础资料'].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}

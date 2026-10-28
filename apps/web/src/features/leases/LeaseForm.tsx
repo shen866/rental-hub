@@ -120,6 +120,7 @@ export default function LeaseForm({
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={vacantRooms.map((room) => ({
                 value: room.id,
                 label: `${room.apartmentName} · ${room.roomNo}`,
@@ -133,6 +134,7 @@ export default function LeaseForm({
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={tenants.map((tenant) => ({
                 value: tenant.id,
                 label: `${tenant.name} · ${tenant.phone}`,
@@ -181,6 +183,7 @@ export default function LeaseForm({
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={[
                 { value: 'MONTHLY', label: '月付' },
                 { value: 'QUARTERLY', label: '季付' },
@@ -243,6 +246,7 @@ export default function LeaseForm({
             {...selectorValueProps}
           >
             <Selector
+              className="soft-selector"
               options={[
                 { value: 'DRAFT', label: '草稿，稍后激活' },
                 { value: 'ACTIVE', label: '直接生效' },

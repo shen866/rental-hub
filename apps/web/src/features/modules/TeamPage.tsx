@@ -15,7 +15,12 @@ export default function TeamPage() {
   const roleItems = roles.data?.data.items ?? [];
   return (
     <ModuleLayout title="团队与权限" eyebrow="TEAM & ROLES">
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={setTab}
+      >
         <Tabs.Tab title="成员" key="成员" />
         <Tabs.Tab title="角色" key="角色" />
       </Tabs>

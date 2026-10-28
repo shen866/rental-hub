@@ -106,11 +106,17 @@ export default function BillsPage() {
       )}
       <BillingFailures leaseId={leaseId} />
       <SearchBar
+        className="soft-search-bar"
         placeholder="搜索租客或房间"
         value={query}
         onChange={setQuery}
       />
-      <Tabs activeKey={tab} onChange={updateStatus}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={updateStatus}
+      >
         {['全部', '待收', '逾期', '待核实', '已结清'].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}
