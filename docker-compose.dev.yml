@@ -93,7 +93,6 @@ services:
       - ./apps/web/src:/app/apps/web/src
       - ./apps/web/index.html:/app/apps/web/index.html
       - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
-      - ./apps/web/vitest.config.ts:/app/apps/web/vitest.config.ts
       - ./apps/web/tsconfig.json:/app/apps/web/tsconfig.json
     ports:
       - '${WEB_HTTP_PORT:-5178}:5178'
