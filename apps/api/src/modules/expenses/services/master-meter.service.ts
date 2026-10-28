@@ -1,6 +1,15 @@
-import { MeterTransitionDto } from '../../bills';
-import { saveMeterReading } from '../../bills';
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  CorrectMeterReadingDto,
+  correctMeterReading,
+  MeterTransitionDto,
+  saveMeterReading,
+} from '../../bills';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, In } from 'typeorm';
@@ -30,6 +39,7 @@ import {
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
+import { CorrectMasterMeterReadingResultDto } from '../dto/correct-master-meter-reading-result.dto';
 import { MasterLeaseReadingTaskDto } from '../dto/master-lease-reading-task.dto';
 import { ListMasterMeterReadingTasksQueryDto } from '../dto/list-master-meter-reading-tasks-query.dto';
 import { ExpenseCategory } from '../entities/expense-item.entity';
@@ -186,6 +196,44 @@ export class MasterMeterService {
         .filter((expense): expense is Expense => !!expense)
         .map((expense) => expense.id),
     };
+  }
+
+  /** 更正总表读数，并按 MasterLease → Meter → Expense 锁序重算应付与追回多付差额。 */
+  async correct(
+    readingId: string,
+    input: CorrectMeterReadingDto,
+    userId: string,
+  ): Promise<CorrectMasterMeterReadingResultDto> {
+    if (input.value === undefined && input.month === undefined)
+      throw new BadRequestException('请至少修改读数或月份');
+    const target = await this.meterReadings().findOne({
+      where: { id: readingId },
+      relations: { meter: true },
+    });
+    if (!target) throw new NotFoundException('抄表读数不存在');
+    if (!target.masterLeaseId || !target.meter?.apartmentId)
+      throw new BadRequestException('仅拿房合同总表读数支持此更正入口');
+
+    return this.dataSource.transaction(async (manager) => {
+      const masterLease = await manager.getRepository(MasterLease).findOne({
+        where: { id: target.masterLeaseId! },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!masterLease) throw new NotFoundException('拿房合同不存在');
+      const reading = await correctMeterReading(manager, readingId, {
+        value: input.value,
+        month: input.month ? parseMonthKey(input.month) : undefined,
+        reason: input.reason,
+        userId,
+      });
+      const result =
+        await this.expenseEngine.recalculateMasterLeaseUtilityExpenses(
+          masterLease.id,
+          manager,
+          { reason: input.reason, userId },
+        );
+      return { reading, ...result };
+    });
   }
 
   /**

@@ -7,20 +7,35 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Request } from 'express';
 import { hasPermission } from '../../modules/identity/permissions.constants';
+import { AUTHENTICATED_KEY } from '../decorators/authenticated.decorator';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
+import { REQUIRE_ANY_PERMISSIONS_KEY } from '../decorators/require-any-permissions.decorator';
 import { REQUIRE_PERMISSIONS_KEY } from '../decorators/require-permissions.decorator';
 
-/** 权限守卫：直接从当前用户关联的角色中获取权限，校验路由要求 */
+/** 权限守卫：非公开路由必须显式声明访问策略，缺省拒绝。 */
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
-  /** 未声明 @RequirePermissions 的路由放行；声明了则要求用户角色权限逐项覆盖 */
   canActivate(context: ExecutionContext): boolean {
+    const targets = [context.getHandler(), context.getClass()];
+    if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, targets)) {
+      return true;
+    }
+    if (this.reflector.getAllAndOverride<boolean>(AUTHENTICATED_KEY, targets)) {
+      return true;
+    }
     const required = this.reflector.getAllAndOverride<string[]>(
       REQUIRE_PERMISSIONS_KEY,
-      [context.getHandler(), context.getClass()],
+      targets,
     );
-    if (!required || required.length === 0) return true;
+    const requiredAny = this.reflector.getAllAndOverride<string[]>(
+      REQUIRE_ANY_PERMISSIONS_KEY,
+      targets,
+    );
+    if (required === undefined && requiredAny === undefined) {
+      throw new ForbiddenException('路由未声明访问权限');
+    }
 
     const request = context.switchToHttp().getRequest<
       Request & {
@@ -28,10 +43,15 @@ export class PermissionsGuard implements CanActivate {
       }
     >();
     const granted = request.user?.role?.permissions ?? [];
-    const allowed = required.every((permission) =>
-      hasPermission(granted, permission),
-    );
-    if (!allowed) throw new ForbiddenException('缺少操作权限');
+    const allAllowed =
+      required === undefined ||
+      required.every((permission) => hasPermission(granted, permission));
+    const anyAllowed =
+      requiredAny === undefined ||
+      requiredAny.some((permission) => hasPermission(granted, permission));
+    if (!allAllowed || !anyAllowed) {
+      throw new ForbiddenException('缺少操作权限');
+    }
     return true;
   }
 }

@@ -21,6 +21,7 @@ import { ExpenseItem } from './expense-item.entity';
 export enum ExpenseStatus {
   UNPAID = 'UNPAID',
   PENDING = 'PENDING',
+  REFUND_PENDING = 'REFUND_PENDING',
   PAID = 'PAID',
   VOID = 'VOID',
 }

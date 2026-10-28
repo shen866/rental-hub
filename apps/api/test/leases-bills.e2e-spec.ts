@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -244,7 +245,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await http()
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
-        .send({ amount: 1, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
         .expect(201);
       const afterFirst = await getBill(secondBillId);
       expect(afterFirst.paidAmount).toBe(1);
@@ -253,17 +254,28 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await http()
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
-        .send({ amount: RENT + FEE, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: RENT + FEE, method: 'CASH' })
         .expect(400);
     });
 
-    it('录入抄表读数后自动算费：PENDING → UNPAID', async () => {
+    it('历史补抄必须绑定目标租约，录入后自动算费：PENDING → UNPAID', async () => {
+      await http()
+        .post('/api/v1/staff/meter-readings')
+        .set(account.headers)
+        .send({
+          roomId,
+          month: nextBillingDate.subtract(1, 'month').format('YYYY-MM'),
+          waterValue: 130,
+          powerValue: 260,
+        })
+        .expect(400);
       // 上期截止日抄表：水 100→130（30 吨 × 5 = 150），电 200→260（60 度 × 1 = 60）
       const res = await http()
         .post('/api/v1/staff/meter-readings')
         .set(account.headers)
         .send({
           roomId,
+          leaseId,
           month: nextBillingDate.format('YYYY-MM'),
           waterValue: 130,
           powerValue: 260,
@@ -340,6 +352,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
         .post(`/api/v1/staff/bills/${secondBillId}/payments`)
         .set(account.headers)
         .send({
+          requestId: randomUUID(),
           amount: total - paidBefore - 0.5,
           discountAmount: 0.5,
           method: 'WECHAT',
@@ -360,7 +373,12 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await http()
         .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
         .set(account.headers)
-        .send({ amount: remaining + 1, discountAmount: 0.5, method: 'CASH' })
+        .send({
+          requestId: randomUUID(),
+          amount: remaining + 1,
+          discountAmount: 0.5,
+          method: 'CASH',
+        })
         .expect(400);
     });
   });
@@ -368,11 +386,27 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
   describe('租约级收款分摊', () => {
     it('按账期从旧到新分摊，结清首期含押金账单', async () => {
       const totalDue = RENT + FEE + ROOM_DEPOSIT + KEY_DEPOSIT; // 4200
+      const input = {
+        requestId: randomUUID(),
+        amount: totalDue,
+        method: 'BANK_TRANSFER',
+      };
       const res = await http()
         .post(`/api/v1/staff/leases/${leaseId}/payments`)
         .set(account.headers)
-        .send({ amount: totalDue, method: 'BANK_TRANSFER' })
+        .send(input)
         .expect(201);
+      const replay = await http()
+        .post(`/api/v1/staff/leases/${leaseId}/payments`)
+        .set(account.headers)
+        .send(input)
+        .expect(201);
+      expect(replay.body.data).toEqual(res.body.data);
+      await http()
+        .post(`/api/v1/staff/leases/${leaseId}/payments`)
+        .set(account.headers)
+        .send({ ...input, amount: totalDue - 1 })
+        .expect(409);
       // 首期合并账单（房租 + 管理费 + 房间/钥匙押金）→ 1 笔收款记录
       expect(res.body.data).toHaveLength(1);
 
@@ -387,7 +421,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await http()
         .post(`/api/v1/staff/leases/${leaseId}/payments`)
         .set(account.headers)
-        .send({ amount: 1, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1, method: 'CASH' })
         .expect(400);
     });
   });
@@ -485,7 +519,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(bills.filter((b) => b.leaseId === draftLeaseId)).toHaveLength(0);
     });
 
-    it('activate：出首期账单，缺当期读数时第二期暂不出账', async () => {
+    it('activate：出首期账单，缺读数时第二期待抄表且不虚构零初读', async () => {
       const res = await http()
         .post(`/api/v1/staff/leases/${draftLeaseId}/activate`)
         .set(account.headers)
@@ -499,9 +533,11 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       expect(room.body.data.status).toBe('OCCUPIED');
 
       const bills = await listBills(undefined, draftLeaseId);
-      expect(bills).toHaveLength(1);
+      expect(bills).toHaveLength(2);
       expect(bills[0].status).toBe('UNPAID');
       expect(bills[0].totalAmount).toBe(1200);
+      expect(bills[1].status).toBe('PENDING');
+      expect(bills[1].totalAmount).toBe(1200);
 
       // 重复激活 → 400
       await http()
@@ -530,7 +566,7 @@ describe('Leases & Bills 核心流程 (e2e)', () => {
       await http()
         .post(`/api/v1/staff/bills/${rentBill.id}/payments`)
         .set(account.headers)
-        .send({ amount: 1200, method: 'CASH' })
+        .send({ requestId: randomUUID(), amount: 1200, method: 'CASH' })
         .expect(201);
     });
   });

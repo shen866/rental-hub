@@ -1,4 +1,4 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 export class UpdateMemberDto {
   @IsString()
@@ -8,4 +8,8 @@ export class UpdateMemberDto {
   @IsString()
   @IsOptional()
   roleId?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  disabled?: boolean;
 }

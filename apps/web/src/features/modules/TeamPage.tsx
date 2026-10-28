@@ -15,14 +15,24 @@ export default function TeamPage() {
   const roleItems = roles.data?.data.items ?? [];
   return (
     <ModuleLayout title="团队与权限" eyebrow="TEAM & ROLES">
-      <Tabs activeKey={tab} onChange={setTab}>
+      <Tabs
+        className="soft-tabs"
+        stretch={false}
+        activeKey={tab}
+        onChange={setTab}
+      >
         <Tabs.Tab title="成员" key="成员" />
         <Tabs.Tab title="角色" key="角色" />
       </Tabs>
       <section className="team-list">
         {tab === '成员' ? (
           <>
-            <ListState loading={users.isLoading} empty={!members.length} />
+            <ListState
+              loading={users.isLoading}
+              error={users.error}
+              onRetry={() => void users.refetch()}
+              empty={!members.length}
+            />
             {members.map((member) => (
               <div className="contact-row" key={member.id}>
                 <div className="avatar tiny">{member.username.slice(0, 1)}</div>
@@ -36,7 +46,12 @@ export default function TeamPage() {
           </>
         ) : (
           <>
-            <ListState loading={roles.isLoading} empty={!roleItems.length} />
+            <ListState
+              loading={roles.isLoading}
+              error={roles.error}
+              onRetry={() => void roles.refetch()}
+              empty={!roleItems.length}
+            />
             {roleItems.map((role) => (
               <div className="contact-row" key={role.id}>
                 <div className="avatar tiny">{role.name.slice(0, 1)}</div>

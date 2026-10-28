@@ -3,22 +3,29 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In, MoreThanOrEqual } from 'typeorm';
 import { RoomLifecycleService, ApartmentsService } from '../../apartments';
 import { SettlementBillService } from '../../bills';
 import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseLifecycleService } from '../../leases';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.entity';
+import {
+  LandlordDepositTransaction,
+  LandlordDepositTransactionType,
+} from '../../master-leases/entities/landlord-deposit-transaction.entity';
+import { Disbursement } from '../../expenses/entities/disbursement.entity';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
 import { CheckoutQueryService } from './checkout-query.service';
+import { AuditService } from '../../audit';
+import { assertCheckoutManage, CheckoutAccess } from './checkout-access';
 
 /**
  * 结算作废（B-8 / F-19）：结算单置 VOID（留痕）→ 验收单置 VOID →
  * 结算账单作废、押金退付流水负冲 → 租约/合同回退至结算前状态、房间回退非 VACANT →
  * 允许重新结算生成新结算单。
- * 口径：仅回退状态机与押金流水；已发生的收款/退付流水保留留痕。
+ * 口径：仅无现金阻碍时回退状态机与押金流水；结算账单有收退款、房东侧有本次付款或押金清算时整笔拒绝。
  */
 @Injectable()
 export class CheckoutVoidService {
@@ -31,9 +38,15 @@ export class CheckoutVoidService {
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
     private readonly settlementBills: SettlementBillService,
     private readonly checkoutQueries: CheckoutQueryService,
+    private readonly audit: AuditService,
   ) {}
 
-  async void(id: string, reason: string) {
+  async void(
+    id: string,
+    reason: string,
+    actorId: string,
+    access: CheckoutAccess,
+  ) {
     await this.dataSource.transaction(async (manager) => {
       // 锁定验收单行后再校验状态，拦截并发重复作废（否则押金退付流水会被双倍负冲）
       const checkout = await manager.getRepository(Checkout).findOne({
@@ -41,6 +54,7 @@ export class CheckoutVoidService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!checkout) throw new NotFoundException('验收单不存在');
+      assertCheckoutManage(checkout, access);
       if (
         checkout.status !== CheckoutStatus.SETTLED &&
         checkout.status !== CheckoutStatus.INSPECTED
@@ -69,9 +83,19 @@ export class CheckoutVoidService {
       } else if (checkout.masterLeaseId) {
         await this.revertMasterLeaseTermination(checkout, manager);
       }
+      await this.audit.record(
+        {
+          action: 'checkout.void',
+          actorId,
+          targetType: 'checkout',
+          targetId: id,
+          details: { reason },
+        },
+        manager,
+      );
     });
 
-    return this.checkoutQueries.getById(id);
+    return this.checkoutQueries.getById(id, access);
   }
 
   /** 租客侧回退：结算账单作废、押金退付流水负冲、租约回退生效；房间仅终止后释放过才回退占用 */
@@ -98,17 +122,17 @@ export class CheckoutVoidService {
     }
   }
 
-  /** 房东侧回退：合同回退生效、恢复当前合同指针、房间回退占用 */
+  /** 房东侧回退：无本次终止现金流才可恢复合同、当前合同指针与房态。 */
   private async revertMasterLeaseTermination(
     checkout: Checkout,
     manager: EntityManager,
   ) {
-    // 锁定合同行后回退，与终止拿房合同的加锁顺序一致，串行化并发结算/作废
     const restored =
       await this.masterLeaseLifecycle.restoreAfterTerminationVoid(
         manager,
         checkout.masterLeaseId!,
       );
+    await this.assertMasterLeaseCashRevertible(checkout, manager);
     if (!restored || restored.previousStatus !== MasterLeaseStatus.TERMINATED)
       return;
     await this.apartmentsService.setCurrentMasterLease(
@@ -116,7 +140,36 @@ export class CheckoutVoidService {
       checkout.masterLeaseId!,
       manager,
     );
-    // 房态防御性回退（仅仍为 VACANT 的房间；避免误伤已入住/维护中房间）
     await this.roomLifecycle.restoreVacantRooms(manager, restored.apartmentId);
+  }
+
+  /** 本次终止后的付款与押金清算无法对称回退，必须在父合同锁内拒绝作废。 */
+  private async assertMasterLeaseCashRevertible(
+    checkout: Checkout,
+    manager: EntityManager,
+  ) {
+    const occurredAt = MoreThanOrEqual(checkout.createdAt);
+    const disbursement = await manager.getRepository(Disbursement).findOne({
+      where: {
+        expense: { masterLeaseId: checkout.masterLeaseId! },
+        createdAt: occurredAt,
+      },
+      select: { id: true },
+    });
+    const depositTransaction = await manager
+      .getRepository(LandlordDepositTransaction)
+      .findOne({
+        where: {
+          landlordDeposit: { masterLeaseId: checkout.masterLeaseId! },
+          type: In([
+            LandlordDepositTransactionType.DEDUCT,
+            LandlordDepositTransactionType.RECOVER,
+          ]),
+          createdAt: occurredAt,
+        },
+        select: { id: true },
+      });
+    if (disbursement || depositTransaction)
+      throw new BadRequestException('本次退房已发生付款或押金清算，不能作废');
   }
 }

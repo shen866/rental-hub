@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -100,7 +101,7 @@ describe('租约退租与续租结算（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3000, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 3000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const term = await http()
@@ -133,7 +134,7 @@ describe('租约退租与续租结算（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${settlementBill.body.data.id}/refunds`)
       .set(account.headers)
-      .send({ amount: 500, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 500, method: 'BANK_TRANSFER' })
       .expect(201);
   });
 
@@ -177,6 +178,7 @@ describe('租约退租与续租结算（e2e）', () => {
         .post(`/api/v1/staff/bills/${bill.id}/payments`)
         .set(account.headers)
         .send({
+          requestId: randomUUID(),
           amount: roundMoney(bill.totalAmount - bill.paidAmount),
           method: 'CASH',
         })
@@ -196,7 +198,7 @@ describe('租约退租与续租结算（e2e）', () => {
     await http()
       .post(`/api/v1/staff/bills/${firstBill.id}/payments`)
       .set(account.headers)
-      .send({ amount: 3000, method: 'BANK_TRANSFER' })
+      .send({ requestId: randomUUID(), amount: 3000, method: 'BANK_TRANSFER' })
       .expect(201);
 
     const renew = await http()

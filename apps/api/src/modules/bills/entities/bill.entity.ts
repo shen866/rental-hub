@@ -15,7 +15,7 @@ import { Lease } from '../../leases/entities/lease.entity';
 import { BillItem } from './bill-item.entity';
 import { Payment } from './payment.entity';
 
-/** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销（WRITTEN_OFF 仅应收侧，核销终态） */
+/** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销（WRITTEN_OFF 保留处置事实，允许追缴回收） */
 export enum BillStatus {
   UNVERIFIED = 'UNVERIFIED',
   UNPAID = 'UNPAID',

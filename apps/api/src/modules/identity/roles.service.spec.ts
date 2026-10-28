@@ -3,6 +3,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AuditService } from '../audit';
 import { User } from './entities/user.entity';
 import { Role } from './entities/role.entity';
 import { PERMISSIONS } from './permissions.constants';
@@ -65,6 +66,7 @@ describe('RolesService', () => {
         RolesService,
         { provide: getRepositoryToken(Role), useValue: rolesRepo },
         { provide: getRepositoryToken(User), useValue: usersRepo },
+        { provide: AuditService, useValue: { record: jest.fn() } },
       ],
     }).compile();
 

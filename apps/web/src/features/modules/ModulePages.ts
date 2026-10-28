@@ -1,6 +1,5 @@
 export { default as CheckoutsPage } from './CheckoutsPage';
 export { default as ContactsPage } from './ContactsPage';
-export { default as FeatureMapPage } from './FeatureMapPage';
 export { default as FinancePage } from './FinancePage';
 export { default as ImportsPage } from './ImportsPage';
 export { default as InvestmentsPage } from './InvestmentsPage';

@@ -41,7 +41,10 @@ export class MasterLeaseExpenseSettlementService {
     if (input.paymentAmount && !input.paymentMethod) {
       throw new BadRequestException('结清应付时必须指定付款方式');
     }
-    await this.expenseEngine.billExpensesUpTo(masterLeaseId, { manager });
+    await this.expenseEngine.billExpensesUpTo(masterLeaseId, {
+      manager,
+      forTermination: true,
+    });
     if (input.paymentAmount) {
       await this.expensePayments.recordMasterLeasePayment(
         masterLeaseId,

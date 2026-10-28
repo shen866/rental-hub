@@ -49,7 +49,7 @@ export async function deliverApartment(
     .set(headers)
     .send({ name: '交付测试房东', phone: randomPhone() })
     .expect(201);
-  const startDate = dayjs.utc().format('YYYY-MM-DD');
+  const startDate = dayjs.utc().subtract(5, 'year').format('YYYY-MM-DD');
   const res = await req
     .post('/api/v1/staff/master-leases')
     .set(headers)
@@ -57,7 +57,7 @@ export async function deliverApartment(
       apartmentId,
       landlordId: landlord.body.data.id,
       startDate,
-      endDate: dayjs.utc(startDate).add(1, 'year').format('YYYY-MM-DD'),
+      endDate: dayjs.utc(startDate).add(10, 'year').format('YYYY-MM-DD'),
       rentCycle: 'MONTHLY',
       rentAmount: 3000,
       depositAmount: 0,

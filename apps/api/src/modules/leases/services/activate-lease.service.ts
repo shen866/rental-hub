@@ -32,18 +32,6 @@ export class ActivateLeaseService {
         manager,
         lease,
       );
-      const readingCount = await this.billingEngine.countLeaseReadings(
-        id,
-        manager,
-      );
-      if (readingCount === 0) {
-        await this.billingEngine.saveInitialReadings(
-          activeLease,
-          0,
-          0,
-          manager,
-        );
-      }
       await this.billingEngine.billUpTo(lease.id, { manager });
       await this.outbox.record(
         {

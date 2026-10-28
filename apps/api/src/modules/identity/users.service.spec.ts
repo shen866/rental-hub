@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { AuditService } from '../audit';
 import { Role } from './entities/role.entity';
 import { RolesService } from './roles.service';
 import { User } from './entities/user.entity';
@@ -47,6 +48,7 @@ describe('UsersService', () => {
         UsersService,
         { provide: getRepositoryToken(User), useValue: repository },
         { provide: RolesService, useValue: rolesService },
+        { provide: AuditService, useValue: { record: jest.fn() } },
         {
           provide: ConfigService,
           useValue: { get: jest.fn().mockReturnValue(4) },
@@ -109,6 +111,16 @@ describe('UsersService', () => {
       expect(repository.update).toHaveBeenCalledWith('u1', {
         passwordHash: 'new-hash',
         passwordChangedAt: expect.any(Date),
+      });
+    });
+  });
+
+  describe('updateMember', () => {
+    it('停用成员时写入 disabledAt', async () => {
+      repository.findOne.mockResolvedValue({ id: 'u1' } as User);
+      await service.updateMember('actor-1', 'u1', { disabled: true });
+      expect(repository.update).toHaveBeenCalledWith('u1', {
+        disabledAt: expect.any(Date),
       });
     });
   });

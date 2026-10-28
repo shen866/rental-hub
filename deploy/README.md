@@ -7,9 +7,9 @@
 ```
 Gitee push main
   → Gitee Go Host Agent（腾讯云 CVM）
-      deploy/ci.sh      校验：lint / 类型 / 单测
-      deploy/build.sh   本地构建 rental-hub/{api,web}:sha-xxxxxxx
-      release.sh production  手动触发（Gitee Go 人工阶段）
+      deploy/ci.sh      干净 worktree：codegen:check / lint / 类型 / 单测
+      deploy/build.sh   本地构建 rental-hub/{api,web}:sha-<40 位完整 SHA>
+      release.sh production --tag sha-$GITEE_COMMIT  手动触发（Gitee Go 人工阶段）
           → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
 ```
 
@@ -120,7 +120,8 @@ WEB_HTTP_PORT=5178
 IMAGE_PREFIX=rental-hub         # 与 build.sh 的本地镜像前缀一致
 BACKUP_DIR=/opt/rental-hub-backups
 CORS_ORIGINS=https://your-domain.example
-# SETUP_TOKEN=<首次初始化令牌>
+SETUP_TOKEN=<openssl rand -hex 32>
+TRUST_PROXY=0                  # 按实际受信代理跳数设置，禁止填写 true
 ```
 
 也可以使用 SOPS 加密环境文件，见 [env/README.md](../env/README.md)。
@@ -169,27 +170,44 @@ cd /opt/rental-hub
 
 `backup.sh` 默认保留 30 天，支持 `RCLONE_REMOTE` 同步到对象存储。至少每季度做一次恢复演练。
 
-### 恢复
+### 隔离恢复与人工切换
+
+**禁止直接对生产库执行 `pg_restore --clean`。** 恢复必须先进入随机新库，生产服务保持运行；`restore.sh` 不停止容器、不修改 `.env`，也不自动切换数据库。
 
 ```bash
 cd /opt/rental-hub
+
+# 明文或 .age 备份均可；脚本不落明文临时文件。
+# 任一 SQL 错误都会使单事务恢复失败，并清理本次新建的隔离库。
+RESTORE_OUTPUT=$(./deploy/restore.sh /opt/rental-hub-backups/backup-xxx.dump.age)
+printf '%s\n' "$RESTORE_OUTPUT"
+RESTORE_DB=$(printf '%s\n' "$RESTORE_OUTPUT" | sed -n 's/^✓ 隔离恢复完成：//p')
+test -n "$RESTORE_DB"
+```
+
+`restore.sh` 使用 `pg_restore --exit-on-error --single-transaction`，不会留下半恢复库。随后在隔离库执行目标版本迁移并验收。以下命令中的 `DATABASE_URL` 仅注入一次性容器；密码含 URL 特殊字符时，应先生成正确转义的连接串，不要改写生产 `.env`：
+
+```bash
+# 普通 .env 部署先在当前 shell 读取连接参数；SOPS 部署使用解密后的环境文件。
+set -a; . ./.env; set +a
 export IMAGE_PREFIX=rental-hub
 export IMAGE_TAG=$(cat deploy/.state/current)
+export RESTORE_DATABASE_URL="postgresql://${DB_USER:-postgres}:${DB_PASSWORD}@postgres:5432/${RESTORE_DB}"
 
-# 1. 停止写入
-docker compose --env-file .env -p rental-hub -f docker-compose.yml stop api web
+# 用目标版本对隔离库执行迁移；失败不影响生产。
+docker compose --env-file .env -p rental-hub -f docker-compose.yml run --rm --no-deps \
+  -e DATABASE_URL="$RESTORE_DATABASE_URL" api migrate
 
-# 2. 解密（如备份被 age 加密）
-age -d -i /etc/rental-hub/age.key pre-deploy-xxx.dump.age > /tmp/restore.dump
-
-# 3. 恢复
-docker compose --env-file .env -p rental-hub -f docker-compose.yml exec -T postgres \
-  pg_restore -U postgres -d rental_hub --clean --if-exists < /tmp/restore.dump
-
-# 4. 启动
-docker compose --env-file .env -p rental-hub -f docker-compose.yml up -d --wait api web
-./deploy/smoke.sh http://127.0.0.1:5178
+# 一次性容器加入现有项目网络，但只暴露验收端口，不替换生产 api 容器。
+docker compose --env-file .env -p rental-hub -f docker-compose.yml run --rm --no-deps \
+  -e DATABASE_URL="$RESTORE_DATABASE_URL" -e API_PORT=3006 -p 13006:3006 api
+# 另一终端验证隔离 API 后停止该容器：
+curl -fsS http://127.0.0.1:13006/api/health/ready
 ```
+
+验收必须至少覆盖迁移结果、关键台账/租约/账单查询和一笔可回滚的写入检查。确认备份可用后，才安排停机窗口人工切换：停止写入、备份当前库、将应用的 `DATABASE_URL`/数据库配置指向已验收库并重启，再执行 `smoke.sh`。切换失败时切回原配置和原库；不要删除原库。隔离库与验收容器由运维人员在切换完成后手动清理。
+
+如只需保留恢复库供稍后验收，可记录脚本输出的库名；重复执行脚本会创建另一个新库，不会覆盖上一次结果。
 
 ## 9. 日志与排障
 

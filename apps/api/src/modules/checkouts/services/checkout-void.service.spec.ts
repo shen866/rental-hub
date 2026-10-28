@@ -5,6 +5,7 @@ import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.ent
 import { CheckoutStatus } from '../entities/checkout.entity';
 import { SettlementStatus } from '../entities/settlement.entity';
 import { CheckoutVoidService } from './checkout-void.service';
+import { CHECKOUT_ALL_ACCESS } from './checkout-access';
 import {
   CheckoutTestHarness,
   buildLease,
@@ -30,6 +31,10 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         settlementBillId: 'tail1',
       })
       .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
+    harness.repos.bill.findOne.mockResolvedValue({
+      id: 'tail1',
+      leaseId: 'l1',
+    });
     harness.repos.settlement.findOne.mockResolvedValue({
       id: 's1',
       checkoutId: 'c1',
@@ -52,7 +57,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       }),
     );
 
-    await service.void('c1', '结算金额算错');
+    await service.void('c1', '结算金额算错', 'u1', CHECKOUT_ALL_ACCESS);
 
     expect(harness.repos.settlement.update).toHaveBeenCalledWith('s1', {
       status: SettlementStatus.VOID,
@@ -113,7 +118,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       }),
     );
 
-    await service.void('c1', '重算');
+    await service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS);
     expect(harness.depositService.reverseCheckoutRefunds).toHaveBeenCalledWith(
       'c1',
       expect.anything(),
@@ -137,7 +142,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       }),
     );
 
-    await service.void('c1', '重算');
+    await service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS);
     expect(harness.repos.lease.update).toHaveBeenCalledWith('l1', {
       status: 'EXPIRED',
       terminatedAt: null,
@@ -160,7 +165,9 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       endDate: null,
       roomId: 'r1',
     });
-    await expect(service.void('c1', '取消退租')).resolves.toBeTruthy();
+    await expect(
+      service.void('c1', '取消退租', 'u1', CHECKOUT_ALL_ACCESS),
+    ).resolves.toBeTruthy();
     // 待结算作废：验收单置 VOID（结算单/账单不存在）
     expect(harness.repos.checkout.update).toHaveBeenCalledWith('c1', {
       status: CheckoutStatus.VOID,
@@ -176,9 +183,33 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       id: 'c1',
       status: CheckoutStatus.VOID,
     });
-    await expect(service.void('c1', 'test')).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      service.void('c1', 'test', 'u1', CHECKOUT_ALL_ACCESS),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('房东侧：本次终止已有付款时拒绝作废', async () => {
+    harness.repos.checkout.findOne.mockResolvedValue({
+      id: 'c1',
+      masterLeaseId: 'ml1',
+      status: CheckoutStatus.SETTLED,
+      createdAt: utc('2026-01-01'),
+    });
+    harness.repos.settlement.findOne.mockResolvedValue(null);
+    harness.repos.masterLease.findOne.mockResolvedValue({
+      id: 'ml1',
+      apartmentId: 'a1',
+      status: MasterLeaseStatus.TERMINATED,
+      endDate: utc('2099-12-31'),
+    });
+    harness.repos.disbursement.findOne.mockResolvedValue({ id: 'd1' });
+
+    await expect(
+      service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS),
+    ).rejects.toThrow('本次退房已发生付款或押金清算，不能作废');
+    expect(
+      harness.apartmentsService.setCurrentMasterLease,
+    ).not.toHaveBeenCalled();
   });
 
   it('房东侧：合同回退生效并恢复当前合同指针', async () => {
@@ -199,7 +230,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     });
     harness.repos.masterLease.update.mockImplementation(masterLeaseRepoUpdate);
 
-    await service.void('c1', '重算');
+    await service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS);
 
     expect(masterLeaseRepoUpdate).toHaveBeenCalledWith('ml1', {
       status: MasterLeaseStatus.ACTIVE,

@@ -7,7 +7,9 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toast } from 'antd-mobile';
 import { ApiError } from '@rental-hub/api-client';
 import { AuthProvider, RequireAuth } from '../auth/AuthContext';
-import { LoginPage, SetupGate, SetupPage } from '../auth/AuthPages';
+import { SetupGate } from '../auth/AuthPages';
+import LoginPage from '../auth/LoginPage';
+import SetupPage from '../auth/SetupPage';
 import { errorMessage } from '../lib/format';
 import { RentalDataProvider } from '../data/RentalDataContext';
 import AppShell from '../components/AppShell';
@@ -18,11 +20,11 @@ import LeasesPage from '../features/leases/LeasesPage';
 import LeaseDetailPage from '../features/leases/LeaseDetailPage';
 import BillsPage from '../features/bills/BillsPage';
 import BillDetailPage from '../features/bills/BillDetailPage';
+import TasksPage from '../features/tasks/TasksPage';
 import MinePage from '../features/mine/MinePage';
 import {
   CheckoutsPage,
   ContactsPage,
-  FeatureMapPage,
   FinancePage,
   ImportsPage,
   InvestmentsPage,
@@ -42,7 +44,6 @@ const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
 });
 
-// 路由基路径与 Vite base 保持一致：BASE_URL 形如 /rental-hub/，根路径时为 /
 const routerBasename = import.meta.env.BASE_URL.replace(/\/$/, '') || '/';
 
 export default function App() {
@@ -72,6 +73,7 @@ export default function App() {
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route path="/bills/:id" element={<BillDetailPage />} />
+                  <Route path="/tasks" element={<TasksPage />} />
                   <Route path="/mine" element={<MinePage />} />
                   <Route
                     path="/meter-readings"
@@ -85,7 +87,6 @@ export default function App() {
                   <Route path="/imports" element={<ImportsPage />} />
                   <Route path="/team" element={<TeamPage />} />
                   <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/features" element={<FeatureMapPage />} />
                 </Route>
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />

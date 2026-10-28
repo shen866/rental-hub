@@ -63,9 +63,11 @@ export default function LeaseDetailPage() {
     return (
       <div className="page detail-page">
         <DetailHeader title="租约详情" />
-        <p className="empty-note">
-          {leaseQuery.isError ? '租约加载失败，请稍后重试' : '未找到该租约'}
-        </p>
+        <ListState
+          error={leaseQuery.error}
+          onRetry={() => void leaseQuery.refetch()}
+        />
+        {!leaseQuery.isError && <p className="empty-note">未找到该租约</p>}
       </div>
     );
   }

@@ -51,6 +51,7 @@ export class JwtAuthGuard implements CanActivate {
 
     const user = await this.usersService.findById(payload.sub);
     if (!user) throw new UnauthorizedException('账号不存在');
+    if (user.disabledAt) throw new UnauthorizedException('账号已停用');
 
     if (
       user.passwordChangedAt &&

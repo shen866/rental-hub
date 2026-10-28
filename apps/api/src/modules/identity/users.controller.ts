@@ -50,20 +50,21 @@ export class UsersController {
   @ApiOperation({ summary: '添加成员（创建账号并设置角色）' })
   @ApiNotFoundResponse({ description: '角色不存在' })
   @ApiConflictResponse({ description: '该手机号已注册' })
-  addMember(@Body() dto: AddMemberDto) {
-    return this.usersService.addMember(dto);
+  addMember(@Body() dto: AddMemberDto, @CurrentUser() user: User) {
+    return this.usersService.addMember(dto, user.id);
   }
 
   @Patch('members/:id')
   @RequirePermissions(PERMISSIONS.USER_MANAGE)
-  @ApiOperation({ summary: '更新成员（用户名/角色）' })
+  @ApiOperation({ summary: '更新成员（用户名/角色/停用状态）' })
   @ApiOkResponse({ type: SuccessResponseDto })
   @ApiNotFoundResponse({ description: '成员不存在' })
   async updateMember(
+    @CurrentUser() user: User,
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateMemberDto,
   ) {
-    await this.usersService.updateMember(id, dto);
+    await this.usersService.updateMember(user.id, id, dto);
     return { success: true };
   }
 

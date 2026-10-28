@@ -1,13 +1,14 @@
 import { z } from 'zod';
 
 import { DEV_JWT_SECRET } from './config.constants';
+import { hasSecretComplexity } from '../common/utils/secret.util';
 
 /**
  * 运行时环境变量校验（生产部署时强制拦截不合规配置）。
  *
  * 校验规则：
  * - 基础类型/格式必须合法（端口、数字、布尔字符串等）
- * - 生产环境额外强制：JWT_SECRET 不能是开发默认值、DATABASE_URL 必须是 postgresql、禁止 synchronize
+ * - 生产环境额外强制：JWT_SECRET / SETUP_TOKEN / 数据库密码至少 32 字符，DATABASE_URL 使用 postgresql，禁止 synchronize
  *
  * 该函数由 ConfigModule.forRoot({ validate }) 在 NestJS 启动时调用；
  * 只校验不转换，具体类型转换仍由 app.config.ts / database.config.ts 负责。
@@ -26,36 +27,74 @@ export function validateEnv(
       BCRYPT_SALT_ROUNDS: z.string().regex(/^\d+$/, '必须是数字').default('10'),
       CORS_ORIGINS: z.string().optional(),
       DATABASE_URL: z.string().min(1, '不能为空'),
+      DB_PASSWORD: z.string().optional(),
       DB_SYNCHRONIZE: z.enum(['true', 'false']).optional(),
       SETUP_TOKEN: z.string().optional(),
+      TRUST_PROXY: z.string().regex(/^\d+$/).default('0'),
       TEST_DATABASE_URL: z.string().optional(),
       VITE_API_TARGET: z.string().optional(),
     })
-    .refine(
-      (data) =>
-        data.NODE_ENV !== 'production' || data.JWT_SECRET !== DEV_JWT_SECRET,
-      {
-        message: '生产环境 JWT_SECRET 不能为开发默认值',
-        path: ['JWT_SECRET'],
-      },
-    )
-    .refine(
-      (data) =>
-        data.NODE_ENV !== 'production' ||
-        data.DATABASE_URL.startsWith('postgresql://'),
-      {
-        message: '生产环境 DATABASE_URL 必须使用 postgresql:// 协议',
-        path: ['DATABASE_URL'],
-      },
-    )
-    .refine(
-      (data) =>
-        data.NODE_ENV !== 'production' || data.DB_SYNCHRONIZE !== 'true',
-      {
-        message: '生产环境禁止开启 DB_SYNCHRONIZE',
-        path: ['DB_SYNCHRONIZE'],
-      },
-    );
+    .superRefine((data, context) => {
+      if (data.NODE_ENV !== 'production') return;
+      const strongSecret = (value: string | undefined) =>
+        hasSecretComplexity(value) && value !== DEV_JWT_SECRET;
+      for (const [key, value] of [
+        ['JWT_SECRET', data.JWT_SECRET],
+        ['SETUP_TOKEN', data.SETUP_TOKEN],
+      ] as const) {
+        if (!strongSecret(value)) {
+          context.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `生产环境 ${key} 必填且至少 32 个字符且至少 8 种不同字符，不能使用开发默认值`,
+          });
+        }
+      }
+      if (Number(data.TRUST_PROXY) > 10) {
+        context.addIssue({
+          code: 'custom',
+          path: ['TRUST_PROXY'],
+          message: 'TRUST_PROXY 必须是 0~10 的受信代理跳数',
+        });
+      }
+      if (data.DB_PASSWORD && !strongSecret(data.DB_PASSWORD)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['DB_PASSWORD'],
+          message: '生产环境 DB_PASSWORD 至少 32 个字符且至少 8 种不同字符',
+        });
+      }
+      try {
+        const url = new URL(data.DATABASE_URL);
+        if (url.protocol !== 'postgresql:') {
+          context.addIssue({
+            code: 'custom',
+            path: ['DATABASE_URL'],
+            message: '生产环境 DATABASE_URL 必须使用 postgresql:// 协议',
+          });
+        }
+        if (!strongSecret(decodeURIComponent(url.password))) {
+          context.addIssue({
+            code: 'custom',
+            path: ['DATABASE_URL'],
+            message: '生产环境数据库密码至少 32 个字符且至少 8 种不同字符',
+          });
+        }
+      } catch {
+        context.addIssue({
+          code: 'custom',
+          path: ['DATABASE_URL'],
+          message: 'DATABASE_URL 格式无效',
+        });
+      }
+      if (data.DB_SYNCHRONIZE === 'true') {
+        context.addIssue({
+          code: 'custom',
+          path: ['DB_SYNCHRONIZE'],
+          message: '生产环境禁止开启 DB_SYNCHRONIZE',
+        });
+      }
+    });
 
   const result = schema.safeParse(config);
   if (!result.success) {

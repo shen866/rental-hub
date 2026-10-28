@@ -11,6 +11,11 @@ export class RecordMeterReadingDto {
   @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, { message: '月份格式应为 YYYY-MM' })
   month: string;
 
+  /** 目标租约；历史月份补抄必填，禁止隐式关联当前租约 */
+  @IsOptional()
+  @IsUUID()
+  leaseId?: string;
+
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   waterValue: number;

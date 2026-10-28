@@ -74,6 +74,7 @@ describe('MeterReadingsService', () => {
   };
   const input = {
     roomId: 'r1',
+    leaseId: 'l1',
     month: '2025-02',
     waterValue: 130,
     powerValue: 260,
@@ -98,7 +99,12 @@ describe('MeterReadingsService', () => {
     leaseQueryService = {
       findByRoomOnDate: jest.fn(),
       findActivePaginated: jest.fn(),
-      findById: jest.fn(),
+      findById: jest.fn().mockResolvedValue({
+        id: 'l1',
+        roomId: 'r1',
+        startDate: new Date('2025-01-01T00:00:00Z'),
+        endDate: new Date('2025-12-31T00:00:00Z'),
+      }),
     };
     metersService = {
       findOrCreateRoomMeter: jest.fn((_roomId, type: MeterType) =>
@@ -142,7 +148,7 @@ describe('MeterReadingsService', () => {
       await expect(service.record(input)).rejects.toThrow(NotFoundException);
     });
 
-    it('录入水电两条按月归属读数，并关联录入时生效租约', async () => {
+    it('录入水电两条按月归属读数，并关联显式目标租约', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
       leaseQueryService.findByRoomOnDate.mockResolvedValue({
         id: 'l1',
@@ -167,15 +173,48 @@ describe('MeterReadingsService', () => {
       );
     });
 
-    it('无生效租约时读数 leaseId 为空', async () => {
+    it('当月无生效租约时读数 leaseId 为空', async () => {
       roomsRepo.findOne.mockResolvedValue(room);
       leaseQueryService.findByRoomOnDate.mockResolvedValue(null);
       billsRepo.find.mockResolvedValue([]);
-      const result = await service.record(input);
+      const result = await service.record({
+        ...input,
+        leaseId: undefined,
+        month: dayjs.utc().format('YYYY-MM'),
+      });
       expect(meterReadingsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ leaseId: null }),
       );
       expect(result.lease).toBeNull();
+    });
+
+    it('历史月份未指定目标租约时拒绝录入', async () => {
+      roomsRepo.findOne.mockResolvedValue(room);
+      await expect(
+        service.record({ ...input, leaseId: undefined }),
+      ).rejects.toThrow('历史月份补抄必须指定目标租约');
+      expect(leaseQueryService.findByRoomOnDate).not.toHaveBeenCalled();
+      expect(meterReadingsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('目标租约不属于房间或不覆盖读数月份时拒绝录入', async () => {
+      roomsRepo.findOne.mockResolvedValue(room);
+      leaseQueryService.findById.mockResolvedValueOnce({
+        id: 'l1',
+        roomId: 'other',
+      });
+      await expect(service.record(input)).rejects.toThrow(
+        '目标租约不属于该房间',
+      );
+      leaseQueryService.findById.mockResolvedValueOnce({
+        id: 'l1',
+        roomId: 'r1',
+        startDate: new Date('2025-03-01T00:00:00Z'),
+        endDate: new Date('2025-12-31T00:00:00Z'),
+      });
+      await expect(service.record(input)).rejects.toThrow(
+        '读数月份不在目标租约合同区间内',
+      );
     });
 
     it('录入后自动重试该房间的待抄表账单', async () => {

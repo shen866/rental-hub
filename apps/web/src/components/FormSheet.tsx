@@ -1,4 +1,5 @@
 import { Button, Popup } from 'antd-mobile';
+import type { FormInstance } from 'antd-mobile/es/components/form';
 import type { ReactNode } from 'react';
 
 /** 移动端底部表单、桌面居中对话框。 */
@@ -11,6 +12,7 @@ export default function FormSheet({
   loading,
   onClose,
   onSubmit,
+  form,
 }: {
   open: boolean;
   title: string;
@@ -19,7 +21,8 @@ export default function FormSheet({
   submitText: string;
   loading?: boolean;
   onClose: () => void;
-  onSubmit: () => void;
+  onSubmit?: () => void;
+  form?: FormInstance;
 }) {
   return (
     <Popup
@@ -44,7 +47,7 @@ export default function FormSheet({
         color="primary"
         size="large"
         loading={loading}
-        onClick={onSubmit}
+        onClick={() => (form ? form.submit() : onSubmit?.())}
       >
         {submitText}
       </Button>

@@ -5,7 +5,7 @@
 # 用法：
 #   ./deploy/release.sh --env staging
 #   ./deploy/release.sh --env production
-#   ./deploy/release.sh --env production --tag sha-abc1234
+#   ./deploy/release.sh --env production --tag sha-<40 位完整提交 SHA>
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -42,8 +42,18 @@ if [ -z "$TAG" ]; then
   echo "✗ 没有可发布的镜像 tag，请先执行 ./deploy/build.sh"
   exit 1
 fi
+if [[ ! "$TAG" =~ ^sha-[0-9a-f]{40}$ ]]; then
+  echo "✗ 发布 tag 必须使用完整提交 SHA（sha-后接 40 位小写十六进制）"
+  exit 1
+fi
 
 IMAGE_PREFIX="${IMAGE_PREFIX:-$(cat "$STATE_DIR/built-prefix" 2>/dev/null || echo rental-hub)}"
+for service in api web; do
+  docker image inspect "$IMAGE_PREFIX/$service:$TAG" >/dev/null 2>&1 || {
+    echo "✗ 待发布镜像不存在：$IMAGE_PREFIX/$service:$TAG"
+    exit 1
+  }
+done
 
 exec env IMAGE_PREFIX="$IMAGE_PREFIX" \
   "$ROOT_DIR/deploy/deploy.sh" --env "$DEPLOY_ENV" --tag "$TAG"

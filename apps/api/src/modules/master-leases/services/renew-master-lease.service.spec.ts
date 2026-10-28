@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import { ExpenseEngineService } from '../../expenses';
+import { Lease } from '../../leases/entities/lease.entity';
 import { RenewMasterLeaseDto } from '../dto/renew-master-lease.dto';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
 import {
@@ -20,11 +21,13 @@ type MasterLeaseRepoMock = {
   save: jest.Mock;
   create: jest.Mock;
   update: jest.Mock;
+  findOne: jest.Mock;
 };
 
 describe('RenewMasterLeaseService', () => {
   let service: RenewMasterLeaseService;
   let masterLeaseRepo: MasterLeaseRepoMock;
+  let leaseRepo: { find: jest.Mock };
   let dataSource: { transaction: jest.Mock };
   let masterLeasesService: {
     getById: jest.Mock;
@@ -67,10 +70,15 @@ describe('RenewMasterLeaseService', () => {
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve({ id: 'ml2', ...data })),
       update: jest.fn(),
+      findOne: jest.fn().mockResolvedValue(oldLease),
     };
+    leaseRepo = { find: jest.fn().mockResolvedValue([]) };
     const manager = {
-      getRepository: (entity: unknown) =>
-        entity === MasterLease ? masterLeaseRepo : undefined,
+      getRepository: (entity: unknown) => {
+        if (entity === MasterLease) return masterLeaseRepo;
+        if (entity === Lease) return leaseRepo;
+        return undefined;
+      },
     };
     dataSource = {
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
@@ -230,5 +238,23 @@ describe('RenewMasterLeaseService', () => {
         powerUnitPrice: 0,
       }),
     );
+  });
+
+  it('新拿房合同结束日早于有效分租时拒绝续租', async () => {
+    leaseRepo.find.mockResolvedValue([
+      { endDate: utc('2027-01-31'), status: 'ACTIVE' },
+    ]);
+    await expect(service.execute('ml1', dto)).rejects.toThrow(
+      '拿房续租结束日不能早于有效分租结束日',
+    );
+    expect(masterLeaseRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('存在不定期分租时要求先明确结束日', async () => {
+    leaseRepo.find.mockResolvedValue([{ endDate: null, status: 'ACTIVE' }]);
+    await expect(service.execute('ml1', dto)).rejects.toThrow(
+      '存在不定期分租，请先明确租约结束日再续租',
+    );
+    expect(masterLeaseRepo.save).not.toHaveBeenCalled();
   });
 });

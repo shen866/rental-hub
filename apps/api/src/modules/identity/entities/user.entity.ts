@@ -22,7 +22,7 @@ export class User {
   @Column()
   username: string;
 
-  @Column()
+  @Column({ select: false })
   passwordHash: string;
 
   /** 关联角色（独立部署模式下，角色为系统全局配置） */
@@ -36,6 +36,10 @@ export class User {
   /** 密码最后修改时间，早于该时间签发的 JWT 一律失效 */
   @Column({ type: 'timestamptz', nullable: true })
   passwordChangedAt?: Date | null;
+
+  /** 停用时间；非空时禁止登录并立即使既有 JWT 失效 */
+  @Column({ type: 'timestamptz', nullable: true })
+  disabledAt?: Date | null;
 
   @CreateDateColumn()
   createdAt: Date;

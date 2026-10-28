@@ -13,6 +13,7 @@ import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { DepositService } from './deposit.service';
+import { LeasesService } from './leases.service';
 import { allocateLeaseRef } from './lease-ref';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -25,6 +26,7 @@ export class RenewLeaseService {
     private readonly dataSource: DataSource,
     private readonly depositService: DepositService,
     private readonly outbox: OutboxPublisher,
+    private readonly leasesService: LeasesService,
   ) {}
 
   /**
@@ -36,6 +38,7 @@ export class RenewLeaseService {
   async execute(leaseId: string, dto: RenewLeaseDto, operatorId: string) {
     const oldLease = await this.dataSource.getRepository(Lease).findOne({
       where: { id: leaseId },
+      relations: { room: { apartment: true } },
     });
     if (!oldLease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(oldLease.importHandover))
@@ -62,6 +65,11 @@ export class RenewLeaseService {
     if (!dayjs(endDate).isAfter(startDate, 'day')) {
       throw new BadRequestException('续租结束日必须晚于衔接开始日');
     }
+    await this.leasesService.assertWithinMasterLease(
+      oldLease.room,
+      startDate,
+      endDate,
+    );
 
     return this.dataSource.transaction(async (manager) => {
       const leaseRepo = manager.getRepository(Lease);

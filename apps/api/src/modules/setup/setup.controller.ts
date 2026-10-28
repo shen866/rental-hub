@@ -28,7 +28,7 @@ export class SetupController {
 
   @Public()
   @Post()
-  @Throttle({ default: { ttl: 60, limit: 5 } })
+  @Throttle({ default: { ttl: 60_000, limit: 5 } })
   @ApiOperation({ summary: '首次初始化：创建组织与管理员账号' })
   @ApiCreatedResponse({ type: InitializeResultDto })
   @ApiConflictResponse({ description: '系统已完成初始化' })

@@ -32,6 +32,7 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
+  MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import {
@@ -39,6 +40,7 @@ import {
   MasterLeaseQueryService,
 } from '../../master-leases';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
+import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ExpenseItem, ExpenseCategory } from '../entities/expense-item.entity';
 import {
   Expense,
@@ -96,6 +98,17 @@ export class ExpenseEngineService {
       : rentStart;
   }
 
+  /** 以出账原点为锚推进周期，避免 1 月 31 日等月末日期逐期漂移。 */
+  private shiftBillingDate(
+    masterLease: MasterLease,
+    billingDate: Date,
+    months: number,
+  ): Date {
+    const anchor = startOfDay(this.resolveBillingOrigin(masterLease));
+    const elapsedMonths = startOfDay(billingDate).diff(anchor, 'month');
+    return anchor.add(elapsedMonths + months, 'month').toDate();
+  }
+
   /** 计算某出账日的预付周期（当期租金）与后付周期（上期总表水电） */
   calculateBillingPeriods(masterLease: MasterLease, billingDate: Date) {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
@@ -103,7 +116,9 @@ export class ExpenseEngineService {
     const leaseEnd = startOfDay(masterLease.endDate);
     const leaseStart = startOfDay(masterLease.startDate);
     const prepaidEnd = billingDay.add(months, 'month').subtract(1, 'day');
-    const postpaidStart = billingDay.subtract(months, 'month');
+    const postpaidStart = startOfDay(
+      this.shiftBillingDate(masterLease, billingDate, -months),
+    );
 
     return {
       prepaid: {
@@ -136,10 +151,13 @@ export class ExpenseEngineService {
       ? startOfDay(today)
       : startOfDay(masterLease.endDate);
     const dates: Date[] = [];
-    let cursor = startOfDay(this.resolveBillingOrigin(masterLease));
+    const origin = startOfDay(this.resolveBillingOrigin(masterLease));
+    let cursor = origin;
     while (cursor.isBefore(end, 'day') || cursor.isSame(end, 'day')) {
       dates.push(cursor.toDate());
-      cursor = cursor.add(months, 'month');
+      cursor = startOfDay(
+        this.shiftBillingDate(masterLease, cursor.toDate(), months),
+      );
     }
     return dates;
   }
@@ -306,10 +324,16 @@ export class ExpenseEngineService {
    * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
    * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
+   * 日常调用最多补 12 期且不接受 TERMINATING；forTermination 仅由终止结算传入，
+   * 允许 TERMINATING 并完整推进到 horizon，避免未收敛账期随合同进入终态。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
-    options?: { horizon?: Date; manager?: EntityManager },
+    options?: {
+      horizon?: Date;
+      manager?: EntityManager;
+      forTermination?: boolean;
+    },
   ): Promise<{ expenseIds: string[] }> {
     if (!options?.manager) {
       return this.dataSource.transaction((transaction) =>
@@ -324,7 +348,10 @@ export class ExpenseEngineService {
       where: { id: masterLeaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!masterLease || !this.isExpenseBillable(masterLease)) {
+    if (
+      !masterLease ||
+      !this.isExpenseBillable(masterLease, options.forTermination)
+    ) {
       return { expenseIds: [] };
     }
 
@@ -341,18 +368,20 @@ export class ExpenseEngineService {
     const months = CYCLE_MONTHS[masterLease.rentCycle];
 
     const expenseIds: string[] = [];
+    const processLimit = options.forTermination
+      ? Number.POSITIVE_INFINITY
+      : BILLING_CATCH_UP_LIMIT;
     let processed = 0;
-    while (
-      !cursor.isAfter(bound, 'day') &&
-      processed < BILLING_CATCH_UP_LIMIT
-    ) {
+    while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
       const created = await this.createExpenseForBillingDate(
         masterLease,
         cursor.toDate(),
         manager,
       );
       expenseIds.push(...created);
-      cursor = cursor.add(months, 'month');
+      cursor = startOfDay(
+        this.shiftBillingDate(masterLease, cursor.toDate(), months),
+      );
       processed += 1;
     }
     await this.masterLeaseLifecycle.advanceBillingCursor(
@@ -363,9 +392,15 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
-  /** 可出账前置：生效状态（ACTIVE/EXPIRED）；终止中由清退任务接管，不自动出账 */
-  private isExpenseBillable(masterLease: MasterLease): boolean {
-    return EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status);
+  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许 TERMINATING 并完整补账。 */
+  private isExpenseBillable(
+    masterLease: MasterLease,
+    forTermination = false,
+  ): boolean {
+    return (
+      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
+      (forTermination && masterLease.status === MasterLeaseStatus.TERMINATING)
+    );
   }
 
   /** 应付出账上界：min(horizon, 合同结束日)（rentStartDate 之前不产生应付） */
@@ -702,15 +737,15 @@ export class ExpenseEngineService {
     );
   }
 
-  /** 按已有总表读数重算应付水电条目（PENDING→UNPAID）；读数不足或倒退时保持原状 */
+  /** 按已有总表读数重算应付水电；读数更正允许重算已付款账单并保留追回审计。 */
   async retryExpenseBilling(
     expenseId: string,
     manager?: EntityManager,
+    correction?: { reason: string; userId: string },
   ): Promise<Expense> {
-    // 无外部事务时自包事务：条目金额 + 状态 + 总额回写多表写同事务提交
     if (!manager) {
       return this.dataSource.transaction((transaction) =>
-        this.retryExpenseBilling(expenseId, transaction),
+        this.retryExpenseBilling(expenseId, transaction, correction),
       );
     }
     await this.expenses(manager).findOne({
@@ -719,16 +754,15 @@ export class ExpenseEngineService {
     });
     const expense = await this.expenses(manager).findOne({
       where: { id: expenseId },
-      relations: { items: true, masterLease: true },
+      relations: { items: true, masterLease: true, disbursements: true },
     });
     if (!expense) throw new NotFoundException('应付账单不存在');
     if (expense.status === ExpenseStatus.VOID)
       throw new BadRequestException('已作废应付不能重新计费');
-    if (expense.paidAmount > 0)
+    if (expense.paidAmount > 0 && !correction)
       throw new BadRequestException('已有付款的应付不能直接重算金额');
     if (expense.source === ExpenseSource.MANUAL || !expense.masterLease)
       throw new BadRequestException('手工支出不参与周期重算');
-    // 房东直缴：读数永不适用，直接返回（同时挡住总表抄表后的自动重试）
     if (
       expense.masterLease.utilityBillingMode ===
       UtilityBillingMode.LANDLORD_BILL
@@ -761,13 +795,15 @@ export class ExpenseEngineService {
         readings,
       );
     } catch (error) {
-      // 读数倒退：无法计算，保持原状并落告警，避免待抄表应付被静默卡死
       this.logger.warn(
         `应付账单 ${expense.id}（拿房合同 ${expense.masterLeaseId}）总表水电读数倒退，重算中止保持原状待人工修正`,
         error as Error,
       );
       return expense;
     }
+    const amountsChanged =
+      waterItem.amount !== amounts.waterAmount ||
+      powerItem.amount !== amounts.powerAmount;
 
     await this.expenseItems(manager).update(waterItem.id, {
       amount: amounts.waterAmount,
@@ -779,9 +815,84 @@ export class ExpenseEngineService {
       status: ExpenseStatus.UNPAID,
     });
     await this.paymentsService.refreshExpenseTotals(expense.id, manager);
-    return this.expenses(manager).findOne({
+    const updated = (await this.expenses(manager).findOne({
       where: { id: expense.id },
-      relations: { items: true },
-    }) as Promise<Expense>;
+      relations: { items: true, disbursements: true },
+    })) as Expense;
+
+    if (correction && amountsChanged)
+      await manager.getRepository(ExpenseAudit).save({
+        expenseId: expense.id,
+        operatorId: correction.userId,
+        action: 'READING_CORRECTION',
+        reason: correction.reason,
+        before: expenseSnapshot(expense),
+        after: expenseSnapshot(updated),
+      });
+    return updated;
+  }
+
+  /** 更正后按固定顺序重算合同全部水电应付，返回变更账单与待追回账单。 */
+  async recalculateMasterLeaseUtilityExpenses(
+    masterLeaseId: string,
+    manager: EntityManager,
+    correction: { reason: string; userId: string },
+  ): Promise<{
+    recalculatedExpenseIds: string[];
+    recoveryRequiredExpenseIds: string[];
+  }> {
+    const candidates = await this.expenses(manager).find({
+      where: {
+        masterLeaseId,
+        source: ExpenseSource.CONTRACT,
+        status: Not(ExpenseStatus.VOID),
+      },
+      relations: { items: true, disbursements: true },
+      order: { billingDate: 'ASC', id: 'ASC' },
+    });
+    const recalculatedExpenseIds: string[] = [];
+    const recoveryRequiredExpenseIds: string[] = [];
+    for (const candidate of candidates) {
+      if (
+        !candidate.items.some(
+          (item) => item.category === ExpenseCategory.UTILITY,
+        )
+      )
+        continue;
+      const before = utilitySnapshot(candidate.items);
+      const updated = await this.retryExpenseBilling(
+        candidate.id,
+        manager,
+        correction,
+      );
+      const after = utilitySnapshot(updated.items);
+      if (before.water !== after.water || before.power !== after.power)
+        recalculatedExpenseIds.push(candidate.id);
+      if (updated.status === ExpenseStatus.REFUND_PENDING)
+        recoveryRequiredExpenseIds.push(candidate.id);
+    }
+    return { recalculatedExpenseIds, recoveryRequiredExpenseIds };
   }
 }
+
+const utilitySnapshot = (items: ExpenseItem[]) => ({
+  water:
+    items.find(
+      (item) =>
+        item.category === ExpenseCategory.UTILITY && item.name === '水费',
+    )?.amount ?? 0,
+  power:
+    items.find(
+      (item) =>
+        item.category === ExpenseCategory.UTILITY && item.name === '电费',
+    )?.amount ?? 0,
+});
+
+const expenseSnapshot = (expense: Expense): Record<string, unknown> => ({
+  status: expense.status,
+  totalAmount: expense.totalAmount,
+  paidAmount: expense.paidAmount,
+  revision: expense.revision,
+  items: expense.items ?? [],
+  disbursements: expense.disbursements ?? [],
+});

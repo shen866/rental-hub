@@ -62,12 +62,16 @@ export class MigrationImportsController {
   }
 
   @Get('export')
+  @RequirePermissions(PERMISSIONS.DATA_EXPORT)
   @ApiOperation({ summary: '导出系统数据：公寓、租约、账单各一个工作表' })
   @ApiProduces(XLSX_CONTENT_TYPE)
-  async exportSystemData(@Res() res: Response): Promise<void> {
+  async exportSystemData(
+    @Res() res: Response,
+    @CurrentUser() user: User,
+  ): Promise<void> {
     this.sendWorkbook(
       res,
-      await this.importsService.exportSystemData(),
+      await this.importsService.exportSystemData(user.id),
       'system-data-export.xlsx',
     );
   }

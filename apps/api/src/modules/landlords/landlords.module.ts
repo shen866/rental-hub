@@ -3,9 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Landlord } from './entities/landlord.entity';
 import { LandlordsController } from './landlords.controller';
 import { LandlordsService } from './landlords.service';
+import { AuditModule } from '../audit/audit.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Landlord])],
+  imports: [TypeOrmModule.forFeature([Landlord]), AuditModule],
   controllers: [LandlordsController],
   providers: [LandlordsService],
   exports: [LandlordsService],

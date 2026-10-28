@@ -1,15 +1,14 @@
 import type { ReactNode } from 'react';
-import { DetailHeader, Eyebrow } from '../../components/UI';
+import { DetailHeader } from '../../components/UI';
 
 export default function ModuleLayout({
   title,
-  eyebrow,
   heading,
   description,
   children,
 }: {
   title: string;
-  eyebrow: string;
+  eyebrow?: string;
   heading?: string;
   description?: string;
   children: ReactNode;
@@ -19,7 +18,6 @@ export default function ModuleLayout({
       <DetailHeader title={title} />
       {(heading || description) && (
         <div className="module-heading">
-          <Eyebrow>{eyebrow}</Eyebrow>
           {heading && <h1>{heading}</h1>}
           {description && <p>{description}</p>}
         </div>

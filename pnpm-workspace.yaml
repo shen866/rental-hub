@@ -2,6 +2,12 @@ packages:
   - 'apps/*'
   - 'packages/*'
 
+overrides:
+  '@nestjs/platform-express>express': 5.3.0
+  body-parser: 2.4.0
+  '@nestjs/platform-express>multer': 2.5.0
+  '@nestjs/swagger>js-yaml': 5.4.1
+
 # pnpm 10+ 默认不执行依赖的构建脚本，此处显式放行需要 postinstall 的包
 allowBuilds:
   '@scarf/scarf': true
