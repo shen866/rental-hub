@@ -72,7 +72,11 @@ echo "→ 安装依赖"
 pnpm install --frozen-lockfile
 
 echo "→ 校验 OpenAPI 与 API 客户端契约（generated 在干净 worktree 现场生成）"
-pnpm codegen:check
+# 契约导出会初始化 AppModule；干净 worktree 没有本地 .env，使用非生产占位配置。
+NODE_ENV=development \
+  JWT_SECRET=openapi-generation-only \
+  DATABASE_URL=postgresql://postgres:postgres@localhost:5432/rental_hub \
+  pnpm codegen:check
 
 if [ ! -d packages/api-client/src/generated/models ]; then
   echo "✗ API 客户端生成失败：packages/api-client/src/generated/models 不存在"
