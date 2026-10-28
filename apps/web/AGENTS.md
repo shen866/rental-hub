@@ -4,7 +4,7 @@
 
 ## 架构要点
 
-- 路由 react-router-dom 7，应用外壳为 `components/AppShell.tsx`：移动端五栏底部导航、桌面左侧导航；登录态在 `auth/AuthContext.tsx`（token + 当前用户存 localStorage）。
+- 路由 react-router-dom 7，应用外壳为 `components/AppShell.tsx`：移动端五栏底部导航依次为房间、租约、工作台（中央）、待办、我的，桌面为同配置左侧导航；登录态在 `auth/AuthContext.tsx`（token + 当前用户存 localStorage）。
 - 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；高频查询由 `data/RentalDataContext.tsx` 聚合，mutation 错误通过 `lib/format.ts` 的 `errorMessage()` 与 antd-mobile Toast 展示。
 - 全局错误提示：QueryClient 在 React 树外，通过 QueryCache 的 `onError` 调用 Toast；401 由 API 客户端统一跳转登录页。
 - 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。

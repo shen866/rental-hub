@@ -1,23 +1,18 @@
-import { Grid } from 'antd-mobile';
+import { Button, Grid } from 'antd-mobile';
 import {
-  BillOutline,
-  FileOutline,
   FillinOutline,
   HistogramOutline,
   PieOutline,
   ReceivePaymentOutline,
   ShopbagOutline,
+  TeamOutline,
   UndoOutline,
-  UnorderedListOutline,
+  UploadOutline,
   UserOutline,
 } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { SectionTitle } from '../../components/UI';
-
-type HomeFunctionGridProps = {
-  firstUnpaidBillId?: string;
-};
 
 type FunctionEntry = {
   label: string;
@@ -25,47 +20,69 @@ type FunctionEntry = {
   icon: ReactNode;
 };
 
-const functionEntries: readonly FunctionEntry[] = [
-  { label: '房源', path: '/apartments', icon: <UnorderedListOutline /> },
-  { label: '租客与房东', path: '/contacts', icon: <UserOutline /> },
-  { label: '租约', path: '/leases', icon: <FileOutline /> },
-  { label: '账单', path: '/bills', icon: <BillOutline /> },
-  { label: '拿房合同', path: '/master-leases', icon: <ShopbagOutline /> },
-  { label: '投资测算', path: '/investments', icon: <PieOutline /> },
-  { label: '抄表', path: '/meter-readings', icon: <FillinOutline /> },
-  { label: '收款', path: '/bills', icon: <ReceivePaymentOutline /> },
-  { label: '退租', path: '/checkouts', icon: <UndoOutline /> },
-  { label: '对账', path: '/finance', icon: <HistogramOutline /> },
-];
+type FunctionGroup = {
+  title: string;
+  entries: readonly FunctionEntry[];
+};
 
-/** 展示工作台日常经营入口，并保留收款账单的快捷跳转。 */
-export function HomeFunctionGrid({ firstUnpaidBillId }: HomeFunctionGridProps) {
+const functionGroups: readonly FunctionGroup[] = [
+  {
+    title: '租赁运营',
+    entries: [
+      { label: '租客与房东', path: '/contacts', icon: <UserOutline /> },
+      { label: '拿房合同', path: '/master-leases', icon: <ShopbagOutline /> },
+      { label: '抄表', path: '/meter-readings', icon: <FillinOutline /> },
+      { label: '退租', path: '/checkouts', icon: <UndoOutline /> },
+    ],
+  },
+  {
+    title: '财务与资产',
+    entries: [
+      { label: '账单', path: '/bills', icon: <ReceivePaymentOutline /> },
+      { label: '经营账本', path: '/finance', icon: <HistogramOutline /> },
+      {
+        label: '押金与费用',
+        path: '/settings',
+        icon: <ReceivePaymentOutline />,
+      },
+      { label: '投资测算', path: '/investments', icon: <PieOutline /> },
+    ],
+  },
+  {
+    title: '组织与数据',
+    entries: [
+      { label: '数据迁入', path: '/imports', icon: <UploadOutline /> },
+      { label: '团队权限', path: '/team', icon: <TeamOutline /> },
+    ],
+  },
+] as const;
+
+export function HomeFunctionGrid() {
   const navigate = useNavigate();
 
-  const resolvePath = (entry: FunctionEntry) =>
-    entry.label === '收款' && firstUnpaidBillId
-      ? `/bills/${firstUnpaidBillId}`
-      : entry.path;
-
   return (
-    <section className="home-functions" aria-label="日常功能">
-      <SectionTitle title="日常功能" />
-      <Grid columns={4} gap={16}>
-        {functionEntries.map((entry) => (
-          <Grid.Item key={entry.label}>
-            <button
-              type="button"
-              className="home-function-entry"
-              onClick={() => void navigate(resolvePath(entry))}
-            >
-              <span className="home-function-icon" aria-hidden="true">
-                {entry.icon}
-              </span>
-              <span className="home-function-label">{entry.label}</span>
-            </button>
-          </Grid.Item>
-        ))}
-      </Grid>
-    </section>
+    <div className="home-functions" aria-label="全部功能">
+      {functionGroups.map((group) => (
+        <section className="home-function-group" key={group.title}>
+          <SectionTitle title={group.title} />
+          <Grid columns={3} gap={12}>
+            {group.entries.map((entry) => (
+              <Grid.Item key={entry.path}>
+                <Button
+                  fill="none"
+                  className="home-function-entry"
+                  onClick={() => void navigate(entry.path)}
+                >
+                  <span className="home-function-icon" aria-hidden="true">
+                    {entry.icon}
+                  </span>
+                  <span className="home-function-label">{entry.label}</span>
+                </Button>
+              </Grid.Item>
+            ))}
+          </Grid>
+        </section>
+      ))}
+    </div>
   );
 }

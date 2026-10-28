@@ -1,222 +1,26 @@
-import { Badge, ProgressBar, Selector, Toast } from 'antd-mobile';
-import {
-  BellOutline,
-  CheckOutline,
-  DownOutline,
-  RightOutline,
-} from 'antd-mobile-icons';
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
-import {
-  Eyebrow,
-  ListState,
-  Metric,
-  SectionTitle,
-  Status,
-} from '../../components/UI';
+import { Eyebrow, ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
-import { money } from '../../lib/format';
 import { HomeFunctionGrid } from './HomeFunctionGrid';
 
 export default function HomePage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
-  const {
-    apartments,
-    leases,
-    bills,
-    overview,
-    pending,
-    overdue,
-    readings,
-    checkouts,
-    error,
-    retry,
-  } = useRentalData();
-  const [period, setPeriod] = useState('本月');
-  const receivable = overview?.receivable ?? 0;
-  const roomCount =
-    overview?.totalRoomCount ??
-    apartments.reduce((sum, item) => sum + item.rooms.length, 0);
-  const occupied =
-    overview?.occupiedRoomCount ??
-    apartments
-      .flatMap((item) => item.rooms)
-      .filter((room) => room.status === 'OCCUPIED').length;
-  const pendingCheckouts = checkouts.filter(
-    (item) => item.status === 'INSPECTED',
-  );
-  const firstBill = bills.find((bill) => bill.status === 'UNPAID');
-  const taskCount =
-    readings.length +
-    pendingCheckouts.length +
-    (overdue.data?.data.totalCount ?? 0);
+  const { error, retry } = useRentalData();
+
   return (
     <div className="page home-page">
       <ListState error={error} onRetry={() => void retry()} />
       <header className="home-header">
         <div>
           <Eyebrow>YUXU · 寓序</Eyebrow>
-          <h1>你好，{user?.username ?? '管理员'}</h1>
-          <button
-            type="button"
-            className="org-switch"
-            onClick={() => {
-              Toast.show('当前组织工作区');
-            }}
-          >
-            寓序资产管理 <DownOutline />
-          </button>
+          <h1>工作台</h1>
+          <p>{user?.username ?? '管理员'}，选择一项业务开始处理</p>
         </div>
-        <Badge content={taskCount || null}>
-          <button
-            type="button"
-            className="notification-button"
-            aria-label="任务通知"
-            onClick={() => {
-              Toast.show(`当前有 ${taskCount} 项待办`);
-            }}
-          >
-            <BellOutline />
-          </button>
-        </Badge>
+        <span className="home-brand-mark" aria-hidden="true">
+          寓
+        </span>
       </header>
-      <section className="overview-block">
-        <div className="overview-heading">
-          <span>经营概览</span>
-          <Selector
-            className="soft-selector"
-            options={[{ label: '本月', value: '本月' }]}
-            value={[period]}
-            onChange={(value) => setPeriod(value[0] ?? '本月')}
-          />
-        </div>
-        <div className="primary-number">
-          <span>{period}应收</span>
-          <strong>
-            <small>¥</small> {receivable.toLocaleString('zh-CN')}
-          </strong>
-        </div>
-        <div className="metrics-grid metrics-grid-primary">
-          <Metric
-            label="待收金额"
-            value={money(pending?.pendingAmount ?? 0)}
-            note={`${pending?.pendingCount ?? 0} 笔待收`}
-          />
-          <Metric
-            label="逾期金额"
-            value={money(overdue.data?.data.totalAmount ?? 0)}
-            note={`${overdue.data?.data.totalCount ?? 0} 笔逾期`}
-            danger
-          />
-          <Metric
-            label="在租 / 总房量"
-            value={`${occupied} / ${roomCount}`}
-            note={`出租率 ${roomCount ? ((occupied / roomCount) * 100).toFixed(1) : '0.0'}%`}
-          />
-        </div>
-        <div className="metrics-grid metrics-grid-secondary">
-          <Metric label="本月应付" value={money(overview?.payable ?? 0)} />
-          <Metric label="本月毛利" value={money(overview?.grossProfit ?? 0)} />
-          <Metric label="水电差价" value={money(overview?.utilityDiff ?? 0)} />
-          <Metric
-            className="vacancy-cost"
-            label="空置成本"
-            value={
-              overview?.vacancyCost === null
-                ? '历史未知'
-                : money(overview?.vacancyCost ?? 0)
-            }
-          />
-        </div>
-      </section>
-      <section className="task-section">
-        <SectionTitle title="今天该处理" extra={`全部 ${taskCount} 项`} />
-        {readings.length > 0 && (
-          <button
-            type="button"
-            className="task-row"
-            onClick={() => void navigate('/meter-readings')}
-          >
-            <span className="task-index">01</span>
-            <div>
-              <strong>分表抄表任务</strong>
-              <p>{readings.length} 个房间待录入，完成后自动更新账单</p>
-            </div>
-            <RightOutline />
-          </button>
-        )}
-        {(overdue.data?.data.totalCount ?? 0) > 0 && (
-          <button
-            type="button"
-            className="task-row"
-            onClick={() => void navigate('/bills?status=逾期')}
-          >
-            <span className="task-index">02</span>
-            <div>
-              <strong>逾期账单跟进</strong>
-              <p>
-                {overdue.data?.data.totalCount} 笔 · 合计{' '}
-                {money(overdue.data?.data.totalAmount ?? 0)}
-              </p>
-            </div>
-            <RightOutline />
-          </button>
-        )}
-        {pendingCheckouts[0]?.lease && (
-          <button
-            type="button"
-            className="task-row"
-            onClick={() => void navigate('/checkouts')}
-          >
-            <span className="task-index">03</span>
-            <div>
-              <strong>{pendingCheckouts[0].lease.tenant.name}退租验收</strong>
-              <p>{pendingCheckouts[0].lease.room.roomNo} · 待结算</p>
-            </div>
-            <RightOutline />
-          </button>
-        )}
-        {taskCount === 0 && (
-          <div className="all-clear">
-            <CheckOutline /> 今日待办已全部完成
-          </div>
-        )}
-      </section>
-      <HomeFunctionGrid firstUnpaidBillId={firstBill?.id} />
-      <section className="property-glance">
-        <SectionTitle title="公寓经营" extra="查看房源" to="/apartments" />
-        {apartments.slice(0, 4).map((apartment) => {
-          const rooms = apartment.rooms.length;
-          const count = apartment.rooms.filter(
-            (room) => room.status === 'OCCUPIED',
-          ).length;
-          return (
-            <button
-              type="button"
-              className="property-glance-row"
-              key={apartment.id}
-              onClick={() => void navigate(`/apartments/${apartment.id}`)}
-            >
-              <div>
-                <strong>{apartment.name}</strong>
-                <span>
-                  {count}/{rooms} 间在租
-                </span>
-              </div>
-              <ProgressBar percent={rooms ? (count / rooms) * 100 : 0} />
-              <b>{rooms ? Math.round((count / rooms) * 100) : 0}%</b>
-            </button>
-          );
-        })}
-      </section>
-      {leases.length === 0 && apartments.length === 0 && (
-        <div className="welcome-note">
-          <Status>筹备中</Status>
-          <p>从新增公寓开始，建立你的第一处房源。</p>
-        </div>
-      )}
+      <HomeFunctionGrid />
     </div>
   );
 }
