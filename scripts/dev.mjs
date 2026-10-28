@@ -43,7 +43,7 @@ function runOrExit(command, args) {
 
   if (result.error) {
     if (result.error.code === 'ENOENT') {
-      console.error(`✗ 未找到命令：${command}。请先安装 Docker Desktop 与 mise。`);
+      console.error(`✗ 未找到命令：${command}。请先安装 Docker Desktop，并用 nvm（.nvmrc）安装 Node 22。`);
     } else {
       console.error(`✗ 执行失败：${command} ${args.join(' ')}`, result.error);
     }
