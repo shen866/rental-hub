@@ -30,14 +30,14 @@ rental-hub/
 ├── env/                        # SOPS 加密环境文件与说明
 ├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
 ├── .workflow/                  # Gitee Go：ci.yml（PR 校验）/ release.yml（发布）
-├── mise.toml / .nvmrc          # Node 22 + pnpm 10.33 工具链锁定
+├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
 └── tsconfig.base.json
 ```
 
 ## 快速开始（开发模式）
 
-准备工作（一次性）：`mise install`（或 `nvm use`）安装 Node 22，然后 `pnpm install`。默认开发方式是**宿主运行前后端、只有数据库用 Docker**：
+准备工作（一次性）：`nvm use` 安装并切换到 Node 22（`.nvmrc`），然后 `corepack enable` 并 `pnpm install`。默认开发方式是**宿主运行前后端、只有数据库用 Docker**：
 
 ```bash
 # 方式 A（默认）：一条命令，自动生成 .env.local、启动 postgres、跑迁移、并行启动 api/web

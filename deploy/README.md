@@ -55,7 +55,7 @@ git clone https://gitee.com/shen0000/rental-hub.git /opt/rental-hub
 cd /opt/rental-hub
 
 # 5. Node 22 + pnpm（用于 ci.sh）
-#    推荐 mise，或按团队方式安装；确认 node -v / pnpm -v
+#    用 nvm 安装（.nvmrc），corepack 提供 pnpm；确认 node -v / pnpm -v
 ```
 
 > 2C2G 机器构建两个镜像会比较吃力，建议 2C4G 起步或加 swap。
