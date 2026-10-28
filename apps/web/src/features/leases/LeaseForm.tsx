@@ -18,9 +18,9 @@ import {
 import TenantForm from './TenantForm';
 import './leases.css';
 
-function createInitialDraft() {
+function createInitialDraft(initialRoomId = '') {
   return {
-    roomId: '',
+    roomId: initialRoomId,
     tenantId: '',
     startDate: new Date().toISOString().slice(0, 10),
     endDate: '',
@@ -64,10 +64,12 @@ function toCreateLeaseDto(draft: LeaseDraft): CreateLeaseDto {
 
 export default function LeaseForm({
   open,
+  initialRoomId = '',
   onClose,
   onSaved,
 }: {
   open: boolean;
+  initialRoomId?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -110,7 +112,7 @@ export default function LeaseForm({
         <Form
           form={form}
           layout="vertical"
-          initialValues={createInitialDraft()}
+          initialValues={createInitialDraft(initialRoomId)}
           onFinish={handleSubmit}
         >
           <Form.Item

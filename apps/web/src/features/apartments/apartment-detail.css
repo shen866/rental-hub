@@ -2,44 +2,10 @@
   margin-top: 16px;
 }
 
-.room-draft {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.room-draft-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-
-.room-grid .room-card {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  align-items: flex-start;
-  min-height: 92px;
-  padding: 13px;
-  background: var(--paper);
-  border-top: 3px solid var(--sage);
-  text-align: left;
-}
-
-.room-grid .room-card.vacant {
-  border-top-color: var(--mustard);
-  background: #f3eddf;
-}
-
 .room-list-actions {
-  display: flex;
   justify-content: flex-end;
-  margin-bottom: 16px;
 }
 
-.master-lease-actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 16px 0;
+.master-lease-actions > span {
+  line-height: 1.6;
 }

@@ -1,24 +1,33 @@
 import { Button, SearchBar, Tabs } from 'antd-mobile';
-import { AddOutline, RightOutline } from 'antd-mobile-icons';
+import { AddOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ListState, PageHeader, Status } from '../../components/UI';
-import { leaseStatus, useRentalData } from '../../data/RentalDataContext';
-import { date, money } from '../../lib/format';
+import { useSearchParams } from 'react-router-dom';
+import type { Bill } from '@rental-hub/api-client';
+import { ListState, PageHeader } from '../../components/UI';
+import {
+  leaseStatus,
+  outstanding,
+  useRentalData,
+} from '../../data/RentalDataContext';
+import LeaseCard from './LeaseCard';
 import LeaseForm from './LeaseForm';
+import PaymentSheet from '../bills/PaymentSheet';
+
+const activeStatuses = ['ACTIVE', 'TERMINATING', 'EXPIRED'];
 
 export default function LeasesPage() {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
-  const { leases, pendingByLease, loading, error, refresh, retry } =
+  const [payingBill, setPayingBill] = useState<Bill | null>(null);
+  const { leases, bills, pendingByLease, loading, error, refresh, retry } =
     useRentalData();
   const tab = params.get('status') ?? '全部';
   const filtered = useMemo(
     () =>
       leases.filter(
         (lease) =>
+          activeStatuses.includes(lease.status) &&
           `${lease.tenant.name}${lease.tenant.phone}${lease.room.roomNo}${lease.room.apartment.name}`.includes(
             query,
           ) &&
@@ -26,11 +35,12 @@ export default function LeasesPage() {
       ),
     [leases, query, tab],
   );
+
   return (
-    <div className="page standard-page">
+    <div className="page standard-page leases-page">
       <PageHeader
-        eyebrow="LEASE"
         title="租约"
+        description="联系租客，办理收款与租约事项"
         action={
           <Button
             color="primary"
@@ -59,55 +69,31 @@ export default function LeasesPage() {
         ))}
       </Tabs>
       <div className="list-caption">
-        {filtered.length} 份租约<span>合同与账务已关联</span>
+        {filtered.length} 份活跃租约<span>租约与账务已关联</span>
       </div>
       <ListState
         loading={loading}
         error={error}
         onRetry={() => void retry()}
         empty={!filtered.length}
+        emptyText="当前筛选下没有活跃租约"
       />
-      <section className="lease-list">
+      <section className="lease-list" aria-label="活跃租约">
         {filtered.map((lease) => {
           const pending =
             pendingByLease.find((item) => item.leaseId === lease.id)?.pending ??
             0;
+          const bill = bills.find(
+            (item) => item.leaseId === lease.id && outstanding(item) > 0,
+          );
           return (
-            <button
-              type="button"
-              className="lease-card"
+            <LeaseCard
               key={lease.id}
-              onClick={() => void navigate(`/leases/${lease.id}`)}
-            >
-              <div className="lease-head">
-                <div>
-                  <strong>{lease.tenant.name}</strong>
-                  <span>{lease.tenant.phone}</span>
-                </div>
-                <Status>{leaseStatus(lease)}</Status>
-              </div>
-              <h3>
-                {lease.room.apartment.name} · {lease.room.roomNo}
-              </h3>
-              <p className="lease-date">
-                {date(lease.startDate)} — {date(lease.endDate)}
-              </p>
-              <div className="lease-bottom">
-                <span>
-                  月租 <b>{money(lease.rentAmount)}</b>
-                </span>
-                <span>
-                  {pending > 0 ? (
-                    <>
-                      待收 <b className="danger-text">{money(pending)}</b>
-                    </>
-                  ) : (
-                    '账单已结清'
-                  )}
-                </span>
-                <RightOutline />
-              </div>
-            </button>
+              lease={lease}
+              pending={pending}
+              bill={bill}
+              onPay={setPayingBill}
+            />
           );
         })}
       </section>
@@ -118,6 +104,7 @@ export default function LeasesPage() {
           void refresh();
         }}
       />
+      <PaymentSheet bill={payingBill} onClose={() => setPayingBill(null)} />
     </div>
   );
 }

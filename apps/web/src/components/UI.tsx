@@ -1,5 +1,5 @@
-import { Button, Empty, ErrorBlock, Skeleton } from 'antd-mobile';
-import { LeftOutline, RightOutline } from 'antd-mobile-icons';
+import { Button, Empty, ErrorBlock, NavBar, Skeleton, Tag } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -57,36 +57,35 @@ export function SectionTitle({
 }
 
 export function Status({ children }: { children: string }) {
-  const text = children;
-  const tone = /逾期|退租|终止|作废/.test(text)
+  const tone = /逾期|退租|终止|作废/.test(children)
     ? 'danger'
-    : /待|到期|抄表|筹备/.test(text)
+    : /待|到期|抄表|筹备/.test(children)
       ? 'warning'
-      : /结清|履约|经营|在租|结算/.test(text)
+      : /结清|履约|经营|在租|结算/.test(children)
         ? 'success'
         : 'neutral';
   return (
-    <span className={`status status-${tone}`}>
-      <i />
+    <Tag className={`status status-${tone}`} color="default">
       {children}
-    </span>
+    </Tag>
   );
 }
 
 export function PageHeader({
-  eyebrow,
   title,
+  description,
   action,
 }: {
-  eyebrow: string;
   title: string;
+  description?: string;
+  eyebrow?: string;
   action?: ReactNode;
 }) {
   return (
     <header className="page-header">
       <div>
-        <Eyebrow>{eyebrow}</Eyebrow>
         <h1>{title}</h1>
+        {description && <p>{description}</p>}
       </div>
       {action}
     </header>
@@ -102,13 +101,14 @@ export function DetailHeader({
 }) {
   const navigate = useNavigate();
   return (
-    <header className="detail-header">
-      <Button fill="none" aria-label="返回" onClick={() => void navigate(-1)}>
-        <LeftOutline />
-      </Button>
-      <strong>{title}</strong>
-      <div>{action}</div>
-    </header>
+    <NavBar
+      className="detail-header"
+      backArrow
+      onBack={() => void navigate(-1)}
+      right={action}
+    >
+      {title}
+    </NavBar>
   );
 }
 
@@ -117,11 +117,13 @@ export function ListState({
   empty,
   error,
   onRetry,
+  emptyText = '暂无数据',
 }: {
   loading?: boolean;
   empty?: boolean;
   error?: unknown;
   onRetry?: () => void;
+  emptyText?: string;
 }) {
   if (loading)
     return (
@@ -144,6 +146,6 @@ export function ListState({
         )}
       </ErrorBlock>
     );
-  if (empty) return <Empty description="暂无数据" />;
+  if (empty) return <Empty description={emptyText} />;
   return null;
 }
