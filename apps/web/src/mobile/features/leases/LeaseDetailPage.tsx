@@ -14,6 +14,7 @@ import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import PaymentSheet from '../bills/PaymentSheet';
 import { Can, PERMISSIONS, usePermission } from '../../auth/permissions';
+import LeaseBillsPopup from './LeaseBillsPopup';
 import LeaseContracts from './LeaseContracts';
 import LeaseEditForm from './LeaseEditForm';
 import RenewLeaseForm from './RenewLeaseForm';
@@ -31,6 +32,7 @@ export default function LeaseDetailPage() {
   const navigate = useNavigate();
   const { bills, pendingByLease, refresh } = useRentalData();
   const [paying, setPaying] = useState(false);
+  const [billsOpen, setBillsOpen] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
   const [editingOpen, setEditingOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
@@ -178,10 +180,7 @@ export default function LeaseDetailPage() {
         </section>
       )}
       <section className="lease-actions">
-        <Button
-          fill="none"
-          onClick={() => void navigate(`/bills?lease=${lease.id}`)}
-        >
+        <Button fill="none" onClick={() => setBillsOpen(true)}>
           <span>¥</span>
           <b>关联账单</b>
           <small>查看收款与费用</small>
@@ -248,6 +247,11 @@ export default function LeaseDetailPage() {
       <PaymentSheet
         bill={paying && bill ? bill : null}
         onClose={() => setPaying(false)}
+      />
+      <LeaseBillsPopup
+        leaseId={lease.id}
+        open={billsOpen}
+        onClose={() => setBillsOpen(false)}
       />
       <LeaseContracts
         leaseId={lease.id}
