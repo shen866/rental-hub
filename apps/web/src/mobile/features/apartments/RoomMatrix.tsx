@@ -21,10 +21,12 @@ export default function RoomMatrix({
   rooms,
   leases,
   onRoomSelect,
+  compact = false,
 }: {
   rooms: RoomRecord[];
   leases: Lease[];
   onRoomSelect: (room: RoomRecord, lease?: Lease) => void;
+  compact?: boolean;
 }) {
   const floors = rooms.reduce((groups, room) => {
     const floor = room.floor ?? 0;
@@ -33,7 +35,7 @@ export default function RoomMatrix({
   }, new Map<number, RoomRecord[]>());
 
   return (
-    <div className="room-matrix">
+    <div className={`room-matrix ${compact ? 'room-matrix-compact' : ''}`}>
       {[...floors.entries()]
         .sort(([left], [right]) => right - left)
         .map(([floor, floorRooms]) => (

@@ -1,4 +1,4 @@
-import { Button, Form, Input, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Input, Selector, Steps, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import {
   useLeasesControllerCreate,
@@ -8,13 +8,14 @@ import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
 import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
-import { errorMessage } from '../../lib/format';
+import { errorMessage, money } from '../../lib/format';
 import {
   nonNegativeNumber,
   positiveNumber,
   required,
   selectorValueProps,
 } from '../../lib/validation';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import TenantForm from './TenantForm';
 import './leases.css';
 
@@ -62,15 +63,16 @@ function toCreateLeaseDto(draft: LeaseDraft): CreateLeaseDto {
   };
 }
 
-import { PERMISSIONS, usePermission } from '../../auth/permissions';
-
+/** 新建租约支持完整签约页与列表快捷弹层，两种入口共用校验和提交逻辑。 */
 export default function LeaseForm({
   open,
+  presentation = 'sheet',
   initialRoomId = '',
   onClose,
   onSaved,
 }: {
   open: boolean;
+  presentation?: 'sheet' | 'page';
   initialRoomId?: string;
   onClose: () => void;
   onSaved: () => void;
@@ -79,6 +81,13 @@ export default function LeaseForm({
   const [form] = Form.useForm<LeaseDraft>();
   const [tenantOpen, setTenantOpen] = useState(false);
   const status = Form.useWatch('status', form);
+  const roomId = Form.useWatch('roomId', form);
+  const tenantId = Form.useWatch('tenantId', form);
+  const endDate = Form.useWatch('endDate', form);
+  const rentAmount = Form.useWatch('rentAmount', form);
+  const roomDepositAmount = Form.useWatch('roomDepositAmount', form);
+  const keyDepositAmount = Form.useWatch('keyDepositAmount', form);
+  const selectedRoom = vacantRooms.find((room) => room.id === roomId);
   const create = useLeasesControllerCreate({
     mutation: {
       onSuccess(_response, variables) {
@@ -87,38 +96,30 @@ export default function LeaseForm({
         );
         form.resetFields();
         onSaved();
-        onClose();
+        if (presentation === 'sheet') onClose();
       },
       onError(error) {
         Toast.show(errorMessage(error));
       },
     },
   });
-
-  const handleSubmit = (draft: LeaseDraft) => {
-    create.mutate({ data: toCreateLeaseDto(draft) });
-  };
-
   const can = usePermission();
   if (!can(PERMISSIONS.leaseManage)) return null;
-  return (
+
+  const content = (
     <>
-      <FormSheet
-        open={open}
+      <ListState error={optionsError} onRetry={() => void retry()} />
+      <Form
         form={form}
-        title="选择房间与租客"
-        subtitle="新建租约"
-        submitText={status === 'ACTIVE' ? '创建并生效' : '保存租约草稿'}
-        loading={create.isPending}
-        onClose={onClose}
+        className={presentation === 'page' ? 'page-form' : undefined}
+        layout={presentation === 'page' ? 'horizontal' : 'vertical'}
+        initialValues={createInitialDraft(initialRoomId)}
+        onFinish={(draft: LeaseDraft) =>
+          create.mutate({ data: toCreateLeaseDto(draft) })
+        }
       >
-        <ListState error={optionsError} onRetry={() => void retry()} />
-        <Form
-          form={form}
-          layout="vertical"
-          initialValues={createInitialDraft(initialRoomId)}
-          onFinish={handleSubmit}
-        >
+        <section className="form-section">
+          <h2>签约房源</h2>
           <Form.Item
             name="roomId"
             label="空置房间"
@@ -133,6 +134,23 @@ export default function LeaseForm({
               }))}
             />
           </Form.Item>
+          {presentation === 'page' && !vacantRooms.length && (
+            <p className="form-section-note">
+              当前暂无空置房间，可先在公寓详情中添加或调整房间状态。
+            </p>
+          )}
+          {presentation === 'page' && selectedRoom && (
+            <p className="picked-room">
+              <strong>{selectedRoom.roomNo}</strong>
+              <span>
+                {selectedRoom.apartmentName} · 挂牌{' '}
+                {money(selectedRoom.targetRent ?? 0)}/月
+              </span>
+            </p>
+          )}
+        </section>
+        <section className="form-section">
+          <h2>租客信息</h2>
           <Form.Item
             name="tenantId"
             label="租客"
@@ -156,6 +174,9 @@ export default function LeaseForm({
           >
             + 新建租客
           </Button>
+        </section>
+        <section className="form-section">
+          <h2>租约信息</h2>
           <div className="form-two">
             <Form.Item
               name="startDate"
@@ -184,7 +205,7 @@ export default function LeaseForm({
           </div>
           <Form.Item
             name="rentCycle"
-            label="租金周期"
+            label="付款方式"
             rules={[required('请选择租金周期')]}
             {...selectorValueProps}
           >
@@ -197,25 +218,20 @@ export default function LeaseForm({
               ]}
             />
           </Form.Item>
-          <div className="form-two">
-            <Form.Item
-              name="rentAmount"
-              label="每期租金"
-              rules={[
-                required('请输入每期租金'),
-                positiveNumber('租金须大于 0'),
-              ]}
-            >
-              <NumberInput ariaLabel="每期租金" />
-            </Form.Item>
-            <Form.Item
-              name="roomDepositAmount"
-              label="房租押金"
-              rules={[nonNegativeNumber('押金不能小于 0')]}
-            >
-              <NumberInput ariaLabel="房租押金" />
-            </Form.Item>
-          </div>
+          <Form.Item
+            name="rentAmount"
+            label="每期租金"
+            rules={[required('请输入每期租金'), positiveNumber('租金须大于 0')]}
+          >
+            <NumberInput ariaLabel="每期租金" />
+          </Form.Item>
+          <Form.Item
+            name="roomDepositAmount"
+            label="房租押金"
+            rules={[nonNegativeNumber('押金不能小于 0')]}
+          >
+            <NumberInput ariaLabel="房租押金" />
+          </Form.Item>
           <Form.Item
             name="keyDepositAmount"
             label="钥匙押金"
@@ -223,6 +239,9 @@ export default function LeaseForm({
           >
             <NumberInput ariaLabel="钥匙押金" />
           </Form.Item>
+        </section>
+        <section className="form-section">
+          <h2>随租费用</h2>
           <div className="form-two">
             <Form.Item
               name="waterUnitPrice"
@@ -259,13 +278,15 @@ export default function LeaseForm({
               ]}
             />
           </Form.Item>
-          {status === 'ACTIVE' && (
+          {(status === 'ACTIVE' || presentation === 'page') && (
             <div className="form-two">
               <Form.Item
                 name="initialWaterReading"
                 label="初始水表读数"
                 rules={[
-                  required('请输入初始水表读数'),
+                  ...(status === 'ACTIVE'
+                    ? [required('请输入初始水表读数')]
+                    : []),
                   nonNegativeNumber('读数不能小于 0'),
                 ]}
               >
@@ -275,7 +296,9 @@ export default function LeaseForm({
                 name="initialPowerReading"
                 label="初始电表读数"
                 rules={[
-                  required('请输入初始电表读数'),
+                  ...(status === 'ACTIVE'
+                    ? [required('请输入初始电表读数')]
+                    : []),
                   nonNegativeNumber('读数不能小于 0'),
                 ]}
               >
@@ -283,8 +306,85 @@ export default function LeaseForm({
               </Form.Item>
             </div>
           )}
-        </Form>
-      </FormSheet>
+        </section>
+        {presentation === 'page' && (
+          <section className="form-section sign-summary">
+            <h2>首期应收预览</h2>
+            <div>
+              <span>每期租金</span>
+              <strong>{money(rentAmount ?? 0)}</strong>
+            </div>
+            <div>
+              <span>房租押金 + 钥匙押金</span>
+              <strong>
+                {money((roomDepositAmount ?? 0) + (keyDepositAmount ?? 0))}
+              </strong>
+            </div>
+            <div className="sign-summary-total">
+              <span>合计（水电按实际用量另计）</span>
+              <strong>
+                {money(
+                  (rentAmount ?? 0) +
+                    (roomDepositAmount ?? 0) +
+                    (keyDepositAmount ?? 0),
+                )}
+              </strong>
+            </div>
+          </section>
+        )}
+      </Form>
+    </>
+  );
+  const step = !roomId ? 0 : !tenantId ? 1 : !endDate || !rentAmount ? 2 : 3;
+
+  return (
+    <>
+      {presentation === 'page' ? (
+        <div className="page standalone-form-page lease-create-page">
+          <Steps current={step} direction="horizontal" className="sign-steps">
+            <Steps.Step title="选择房源" />
+            <Steps.Step title="租客信息" />
+            <Steps.Step title="租约账单" />
+            <Steps.Step title="确认签约" />
+          </Steps>
+          <div className="standalone-form-content">{content}</div>
+          <footer className="bottom-action">
+            <Button
+              className="bottom-action-secondary"
+              loading={create.isPending && status === 'DRAFT'}
+              onClick={() => {
+                form.setFieldValue('status', 'DRAFT');
+                form.submit();
+              }}
+            >
+              保存草稿
+            </Button>
+            <Button
+              block
+              color="primary"
+              loading={create.isPending && status === 'ACTIVE'}
+              onClick={() => {
+                form.setFieldValue('status', 'ACTIVE');
+                form.submit();
+              }}
+            >
+              确认并签约
+            </Button>
+          </footer>
+        </div>
+      ) : (
+        <FormSheet
+          open={open}
+          form={form}
+          title="选择房间与租客"
+          subtitle="新建租约"
+          submitText={status === 'ACTIVE' ? '创建并生效' : '保存租约草稿'}
+          loading={create.isPending}
+          onClose={onClose}
+        >
+          {content}
+        </FormSheet>
+      )}
       <TenantForm
         open={tenantOpen}
         onClose={() => setTenantOpen(false)}
