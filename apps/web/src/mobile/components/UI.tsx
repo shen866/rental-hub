@@ -1,4 +1,4 @@
-import { Button, Empty, ErrorBlock, NavBar, Skeleton, Tag } from 'antd-mobile';
+import { Button, Empty, ErrorBlock, Skeleton, Tag } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -68,47 +68,6 @@ export function Status({ children }: { children: string }) {
     <Tag className={`status status-${tone}`} color="default">
       {children}
     </Tag>
-  );
-}
-
-export function PageHeader({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description?: string;
-  eyebrow?: string;
-  action?: ReactNode;
-}) {
-  return (
-    <header className="page-header">
-      <div>
-        <h1>{title}</h1>
-        {description && <p>{description}</p>}
-      </div>
-      {action}
-    </header>
-  );
-}
-
-export function DetailHeader({
-  title,
-  action,
-}: {
-  title: string;
-  action?: ReactNode;
-}) {
-  const navigate = useNavigate();
-  return (
-    <NavBar
-      className="detail-header"
-      backArrow
-      onBack={() => void navigate(-1)}
-      right={action}
-    >
-      {title}
-    </NavBar>
   );
 }
 

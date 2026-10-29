@@ -61,11 +61,7 @@ export default function MeterReadingsPage() {
     else void masters.refetch();
   };
   return (
-    <ModuleLayout
-      title="抄表任务"
-      eyebrow="METER READING"
-      description="录入与更正后，由后端自动完成账单或应付重算。"
-    >
+    <ModuleLayout>
       <Tabs
         className="soft-tabs"
         activeKey={tab}

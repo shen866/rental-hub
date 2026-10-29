@@ -21,7 +21,7 @@ export default function InvestmentsPage() {
   });
   const items = query.data?.data.items ?? [];
   return (
-    <ModuleLayout title="投资测算" eyebrow="INVESTMENT">
+    <ModuleLayout>
       <div className="investment-intro">
         <span>拿房前，先算清回报</span>
         <p>指标是方案测算结果，不替代实际经营台账。</p>

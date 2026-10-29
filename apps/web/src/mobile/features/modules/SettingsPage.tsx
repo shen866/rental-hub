@@ -12,7 +12,7 @@ export default function SettingsPage() {
     can(PERMISSIONS.depositView) ? '押金台账' : '附加费类型',
   );
   return (
-    <ModuleLayout title="费用与押金" eyebrow="DEPOSIT & FEES">
+    <ModuleLayout>
       <Tabs className="soft-tabs" activeKey={tab} onChange={setTab}>
         <Tabs.Tab title="押金台账" key="押金台账" />
         <Tabs.Tab title="附加费类型" key="附加费类型" />

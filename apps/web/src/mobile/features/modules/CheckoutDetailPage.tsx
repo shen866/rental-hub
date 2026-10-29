@@ -8,12 +8,7 @@ import {
 } from '@rental-hub/api-client';
 import { Can, PERMISSIONS } from '../../auth/permissions';
 import ConfirmSheet from '../../components/ConfirmSheet';
-import {
-  DetailHeader,
-  ListState,
-  SectionTitle,
-  Status,
-} from '../../components/UI';
+import { ListState, SectionTitle, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 
@@ -68,7 +63,6 @@ export default function CheckoutDetailPage() {
   if (!checkout)
     return (
       <div className="page">
-        <DetailHeader title="结算详情" />
         <ListState
           loading={query.isLoading}
           error={query.error}
@@ -84,7 +78,6 @@ export default function CheckoutDetailPage() {
     : `${checkout.masterLease?.apartment?.name ?? ''} · ${checkout.masterLease?.landlord?.name ?? ''}`;
   return (
     <div className="page detail-page">
-      <DetailHeader title="结算详情" />
       <section className="detail-hero">
         <Status>{statusText(checkout.status)}</Status>
         <h1>{target}</h1>

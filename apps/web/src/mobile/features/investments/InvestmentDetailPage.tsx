@@ -7,12 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import { Can, PERMISSIONS } from '../../auth/permissions';
 import ConfirmSheet from '../../components/ConfirmSheet';
-import {
-  DetailHeader,
-  ListState,
-  Metric,
-  SectionTitle,
-} from '../../components/UI';
+import { ListState, Metric, SectionTitle } from '../../components/UI';
 import { buildModel } from '../../lib/investment/calc';
 import { scenarioToInputs } from '../../lib/investment/defaults';
 import {
@@ -49,7 +44,6 @@ export default function InvestmentDetailPage() {
   if (!scenario || !model)
     return (
       <div className="page">
-        <DetailHeader title="投资测算" />
         <ListState
           loading={query.isLoading}
           error={query.error}
@@ -64,7 +58,9 @@ export default function InvestmentDetailPage() {
     : null;
   return (
     <div className="page detail-page">
-      <DetailHeader title={scenario.name} />
+      <section className="detail-hero">
+        <h1>{scenario.name}</h1>
+      </section>
       <div className="room-list-actions">
         <Can permission={PERMISSIONS.investmentManage}>
           <Button onClick={() => void navigate(`/investments/${id}/edit`)}>

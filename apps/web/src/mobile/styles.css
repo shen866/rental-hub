@@ -19,6 +19,7 @@
   --page-gutter: 16px;
   --section-gap: 24px;
   --card-radius: 14px;
+  --app-header-height: 52px;
   --adm-color-primary: #176b63;
   --adm-color-text: #17211f;
   --adm-color-text-secondary: #69736f;
@@ -80,22 +81,15 @@ svg {
   background: var(--page-bg);
 }
 
-.app-content,
-.page,
-.module-content {
+.app-content {
   min-width: 0;
 }
 
-.app-content {
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
 .page {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: 24px var(--page-gutter)
-    calc(92px + env(safe-area-inset-bottom));
+  min-width: 0;
+  min-height: calc(100vh - var(--app-header-height));
+  min-height: calc(100dvh - var(--app-header-height));
+  padding: 16px var(--page-gutter) calc(92px + env(safe-area-inset-bottom));
 }
 
 .detail-page {
@@ -103,7 +97,7 @@ svg {
 }
 
 .standard-page {
-  padding-top: 24px;
+  padding-top: 16px;
 }
 
 .page-loading {
@@ -122,35 +116,54 @@ svg {
   letter-spacing: 0.14em;
 }
 
-.page-header {
+/* Global app header：始终吸顶，工作台与我的显示头像身份，其他页面显示页面名称 */
+.app-header {
+  position: sticky;
+  z-index: 50;
+  top: 0;
+  border-bottom: 1px solid var(--line);
+  background: rgba(244, 246, 244, 0.96);
+  backdrop-filter: blur(16px);
+}
+
+.app-header-bar {
+  --height: var(--app-header-height);
+  --border-bottom: none;
+}
+
+/* header 右侧图标动作按钮：仅承载图标尺寸与可点击区域，交互仍由 antd-mobile Button 提供 */
+.app-header-bar .app-header-action {
+  font-size: 20px;
+}
+
+.app-header-identity {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 20px;
+  align-items: center;
+  gap: 10px;
 }
 
-.page-header > div {
-  min-width: 0;
+.app-header-avatar {
+  --size: 32px;
+  --border-radius: 50%;
+
+  background: var(--primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
 }
 
-.page-header h1 {
-  font-size: 28px;
-  line-height: 1.25;
-  letter-spacing: -0.04em;
+.app-header-avatar-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
 }
 
-.page-header p {
-  margin-top: 7px;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.page-header > button {
-  flex: 0 0 auto;
-  min-height: 40px;
-  margin-top: 2px;
+.app-header-username {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .section-title {
@@ -298,36 +311,6 @@ svg {
 }
 
 /* Workbench */
-.home-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 22px;
-  padding: 6px 0 22px;
-  border-bottom: 1px solid var(--line);
-}
-
-.home-avatar {
-  --size: 48px;
-  --border-radius: 50%;
-
-  background: var(--primary);
-  color: #fff;
-  font-size: 20px;
-  font-weight: 650;
-}
-
-.home-avatar-fallback {
-  display: grid;
-  width: 100%;
-  height: 100%;
-  place-items: center;
-}
-
-.home-username {
-  font-size: 18px;
-}
-
 .home-function-group {
   margin-bottom: 22px;
 }
@@ -375,7 +358,6 @@ svg {
   align-items: center;
   gap: 8px;
   padding: 12px 0;
-  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
@@ -687,7 +669,6 @@ svg {
   gap: 16px;
   margin-bottom: 16px;
   padding: 18px 0;
-  border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
 }
 
@@ -791,15 +772,6 @@ svg {
 }
 
 /* Account */
-.profile-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 20px 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
 .avatar {
   display: flex;
   align-items: center;
@@ -811,21 +783,6 @@ svg {
   background: var(--primary);
   color: #fff;
   font-size: 22px;
-}
-
-.profile-header h2 {
-  font-size: 20px;
-}
-
-.profile-header p {
-  margin: 5px 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.profile-header span {
-  color: var(--primary);
-  font-size: 11px;
 }
 
 .account-section {
@@ -891,17 +848,7 @@ svg {
   color: var(--danger);
 }
 
-/* Shared detail headers and content */
-.detail-header {
-  --height: 58px;
-  position: sticky;
-  z-index: 20;
-  top: 0;
-  border-bottom: 1px solid var(--line);
-  background: rgba(244, 246, 244, 0.96);
-  backdrop-filter: blur(16px);
-}
-
+/* Shared detail content */
 .detail-hero,
 .tenant-hero,
 .lease-facts,
@@ -915,7 +862,6 @@ svg {
 .room-section,
 .simple-list,
 .fact-section,
-.module-heading,
 .module-content {
   margin-right: var(--page-gutter);
   margin-left: var(--page-gutter);
@@ -1203,24 +1149,8 @@ svg {
 }
 
 /* Secondary modules */
-.module-heading {
-  padding: 24px 0 20px;
-  border-bottom: 1px solid var(--line);
-}
-
-.module-heading h1 {
-  font-size: 23px;
-  line-height: 1.35;
-}
-
-.module-heading p {
-  margin-top: 9px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
 .module-content {
+  min-width: 0;
   padding-top: 18px;
 }
 
@@ -1789,14 +1719,6 @@ svg {
 @media (max-width: 350px) {
   :root {
     --page-gutter: 12px;
-  }
-
-  .page-header h1 {
-    font-size: 25px;
-  }
-
-  .page-header > button {
-    padding-inline: 9px;
   }
 
   .room-grid {

@@ -22,16 +22,8 @@ export default function CheckoutsPage() {
         deposit.refundedAmount,
     );
   });
-  const pendingCount = checkouts.filter(
-    (item) => item.status === 'INSPECTED',
-  ).length;
   return (
-    <ModuleLayout
-      title="退租验收"
-      eyebrow="CHECKOUT"
-      heading={`${pendingCount} 项退租待处理`}
-      description="验收、定损、终表、租金结算和押金退付由后端统一结算。"
-    >
+    <ModuleLayout>
       <section className="checkout-list">
         <ListState
           loading={loading || depositsQuery.isLoading}

@@ -68,7 +68,7 @@ export default function ContactsPage() {
     },
   });
   return (
-    <ModuleLayout title="租客与房东" eyebrow="CONTACTS">
+    <ModuleLayout>
       <Can
         permission={
           tab === '租客' ? PERMISSIONS.leaseManage : PERMISSIONS.landlordManage

@@ -1,9 +1,11 @@
-import { Button, SearchBar, Tabs } from 'antd-mobile';
+import { SearchBar, Tabs } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Bill } from '@rental-hub/api-client';
-import { ListState, PageHeader } from '../../components/UI';
+import { ListState } from '../../components/UI';
+import HeaderIconButton from '../../components/HeaderIconButton';
+import { useHeaderAction } from '../../components/AppHeaderContext';
 import {
   leaseStatus,
   outstanding,
@@ -26,6 +28,19 @@ export default function LeasesPage() {
   const [payingBill, setPayingBill] = useState<Bill | null>(null);
   const { leases, bills, pendingByLease, loading, error, refresh, retry } =
     useRentalData();
+  const can = usePermission();
+  const headerAction = useMemo(
+    () =>
+      can(PERMISSIONS.leaseManage) ? (
+        <HeaderIconButton
+          label="新建租约"
+          icon={<AddOutline />}
+          onClick={() => setCreateOpen(true)}
+        />
+      ) : null,
+    [can],
+  );
+  useHeaderAction(headerAction);
   const tab = params.get('status') ?? '全部';
   const filtered = useMemo(
     () =>
@@ -40,25 +55,8 @@ export default function LeasesPage() {
     [leases, query, tab],
   );
 
-  const can = usePermission();
   return (
     <div className="page standard-page leases-page">
-      <PageHeader
-        title="租约"
-        description="联系租客，办理收款与租约事项"
-        action={
-          can(PERMISSIONS.leaseManage) ? (
-            <Button
-              color="primary"
-              size="small"
-              onClick={() => setCreateOpen(true)}
-            >
-              <AddOutline />
-              新建租约
-            </Button>
-          ) : undefined
-        }
-      />
       <SearchBar
         className="soft-search-bar"
         placeholder="搜索租客、手机号或房间"

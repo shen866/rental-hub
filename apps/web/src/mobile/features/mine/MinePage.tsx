@@ -3,9 +3,9 @@ import { RightOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
-import { PageHeader } from '../../components/UI';
 import ChangePasswordForm from './ChangePasswordForm';
 
+/** 我的：头像与名称由全局 header 呈现，页面承载账户资料与设置入口。 */
 export default function MinePage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
@@ -13,14 +13,10 @@ export default function MinePage() {
 
   return (
     <div className="page mine-page">
-      <PageHeader title="我的" description="账户与组织管理" />
-      <section className="profile-header">
-        <div className="avatar">{user?.username.slice(0, 1) ?? '管'}</div>
-        <div>
-          <h2>{user?.username ?? '管理员'}</h2>
-          <p>{user?.phone}</p>
-          <span>{user?.role?.name ?? '系统成员'}</span>
-        </div>
+      <section className="account-section" aria-label="账户资料">
+        <h2>账户资料</h2>
+        <strong>{user?.role?.name ?? '系统成员'}</strong>
+        <p>{user?.phone}</p>
       </section>
       <section className="account-section">
         <h2>当前组织</h2>

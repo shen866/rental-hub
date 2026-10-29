@@ -56,7 +56,7 @@ export default function ImportsPage() {
     create.mutate({ data: { file } });
   };
   return (
-    <ModuleLayout title="数据迁入" eyebrow="DATA IMPORT">
+    <ModuleLayout>
       <div className="room-list-actions">
         <Can permission={PERMISSIONS.importManage}>
           <Button

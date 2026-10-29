@@ -1,17 +1,15 @@
 import { Button, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import { PlayOutline } from 'antd-mobile-icons';
+import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useLeasesControllerActivate,
   useLeasesControllerGetById,
   type TerminateLeaseResultDto,
 } from '@rental-hub/api-client';
-import {
-  DetailHeader,
-  ListState,
-  SectionTitle,
-  Status,
-} from '../../components/UI';
+import { ListState, SectionTitle, Status } from '../../components/UI';
+import HeaderIconButton from '../../components/HeaderIconButton';
+import { useHeaderAction } from '../../components/AppHeaderContext';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import PaymentSheet from '../bills/PaymentSheet';
@@ -55,11 +53,24 @@ export default function LeaseDetailPage() {
     },
   });
   const lease = leaseQuery.data?.data;
+  const can = usePermission();
+  const headerAction = useMemo(
+    () =>
+      lease && can(PERMISSIONS.leaseManage) && lease.status === 'DRAFT' ? (
+        <HeaderIconButton
+          label="激活租约"
+          icon={<PlayOutline />}
+          loading={activate.isPending}
+          onClick={() => activate.mutate({ id: lease.id })}
+        />
+      ) : null,
+    [activate.isPending, activate.mutate, can, lease],
+  );
+  useHeaderAction(headerAction);
 
   if (leaseQuery.isLoading) {
     return (
       <div className="page detail-page">
-        <DetailHeader title="租约详情" />
         <ListState loading />
       </div>
     );
@@ -67,7 +78,6 @@ export default function LeaseDetailPage() {
   if (!lease) {
     return (
       <div className="page detail-page">
-        <DetailHeader title="租约详情" />
         <ListState
           error={leaseQuery.error}
           onRetry={() => void leaseQuery.refetch()}
@@ -82,26 +92,10 @@ export default function LeaseDetailPage() {
   const bill = bills.find(
     (item) => item.leaseId === lease.id && item.status === 'UNPAID',
   );
-  const can = usePermission();
   const canTerminate = lease.status === 'ACTIVE' || lease.status === 'EXPIRED';
 
   return (
     <div className="page detail-page">
-      <DetailHeader
-        title="租约详情"
-        action={
-          can(PERMISSIONS.leaseManage) && lease.status === 'DRAFT' ? (
-            <Button
-              color="primary"
-              size="small"
-              loading={activate.isPending}
-              onClick={() => activate.mutate({ id: lease.id })}
-            >
-              激活租约
-            </Button>
-          ) : undefined
-        }
-      />
       <section className="tenant-hero">
         <div className="avatar small">{lease.tenant.name.slice(0, 1)}</div>
         <div>

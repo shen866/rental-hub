@@ -1,8 +1,10 @@
 import { Button, Picker, Tabs, Toast } from 'antd-mobile';
 import { AddOutline, DownOutline, RightOutline } from 'antd-mobile-icons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ListState, PageHeader } from '../../components/UI';
+import { ListState } from '../../components/UI';
+import HeaderIconButton from '../../components/HeaderIconButton';
+import { useHeaderAction } from '../../components/AppHeaderContext';
 import { useRentalData } from '../../data/RentalDataContext';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import { statusText } from '../../lib/format';
@@ -26,6 +28,19 @@ export default function ApartmentsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [leaseRoomId, setLeaseRoomId] = useState('');
   const [leaseOpen, setLeaseOpen] = useState(false);
+  const can = usePermission();
+  const headerAction = useMemo(
+    () =>
+      can(PERMISSIONS.apartmentManage) ? (
+        <HeaderIconButton
+          label="新增公寓"
+          icon={<AddOutline />}
+          onClick={() => setCreateOpen(true)}
+        />
+      ) : null,
+    [can],
+  );
+  useHeaderAction(headerAction);
   const apartment =
     apartments.find((item) => item.id === apartmentId) ?? apartments[0];
   const rooms = (apartment?.rooms ?? []).filter((room) => {
@@ -33,7 +48,6 @@ export default function ApartmentsPage() {
     return roomStatusText(room, findRoomLease(room.id, leases)) === filter;
   });
 
-  const can = usePermission();
   const handleRoomSelect = (
     room: RoomRecord,
     lease = findRoomLease(room.id, leases),
@@ -56,22 +70,6 @@ export default function ApartmentsPage() {
 
   return (
     <div className="page standard-page apartments-page">
-      <PageHeader
-        title="房间"
-        description="查看房态，直接办理出租"
-        action={
-          can(PERMISSIONS.apartmentManage) ? (
-            <Button
-              color="primary"
-              size="small"
-              onClick={() => setCreateOpen(true)}
-            >
-              <AddOutline />
-              新增公寓
-            </Button>
-          ) : undefined
-        }
-      />
       {apartment && (
         <>
           <div className="apartment-switcher">

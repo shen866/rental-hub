@@ -1,27 +1,9 @@
 import type { ReactNode } from 'react';
-import { DetailHeader } from '../../components/UI';
 
-export default function ModuleLayout({
-  title,
-  heading,
-  description,
-  children,
-}: {
-  title: string;
-  eyebrow?: string;
-  heading?: string;
-  description?: string;
-  children: ReactNode;
-}) {
+/** 模块页内容容器：页面名称与返回由全局 header 呈现，这里只负责排版。 */
+export default function ModuleLayout({ children }: { children: ReactNode }) {
   return (
     <div className="page detail-page module-page">
-      <DetailHeader title={title} />
-      {(heading || description) && (
-        <div className="module-heading">
-          {heading && <h1>{heading}</h1>}
-          {description && <p>{description}</p>}
-        </div>
-      )}
       <div className="module-content">{children}</div>
     </div>
   );

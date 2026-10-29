@@ -7,13 +7,7 @@ import {
   useMasterLeasesControllerActivate,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
-import {
-  DetailHeader,
-  Eyebrow,
-  ListState,
-  Metric,
-  Status,
-} from '../../components/UI';
+import { Eyebrow, ListState, Metric, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from '../modules/MasterLeaseForm';
@@ -66,7 +60,6 @@ export default function ApartmentDetailPage() {
   if (apartmentQuery.isLoading) {
     return (
       <div className="page">
-        <DetailHeader title="公寓详情" />
         <ListState loading />
       </div>
     );
@@ -74,7 +67,6 @@ export default function ApartmentDetailPage() {
   if (!apartment) {
     return (
       <div className="page">
-        <DetailHeader title="公寓详情" />
         <ListState
           error={apartmentQuery.error}
           onRetry={() => void apartmentQuery.refetch()}
@@ -94,7 +86,6 @@ export default function ApartmentDetailPage() {
 
   return (
     <div className="page detail-page">
-      <DetailHeader title="公寓详情" />
       <section className="detail-hero">
         <Eyebrow>APARTMENT</Eyebrow>
         <h1>{apartment.name}</h1>

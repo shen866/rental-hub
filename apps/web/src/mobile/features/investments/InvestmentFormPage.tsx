@@ -5,7 +5,7 @@ import {
   useInvestmentsControllerGetById,
   useInvestmentsControllerUpdate,
 } from '@rental-hub/api-client';
-import { DetailHeader, ListState } from '../../components/UI';
+import { ListState } from '../../components/UI';
 import NumberInput from '../../components/NumberInput';
 import { errorMessage } from '../../lib/format';
 import {
@@ -93,7 +93,6 @@ export default function InvestmentFormPage() {
   if (editing && !scenario)
     return (
       <div className="page">
-        <DetailHeader title="编辑测算方案" />
         <ListState
           loading={query.isLoading}
           error={query.error}
@@ -104,7 +103,6 @@ export default function InvestmentFormPage() {
     );
   return (
     <div className="page detail-page">
-      <DetailHeader title={editing ? '编辑测算方案' : '新建测算方案'} />
       <Form
         form={form}
         layout="vertical"
