@@ -1,12 +1,15 @@
 import { Button } from 'antd-mobile';
 import { RightOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/UI';
+import ChangePasswordForm from './ChangePasswordForm';
 
 export default function MinePage() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const [passwordOpen, setPasswordOpen] = useState(false);
 
   return (
     <div className="page mine-page">
@@ -41,7 +44,23 @@ export default function MinePage() {
           </span>
           <RightOutline />
         </Button>
+        <Button fill="none" onClick={() => setPasswordOpen(true)}>
+          <SetOutline />
+          <span>
+            <strong>修改密码</strong>
+            <small>修改后重新登录</small>
+          </span>
+          <RightOutline />
+        </Button>
       </section>
+      <ChangePasswordForm
+        open={passwordOpen}
+        onClose={() => setPasswordOpen(false)}
+        onChanged={() => {
+          signOut();
+          void navigate('/login');
+        }}
+      />
       <Button
         block
         fill="none"

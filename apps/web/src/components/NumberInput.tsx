@@ -4,6 +4,7 @@ export default function NumberInput({
   value,
   onChange,
   min = 0,
+  max,
   step = 1,
   digits = 2,
   ariaLabel,
@@ -11,6 +12,7 @@ export default function NumberInput({
   value?: number | null;
   onChange?: (value: number | null) => void;
   min?: number;
+  max?: number;
   step?: number;
   digits?: number;
   ariaLabel?: string;
@@ -21,6 +23,7 @@ export default function NumberInput({
       value={value}
       onChange={onChange}
       min={min}
+      max={max}
       step={step}
       digits={digits}
       aria-label={ariaLabel}

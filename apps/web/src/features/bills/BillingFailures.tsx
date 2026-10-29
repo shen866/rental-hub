@@ -5,6 +5,7 @@ import {
 } from '@rental-hub/api-client';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage } from '../../lib/format';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
 export default function BillingFailures({ leaseId }: { leaseId?: string }) {
   const { refresh } = useRentalData();
@@ -24,6 +25,7 @@ export default function BillingFailures({ leaseId }: { leaseId?: string }) {
     (item) => !leaseId || item.targetId === leaseId,
   );
 
+  const can = usePermission();
   if (failures.isLoading || items.length === 0) return null;
 
   return (
@@ -39,15 +41,17 @@ export default function BillingFailures({ leaseId }: { leaseId?: string }) {
               <small>{item.error ?? '出账失败，请重试'}</small>
             </span>
           </div>
-          <Button
-            size="small"
-            color="primary"
-            loading={retry.isPending && retry.variables?.id === item.id}
-            disabled={retry.isPending}
-            onClick={() => retry.mutate({ id: item.id })}
-          >
-            重试
-          </Button>
+          {can(PERMISSIONS.billManage) && (
+            <Button
+              size="small"
+              color="primary"
+              loading={retry.isPending && retry.variables?.id === item.id}
+              disabled={retry.isPending}
+              onClick={() => retry.mutate({ id: item.id })}
+            >
+              重试
+            </Button>
+          )}
         </div>
       ))}
     </section>

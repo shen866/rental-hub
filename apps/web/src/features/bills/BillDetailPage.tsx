@@ -15,10 +15,12 @@ import {
 } from '../../data/RentalDataContext';
 import { date, money, period } from '../../lib/format';
 import PaymentSheet from './PaymentSheet';
+import BillActions from './BillActions';
+import BillHistory from './BillHistory';
 
 export default function BillDetailPage() {
   const { id = '' } = useParams();
-  const { leases } = useRentalData();
+  const { leases, refresh } = useRentalData();
   const [paying, setPaying] = useState(false);
   const billQuery = useBillsControllerGetById(id);
   const bill = billQuery.data?.status === 200 ? billQuery.data.data : undefined;
@@ -94,6 +96,34 @@ export default function BillDetailPage() {
           <b>{money(remaining)}</b>
         </div>
       </section>
+      <section className="fee-section">
+        <SectionTitle title="收款与退付流水" />
+        {bill.payments.length ? (
+          bill.payments.map((payment) => (
+            <div key={payment.id}>
+              <span>
+                {date(payment.paidAt)} · {payment.method}
+                {payment.reversedAt
+                  ? ' · 已撤销'
+                  : payment.reversalOfId
+                    ? ' · 撤销流水'
+                    : ''}
+              </span>
+              <b>{money(payment.amount)}</b>
+            </div>
+          ))
+        ) : (
+          <p>暂无流水</p>
+        )}
+      </section>
+      <BillActions
+        bill={bill}
+        onChanged={() => {
+          void billQuery.refetch();
+          void refresh();
+        }}
+      />
+      <BillHistory billId={bill.id} />
       {payable && (
         <section className="invoice-actions">
           <Button block color="primary" onClick={() => setPaying(true)}>

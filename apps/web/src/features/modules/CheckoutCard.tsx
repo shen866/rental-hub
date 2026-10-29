@@ -19,6 +19,7 @@ import {
 import NumberInput from '../../components/NumberInput';
 import { Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import { date, errorMessage, money } from '../../lib/format';
 import {
   nonNegativeNumber,
@@ -55,7 +56,13 @@ const checkoutStatus = {
   VOID: '已作废',
 } as const;
 
-export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
+export default function CheckoutCard({
+  checkout,
+  depositBalance = 0,
+}: {
+  checkout: Checkout;
+  depositBalance?: number;
+}) {
   const navigate = useNavigate();
   const { refresh } = useRentalData();
   const [form] = Form.useForm<CheckoutDraft>();
@@ -74,12 +81,9 @@ export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
     },
   });
   const lease = checkout.lease;
-  const deposit = lease.deposits.reduce(
-    (sum, item) =>
-      sum + item.paidAmount - item.deductedAmount - item.refundedAmount,
-    0,
-  );
+  const deposit = depositBalance;
 
+  const can = usePermission();
   const submit = async (draft: CheckoutDraft) => {
     const confirmed = await Dialog.confirm({
       title: '确认退租结算',
@@ -129,7 +133,7 @@ export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
           <b>{money(checkout.damageDeduction)}</b>
         </div>
       </div>
-      {checkout.status === 'INSPECTED' && (
+      {can(PERMISSIONS.leaseManage) && checkout.status === 'INSPECTED' && (
         <Form
           form={form}
           layout="vertical"
@@ -214,7 +218,7 @@ export default function CheckoutCard({ checkout }: { checkout: Checkout }) {
             block
             color="primary"
             loading={settle.isPending}
-            onClick={form.submit}
+            onClick={() => form.submit()}
           >
             办理验收结算
           </Button>

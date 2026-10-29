@@ -9,6 +9,7 @@ import {
 import FormSheet from '../../components/FormSheet';
 import { outstanding, useRentalData } from '../../data/RentalDataContext';
 import { errorMessage, money } from '../../lib/format';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
 export default function PaymentSheet({
   bill,
@@ -39,6 +40,8 @@ export default function PaymentSheet({
       },
     },
   });
+  const can = usePermission();
+  if (!can(PERMISSIONS.billManage)) return null;
   const amount = bill ? outstanding(bill) : 0;
   return (
     <FormSheet

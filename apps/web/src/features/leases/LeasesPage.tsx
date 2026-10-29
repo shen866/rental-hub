@@ -12,13 +12,17 @@ import {
 import LeaseCard from './LeaseCard';
 import LeaseForm from './LeaseForm';
 import PaymentSheet from '../bills/PaymentSheet';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
+import { useUrlParam } from '../../hooks/useUrlParam';
 
 const activeStatuses = ['ACTIVE', 'TERMINATING', 'EXPIRED'];
 
 export default function LeasesPage() {
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
+  const [query, setQuery] = useUrlParam('keyword');
+  const [createOpen, setCreateOpen] = useState(
+    () => params.get('create') === '1',
+  );
   const [payingBill, setPayingBill] = useState<Bill | null>(null);
   const { leases, bills, pendingByLease, loading, error, refresh, retry } =
     useRentalData();
@@ -36,20 +40,23 @@ export default function LeasesPage() {
     [leases, query, tab],
   );
 
+  const can = usePermission();
   return (
     <div className="page standard-page leases-page">
       <PageHeader
         title="租约"
         description="联系租客，办理收款与租约事项"
         action={
-          <Button
-            color="primary"
-            size="small"
-            onClick={() => setCreateOpen(true)}
-          >
-            <AddOutline />
-            新建租约
-          </Button>
+          can(PERMISSIONS.leaseManage) ? (
+            <Button
+              color="primary"
+              size="small"
+              onClick={() => setCreateOpen(true)}
+            >
+              <AddOutline />
+              新建租约
+            </Button>
+          ) : undefined
         }
       />
       <SearchBar

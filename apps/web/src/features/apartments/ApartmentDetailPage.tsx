@@ -19,9 +19,13 @@ import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from '../modules/MasterLeaseForm';
 import LeaseForm from '../leases/LeaseForm';
 import ApartmentDeliveryActions from './ApartmentDeliveryActions';
+import ApartmentMaintenance from './ApartmentMaintenance';
+import MetersPanel from './MetersPanel';
 import RoomBatchForm from './RoomBatchForm';
+import RoomMaintenance from './RoomMaintenance';
 import RoomMatrix from './RoomMatrix';
 import { apartmentStatusText, operationStatusText } from './apartmentStatus';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import './apartment-detail.css';
 
 /** 按路由 ID 查询公寓，串联房间、拿房签约、交付和经营状态操作。 */
@@ -35,13 +39,14 @@ export default function ApartmentDetailPage() {
   const [rentingRoomId, setRentingRoomId] = useState('');
   const [activatingId, setActivatingId] = useState('');
   const { overview, leases, refresh } = useRentalData();
+  const can = usePermission();
   const apartmentQuery = useApartmentsControllerGetById(id ?? '', {
     query: { enabled: Boolean(id) },
   });
-  const masterLeases = useMasterLeasesControllerList({
-    pageSize: 100,
-    apartmentId: id,
-  });
+  const masterLeases = useMasterLeasesControllerList(
+    { pageSize: 100, apartmentId: id },
+    { query: { enabled: can(PERMISSIONS.masterLeaseView) } },
+  );
   const activate = useMasterLeasesControllerActivate({
     mutation: {
       onSuccess() {
@@ -107,8 +112,10 @@ export default function ApartmentDetailPage() {
           apartment={apartment}
           onSaved={() => {
             void refresh();
+            void apartmentQuery.refetch();
           }}
         />
+        <ApartmentMaintenance apartment={apartment} />
       </section>
       <Tabs
         className="soft-tabs"
@@ -116,7 +123,12 @@ export default function ApartmentDetailPage() {
         activeKey={tab}
         onChange={setTab}
       >
-        {['房间', '拿房合同', '基础资料'].map((key) => (
+        {[
+          '房间',
+          ...(can(PERMISSIONS.masterLeaseView) ? ['拿房合同'] : []),
+          '表计',
+          '基础资料',
+        ].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}
       </Tabs>
@@ -151,8 +163,16 @@ export default function ApartmentDetailPage() {
               }
             }}
           />
+          <RoomMaintenance
+            rooms={apartment.rooms}
+            onSaved={() => {
+              void refresh();
+              void apartmentQuery.refetch();
+            }}
+          />
         </section>
       )}
+      {tab === '表计' && <MetersPanel apartment={apartment} />}
       {tab === '拿房合同' && (
         <section className="simple-list">
           <div className="room-list-actions">
@@ -184,19 +204,27 @@ export default function ApartmentDetailPage() {
                 </span>
               </div>
               <p>约定交付 {date(lease.deliveryDate)}</p>
-              {lease.status === 'DRAFT' && (
-                <Button
-                  color="primary"
-                  size="small"
-                  loading={activate.isPending && activatingId === lease.id}
-                  onClick={() => {
-                    setActivatingId(lease.id);
-                    activate.mutate({ id: lease.id });
-                  }}
-                >
-                  激活合同
-                </Button>
-              )}
+              <Button
+                fill="none"
+                size="small"
+                onClick={() => void navigate(`/master-leases/${lease.id}`)}
+              >
+                合同详情
+              </Button>
+              {can(PERMISSIONS.masterLeaseManage) &&
+                lease.status === 'DRAFT' && (
+                  <Button
+                    color="primary"
+                    size="small"
+                    loading={activate.isPending && activatingId === lease.id}
+                    onClick={() => {
+                      setActivatingId(lease.id);
+                      activate.mutate({ id: lease.id });
+                    }}
+                  >
+                    激活合同
+                  </Button>
+                )}
             </div>
           ))}
         </section>

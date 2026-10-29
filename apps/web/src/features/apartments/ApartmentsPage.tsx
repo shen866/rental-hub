@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ListState, PageHeader } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import { statusText } from '../../lib/format';
 import LeaseForm from '../leases/LeaseForm';
 import ApartmentForm from './ApartmentForm';
@@ -32,6 +33,7 @@ export default function ApartmentsPage() {
     return roomStatusText(room, findRoomLease(room.id, leases)) === filter;
   });
 
+  const can = usePermission();
   const handleRoomSelect = (
     room: RoomRecord,
     lease = findRoomLease(room.id, leases),
@@ -44,7 +46,7 @@ export default function ApartmentsPage() {
       void navigate(`/leases/${lease.id}`);
       return;
     }
-    if (room.status === 'VACANT') {
+    if (room.status === 'VACANT' && can(PERMISSIONS.leaseManage)) {
       setLeaseRoomId(room.id);
       setLeaseOpen(true);
       return;
@@ -58,14 +60,16 @@ export default function ApartmentsPage() {
         title="房间"
         description="查看房态，直接办理出租"
         action={
-          <Button
-            color="primary"
-            size="small"
-            onClick={() => setCreateOpen(true)}
-          >
-            <AddOutline />
-            新增公寓
-          </Button>
+          can(PERMISSIONS.apartmentManage) ? (
+            <Button
+              color="primary"
+              size="small"
+              onClick={() => setCreateOpen(true)}
+            >
+              <AddOutline />
+              新增公寓
+            </Button>
+          ) : undefined
         }
       />
       {apartment && (

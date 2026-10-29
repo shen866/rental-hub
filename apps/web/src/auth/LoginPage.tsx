@@ -65,7 +65,7 @@ export default function LoginPage() {
           color="primary"
           size="large"
           loading={login.isPending}
-          onClick={form.submit}
+          onClick={() => form.submit()}
         >
           登录
         </Button>

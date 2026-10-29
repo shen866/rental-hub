@@ -11,6 +11,7 @@ import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
 import { ListState } from '../../components/UI';
 import { errorMessage } from '../../lib/format';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import {
   nonNegativeNumber,
   positiveNumber,
@@ -96,6 +97,8 @@ export default function MasterLeaseForm({
     if (landlordsQuery.isError) void landlordsQuery.refetch();
   };
 
+  const can = usePermission();
+  if (!can(PERMISSIONS.masterLeaseManage)) return null;
   return (
     <FormSheet
       open={open}
