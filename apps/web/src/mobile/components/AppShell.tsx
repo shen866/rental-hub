@@ -1,4 +1,4 @@
-import { Badge, Button, TabBar } from 'antd-mobile';
+import { TabBar } from 'antd-mobile';
 import {
   AppOutline,
   BellOutline,
@@ -56,29 +56,6 @@ export default function AppShell() {
         <Outlet />
       </main>
       <nav className="main-nav" aria-label="主导航">
-        <div className="desktop-brand">
-          <span>YUXU</span>
-          <strong>寓序</strong>
-          <small>租赁运营系统</small>
-        </div>
-        <div className="desktop-nav-caption">工作空间</div>
-        <div className="desktop-tabs">
-          {tabs.map((tab) => (
-            <Button
-              key={tab.path}
-              fill="none"
-              className={active === tab.path ? 'active' : ''}
-              onClick={() => void navigate(tab.path)}
-            >
-              {tab.path === '/tasks' ? (
-                <Badge content={taskCount || null}>{tab.icon}</Badge>
-              ) : (
-                tab.icon
-              )}
-              <span>{tab.label}</span>
-            </Button>
-          ))}
-        </div>
         <TabBar
           className="main-tabbar"
           activeKey={active}
@@ -94,10 +71,6 @@ export default function AppShell() {
             />
           ))}
         </TabBar>
-        <div className="desktop-nav-footer">
-          <strong>寓序资产管理</strong>
-          <span>移动端优先 · 全端业务协同</span>
-        </div>
       </nav>
     </div>
   );

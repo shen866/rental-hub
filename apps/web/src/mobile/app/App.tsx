@@ -43,6 +43,7 @@ import {
   SettingsPage,
   TeamPage,
 } from '../features/modules/ModulePages';
+import '../styles.css';
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
