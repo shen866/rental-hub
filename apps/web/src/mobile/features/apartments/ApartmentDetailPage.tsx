@@ -84,7 +84,7 @@ export default function ApartmentDetailPage() {
       ?.receivable ?? 0;
 
   return (
-    <div className="page detail-page">
+    <div className="page detail-page apartment-detail-page">
       <section className="detail-hero">
         <h2>{apartment.name}</h2>
         <p>{apartment.address}</p>
@@ -107,7 +107,7 @@ export default function ApartmentDetailPage() {
         <ApartmentMaintenance apartment={apartment} />
       </section>
       <Tabs
-        className="soft-tabs"
+        className="soft-tabs apartment-detail-tabs"
         stretch={false}
         activeKey={tab}
         onChange={setTab}
@@ -132,17 +132,23 @@ export default function ApartmentDetailPage() {
               <AddOutline /> 批量添加房间
             </Button>
           </div>
-          <ListState empty={!rooms} />
-          <RoomMaintenance
-            rooms={apartment.rooms}
-            onSaved={() => {
-              void refresh();
-              void apartmentQuery.refetch();
-            }}
-          />
+          <div className="room-list-scroll">
+            <ListState empty={!rooms} />
+            <RoomMaintenance
+              rooms={apartment.rooms}
+              onSaved={() => {
+                void refresh();
+                void apartmentQuery.refetch();
+              }}
+            />
+          </div>
         </section>
       )}
-      {tab === '表计' && <MetersPanel apartment={apartment} />}
+      {tab === '表计' && (
+        <div className="apartment-detail-panel">
+          <MetersPanel apartment={apartment} />
+        </div>
+      )}
       {tab === '拿房合同' && (
         <section className="simple-list">
           <div className="room-list-actions">

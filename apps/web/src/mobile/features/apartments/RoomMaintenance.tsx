@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useRoomsControllerRemove, type Room } from '@rental-hub/api-client';
 import { Can, PERMISSIONS } from '../../auth/permissions';
 import ConfirmSheet from '../../components/ConfirmSheet';
-import { errorMessage } from '../../lib/format';
+import { errorMessage, statusText } from '../../lib/format';
 import RoomEditForm from './RoomEditForm';
 
 /** 提供房间档案维护入口，不改变房间矩阵的租约导航。 */
@@ -34,7 +34,7 @@ export default function RoomMaintenance({
         {rooms.map((room) => (
           <List.Item
             key={room.id}
-            description={`${room.layout} · ${room.status}`}
+            description={`${room.layout} · ${statusText(room.status)}`}
             extra={
               <>
                 <Button size="mini" onClick={() => setEditing(room)}>
