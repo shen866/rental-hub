@@ -7,7 +7,7 @@ import {
 import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
 import RoomLayoutPicker from '../../components/RoomLayoutPicker';
-import { errorMessage } from '../../lib/format';
+import { errorMessage, statusText } from '../../lib/format';
 
 type RoomDraft = {
   roomNo: string;
@@ -27,9 +27,9 @@ const furnishingOptions = [
   '热水器',
   '宽带',
 ].map((value) => ({ label: value, value }));
-const statusOptions = ['VACANT', 'OCCUPIED', 'MAINTENANCE', 'SELF_USE'].map(
-  (value) => ({ label: value, value }),
-);
+const statusOptions = (
+  ['VACANT', 'OCCUPIED', 'MAINTENANCE', 'SELF_USE'] as const
+).map((value) => ({ label: statusText(value), value }));
 
 /** 编辑单个房间；状态合法性仍由后端房间生命周期服务校验。 */
 export default function RoomEditForm({
