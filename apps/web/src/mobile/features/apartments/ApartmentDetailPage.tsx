@@ -86,9 +86,12 @@ export default function ApartmentDetailPage() {
   return (
     <div className="page detail-page apartment-detail-page">
       <section className="detail-hero">
-        <h2>{apartment.name}</h2>
+        <div className="detail-hero-head">
+          <h2>{apartment.name}</h2>
+          <Status>{apartmentStatusText(apartment.status)}</Status>
+          <ApartmentMaintenance apartment={apartment} />
+        </div>
         <p>{apartment.address}</p>
-        <Status>{apartmentStatusText(apartment.status)}</Status>
         <div className="detail-metrics">
           <Metric label="在租 / 房间" value={`${occupied} / ${rooms}`} />
           <Metric
@@ -104,7 +107,6 @@ export default function ApartmentDetailPage() {
             void apartmentQuery.refetch();
           }}
         />
-        <ApartmentMaintenance apartment={apartment} />
       </section>
       <Tabs
         className="soft-tabs apartment-detail-tabs"
