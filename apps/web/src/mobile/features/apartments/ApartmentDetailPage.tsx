@@ -7,7 +7,7 @@ import {
   useMasterLeasesControllerActivate,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
-import { Eyebrow, ListState, Metric, Status } from '../../components/UI';
+import { ListState, Metric, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from '../modules/MasterLeaseForm';
@@ -17,12 +17,11 @@ import ApartmentMaintenance from './ApartmentMaintenance';
 import MetersPanel from './MetersPanel';
 import RoomBatchForm from './RoomBatchForm';
 import RoomMaintenance from './RoomMaintenance';
-import RoomMatrix from './RoomMatrix';
-import { apartmentStatusText, operationStatusText } from './apartmentStatus';
+import { apartmentStatusText } from './apartmentStatus';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import './apartment-detail.css';
 
-/** 按路由 ID 查询公寓，串联房间、拿房签约、交付和经营状态操作。 */
+/** 按路由 ID 查询公寓，串联房间、拿房签约和交付操作。 */
 export default function ApartmentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -30,9 +29,9 @@ export default function ApartmentDetailPage() {
   const [roomsOpen, setRoomsOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
   const [rentingOpen, setRentingOpen] = useState(false);
-  const [rentingRoomId, setRentingRoomId] = useState('');
+  const [rentingRoomId] = useState('');
   const [activatingId, setActivatingId] = useState('');
-  const { overview, leases, refresh } = useRentalData();
+  const { overview, refresh } = useRentalData();
   const can = usePermission();
   const apartmentQuery = useApartmentsControllerGetById(id ?? '', {
     query: { enabled: Boolean(id) },
@@ -87,8 +86,7 @@ export default function ApartmentDetailPage() {
   return (
     <div className="page detail-page">
       <section className="detail-hero">
-        <Eyebrow>APARTMENT</Eyebrow>
-        <h1>{apartment.name}</h1>
+        <h2>{apartment.name}</h2>
         <p>{apartment.address}</p>
         <Status>{apartmentStatusText(apartment.status)}</Status>
         <div className="detail-metrics">
@@ -125,9 +123,6 @@ export default function ApartmentDetailPage() {
       </Tabs>
       {tab === '房间' && (
         <section className="room-section">
-          <div className="list-caption">
-            {rooms} 个房间<span>在租房间可查看租约</span>
-          </div>
           <div className="room-list-actions">
             <Button
               color="primary"
@@ -138,22 +133,6 @@ export default function ApartmentDetailPage() {
             </Button>
           </div>
           <ListState empty={!rooms} />
-          <RoomMatrix
-            rooms={apartment.rooms}
-            leases={leases}
-            onRoomSelect={(room, lease) => {
-              if (lease?.status === 'TERMINATING') {
-                void navigate('/checkouts');
-              } else if (lease) {
-                void navigate(`/leases/${lease.id}`);
-              } else if (room.status === 'VACANT') {
-                setRentingRoomId(room.id);
-                setRentingOpen(true);
-              } else {
-                Toast.show(`该房间当前为${statusText(room.status)}状态`);
-              }
-            }}
-          />
           <RoomMaintenance
             rooms={apartment.rooms}
             onSaved={() => {
@@ -233,10 +212,6 @@ export default function ApartmentDetailPage() {
           <div>
             <span>交付状态</span>
             <b>{apartmentStatusText(apartment.status)}</b>
-          </div>
-          <div>
-            <span>经营状态</span>
-            <b>{operationStatusText(apartment.operationStatus)}</b>
           </div>
           <div>
             <span>创建时间</span>

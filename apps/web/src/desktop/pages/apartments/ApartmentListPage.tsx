@@ -18,7 +18,6 @@ import {
   useApartmentsControllerList,
   useApartmentsControllerRemove,
   useApartmentsControllerUpdate,
-  useApartmentsControllerUpdateOperationStatus,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
@@ -32,10 +31,7 @@ import {
   ResizableTable,
 } from '../../components';
 import type { ActionMenuItem, ResizableColumnType } from '../../components';
-import {
-  APARTMENT_OPERATION_STATUS,
-  APARTMENT_STATUS,
-} from '../../constants/enums';
+import { APARTMENT_STATUS } from '../../constants/enums';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { formatDate } from '../../lib/format';
@@ -136,16 +132,6 @@ export default function ApartmentListPage() {
     },
   });
 
-  const operationStatusMutation = useApartmentsControllerUpdateOperationStatus({
-    mutation: {
-      onSuccess: () => {
-        message.success('操作成功');
-        refreshApartments();
-      },
-      onError: showError,
-    },
-  });
-
   const closeModal = () => {
     setModalOpen(false);
     setEditing(null);
@@ -193,39 +179,6 @@ export default function ApartmentListPage() {
           onConfirm={() => deliverMutation.mutate({ id: record.id })}
         >
           交付
-        </ConfirmButton>
-      </Tooltip>
-    );
-  };
-
-  /** 渲染「装修/恢复」操作：仅已交付的公寓可切换装修状态 */
-  const renderRenovationAction = (record: Apartment) => {
-    if (record.status !== 'DELIVERED') {
-      return null;
-    }
-    const isRenovating = record.operationStatus === 'RENOVATING';
-    return (
-      <Tooltip
-        title={isRenovating ? '装修完成，恢复出租' : '房子装修期间暂停出租'}
-      >
-        <ConfirmButton
-          variant="link"
-          title={isRenovating ? '恢复经营？' : '标记为装修中？'}
-          description={
-            isRenovating
-              ? '装修完成，公寓恢复出租'
-              : '装修期间该公寓暂停出租，装修完点「恢复」即可'
-          }
-          onConfirm={() =>
-            operationStatusMutation.mutate({
-              id: record.id,
-              data: {
-                operationStatus: isRenovating ? 'NORMAL' : 'RENOVATING',
-              },
-            })
-          }
-        >
-          {isRenovating ? '恢复' : '装修'}
         </ConfirmButton>
       </Tooltip>
     );
@@ -309,15 +262,6 @@ export default function ApartmentListPage() {
       ),
     },
     {
-      title: '经营状态',
-      dataIndex: 'operationStatus',
-      width: 100,
-      minWidth: 90,
-      render: (value: string) => (
-        <EnumStatusTag map={APARTMENT_OPERATION_STATUS} value={value} />
-      ),
-    },
-    {
       title: '房东',
       key: 'landlord',
       width: 120,
@@ -343,7 +287,6 @@ export default function ApartmentListPage() {
       render: (_, record) => (
         <Space>
           {renderDeliverAction(record)}
-          {renderRenovationAction(record)}
           <Button
             type="link"
             size="small"

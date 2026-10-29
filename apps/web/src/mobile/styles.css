@@ -894,8 +894,6 @@ svg {
   margin-top: 20px;
 }
 
-.room-section,
-.simple-list,
 .fact-section {
   padding-top: 18px;
 }
@@ -1733,4 +1731,3 @@ svg {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-

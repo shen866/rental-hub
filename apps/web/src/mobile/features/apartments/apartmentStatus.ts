@@ -6,13 +6,5 @@ const APARTMENT_STATUS_TEXT = {
   TERMINATED: '已终止',
 } as const;
 
-const OPERATION_STATUS_TEXT = {
-  NORMAL: '正常经营',
-  RENOVATING: '装修中',
-} as const;
-
 export const apartmentStatusText = (status: string) =>
   APARTMENT_STATUS_TEXT[status as keyof typeof APARTMENT_STATUS_TEXT] ?? status;
-
-export const operationStatusText = (status: string) =>
-  OPERATION_STATUS_TEXT[status as keyof typeof OPERATION_STATUS_TEXT] ?? status;

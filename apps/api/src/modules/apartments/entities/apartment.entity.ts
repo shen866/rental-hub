@@ -24,14 +24,6 @@ export enum ApartmentStatus {
   TERMINATED = 'TERMINATED',
 }
 
-/** 公寓物业经营状态 */
-export enum ApartmentOperationStatus {
-  /** 正常经营 */
-  NORMAL = 'NORMAL',
-  /** 装修中：影响居住，禁止新签租约 */
-  RENOVATING = 'RENOVATING',
-}
-
 /** 允许维护房间（增删改）的公寓状态 */
 export const EDITABLE_APARTMENT_STATUSES = [
   ApartmentStatus.DRAFT,
@@ -77,13 +69,6 @@ export class Apartment {
     default: ApartmentStatus.DRAFT,
   })
   status: ApartmentStatus;
-
-  @Column({
-    type: 'enum',
-    enum: ApartmentOperationStatus,
-    default: ApartmentOperationStatus.NORMAL,
-  })
-  operationStatus: ApartmentOperationStatus;
 
   @OneToMany(() => Room, (room) => room.apartment)
   rooms: Room[];

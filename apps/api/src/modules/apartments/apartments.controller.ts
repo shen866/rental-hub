@@ -31,7 +31,6 @@ import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
-import { UpdateApartmentOperationStatusDto } from './dto/update-apartment-operation-status.dto';
 import { Apartment } from './entities/apartment.entity';
 import { RoomsService } from './rooms.service';
 
@@ -121,20 +120,6 @@ export class ApartmentsController {
   @ApiBadRequestResponse({ description: '当前公寓状态不允许确认交付' })
   async deliver(@Param('id', ParseUUIDPipe) id: string) {
     await this.apartmentsService.deliver(id);
-    return { success: true };
-  }
-
-  /** 切换公寓物业经营状态（正常 / 装修中） */
-  @Patch(':id/operation-status')
-  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
-  @ApiOperation({ summary: '更新公寓物业经营状态' })
-  @ApiOkResponse({ type: SuccessResponseDto })
-  @ApiBadRequestResponse({ description: '当前公寓状态不允许切换经营状态' })
-  async updateOperationStatus(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: UpdateApartmentOperationStatusDto,
-  ) {
-    await this.apartmentsService.updateOperationStatus(id, dto.operationStatus);
     return { success: true };
   }
 }

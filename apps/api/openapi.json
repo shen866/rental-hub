@@ -1016,48 +1016,6 @@
         "tags": ["Apartments"]
       }
     },
-    "/api/v1/staff/apartments/{id}/operation-status": {
-      "patch": {
-        "operationId": "ApartmentsController_updateOperationStatus",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateApartmentOperationStatusDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "当前公寓状态不允许切换经营状态"
-          }
-        },
-        "summary": "更新公寓物业经营状态",
-        "tags": ["Apartments"]
-      }
-    },
     "/api/v1/staff/rooms": {
       "get": {
         "operationId": "RoomsController_list",
@@ -6612,10 +6570,6 @@
             ],
             "type": "string"
           },
-          "operationStatus": {
-            "enum": ["NORMAL", "RENOVATING"],
-            "type": "string"
-          },
           "rooms": {
             "type": "array",
             "items": {
@@ -6641,7 +6595,6 @@
           "name",
           "address",
           "status",
-          "operationStatus",
           "rooms",
           "createdAt",
           "updatedAt"
@@ -6760,16 +6713,6 @@
           }
         },
         "required": ["rooms"]
-      },
-      "UpdateApartmentOperationStatusDto": {
-        "type": "object",
-        "properties": {
-          "operationStatus": {
-            "type": "string",
-            "enum": ["NORMAL", "RENOVATING"]
-          }
-        },
-        "required": ["operationStatus"]
       },
       "PaginatedRoom": {
         "type": "object",
