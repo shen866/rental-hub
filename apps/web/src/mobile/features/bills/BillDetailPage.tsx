@@ -2,12 +2,7 @@ import { Button } from 'antd-mobile';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useBillsControllerGetById } from '@rental-hub/api-client';
-import {
-  DetailHeader,
-  ListState,
-  SectionTitle,
-  Status,
-} from '../../components/UI';
+import { ListState, SectionTitle, Status } from '../../components/UI';
 import {
   billStatus,
   outstanding,
@@ -29,7 +24,6 @@ export default function BillDetailPage() {
   if (!bill)
     return (
       <div className="page">
-        <DetailHeader title="账单详情" />
         <ListState
           loading={billQuery.isLoading}
           error={billQuery.error}
@@ -47,7 +41,6 @@ export default function BillDetailPage() {
     ['UNPAID', 'UNVERIFIED', 'REFUND_PENDING'].includes(bill.status);
   return (
     <div className="page detail-page">
-      <DetailHeader title="账单详情" />
       <section
         className={`invoice-hero ${billStatus(bill) === '逾期' ? 'invoice-overdue' : ''}`}
       >

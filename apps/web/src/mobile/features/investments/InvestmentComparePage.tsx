@@ -5,7 +5,7 @@ import {
   useInvestmentsControllerGetById,
   useInvestmentsControllerList,
 } from '@rental-hub/api-client';
-import { DetailHeader, ListState } from '../../components/UI';
+import { ListState } from '../../components/UI';
 import { buildModel } from '../../lib/investment/calc';
 import { scenarioToInputs } from '../../lib/investment/defaults';
 import { buildCards } from '../../lib/investment/metrics';
@@ -40,7 +40,6 @@ export default function InvestmentComparePage() {
   };
   return (
     <div className="page detail-page">
-      <DetailHeader title="方案对比" />
       <Selector
         options={options}
         value={[aId]}

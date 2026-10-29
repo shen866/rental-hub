@@ -8,12 +8,7 @@ import {
   useMasterLeasesControllerGetLatestTerminationTask,
 } from '@rental-hub/api-client';
 import { Can, PERMISSIONS, usePermission } from '../../auth/permissions';
-import {
-  DetailHeader,
-  ListState,
-  SectionTitle,
-  Status,
-} from '../../components/UI';
+import { ListState, SectionTitle, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import RenewMasterLeaseForm from './RenewMasterLeaseForm';
@@ -59,7 +54,6 @@ export default function MasterLeaseDetailPage() {
   if (!lease)
     return (
       <div className="page">
-        <DetailHeader title="拿房合同" />
         <ListState
           loading={query.isLoading}
           error={query.error}
@@ -72,7 +66,6 @@ export default function MasterLeaseDetailPage() {
   const depositValue = deposit.data?.data || undefined;
   return (
     <div className="page detail-page">
-      <DetailHeader title="拿房合同" />
       <section className="detail-hero">
         <Status>{statusText(lease.status)}</Status>
         <h1>{lease.apartment.name}</h1>

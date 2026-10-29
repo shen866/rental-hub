@@ -125,11 +125,7 @@ export default function ExpensesPage() {
   const pending =
     danger?.action === 'void' ? voidExpense.isPending : remove.isPending;
   return (
-    <ModuleLayout
-      title="应付与支出"
-      eyebrow="PAYABLE"
-      description="付款、调整和撤销均保留流水，金额以服务端结果为准。"
-    >
+    <ModuleLayout>
       <Can permission={PERMISSIONS.expenseManage}>
         <div className="room-list-actions">
           <Button color="primary" onClick={() => setFormOpen(true)}>

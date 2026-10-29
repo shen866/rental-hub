@@ -9,6 +9,8 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useRentalData } from '../data/RentalDataContext';
 import { buildRentalTasks } from '../features/tasks/taskModel';
+import AppHeader from './AppHeader';
+import { AppHeaderActionProvider } from './AppHeaderContext';
 
 const tabs = [
   { path: '/apartments', label: '房间', icon: <UnorderedListOutline /> },
@@ -52,9 +54,12 @@ export default function AppShell() {
 
   return (
     <div className="app-shell">
-      <main className="app-content">
-        <Outlet />
-      </main>
+      <AppHeaderActionProvider>
+        <AppHeader />
+        <main className="app-content">
+          <Outlet />
+        </main>
+      </AppHeaderActionProvider>
       <nav className="main-nav" aria-label="主导航">
         <TabBar
           className="main-tabbar"

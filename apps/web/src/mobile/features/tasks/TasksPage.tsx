@@ -2,7 +2,7 @@ import { Button, Tabs } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ListState, PageHeader } from '../../components/UI';
+import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { buildRentalTasks, taskFilters, type TaskFilter } from './taskModel';
 
@@ -21,7 +21,6 @@ export default function TasksPage() {
 
   return (
     <div className="page standard-page tasks-page">
-      <PageHeader title="待办" description="按紧急程度处理今天的工作" />
       <Tabs
         className="soft-tabs"
         stretch={false}

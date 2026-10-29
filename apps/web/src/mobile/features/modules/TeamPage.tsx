@@ -89,7 +89,7 @@ export default function TeamPage() {
     },
   });
   return (
-    <ModuleLayout title="团队与权限" eyebrow="TEAM & ROLES">
+    <ModuleLayout>
       <Can permission={PERMISSIONS.roleManage}>
         <RolePermissionReview enabled />
       </Can>

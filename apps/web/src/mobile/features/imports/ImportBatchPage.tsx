@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import { Can, PERMISSIONS } from '../../auth/permissions';
 import ConfirmSheet from '../../components/ConfirmSheet';
-import { DetailHeader, ListState, SectionTitle } from '../../components/UI';
+import { ListState, SectionTitle } from '../../components/UI';
 import { date, errorMessage } from '../../lib/format';
 import { downloadAuthorizedFile } from '../../lib/request';
 import ImportRowForm from './ImportRowForm';
@@ -81,7 +81,6 @@ export default function ImportBatchPage() {
   if (!batch)
     return (
       <div className="page">
-        <DetailHeader title="迁入确认" />
         <ListState
           loading={query.isLoading}
           error={query.error}
@@ -103,9 +102,9 @@ export default function ImportBatchPage() {
   };
   return (
     <div className="page detail-page">
-      <DetailHeader title={`迁入确认 · ${batch.fileName}`} />
       <section className="detail-hero">
         <h1>{batch.totalRows} 行数据</h1>
+        <p>{batch.fileName}</p>
         <p>
           {batch.failedRows
             ? `${batch.failedRows} 行未通过校验`

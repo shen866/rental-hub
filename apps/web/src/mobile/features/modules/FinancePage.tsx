@@ -75,7 +75,7 @@ export default function FinancePage() {
       ? `${item.bill.lease.tenant.name} · ${item.bill.lease.room.apartment.name} ${item.bill.lease.room.roomNo}`
       : `${item.expense.apartment?.name ?? '经营支出'} · ${item.expense.payee ?? item.expense.masterLease?.landlord.name ?? ''}`;
   return (
-    <ModuleLayout title="经营账本" eyebrow="LEDGER">
+    <ModuleLayout>
       <div className="finance-metrics">
         <Metric label="本月应收" value={money(overview?.receivable ?? 0)} />
         <Metric label="本月应付" value={money(overview?.payable ?? 0)} />

@@ -37,7 +37,7 @@ export default function MasterLeasesPage() {
   const can = usePermission();
 
   return (
-    <ModuleLayout title="拿房合同" eyebrow="MASTER LEASE">
+    <ModuleLayout>
       {can(PERMISSIONS.masterLeaseManage) && (
         <Button block color="primary" onClick={() => setCreateOpen(true)}>
           <AddOutline /> 新建拿房合同

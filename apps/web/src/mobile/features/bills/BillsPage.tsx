@@ -1,13 +1,15 @@
-import { Button, NoticeBar, SearchBar, Tabs, Toast } from 'antd-mobile';
+import { NoticeBar, SearchBar, Tabs, Toast } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useBillsControllerGenerate,
   useBillsControllerList,
   type GenerateBillsResultDto,
 } from '@rental-hub/api-client';
-import { ListState, PageHeader, Status } from '../../components/UI';
+import { ListState, Status } from '../../components/UI';
+import HeaderIconButton from '../../components/HeaderIconButton';
+import { useHeaderAction } from '../../components/AppHeaderContext';
 import {
   billStatus,
   outstanding,
@@ -60,6 +62,19 @@ export default function BillsPage() {
     },
   });
   const can = usePermission();
+  const headerAction = useMemo(
+    () =>
+      can(PERMISSIONS.billManage) ? (
+        <HeaderIconButton
+          label={leaseId ? '租约出账' : '生成账单'}
+          icon={<AddOutline />}
+          loading={generate.isPending}
+          onClick={() => generate.mutate({ data: { leaseId } })}
+        />
+      ) : null,
+    [can, generate.isPending, generate.mutate, leaseId],
+  );
+  useHeaderAction(headerAction);
   const filtered = billsQuery.data?.data.items ?? [];
   const updateStatus = (status: string) => {
     const next = new URLSearchParams(params);
@@ -70,23 +85,6 @@ export default function BillsPage() {
 
   return (
     <div className="page standard-page bills-page">
-      <PageHeader
-        eyebrow="RECEIVABLE"
-        title={leaseId ? '指定租约账单' : '账单'}
-        action={
-          can(PERMISSIONS.billManage) ? (
-            <Button
-              color="primary"
-              size="small"
-              loading={generate.isPending}
-              onClick={() => generate.mutate({ data: { leaseId } })}
-            >
-              <AddOutline />
-              {leaseId ? '租约出账' : '生成账单'}
-            </Button>
-          ) : undefined
-        }
-      />
       <section className="bill-overview">
         <div>
           <span>当前待收</span>
