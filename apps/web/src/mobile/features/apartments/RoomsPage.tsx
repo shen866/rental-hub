@@ -2,7 +2,7 @@ import { Button, SearchBar, Tabs, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
-import { ListState, SectionTitle, Status } from '../../components/UI';
+import { ListState, Status } from '../../components/UI';
 import { outstanding, useRentalData } from '../../data/RentalDataContext';
 import { statusText } from '../../lib/format';
 import { useUrlParam } from '../../hooks/useUrlParam';
@@ -134,17 +134,6 @@ export default function RoomsPage() {
           rooms={filtered}
           leases={leases}
           onRoomSelect={handleRoomSelect}
-        />
-      )}
-      {view === 'list' && !!filtered.length && (
-        <SectionTitle title="楼层速览" />
-      )}
-      {view === 'list' && !!filtered.length && (
-        <RoomMatrix
-          rooms={filtered}
-          leases={leases}
-          onRoomSelect={handleRoomSelect}
-          compact
         />
       )}
       <p className="page-end">— 已经到底了 —</p>
