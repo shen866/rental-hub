@@ -7,7 +7,7 @@ import { DepositService, LeaseBillingCursorService } from '../../leases';
 import { BillsService } from './bills.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -87,7 +87,7 @@ describe('BillsService', () => {
       [BillAudit, createRepoMock()],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
-      [Payment, paymentsRepo],
+      [PaymentAllocation, paymentsRepo],
     ]);
     billsRepo.createQueryBuilder.mockReturnValue(qb);
     const dataSource = {

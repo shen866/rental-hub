@@ -71,9 +71,9 @@ export default function FinancePage() {
     },
   });
   const subject = (item: Flow) =>
-    'bill' in item
-      ? `${item.bill.lease.tenant.name} · ${item.bill.lease.room.apartment.name} ${item.bill.lease.room.roomNo}`
-      : `${item.expense.apartment?.name ?? '经营支出'} · ${item.expense.payee ?? item.expense.masterLease?.landlord.name ?? ''}`;
+    'expense' in item
+      ? `${item.expense.apartment?.name ?? '经营支出'} · ${item.expense.payee ?? item.expense.masterLease?.landlord.name ?? ''}`
+      : `${item.lease.tenant.name} · ${item.lease.room.apartment.name} ${item.lease.room.roomNo}`;
   return (
     <ModuleLayout>
       <div className="finance-metrics">

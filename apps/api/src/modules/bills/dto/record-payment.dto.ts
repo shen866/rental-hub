@@ -7,6 +7,7 @@ import {
   IsString,
   IsUUID,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
@@ -17,6 +18,12 @@ export class RecordPaymentDto {
   /** 一次收款意图的稳定请求 ID，重试时原样使用。 */
   @IsUUID()
   requestId: string;
+
+  /** 第三方交易号；支付回调重试时必须原样携带。 */
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  transactionId?: string;
 
   @IsNumber({ maxDecimalPlaces: 2 })
   @IsPositive()

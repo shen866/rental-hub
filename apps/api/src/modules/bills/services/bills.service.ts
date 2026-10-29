@@ -38,7 +38,7 @@ import {
 } from '../dto/pending-summary.dto';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 
 dayjs.extend(utc);
 
@@ -515,21 +515,30 @@ export class BillsService {
     }));
   }
 
-  /** 账单详情（附派生 isOverdue） */
+  /** 账单详情：收款流水按本单核销额展示，一笔跨单收款不会重复计入全额。 */
   async getById(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
       relations: {
         lease: { room: { apartment: true }, tenant: true },
         items: true,
-        payments: true,
+        allocations: { payment: true },
       },
     });
     if (!bill || bill.status === BillStatus.UNVERIFIED)
       throw new NotFoundException('账单不存在');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new NotFoundException('账单不存在');
-    return { ...billMoneyView(bill), isOverdue: isBillOverdue(bill) };
+    const payments = (bill.allocations ?? []).map((allocation) => ({
+      ...allocation.payment,
+      billId: bill.id,
+      amount: allocation.amount,
+      discountAmount: allocation.discountAmount,
+    }));
+    return {
+      ...billMoneyView({ ...bill, payments }),
+      isOverdue: isBillOverdue(bill),
+    };
   }
 
   /**
@@ -779,7 +788,11 @@ export class BillsService {
     bill: Bill,
     action: '作废' | '删除',
   ): Promise<void> {
-    if (await manager.getRepository(Payment).existsBy({ billId: bill.id })) {
+    if (
+      await manager
+        .getRepository(PaymentAllocation)
+        .existsBy({ billId: bill.id })
+    ) {
       throw new BadRequestException(
         `该账单存在收款/退付流水，不能${action}；请通过保留流水的账单调整处理`,
       );
