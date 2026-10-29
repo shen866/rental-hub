@@ -57,15 +57,35 @@ export function SectionTitle({
 }
 
 export function Status({ children }: { children: string }) {
-  const tone = /逾期|退租|终止|作废/.test(children)
+  const tone = /逾期|退租|终止|作废|欠费/.test(children)
     ? 'danger'
-    : /待|到期|抄表|筹备/.test(children)
+    : /待|到期|抄表|筹备|草稿/.test(children)
       ? 'warning'
-      : /结清|履约|经营|在租|结算/.test(children)
+      : /结清|经营|结算|交付/.test(children)
         ? 'success'
-        : 'neutral';
+        : /履约|在租|续租/.test(children)
+          ? 'primary'
+          : 'neutral';
+  const background = {
+    primary: 'rgba(47, 107, 255, 0.08)',
+    success: 'rgba(22, 163, 74, 0.1)',
+    warning: 'rgba(234, 122, 31, 0.1)',
+    danger: 'rgba(229, 72, 77, 0.1)',
+    neutral: 'rgba(31, 35, 41, 0.06)',
+  }[tone];
+  const textColor = {
+    primary: '#2f6bff',
+    success: '#16a34a',
+    warning: '#ea7a1f',
+    danger: '#e5484d',
+    neutral: 'rgba(31, 35, 41, 0.55)',
+  }[tone];
   return (
-    <Tag className={`status status-${tone}`} color="default">
+    <Tag
+      className={`status status-${tone}`}
+      color={background}
+      style={{ '--text-color': textColor }}
+    >
       {children}
     </Tag>
   );

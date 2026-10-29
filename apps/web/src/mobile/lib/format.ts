@@ -1,10 +1,10 @@
 import { ApiError } from '@rental-hub/api-client';
 
 export const money = (value: number) =>
-  `¥ ${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
+  `¥${value.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
 
 export const date = (value?: string | null) =>
-  value ? value.slice(0, 10).replaceAll('-', '.') : '—';
+  value ? value.slice(0, 10) : '—';
 
 export const period = (value: string) =>
   `${value.slice(0, 4)} 年 ${value.slice(5, 7)} 月`;

@@ -1,33 +1,20 @@
-import { Button, Picker, Tabs, Toast } from 'antd-mobile';
-import { AddOutline, DownOutline, RightOutline } from 'antd-mobile-icons';
-import { useMemo, useState } from 'react';
+import { SearchBar } from 'antd-mobile';
+import { AddOutline } from 'antd-mobile-icons';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ListState } from '../../components/UI';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import HeaderIconButton from '../../components/HeaderIconButton';
 import { useHeaderAction } from '../../components/AppHeaderContext';
+import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
-import { PERMISSIONS, usePermission } from '../../auth/permissions';
-import { statusText } from '../../lib/format';
-import LeaseForm from '../leases/LeaseForm';
-import ApartmentForm from './ApartmentForm';
-import RoomMatrix, {
-  findRoomLease,
-  roomStatusText,
-  type RoomRecord,
-} from './RoomMatrix';
+import { useUrlParam } from '../../hooks/useUrlParam';
+import ApartmentCard from './ApartmentCard';
 
-const statusFilters = ['全部', '空置', '在租', '退租中'] as const;
-
+/** 公寓总览；点击卡片进入独立的房间状态页。 */
 export default function ApartmentsPage() {
   const navigate = useNavigate();
-  const { apartments, leases, loading, error, refresh, retry } =
-    useRentalData();
-  const [apartmentId, setApartmentId] = useState('');
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [filter, setFilter] = useState<(typeof statusFilters)[number]>('全部');
-  const [createOpen, setCreateOpen] = useState(false);
-  const [leaseRoomId, setLeaseRoomId] = useState('');
-  const [leaseOpen, setLeaseOpen] = useState(false);
+  const { apartments, bills, loading, error, retry } = useRentalData();
+  const [query, setQuery] = useUrlParam('keyword');
   const can = usePermission();
   const headerAction = useMemo(
     () =>
@@ -35,117 +22,47 @@ export default function ApartmentsPage() {
         <HeaderIconButton
           label="新增公寓"
           icon={<AddOutline />}
-          onClick={() => setCreateOpen(true)}
+          onClick={() => void navigate('/apartments/new')}
         />
       ) : null,
-    [can],
+    [can, navigate],
   );
   useHeaderAction(headerAction);
-  const apartment =
-    apartments.find((item) => item.id === apartmentId) ?? apartments[0];
-  const rooms = (apartment?.rooms ?? []).filter((room) => {
-    if (filter === '全部') return true;
-    return roomStatusText(room, findRoomLease(room.id, leases)) === filter;
-  });
-
-  const handleRoomSelect = (
-    room: RoomRecord,
-    lease = findRoomLease(room.id, leases),
-  ) => {
-    if (lease?.status === 'TERMINATING') {
-      void navigate('/checkouts');
-      return;
-    }
-    if (lease) {
-      void navigate(`/leases/${lease.id}`);
-      return;
-    }
-    if (room.status === 'VACANT' && can(PERMISSIONS.leaseManage)) {
-      setLeaseRoomId(room.id);
-      setLeaseOpen(true);
-      return;
-    }
-    Toast.show(`该房间当前为${statusText(room.status)}状态`);
-  };
+  const filtered = apartments.filter((apartment) =>
+    `${apartment.name}${apartment.address}`.includes(query),
+  );
+  const rooms = apartments.flatMap((apartment) => apartment.rooms);
+  const occupied = rooms.filter((room) => room.status === 'OCCUPIED').length;
 
   return (
     <div className="page standard-page apartments-page">
-      {apartment && (
-        <>
-          <div className="apartment-switcher">
-            <Button
-              fill="none"
-              className="apartment-picker-button"
-              onClick={() => setPickerOpen(true)}
-            >
-              <span>
-                <strong>{apartment.name}</strong>
-                <small>{apartment.address}</small>
-              </span>
-              <DownOutline />
-            </Button>
-            <Button
-              fill="none"
-              className="apartment-detail-link"
-              onClick={() => void navigate(`/apartments/${apartment.id}`)}
-            >
-              公寓资料 <RightOutline />
-            </Button>
-          </div>
-          <Tabs
-            className="soft-tabs"
-            stretch={false}
-            activeKey={filter}
-            onChange={(key) => setFilter(key as (typeof statusFilters)[number])}
-          >
-            {statusFilters.map((key) => (
-              <Tabs.Tab title={key} key={key} />
-            ))}
-          </Tabs>
-          <div className="list-caption">
-            {rooms.length} 个房间<span>共 {apartment.rooms.length} 间</span>
-          </div>
-        </>
-      )}
+      <SearchBar
+        className="soft-search-bar"
+        placeholder="搜索公寓名称 / 地址"
+        value={query}
+        onChange={setQuery}
+      />
+      <p className="list-summary">
+        共 {apartments.length} 处公寓 · {rooms.length} 间房 · 在租 {occupied} 间
+      </p>
       <ListState
         loading={loading}
         error={error}
         onRetry={() => void retry()}
-        empty={!apartment || !rooms.length}
-        emptyText={apartment ? '当前筛选下没有房间' : '先新增一处公寓'}
+        empty={!filtered.length}
+        emptyText={query ? '没有匹配的公寓' : '先新增一处公寓'}
       />
-      {apartment && (
-        <RoomMatrix
-          rooms={rooms}
-          leases={leases}
-          onRoomSelect={handleRoomSelect}
-        />
-      )}
-      <Picker
-        visible={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onConfirm={(value) => setApartmentId(String(value[0] ?? ''))}
-        value={apartment ? [apartment.id] : []}
-        columns={[
-          apartments.map((item) => ({ label: item.name, value: item.id })),
-        ]}
-      />
-      <ApartmentForm
-        open={createOpen}
-        onClose={() => setCreateOpen(false)}
-        onSaved={() => {
-          void refresh();
-        }}
-      />
-      <LeaseForm
-        key={leaseRoomId || 'unselected'}
-        initialRoomId={leaseRoomId}
-        open={leaseOpen}
-        onClose={() => setLeaseOpen(false)}
-        onSaved={() => {
-          void refresh();
-        }}
-      />
+      <section className="apartment-list" aria-label="公寓列表">
+        {filtered.map((apartment) => (
+          <ApartmentCard
+            key={apartment.id}
+            apartment={apartment}
+            bills={bills}
+            onClick={() => void navigate(`/apartments/${apartment.id}/rooms`)}
+          />
+        ))}
+      </section>
+      {!!filtered.length && <p className="page-end">— 已经到底了 —</p>}
     </div>
   );
 }

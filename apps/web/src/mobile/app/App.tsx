@@ -19,7 +19,10 @@ import AppErrorBoundary from '../components/AppErrorBoundary';
 import HomePage from '../features/home/HomePage';
 import ApartmentsPage from '../features/apartments/ApartmentsPage';
 import ApartmentDetailPage from '../features/apartments/ApartmentDetailPage';
+import AddApartmentPage from '../features/apartments/AddApartmentPage';
+import RoomsPage from '../features/apartments/RoomsPage';
 import LeasesPage from '../features/leases/LeasesPage';
+import LeaseCreatePage from '../features/leases/LeaseCreatePage';
 import LeaseDetailPage from '../features/leases/LeaseDetailPage';
 import BillsPage from '../features/bills/BillsPage';
 import BillDetailPage from '../features/bills/BillDetailPage';
@@ -44,6 +47,7 @@ import {
   TeamPage,
 } from '../features/modules/ModulePages';
 import '../styles.css';
+import '../design.css';
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -87,6 +91,20 @@ export default function App() {
                       )}
                     />
                     <Route
+                      path="/apartments/new"
+                      element={guarded(
+                        PERMISSIONS.apartmentManage,
+                        <AddApartmentPage />,
+                      )}
+                    />
+                    <Route
+                      path="/apartments/:apartmentId/rooms"
+                      element={guarded(
+                        PERMISSIONS.apartmentView,
+                        <RoomsPage />,
+                      )}
+                    />
+                    <Route
                       path="/apartments/:id"
                       element={guarded(
                         PERMISSIONS.apartmentView,
@@ -99,7 +117,10 @@ export default function App() {
                     />
                     <Route
                       path="/leases/new"
-                      element={<Navigate to="/leases?create=1" replace />}
+                      element={guarded(
+                        PERMISSIONS.leaseManage,
+                        <LeaseCreatePage />,
+                      )}
                     />
                     <Route
                       path="/leases/:id"
