@@ -199,31 +199,6 @@ a {
 }
 
 /* 工作台 */
-.home-page {
-  padding-top: 0;
-}
-
-.home-greeting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 0 -12px 10px;
-  padding: 16px 16px 14px;
-  background: var(--card);
-}
-
-.home-greeting h1 {
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.home-greeting p {
-  margin-top: 3px;
-  color: var(--text-3);
-  font-size: 12px;
-}
-
 .home-notification {
   position: relative;
   display: grid;
@@ -569,6 +544,7 @@ a {
 
 .rooms-apartment-strip > div {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -1519,7 +1495,6 @@ a {
   :root {
     --page-gutter: 10px;
   }
-  .home-greeting,
   .profile-card {
     margin-right: -10px;
     margin-left: -10px;

@@ -1,10 +1,7 @@
 import { Button, SearchBar, Tabs, Toast } from 'antd-mobile';
-import { RightOutline } from 'antd-mobile-icons';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
-import HeaderIconButton from '../../components/HeaderIconButton';
-import { useHeaderAction } from '../../components/AppHeaderContext';
 import { ListState, SectionTitle, Status } from '../../components/UI';
 import { outstanding, useRentalData } from '../../data/RentalDataContext';
 import { statusText } from '../../lib/format';
@@ -24,18 +21,6 @@ export default function RoomsPage() {
   const [view, setView] = useState<'list' | 'grid'>('list');
   const can = usePermission();
   const apartment = apartments.find((item) => item.id === apartmentId);
-  const headerAction = useMemo(
-    () =>
-      apartment ? (
-        <HeaderIconButton
-          label="公寓资料"
-          icon={<RightOutline />}
-          onClick={() => void navigate(`/apartments/${apartment.id}`)}
-        />
-      ) : null,
-    [apartment, navigate],
-  );
-  useHeaderAction(headerAction);
   const rooms = apartment?.rooms ?? [];
   const findLease = (room: RoomRecord) => findRoomLease(room.id, leases);
   const findBill = (room: RoomRecord) =>
@@ -90,6 +75,14 @@ export default function RoomsPage() {
               {apartment.address} · {rooms.length} 间
             </small>
           </div>
+          <Button
+            fill="none"
+            color="primary"
+            size="small"
+            onClick={() => void navigate(`/apartments/${apartment.id}`)}
+          >
+            公寓详情
+          </Button>
         </section>
       )}
       <Tabs

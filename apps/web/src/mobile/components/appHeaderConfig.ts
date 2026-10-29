@@ -1,11 +1,12 @@
 import { matchPath } from 'react-router-dom';
 
-type AppHeaderConfig =
-  { mode: 'hidden' } | { mode: 'title'; title: string; back: boolean };
+type AppHeaderConfig = { mode: 'title'; title: string; back: boolean };
 
 const tabRootPaths = ['/', '/apartments', '/leases', '/bills', '/mine'];
 
 const titledRoutes = [
+  { path: '/', title: '工作台' },
+  { path: '/mine', title: '我的' },
   { path: '/apartments/new', title: '添加公寓' },
   { path: '/apartments/:apartmentId/rooms', title: '房间状态' },
   { path: '/apartments/:id', title: '公寓详情' },
@@ -36,12 +37,11 @@ const titledRoutes = [
   { path: '/settings', title: '系统设置' },
 ];
 
-/** 根据当前路由解析标题；首页和我的由页面自身渲染沉浸式头部。 */
+/** 根据当前路由解析标题。 */
 export function resolveAppHeader(
   pathname: string,
   search: string,
 ): AppHeaderConfig {
-  if (pathname === '/' || pathname === '/mine') return { mode: 'hidden' };
   const matched = titledRoutes.find((route) => matchPath(route.path, pathname));
   if (!matched) return { mode: 'title', title: '', back: true };
   const title =
