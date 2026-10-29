@@ -1,5 +1,4 @@
 import type {
-  ApartmentOperationStatus,
   ApartmentStatus,
   BillItemCategory,
   BillSource,
@@ -61,14 +60,6 @@ export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {
   DELIVERY_OVERDUE: meta('交付逾期', 'error'),
   DELIVERED: meta('已交付', 'success'),
   TERMINATED: meta('已解约', 'default'),
-};
-
-export const APARTMENT_OPERATION_STATUS: Record<
-  ApartmentOperationStatus,
-  EnumMeta
-> = {
-  NORMAL: meta('正常', 'green'),
-  RENOVATING: meta('装修中', 'orange'),
 };
 
 export const BILL_STATUS: Record<BillStatus, EnumMeta> = {

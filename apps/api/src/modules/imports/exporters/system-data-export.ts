@@ -1,6 +1,5 @@
 import {
   Apartment,
-  ApartmentOperationStatus,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
 import {
@@ -45,15 +44,6 @@ const APARTMENT_STATUS_LABEL: Record<ApartmentStatus, string> = {
   [ApartmentStatus.DELIVERY_OVERDUE]: '交付逾期',
   [ApartmentStatus.DELIVERED]: '已交付',
   [ApartmentStatus.TERMINATED]: '已解约',
-};
-
-/** 公寓经营状态中文文案 */
-const APARTMENT_OPERATION_STATUS_LABEL: Record<
-  ApartmentOperationStatus,
-  string
-> = {
-  [ApartmentOperationStatus.NORMAL]: '正常',
-  [ApartmentOperationStatus.RENOVATING]: '装修中',
 };
 
 /** 租约状态中文文案 */
@@ -121,12 +111,11 @@ export const buildSystemExportSheets = (
 /** 公寓工作表：全量公寓及房间数，按创建顺序 */
 const apartmentSheet = (apartments: Apartment[]): ExportSheetSpec => ({
   name: '公寓',
-  headers: ['公寓名称', '地址', '状态', '经营状态', '楼层数', '房间数'],
+  headers: ['公寓名称', '地址', '状态', '楼层数', '房间数'],
   rows: apartments.map((apartment) => [
     apartment.name,
     apartment.address,
     APARTMENT_STATUS_LABEL[apartment.status],
-    APARTMENT_OPERATION_STATUS_LABEL[apartment.operationStatus],
     apartment.floors ?? '',
     apartment.rooms?.length ?? 0,
   ]),

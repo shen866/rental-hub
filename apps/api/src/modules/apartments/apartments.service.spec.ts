@@ -16,11 +16,7 @@ import {
   ApartmentsService,
   computeApartmentStatus,
 } from './apartments.service';
-import {
-  Apartment,
-  ApartmentOperationStatus,
-  ApartmentStatus,
-} from './entities/apartment.entity';
+import { Apartment, ApartmentStatus } from './entities/apartment.entity';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 
 describe('ApartmentsService', () => {
@@ -242,35 +238,6 @@ describe('ApartmentsService', () => {
     });
   });
 
-  describe('updateOperationStatus', () => {
-    it('已交付公寓可标记为装修中', async () => {
-      apartmentsRepository.findOne.mockResolvedValue({
-        id: 'a1',
-        status: ApartmentStatus.DELIVERED,
-      });
-      await service.updateOperationStatus(
-        'a1',
-        ApartmentOperationStatus.RENOVATING,
-      );
-      expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', {
-        operationStatus: ApartmentOperationStatus.RENOVATING,
-      });
-    });
-
-    it('非已交付公寓不可标记为装修中', async () => {
-      apartmentsRepository.findOne.mockResolvedValue({
-        id: 'a1',
-        status: ApartmentStatus.DRAFT,
-      });
-      await expect(
-        service.updateOperationStatus(
-          'a1',
-          ApartmentOperationStatus.RENOVATING,
-        ),
-      ).rejects.toThrow(BadRequestException);
-    });
-  });
-
   describe('assertApartmentEditable', () => {
     it.each([
       ApartmentStatus.DRAFT,
@@ -296,11 +263,10 @@ describe('ApartmentsService', () => {
   });
 
   describe('assertApartmentRentable', () => {
-    it('已交付且正常经营可出租', async () => {
+    it('已交付公寓可出租', async () => {
       apartmentsRepository.findOne.mockResolvedValue({
         id: 'a1',
         status: ApartmentStatus.DELIVERED,
-        operationStatus: ApartmentOperationStatus.NORMAL,
       });
       await expect(
         service.assertApartmentRentable('a1'),
@@ -311,17 +277,6 @@ describe('ApartmentsService', () => {
       apartmentsRepository.findOne.mockResolvedValue({
         id: 'a1',
         status: ApartmentStatus.PENDING_DELIVERY,
-      });
-      await expect(service.assertApartmentRentable('a1')).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-
-    it('装修中公寓不可出租', async () => {
-      apartmentsRepository.findOne.mockResolvedValue({
-        id: 'a1',
-        status: ApartmentStatus.DELIVERED,
-        operationStatus: ApartmentOperationStatus.RENOVATING,
       });
       await expect(service.assertApartmentRentable('a1')).rejects.toThrow(
         BadRequestException,
@@ -390,7 +345,6 @@ describe('ApartmentsService', () => {
       expect(apartmentsRepository.update).toHaveBeenCalledWith('a1', {
         currentMasterLeaseId: null,
         status: ApartmentStatus.TERMINATED,
-        operationStatus: ApartmentOperationStatus.NORMAL,
       });
       expect(roomLifecycle.releaseOccupiedRooms).toHaveBeenCalledWith(
         expect.anything(),

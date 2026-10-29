@@ -30,7 +30,7 @@ export default function RoomMaintenance({
   });
   return (
     <Can permission={PERMISSIONS.roomManage}>
-      <List header="房间档案维护">
+      <List>
         {rooms.map((room) => (
           <List.Item
             key={room.id}

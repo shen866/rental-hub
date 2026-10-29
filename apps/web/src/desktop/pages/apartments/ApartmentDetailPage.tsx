@@ -5,10 +5,7 @@ import {
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag } from '../../components';
-import {
-  APARTMENT_OPERATION_STATUS,
-  APARTMENT_STATUS,
-} from '../../constants/enums';
+import { APARTMENT_STATUS } from '../../constants/enums';
 import ApartmentMetersTab from './ApartmentMetersTab';
 import ApartmentOverviewTab from './ApartmentOverviewTab';
 import ApartmentRoomsTab from './ApartmentRoomsTab';
@@ -80,15 +77,7 @@ export default function ApartmentDetailPage() {
             · {rooms.length} 间房（空置 {vacantCount} 间）
           </>
         }
-        tags={
-          <>
-            <EnumStatusTag map={APARTMENT_STATUS} value={apartment.status} />
-            <EnumStatusTag
-              map={APARTMENT_OPERATION_STATUS}
-              value={apartment.operationStatus}
-            />
-          </>
-        }
+        tags={<EnumStatusTag map={APARTMENT_STATUS} value={apartment.status} />}
         onBack={() => void navigate(-1)}
       />
 

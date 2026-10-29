@@ -1,6 +1,5 @@
 import {
   Apartment,
-  ApartmentOperationStatus,
   ApartmentStatus,
 } from '../../apartments/entities/apartment.entity';
 import {
@@ -28,7 +27,6 @@ const apartment = (overrides: Record<string, unknown> = {}): Apartment =>
     name: '阳光公寓',
     address: '幸福路 1 号',
     status: ApartmentStatus.DELIVERED,
-    operationStatus: ApartmentOperationStatus.NORMAL,
     floors: 6,
     rooms: [{ id: 'room-1' }, { id: 'room-2' }],
     ...overrides,
@@ -127,12 +125,11 @@ describe('buildSystemExportSheets', () => {
     expect(sheets.map((sheet) => sheet.name)).toEqual(['公寓', '租约', '账单']);
   });
 
-  it('公寓行输出状态中文文案、经营状态与房间数', () => {
+  it('公寓行输出状态中文文案与房间数', () => {
     const [sheet] = buildSystemExportSheets({
       apartments: [
         apartment({
           status: ApartmentStatus.PENDING_DELIVERY,
-          operationStatus: ApartmentOperationStatus.RENOVATING,
           floors: null,
         }),
       ],
@@ -141,9 +138,7 @@ describe('buildSystemExportSheets', () => {
       meters: [],
       readings: [],
     });
-    expect(sheet.rows).toEqual([
-      ['阳光公寓', '幸福路 1 号', '待交付', '装修中', '', 2],
-    ]);
+    expect(sheet.rows).toEqual([['阳光公寓', '幸福路 1 号', '待交付', '', 2]]);
   });
 
   it('租约行按公寓名称与房间号排序，附加费按类型展开', () => {
