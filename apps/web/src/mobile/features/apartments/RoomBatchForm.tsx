@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
+import RoomLayoutPicker from '../../components/RoomLayoutPicker';
 import { errorMessage } from '../../lib/format';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import {
@@ -150,9 +151,9 @@ export default function RoomBatchForm({
               <Form.Item
                 name={['rooms', index, 'layout']}
                 label="户型"
-                rules={[required('请输入户型')]}
+                rules={[required('请选择户型')]}
               >
-                <Input placeholder="例如 一室一厅" maxLength={50} />
+                <RoomLayoutPicker />
               </Form.Item>
             </div>
             <div className="form-two">

@@ -6,6 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
+import RoomLayoutPicker from '../../components/RoomLayoutPicker';
 import { errorMessage } from '../../lib/format';
 
 type RoomDraft = {
@@ -98,7 +99,7 @@ export default function RoomEditForm({
             <Input />
           </Form.Item>
           <Form.Item name="layout" label="户型" rules={[{ required: true }]}>
-            <Input />
+            <RoomLayoutPicker />
           </Form.Item>
           <Form.Item name="area" label="面积（㎡）">
             <NumberInput min={0} />
