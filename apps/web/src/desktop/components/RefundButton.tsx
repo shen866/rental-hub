@@ -10,15 +10,17 @@ import {
   Spin,
 } from 'antd';
 import {
+  BillStatus,
   useBillsControllerGetById,
   useBillsControllerRecordRefund,
+  usePaymentsControllerRefund,
   type RecordRefundDto,
 } from '@rental-hub/api-client';
 import { enumOptions, PAYMENT_METHOD } from '../constants/enums';
 import { useErrorMessage } from '../lib/http';
 import { createRequestId } from '../lib/uuid';
 
-/** 退租结算账单的退付登记：实时读取可退付余额，仅登记已实际退付的金额，后端锁定并校验余额。 */
+/** 结算净退付走账单接口；普通超收退款关联原收款，均由后端锁定并校验余额。 */
 export default function RefundButton({
   billId,
   onSuccess,
@@ -33,13 +35,7 @@ export default function RefundButton({
   const showError = useErrorMessage();
   const query = useBillsControllerGetById(billId, { query: { enabled: open } });
   const bill = query.data?.data || undefined;
-  // 退付单（负总额）：可退付额 = 已登记退付（负流水）与净退付额的差
-  const refundable = Math.max(
-    0,
-    Math.round(((bill?.paidAmount ?? 0) - (bill?.totalAmount ?? 0)) * 100) /
-      100,
-  );
-  const mutation = useBillsControllerRecordRefund({
+  const mutationHandlers = {
     mutation: {
       onSuccess: () => {
         message.success('退付已登记');
@@ -50,7 +46,25 @@ export default function RefundButton({
       },
       onError: showError,
     },
-  });
+  };
+  const billRefundMutation = useBillsControllerRecordRefund(mutationHandlers);
+  const paymentRefundMutation = usePaymentsControllerRefund(mutationHandlers);
+  const isPaymentRefund = bill?.status === BillStatus.REFUND_PENDING;
+  const originalPayment = isPaymentRefund
+    ? [...(bill.payments ?? [])]
+        .filter((payment) => payment.amount > 0 && !payment.reversedAt)
+        .sort(
+          (a, b) => new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime(),
+        )[0]
+    : undefined;
+  const overpaid = Math.max(
+    0,
+    Math.round(((bill?.paidAmount ?? 0) - (bill?.totalAmount ?? 0)) * 100) /
+      100,
+  );
+  const refundable = isPaymentRefund
+    ? Math.min(overpaid, originalPayment?.amount ?? 0)
+    : overpaid;
   return (
     <>
       <Button
@@ -69,7 +83,9 @@ export default function RefundButton({
         destroyOnHidden
         okText="确认已退付并登记"
         onOk={() => form.submit()}
-        confirmLoading={mutation.isPending}
+        confirmLoading={
+          billRefundMutation.isPending || paymentRefundMutation.isPending
+        }
         okButtonProps={{ disabled: !bill || refundable <= 0 }}
       >
         {query.isLoading ? (
@@ -87,9 +103,17 @@ export default function RefundButton({
               form={form}
               layout="vertical"
               preserve={false}
-              onFinish={(values) =>
-                mutation.mutate({ id: billId, data: { ...values, requestId } })
-              }
+              onFinish={(values) => {
+                const data = { ...values, requestId };
+                if (isPaymentRefund && originalPayment) {
+                  paymentRefundMutation.mutate({
+                    id: originalPayment.id,
+                    data,
+                  });
+                } else {
+                  billRefundMutation.mutate({ id: billId, data });
+                }
+              }}
             >
               <Form.Item
                 name="amount"

@@ -18,6 +18,8 @@ import { BillItem } from './entities/bill-item.entity';
 import { Bill } from './entities/bill.entity';
 import { MeterReading } from './entities/meter-reading.entity';
 import { Payment } from './entities/payment.entity';
+import { PaymentAllocation } from './entities/payment-allocation.entity';
+import { PaymentRefund } from './entities/payment-refund.entity';
 import { BillingEngineService } from './services/billing-engine.service';
 import { BillingEventListener } from './services/billing-listener.service';
 import { BillsController } from './controllers/bills.controller';
@@ -43,6 +45,8 @@ import { PaymentsController } from './controllers/payments.controller';
       Bill,
       BillItem,
       Payment,
+      PaymentAllocation,
+      PaymentRefund,
       MeterReading,
       Room,
     ]),

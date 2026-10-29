@@ -2851,6 +2851,51 @@
         "tags": ["Payments"]
       }
     },
+    "/api/v1/staff/payments/{id}/refunds": {
+      "post": {
+        "operationId": "PaymentsController_refund",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentRefund"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "退款金额超过原收款可退余额"
+          },
+          "404": {
+            "description": "收款流水不存在"
+          }
+        },
+        "summary": "登记原收款退款（保留原收款与核销历史）",
+        "tags": ["Payments"]
+      }
+    },
     "/api/v1/staff/payments/{id}/reverse": {
       "post": {
         "operationId": "PaymentsController_reverse",
@@ -7776,6 +7821,50 @@
           "createdAt"
         ]
       },
+      "PaymentAllocation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "refundId": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number"
+          },
+          "discountAmount": {
+            "type": "number"
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "bill": {
+            "$ref": "#/components/schemas/Bill"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "billId",
+          "amount",
+          "discountAmount",
+          "payment",
+          "bill",
+          "createdAt"
+        ]
+      },
       "Payment": {
         "type": "object",
         "properties": {
@@ -7783,27 +7872,39 @@
             "type": "string"
           },
           "billId": {
+            "type": "string",
+            "nullable": true,
+            "description": "首个核销账单，仅作展示兼容；完整多对多关系见 allocations。"
+          },
+          "leaseId": {
             "type": "string"
           },
           "requestId": {
             "type": "string",
             "nullable": true
           },
+          "transactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "第三方支付交易号，全局唯一；重复回调直接返回本笔处理结果。"
+          },
           "refundId": {
             "type": "string",
             "nullable": true
           },
           "recordedById": {
-            "type": "string",
-            "description": "操作人"
+            "type": "string"
           },
           "amount": {
             "type": "number",
-            "description": "实收金额"
+            "description": "本笔实际收到的全部金额，不随核销或退款改写。"
           },
           "discountAmount": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
             "type": "number",
-            "description": "减免金额（0~MAX_DISCOUNT_AMOUNT 元，含抹零与小额优惠，见 settlement.util）"
+            "description": "尚未核销的实收余额；多付部分保留在这里，不增加账单已收。"
           },
           "method": {
             "enum": [
@@ -7826,22 +7927,34 @@
           },
           "reversalOfId": {
             "type": "string",
-            "nullable": true,
-            "description": "本笔所冲正的原流水 id（本笔为负向红冲流水时非空，唯一约束防重复冲正）"
+            "nullable": true
           },
           "reversedAt": {
             "format": "date-time",
             "type": "string",
-            "nullable": true,
-            "description": "冲正时间：本笔被红冲的时间（未被冲正为 null，原流水上留痕）"
+            "nullable": true
           },
           "reversedById": {
             "type": "string",
-            "nullable": true,
-            "description": "冲正操作人：执行红冲的经办人（原流水上留痕）"
+            "nullable": true
           },
           "bill": {
-            "$ref": "#/components/schemas/Bill"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Bill"
+              }
+            ]
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
           },
           "reversalOf": {
             "nullable": true,
@@ -7862,13 +7975,15 @@
         },
         "required": [
           "id",
-          "billId",
+          "leaseId",
           "recordedById",
           "amount",
           "discountAmount",
+          "unallocatedAmount",
           "method",
           "paidAt",
-          "bill",
+          "lease",
+          "allocations",
           "recordedBy",
           "createdAt"
         ]
@@ -7966,6 +8081,12 @@
               "$ref": "#/components/schemas/Payment"
             }
           },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -7997,6 +8118,7 @@
           "lease",
           "items",
           "payments",
+          "allocations",
           "createdAt",
           "updatedAt"
         ]
@@ -8895,7 +9017,6 @@
             "minimum": 0.01
           },
           "method": {
-            "type": "string",
             "enum": [
               "CASH",
               "WECHAT",
@@ -8903,7 +9024,8 @@
               "BANK_TRANSFER",
               "OTHER",
               "DEPOSIT_DEDUCT"
-            ]
+            ],
+            "type": "string"
           }
         },
         "required": ["requestId", "amount", "method"]
@@ -8915,6 +9037,11 @@
             "type": "string",
             "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
             "format": "uuid"
+          },
+          "transactionId": {
+            "type": "string",
+            "description": "第三方交易号；支付回调重试时必须原样携带。",
+            "maxLength": 128
           },
           "amount": {
             "type": "number",
@@ -9510,6 +9637,67 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "PaymentRefund": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "paymentId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "recordedById": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "refundedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment": {
+            "$ref": "#/components/schemas/Payment"
+          },
+          "recordedBy": {
+            "$ref": "#/components/schemas/User"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "paymentId",
+          "requestId",
+          "recordedById",
+          "amount",
+          "method",
+          "refundedAt",
+          "payment",
+          "recordedBy",
+          "createdAt"
+        ]
       },
       "ReversePaymentDto": {
         "type": "object",

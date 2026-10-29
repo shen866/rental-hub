@@ -97,10 +97,12 @@ export default function PaymentFlowsTab() {
   const totalDiscount = payments.reduce((sum, p) => sum + p.discountAmount, 0);
   const reverseSubject = reverseTarget
     ? joinSubject(
-        `账单 ${reverseTarget.billId.slice(0, 8)}`,
-        reverseTarget.bill?.lease?.room?.apartment?.name,
-        reverseTarget.bill?.lease?.room?.roomNo,
-        reverseTarget.bill?.lease?.tenant?.name,
+        reverseTarget.billId
+          ? `账单 ${reverseTarget.billId.slice(0, 8)}`
+          : '预收款',
+        reverseTarget.lease?.room?.apartment?.name,
+        reverseTarget.lease?.room?.roomNo,
+        reverseTarget.lease?.tenant?.name,
       )
     : '';
 
@@ -120,10 +122,10 @@ export default function PaymentFlowsTab() {
       minWidth: 140,
       render: (_, record) =>
         joinSubject(
-          `账单 ${record.billId.slice(0, 8)}`,
-          record.bill?.lease?.room?.apartment?.name,
-          record.bill?.lease?.room?.roomNo,
-          record.bill?.lease?.tenant?.name,
+          record.billId ? `账单 ${record.billId.slice(0, 8)}` : '预收款',
+          record.lease?.room?.apartment?.name,
+          record.lease?.room?.roomNo,
+          record.lease?.tenant?.name,
         ),
     },
     {
