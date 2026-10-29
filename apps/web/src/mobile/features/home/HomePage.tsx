@@ -6,28 +6,35 @@ import {
   FillinOutline,
   RightOutline,
 } from 'antd-mobile-icons';
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../auth/AuthContext';
+import { useHeaderAction } from '../../components/AppHeaderContext';
 import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { HomeFunctionGrid } from './HomeFunctionGrid';
 import { buildHomeStats, compactMoney } from './homeModel';
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 11) return '早上好';
-  if (hour < 14) return '中午好';
-  if (hour < 18) return '下午好';
-  return '晚上好';
-}
-
 /** 工作台集中展示经营概况、待办汇总和按权限过滤的业务入口。 */
 export default function HomePage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { apartments, bills, leases, readings, error, retry } = useRentalData();
   const stats = buildHomeStats(apartments, bills);
   const draftCount = leases.filter((lease) => lease.status === 'DRAFT').length;
+  const headerAction = useMemo(
+    () => (
+      <Button
+        fill="none"
+        className="home-notification app-header-action"
+        aria-label={`待办事项，${draftCount + readings.length + stats.overdue} 项`}
+        onClick={() => void navigate('/tasks')}
+      >
+        <BellOutline />
+        {draftCount + readings.length + stats.overdue > 0 && <i />}
+      </Button>
+    ),
+    [draftCount, navigate, readings.length, stats.overdue],
+  );
+  useHeaderAction(headerAction);
   const todos = [
     {
       label: '待签约',
@@ -58,31 +65,9 @@ export default function HomePage() {
       tone: 'red',
     },
   ];
-  const today = new Date().toLocaleDateString('zh-CN', {
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-  });
 
   return (
     <div className="page home-page">
-      <header className="home-greeting">
-        <div>
-          <h1>
-            {greeting()}，{user?.username ?? '管理员'}
-          </h1>
-          <p>资产管理 · {today}</p>
-        </div>
-        <Button
-          fill="none"
-          className="home-notification"
-          aria-label={`待办事项，${draftCount + readings.length + stats.overdue} 项`}
-          onClick={() => void navigate('/tasks')}
-        >
-          <BellOutline />
-          {draftCount + readings.length + stats.overdue > 0 && <i />}
-        </Button>
-      </header>
       <ListState error={error} onRetry={() => void retry()} />
       <section className="home-stats" aria-label="经营概况">
         <div>
