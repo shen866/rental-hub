@@ -1,7 +1,7 @@
 import { NoticeBar, SearchBar, Tabs, Toast } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   useBillsControllerGenerate,
   useBillsControllerList,
@@ -22,15 +22,16 @@ import { useServerPagination } from '../../hooks/useServerPagination';
 import Pager from '../../components/Pager';
 import { currentMonthBills } from '../home/homeModel';
 import BillingFailures from './BillingFailures';
+import BillDetailPopup from './BillDetailPopup';
 import BillListItem from './BillListItem';
 
 const tabs = ['全部', '待收', '逾期', '待核实', '已结清'];
 
 /** 账单页展示本月实收汇总，并保留服务端筛选、分页和批量出账。 */
 export default function BillsPage() {
-  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useUrlParam('keyword');
+  const [detailId, setDetailId] = useState<string | null>(null);
   const [generationResult, setGenerationResult] =
     useState<GenerateBillsResultDto | null>(null);
   const { bills: allBills, refresh } = useRentalData();
@@ -180,7 +181,7 @@ export default function BillsPage() {
           <BillListItem
             key={bill.id}
             bill={bill}
-            onClick={() => void navigate(`/bills/${bill.id}`)}
+            onClick={() => setDetailId(bill.id)}
           />
         ))}
       </section>
@@ -190,6 +191,7 @@ export default function BillsPage() {
         total={billsQuery.data?.data.total ?? 0}
         onChange={setPage}
       />
+      <BillDetailPopup billId={detailId} onClose={() => setDetailId(null)} />
     </div>
   );
 }
