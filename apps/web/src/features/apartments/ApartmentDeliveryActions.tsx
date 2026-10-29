@@ -5,6 +5,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import { errorMessage } from '../../lib/format';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
 /** 按公寓交付状态提供真实交付确认及正常经营/装修切换。 */
 export default function ApartmentDeliveryActions({
@@ -37,6 +38,8 @@ export default function ApartmentDeliveryActions({
     },
   });
 
+  const can = usePermission();
+  if (!can(PERMISSIONS.apartmentManage)) return null;
   if (
     apartment.status === 'PENDING_DELIVERY' ||
     apartment.status === 'DELIVERY_OVERDUE'

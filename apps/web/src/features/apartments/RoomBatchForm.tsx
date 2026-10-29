@@ -5,6 +5,7 @@ import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client'
 import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
 import { errorMessage } from '../../lib/format';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import {
   integerRule,
   nonNegativeNumber,
@@ -90,6 +91,8 @@ export default function RoomBatchForm({
     });
   };
 
+  const can = usePermission();
+  if (!can(PERMISSIONS.roomManage)) return null;
   return (
     <FormSheet
       open={open}

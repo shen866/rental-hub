@@ -1,17 +1,48 @@
+import { Button, SearchBar } from 'antd-mobile';
+import { useNavigate } from 'react-router-dom';
 import { useInvestmentsControllerList } from '@rental-hub/api-client';
+import { Can, PERMISSIONS } from '../../auth/permissions';
+import Pager from '../../components/Pager';
 import { ListState, Metric } from '../../components/UI';
+import { useServerPagination } from '../../hooks/useServerPagination';
+import { useUrlParam } from '../../hooks/useUrlParam';
 import { money } from '../../lib/format';
 import ModuleLayout from './ModuleLayout';
 
+/** 投资方案列表，保留新建、详情、编辑与比较入口。 */
 export default function InvestmentsPage() {
-  const query = useInvestmentsControllerList({ pageSize: 100 });
+  const navigate = useNavigate();
+  const [keyword, setKeyword] = useUrlParam('keyword');
+  const { page, pageSize, setPage, resetPage } = useServerPagination();
+  const query = useInvestmentsControllerList({
+    page,
+    pageSize,
+    keyword: keyword || undefined,
+  });
   const items = query.data?.data.items ?? [];
   return (
     <ModuleLayout title="投资测算" eyebrow="INVESTMENT">
       <div className="investment-intro">
         <span>拿房前，先算清回报</span>
-        <p>整合租金差、装修投入、空置率与资金成本，比较不同经营方案。</p>
+        <p>指标是方案测算结果，不替代实际经营台账。</p>
       </div>
+      <Can permission={PERMISSIONS.investmentManage}>
+        <Button
+          block
+          color="primary"
+          onClick={() => void navigate('/investments/new')}
+        >
+          新建测算方案
+        </Button>
+      </Can>
+      <SearchBar
+        value={keyword}
+        onChange={(value) => {
+          setKeyword(value);
+          resetPage();
+        }}
+        placeholder="搜索方案名称"
+      />
       <section className="investment-list">
         <ListState
           loading={query.isLoading}
@@ -19,11 +50,8 @@ export default function InvestmentsPage() {
           onRetry={() => void query.refetch()}
           empty={!items.length}
         />
-        {items.map((item, index) => (
+        {items.map((item) => (
           <div className="investment-card" key={item.id}>
-            <span className="task-index">
-              {String(index + 1).padStart(2, '0')}
-            </span>
             <h3>{item.name}</h3>
             <div>
               <Metric label="承包年限" value={`${item.holdingYears} 年`} />
@@ -39,9 +67,21 @@ export default function InvestmentsPage() {
                   item.otherCost,
               )}
             </footer>
+            <Button
+              fill="none"
+              onClick={() => void navigate(`/investments/${item.id}`)}
+            >
+              查看收益与现金流
+            </Button>
           </div>
         ))}
       </section>
+      <Pager
+        page={page}
+        pageSize={pageSize}
+        total={query.data?.data.total ?? 0}
+        onChange={setPage}
+      />
     </ModuleLayout>
   );
 }

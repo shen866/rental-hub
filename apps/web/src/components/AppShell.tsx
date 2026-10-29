@@ -89,13 +89,8 @@ export default function AppShell() {
             <TabBar.Item
               key={tab.path}
               title={tab.label}
-              icon={
-                tab.path === '/tasks' ? (
-                  <Badge content={taskCount || null}>{tab.icon}</Badge>
-                ) : (
-                  tab.icon
-                )
-              }
+              icon={<span className="main-tabbar-icon">{tab.icon}</span>}
+              badge={tab.path === '/tasks' ? taskCount || null : undefined}
             />
           ))}
         </TabBar>

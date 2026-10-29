@@ -1,6 +1,6 @@
 import { Button, NoticeBar, SearchBar, Tabs, Toast } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useBillsControllerGenerate,
@@ -15,23 +15,36 @@ import {
 } from '../../data/RentalDataContext';
 import { date, errorMessage, money, period } from '../../lib/format';
 import BillingFailures from './BillingFailures';
-
-const PAGE_SIZE = 1000;
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
+import { useUrlParam } from '../../hooks/useUrlParam';
+import { useServerPagination } from '../../hooks/useServerPagination';
+import Pager from '../../components/Pager';
 
 export default function BillsPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useUrlParam('keyword');
   const [generationResult, setGenerationResult] =
     useState<GenerateBillsResultDto | null>(null);
-  const { bills, pending, overdue, loading, error, refresh, retry } =
-    useRentalData();
+  const { pending, overdue, refresh } = useRentalData();
+  const { page, pageSize, setPage } = useServerPagination();
   const leaseId = params.get('lease') ?? undefined;
   const tab = params.get('status') ?? '全部';
-  const leaseBills = useBillsControllerList(
-    { leaseId, pageSize: PAGE_SIZE },
-    { query: { enabled: Boolean(leaseId) } },
-  );
+  const billsQuery = useBillsControllerList({
+    leaseId,
+    page,
+    pageSize,
+    keyword: query || undefined,
+    status:
+      tab === '待收'
+        ? 'UNPAID'
+        : tab === '待核实'
+          ? 'UNVERIFIED'
+          : tab === '已结清'
+            ? 'PAID'
+            : undefined,
+    overdue: tab === '逾期' ? true : undefined,
+  });
   const generate = useBillsControllerGenerate({
     mutation: {
       onSuccess(response) {
@@ -46,18 +59,8 @@ export default function BillsPage() {
       },
     },
   });
-  const sourceBills = leaseId ? (leaseBills.data?.data.items ?? []) : bills;
-  const filtered = useMemo(
-    () =>
-      sourceBills.filter(
-        (bill) =>
-          `${bill.lease.tenant.name}${bill.lease.room.roomNo}${bill.lease.room.apartment.name}`.includes(
-            query,
-          ) &&
-          (tab === '全部' || billStatus(bill) === tab),
-      ),
-    [sourceBills, query, tab],
-  );
+  const can = usePermission();
+  const filtered = billsQuery.data?.data.items ?? [];
   const updateStatus = (status: string) => {
     const next = new URLSearchParams(params);
     if (status === '全部') next.delete('status');
@@ -71,15 +74,17 @@ export default function BillsPage() {
         eyebrow="RECEIVABLE"
         title={leaseId ? '指定租约账单' : '账单'}
         action={
-          <Button
-            color="primary"
-            size="small"
-            loading={generate.isPending}
-            onClick={() => generate.mutate({ data: { leaseId } })}
-          >
-            <AddOutline />
-            {leaseId ? '租约出账' : '生成账单'}
-          </Button>
+          can(PERMISSIONS.billManage) ? (
+            <Button
+              color="primary"
+              size="small"
+              loading={generate.isPending}
+              onClick={() => generate.mutate({ data: { leaseId } })}
+            >
+              <AddOutline />
+              {leaseId ? '租约出账' : '生成账单'}
+            </Button>
+          ) : undefined
         }
       />
       <section className="bill-overview">
@@ -122,13 +127,13 @@ export default function BillsPage() {
         ))}
       </Tabs>
       <div className="list-caption">
-        {filtered.length} 笔账单
-        <span>{leaseId ? '已按指定租约筛选' : '应收与收款实时同步'}</span>
+        共 {billsQuery.data?.data.total ?? filtered.length} 笔账单
+        <span>{leaseId ? '已按指定租约筛选' : '服务端分页与筛选'}</span>
       </div>
       <ListState
-        loading={loading || (Boolean(leaseId) && leaseBills.isLoading)}
-        error={leaseId ? leaseBills.error : error}
-        onRetry={() => void (leaseId ? leaseBills.refetch() : retry())}
+        loading={billsQuery.isLoading}
+        error={billsQuery.error}
+        onRetry={() => void billsQuery.refetch()}
         empty={!filtered.length}
       />
       <section className="bill-list">
@@ -171,6 +176,12 @@ export default function BillsPage() {
           </button>
         ))}
       </section>
+      <Pager
+        page={page}
+        pageSize={pageSize}
+        total={billsQuery.data?.data.total ?? 0}
+        onChange={setPage}
+      />
     </div>
   );
 }

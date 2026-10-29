@@ -1,62 +1,23 @@
-import {
-  useDepositsControllerList,
-  useFeeTypesControllerList,
-} from '@rental-hub/api-client';
-import { ListState, SectionTitle, Status } from '../../components/UI';
-import { date, money, statusText } from '../../lib/format';
+import { Tabs } from 'antd-mobile';
+import { useState } from 'react';
+import DepositLedger from './DepositLedger';
+import FeeTypeSettings from './FeeTypeSettings';
 import ModuleLayout from './ModuleLayout';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
+/** 集中管理押金台账与签约附加费字典。 */
 export default function SettingsPage() {
-  const deposits = useDepositsControllerList({ pageSize: 100 });
-  const feeTypes = useFeeTypesControllerList();
-  const depositItems = deposits.data?.data.items ?? [];
-  const fees = feeTypes.data?.data ?? [];
+  const can = usePermission();
+  const [tab, setTab] = useState(
+    can(PERMISSIONS.depositView) ? '押金台账' : '附加费类型',
+  );
   return (
     <ModuleLayout title="费用与押金" eyebrow="DEPOSIT & FEES">
-      <SectionTitle title="押金台账" />
-      <section className="deposit-list">
-        <ListState
-          loading={deposits.isLoading}
-          error={deposits.error}
-          onRetry={() => void deposits.refetch()}
-          empty={!depositItems.length}
-        />
-        {depositItems.map((deposit) => (
-          <div className="ledger-row" key={deposit.id}>
-            <div>
-              <i className="income-dot" />
-              <span>
-                {deposit.lease.tenant.name} · {deposit.lease.room.roomNo}
-                <small>
-                  {statusText(deposit.status)} · {date(deposit.createdAt)}
-                </small>
-              </span>
-            </div>
-            <b>
-              {money(
-                deposit.paidAmount -
-                  deposit.deductedAmount -
-                  deposit.refundedAmount,
-              )}
-            </b>
-          </div>
-        ))}
-      </section>
-      <SectionTitle title="附加费类型" />
-      <ListState
-        loading={feeTypes.isLoading}
-        error={feeTypes.error}
-        onRetry={() => void feeTypes.refetch()}
-        empty={!fees.length}
-      />
-      <div className="fee-types">
-        {fees.map((fee) => (
-          <span key={fee.id}>
-            {fee.name}
-            <Status>启用</Status>
-          </span>
-        ))}
-      </div>
+      <Tabs className="soft-tabs" activeKey={tab} onChange={setTab}>
+        <Tabs.Tab title="押金台账" key="押金台账" />
+        <Tabs.Tab title="附加费类型" key="附加费类型" />
+      </Tabs>
+      {tab === '押金台账' ? <DepositLedger /> : <FeeTypeSettings />}
     </ModuleLayout>
   );
 }

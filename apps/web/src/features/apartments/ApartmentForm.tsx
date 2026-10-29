@@ -4,6 +4,7 @@ import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
 import { errorMessage } from '../../lib/format';
 import { integerRule, required } from '../../lib/validation';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
 type ApartmentDraft = {
   name: string;
@@ -47,6 +48,8 @@ export default function ApartmentForm({
     });
   };
 
+  const can = usePermission();
+  if (!can(PERMISSIONS.apartmentManage)) return null;
   return (
     <FormSheet
       open={open}

@@ -16,6 +16,7 @@ import {
   type Lease,
   type LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
+import { PERMISSIONS, usePermission } from '../auth/permissions';
 
 type LedgerOverview = Omit<LedgerOverviewResponseDto, 'vacancyCost'> & {
   vacancyCost: number | null;
@@ -31,20 +32,48 @@ const RentalContext = createContext<RentalData | null>(null);
 /** 聚合高频业务查询，页面只消费真实 API 数据。 */
 function useRentalQueries() {
   const queryClient = useQueryClient();
-  const apartments = useApartmentsControllerList({ pageSize: PAGE_SIZE });
-  const leases = useLeasesControllerList({ pageSize: PAGE_SIZE });
-  const bills = useBillsControllerList({ pageSize: PAGE_SIZE });
-  const pendingByLease = useBillsControllerPendingByLease();
-  const overview = useLedgerControllerOverview({ period });
-  const pending = useBillsControllerPendingSummary();
-  const overdue = useBillsControllerOverdueSummary();
-  const readings = useMeterReadingsControllerListTasks({ pageSize: PAGE_SIZE });
-  const checkouts = useCheckoutsControllerList({ pageSize: PAGE_SIZE });
-  const vacantRooms = useRoomsControllerListOptions({
-    pageSize: PAGE_SIZE,
-    status: 'VACANT',
+  const can = usePermission();
+  const apartments = useApartmentsControllerList(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.apartmentView) } },
+  );
+  const leases = useLeasesControllerList(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.leaseView) } },
+  );
+  const bills = useBillsControllerList(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.billView) } },
+  );
+  const pendingByLease = useBillsControllerPendingByLease({
+    query: { enabled: can(PERMISSIONS.billView) },
   });
-  const tenants = useTenantsControllerList({ pageSize: PAGE_SIZE });
+  const overview = useLedgerControllerOverview(
+    { period },
+    { query: { enabled: can(PERMISSIONS.ledgerView) } },
+  );
+  const pending = useBillsControllerPendingSummary({
+    query: { enabled: can(PERMISSIONS.billView) },
+  });
+  const overdue = useBillsControllerOverdueSummary({
+    query: { enabled: can(PERMISSIONS.billView) },
+  });
+  const readings = useMeterReadingsControllerListTasks(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.billView) } },
+  );
+  const checkouts = useCheckoutsControllerList(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.leaseView) } },
+  );
+  const vacantRooms = useRoomsControllerListOptions(
+    { pageSize: PAGE_SIZE, status: 'VACANT' },
+    { query: { enabled: can(PERMISSIONS.leaseManage) } },
+  );
+  const tenants = useTenantsControllerList(
+    { pageSize: PAGE_SIZE },
+    { query: { enabled: can(PERMISSIONS.leaseView) } },
+  );
   const refresh = () => queryClient.invalidateQueries();
   return {
     apartments: apartments.data?.data.items ?? [],

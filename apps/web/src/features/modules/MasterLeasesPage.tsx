@@ -1,18 +1,21 @@
 import { Button, Toast } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useMasterLeasesControllerActivate,
   useMasterLeasesControllerList,
 } from '@rental-hub/api-client';
 import { ListState, Metric, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from './MasterLeaseForm';
 import ModuleLayout from './ModuleLayout';
 
 /** 展示拿房合同台账，支持新签约及将草稿合同激活。 */
 export default function MasterLeasesPage() {
+  const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
   const [activatingId, setActivatingId] = useState('');
   const { refresh } = useRentalData();
@@ -31,12 +34,15 @@ export default function MasterLeasesPage() {
     },
   });
   const leases = query.data?.data.items ?? [];
+  const can = usePermission();
 
   return (
     <ModuleLayout title="拿房合同" eyebrow="MASTER LEASE">
-      <Button block color="primary" onClick={() => setCreateOpen(true)}>
-        <AddOutline /> 新建拿房合同
-      </Button>
+      {can(PERMISSIONS.masterLeaseManage) && (
+        <Button block color="primary" onClick={() => setCreateOpen(true)}>
+          <AddOutline /> 新建拿房合同
+        </Button>
+      )}
       <div className="master-summary">
         <Metric label="合同总数" value={`${leases.length} 份`} />
         <Metric
@@ -75,7 +81,14 @@ export default function MasterLeasesPage() {
                 押金 <b>{money(lease.depositAmount)}</b>
               </span>
             </div>
-            {lease.status === 'DRAFT' && (
+            <Button
+              fill="none"
+              size="small"
+              onClick={() => void navigate(`/master-leases/${lease.id}`)}
+            >
+              合同详情与生命周期
+            </Button>
+            {can(PERMISSIONS.masterLeaseManage) && lease.status === 'DRAFT' && (
               <div className="master-lease-actions">
                 <span>草稿尚未计入履约合同</span>
                 <Button

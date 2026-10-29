@@ -117,7 +117,7 @@ export default function SetupPage() {
           block
           color="primary"
           loading={initialize.isPending}
-          onClick={form.submit}
+          onClick={() => form.submit()}
         >
           完成初始化
         </Button>

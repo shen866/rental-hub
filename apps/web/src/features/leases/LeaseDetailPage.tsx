@@ -15,7 +15,10 @@ import {
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import PaymentSheet from '../bills/PaymentSheet';
+import { Can, PERMISSIONS, usePermission } from '../../auth/permissions';
 import LeaseContracts from './LeaseContracts';
+import LeaseEditForm from './LeaseEditForm';
+import RenewLeaseForm from './RenewLeaseForm';
 import TerminationForm from './TerminationForm';
 import TerminationResult from './TerminationResult';
 import './leases.css';
@@ -31,6 +34,8 @@ export default function LeaseDetailPage() {
   const { bills, pendingByLease, refresh } = useRentalData();
   const [paying, setPaying] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
+  const [editingOpen, setEditingOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
   const [terminationOpen, setTerminationOpen] = useState(false);
   const [settlement, setSettlement] = useState<TerminateLeaseResultDto | null>(
     null,
@@ -77,6 +82,7 @@ export default function LeaseDetailPage() {
   const bill = bills.find(
     (item) => item.leaseId === lease.id && item.status === 'UNPAID',
   );
+  const can = usePermission();
   const canTerminate = lease.status === 'ACTIVE' || lease.status === 'EXPIRED';
 
   return (
@@ -84,7 +90,7 @@ export default function LeaseDetailPage() {
       <DetailHeader
         title="租约详情"
         action={
-          lease.status === 'DRAFT' ? (
+          can(PERMISSIONS.leaseManage) && lease.status === 'DRAFT' ? (
             <Button
               color="primary"
               size="small"
@@ -137,16 +143,30 @@ export default function LeaseDetailPage() {
           </div>
         </div>
       </section>
-      {canTerminate && (
-        <Button
-          block
-          color="primary"
-          className="lease-terminate-entry"
-          onClick={() => setTerminationOpen(true)}
-        >
-          发起退租
-        </Button>
-      )}
+      <Can permission={PERMISSIONS.leaseManage}>
+        {!['TERMINATING', 'TERMINATED', 'RENEWED'].includes(lease.status) && (
+          <div className="room-list-actions">
+            <Button size="small" onClick={() => setEditingOpen(true)}>
+              编辑条款
+            </Button>
+            {lease.status === 'ACTIVE' && (
+              <Button size="small" onClick={() => setRenewOpen(true)}>
+                续租
+              </Button>
+            )}
+          </div>
+        )}
+        {canTerminate && (
+          <Button
+            block
+            color="primary"
+            className="lease-terminate-entry"
+            onClick={() => setTerminationOpen(true)}
+          >
+            发起退租
+          </Button>
+        )}
+      </Can>
       {pending > 0 && (
         <section className="pending-strip">
           <div>
@@ -236,9 +256,32 @@ export default function LeaseDetailPage() {
         onClose={() => setPaying(false)}
       />
       <LeaseContracts
+        leaseId={lease.id}
         contracts={lease.contracts}
         open={contractsOpen}
         onClose={() => setContractsOpen(false)}
+        onChanged={() => {
+          void leaseQuery.refetch();
+          void refresh();
+        }}
+      />
+      <LeaseEditForm
+        lease={lease}
+        open={editingOpen}
+        onClose={() => setEditingOpen(false)}
+        onSaved={() => {
+          void leaseQuery.refetch();
+          void refresh();
+        }}
+      />
+      <RenewLeaseForm
+        lease={lease}
+        open={renewOpen}
+        onClose={() => setRenewOpen(false)}
+        onSaved={(newId) => {
+          void refresh();
+          if (newId) void navigate(`/leases/${newId}`);
+        }}
       />
       <TerminationForm
         lease={lease}

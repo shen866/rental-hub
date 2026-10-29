@@ -62,6 +62,8 @@ function toCreateLeaseDto(draft: LeaseDraft): CreateLeaseDto {
   };
 }
 
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
+
 export default function LeaseForm({
   open,
   initialRoomId = '',
@@ -97,6 +99,8 @@ export default function LeaseForm({
     create.mutate({ data: toCreateLeaseDto(draft) });
   };
 
+  const can = usePermission();
+  if (!can(PERMISSIONS.leaseManage)) return null;
   return (
     <>
       <FormSheet

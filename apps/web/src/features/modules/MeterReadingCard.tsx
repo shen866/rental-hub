@@ -8,6 +8,7 @@ import { Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { errorMessage } from '../../lib/format';
 import { nonNegativeNumber, required } from '../../lib/validation';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
 type ReadingDraft = {
   water: number | null;
@@ -16,8 +17,10 @@ type ReadingDraft = {
 
 export default function MeterReadingCard({
   task,
+  onHistory,
 }: {
   task: MeterReadingTaskDto;
+  onHistory?: () => void;
 }) {
   const { refresh } = useRentalData();
   const [form] = Form.useForm<ReadingDraft>();
@@ -45,6 +48,7 @@ export default function MeterReadingCard({
     });
   };
 
+  const can = usePermission();
   return (
     <div className="reading-item">
       <div className="reading-head">
@@ -56,40 +60,49 @@ export default function MeterReadingCard({
             {task.month} 水电 · {task.readingStatus}
           </span>
         </div>
-        <Status>待抄表</Status>
-      </div>
-      <Form form={form} layout="vertical" onFinish={save}>
-        <div className="reading-input">
-          <Form.Item
-            name="water"
-            label={`本期水表读数（上期 ${task.previousWaterValue ?? '待补录'} 吨）`}
-            rules={[
-              required('请输入水表读数'),
-              nonNegativeNumber('读数不能小于 0'),
-            ]}
-          >
-            <NumberInput ariaLabel={`${task.roomNo}水表读数`} />
-          </Form.Item>
-          <Form.Item
-            name="power"
-            label={`本期电表读数（上期 ${task.previousPowerValue ?? '待补录'} kWh）`}
-            rules={[
-              required('请输入电表读数'),
-              nonNegativeNumber('读数不能小于 0'),
-            ]}
-          >
-            <NumberInput ariaLabel={`${task.roomNo}电表读数`} />
-          </Form.Item>
-          <Button
-            size="small"
-            color="primary"
-            loading={record.isPending}
-            onClick={form.submit}
-          >
-            保存
-          </Button>
+        <div>
+          <Status>待抄表</Status>
+          {onHistory && (
+            <Button size="mini" fill="none" onClick={onHistory}>
+              历史
+            </Button>
+          )}
         </div>
-      </Form>
+      </div>
+      {can(PERMISSIONS.billManage) && (
+        <Form form={form} layout="vertical" onFinish={save}>
+          <div className="reading-input">
+            <Form.Item
+              name="water"
+              label={`本期水表读数（上期 ${task.previousWaterValue ?? '待补录'} 吨）`}
+              rules={[
+                required('请输入水表读数'),
+                nonNegativeNumber('读数不能小于 0'),
+              ]}
+            >
+              <NumberInput ariaLabel={`${task.roomNo}水表读数`} />
+            </Form.Item>
+            <Form.Item
+              name="power"
+              label={`本期电表读数（上期 ${task.previousPowerValue ?? '待补录'} kWh）`}
+              rules={[
+                required('请输入电表读数'),
+                nonNegativeNumber('读数不能小于 0'),
+              ]}
+            >
+              <NumberInput ariaLabel={`${task.roomNo}电表读数`} />
+            </Form.Item>
+            <Button
+              size="small"
+              color="primary"
+              loading={record.isPending}
+              onClick={() => form.submit()}
+            >
+              保存
+            </Button>
+          </div>
+        </Form>
+      )}
     </div>
   );
 }
