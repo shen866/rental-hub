@@ -55,14 +55,8 @@ import { normalizeHistoryDate } from '../validators/history-row.validator';
 const cents = (value: number) => Math.round(value * 100) / 100;
 
 const FEE_FIELDS = [
-  ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],
   ['networkFee', LeaseFeeCategory.NETWORK, '网费'],
   ['sanitationFee', LeaseFeeCategory.SANITATION, '卫生费'],
-] as const;
-
-const DEPOSIT_FIELDS = [
-  ['depositAmount', DepositType.ROOM, '押金'],
-  ['keyDepositAmount', DepositType.KEY, '钥匙押金'],
 ] as const;
 
 const UTILITY_FIELDS = [
@@ -401,7 +395,10 @@ export class HistoryImporter {
           `${prefix === 'water' ? '水' : '电'}表上期读数与已迁入值不一致`,
         );
     }
-    for (const [field, , label] of DEPOSIT_FIELDS)
+    for (const [field, label] of [
+      ['depositAmount', '押金'],
+      ['keyDepositAmount', '钥匙押金'],
+    ] as const)
       if (row[field] !== undefined && cents(lease[field]) !== cents(row[field]))
         errors.push(
           this.error(
@@ -591,9 +588,12 @@ export class HistoryImporter {
       today,
       termType,
     );
+    if (!apartment.currentMasterLeaseId)
+      throw new BadRequestException('迁入公寓缺少生效拿房合同');
     const lease = await manager.getRepository(Lease).save({
       ref: leaseRef,
       roomId: room.id,
+      masterLeaseId: apartment.currentMasterLeaseId,
       tenantId: tenant.id,
       startDate,
       endDate: toOpenEnded ? null : endDate,
@@ -601,11 +601,12 @@ export class HistoryImporter {
       autoRenewedAt: toOpenEnded ? new Date() : null,
       rentAmount: row.rentAmount ?? 0,
       rentCycle: RentCycle.MONTHLY,
+      paymentDay: row.paymentDay ?? startDate.getUTCDate(),
+      managementFee: row.managementFee ?? 0,
       depositAmount: row.depositAmount ?? 0,
       keyDepositAmount: row.keyDepositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
-      // 与日常签约一致：到期自动续租默认开启
       autoRenew: true,
       status: LeaseStatus.ACTIVE,
       note: row.note ?? null,
@@ -616,17 +617,28 @@ export class HistoryImporter {
         await manager
           .getRepository(LeaseFee)
           .save({ leaseId: lease.id, type, name, amount: row[field] });
-    for (const [field, type, label] of DEPOSIT_FIELDS)
-      if ((row[field] ?? 0) > 0)
-        await this.createCollectedDeposit(
-          manager,
-          lease.id,
-          type,
-          row[field]!,
-          label,
-          today,
-          operatorId,
-        );
+    if ((row.depositAmount ?? 0) > 0)
+      await this.createCollectedDeposit(
+        manager,
+        lease.id,
+        DepositType.ROOM,
+        row.depositAmount!,
+        row.depositPaidAmount ?? row.depositAmount!,
+        '押金',
+        today,
+        operatorId,
+      );
+    if ((row.keyDepositAmount ?? 0) > 0)
+      await this.createCollectedDeposit(
+        manager,
+        lease.id,
+        DepositType.KEY,
+        row.keyDepositAmount!,
+        row.keyDepositPaidAmount ?? row.keyDepositAmount!,
+        '钥匙押金',
+        today,
+        operatorId,
+      );
     const baselineMonth = this.baselineReadingMonth(row.startDate!, today);
     for (const [prefix, type] of UTILITY_FIELDS) {
       const value = row[`${prefix}Baseline`];
@@ -695,40 +707,50 @@ export class HistoryImporter {
     return manager.getRepository(Tenant).save({
       name: row.tenantName || `待补录-${leaseRef}`,
       phone: row.tenantPhone || '',
+      emergencyContact: row.emergencyContact || null,
       isPlaceholder: !row.tenantName || !row.tenantPhone,
       importBatchId: batchId,
       managedAt: null,
     });
   }
 
-  /** 押金视为全部收齐：全额已收 + 入账流水（非当日现金事实） */
+  /** 按真实押金余额建立期初台账，历史收款只作快照、不计入当日现金流。 */
   private async createCollectedDeposit(
     manager: EntityManager,
     leaseId: string,
     type: DepositType,
     amount: number,
+    paidAmount: number,
     label: string,
     today: string,
     operatorId: string,
   ) {
+    if (paidAmount < 0 || paidAmount > amount)
+      throw new BadRequestException(`${label}实际余额必须在 0 与合同押金之间`);
     const deposit = await manager.getRepository(Deposit).save({
       leaseId,
       type,
       amount,
-      paidAmount: amount,
+      paidAmount,
       refundedAmount: 0,
       deductedAmount: 0,
-      status: DepositStatus.PAID,
-      note: `历史迁入，${label}视为已收齐（迁入日 ${today}）`,
+      status:
+        paidAmount === 0
+          ? DepositStatus.UNPAID
+          : paidAmount < amount
+            ? DepositStatus.PARTIAL
+            : DepositStatus.PAID,
+      note: `历史迁入，${label}期初余额（截止 ${today}）`,
     });
-    await manager.getRepository(DepositTransaction).save({
-      depositId: deposit.id,
-      type: DepositTransactionType.CHARGE,
-      amount,
-      method: null,
-      operatorId,
-      note: '历史迁入期初（视为已收齐，非当日现金流水）',
-    });
+    if (paidAmount > 0)
+      await manager.getRepository(DepositTransaction).save({
+        depositId: deposit.id,
+        type: DepositTransactionType.CHARGE,
+        amount: paidAmount,
+        method: null,
+        operatorId,
+        note: '历史迁入期初余额，非当日现金流水',
+      });
   }
 
   /** 接续资料骨架：水电基准在租约落库后回填；迁入租约一律在住，出账自下一账期接续 */
@@ -859,6 +881,15 @@ export class HistoryImporter {
         await manager
           .getRepository(Lease)
           .update(lease.id, { rentAmount: row.rentAmount });
+        changed = true;
+      }
+      if (
+        row.managementFee !== undefined &&
+        cents(lease.managementFee) !== cents(row.managementFee)
+      ) {
+        await manager
+          .getRepository(Lease)
+          .update(lease.id, { managementFee: row.managementFee });
         changed = true;
       }
       const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;

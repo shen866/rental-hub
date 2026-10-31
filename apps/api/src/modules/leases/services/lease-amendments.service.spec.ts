@@ -1,0 +1,109 @@
+import { Test } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { DataSource, EntityManager } from 'typeorm';
+import { ApartmentsService, RoomLifecycleService } from '../../apartments';
+import { PricingMode } from '../../apartments/entities/apartment.entity';
+import { Room } from '../../apartments/entities/room.entity';
+import { BillsService } from '../../bills';
+import { Tenant } from '../../tenants/entities/tenant.entity';
+import { LeaseAmendment } from '../entities/lease-amendment.entity';
+import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { LeaseLifecycleService } from './lease-lifecycle.service';
+import { LeasesService } from './leases.service';
+
+const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+describe('LeasesService 合同变更历史', () => {
+  let service: LeasesService;
+  let amendmentRepo: { find: jest.Mock; save: jest.Mock };
+  let leaseRepo: { findOne: jest.Mock; update: jest.Mock };
+
+  beforeEach(async () => {
+    const lease = {
+      id: 'lease-1',
+      masterLeaseId: 'master-1',
+      status: LeaseStatus.ACTIVE,
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-12-31'),
+      rentCycle: RentCycle.MONTHLY,
+      paymentDay: 1,
+      rentAmount: 3000,
+      managementFee: 0,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      autoRenew: true,
+      room: { apartment: { pricingMode: PricingMode.UTILITY_MARGIN } },
+    } as Lease;
+    leaseRepo = {
+      findOne: jest.fn().mockResolvedValue(lease),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    amendmentRepo = {
+      find: jest.fn().mockResolvedValue([{ id: 'amendment-1' }]),
+      save: jest.fn((value) => Promise.resolve(value)),
+    };
+    const manager = {
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === Lease) return leaseRepo;
+        if (entity === LeaseAmendment) return amendmentRepo;
+        return {
+          findOneOrFail: jest.fn().mockResolvedValue({ id: 'master-1' }),
+        };
+      }),
+    } as unknown as EntityManager;
+    const dataSource = {
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === LeaseAmendment) return amendmentRepo;
+        return {
+          findOneOrFail: jest.fn().mockResolvedValue({ id: 'master-1' }),
+        };
+      }),
+      transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
+        callback(manager),
+      ),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        LeasesService,
+        { provide: getRepositoryToken(Lease), useValue: leaseRepo },
+        { provide: getRepositoryToken(Room), useValue: {} },
+        { provide: getRepositoryToken(Tenant), useValue: {} },
+        { provide: DataSource, useValue: dataSource },
+        { provide: ApartmentsService, useValue: {} },
+        { provide: RoomLifecycleService, useValue: {} },
+        { provide: BillsService, useValue: {} },
+        {
+          provide: LeaseLifecycleService,
+          useValue: { hasExpired: jest.fn().mockReturnValue(false) },
+        },
+      ],
+    }).compile();
+    service = module.get(LeasesService);
+  });
+
+  it('变更在同一事务记录前后快照，详情按时间倒序返回历史', async () => {
+    await service.update(
+      'lease-1',
+      { rentAmount: 3500, paymentDay: 5 },
+      'operator-1',
+    );
+
+    expect(leaseRepo.update).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({ rentAmount: 3500, paymentDay: 5 }),
+    );
+    expect(amendmentRepo.save).toHaveBeenCalledWith({
+      leaseId: 'lease-1',
+      before: expect.objectContaining({ rentAmount: 3000, paymentDay: 1 }),
+      after: expect.objectContaining({ rentAmount: 3500, paymentDay: 5 }),
+      operatorId: 'operator-1',
+    });
+    expect(amendmentRepo.find).toHaveBeenCalledWith({
+      where: { leaseId: 'lease-1' },
+      order: { createdAt: 'DESC' },
+    });
+
+    const detail = await service.getById('lease-1');
+    expect(detail.amendments).toEqual([{ id: 'amendment-1' }]);
+  });
+});

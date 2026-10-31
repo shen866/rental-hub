@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { OperationAuditInterceptor } from './modules/audit/operation-audit.interceptor';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -25,6 +26,8 @@ import { SetupModule } from './modules/setup/setup.module';
 import { TenantsModule } from './modules/tenants/tenants.module';
 import { DatabaseModule } from './shared/database/database.module';
 import { HealthModule } from './health/health.module';
+import { RemindersModule } from './modules/reminders/reminders.module';
+import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
 
 @Module({
   imports: [
@@ -53,12 +56,15 @@ import { HealthModule } from './health/health.module';
     MasterLeasesModule,
     ExpensesModule,
     LedgerModule,
+    RemindersModule,
+    WorkOrdersModule,
     ImportsModule,
     InvestmentsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SystemReadyGuard },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_INTERCEPTOR, useClass: OperationAuditInterceptor },
   ],
 })
 export class AppModule {}

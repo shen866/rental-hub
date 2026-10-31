@@ -25,14 +25,18 @@ export interface ImportBatchRowFields {
   roomNo: string;
   tenantName: string;
   tenantPhone: string;
+  emergencyContact: string;
   startDate: string;
   endDate: string;
   rentAmount: number;
+  paymentDay: number;
   managementFee: number;
   networkFee: number;
   sanitationFee: number;
   depositAmount: number;
+  depositPaidAmount: number;
   keyDepositAmount: number;
+  keyDepositPaidAmount: number;
   waterUnitPrice: number;
   powerUnitPrice: number;
   waterBaseline: number;

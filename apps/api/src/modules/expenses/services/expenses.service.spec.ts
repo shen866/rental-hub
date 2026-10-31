@@ -226,45 +226,6 @@ describe('ExpensesService.void / remove', () => {
       '该应付存在已付 ¥300.00，不能作废；请先调整已付',
     );
   });
-
-  it('零额且无流水的已作废应付可删除，但绝不删除付款流水', async () => {
-    expensesRepo.findOne.mockResolvedValue({
-      id: 'e1',
-      status: ExpenseStatus.VOID,
-      totalAmount: 0,
-      paidAmount: 0,
-    });
-    await service.remove('e1');
-    expect(disbursementsRepo.delete).not.toHaveBeenCalled();
-    expect(disbursementsRepo.existsBy).toHaveBeenCalledWith({
-      expenseId: 'e1',
-    });
-    expect(expensesRepo.delete).toHaveBeenCalledWith('e1');
-  });
-
-  it('存在付款流水的零额已作废应付不允许删除（流水不可物理删除）', async () => {
-    expensesRepo.findOne.mockResolvedValue({
-      id: 'e1',
-      status: ExpenseStatus.VOID,
-      totalAmount: 0,
-      paidAmount: 0,
-    });
-    disbursementsRepo.existsBy.mockResolvedValue(true);
-    await expect(service.remove('e1')).rejects.toThrow(
-      '该应付存在付款流水，不能删除；请先冲正相关流水',
-    );
-    expect(expensesRepo.delete).not.toHaveBeenCalled();
-  });
-
-  it('仅允许删除零额的 PAID / VOID 应付', async () => {
-    expensesRepo.findOne.mockResolvedValue({
-      id: 'e1',
-      status: ExpenseStatus.UNPAID,
-      totalAmount: 1000,
-      paidAmount: 0,
-    });
-    await expect(service.remove('e1')).rejects.toThrow(BadRequestException);
-  });
 });
 
 describe('ExpensesService.summary', () => {

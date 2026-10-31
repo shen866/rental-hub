@@ -1,5 +1,4 @@
 import { RolePermissionReview } from './RolePermissionReview';
-import FeeTypeSettings from './FeeTypeSettings';
 import { useMemo, useState } from 'react';
 import {
   App,
@@ -460,11 +459,6 @@ export default function OrganizationPage() {
                   />
                 </>
               ),
-            },
-            {
-              key: 'fee-types',
-              label: '附加费类型',
-              children: <FeeTypeSettings />,
             },
           ]}
         />

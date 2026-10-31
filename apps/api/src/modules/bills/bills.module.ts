@@ -9,6 +9,7 @@ import { Room } from '../apartments/entities/room.entity';
 import { LeaseDataModule } from '../leases/lease-data.module';
 import { LeaseDepositModule } from '../leases/lease-deposit.module';
 import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { BillsService } from './services/bills.service';
 import { BillingDueJob } from './services/billing-due.job';
 import { MeterReadingsService } from './services/meter-readings.service';
@@ -38,6 +39,7 @@ import { PaymentsController } from './controllers/payments.controller';
     LeaseDataModule,
     LeaseDepositModule,
     LeaseBillingCursorModule,
+    LeaseLifecycleModule,
     TypeOrmModule.forFeature([
       BillingAttempt,
       BillRefund,
@@ -67,6 +69,12 @@ import { PaymentsController } from './controllers/payments.controller';
     BillingDueJob,
     BillingEventListener,
   ],
-  exports: [BillingEngineService, MeterReadingsService, SettlementBillService],
+  exports: [
+    BillingEngineService,
+    MeterReadingsService,
+    SettlementBillService,
+    PaymentsService,
+    BillsService,
+  ],
 })
 export class BillsModule {}

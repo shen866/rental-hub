@@ -6,6 +6,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Select,
   Space,
   Tooltip,
 } from 'antd';
@@ -41,6 +42,7 @@ interface ApartmentForm {
   name: string;
   address: string;
   floors?: number;
+  pricingMode: 'MANAGEMENT_FEE' | 'UTILITY_MARGIN';
 }
 
 export default function ApartmentListPage() {
@@ -141,6 +143,7 @@ export default function ApartmentListPage() {
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
+    form.setFieldsValue({ pricingMode: 'MANAGEMENT_FEE' });
     setModalOpen(true);
   };
 
@@ -150,6 +153,7 @@ export default function ApartmentListPage() {
       name: record.name,
       address: record.address,
       floors: record.floors ?? undefined,
+      pricingMode: record.pricingMode,
     });
     setModalOpen(true);
   };
@@ -360,6 +364,21 @@ export default function ApartmentListPage() {
             rules={[{ required: true, message: '请输入地址' }]}
           >
             <Input placeholder="请输入公寓地址" />
+          </Form.Item>
+          <Form.Item
+            name="pricingMode"
+            label="计费模式"
+            rules={[{ required: true, message: '请选择计费模式' }]}
+          >
+            <Select
+              options={[
+                {
+                  value: 'MANAGEMENT_FEE',
+                  label: '新房源（管理费，水电不加价）',
+                },
+                { value: 'UTILITY_MARGIN', label: '存量房源（水电差价）' },
+              ]}
+            />
           </Form.Item>
           <Form.Item name="floors" label="楼层数">
             <InputNumber

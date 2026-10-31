@@ -6,10 +6,11 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 房东档案 */
 @Entity('landlords')
-export class Landlord {
+export class Landlord extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

@@ -45,6 +45,7 @@ import {
   MeterReadingsPage,
   SettingsPage,
   TeamPage,
+  WorkOrdersPage,
 } from '../features/modules/ModulePages';
 import '../styles.css';
 import '../design.css';
@@ -147,6 +148,13 @@ export default function App() {
                       element={guarded(
                         PERMISSIONS.billView,
                         <MeterReadingsPage />,
+                      )}
+                    />
+                    <Route
+                      path="/work-orders"
+                      element={guarded(
+                        PERMISSIONS.workOrderView,
+                        <WorkOrdersPage />,
                       )}
                     />
                     <Route

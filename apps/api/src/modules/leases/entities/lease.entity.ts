@@ -19,6 +19,7 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from './deposit.entity';
 import { LeaseContract } from './lease-contract.entity';
 import { LeaseFee } from './lease-fee.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 付款周期 */
 export enum RentCycle {
@@ -37,6 +38,7 @@ export const CYCLE_MONTHS: Record<RentCycle, number> = {
 /** 租约状态（RENEWED = 续租接替终态：不生效、不占用资源、退出排他） */
 export enum LeaseStatus {
   DRAFT = 'DRAFT',
+  PENDING_PAYMENT = 'PENDING_PAYMENT',
   ACTIVE = 'ACTIVE',
   /**
    * 退租中：发起退租后、结算完成前的过渡状态。
@@ -45,8 +47,10 @@ export enum LeaseStatus {
    */
   TERMINATING = 'TERMINATING',
   TERMINATED = 'TERMINATED',
+  TERMINATED_EARLY = 'TERMINATED_EARLY',
   EXPIRED = 'EXPIRED',
   RENEWED = 'RENEWED',
+  VOID = 'VOID',
 }
 
 /**
@@ -66,16 +70,16 @@ export const EFFECTIVE_LEASE_STATUSES = [
 @Entity('leases')
 @Index(['roomId', 'status'])
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
-@Index(['roomId'], {
+@Index('uq_leases_room_active', ['roomId'], {
   unique: true,
-  where: "status IN ('ACTIVE','EXPIRED')",
+  where: "status IN ('PENDING_PAYMENT','ACTIVE','EXPIRED')",
 })
 // 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
 @Index('uq_leases_ref', ['ref'], {
   unique: true,
   where: '"deletedAt" IS NULL',
 })
-export class Lease {
+export class Lease extends OrganizationScopedEntity {
   /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
   @Column({ type: 'jsonb', nullable: true })
@@ -90,6 +94,9 @@ export class Lease {
 
   @Column()
   roomId: string;
+
+  @Column({ type: 'uuid' })
+  masterLeaseId: string;
 
   @Column()
   tenantId: string;
@@ -134,6 +141,20 @@ export class Lease {
 
   @Column({ type: 'enum', enum: RentCycle, default: RentCycle.MONTHLY })
   rentCycle: RentCycle;
+
+  @Column({ type: 'int', default: 1 })
+  paymentDay: number;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  managementFee: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  reservedUntil?: Date | null;
 
   /** 房租押金 */
   @Column('decimal', {

@@ -11,6 +11,7 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { LandlordDepositTransaction } from './landlord-deposit-transaction.entity';
 import { MasterLease } from './master-lease.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 付房东押金状态（与租客侧同一套约定） */
 export enum LandlordDepositStatus {
@@ -26,7 +27,7 @@ export enum LandlordDepositStatus {
  * 在事务内重算的冗余快照，唯一事实源是流水。
  */
 @Entity('landlord_deposits')
-export class LandlordDeposit {
+export class LandlordDeposit extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

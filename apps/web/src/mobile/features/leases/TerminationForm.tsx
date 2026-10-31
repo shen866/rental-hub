@@ -7,15 +7,11 @@ import {
   type TerminateLeaseResultDto,
 } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
-import NumberInput from '../../components/NumberInput';
 import { useRentalData } from '../../data/RentalDataContext';
 import { errorMessage } from '../../lib/format';
-import {
-  nonNegativeNumber,
-  positiveNumber,
-  required,
-  selectorValueProps,
-} from '../../lib/validation';
+import { required, selectorValueProps } from '../../lib/validation';
+import TerminationSettlementFields from './TerminationSettlementFields';
+import { toSettlementDto, type SettlementDraft } from './settlement-form';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -23,14 +19,21 @@ function createInitialDraft() {
   return {
     terminateDate: today(),
     terminationReason: '',
-    rentSettlementMode: 'MONTHLY' as TerminateLeaseDto['rentSettlementMode'],
-    dailyRent: null as number | null,
+    rentSettlementMode: 'MONTHLY',
+    dailyRent: null,
     dailyRentStartDate: '',
     initiateOnly: 'SETTLE',
     inspectionNote: '',
-    damageDeduction: null as number | null,
-    finalWaterReading: null as number | null,
-    finalPowerReading: null as number | null,
+    damageDeduction: null,
+    finalWaterReading: null,
+    finalPowerReading: null,
+    paymentAmount: null,
+    paymentMethod: 'BANK_TRANSFER',
+    refundMethod: 'BANK_TRANSFER',
+  } satisfies SettlementDraft & {
+    terminateDate: string;
+    terminationReason: string;
+    initiateOnly: string;
   };
 }
 
@@ -45,22 +48,7 @@ function toTerminateLeaseDto(draft: TerminationDraft): TerminateLeaseDto {
     initiateOnly,
     ...(initiateOnly
       ? {}
-      : {
-          rentSettlementMode: draft.rentSettlementMode,
-          dailyRent:
-            draft.rentSettlementMode === 'DAILY'
-              ? (draft.dailyRent ?? undefined)
-              : undefined,
-          dailyRentStartDate:
-            draft.rentSettlementMode === 'DAILY'
-              ? draft.dailyRentStartDate || undefined
-              : undefined,
-          inspectionNote: draft.inspectionNote.trim() || undefined,
-          damageDeduction: draft.damageDeduction ?? undefined,
-          finalWaterReading: draft.finalWaterReading ?? undefined,
-          finalPowerReading: draft.finalPowerReading ?? undefined,
-          refundMethod: 'BANK_TRANSFER',
-        }),
+      : { ...toSettlementDto(draft), refundMethod: 'BANK_TRANSFER' }),
   };
 }
 
@@ -80,7 +68,6 @@ export default function TerminationForm({
   const [form] = Form.useForm<TerminationDraft>();
   const terminateDate = Form.useWatch('terminateDate', form);
   const initiateOnly = Form.useWatch('initiateOnly', form);
-  const rentSettlementMode = Form.useWatch('rentSettlementMode', form);
   const terminate = useLeasesControllerTerminate({
     mutation: {
       async onSuccess(response, variables) {
@@ -167,67 +154,7 @@ export default function TerminationForm({
             ]}
           />
         </Form.Item>
-        {oneStep && (
-          <>
-            <Form.Item
-              name="rentSettlementMode"
-              label="租金结算方式"
-              rules={[required('请选择租金结算方式')]}
-              {...selectorValueProps}
-            >
-              <Selector
-                className="soft-selector"
-                options={[
-                  { value: 'MONTHLY', label: '完整月租' },
-                  { value: 'DAILY', label: '独立日租' },
-                ]}
-              />
-            </Form.Item>
-            {rentSettlementMode === 'DAILY' && (
-              <div className="form-two">
-                <Form.Item
-                  name="dailyRent"
-                  label="独立日租金"
-                  rules={[
-                    required('请输入独立日租金'),
-                    positiveNumber('日租金须大于 0'),
-                  ]}
-                >
-                  <NumberInput ariaLabel="独立日租金" />
-                </Form.Item>
-                <Form.Item name="dailyRentStartDate" label="转日租起始日">
-                  <Input type="date" />
-                </Form.Item>
-              </div>
-            )}
-            <Form.Item
-              name="damageDeduction"
-              label="定损扣款"
-              rules={[nonNegativeNumber('定损扣款不能小于 0')]}
-            >
-              <NumberInput ariaLabel="定损扣款" />
-            </Form.Item>
-            <div className="form-two">
-              <Form.Item
-                name="finalWaterReading"
-                label="终表水表读数"
-                rules={[nonNegativeNumber('读数不能小于 0')]}
-              >
-                <NumberInput ariaLabel="终表水表读数" />
-              </Form.Item>
-              <Form.Item
-                name="finalPowerReading"
-                label="终表电表读数"
-                rules={[nonNegativeNumber('读数不能小于 0')]}
-              >
-                <NumberInput ariaLabel="终表电表读数" />
-              </Form.Item>
-            </div>
-            <Form.Item name="inspectionNote" label="验收说明">
-              <Input maxLength={500} placeholder="选填" />
-            </Form.Item>
-          </>
-        )}
+        {oneStep && <TerminationSettlementFields />}
       </Form>
     </FormSheet>
   );

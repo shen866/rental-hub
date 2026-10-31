@@ -15,7 +15,7 @@ export function Metric({
   className = '',
 }: {
   label: string;
-  value: string;
+  value: string | number;
   note?: string;
   danger?: boolean;
   className?: string;

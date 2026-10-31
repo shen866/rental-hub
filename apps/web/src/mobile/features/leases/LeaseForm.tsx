@@ -26,44 +26,21 @@ function createInitialDraft(initialRoomId = '') {
     startDate: new Date().toISOString().slice(0, 10),
     endDate: '',
     rentAmount: null as number | null,
+    managementFee: 0,
+    paymentDay: 1,
     roomDepositAmount: null as number | null,
     keyDepositAmount: null as number | null,
-    waterUnitPrice: 4.8,
-    powerUnitPrice: 0.88,
+    waterUnitPrice: null as number | null,
+    powerUnitPrice: null as number | null,
     initialWaterReading: null as number | null,
     initialPowerReading: null as number | null,
     rentCycle: 'MONTHLY' as CreateLeaseDto['rentCycle'],
-    status: 'DRAFT' as NonNullable<CreateLeaseDto['status']>,
   };
 }
 
 type LeaseDraft = ReturnType<typeof createInitialDraft>;
 
-function toCreateLeaseDto(draft: LeaseDraft): CreateLeaseDto {
-  return {
-    roomId: draft.roomId,
-    tenantId: draft.tenantId,
-    startDate: draft.startDate,
-    endDate: draft.endDate,
-    rentCycle: draft.rentCycle,
-    rentAmount: draft.rentAmount ?? 0,
-    roomDepositAmount: draft.roomDepositAmount ?? undefined,
-    keyDepositAmount: draft.keyDepositAmount ?? undefined,
-    waterUnitPrice: draft.waterUnitPrice,
-    powerUnitPrice: draft.powerUnitPrice,
-    initialWaterReading:
-      draft.status === 'ACTIVE'
-        ? (draft.initialWaterReading ?? undefined)
-        : undefined,
-    initialPowerReading:
-      draft.status === 'ACTIVE'
-        ? (draft.initialPowerReading ?? undefined)
-        : undefined,
-    status: draft.status,
-  };
-}
-
-/** 新建租约支持完整签约页与列表快捷弹层，两种入口共用校验和提交逻辑。 */
+/** 移动端待首款签约，字段规则与桌面端及后端一致。 */
 export default function LeaseForm({
   open,
   presentation = 'sheet',
@@ -77,23 +54,26 @@ export default function LeaseForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { vacantRooms, tenants, optionsError, retry } = useRentalData();
+  const { vacantRooms, tenants, apartments, optionsError, retry } =
+    useRentalData();
   const [form] = Form.useForm<LeaseDraft>();
   const [tenantOpen, setTenantOpen] = useState(false);
-  const status = Form.useWatch('status', form);
   const roomId = Form.useWatch('roomId', form);
   const tenantId = Form.useWatch('tenantId', form);
   const endDate = Form.useWatch('endDate', form);
   const rentAmount = Form.useWatch('rentAmount', form);
+  const managementFee = Form.useWatch('managementFee', form);
   const roomDepositAmount = Form.useWatch('roomDepositAmount', form);
   const keyDepositAmount = Form.useWatch('keyDepositAmount', form);
   const selectedRoom = vacantRooms.find((room) => room.id === roomId);
+  const pricingMode = apartments.find(
+    (apartment) => apartment.id === selectedRoom?.apartmentId,
+  )?.pricingMode;
+  const isManagementMode = pricingMode === 'MANAGEMENT_FEE';
   const create = useLeasesControllerCreate({
     mutation: {
-      onSuccess(_response, variables) {
-        Toast.show(
-          variables.data.status === 'ACTIVE' ? '租约已生效' : '租约草稿已创建',
-        );
+      onSuccess() {
+        Toast.show('待首款租约已创建，请登记首期款');
         form.resetFields();
         onSaved();
         if (presentation === 'sheet') onClose();
@@ -106,24 +86,45 @@ export default function LeaseForm({
   const can = usePermission();
   if (!can(PERMISSIONS.leaseManage)) return null;
 
+  const submit = (draft: LeaseDraft) => {
+    const dto: CreateLeaseDto = {
+      roomId: draft.roomId,
+      tenantId: draft.tenantId,
+      startDate: draft.startDate,
+      endDate: draft.endDate,
+      rentCycle: draft.rentCycle,
+      paymentDay: draft.paymentDay,
+      rentAmount: draft.rentAmount ?? 0,
+      managementFee: isManagementMode ? (draft.managementFee ?? 0) : 0,
+      roomDepositAmount: draft.roomDepositAmount ?? undefined,
+      keyDepositAmount: draft.keyDepositAmount ?? undefined,
+      initialWaterReading: draft.initialWaterReading ?? undefined,
+      initialPowerReading: draft.initialPowerReading ?? undefined,
+      ...(!isManagementMode && draft.waterUnitPrice != null
+        ? { waterUnitPrice: draft.waterUnitPrice }
+        : {}),
+      ...(!isManagementMode && draft.powerUnitPrice != null
+        ? { powerUnitPrice: draft.powerUnitPrice }
+        : {}),
+    };
+    create.mutate({ data: dto });
+  };
+
   const content = (
     <>
       <ListState error={optionsError} onRetry={() => void retry()} />
       <Form
         form={form}
-        className={presentation === 'page' ? 'page-form' : undefined}
         layout={presentation === 'page' ? 'horizontal' : 'vertical'}
         initialValues={createInitialDraft(initialRoomId)}
-        onFinish={(draft: LeaseDraft) =>
-          create.mutate({ data: toCreateLeaseDto(draft) })
-        }
+        onFinish={submit}
       >
         <section className="form-section">
           <h2>签约房源</h2>
           <Form.Item
             name="roomId"
-            label="空置房间"
-            rules={[required('请选择空置房间')]}
+            label="可出租单元"
+            rules={[required('请选择可出租单元')]}
             {...selectorValueProps}
           >
             <Selector
@@ -134,18 +135,11 @@ export default function LeaseForm({
               }))}
             />
           </Form.Item>
-          {presentation === 'page' && !vacantRooms.length && (
+          {selectedRoom && (
             <p className="form-section-note">
-              当前暂无空置房间，可先在公寓详情中添加或调整房间状态。
-            </p>
-          )}
-          {presentation === 'page' && selectedRoom && (
-            <p className="picked-room">
-              <strong>{selectedRoom.roomNo}</strong>
-              <span>
-                {selectedRoom.apartmentName} · 挂牌{' '}
-                {money(selectedRoom.targetRent ?? 0)}/月
-              </span>
+              {isManagementMode
+                ? '新房源：水电按上游结算价收取，收益通过管理费体现'
+                : '存量房源：保留水电差价，不另收管理费'}
             </p>
           )}
         </section>
@@ -205,7 +199,7 @@ export default function LeaseForm({
           </div>
           <Form.Item
             name="rentCycle"
-            label="付款方式"
+            label="付款周期"
             rules={[required('请选择租金周期')]}
             {...selectorValueProps}
           >
@@ -219,12 +213,52 @@ export default function LeaseForm({
             />
           </Form.Item>
           <Form.Item
+            name="paymentDay"
+            label="每期付款日"
+            rules={[required('请输入付款日')]}
+          >
+            <NumberInput ariaLabel="每期付款日" min={1} max={31} />
+          </Form.Item>
+          <Form.Item
             name="rentAmount"
             label="每期租金"
             rules={[required('请输入每期租金'), positiveNumber('租金须大于 0')]}
           >
             <NumberInput ariaLabel="每期租金" />
           </Form.Item>
+          {isManagementMode && (
+            <Form.Item
+              name="managementFee"
+              label="每期管理费"
+              rules={[nonNegativeNumber('管理费不能小于 0')]}
+            >
+              <NumberInput ariaLabel="每期管理费" />
+            </Form.Item>
+          )}
+          {!isManagementMode && roomId && (
+            <div className="form-two">
+              <Form.Item
+                name="waterUnitPrice"
+                label="水费单价"
+                rules={[
+                  required('请输入水费单价'),
+                  positiveNumber('水费单价须大于 0'),
+                ]}
+              >
+                <NumberInput ariaLabel="水费单价" step={0.01} />
+              </Form.Item>
+              <Form.Item
+                name="powerUnitPrice"
+                label="电费单价"
+                rules={[
+                  required('请输入电费单价'),
+                  positiveNumber('电费单价须大于 0'),
+                ]}
+              >
+                <NumberInput ariaLabel="电费单价" step={0.01} />
+              </Form.Item>
+            </div>
+          )}
           <Form.Item
             name="roomDepositAmount"
             label="房租押金"
@@ -239,73 +273,22 @@ export default function LeaseForm({
           >
             <NumberInput ariaLabel="钥匙押金" />
           </Form.Item>
-        </section>
-        <section className="form-section">
-          <h2>随租费用</h2>
           <div className="form-two">
             <Form.Item
-              name="waterUnitPrice"
-              label="水费单价"
-              rules={[
-                required('请输入水费单价'),
-                positiveNumber('水费单价须大于 0'),
-              ]}
+              name="initialWaterReading"
+              label="初始水表读数"
+              rules={[nonNegativeNumber('读数不能小于 0')]}
             >
-              <NumberInput ariaLabel="水费单价" step={0.01} />
+              <NumberInput ariaLabel="初始水表读数" />
             </Form.Item>
             <Form.Item
-              name="powerUnitPrice"
-              label="电费单价"
-              rules={[
-                required('请输入电费单价'),
-                positiveNumber('电费单价须大于 0'),
-              ]}
+              name="initialPowerReading"
+              label="初始电表读数"
+              rules={[nonNegativeNumber('读数不能小于 0')]}
             >
-              <NumberInput ariaLabel="电费单价" step={0.01} />
+              <NumberInput ariaLabel="初始电表读数" />
             </Form.Item>
           </div>
-          <Form.Item
-            name="status"
-            label="初始状态"
-            rules={[required('请选择初始状态')]}
-            {...selectorValueProps}
-          >
-            <Selector
-              className="soft-selector"
-              options={[
-                { value: 'DRAFT', label: '草稿，稍后激活' },
-                { value: 'ACTIVE', label: '直接生效' },
-              ]}
-            />
-          </Form.Item>
-          {(status === 'ACTIVE' || presentation === 'page') && (
-            <div className="form-two">
-              <Form.Item
-                name="initialWaterReading"
-                label="初始水表读数"
-                rules={[
-                  ...(status === 'ACTIVE'
-                    ? [required('请输入初始水表读数')]
-                    : []),
-                  nonNegativeNumber('读数不能小于 0'),
-                ]}
-              >
-                <NumberInput ariaLabel="初始水表读数" />
-              </Form.Item>
-              <Form.Item
-                name="initialPowerReading"
-                label="初始电表读数"
-                rules={[
-                  ...(status === 'ACTIVE'
-                    ? [required('请输入初始电表读数')]
-                    : []),
-                  nonNegativeNumber('读数不能小于 0'),
-                ]}
-              >
-                <NumberInput ariaLabel="初始电表读数" />
-              </Form.Item>
-            </div>
-          )}
         </section>
         {presentation === 'page' && (
           <section className="form-section sign-summary">
@@ -314,6 +297,12 @@ export default function LeaseForm({
               <span>每期租金</span>
               <strong>{money(rentAmount ?? 0)}</strong>
             </div>
+            {isManagementMode && (
+              <div>
+                <span>每期管理费</span>
+                <strong>{money(managementFee ?? 0)}</strong>
+              </div>
+            )}
             <div>
               <span>房租押金 + 钥匙押金</span>
               <strong>
@@ -325,6 +314,7 @@ export default function LeaseForm({
               <strong>
                 {money(
                   (rentAmount ?? 0) +
+                    (isManagementMode ? (managementFee ?? 0) : 0) +
                     (roomDepositAmount ?? 0) +
                     (keyDepositAmount ?? 0),
                 )}
@@ -350,25 +340,12 @@ export default function LeaseForm({
           <div className="standalone-form-content">{content}</div>
           <footer className="bottom-action">
             <Button
-              className="bottom-action-secondary"
-              loading={create.isPending && status === 'DRAFT'}
-              onClick={() => {
-                form.setFieldValue('status', 'DRAFT');
-                form.submit();
-              }}
-            >
-              保存草稿
-            </Button>
-            <Button
               block
               color="primary"
-              loading={create.isPending && status === 'ACTIVE'}
-              onClick={() => {
-                form.setFieldValue('status', 'ACTIVE');
-                form.submit();
-              }}
+              loading={create.isPending}
+              onClick={() => form.submit()}
             >
-              确认并签约
+              生成首期账单
             </Button>
           </footer>
         </div>
@@ -377,8 +354,8 @@ export default function LeaseForm({
           open={open}
           form={form}
           title="选择房间与租客"
-          subtitle="新建租约"
-          submitText={status === 'ACTIVE' ? '创建并生效' : '保存租约草稿'}
+          subtitle="新建待首款租约"
+          submitText="生成首期账单"
           loading={create.isPending}
           onClose={onClose}
         >

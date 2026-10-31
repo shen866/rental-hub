@@ -54,6 +54,10 @@ import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 
 dayjs.extend(utc);
 
@@ -79,6 +83,7 @@ export type RecordMeterReadingInput = {
   note?: string;
   waterTransition?: MeterTransitionDto;
   powerTransition?: MeterTransitionDto;
+  operatorPermissions?: string[];
 };
 
 /** 深链定位单租约时的任务枚举窗口（天），确保能定位到请求月份 */
@@ -220,6 +225,14 @@ export class MeterReadingsService {
 
   /** 录入读数（水电两条），并自动重试完成该房间的待抄表账单 */
   async record(input: RecordMeterReadingInput) {
+    if (
+      (input.waterTransition || input.powerTransition) &&
+      !hasPermission(
+        input.operatorPermissions ?? [],
+        PERMISSIONS.METER_TRANSITION_CONFIRM,
+      )
+    )
+      throw new BadRequestException('换表或回零必须由管理员确认');
     const room = await this.rooms().findOne({
       where: { id: input.roomId },
       relations: { apartment: true },
@@ -263,7 +276,7 @@ export class MeterReadingsService {
     const pendingBills = await this.bills().find({
       where: {
         lease: { roomId: room.id },
-        status: In([BillStatus.UNPAID, BillStatus.PENDING]),
+        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
         items: { category: BillCategory.UTILITY, amount: 0 },
       },
     });
@@ -450,11 +463,12 @@ export class MeterReadingsService {
    */
   async recordBatch(
     input: RecordMeterReadingsBatchDto,
+    operatorPermissions?: string[],
   ): Promise<MeterReadingBatchItemResultDto[]> {
     const results: MeterReadingBatchItemResultDto[] = [];
     for (const item of input.readings) {
       try {
-        await this.record(item);
+        await this.record({ ...item, operatorPermissions });
         results.push({ roomId: item.roomId, success: true });
       } catch (error) {
         if (!(

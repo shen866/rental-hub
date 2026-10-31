@@ -10,6 +10,7 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
+  ExpenseBillKind,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
@@ -56,6 +57,7 @@ export class ManualExpensesService {
       expenseCategory: input.expenseCategory.trim(),
       occurredDate: new Date(input.occurredDate),
       billingDate: new Date(input.occurredDate),
+      periodStart: new Date(input.occurredDate),
       dueDate: new Date(input.dueDate),
       totalAmount: input.amount,
       voucher: input.voucher ?? null,
@@ -74,22 +76,78 @@ export class ManualExpensesService {
     };
   }
 
+  /** 创建未付款应付，供工单等事务在完工时确认成本。 */
+  async createUnpaid(
+    input: ManualExpenseDto,
+    operatorId: string,
+    manager: EntityManager,
+  ) {
+    await this.validate(manager, input);
+    const expense = await manager.getRepository(Expense).save({
+      ...this.values(input),
+      status: ExpenseStatus.UNPAID,
+      paidAmount: 0,
+      recordedById: operatorId,
+    });
+    await manager.getRepository(ExpenseItem).save(this.item(expense.id, input));
+    return expense;
+  }
+
+  /** 创建切换日未结应付，历史已核销金额只作快照，不虚构付款流水。 */
+  async createOpeningPayable(
+    input: {
+      masterLeaseId: string;
+      apartmentId: string;
+      billType: string;
+      period: Date;
+      dueDate: Date;
+      amount: number;
+      settledAmount: number;
+      operatorId: string;
+    },
+    manager: EntityManager,
+  ) {
+    const expense = await manager.getRepository(Expense).save({
+      masterLeaseId: input.masterLeaseId,
+      apartmentId: input.apartmentId,
+      source: ExpenseSource.CONTRACT,
+      billKind:
+        input.billType === '租金'
+          ? ExpenseBillKind.RENT
+          : ExpenseBillKind.UTILITY,
+      billingDate: input.period,
+      periodStart: input.period,
+      dueDate: input.dueDate,
+      status:
+        input.settledAmount === input.amount
+          ? ExpenseStatus.PAID
+          : ExpenseStatus.UNPAID,
+      totalAmount: input.amount,
+      paidAmount: input.settledAmount,
+      recordedById: input.operatorId,
+      note: '历史未结应付，已核销金额非当日现金流水',
+    });
+    await manager.getRepository(ExpenseItem).save({
+      expenseId: expense.id,
+      category:
+        input.billType === '租金'
+          ? ExpenseCategory.RENT
+          : ExpenseCategory.UTILITY,
+      name: input.billType,
+      amount: input.amount,
+      periodStart: input.period,
+      periodEnd: input.period,
+    });
+    return expense;
+  }
+
   /**
    * 登记手工支出即完成支出：按发生日期与所选方式同事务登记一笔全额付款，
    * 落库后即为已付，无需再到列表中点付款。
    */
   async create(input: ManualExpenseDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
-      await this.validate(manager, input);
-      const expense = await manager.getRepository(Expense).save({
-        ...this.values(input),
-        status: ExpenseStatus.UNPAID,
-        paidAmount: 0,
-        recordedById: operatorId,
-      });
-      await manager
-        .getRepository(ExpenseItem)
-        .save(this.item(expense.id, input));
+      const expense = await this.createUnpaid(input, operatorId, manager);
       await this.expensePayments.recordExpensePayment(
         expense.id,
         operatorId,

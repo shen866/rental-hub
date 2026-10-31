@@ -44,6 +44,11 @@ export default function ReconcileDrawer({
               children: formatAmount(detail?.receivable),
             },
             {
+              key: 'expectedReceivable',
+              label: '预期应收（未出账计划）',
+              children: formatAmount(detail?.expectedReceivable),
+            },
+            {
               key: 'payable',
               label: '应付',
               children: formatAmount(detail?.payable),
@@ -72,9 +77,19 @@ export default function ReconcileDrawer({
               children: formatAmount(detail?.utilityDiff),
             },
             {
+              key: 'managementFee',
+              label: '管理费收入',
+              children: formatAmount(detail?.managementFee),
+            },
+            {
               key: 'vacancyCost',
               label: '空置成本',
               children: formatAmount(detail?.vacancyCost),
+            },
+            {
+              key: 'vacancyDays',
+              label: '单元空置日',
+              children: detail?.vacancyDays ?? 0,
             },
             {
               key: 'occupancy',

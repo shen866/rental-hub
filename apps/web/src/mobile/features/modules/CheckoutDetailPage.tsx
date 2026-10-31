@@ -11,6 +11,7 @@ import ConfirmSheet from '../../components/ConfirmSheet';
 import { ListState, SectionTitle, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
+import CheckoutSettleForm from './CheckoutSettleForm';
 
 type CheckoutDetail = {
   id: string;
@@ -45,6 +46,7 @@ export default function CheckoutDetailPage() {
   const navigate = useNavigate();
   const { refresh } = useRentalData();
   const [voidOpen, setVoidOpen] = useState(false);
+  const [settleOpen, setSettleOpen] = useState(false);
   const query = useCheckoutsControllerGetById(id);
   const checkout = query.data?.data as CheckoutDetail | undefined;
   const voidCheckout = useCheckoutsControllerVoid({
@@ -156,7 +158,7 @@ export default function CheckoutDetailPage() {
           </Button>
         )}
         {checkout.status === 'INSPECTED' && tenantSide && (
-          <Button onClick={() => void navigate('/checkouts')}>
+          <Button color="primary" onClick={() => setSettleOpen(true)}>
             去办理结算
           </Button>
         )}
@@ -185,6 +187,15 @@ export default function CheckoutDetailPage() {
           )}
         </Can>
       </div>
+      <CheckoutSettleForm
+        checkoutId={id}
+        open={settleOpen}
+        onClose={() => setSettleOpen(false)}
+        onSaved={() => {
+          void query.refetch();
+          void refresh();
+        }}
+      />
       <ConfirmSheet
         open={voidOpen}
         title="作废结算"

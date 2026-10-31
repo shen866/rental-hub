@@ -24,6 +24,9 @@ export class SystemState {
   @Column({ type: 'uuid', nullable: true })
   initializedBy?: string | null;
 
+  @Column({ type: 'int', default: 7 })
+  billingLeadDays: number;
+
   @CreateDateColumn()
   createdAt: Date;
 

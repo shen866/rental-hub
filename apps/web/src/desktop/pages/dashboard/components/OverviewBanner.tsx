@@ -76,7 +76,10 @@ export default function OverviewBanner({
   const grossProfit = overview?.grossProfit;
   const payable = overview?.payable;
   const vacancyCost = overview?.vacancyCost;
+  const vacancyDays = overview?.vacancyDays ?? 0;
   const utilityDiff = overview?.utilityDiff;
+  const managementFee = overview?.managementFee ?? 0;
+  const expectedReceivable = overview?.expectedReceivable ?? 0;
 
   const collectedRate =
     receivable != null && receivable > 0
@@ -119,7 +122,13 @@ export default function OverviewBanner({
           <HeroStat
             label="本月应收"
             value={receivable !== undefined ? formatAmount(receivable) : '-'}
-            sub={`覆盖 ${effectiveLeaseCount} 个生效租约`}
+            sub={`含预期 ${formatAmount(expectedReceivable)} · 覆盖 ${effectiveLeaseCount} 个生效租约`}
+          />
+          <HeroStat
+            label="管理费收入"
+            value={formatAmount(managementFee)}
+            sub="新房源固定收益"
+            gain={managementFee > 0}
           />
           <HeroStat
             label="本月已收"
@@ -153,11 +162,11 @@ export default function OverviewBanner({
           <HeroStat
             label="空置成本"
             value={vacancyCost !== undefined ? formatAmount(vacancyCost) : '-'}
-            sub={
+            sub={`${vacancyDays} 个单元空置日${
               vacancyRatio !== null
-                ? `占应付 ${formatPercent(vacancyRatio)}`
-                : undefined
-            }
+                ? ` · 占应付 ${formatPercent(vacancyRatio)}`
+                : ''
+            }`}
           />
           <HeroStat
             label="水电差价"

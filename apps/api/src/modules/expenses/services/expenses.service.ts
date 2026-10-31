@@ -303,16 +303,6 @@ export class ExpensesService {
     });
   }
 
-  /** 删除应付：仅允许零额的已结清/已作废应付，且必须不存在任何付款流水（流水是只增台账事实） */
-  async remove(id: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const expense = await this.loadExpenseForUpdate(manager, id);
-      this.assertExpenseDeletable(expense);
-      await this.assertNoExpenseCashFlow(manager, expense, '删除');
-      await manager.getRepository(Expense).delete(id);
-    });
-  }
-
   /** 加锁加载应付。FOR UPDATE 不能与关系 JOIN 同用：先锁行，再按需加载关系 */
   private async loadExpenseForUpdate(
     manager: EntityManager,
@@ -338,19 +328,6 @@ export class ExpensesService {
       expense.status !== ExpenseStatus.PENDING
     ) {
       throw new BadRequestException('当前应付状态不允许此操作');
-    }
-  }
-
-  /** 删除状态前置：仅零额的已结清/已作废应付可删除 */
-  private assertExpenseDeletable(expense: Expense): void {
-    const isZeroAmountDeletable =
-      (expense.status === ExpenseStatus.PAID ||
-        expense.status === ExpenseStatus.VOID) &&
-      expense.totalAmount === 0;
-    if (!isZeroAmountDeletable) {
-      throw new BadRequestException(
-        `当前应付状态不允许删除（状态：${expense.status}，金额：${expense.totalAmount}，已付：${expense.paidAmount}）`,
-      );
     }
   }
 

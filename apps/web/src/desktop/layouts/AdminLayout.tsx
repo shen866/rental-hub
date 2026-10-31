@@ -12,6 +12,7 @@ import {
   SettingOutlined,
   TeamOutlined,
   ThunderboltOutlined,
+  ToolOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
 import { App, Button, Dropdown, Form, Input, Layout, Modal } from 'antd';
@@ -33,6 +34,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/': '工作台',
   '/bills': '账单 · 收款',
   '/checkouts': '退房结算',
+  '/work-orders': '维修保洁',
   '/meter-readings': '抄表',
   '/leases': '租约管理',
   '/apartments': '公寓房间',
@@ -51,6 +53,7 @@ const MENU_KEYS = [
   '/',
   '/bills',
   '/checkouts',
+  '/work-orders',
   '/meter-readings',
   '/leases',
   '/apartments',
@@ -168,6 +171,12 @@ export default function AdminLayout() {
             icon: <ThunderboltOutlined />,
             label: '抄表',
             path: '/meter-readings',
+          },
+          {
+            key: '/work-orders',
+            icon: <ToolOutlined />,
+            label: '维修保洁',
+            path: '/work-orders',
           },
           {
             key: '/checkouts',

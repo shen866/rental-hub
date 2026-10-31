@@ -8,7 +8,7 @@ import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { SettlementBillService } from '../../bills';
+import { PaymentsService, SettlementBillService } from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
@@ -50,6 +50,7 @@ export class LeaseCheckoutService {
     private readonly rentSettlement: RentSettlementService,
     private readonly depositSettlement: DepositSettlementService,
     private readonly settlementBills: SettlementBillService,
+    private readonly payments: PaymentsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
@@ -63,10 +64,11 @@ export class LeaseCheckoutService {
    */
   async terminateLease(
     leaseId: string,
-    dto: TerminateLeaseDto,
+    dto: TerminateLeaseDto & { deferDepositRefund?: boolean },
     operatorId: string,
+    transactionManager?: EntityManager,
   ): Promise<TerminateLeaseResultDto | InitiateTerminationResultDto> {
-    return this.dataSource.transaction(async (manager) => {
+    const execute = async (manager: EntityManager) => {
       const context = await this.loadTerminationContext(leaseId, dto, manager);
       if (dto.initiateOnly) {
         // 房间保持占用（退租完成时才释放）；仅租约状态进入退租中
@@ -79,7 +81,10 @@ export class LeaseCheckoutService {
         };
       }
       return this.processLeaseTermination(context, dto, operatorId, manager);
-    });
+    };
+    return transactionManager
+      ? execute(transactionManager)
+      : this.dataSource.transaction(execute);
   }
 
   /**
@@ -131,6 +136,7 @@ export class LeaseCheckoutService {
         terminationReason:
           (checkout.terminationReason as TerminationReason | undefined) ?? null,
       };
+      await this.assertPeriodicSettled(lease.id, manager);
       const amounts = resolvePenaltyAmounts({
         depositAmount: lease.depositAmount,
         isEarly,
@@ -143,6 +149,7 @@ export class LeaseCheckoutService {
         amounts,
         manager,
       );
+      await this.settleCashMovement(collected, input, operatorId, manager);
       const settlement = await this.saveSettlementSnapshot(
         { context, dto: input, amounts, collected },
         manager,
@@ -239,6 +246,7 @@ export class LeaseCheckoutService {
     operatorId: string,
     manager: EntityManager,
   ) {
+    await this.assertPeriodicSettled(context.lease.id, manager);
     const amounts = resolvePenaltyAmounts({
       depositAmount: context.lease.depositAmount,
       isEarly: context.isEarly,
@@ -251,7 +259,7 @@ export class LeaseCheckoutService {
       amounts,
       manager,
     );
-    // 先完成出账与结算条目汇总，再把租约推进为退租中，避免 TERMINATING 停止补出账
+    await this.settleCashMovement(collected, dto, operatorId, manager);
     await this.leaseLifecycle.startTermination(manager, context.lease.id);
     const settlement = await this.saveSettlementSnapshot(
       { context, dto, amounts, collected },
@@ -295,6 +303,7 @@ export class LeaseCheckoutService {
       operatorId,
       terminateDate,
       manager,
+      dto.deferDepositRefund,
     );
     const items = [
       ...rentResult.rentItems,
@@ -371,7 +380,11 @@ export class LeaseCheckoutService {
       settlementBillId,
     });
     await this.roomLifecycle.releaseRoom(manager, lease.roomId);
-    await this.leaseLifecycle.completeTermination(manager, lease.id);
+    const early = isEarlyTermination(
+      lease.endDate,
+      checkout.terminateDate ?? startOfDay(businessDateStart()).toDate(),
+    );
+    await this.leaseLifecycle.completeTermination(manager, lease.id, early);
     await this.outbox.record(
       {
         eventType: DomainEventType.CheckoutSettled,
@@ -383,7 +396,57 @@ export class LeaseCheckoutService {
     );
   }
 
-  /** 周期账单未收余额：退租后保留待收，按原额走正常收款流程。 */
+  /** 退租前所有周期应收必须结清，禁止挂账退租。 */
+  private async assertPeriodicSettled(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const outstanding = await this.sumUnpaidPeriodic(leaseId, manager);
+    if (outstanding > 0)
+      throw new BadRequestException(
+        `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
+      );
+  }
+
+  /** 本次轧差净额必须当场收讫或退付，随后账单须处于已结清状态。 */
+  private async settleCashMovement(
+    collected: CollectedSettlement,
+    dto: LeaseSettlementInput,
+    operatorId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const billId = collected.settlementBillId;
+    const net = collected.settlementNetAmount;
+    if (!billId || net === 0) return;
+    if (net > 0) {
+      if (!dto.paymentMethod || dto.paymentAmount !== net)
+        throw new BadRequestException(
+          `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,
+        );
+      await this.payments.recordBillPayment(
+        billId,
+        operatorId,
+        { amount: net, method: dto.paymentMethod, note: '退租现场结清' },
+        manager,
+      );
+    } else {
+      if (!dto.refundMethod)
+        throw new BadRequestException('本次结算存在净退付，请登记退付方式');
+      await this.payments.recordRefund(
+        billId,
+        operatorId,
+        { amount: Math.abs(net), method: dto.refundMethod },
+        manager,
+      );
+    }
+    const bill = await manager.getRepository(Bill).findOneOrFail({
+      where: { id: billId },
+    });
+    if (bill.status !== BillStatus.PAID)
+      throw new BadRequestException('退租结算款尚未结清，不能完成退租');
+  }
+
+  /** 汇总退租前周期账单的未收余额。 */
   private async sumUnpaidPeriodic(
     leaseId: string,
     manager: EntityManager,
@@ -392,7 +455,7 @@ export class LeaseCheckoutService {
       where: {
         leaseId,
         source: BillSource.PERIODIC,
-        status: In([BillStatus.UNPAID, BillStatus.PENDING]),
+        status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },
     });
     return addMoney(

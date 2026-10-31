@@ -60,9 +60,14 @@ const setup = () => {
     check: jest.fn().mockResolvedValue([]),
     execute: jest.fn(),
   };
+  const operationImporter = {
+    check: jest.fn().mockReturnValue([]),
+    execute: jest.fn(),
+  };
   const importer = new MigrationImporter(
     apartmentImporter as never,
     historyImporter as never,
+    operationImporter as never,
   );
   return {
     manager,

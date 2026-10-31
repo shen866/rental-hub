@@ -7,9 +7,9 @@ import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
   useLedgerControllerOverview,
-  useMasterLeasesControllerExpiring,
   useMeterReadingsControllerListTasks,
   usePaymentsControllerList,
+  useRemindersControllerList,
 } from '@rental-hub/api-client';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import {
@@ -57,8 +57,6 @@ export function useDashboardData() {
   const pendingSummaryQuery = useBillsControllerPendingSummary();
   const pendingSummary = pendingSummaryQuery.data?.data ?? null;
   const pendingTotal = pendingSummary?.pendingAmount ?? 0;
-  const dueTodayCount = pendingSummary?.dueTodayCount ?? 0;
-  const dueTodayTotal = pendingSummary?.dueTodayAmount ?? 0;
 
   // 最早逾期账单：列表按「逾期在前、截止日升序」排序，第一条即最早逾期
   const earliestOverdueQuery = useBillsControllerList({
@@ -66,15 +64,6 @@ export function useDashboardData() {
     pageSize: 1,
   });
   const earliestOverdue = earliestOverdueQuery.data?.data?.items[0];
-
-  // 拿房合同到期（待办）：未来 30 天内到期 + 已到期仍未处置
-  const expiringMasterLeasesQuery = useMasterLeasesControllerExpiring();
-  const expiringMasterLeases = useMemo(() => {
-    const expiringSoon =
-      expiringMasterLeasesQuery.data?.data?.expiringSoon ?? [];
-    const expired = expiringMasterLeasesQuery.data?.data?.expired ?? [];
-    return { expiringSoon, expired };
-  }, [expiringMasterLeasesQuery.data]);
 
   // 抄表任务（口径同「抄表任务」页，含未来 3 天内出账的任务）。接口需 bill:view 权限，
   // 失败（如 403）时静默降级：tasks 为空，抄表相关待办自动隐藏
@@ -113,6 +102,11 @@ export function useDashboardData() {
         : sum;
     }, 0);
   }, [paymentsQuery.data, month]);
+  const remindersQuery = useRemindersControllerList();
+  const reminders = useMemo(
+    () => remindersQuery.data?.data ?? [],
+    [remindersQuery.data],
+  );
 
   return {
     month,
@@ -125,11 +119,9 @@ export function useDashboardData() {
     overdueSummary,
     earliestOverdue,
     pendingTotal,
-    dueTodayCount,
-    dueTodayTotal,
-    expiringMasterLeases,
     meterTodoCount,
     upcomingSummary,
     monthCollected,
+    reminders,
   };
 }

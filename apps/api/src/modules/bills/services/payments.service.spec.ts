@@ -10,7 +10,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService, LeaseQueryService } from '../../leases';
+import {
+  DepositService,
+  LeaseLifecycleService,
+  LeaseQueryService,
+} from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
@@ -200,6 +204,10 @@ describe('PaymentsService', () => {
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
         { provide: OutboxPublisher, useValue: outbox },
+        {
+          provide: LeaseLifecycleService,
+          useValue: { activateAfterInitialPayment: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(PaymentsService);
@@ -219,7 +227,7 @@ describe('PaymentsService', () => {
         totalAmount: 1050,
         confirmedAmount: 1050,
         paidAmount: 400,
-        status: BillStatus.UNPAID,
+        status: BillStatus.PARTIAL,
       });
     });
 
@@ -278,7 +286,7 @@ describe('PaymentsService', () => {
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd1',
         1000,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
@@ -315,14 +323,14 @@ describe('PaymentsService', () => {
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd-room',
         200,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd-key',
         0,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
@@ -807,14 +815,14 @@ describe('PaymentsService', () => {
       expect(allocationsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ billId: 'b2', amount: 200 }),
       );
-      // b1 收齐 → PAID；b2 部分 → UNPAID
+      // b1 收齐 → PAID；b2 部分 → PARTIAL
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ status: BillStatus.PAID }),
       );
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b2',
-        expect.objectContaining({ status: BillStatus.UNPAID }),
+        expect.objectContaining({ status: BillStatus.PARTIAL }),
       );
     });
 

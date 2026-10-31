@@ -43,7 +43,11 @@ import { PaymentAllocation } from '../entities/payment-allocation.entity';
 dayjs.extend(utc);
 
 /** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
-const OPEN_BILL_STATUSES = [BillStatus.UNPAID, BillStatus.PENDING];
+const OPEN_BILL_STATUSES = [
+  BillStatus.UNPAID,
+  BillStatus.PARTIAL,
+  BillStatus.PENDING,
+];
 
 /** 账单列表/计数/分组共用的筛选条件 */
 interface BillFilters {
@@ -641,8 +645,13 @@ export class BillsService {
     id: string,
     operatorId: string | null = null,
     reason = '经办人作废',
-  ) {
-    await this.dataSource.transaction(async (manager) => {
+    manager?: EntityManager,
+  ): Promise<Bill | null> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.void(id, operatorId, reason, transaction),
+      );
+    {
       const bill = await this.loadBillForUpdate(manager, id);
       this.assertBillNotInImport(bill);
       this.assertBillVoidable(bill);
@@ -668,7 +677,7 @@ export class BillsService {
         await this.billingCursor.resetIfAfter(
           manager,
           bill.leaseId,
-          bill.billingDate,
+          bill.periodStart,
         );
       }
       // 合并口径下一张账单可挂多笔押金（首期押金条目）；作废时一并清理未收押金台账
@@ -678,7 +687,7 @@ export class BillsService {
           await this.depositService.remove(deposit.id, manager);
         }
       }
-    });
+    }
 
     return this.bills().findOne({ where: { id }, relations: { items: true } });
   }
@@ -711,17 +720,6 @@ export class BillsService {
     return this.dataSource
       .getRepository(BillAudit)
       .find({ where: { billId: id }, order: { createdAt: 'DESC' } });
-  }
-
-  /** 删除账单：仅允许零额的已结清/已作废账单，且必须不存在任何收退款流水（流水是只增台账事实） */
-  async remove(id: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const bill = await this.loadBillForUpdate(manager, id);
-      this.assertBillNotInImport(bill);
-      this.assertBillDeletable(bill);
-      await this.assertNoBillCashFlow(manager, bill, '删除');
-      await manager.getRepository(Bill).delete(id);
-    });
   }
 
   /**
@@ -763,18 +761,6 @@ export class BillsService {
       bill.status !== BillStatus.PENDING
     ) {
       throw new BadRequestException('当前账单状态不允许此操作');
-    }
-  }
-
-  /** 删除状态前置：仅零额的已结清/已作废账单可删除 */
-  private assertBillDeletable(bill: Bill): void {
-    const isZeroAmountDeletable =
-      (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
-      bill.totalAmount === 0;
-    if (!isZeroAmountDeletable) {
-      throw new BadRequestException(
-        `当前账单状态不允许删除（状态：${bill.status}，金额：${bill.totalAmount}，已付：${bill.paidAmount}）`,
-      );
     }
   }
 

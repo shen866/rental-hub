@@ -6,7 +6,6 @@ import {
   useExpensesControllerFailures,
   useExpensesControllerGenerate,
   useExpensesControllerList,
-  useExpensesControllerRemove,
   useExpensesControllerRetryFailure,
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
@@ -49,7 +48,7 @@ export default function ExpensesPage() {
   const [utility, setUtility] = useState<Expense | null>(null);
   const [detailId, setDetailId] = useState('');
   const [danger, setDanger] = useState<{
-    action: 'void' | 'remove';
+    action: 'void';
     expense: Expense;
   } | null>(null);
   const { page, pageSize, setPage, resetPage } = useServerPagination();
@@ -103,18 +102,6 @@ export default function ExpensesPage() {
       },
     },
   });
-  const remove = useExpensesControllerRemove({
-    mutation: {
-      onSuccess() {
-        Toast.show('应付已删除');
-        setDanger(null);
-        refresh();
-      },
-      onError(error) {
-        Toast.show(errorMessage(error));
-      },
-    },
-  });
   const expenses = query.data?.data.items ?? [];
   const leaseNames = new Map(
     (leases.data?.data.items ?? []).map((lease) => [
@@ -122,8 +109,7 @@ export default function ExpensesPage() {
       `${lease.apartment.name} · ${lease.landlord.name}`,
     ]),
   );
-  const pending =
-    danger?.action === 'void' ? voidExpense.isPending : remove.isPending;
+  const pending = voidExpense.isPending;
   return (
     <ModuleLayout>
       <Can permission={PERMISSIONS.expenseManage}>
@@ -290,18 +276,6 @@ export default function ExpensesPage() {
                       登记追回
                     </Button>
                   )}
-                  {(expense.status === 'VOID' ||
-                    (expense.status === 'PAID' && expense.totalAmount === 0)) &&
-                    !hasCash && (
-                      <Button
-                        size="mini"
-                        color="danger"
-                        fill="none"
-                        onClick={() => setDanger({ action: 'remove', expense })}
-                      >
-                        删除
-                      </Button>
-                    )}
                 </Can>
               </div>
               {detailId === expense.id && (
@@ -360,15 +334,12 @@ export default function ExpensesPage() {
       />
       <ConfirmSheet
         open={!!danger}
-        title={danger?.action === 'void' ? '作废应付' : '删除应付'}
-        description="后端将校验当前状态和现金流，操作结果会保留在业务记录中。"
+        title="作废应付"
+        description="作废保留原记录与审计事实，不会物理删除。"
         loading={pending}
         onClose={() => setDanger(null)}
         onConfirm={() => {
-          if (!danger) return;
-          if (danger.action === 'void')
-            voidExpense.mutate({ id: danger.expense.id });
-          else remove.mutate({ id: danger.expense.id });
+          if (danger) voidExpense.mutate({ id: danger.expense.id });
         }}
       />
     </ModuleLayout>

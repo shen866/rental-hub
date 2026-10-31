@@ -11,11 +11,13 @@ type LeaseDraft = {
   endDate?: string;
   autoRenew: boolean;
   rentAmount?: number | null;
+  managementFee?: number | null;
+  paymentDay?: number | null;
   waterUnitPrice?: number | null;
   powerUnitPrice?: number | null;
 };
 
-/** 编辑当前契约允许调整的租约条款，不覆盖费用快照等其他字段。 */
+/** 编辑合同条款，水电价格在新房源中只读。 */
 export default function LeaseEditForm({
   lease,
   open,
@@ -40,6 +42,8 @@ export default function LeaseEditForm({
       },
     },
   });
+  const isManagementMode =
+    lease.room.apartment.pricingMode === 'MANAGEMENT_FEE';
   return (
     <FormSheet
       open={open}
@@ -56,6 +60,8 @@ export default function LeaseEditForm({
           endDate: lease.endDate ?? '',
           autoRenew: lease.autoRenew,
           rentAmount: lease.rentAmount,
+          managementFee: lease.managementFee,
+          paymentDay: lease.paymentDay,
           waterUnitPrice: lease.waterUnitPrice,
           powerUnitPrice: lease.powerUnitPrice,
         }}
@@ -66,6 +72,8 @@ export default function LeaseEditForm({
               endDate: values.endDate || undefined,
               autoRenew: values.autoRenew,
               rentAmount: values.rentAmount ?? undefined,
+              managementFee: values.managementFee ?? undefined,
+              paymentDay: values.paymentDay ?? undefined,
               waterUnitPrice: values.waterUnitPrice ?? undefined,
               powerUnitPrice: values.powerUnitPrice ?? undefined,
             },
@@ -90,18 +98,32 @@ export default function LeaseEditForm({
           <NumberInput min={1} />
         </Form.Item>
         <Form.Item
-          name="waterUnitPrice"
-          label="水费单价"
+          name="managementFee"
+          label="每期管理费"
           rules={[{ required: true }]}
         >
-          <NumberInput min={1} />
+          <NumberInput min={0} />
+        </Form.Item>
+        <Form.Item
+          name="paymentDay"
+          label="每期付款日"
+          rules={[{ required: true }]}
+        >
+          <NumberInput min={1} max={31} />
+        </Form.Item>
+        <Form.Item
+          name="waterUnitPrice"
+          label={isManagementMode ? '水费结算价（只读）' : '水费单价'}
+          rules={[{ required: true }]}
+        >
+          <NumberInput min={0.01} disabled={isManagementMode} />
         </Form.Item>
         <Form.Item
           name="powerUnitPrice"
-          label="电费单价"
+          label={isManagementMode ? '电费结算价（只读）' : '电费单价'}
           rules={[{ required: true }]}
         >
-          <NumberInput min={1} />
+          <NumberInput min={0.01} disabled={isManagementMode} />
         </Form.Item>
       </Form>
     </FormSheet>

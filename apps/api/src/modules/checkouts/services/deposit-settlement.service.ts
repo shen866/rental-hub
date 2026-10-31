@@ -36,7 +36,9 @@ export class DepositSettlementService {
     operatorId: string,
     terminateDate: Date,
     manager: EntityManager,
+    deferRefund = false,
   ): Promise<DepositSettlementResult> {
+    if (deferRefund) return { items: [], refundedAmount: 0 };
     // 押金实收以账单收款为准同步 CHARGE 流水（流水是唯一事实源）
     const initialDeposits = await this.depositService.findByLeaseId(
       lease.id,

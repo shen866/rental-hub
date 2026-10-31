@@ -22,6 +22,7 @@ export enum BillCategory {
   RENT = 'RENT',
   UTILITY = 'UTILITY',
   FEE = 'FEE',
+  REPAIR = 'REPAIR',
   DEPOSIT = 'DEPOSIT',
   OTHER = 'OTHER',
 }

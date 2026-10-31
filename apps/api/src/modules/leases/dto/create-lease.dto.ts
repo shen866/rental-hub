@@ -1,32 +1,18 @@
-import { Type } from 'class-transformer';
 import {
-  IsArray,
   IsBoolean,
   IsDateString,
   IsEnum,
-  IsIn,
+  IsInt,
   IsNumber,
   IsOptional,
   IsPositive,
   IsString,
   IsUUID,
+  Max,
   Min,
-  ValidateNested,
 } from 'class-validator';
-import { LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { RentCycle } from '../entities/lease.entity';
 
-/** 租约附加费用项：选择字典类型 + 每期金额，名称由类型快照得出 */
-export class LeaseFeeItemDto {
-  @IsUUID()
-  feeTypeId: string;
-
-  /** 每期金额 */
-  @IsNumber()
-  @IsPositive()
-  amount: number;
-}
-
-/** 创建租约请求（初始状态仅支持 DRAFT/ACTIVE） */
 export class CreateLeaseDto {
   @IsUUID()
   roomId: string;
@@ -43,66 +29,56 @@ export class CreateLeaseDto {
   @IsEnum(RentCycle)
   rentCycle: RentCycle;
 
-  /** 每期租金 */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
+
   @IsNumber()
   @IsPositive()
   rentAmount: number;
 
-  /** 水费单价（元/吨） */
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  managementFee?: number;
+
+  @IsOptional()
   @IsNumber()
   @IsPositive()
-  waterUnitPrice: number;
+  waterUnitPrice?: number;
 
-  /** 电费单价（元/度） */
+  @IsOptional()
   @IsNumber()
   @IsPositive()
-  powerUnitPrice: number;
+  powerUnitPrice?: number;
 
-  /** 房租押金 */
   @IsOptional()
   @IsNumber()
   @Min(0)
   roomDepositAmount?: number;
 
-  /** 钥匙押金 */
   @IsOptional()
   @IsNumber()
   @Min(0)
   keyDepositAmount?: number;
 
-  /** 初始水表读数（ACTIVE 时写入，月份为起租日所在月） */
   @IsOptional()
   @IsNumber()
   @Min(0)
   initialWaterReading?: number;
 
-  /** 初始电表读数 */
   @IsOptional()
   @IsNumber()
   @Min(0)
   initialPowerReading?: number;
 
-  /** 初始状态，缺省为 DRAFT */
-  @IsOptional()
-  @IsIn([LeaseStatus.DRAFT, LeaseStatus.ACTIVE])
-  status?: LeaseStatus.DRAFT | LeaseStatus.ACTIVE;
-
-  /**
-   * 到期是否自动续租（F-21，缺省 true）：
-   * 到期双方均未提出退租时自动转入「不定期」（无固定结束日），关闭则到期转为已到期等待退租。
-   */
   @IsOptional()
   @IsBoolean()
   autoRenew?: boolean;
 
-  /** 备注 */
   @IsOptional()
   @IsString()
   note?: string;
-
-  @IsOptional()
-  @IsArray()
-  @ValidateNested({ each: true })
-  @Type(() => LeaseFeeItemDto)
-  fees?: LeaseFeeItemDto[];
 }

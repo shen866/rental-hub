@@ -9,3 +9,4 @@ export { default as SettingsPage } from './SettingsPage';
 export { default as TeamPage } from './TeamPage';
 export { default as CheckoutDetailPage } from './CheckoutDetailPage';
 export { default as MasterLeaseDetailPage } from './MasterLeaseDetailPage';
+export { default as WorkOrdersPage } from './WorkOrdersPage';

@@ -13,10 +13,7 @@ import {
   LeaseStatus,
   RentCycle,
 } from '../../leases/entities/lease.entity';
-import {
-  LeaseFee,
-  LeaseFeeCategory,
-} from '../../leases/entities/lease-fee.entity';
+import { LeaseFee } from '../../leases/entities/lease-fee.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import {
   DepositTransaction,
@@ -104,10 +101,13 @@ const setup = () => {
     },
   } as unknown as EntityManager;
   const givenApartment = (apartment: object | null = null) => {
-    const resolved = apartment ?? {
-      id: 'apt-1',
-      name: '阳光公寓',
-      status: ApartmentStatus.DELIVERED,
+    const resolved = {
+      currentMasterLeaseId: 'ml-1',
+      ...(apartment ?? {
+        id: 'apt-1',
+        name: '阳光公寓',
+        status: ApartmentStatus.DELIVERED,
+      }),
     };
     const builder = {
       where: () => ({
@@ -624,12 +624,9 @@ describe('HistoryImporter.execute', () => {
       '台账.xlsx',
       'op-1',
     );
-    expect(repos.get(LeaseFee)!.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: LeaseFeeCategory.MANAGEMENT,
-        amount: 80,
-      }),
-    );
+    expect(repos.get(Lease)!.update).toHaveBeenCalledWith('lease-1', {
+      managementFee: 80,
+    });
   });
 
   it('注入 resolver 时按预解析公寓落地，resolver 返回 null 抛错回滚', async () => {
@@ -638,6 +635,7 @@ describe('HistoryImporter.execute', () => {
     const resolved = {
       id: 'apt-9',
       name: '同文件公寓',
+      currentMasterLeaseId: 'ml-9',
       status: ApartmentStatus.DELIVERED,
     } as Apartment;
     const { outcomes } = await importer.execute(

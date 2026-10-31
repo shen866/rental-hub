@@ -78,9 +78,19 @@ export default function FinancePage() {
     <ModuleLayout>
       <div className="finance-metrics">
         <Metric label="本月应收" value={money(overview?.receivable ?? 0)} />
+        <Metric
+          label="预期应收"
+          value={money(overview?.expectedReceivable ?? 0)}
+        />
         <Metric label="本月应付" value={money(overview?.payable ?? 0)} />
         <Metric label="本月毛利" value={money(overview?.grossProfit ?? 0)} />
+        <Metric
+          label="管理费收入"
+          value={money(overview?.managementFee ?? 0)}
+        />
         <Metric label="当前待收" value={money(pending?.pendingAmount ?? 0)} />
+        <Metric label="空置成本" value={money(overview?.vacancyCost ?? 0)} />
+        <Metric label="单元空置日" value={overview?.vacancyDays ?? 0} />
       </div>
       <SectionTitle title="现金流水" />
       <Tabs

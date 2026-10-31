@@ -81,6 +81,12 @@ const managementEntries: readonly FunctionEntry[] = [
     permission: PERMISSIONS.masterLeaseView,
   },
   {
+    label: '维修保洁',
+    path: '/work-orders',
+    icon: <FillinOutline />,
+    permission: PERMISSIONS.workOrderView,
+  },
+  {
     label: '退租结算',
     path: '/checkouts',
     icon: <UndoOutline />,

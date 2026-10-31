@@ -9,7 +9,8 @@ apps/api/
 ├── src/
 │   ├── modules/        # 业务域模块：apartments / auth / bills / checkouts / events /
 │   │                   # expenses / identity / imports / investments（投资测算）/ landlords /
-│   │                   # leases / ledger / master-leases / setup / tenants
+│   │                   # leases / ledger / master-leases / setup / tenants /
+│   │                   # reminders / work-orders / audit
 │   │                   # 每个域内可拆 Data（只读查询）/ 写入 / 生命周期模块
 │   ├── common/         # decorators / dto / filters / guards / interceptors / utils
 │   ├── config/         # app.config / database.config / env.validation（zod 校验）
@@ -40,23 +41,25 @@ apps/api/
 
 ## 数据归属与唯一写入口
 
-| 数据                     | 归属模块      | 写入入口                                                                                      |
-| ------------------------ | ------------- | --------------------------------------------------------------------------------------------- |
-| 房间档案与状态           | apartments    | `RoomLifecycleService`（签约/激活/退租/作废/拿房终止/导入/人工编辑）                          |
-| 账单、费用项、抄表、收款 | bills         | `BillingEngineService` / `SettlementBillService` / `MeterReadingsService` / `PaymentsService` |
-| 租约状态、租约费用       | leases        | `LeaseLifecycleService` / `LeasesService`                                                     |
-| 租客押金与押金流水       | leases        | `DepositService`（`LeaseDepositModule`）                                                      |
-| 验收单、结算单           | checkouts     | `LeaseCheckoutService` / `CheckoutVoidService` / `LandlordCheckoutService`                    |
-| 拿房合同状态             | master-leases | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
-| 房东押金与押金流水       | master-leases | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
-| 应付、付款               | expenses      | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
-| 领域事件                 | events        | `OutboxPublisher`（与业务变更同事务写入）                                                     |
+| 数据                     | 归属模块       | 写入入口                                                                                      |
+| ------------------------ | -------------- | --------------------------------------------------------------------------------------------- |
+| 房间档案与状态           | apartments     | `RoomLifecycleService`（签约/激活/退租/作废/拿房终止/导入/人工编辑）                          |
+| 账单、费用项、抄表、收款 | bills          | `BillingEngineService` / `SettlementBillService` / `MeterReadingsService` / `PaymentsService` |
+| 租约状态、租约费用       | leases         | `LeaseLifecycleService` / `LeasesService`                                                     |
+| 租客押金与押金流水       | leases         | `DepositService`（`LeaseDepositModule`）                                                      |
+| 验收单、结算单           | checkouts      | `LeaseCheckoutService` / `CheckoutVoidService` / `LandlordCheckoutService`                    |
+| 拿房合同状态             | master-leases  | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
+| 房东押金与押金流水       | master-leases  | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
+| 应付、付款               | expenses       | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
+| 工单与费用归属           | work-orders    | `WorkOrdersService`（完工事务内调用 bills / expenses 公开服务）                               |
+| 期初应收/应付            | bills/expenses | `BillingEngineService.createOpeningReceivable` / `ManualExpensesService.createOpeningPayable` |
+| 领域事件                 | events         | `OutboxPublisher`（与业务变更同事务写入）                                                     |
 
 跨域写服务必须接收调用方 `EntityManager` 并留在同一事务；不得在子服务内擅自开启新事务。历史迁移导入仍是存量多域直写豁免，新增导入逻辑优先复用上述写入服务。
 
 ## 同步流程与后台任务
 
-- **请求内同步完成**：签约、激活、退租结算、收款/退款/冲正、普通拿房终止、房间状态变更。请求结束即返回最终状态。
+- **请求内同步完成**：待首款签约、首期款核销后激活、现场结清后退租、收款/退款/冲正、普通拿房终止、房间状态变更。请求结束即返回最终状态。人工直接激活租约与挂账退租均已移除。
 - **后台任务**：强制清退。接口返回 202 + `taskId`，任务/步骤表记录进度；只有 `FAILED` 任务可重试，重试沿用原请求并跳过已成功步骤；应用启动时把中断的 `RUNNING` 任务恢复为 `PENDING` 继续执行；关闭时停止领取新任务并等待在途任务完成。
 - 强制清退期间拿房合同为 `TERMINATING`：仍占用公寓、禁止新合同，但不参与续租/自动到期/周期出账。失败保留该状态并通过任务入口重试。
 
