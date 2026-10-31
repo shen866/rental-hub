@@ -1,5 +1,8 @@
-import { Form, Toast } from 'antd-mobile';
-import { useCheckoutsControllerSettle } from '@rental-hub/api-client';
+import { Dialog, Form, Toast } from 'antd-mobile';
+import {
+  useCheckoutsControllerSettle,
+  type Checkout,
+} from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
 import { errorMessage } from '../../lib/format';
 import TerminationSettlementFields from '../leases/TerminationSettlementFields';
@@ -10,11 +13,13 @@ import {
 
 /** 移动端两阶段退租结算，现场收退完成后才提交状态流转。 */
 export default function CheckoutSettleForm({
+  checkout,
   checkoutId,
   open,
   onClose,
   onSaved,
 }: {
+  checkout?: Checkout;
   checkoutId: string;
   open: boolean;
   onClose: () => void;
@@ -33,6 +38,17 @@ export default function CheckoutSettleForm({
       },
     },
   });
+
+  /** 确认结算影响后，再提交后端统一轧差。 */
+  const submit = async (values: SettlementDraft) => {
+    const confirmed = await Dialog.confirm({
+      title: '确认退租结算',
+      content: '租金、水电、定损和押金将由后端统一轧差，提交后以结算结果为准。',
+    });
+    if (!confirmed) return;
+    settle.mutate({ id: checkoutId, data: toSettlementDto(values) });
+  };
+
   return (
     <FormSheet
       open={open}
@@ -47,13 +63,14 @@ export default function CheckoutSettleForm({
         layout="vertical"
         initialValues={{
           rentSettlementMode: 'MONTHLY',
-          inspectionNote: '',
+          damageDeduction: checkout?.damageDeduction ?? null,
+          finalWaterReading: checkout?.finalWaterReading ?? null,
+          finalPowerReading: checkout?.finalPowerReading ?? null,
+          inspectionNote: checkout?.inspectionNote ?? '',
           paymentMethod: 'BANK_TRANSFER',
           refundMethod: 'BANK_TRANSFER',
         }}
-        onFinish={(values: SettlementDraft) =>
-          settle.mutate({ id: checkoutId, data: toSettlementDto(values) })
-        }
+        onFinish={(values: SettlementDraft) => void submit(values)}
       >
         <TerminationSettlementFields showRefund />
       </Form>

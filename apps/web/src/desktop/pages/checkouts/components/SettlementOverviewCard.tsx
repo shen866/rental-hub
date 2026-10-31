@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Typography } from 'antd';
+import { Alert, Flex, Typography } from 'antd';
 import type { Settlement } from '@rental-hub/api-client';
 import RefundButton from '../../../components/RefundButton';
 import StatusTag from '../../../components/StatusTag';
@@ -16,14 +16,13 @@ interface SettlementOverviewCardProps {
   isVoided: boolean;
   voidReason?: string | null;
   voidedAt?: string | null;
-  /** 租客侧退租才需要收款/退付动作（房东侧无结算账单） */
+  /** 租客侧退租才需要退付动作（房东侧无结算账单） */
   isTenantSide: boolean;
-  onCollect: () => void;
   onRefunded: () => void;
 }
 
 /**
- * 结算概览：净额大数字 + 收付进度 + 主操作（去收款 / 登记退付）+ 作废提示。
+ * 结算概览：净额大数字 + 收付进度 + 登记退付 + 作废提示。
  * 页面第一屏回答三件事：轧差多少、收付到哪步、下一步做什么。
  */
 export default function SettlementOverviewCard({
@@ -34,7 +33,6 @@ export default function SettlementOverviewCard({
   voidReason,
   voidedAt,
   isTenantSide,
-  onCollect,
   onRefunded,
 }: SettlementOverviewCardProps) {
   const net = settlement?.settlementNetAmount ?? null;
@@ -110,16 +108,8 @@ export default function SettlementOverviewCard({
           </Flex>
         </div>
 
-        {isTenantSide && pendingBill && bill && (
-          <div>
-            {bill.totalAmount > 0 ? (
-              <Button type="primary" onClick={onCollect}>
-                去收款
-              </Button>
-            ) : bill.totalAmount < 0 ? (
-              <RefundButton billId={bill.id} onSuccess={onRefunded} />
-            ) : null}
-          </div>
+        {isTenantSide && pendingBill && bill && bill.totalAmount < 0 && (
+          <RefundButton billId={bill.id} onSuccess={onRefunded} />
         )}
       </Flex>
     </div>

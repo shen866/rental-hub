@@ -143,18 +143,12 @@ export default function CheckoutDetailPage() {
         </div>
       </section>
       <div className="room-list-actions">
-        {checkout.settlementBillId && (
+        {/* 结算账单在办理结算后才产生；待结算（INSPECTED）状态不展示，VOID 为作废留痕可查看 */}
+        {checkout.settlementBillId && checkout.status !== 'INSPECTED' && (
           <Button
             onClick={() => void navigate(`/bills/${checkout.settlementBillId}`)}
           >
             查看结算账单
-          </Button>
-        )}
-        {tenantSide && (
-          <Button
-            onClick={() => void navigate(`/bills?lease=${checkout.leaseId}`)}
-          >
-            去收款
           </Button>
         )}
         {checkout.status === 'INSPECTED' && tenantSide && (

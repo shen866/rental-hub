@@ -43,6 +43,7 @@ export const statusText = (status: string) =>
     VOID: '已作废',
     WRITTEN_OFF: '已核销',
     REFUND_PENDING: '待退付',
+    INSPECTED: '待结算',
     SETTLED: '已结算',
     PENDING_CHECKOUT: '待结算',
     DELIVERED: '经营中',

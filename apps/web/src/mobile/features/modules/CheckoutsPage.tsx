@@ -1,16 +1,30 @@
-import { Button } from 'antd-mobile';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useDepositsControllerList } from '@rental-hub/api-client';
-import { ListState, Status } from '../../components/UI';
+import {
+  useDepositsControllerList,
+  type Checkout,
+} from '@rental-hub/api-client';
+import { PERMISSIONS, usePermission } from '../../auth/permissions';
+import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
-import { date, statusText } from '../../lib/format';
 import CheckoutCard from './CheckoutCard';
+import CheckoutSettleForm from './CheckoutSettleForm';
 import ModuleLayout from './ModuleLayout';
 
-/** 同时展示租客退租与房东退房，押金余额取自当前押金台账。 */
+const statusPriority = {
+  INSPECTED: 0,
+  SETTLED: 1,
+  VOID: 2,
+} as const;
+
+/** 同时展示租客退租与房东退房，优先处理待结算验收单。 */
 export default function CheckoutsPage() {
   const navigate = useNavigate();
-  const { checkouts, loading, checkoutsError, retry } = useRentalData();
+  const can = usePermission();
+  const { checkouts, loading, checkoutsError, refresh, retry } =
+    useRentalData();
+  const [settleTarget, setSettleTarget] = useState<Checkout | null>(null);
+  const [settleOpen, setSettleOpen] = useState(false);
   const depositsQuery = useDepositsControllerList({ pageSize: 1000 });
   const balances = new Map<string, number>();
   (depositsQuery.data?.data.items ?? []).forEach((deposit) => {
@@ -22,44 +36,56 @@ export default function CheckoutsPage() {
         deposit.refundedAmount,
     );
   });
+  const sortedCheckouts = [...checkouts].sort(
+    (left, right) => statusPriority[left.status] - statusPriority[right.status],
+  );
+  const pendingCount = checkouts.filter(
+    (checkout) => checkout.status === 'INSPECTED',
+  ).length;
+
   return (
     <ModuleLayout>
       <section className="checkout-list">
+        {pendingCount > 0 && (
+          <div className="checkout-summary">
+            <span>{pendingCount} 项待结算</span>
+            <strong>待处理已置顶</strong>
+          </div>
+        )}
         <ListState
           loading={loading || depositsQuery.isLoading}
           error={checkoutsError ?? depositsQuery.error}
           onRetry={() => void retry()}
           empty={!checkouts.length}
+          emptyText="暂无退租验收单"
         />
-        {checkouts.map((checkout) => (
-          <div key={checkout.id}>
-            {checkout.lease ? (
-              <CheckoutCard
-                checkout={checkout}
-                depositBalance={balances.get(checkout.leaseId)}
-              />
-            ) : (
-              <div className="checkout-card">
-                <div className="checkout-top">
-                  <h2>
-                    {checkout.masterLease?.apartment?.name} ·{' '}
-                    {checkout.masterLease?.landlord?.name}
-                  </h2>
-                  <Status>{statusText(checkout.status)}</Status>
-                </div>
-                <p>房东退房 · {date(checkout.terminateDate)}</p>
-              </div>
-            )}
-            <Button
-              block
-              fill="none"
-              onClick={() => void navigate(`/checkouts/${checkout.id}`)}
-            >
-              查看结算详情
-            </Button>
-          </div>
+        {sortedCheckouts.map((checkout) => (
+          <CheckoutCard
+            key={checkout.id}
+            checkout={checkout}
+            depositBalance={balances.get(checkout.leaseId)}
+            onClick={() => void navigate(`/checkouts/${checkout.id}`)}
+            onSettle={
+              can(PERMISSIONS.leaseManage) &&
+              checkout.lease &&
+              checkout.status === 'INSPECTED'
+                ? () => {
+                    setSettleTarget(checkout);
+                    setSettleOpen(true);
+                  }
+                : undefined
+            }
+          />
         ))}
       </section>
+      <CheckoutSettleForm
+        key={settleTarget?.id ?? 'none'}
+        checkout={settleTarget ?? undefined}
+        checkoutId={settleTarget?.id ?? ''}
+        open={settleOpen}
+        onClose={() => setSettleOpen(false)}
+        onSaved={() => void refresh()}
+      />
     </ModuleLayout>
   );
 }

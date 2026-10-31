@@ -30,7 +30,7 @@ const rentCycleText = (rentCycle: string) =>
 export default function LeaseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { bills, pendingByLease, refresh } = useRentalData();
+  const { bills, checkouts, pendingByLease, refresh } = useRentalData();
   const [paying, setPaying] = useState(false);
   const [billsOpen, setBillsOpen] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
@@ -86,6 +86,7 @@ export default function LeaseDetailPage() {
     (item) => item.leaseId === lease.id && item.status === 'UNPAID',
   );
   const canTerminate = lease.status === 'ACTIVE' || lease.status === 'EXPIRED';
+  const checkout = checkouts.find((item) => item.leaseId === lease.id);
 
   return (
     <div className="page detail-page">
@@ -181,10 +182,16 @@ export default function LeaseDetailPage() {
           <b>合同资料</b>
           <small>{lease.contracts.length} 份合同照片</small>
         </Button>
-        <Button fill="none" onClick={() => void navigate('/checkouts')}>
+        <Button
+          fill="none"
+          disabled={!checkout}
+          onClick={() => void navigate(`/checkouts/${checkout?.id}`)}
+        >
           <span>⇥</span>
-          <b>退租结算</b>
-          <small>验收与押金退付</small>
+          <b>退租验收</b>
+          <small>
+            {checkout ? '查看验收与押金退付' : '发起退租后生成验收单'}
+          </small>
         </Button>
         <Button fill="none" onClick={() => void navigate('/meter-readings')}>
           <span>⌁</span>
