@@ -1,0 +1,297 @@
+/* Shared detail content */
+.detail-hero,
+.tenant-hero,
+.lease-facts,
+.pending-strip,
+.lease-actions,
+.fee-section,
+.invoice-hero,
+.invoice-info,
+.invoice-actions,
+.safe-note,
+.room-section,
+.simple-list,
+.fact-section,
+.module-content {
+  margin-right: var(--page-gutter);
+  margin-left: var(--page-gutter);
+}
+
+.detail-hero {
+  padding: 24px 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.detail-hero h1 {
+  margin: 8px 0;
+  font-size: 27px;
+}
+
+.detail-hero > p {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.detail-metrics,
+.property-summary,
+.master-summary,
+.finance-metrics,
+.org-data {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.fact-section {
+  padding-top: 18px;
+}
+
+.room-list-actions,
+.master-lease-actions,
+.apartment-delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.contract-panel,
+.master-row,
+.investment-card,
+.import-batch,
+.reading-item,
+.checkout-card {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.contract-panel h3,
+.master-row h3,
+.investment-card h3 {
+  margin: 12px 0 7px;
+  font-size: 17px;
+}
+
+.contract-panel p,
+.master-row p,
+.investment-card p {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.contract-panel > div {
+  margin-top: 16px;
+}
+
+.tenant-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 0 20px;
+}
+
+.avatar.small {
+  width: 46px;
+  height: 46px;
+  font-size: 18px;
+}
+
+.tenant-hero > div:nth-child(2) {
+  flex: 1;
+}
+
+.tenant-hero h1 {
+  font-size: 22px;
+}
+
+.tenant-hero p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.lease-facts {
+  padding: 20px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.lease-facts h2 {
+  margin-bottom: 20px;
+  font-size: 16px;
+}
+
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 12px;
+}
+
+.fact-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.fact-grid span,
+.fact-section span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.fact-grid b,
+.fact-section b {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pending-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.pending-strip > div {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.pending-strip span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.pending-strip strong {
+  color: var(--danger);
+  font-size: 20px;
+}
+
+.lease-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 18px 0;
+}
+
+.lease-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.lease-actions button > span {
+  color: var(--primary);
+  font-size: 20px;
+}
+
+.lease-actions b {
+  font-size: 12px;
+}
+
+.lease-actions small {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.fee-section {
+  margin-top: 22px;
+}
+
+.fee-section > div:not(.section-title),
+.fact-section > div:not(.section-title) {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.fact-section b {
+  max-width: 68%;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.fee-section .fee-total b {
+  color: var(--primary);
+  font-size: 16px;
+}
+
+.invoice-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 0 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+.invoice-hero > span:nth-child(2) {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.invoice-hero > strong {
+  margin: 8px 0;
+  font-size: 36px;
+}
+
+.invoice-hero p {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.invoice-overdue > strong,
+.invoice-overdue p {
+  color: var(--danger);
+}
+
+.invoice-info {
+  padding: 20px 0 8px;
+}
+
+.invoice-info h3 {
+  margin-bottom: 16px;
+  font-size: 15px;
+}
+
+.invoice-info > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 0;
+  font-size: 12px;
+}
+
+.invoice-info span {
+  color: var(--muted);
+}
+
+.invoice-actions {
+  margin-top: 20px;
+}
+
+.safe-note {
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.7;
+  text-align: center;
+}

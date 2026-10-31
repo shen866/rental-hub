@@ -1,0 +1,327 @@
+/* 公寓与房间 */
+.apartment-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.apartment-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--text-1);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+  text-align: left;
+}
+
+.apartment-card > span {
+  display: block;
+  width: 100%;
+  padding: 14px;
+}
+
+.apartment-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.apartment-logo {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.apartment-card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.apartment-card-title > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apartment-card-title strong {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-title small,
+.rooms-apartment-strip small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-head > svg {
+  color: var(--text-3);
+}
+
+.apartment-card-metrics {
+  display: flex;
+  margin-top: 12px;
+}
+
+.apartment-card-metrics > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.apartment-card-metrics strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-metrics small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.apartment-occupancy {
+  display: block;
+  margin-top: 12px;
+}
+
+.apartment-occupancy > span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--text-3);
+}
+
+.rooms-apartment-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.rooms-apartment-strip .apartment-logo {
+  flex-basis: 38px;
+  width: 38px;
+  height: 38px;
+}
+
+.rooms-apartment-strip > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rooms-apartment-strip strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.rooms-page .filter-tabs,
+.leases-page .filter-tabs,
+.bills-page .filter-tabs {
+  margin-top: 10px;
+}
+
+.room-search-row,
+.bill-search-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.room-search-row .soft-search-bar,
+.bill-search-row .soft-search-bar {
+  flex: 1;
+}
+
+.view-toggle {
+  flex: 0 0 52px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.room-list {
+  margin-top: 10px;
+}
+
+.room-list-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.room-list-item + .room-list-item {
+  border-top: 0.5px solid var(--line);
+}
+
+.room-list-item > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+}
+
+.room-number {
+  display: flex;
+  flex: 0 0 46px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-number.rented {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.room-number.empty {
+  background: rgba(31, 35, 41, 0.05);
+  color: var(--text-2);
+}
+.room-number.expiring {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+.room-number small {
+  font-size: 9px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.room-list-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room-list-copy > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-list-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.room-list-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-list-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.room-list-price strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.room-list-price small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.room-matrix {
+  margin-top: 10px;
+}
+
+.room-floor {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.room-floor > h2 {
+  margin-bottom: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.room-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.room-grid .room-card {
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.room-grid .room-card::before,
+.room-grid .room-card > span > span,
+.room-grid .room-card small,
+.room-grid .room-card i {
+  display: none;
+}
+
+.room-grid .room-card.vacant {
+  border: 1px dashed rgba(31, 35, 41, 0.18);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.room-grid .room-card.checkout {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.room-card strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.room-card > span {
+  align-items: center;
+}

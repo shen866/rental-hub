@@ -1,0 +1,309 @@
+/* 抄表与二级业务卡片 */
+.module-content {
+  padding-top: 10px;
+}
+
+.module-content > button {
+  margin-top: 8px;
+}
+
+.module-content > .soft-selector {
+  margin-bottom: 10px;
+}
+
+.reading-item,
+.checkout-card,
+.contract-panel,
+.master-row,
+.investment-card,
+.import-batch {
+  margin: 10px 0;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.reading-head strong {
+  font-size: 14px;
+}
+.reading-head span,
+.checkout-card-meta,
+.contract-panel p,
+.master-row p,
+.investment-card p {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.reading-input {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.checkout-summary {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.checkout-card-status > svg {
+  color: var(--text-3);
+}
+
+.checkout-card-main .settlement-preview {
+  margin-bottom: 0;
+}
+
+.settlement-preview,
+.master-money {
+  background: var(--bg);
+}
+
+.detail-hero,
+.tenant-hero,
+.invoice-hero {
+  margin: 0 0 10px;
+  padding: 20px 16px;
+  border-bottom: none;
+  background: var(--card);
+}
+
+.detail-hero h1 {
+  font-size: 22px;
+}
+.detail-hero > p {
+  color: var(--text-3);
+}
+
+.detail-metrics,
+.property-summary,
+.master-summary,
+.finance-metrics,
+.org-data {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.lease-facts,
+.fee-section,
+.invoice-info,
+.fact-section,
+.finance-total,
+.finance-metrics,
+.account-section {
+  margin-top: 10px;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.pending-strip {
+  margin-top: 10px;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--red-soft);
+}
+
+.lease-actions button {
+  border: none;
+  background: var(--card);
+}
+
+.fee-section > div:not(.section-title),
+.fact-section > div:not(.section-title) {
+  border-bottom: 0.5px solid var(--line);
+}
+
+.simple-list,
+.room-section,
+.module-content,
+.fee-section,
+.fact-section,
+.invoice-info,
+.invoice-actions,
+.lease-actions,
+.pending-strip {
+  margin-right: 12px;
+  margin-left: 12px;
+}
+
+.task-list {
+  overflow: hidden;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.task-list-row {
+  padding: 0 14px;
+}
+
+.task-kind {
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.task-kind-收款,
+.task-kind-退租 {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.task-kind-续租 {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.ledger-list,
+.deposit-list,
+.contact-list,
+.team-list {
+  padding: 0 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.auth-page {
+  background: var(--bg);
+}
+
+.auth-card {
+  padding: 28px 20px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 8px 30px rgba(31, 35, 41, 0.06);
+}
+
+.meter-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.meter-filter-grid > section {
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.meter-filter-grid > section > span {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.meter-filter-grid .soft-selector {
+  font-size: 11px;
+}
+
+.meter-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+}
+
+.meter-batch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reading-room-title,
+.reading-room-title > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reading-room-title > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.reading-room-number {
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.meter-reading-inputs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.meter-reading-inputs > button {
+  grid-column: 1 / -1;
+}
+
+.reading-usage {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.reading-usage strong {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.page-form .form-two {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.reading-head > .reading-room-title {
+  flex-direction: row;
+}
+
+.meter-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.meter-pick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  text-align: left;
+}
+
+.meter-pick-card > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.meter-pick-card small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.meter-pick-card strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
