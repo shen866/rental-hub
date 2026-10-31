@@ -55,7 +55,6 @@ export default function RoomsPage() {
     : 0;
   const handleRoomSelect = (room: RoomRecord): void => {
     const lease = findLease(room);
-    if (lease?.status === 'TERMINATING') return void navigate('/checkouts');
     if (lease) return void navigate(`/leases/${lease.id}`);
     if (room.status === 'VACANT' && can(PERMISSIONS.leaseManage))
       return void navigate(`/leases/new?roomId=${room.id}`);

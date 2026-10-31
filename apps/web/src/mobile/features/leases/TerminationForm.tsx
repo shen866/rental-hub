@@ -73,10 +73,14 @@ export default function TerminationForm({
       async onSuccess(response, variables) {
         await refresh();
         if (variables.data.initiateOnly) {
+          if (!response.data) {
+            Toast.show('退租接口未返回验收单');
+            return;
+          }
           Toast.show('退租已发起，验收单已创建');
           form.resetFields();
           onClose();
-          void navigate('/checkouts');
+          void navigate(`/checkouts/${response.data.checkoutId}`);
           return;
         }
         if (!response.data) {
