@@ -1,0 +1,127 @@
+/* 账单 */
+.bill-summary-hero {
+  padding: 16px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(135deg, #2f6bff, #4f8dff);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(47, 107, 255, 0.16);
+}
+
+.bill-summary-hero > span {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.bill-summary-hero > strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-summary-hero > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.bill-summary-hero > div > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bill-summary-hero small {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.bill-summary-hero b {
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-summary-hero .bill-overdue-value {
+  color: #ffd6d8;
+}
+
+.bill-list {
+  display: block;
+}
+
+.bill-list-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.bill-list-item + .bill-list-item {
+  border-top: 0.5px solid var(--line);
+}
+
+.bill-list-item > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+}
+
+.bill-list-icon {
+  display: flex;
+  flex: 0 0 40px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 16px;
+}
+
+.bill-list-icon small {
+  font-size: 9px;
+}
+
+.bill-list-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bill-list-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.bill-list-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-list-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.bill-list-amount > strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.bill-list-item.overdue .bill-list-amount > strong {
+  color: var(--red);
+}

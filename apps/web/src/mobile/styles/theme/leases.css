@@ -1,0 +1,90 @@
+/* 合同 */
+.leases-page > .soft-search-bar {
+  margin-top: 10px;
+}
+
+.lease-list {
+  gap: 10px;
+}
+
+.lease-card {
+  border: none;
+  border-radius: var(--card-radius);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.lease-card-main {
+  padding: 0;
+}
+
+.lease-card-main > span {
+  padding: 14px;
+}
+
+.lease-head {
+  width: 100%;
+}
+
+.lease-head > span:first-child {
+  gap: 2px;
+}
+
+.lease-head strong {
+  font-size: 14px;
+}
+.lease-head small {
+  color: var(--primary);
+  font-size: 11px;
+}
+
+.lease-facts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 0.85fr) minmax(0, 0.65fr);
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.lease-facts-row > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lease-facts-row small,
+.lease-ref {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.lease-facts-row strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lease-ref {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--line);
+}
+
+.lease-card-actions {
+  justify-content: flex-end;
+  min-height: 48px;
+  padding: 6px 12px;
+}
+
+.lease-card-actions > a {
+  margin-right: auto;
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.lease-card-actions .lease-settled {
+  color: var(--text-3);
+  font-size: 11px;
+}

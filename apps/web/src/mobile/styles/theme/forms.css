@@ -1,0 +1,106 @@
+/* 完整表单页 */
+.standalone-form-page {
+  padding: 0 0 calc(86px + env(safe-area-inset-bottom));
+}
+
+.standalone-form-content {
+  padding: 0 12px;
+}
+
+.form-section {
+  margin-top: 10px;
+  padding: 2px 14px 10px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.form-section > h2 {
+  padding: 10px 0 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.form-section-note {
+  padding: 4px 0 8px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.bottom-action {
+  position: fixed;
+  z-index: 40;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  width: min(100%, 480px);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  border-top: 0.5px solid var(--line);
+  background: var(--card);
+}
+
+.bottom-action > button {
+  min-height: 44px;
+}
+
+.bottom-action-secondary {
+  flex: 0 0 112px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sign-steps {
+  padding: 14px 18px 10px;
+  background: var(--card);
+}
+
+.picked-room {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.picked-room strong {
+  color: var(--primary);
+  font-size: 16px;
+}
+.picked-room span {
+  flex: 1;
+}
+
+.sign-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sign-summary .sign-summary-total {
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 0.5px solid var(--line);
+  color: var(--text-1);
+}
+
+.sign-summary-total strong {
+  color: var(--primary);
+}
+
+.form-popup-body {
+  background: var(--bg);
+}
+
+.form-popup-body > button {
+  min-height: 44px;
+}

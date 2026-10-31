@@ -1,0 +1,325 @@
+:root {
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei',
+    sans-serif;
+  color: #17211f;
+  background: #e7ebe8;
+  font-synthesis: none;
+  --page-bg: #f4f6f4;
+  --paper: #ffffff;
+  --ink: #17211f;
+  --muted: #69736f;
+  --line: #e2e7e3;
+  --primary: #176b63;
+  --primary-soft: #e3efeb;
+  --warning: #8b6425;
+  --warning-soft: #f6eedc;
+  --danger: #a34e3c;
+  --danger-soft: #f8eae5;
+  --page-gutter: 16px;
+  --section-gap: 24px;
+  --card-radius: 14px;
+  --app-header-height: 52px;
+  --adm-color-primary: #176b63;
+  --adm-color-text: #17211f;
+  --adm-color-text-secondary: #69736f;
+  --adm-color-weak: #69736f;
+  --adm-color-wathet: #e3efeb;
+  --adm-color-fill-content: #ffffff;
+  --adm-font-size-main: 14px;
+  --adm-button-border-radius: 10px;
+  --adm-tag-border-radius: 6px;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+svg {
+  flex: 0 0 auto;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  max-width: 480px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--page-bg);
+}
+
+.app-content {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.page {
+  min-width: 0;
+  min-height: 100%;
+  padding: 16px var(--page-gutter) calc(92px + env(safe-area-inset-bottom));
+}
+
+.detail-page {
+  padding: 0 0 calc(92px + env(safe-area-inset-bottom));
+}
+
+.standard-page {
+  padding-top: 16px;
+}
+
+.page-loading {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-items: center;
+  background: var(--page-bg);
+}
+
+.eyebrow {
+  display: block;
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+/* Global app header：位于滚动容器外，工作台与我的显示头像身份，其他页面显示页面名称 */
+.app-header {
+  position: relative;
+  z-index: 50;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  background: rgba(244, 246, 244, 0.96);
+  backdrop-filter: blur(16px);
+}
+
+.app-header-bar {
+  --height: var(--app-header-height);
+  --border-bottom: none;
+}
+
+/* header 右侧图标动作按钮：仅承载图标尺寸与可点击区域，交互仍由 antd-mobile Button 提供 */
+.app-header-bar .app-header-action {
+  font-size: 20px;
+}
+
+.app-header-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.app-header-avatar {
+  --size: 32px;
+  --border-radius: 50%;
+
+  background: var(--primary);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.app-header-avatar-fallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+}
+
+.app-header-username {
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.section-title h2 {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.section-title > button {
+  color: var(--primary);
+}
+
+.list-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.list-caption > span {
+  min-width: 0;
+  text-align: right;
+}
+
+.soft-search-bar {
+  --background: var(--paper);
+  --border-radius: 10px;
+  --height: 44px;
+  --padding-left: 12px;
+  border: 1px solid var(--line);
+}
+
+.soft-tabs {
+  --active-line-color: var(--primary);
+  --active-title-color: var(--primary);
+  --content-padding: 0;
+  --fixed-active-line-width: 22px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.soft-selector {
+  --color: var(--paper);
+  --checked-color: var(--primary-soft);
+  --checked-text-color: var(--primary);
+  --border-radius: 9px;
+}
+
+.status {
+  --border-color: transparent;
+  --text-color: var(--muted);
+  --background-color: #eef1ef;
+  padding: 3px 7px;
+  font-size: 11px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.status-success {
+  --text-color: var(--primary);
+  --background-color: var(--primary-soft);
+}
+
+.status-warning {
+  --text-color: var(--warning);
+  --background-color: var(--warning-soft);
+}
+
+.status-danger {
+  --text-color: var(--danger);
+  --background-color: var(--danger-soft);
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.metric > span,
+.metric > small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.metric > strong {
+  overflow: hidden;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.danger-text,
+.metric > strong.danger-text {
+  color: var(--danger);
+}
+
+.list-skeleton {
+  padding: 24px 4px;
+}
+
+.empty-note,
+.all-clear {
+  padding: 32px 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* App navigation */
+.main-nav {
+  position: fixed;
+  z-index: 50;
+  bottom: 0;
+  left: 50%;
+  width: min(100%, 480px);
+  transform: translateX(-50%);
+  border-top: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.main-tabbar {
+  --active-color: var(--primary);
+  --item-font-size: 11px;
+  --icon-size: 23px;
+  width: 100%;
+  min-height: 64px;
+}
+
+.main-tabbar-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}

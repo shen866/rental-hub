@@ -1,0 +1,21 @@
+@media (max-width: 350px) {
+  :root {
+    --page-gutter: 10px;
+  }
+  .profile-card {
+    margin-right: -10px;
+    margin-left: -10px;
+  }
+  .home-stats strong {
+    font-size: 17px;
+  }
+  .room-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .lease-facts-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lease-facts-row > span:first-child {
+    grid-column: 1 / -1;
+  }
+}
