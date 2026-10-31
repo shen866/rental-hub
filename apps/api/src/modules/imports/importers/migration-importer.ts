@@ -6,7 +6,13 @@ import {
 } from '../../apartments/entities/apartment.entity';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { ImportBatchRow, ImportRowError } from '../types/history-row.type';
-import { APARTMENTS_SHEET, LEASES_SHEET } from '../types/migration-sheet.type';
+import {
+  APARTMENTS_SHEET,
+  LEASES_SHEET,
+  OPENING_BILLS_SHEET,
+  ROOMS_SHEET,
+} from '../types/migration-sheet.type';
+import { OperationImporter } from './operation-importer';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 import { ApartmentMasterLeaseImporter } from './apartment-master-lease-importer';
 import {
@@ -28,6 +34,7 @@ export class MigrationImporter {
   constructor(
     private readonly apartmentImporter: ApartmentMasterLeaseImporter,
     private readonly historyImporter: HistoryImporter,
+    private readonly operationImporter: OperationImporter,
   ) {}
 
   /** 数据库约束校验（只读）：聚合公寓与租约两类错误（按工作表定位），全部通过方可提交 */
@@ -44,10 +51,18 @@ export class MigrationImporter {
       rows.leases,
       (m, row) => this.resolveLeaseApartment(m, rows.apartments, row),
     );
+    const operationErrors = this.operationImporter.check(
+      rows.rooms ?? [],
+      rows.openingBills ?? [],
+    );
     return [
       ...apartmentErrors.map((error): ImportRowError => ({
         ...error,
         sheet: APARTMENTS_SHEET,
+      })),
+      ...operationErrors.map((error): ImportRowError => ({
+        ...error,
+        sheet: error.sheet === ROOMS_SHEET ? ROOMS_SHEET : OPENING_BILLS_SHEET,
       })),
       ...leaseErrors.map((error): ImportRowError => ({
         ...error,
@@ -79,6 +94,13 @@ export class MigrationImporter {
       rows.apartments,
       apartmentResult.outcomes,
     );
+    await this.operationImporter.execute(
+      manager,
+      rows.rooms ?? [],
+      [],
+      batchId,
+      operatorId,
+    );
     const leaseResult = await this.historyImporter.execute(
       manager,
       rows.leases,
@@ -95,6 +117,13 @@ export class MigrationImporter {
           : null;
         return found ? { apartment: found, deliveredAssumed: false } : null;
       },
+    );
+    await this.operationImporter.execute(
+      manager,
+      [],
+      rows.openingBills ?? [],
+      batchId,
+      operatorId,
     );
     return {
       outcomes: {

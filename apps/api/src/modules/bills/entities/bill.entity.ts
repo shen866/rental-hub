@@ -15,11 +15,13 @@ import { Lease } from '../../leases/entities/lease.entity';
 import { BillItem } from './bill-item.entity';
 import { Payment } from './payment.entity';
 import { PaymentAllocation } from './payment-allocation.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销（WRITTEN_OFF 保留处置事实，允许追缴回收） */
 export enum BillStatus {
   UNVERIFIED = 'UNVERIFIED',
   UNPAID = 'UNPAID',
+  PARTIAL = 'PARTIAL',
   PENDING = 'PENDING',
   REFUND_PENDING = 'REFUND_PENDING',
   PAID = 'PAID',
@@ -33,13 +35,14 @@ export enum BillSource {
   PERIODIC = 'PERIODIC',
   SETTLEMENT = 'SETTLEMENT',
   DEPOSIT = 'DEPOSIT',
+  WORK_ORDER = 'WORK_ORDER',
 }
 
 /** 账单：某个账期应向租约收取的一笔款项 */
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
-export class Bill {
+export class Bill extends OrganizationScopedEntity {
   /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
   @Column('decimal', {
     precision: 12,
@@ -83,9 +86,13 @@ export class Bill {
   @Column({ type: 'varchar', nullable: true })
   name?: string | null;
 
-  /** 出账日期（预付账期开始日） */
+  /** 实际出账日期 */
   @Column({ type: 'date' })
   billingDate: Date;
+
+  /** 费用所属账期开始日，周期账单幂等与经营指标均以此为口径 */
+  @Column({ type: 'date' })
+  periodStart: Date;
 
   /** 应收截止日期 */
   @Column({ type: 'date', nullable: true })

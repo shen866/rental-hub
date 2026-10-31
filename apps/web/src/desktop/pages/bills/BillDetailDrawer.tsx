@@ -6,7 +6,6 @@ import {
   BillItemCategory,
   BillSource,
   BillStatus,
-  useBillsControllerRemove,
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
 } from '@rental-hub/api-client';
@@ -77,16 +76,6 @@ export function BillDetailDrawer({
       onError: showError,
     },
   });
-  const removeMutation = useBillsControllerRemove({
-    mutation: {
-      onSuccess: () => {
-        message.success('账单已删除');
-        onRefresh();
-        onClose();
-      },
-      onError: showError,
-    },
-  });
 
   const remaining = bill ? billRemaining(bill) : 0;
   const hasUtility = bill
@@ -101,11 +90,6 @@ export function BillDetailDrawer({
         (bill.status === BillStatus.PAID &&
           bill.totalAmount === 0 &&
           bill.paidAmount === 0)) &&
-      !hasCashFlow
-    : false;
-  const canRemove = bill
-    ? (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
-      bill.totalAmount === 0 &&
       !hasCashFlow
     : false;
 
@@ -262,16 +246,6 @@ export function BillDetailDrawer({
                 onConfirm={() => voidMutation.mutate({ id: bill.id })}
               >
                 作废
-              </ConfirmButton>
-            )}
-            {canRemove && (
-              <ConfirmButton
-                title="确认删除该账单？"
-                description="仅零额的已结清/已作废账单可删除。"
-                danger
-                onConfirm={() => removeMutation.mutate({ id: bill.id })}
-              >
-                删除
               </ConfirmButton>
             )}
           </div>

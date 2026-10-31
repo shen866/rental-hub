@@ -11,19 +11,22 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Apartment } from './apartment.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
-/** 房间状态：空置 / 已租 / 维护中 / 自用 */
+/** 出租单元状态机 */
 export enum RoomStatus {
+  PENDING_HANDOVER = 'PENDING_HANDOVER',
   VACANT = 'VACANT',
+  RESERVED = 'RESERVED',
   OCCUPIED = 'OCCUPIED',
-  MAINTENANCE = 'MAINTENANCE',
-  SELF_USE = 'SELF_USE',
+  PREPARING = 'PREPARING',
+  EXITED = 'EXITED',
 }
 
 /** 房间：公寓内可出租的最小单元 */
 @Entity('rooms')
 @Unique(['apartmentId', 'roomNo'])
-export class Room {
+export class Room extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -55,6 +58,20 @@ export class Room {
 
   @Column({ type: 'enum', enum: RoomStatus, default: RoomStatus.VACANT })
   status: RoomStatus;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  vacantSince?: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  reservedUntil?: Date | null;
+
+  @Column('decimal', {
+    precision: 10,
+    scale: 6,
+    default: 1,
+    transformer: decimalTransformer,
+  })
+  shareRatio: number;
 
   /** 由历史导入新建时记录批次；managedAt 为空时仅在导入模块可见。 */
   @Column({ type: 'varchar', nullable: true })

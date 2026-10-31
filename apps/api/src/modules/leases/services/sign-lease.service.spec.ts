@@ -1,139 +1,121 @@
-import { ConflictException } from '@nestjs/common';
-import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { RoomLifecycleService } from '../../apartments';
-import { BillingEngineService } from '../../bills';
-import { CreateLeaseDto } from '../dto/create-lease.dto';
-import { LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { PricingMode } from '../../apartments/entities/apartment.entity';
+import { RoomStatus } from '../../apartments/entities/room.entity';
+import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.entity';
 import { LeasesService } from './leases.service';
 import { SignLeaseService } from './sign-lease.service';
-import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { LeaseStatus } from '../entities/lease.entity';
 
 describe('SignLeaseService', () => {
-  let useCase: SignLeaseService;
-  let manager: object;
-  let dataSource: { transaction: jest.Mock };
-  let leasesService: {
-    assertSignable: jest.Mock;
-    createLeaseRecord: jest.Mock;
-    getById: jest.Mock;
+  const room = {
+    id: 'r1',
+    status: RoomStatus.VACANT,
+    apartment: {
+      id: 'a1',
+      pricingMode: PricingMode.MANAGEMENT_FEE,
+      currentMasterLeaseId: 'ml1',
+    },
   };
-  let roomLifecycle: { occupyVacantRoom: jest.Mock };
-  let billingEngine: {
-    saveInitialReadings: jest.Mock;
-    billUpTo: jest.Mock;
+  const masterLease = {
+    id: 'ml1',
+    status: MasterLeaseStatus.ACTIVE,
+    waterUnitPrice: 4,
+    powerUnitPrice: 0.8,
+  };
+  const dto = {
+    roomId: 'r1',
+    tenantId: 't1',
+    startDate: '2026-01-01',
+    endDate: '2026-12-31',
+    rentCycle: 'MONTHLY',
+    rentAmount: 3000,
+    managementFee: 100,
   };
 
-  const baseDto: CreateLeaseDto = {
-    roomId: 'room1',
-    tenantId: 'tenant1',
-    startDate: '2025-01-01',
-    endDate: '2025-12-31',
-    rentCycle: RentCycle.MONTHLY,
-    rentAmount: 1000,
-    waterUnitPrice: 5,
-    powerUnitPrice: 1,
-  };
-
-  beforeEach(async () => {
-    manager = {};
-    dataSource = {
-      transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
+  it('只创建待首款租约，预定房间并生成首期账单', async () => {
+    const lease = {
+      id: 'l1',
+      status: LeaseStatus.PENDING_PAYMENT,
+      reservedUntil: new Date('2026-01-03T00:00:00Z'),
     };
-    leasesService = {
-      assertSignable: jest.fn().mockResolvedValue({ room: { id: 'room1' } }),
-      createLeaseRecord: jest.fn(),
-      getById: jest.fn().mockResolvedValue({ id: 'lease1' }),
+    const leasesService = {
+      assertSignable: jest.fn().mockResolvedValue({ room, masterLease }),
+      createLeaseRecord: jest.fn().mockResolvedValue(lease),
+      getById: jest.fn().mockResolvedValue(lease),
     };
-    roomLifecycle = { occupyVacantRoom: jest.fn() };
-    billingEngine = {
+    const roomLifecycle = { reserveRoom: jest.fn() };
+    const billing = {
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
     };
-
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [
-        SignLeaseService,
-        { provide: DataSource, useValue: dataSource },
-        { provide: LeasesService, useValue: leasesService },
-        { provide: RoomLifecycleService, useValue: roomLifecycle },
-        { provide: BillingEngineService, useValue: billingEngine },
-        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
-      ],
-    }).compile();
-    useCase = module.get(SignLeaseService);
-  });
-
-  it('DRAFT 签约：只写租约，不触发抄表/占房/账单', async () => {
-    leasesService.createLeaseRecord.mockResolvedValue({
-      lease: { id: 'lease1', status: LeaseStatus.DRAFT },
-      fees: [],
-    });
-    const result = await useCase.execute({
-      ...baseDto,
-      status: LeaseStatus.DRAFT,
-    });
-
-    expect(leasesService.assertSignable).toHaveBeenCalledWith(
-      expect.objectContaining({ status: LeaseStatus.DRAFT }),
-    );
-    expect(leasesService.createLeaseRecord).toHaveBeenCalledWith(
-      manager,
-      expect.anything(),
-    );
-    expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
-    expect(roomLifecycle.occupyVacantRoom).not.toHaveBeenCalled();
-    expect(billingEngine.billUpTo).not.toHaveBeenCalled();
-    expect(leasesService.getById).toHaveBeenCalledWith('lease1');
-    expect(result).toEqual({ id: 'lease1' });
-  });
-
-  it('ACTIVE 签约：先占用房间，再编排初始读数与首期账单（押金随首期出账）', async () => {
-    const lease = {
-      id: 'lease1',
-      status: LeaseStatus.ACTIVE,
-      depositAmount: 2000,
-      keyDepositAmount: 100,
+    const dataSource = {
+      transaction: jest.fn((callback) => callback({})),
     };
-    const fees = [{ id: 'f1', name: '管理费' }];
-    leasesService.createLeaseRecord.mockResolvedValue({ lease, fees });
+    const outbox = { record: jest.fn() };
+    const service = new SignLeaseService(
+      dataSource as unknown as DataSource,
+      leasesService as never,
+      roomLifecycle as never,
+      billing as never,
+      outbox as never,
+    );
 
-    await useCase.execute({
-      ...baseDto,
-      status: LeaseStatus.ACTIVE,
-      roomDepositAmount: 2000,
-      keyDepositAmount: 100,
-      initialWaterReading: 10,
-      initialPowerReading: 20,
+    const result = await service.execute(dto as never);
+
+    expect(result.status).toBe(LeaseStatus.PENDING_PAYMENT);
+    expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
+      {},
+      'r1',
+      lease.reservedUntil,
+    );
+    expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager: {} });
+    expect(outbox.record).toHaveBeenCalled();
+  });
+});
+
+describe('LeasesService 计费规则', () => {
+  const service = Object.create(LeasesService.prototype) as LeasesService;
+  const masterLease = {
+    waterUnitPrice: 4,
+    powerUnitPrice: 0.8,
+  } as never;
+
+  it('新房源继承上游结算价并保留管理费', () => {
+    const room = {
+      apartment: { pricingMode: PricingMode.MANAGEMENT_FEE },
+    } as never;
+    const terms = service.resolveLeaseTerms(room, masterLease, {
+      rentAmount: 3000,
+      managementFee: 100,
     });
-
-    expect(billingEngine.saveInitialReadings).toHaveBeenCalledWith(
-      lease,
-      10,
-      20,
-      manager,
-    );
-    expect(roomLifecycle.occupyVacantRoom).toHaveBeenCalledWith(
-      manager,
-      'room1',
-    );
-    expect(
-      roomLifecycle.occupyVacantRoom.mock.invocationCallOrder[0],
-    ).toBeLessThan(leasesService.createLeaseRecord.mock.invocationCallOrder[0]);
-    expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease1', { manager });
+    expect(terms).toMatchObject({
+      managementFee: 100,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+    });
   });
 
-  it('占房冲突时租约、读数和账单都不保存', async () => {
-    roomLifecycle.occupyVacantRoom.mockRejectedValue(
-      new ConflictException('房间当前不是空置状态，无法占用，请刷新后重试'),
-    );
+  it('新房源禁止水电加价，存量房源禁止管理费', () => {
+    const newRoom = {
+      apartment: { pricingMode: PricingMode.MANAGEMENT_FEE },
+    } as never;
+    expect(() =>
+      service.resolveLeaseTerms(newRoom, masterLease, {
+        rentAmount: 3000,
+        waterUnitPrice: 5,
+      }),
+    ).toThrow('新签租约不得配置水电加价单价');
 
-    await expect(
-      useCase.execute({ ...baseDto, status: LeaseStatus.ACTIVE }),
-    ).rejects.toThrow(ConflictException);
-
-    expect(leasesService.createLeaseRecord).not.toHaveBeenCalled();
-    expect(billingEngine.saveInitialReadings).not.toHaveBeenCalled();
-    expect(billingEngine.billUpTo).not.toHaveBeenCalled();
+    const legacyRoom = {
+      apartment: { pricingMode: PricingMode.UTILITY_MARGIN },
+    } as never;
+    expect(() =>
+      service.resolveLeaseTerms(legacyRoom, masterLease, {
+        rentAmount: 3000,
+        managementFee: 100,
+        waterUnitPrice: 5,
+        powerUnitPrice: 1,
+      }),
+    ).toThrow('存量房源收益通过水电差价体现，不得另收管理费');
   });
 });

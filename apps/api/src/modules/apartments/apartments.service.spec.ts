@@ -21,7 +21,7 @@ import { RoomLifecycleService } from './services/room-lifecycle.service';
 
 describe('ApartmentsService', () => {
   let service: ApartmentsService;
-  let roomLifecycle: { releaseOccupiedRooms: jest.Mock };
+  let roomLifecycle: { exitRooms: jest.Mock; deliverRooms: jest.Mock };
   let masterLeaseLifecycle: { markDelivered: jest.Mock };
   let apartmentsRepository: {
     find: jest.Mock;
@@ -52,7 +52,7 @@ describe('ApartmentsService', () => {
     };
     leasesRepository = { count: jest.fn() };
     dataSource = { getRepository: jest.fn(), transaction: jest.fn() };
-    roomLifecycle = { releaseOccupiedRooms: jest.fn() };
+    roomLifecycle = { exitRooms: jest.fn(), deliverRooms: jest.fn() };
     masterLeaseLifecycle = { markDelivered: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -346,7 +346,7 @@ describe('ApartmentsService', () => {
         currentMasterLeaseId: null,
         status: ApartmentStatus.TERMINATED,
       });
-      expect(roomLifecycle.releaseOccupiedRooms).toHaveBeenCalledWith(
+      expect(roomLifecycle.exitRooms).toHaveBeenCalledWith(
         expect.anything(),
         'a1',
       );

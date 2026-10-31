@@ -5,7 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, ILike, In, IsNull, Not, Repository } from 'typeorm';
+import {
+  DataSource,
+  FindOptionsWhere,
+  ILike,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate, resolvePagination } from '../../common/utils/paginate';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
@@ -15,10 +23,10 @@ import {
   RoomOptionDto,
 } from './dto/list-room-options-query.dto';
 import { ListRoomsQueryDto } from './dto/list-rooms-query.dto';
-import { Room } from './entities/room.entity';
+import { ApartmentStatus } from './entities/apartment.entity';
+import { Room, RoomStatus } from './entities/room.entity';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 
-/** 房间管理 */
 @Injectable()
 export class RoomsService {
   constructor(
@@ -28,9 +36,9 @@ export class RoomsService {
     private readonly leasesRepository: Repository<Lease>,
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
+    private readonly dataSource: DataSource,
   ) {}
 
-  /** 分页列出房间（含所属公寓） */
   async list(query: ListRoomsQueryDto): Promise<PaginatedResult<Room>> {
     const where: FindOptionsWhere<Room>[] = [
       { importBatchId: IsNull() },
@@ -49,7 +57,7 @@ export class RoomsService {
     );
   }
 
-  /** 房间字典（下拉框/筛选器用，含所属公寓，分页） */
+  /** 返回签约与筛选使用的出租单元字典。 */
   async listOptions(
     query: ListRoomOptionsQueryDto,
   ): Promise<PaginatedResult<RoomOptionDto>> {
@@ -57,23 +65,18 @@ export class RoomsService {
     const qb = this.roomsRepository
       .createQueryBuilder('room')
       .innerJoinAndSelect('room.apartment', 'apartment')
-      // 可见房间：非导入创建，或导入后已确认纳入管理（等价于「导入未确认」的取反）
       .where('(room."importBatchId" IS NULL OR room."managedAt" IS NOT NULL)')
-      // join+分页时 TypeORM 会把 ORDER BY 表达式映射进 distinct 子查询，此处必须用属性名，原生列名会生成非法 SQL
       .orderBy('room.createdAt', 'DESC');
-    if (query.apartmentId) {
+    if (query.apartmentId)
       qb.andWhere('room."apartmentId" = :apartmentId', {
         apartmentId: query.apartmentId,
       });
-    }
-    if (query.status) {
+    if (query.status)
       qb.andWhere('room.status = :status', { status: query.status });
-    }
-    if (query.keyword) {
+    if (query.keyword)
       qb.andWhere('room."roomNo" ILIKE :roomNo', {
         roomNo: `%${query.keyword}%`,
       });
-    }
     const [rooms, total] = await qb.skip(skip).take(take).getManyAndCount();
     return {
       total,
@@ -90,7 +93,6 @@ export class RoomsService {
     };
   }
 
-  /** 按 ID 获取房间 */
   async getById(roomId: string): Promise<Room> {
     const room = await this.roomsRepository.findOne({
       where: [
@@ -103,13 +105,13 @@ export class RoomsService {
     return room;
   }
 
-  /** 批量创建房间：输入内按房间号去重，已存在的房间号跳过 */
+  /** 批量创建出租单元并在同一事务内重算上游成本分摊比例。 */
   async batchCreate(
     apartmentId: string,
     rooms: Array<Partial<Room>>,
   ): Promise<Room[]> {
-    await this.apartmentsService.assertApartmentEditable(apartmentId);
-
+    const apartment =
+      await this.apartmentsService.assertApartmentEditable(apartmentId);
     const deduped = rooms.filter(
       (room, index) =>
         rooms.findIndex((item) => item.roomNo === room.roomNo) === index,
@@ -126,14 +128,19 @@ export class RoomsService {
     );
     if (toCreate.length === 0) return [];
 
-    return this.roomsRepository.save(
-      this.roomsRepository.create(
-        toCreate.map((room) => ({ ...room, apartmentId })),
-      ),
-    );
+    return this.dataSource.transaction(async (manager) => {
+      const status =
+        apartment.status === ApartmentStatus.DELIVERED
+          ? RoomStatus.VACANT
+          : RoomStatus.PENDING_HANDOVER;
+      const saved = await manager
+        .getRepository(Room)
+        .save(toCreate.map((room) => ({ ...room, apartmentId, status })));
+      await this.roomLifecycle.recalculateCostShares(manager, apartmentId);
+      return saved;
+    });
   }
 
-  /** 更新房间；状态写入统一经 RoomLifecycleService（已租房间不能直接改为空置） */
   async update(roomId: string, data: Partial<Room>): Promise<void> {
     const room = await this.getById(roomId);
     await this.apartmentsService.assertApartmentEditable(room.apartmentId);
@@ -146,16 +153,21 @@ export class RoomsService {
     await this.roomLifecycle.saveManualEdit(room, data);
   }
 
-  /** 删除房间（软删）；存在生效租约时拒绝 */
+  /** 删除未使用单元后重算分摊；有待首款或生效租约时禁止删除。 */
   async remove(roomId: string): Promise<void> {
     const room = await this.getById(roomId);
     await this.apartmentsService.assertApartmentEditable(room.apartmentId);
     const activeLeases = await this.leasesRepository.count({
-      where: { roomId, status: LeaseStatus.ACTIVE },
+      where: {
+        roomId,
+        status: In([LeaseStatus.PENDING_PAYMENT, LeaseStatus.ACTIVE]),
+      },
     });
-    if (activeLeases > 0) {
-      throw new BadRequestException('该房间存在生效中的租约，无法删除');
-    }
-    await this.roomsRepository.softDelete(roomId);
+    if (activeLeases > 0)
+      throw new BadRequestException('该房间存在待首款或生效租约，无法删除');
+    await this.dataSource.transaction(async (manager) => {
+      await manager.getRepository(Room).softDelete(roomId);
+      await this.roomLifecycle.recalculateCostShares(manager, room.apartmentId);
+    });
   }
 }

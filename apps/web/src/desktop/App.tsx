@@ -35,6 +35,7 @@ import OrganizationPage from './pages/organization/OrganizationPage';
 import ImportMigrationPage from './pages/imports/ImportMigrationPage';
 import ImportMigrationConfirmPage from './pages/imports/ImportMigrationConfirmPage';
 import DepositLedgerPage from './pages/deposits/DepositLedgerPage';
+import WorkOrderListPage from './pages/work-orders/WorkOrderListPage';
 import './index.css';
 
 dayjs.locale('zh-cn');
@@ -115,6 +116,10 @@ export default function App() {
                         element={<MeterReadingTasksPage />}
                       />
                       <Route path="/expenses" element={<ExpenseListPage />} />
+                      <Route
+                        path="/work-orders"
+                        element={<WorkOrderListPage />}
+                      />
                       <Route
                         path="/disbursements"
                         element={<Navigate to="/payments" replace />}

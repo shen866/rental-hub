@@ -76,36 +76,26 @@ describe('RolesService', () => {
   // ── 启动引导 ──────────────────────────────────────────
 
   describe('ensureSystemRoles', () => {
-    it('缺失时插入三个系统预置角色', async () => {
+    it('同步所有者、管家、财务和只读四个系统角色', async () => {
       rolesRepo.findOneBy.mockResolvedValue(null);
-
       await service.ensureSystemRoles();
-
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
-      const savedCodes = rolesRepo.save.mock.calls.map(
-        (c) => (c[0] as Role).code,
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save.mock.calls.map((c) => (c[0] as Role).code)).toEqual(
+        ['owner', 'manager', 'finance', 'readonly'],
       );
-      expect(savedCodes).toEqual(['owner', 'manager', 'readonly']);
     });
 
-    it('已存在时跳过插入', async () => {
+    it('已有系统角色也同步最新权限，不保留旧高风险权限', async () => {
       rolesRepo.findOneBy.mockResolvedValue(systemRole);
-
       await service.ensureSystemRoles();
-
-      expect(rolesRepo.save).not.toHaveBeenCalled();
-    });
-
-    it('部分缺失时仅插入缺失的角色', async () => {
-      rolesRepo.findOneBy
-        .mockResolvedValueOnce(systemRole)
-        .mockResolvedValueOnce(null)
-        .mockResolvedValueOnce(null);
-
-      await service.ensureSystemRoles();
-
-      expect(rolesRepo.save).toHaveBeenCalledTimes(2);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
+      const manager = rolesRepo.save.mock.calls.find(
+        (call) => (call[0] as Role).code === 'manager',
+      )?.[0] as Role;
+      expect(manager.permissions).not.toContain('bill:void');
+      expect(manager.permissions).not.toContain('bill:write_off');
+      expect(manager.permissions).not.toContain('data:export');
     });
   });
 
@@ -115,8 +105,8 @@ describe('RolesService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(3);
-      expect(rolesRepo.save).toHaveBeenCalledTimes(3);
+      expect(rolesRepo.findOneBy).toHaveBeenCalledTimes(4);
+      expect(rolesRepo.save).toHaveBeenCalledTimes(4);
     });
   });
 

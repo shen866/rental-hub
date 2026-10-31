@@ -16,6 +16,7 @@ import {
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { LedgerService } from './ledger.service';
+import { ExpenseEngineService } from '../expenses';
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
 
@@ -138,7 +139,7 @@ describe('LedgerService historical snapshots', () => {
           find: jest.fn().mockResolvedValue([
             {
               id: 'r1',
-              status: RoomStatus.SELF_USE,
+              status: RoomStatus.VACANT,
               createdAt: utc('2024-01-01'),
             },
           ]),
@@ -161,23 +162,37 @@ describe('LedgerService historical snapshots', () => {
         { find: jest.fn().mockResolvedValue([landlordDeposit]) },
       ],
     ]);
-    const service = new LedgerService({
-      getRepository: (entity: unknown) => repos.get(entity),
-    } as unknown as DataSource);
+    const service = new LedgerService(
+      {
+        getRepository: (entity: unknown) => repos.get(entity),
+      } as unknown as DataSource,
+      {
+        resolveBillingOrigin: (lease) => lease.startDate,
+        shiftBillingDate: (_lease, date, months) =>
+          new Date(
+            Date.UTC(
+              date.getUTCFullYear(),
+              date.getUTCMonth() + months,
+              date.getUTCDate(),
+            ),
+          ),
+        calculateRentAmount: () => 0,
+      } as unknown as ExpenseEngineService,
+    );
 
     const result = await service.apartmentPeriod('a1', '2025-01');
 
     expect(result).toMatchObject({
       receivable: 1000,
-      writeOffLoss: 800,
-      payable: 0,
-      grossProfit: 200,
+      writeOffLoss: 700,
+      payable: 80,
+      grossProfit: 220,
       utilityDiff: 20,
       rentCoverage: 1,
       occupancy: null,
       vacancyCost: null,
       totalRoomCount: 1,
-      occupiedRoomCount: 1,
+      occupiedRoomCount: 0,
       effectiveLeaseCount: 1,
       tenantDepositNet: 900,
       landlordDepositNet: 450,

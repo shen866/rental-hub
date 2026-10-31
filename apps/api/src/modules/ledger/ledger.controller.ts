@@ -22,6 +22,14 @@ export class LedgerController {
     return this.ledgerService.overview(period);
   }
 
+  @Get('rooms/:id')
+  @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
+  @ApiOperation({ summary: '单元账期经营下钻' })
+  @ApiOkResponse({ type: ApartmentPeriodResultDto })
+  roomPeriod(@Param('id') id: string, @Query('period') period: string) {
+    return this.ledgerService.roomPeriod(id, period);
+  }
+
   @Get('apartments/:id')
   @RequirePermissions(PERMISSIONS.LEDGER_VIEW)
   @ApiOperation({ summary: '单公寓账期对账（毛利/水电差价/空置成本）' })

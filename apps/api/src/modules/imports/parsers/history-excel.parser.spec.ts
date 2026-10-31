@@ -4,6 +4,10 @@ import { IMPORT_COLUMNS } from '../history-columns';
 import { HistoryExcelParser, ISSUES_SHEET_NAME } from './history-excel.parser';
 import { APARTMENT_IMPORT_SHEET_NAME } from '../types/apartment-row.type';
 import { LEASE_SHEET_NAME } from '../types/history-row.type';
+import {
+  OPENING_BILLS_SHEET_NAME,
+  ROOMS_SHEET_NAME,
+} from '../types/operation-import-row.type';
 
 const parser = new HistoryExcelParser();
 
@@ -100,20 +104,24 @@ describe('HistoryExcelParser（合并迁入双工作表）', () => {
     });
   });
 
-  it('模板本身（双工作表仅表头）可被构建；按业务口径两个工作表均为空则拒绝迁入', () => {
+  it('模板包含四张业务表，全部为空时拒绝迁入', () => {
     const template = parser.buildMigrationTemplate();
     const book = parser.readWorkbook(template);
     expect(book.SheetNames).toEqual([
       APARTMENT_IMPORT_SHEET_NAME,
+      ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
+      OPENING_BILLS_SHEET_NAME,
     ]);
-    expect(() => parser.parseMigrationWorkbook(template)).toThrow('均为空');
+    expect(() => parser.parseMigrationWorkbook(template)).toThrow(
+      '没有可迁入的数据',
+    );
   });
 
-  it('两个工作表均为空时报错', () => {
+  it('所有业务表均为空时报错', () => {
     expect(() =>
       parser.parseMigrationWorkbook(workbook({ apartments: [], leases: [] })),
-    ).toThrow('均为空');
+    ).toThrow('没有可迁入的数据');
   });
 
   it('仅租约台账为空（公寓行存在）时放行', () => {
@@ -185,7 +193,7 @@ describe('HistoryExcelParser（合并迁入双工作表）', () => {
     );
   });
 
-  it('批次下载为双工作表工作簿，校验问题表带工作表列', () => {
+  it('批次下载为四表工作簿，校验问题表带工作表列', () => {
     const buffer = parser.buildMigrationWorkbook(
       {
         apartments: [
@@ -211,7 +219,9 @@ describe('HistoryExcelParser（合并迁入双工作表）', () => {
     const book = parser.readWorkbook(buffer);
     expect(book.SheetNames).toEqual([
       APARTMENT_IMPORT_SHEET_NAME,
+      ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
+      OPENING_BILLS_SHEET_NAME,
       ISSUES_SHEET_NAME,
     ]);
     const issues = XLSX.utils.sheet_to_json<unknown[]>(

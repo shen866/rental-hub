@@ -9,6 +9,12 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Room } from './room.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
+
+export enum PricingMode {
+  UTILITY_MARGIN = 'UTILITY_MARGIN',
+  MANAGEMENT_FEE = 'MANAGEMENT_FEE',
+}
 
 /** 公寓合同/交付生命周期状态 */
 export enum ApartmentStatus {
@@ -42,7 +48,7 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
   unique: true,
   where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
 })
-export class Apartment {
+export class Apartment extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -55,6 +61,13 @@ export class Apartment {
 
   @Column()
   address: string;
+
+  @Column({
+    type: 'enum',
+    enum: PricingMode,
+    default: PricingMode.MANAGEMENT_FEE,
+  })
+  pricingMode: PricingMode;
 
   /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
   @Column({ type: 'varchar', nullable: true })

@@ -6,7 +6,6 @@ import {
   useApartmentsControllerListOptions,
   useExpensesControllerList,
   useExpensesControllerPay,
-  useExpensesControllerRemove,
   useExpensesControllerVoid,
   useMasterLeasesControllerList,
   type Expense,
@@ -172,16 +171,6 @@ export default function ExpenseListPage() {
     },
   });
 
-  const removeMutation = useExpensesControllerRemove({
-    mutation: {
-      onSuccess: () => {
-        message.success('已删除');
-        void refetch();
-      },
-      onError: showError,
-    },
-  });
-
   const columns: ResizableColumnType<Expense>[] = [
     {
       title: '账期期间',
@@ -292,10 +281,6 @@ export default function ExpenseListPage() {
         const hasCashFlow =
           (record.disbursements ?? []).length > 0 || record.paidAmount !== 0;
         const canVoid = (canPay || isZeroPaid) && !hasCashFlow;
-        const canDelete =
-          (record.status === 'VOID' ||
-            (record.status === 'PAID' && record.totalAmount === 0)) &&
-          !hasCashFlow;
         // 房东直缴的待录账应付，按房东账单录入水电金额
         const canRecordUtilityBill =
           record.status === 'PENDING' &&
@@ -366,17 +351,6 @@ export default function ExpenseListPage() {
                 onConfirm={() => voidMutation.mutate({ id: record.id })}
               >
                 作废
-              </ConfirmButton>
-            )}
-            {canDelete && (
-              <ConfirmButton
-                title="确认删除该应付？"
-                description="删除后不可恢复。"
-                variant="link"
-                danger
-                onConfirm={() => removeMutation.mutate({ id: record.id })}
-              >
-                删除
               </ConfirmButton>
             )}
             {record.source === 'MANUAL' && (

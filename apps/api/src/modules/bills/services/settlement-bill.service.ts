@@ -55,6 +55,7 @@ export class SettlementBillService {
           roomNo: lease.room?.roomNo,
         }),
         billingDate: terminateDate,
+        periodStart: terminateDate,
         dueDate: terminateDate,
         source: BillSource.SETTLEMENT,
         status: BillStatus.UNPAID,
@@ -133,7 +134,9 @@ export class SettlementBillService {
     });
     if (
       !bill ||
-      (bill.status !== BillStatus.UNPAID && bill.status !== BillStatus.PENDING)
+      ![BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
+        bill.status,
+      )
     ) {
       return;
     }

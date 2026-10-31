@@ -95,6 +95,7 @@ export class RenewMasterLeaseService {
         startDate: newLeaseStart,
         endDate: startOfDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+        paymentDay: dto.paymentDay ?? oldLease.paymentDay,
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? oldLease.depositAmount,
         utilityBillingMode:

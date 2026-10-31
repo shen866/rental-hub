@@ -13,6 +13,7 @@ import { startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
+import { RoomLifecycleService } from '../../apartments';
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
@@ -32,7 +33,34 @@ export class LeaseLifecycleService {
     private readonly leasesRepository: Repository<Lease>,
     private readonly dataSource: DataSource,
     private readonly outbox: OutboxPublisher,
+    private readonly roomLifecycle: RoomLifecycleService,
   ) {}
+
+  /** 首期账单全额核销后激活租约；部分收款、冲正及其他账单不会触发。 */
+  async activateAfterInitialPayment(
+    manager: EntityManager,
+    leaseId: string,
+  ): Promise<void> {
+    const lease = await manager.getRepository(Lease).findOne({
+      where: { id: leaseId, status: LeaseStatus.PENDING_PAYMENT },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!lease) return;
+    await this.roomLifecycle.occupyReservedRoom(manager, lease.roomId);
+    await manager.getRepository(Lease).update(leaseId, {
+      status: LeaseStatus.ACTIVE,
+      reservedUntil: null,
+    });
+    await this.outbox.record(
+      {
+        eventType: DomainEventType.LeaseActivated,
+        aggregateType: AggregateType.Lease,
+        aggregateId: leaseId,
+        payload: { leaseId },
+      },
+      manager,
+    );
+  }
 
   /** 已过期判定：仅「有固定结束日且已过结束日」的生效租约；不定期租约（endDate 为 null）永不过期 */
   hasExpired(
@@ -76,17 +104,19 @@ export class LeaseLifecycleService {
     }
   }
 
-  /** 完成退租：TERMINATING → TERMINATED，记录终止时间并发布租约终止事件。 */
+  /** 完成退租并区分正常到期与提前终止。 */
   async completeTermination(
     manager: EntityManager,
     leaseId: string,
+    early = false,
   ): Promise<void> {
-    const result = await manager
-      .getRepository(Lease)
-      .update(
-        { id: leaseId, status: LeaseStatus.TERMINATING },
-        { status: LeaseStatus.TERMINATED, terminatedAt: new Date() },
-      );
+    const result = await manager.getRepository(Lease).update(
+      { id: leaseId, status: LeaseStatus.TERMINATING },
+      {
+        status: early ? LeaseStatus.TERMINATED_EARLY : LeaseStatus.TERMINATED,
+        terminatedAt: new Date(),
+      },
+    );
     if (!result.affected) {
       throw new BadRequestException('仅退租中的租约可以完成终止');
     }

@@ -2,6 +2,14 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import * as XLSX from 'xlsx';
 import { APARTMENT_IMPORT_COLUMNS } from '../apartment-import-columns';
 import { IMPORT_COLUMNS } from '../history-columns';
+import {
+  OPENING_BILL_IMPORT_COLUMNS,
+  OPENING_BILLS_SHEET_NAME,
+  ROOM_IMPORT_COLUMNS,
+  ROOMS_SHEET_NAME,
+  type OpeningBillImportRow,
+  type RoomImportRow,
+} from '../types/operation-import-row.type';
 import type { MigrationBatchRows } from '../types/migration-batch.type';
 import type { MigrationSheetKey } from '../types/migration-sheet.type';
 import { preflightXlsxZip } from './xlsx-zip-preflight';
@@ -23,7 +31,9 @@ export const ISSUES_SHEET_NAME = '校验问题';
 /** 工作表键 → 工作表名（校验问题表按工作表名列展示） */
 const SHEET_DISPLAY_NAMES: Record<MigrationSheetKey, string> = {
   apartments: APARTMENT_IMPORT_SHEET_NAME,
+  rooms: ROOMS_SHEET_NAME,
   leases: LEASE_SHEET_NAME,
+  openingBills: OPENING_BILLS_SHEET_NAME,
 };
 
 /** 通用导出工作表规格：首行为表头，数据行与表头按列序对齐 */
@@ -34,16 +44,21 @@ export interface ExportSheetSpec {
 }
 
 /** 解析/构建共用的行载体：行号 + 按列字段名取值 */
-export type ImportSheetRow = { rowNumber: number } & Record<string, unknown>;
+export type ImportSheetRow = { rowNumber: number };
 
 /** 缺列报错最多展示的表头个数，避免消息过长 */
 const MAX_HEADER_HINT = 10;
 
 @Injectable()
 export class HistoryExcelParser {
-  /** 空白模板：公寓台账 + 租约台账两个工作表 + 表头行，填写说明在页面上展示 */
+  /** 空白模板：公寓、出租单元、租约、期初未结账单。 */
   buildMigrationTemplate(): Buffer {
-    return this.buildMigrationWorkbook({ apartments: [], leases: [] });
+    return this.buildMigrationWorkbook({
+      apartments: [],
+      rooms: [],
+      leases: [],
+      openingBills: [],
+    });
   }
 
   /** 批次下载：当前行数据（两个业务工作表），有校验问题时附「工作表」定位的问题表 */
@@ -58,7 +73,19 @@ export class HistoryExcelParser {
       APARTMENT_IMPORT_COLUMNS,
       rows.apartments,
     );
+    this.appendSheet(
+      book,
+      ROOMS_SHEET_NAME,
+      ROOM_IMPORT_COLUMNS,
+      rows.rooms ?? [],
+    );
     this.appendSheet(book, LEASE_SHEET_NAME, IMPORT_COLUMNS, rows.leases);
+    this.appendSheet(
+      book,
+      OPENING_BILLS_SHEET_NAME,
+      OPENING_BILL_IMPORT_COLUMNS,
+      rows.openingBills ?? [],
+    );
     if (issues.length)
       XLSX.utils.book_append_sheet(
         book,
@@ -83,13 +110,17 @@ export class HistoryExcelParser {
     book: XLSX.WorkBook,
     sheetName: string,
     columns: ImportColumnDescriptor[],
-    rows: Array<Record<string, unknown>>,
+    rows: object[],
   ): void {
     XLSX.utils.book_append_sheet(
       book,
       XLSX.utils.aoa_to_sheet([
         columns.map((column) => column.header),
-        ...rows.map((row) => columns.map((column) => row[column.field] ?? '')),
+        ...rows.map((row) =>
+          columns.map(
+            (column) => (row as Record<string, unknown>)[column.field] ?? '',
+          ),
+        ),
       ]),
       sheetName,
     );
@@ -100,9 +131,16 @@ export class HistoryExcelParser {
     sheet: MigrationSheetKey | undefined,
     field: string,
   ): string | undefined {
-    const columns =
-      sheet === 'apartments' ? APARTMENT_IMPORT_COLUMNS : IMPORT_COLUMNS;
-    return columns.find((column) => column.field === field)?.header;
+    const columnsBySheet: Record<MigrationSheetKey, ImportColumnDescriptor[]> =
+      {
+        apartments: APARTMENT_IMPORT_COLUMNS,
+        rooms: ROOM_IMPORT_COLUMNS,
+        leases: IMPORT_COLUMNS,
+        openingBills: OPENING_BILL_IMPORT_COLUMNS,
+      };
+    return sheet
+      ? columnsBySheet[sheet].find((column) => column.field === field)?.header
+      : undefined;
   }
 
   /** 通用多工作表导出（如系统数据导出）：每表首行为表头，不做校验表附加 */
@@ -127,6 +165,12 @@ export class HistoryExcelParser {
     const workbook = this.readWorkbook(buffer);
     const apartmentsKey = this.findSheet(workbook, APARTMENT_IMPORT_SHEET_NAME);
     const leasesKey = this.findSheet(workbook, LEASE_SHEET_NAME);
+    const roomsKey = workbook.SheetNames.find(
+      (name) => name.trim() === ROOMS_SHEET_NAME,
+    );
+    const openingKey = workbook.SheetNames.find(
+      (name) => name.trim() === OPENING_BILLS_SHEET_NAME,
+    );
     this.assertKnownSheets(workbook);
     const rows: MigrationBatchRows = {
       apartments: this.parseSheet<ApartmentImportRow>(
@@ -134,16 +178,33 @@ export class HistoryExcelParser {
         APARTMENT_IMPORT_COLUMNS,
         APARTMENT_IMPORT_SHEET_NAME,
       ),
+      rooms: roomsKey
+        ? this.parseSheet<RoomImportRow>(
+            workbook.Sheets[roomsKey],
+            ROOM_IMPORT_COLUMNS,
+            ROOMS_SHEET_NAME,
+          )
+        : [],
       leases: this.parseSheet<ImportBatchRow>(
         workbook.Sheets[leasesKey],
         IMPORT_COLUMNS,
         LEASE_SHEET_NAME,
       ),
+      openingBills: openingKey
+        ? this.parseSheet<OpeningBillImportRow>(
+            workbook.Sheets[openingKey],
+            OPENING_BILL_IMPORT_COLUMNS,
+            OPENING_BILLS_SHEET_NAME,
+          )
+        : [],
     };
-    if (!rows.apartments.length && !rows.leases.length)
-      throw new BadRequestException(
-        '文件中没有可迁入的数据：「公寓台账」与「租约台账」均为空，请至少填写一行',
-      );
+    if (
+      !rows.apartments.length &&
+      !rows.leases.length &&
+      !rows.rooms?.length &&
+      !rows.openingBills?.length
+    )
+      throw new BadRequestException('文件中没有可迁入的数据，请至少填写一行');
     return rows;
   }
 
@@ -161,7 +222,9 @@ export class HistoryExcelParser {
   private assertKnownSheets(workbook: XLSX.WorkBook): void {
     const known = [
       APARTMENT_IMPORT_SHEET_NAME,
+      ROOMS_SHEET_NAME,
       LEASE_SHEET_NAME,
+      OPENING_BILLS_SHEET_NAME,
       ISSUES_SHEET_NAME,
     ];
     const unknown = workbook.SheetNames.filter(

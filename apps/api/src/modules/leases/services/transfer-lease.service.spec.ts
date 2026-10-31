@@ -1,0 +1,86 @@
+import { Test } from '@nestjs/testing';
+import { DataSource, EntityManager } from 'typeorm';
+import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
+import { TransferLeaseDto } from '../dto/transfer-lease.dto';
+import { RenewLeaseService } from './renew-lease.service';
+import { TransferLeaseService } from './transfer-lease.service';
+
+describe('TransferLeaseService', () => {
+  let service: TransferLeaseService;
+  let manager: EntityManager;
+  let checkout: { terminateLease: jest.Mock };
+  let renew: { execute: jest.Mock };
+  let dataSource: { transaction: jest.Mock };
+
+  const dto: TransferLeaseDto = {
+    targetRoomId: 'target-room',
+    newEndDate: '2026-03-15',
+    terminateDate: '2025-03-15',
+    terminationReason: TerminationReason.MUTUAL,
+  };
+
+  beforeEach(async () => {
+    manager = { id: 'shared-transaction' } as unknown as EntityManager;
+    checkout = {
+      terminateLease: jest.fn().mockResolvedValue({ checkoutId: 'checkout-1' }),
+    };
+    renew = {
+      execute: jest.fn().mockResolvedValue({ leaseId: 'lease-2', carried: [] }),
+    };
+    dataSource = {
+      transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
+        callback(manager),
+      ),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        TransferLeaseService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: LeaseCheckoutService, useValue: checkout },
+        { provide: RenewLeaseService, useValue: renew },
+      ],
+    }).compile();
+    service = module.get(TransferLeaseService);
+  });
+
+  it('原单元结算与新租约创建使用同一事务，押金留作内部结转', async () => {
+    const result = await service.execute('lease-1', dto, 'operator-1');
+
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(checkout.terminateLease).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({ deferDepositRefund: true }),
+      'operator-1',
+      manager,
+    );
+    expect(renew.execute).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({
+        targetRoomId: 'target-room',
+        startDate: '2025-03-16',
+        endDate: '2026-03-15',
+      }),
+      'operator-1',
+      manager,
+    );
+    expect(result).toEqual({
+      checkout: { checkoutId: 'checkout-1' },
+      renewal: { leaseId: 'lease-2', carried: [] },
+    });
+  });
+
+  it('新租约创建失败时向调用方抛出错误，由外层事务统一回滚', async () => {
+    renew.execute.mockRejectedValue(new Error('目标房间不可签约'));
+
+    await expect(service.execute('lease-1', dto, 'operator-1')).rejects.toThrow(
+      '目标房间不可签约',
+    );
+    expect(dataSource.transaction).toHaveBeenCalledTimes(1);
+    expect(checkout.terminateLease).toHaveBeenCalledWith(
+      'lease-1',
+      expect.anything(),
+      'operator-1',
+      manager,
+    );
+  });
+});

@@ -102,6 +102,14 @@ export class MasterLeasesController {
     return this.activateMasterLeaseService.execute(id);
   }
 
+  @Post(':id/void')
+  @RequirePermissions(PERMISSIONS.CONTRACT_VOID)
+  @ApiOperation({ summary: '作废草稿拿房合同' })
+  async void(@Param('id', ParseUUIDPipe) id: string) {
+    await this.masterLeasesService.void(id);
+    return { success: true };
+  }
+
   @Post(':id/renew')
   @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
   @ApiOperation({

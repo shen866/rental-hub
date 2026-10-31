@@ -33,6 +33,7 @@ import { Lease } from '../../leases/entities/lease.entity';
 import {
   DepositService,
   isImportedLeaseManaged,
+  LeaseLifecycleService,
   LeaseQueryService,
 } from '../../leases';
 import { User } from '../../identity/entities/user.entity';
@@ -118,6 +119,7 @@ export class PaymentsService {
     private readonly dataSource: DataSource,
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
+    private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
   ) {}
 
@@ -322,6 +324,10 @@ export class PaymentsService {
     billId: string,
     manager?: EntityManager,
   ): Promise<void> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.refreshBillTotals(billId, transaction),
+      );
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
       relations: { items: true, allocations: { payment: true } },
@@ -351,7 +357,9 @@ export class PaymentsService {
             : BillStatus.REFUND_PENDING
           : netPaidAmount === totalAmount
             ? BillStatus.PAID
-            : BillStatus.UNPAID;
+            : netPaidAmount !== 0
+              ? BillStatus.PARTIAL
+              : BillStatus.UNPAID;
 
     await this.bills(manager).update(bill.id, {
       totalAmount,
@@ -405,6 +413,12 @@ export class PaymentsService {
         );
       }
     }
+
+    if (status === BillStatus.PAID && bill.source === BillSource.PERIODIC)
+      await this.leaseLifecycle.activateAfterInitialPayment(
+        manager,
+        bill.leaseId,
+      );
   }
 
   /** 核销账单追缴保留原处置状态，以回收流水减少剩余核销损失。 */
@@ -772,101 +786,105 @@ export class PaymentsService {
     billId: string,
     userId: string,
     input: { amount: number; method: PaymentMethod; requestId?: string },
-  ) {
+    manager?: EntityManager,
+  ): Promise<Payment> {
     const request = { ...input, requestId: input.requestId ?? randomUUID() };
-    try {
-      return await this.dataSource.transaction(async (manager) => {
-        const target = await this.bills(manager).findOne({
-          where: { id: billId },
-        });
-        if (!target) throw new NotFoundException('账单不存在');
-        await this.lockLease(target.leaseId, manager);
-        const replay = await this.replayRequest(
-          request.requestId,
-          request,
-          { billId, refund: true },
-          manager,
+    if (!manager) {
+      try {
+        return await this.dataSource.transaction((transaction) =>
+          this.recordRefund(billId, userId, request, transaction),
         );
-        if (replay) return replay[0];
-        await this.claimRequest(
-          request.requestId,
-          request,
-          { billId, refund: true },
-          manager,
-        );
-        const bill = await this.bills(manager).findOne({
-          where: { id: billId },
-          lock: { mode: 'pessimistic_write' },
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+        const replay = await this.replayRequest(request.requestId, request, {
+          billId,
+          refund: true,
         });
-        if (!bill) throw new NotFoundException('账单不存在');
-        const refund = await manager
-          .getRepository(BillRefund)
-          .findOneBy({ billId });
+        if (!replay)
+          throw new ConflictException('同一 requestId 不能用于不同退款请求');
+        return replay[0];
+      }
+    }
+    {
+      const target = await this.bills(manager).findOne({
+        where: { id: billId },
+      });
+      if (!target) throw new NotFoundException('账单不存在');
+      await this.lockLease(target.leaseId, manager);
+      const replay = await this.replayRequest(
+        request.requestId,
+        request,
+        { billId, refund: true },
+        manager,
+      );
+      if (replay) return replay[0];
+      await this.claimRequest(
+        request.requestId,
+        request,
+        { billId, refund: true },
+        manager,
+      );
+      const bill = await this.bills(manager).findOne({
+        where: { id: billId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!bill) throw new NotFoundException('账单不存在');
+      const refund = await manager
+        .getRepository(BillRefund)
+        .findOneBy({ billId });
 
-        if (
-          !(bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
-          request.method === PaymentMethod.DEPOSIT_DEDUCT
-        ) {
-          throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
-        }
-        if (
-          bill.status === BillStatus.VOID ||
-          bill.status === BillStatus.WRITTEN_OFF
-        ) {
-          throw new BadRequestException('账单已作废或核销，不能登记退付');
-        }
-        const available = roundMoney(
-          subMoney(bill.paidAmount, bill.totalAmount),
+      if (
+        !(bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
+        request.method === PaymentMethod.DEPOSIT_DEDUCT
+      ) {
+        throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
+      }
+      if (
+        bill.status === BillStatus.VOID ||
+        bill.status === BillStatus.WRITTEN_OFF
+      ) {
+        throw new BadRequestException('账单已作废或核销，不能登记退付');
+      }
+      const available = roundMoney(subMoney(bill.paidAmount, bill.totalAmount));
+      const amount = roundMoney(request.amount);
+      if (amount <= 0 || amount > available)
+        throw new BadRequestException(
+          `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
         );
-        const amount = roundMoney(request.amount);
-        if (amount <= 0 || amount > available)
-          throw new BadRequestException(
-            `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
-          );
-        const payment = await this.payments(manager).save(
-          this.payments(manager).create({
-            billId,
-            leaseId: bill.leaseId,
-            recordedById: userId,
-            amount: -amount,
-            requestId: request.requestId,
-            refundId: refund?.id ?? null,
-            discountAmount: 0,
-            unallocatedAmount: 0,
-            method: request.method,
-            paidAt: new Date(),
-            note: '结算退付（实际退付登记）',
-          }),
-        );
-        await this.allocations(manager).save(
-          this.allocations(manager).create({
-            paymentId: payment.id,
-            billId,
-            amount: -amount,
-            discountAmount: 0,
-          }),
-        );
-        await this.refreshBillTotals(billId, manager);
-        await this.outbox.record(
-          {
-            eventType: DomainEventType.PaymentRecorded,
-            aggregateType: AggregateType.Payment,
-            aggregateId: payment.id,
-            payload: { paymentId: payment.id, billId },
-          },
-          manager,
-        );
-        return payment;
-      });
-    } catch (error) {
-      if (!this.isUniqueViolation(error)) throw error;
-      const replay = await this.replayRequest(request.requestId, request, {
-        billId,
-        refund: true,
-      });
-      if (!replay)
-        throw new ConflictException('同一 requestId 不能用于不同收款请求');
-      return replay[0];
+      const payment = await this.payments(manager).save(
+        this.payments(manager).create({
+          billId,
+          leaseId: bill.leaseId,
+          recordedById: userId,
+          amount: -amount,
+          requestId: request.requestId,
+          refundId: refund?.id ?? null,
+          discountAmount: 0,
+          unallocatedAmount: 0,
+          method: request.method,
+          paidAt: new Date(),
+          note: '结算退付（实际退付登记）',
+        }),
+      );
+      await this.allocations(manager).save(
+        this.allocations(manager).create({
+          paymentId: payment.id,
+          billId,
+          amount: -amount,
+          discountAmount: 0,
+        }),
+      );
+      await this.refreshBillTotals(billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentRecorded,
+          aggregateType: AggregateType.Payment,
+          aggregateId: payment.id,
+          payload: { paymentId: payment.id, billId },
+        },
+        manager,
+      );
+      return payment;
     }
   }
 

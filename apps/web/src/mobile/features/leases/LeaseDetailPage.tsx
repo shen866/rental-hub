@@ -1,9 +1,8 @@
-import { Button, Toast } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import { PlayOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  useLeasesControllerActivate,
   useLeasesControllerGetById,
   type TerminateLeaseResultDto,
 } from '@rental-hub/api-client';
@@ -11,7 +10,7 @@ import { ListState, SectionTitle, Status } from '../../components/UI';
 import HeaderIconButton from '../../components/HeaderIconButton';
 import { useHeaderAction } from '../../components/AppHeaderContext';
 import { useRentalData } from '../../data/RentalDataContext';
-import { date, errorMessage, money, statusText } from '../../lib/format';
+import { date, money, statusText } from '../../lib/format';
 import PaymentSheet from '../bills/PaymentSheet';
 import { Can, PERMISSIONS, usePermission } from '../../auth/permissions';
 import LeaseBillsPopup from './LeaseBillsPopup';
@@ -19,6 +18,7 @@ import LeaseContracts from './LeaseContracts';
 import LeaseEditForm from './LeaseEditForm';
 import RenewLeaseForm from './RenewLeaseForm';
 import TerminationForm from './TerminationForm';
+import TransferLeaseForm from './TransferLeaseForm';
 import TerminationResult from './TerminationResult';
 import './leases.css';
 
@@ -36,6 +36,7 @@ export default function LeaseDetailPage() {
   const [contractsOpen, setContractsOpen] = useState(false);
   const [editingOpen, setEditingOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
   const [terminationOpen, setTerminationOpen] = useState(false);
   const [settlement, setSettlement] = useState<TerminateLeaseResultDto | null>(
     null,
@@ -43,30 +44,20 @@ export default function LeaseDetailPage() {
   const leaseQuery = useLeasesControllerGetById(id ?? '', {
     query: { enabled: Boolean(id) },
   });
-  const activate = useLeasesControllerActivate({
-    mutation: {
-      async onSuccess() {
-        await refresh();
-        Toast.show('租约已激活');
-      },
-      onError(error) {
-        Toast.show(errorMessage(error));
-      },
-    },
-  });
   const lease = leaseQuery.data?.data;
   const can = usePermission();
   const headerAction = useMemo(
     () =>
-      lease && can(PERMISSIONS.leaseManage) && lease.status === 'DRAFT' ? (
+      lease &&
+      can(PERMISSIONS.leaseManage) &&
+      lease.status === 'PENDING_PAYMENT' ? (
         <HeaderIconButton
-          label="激活租约"
+          label="登记首期款"
           icon={<PlayOutline />}
-          loading={activate.isPending}
-          onClick={() => activate.mutate({ id: lease.id })}
+          onClick={() => setPaying(true)}
         />
       ) : null,
-    [activate.isPending, activate.mutate, can, lease],
+    [can, lease],
   );
   useHeaderAction(headerAction);
 
@@ -153,14 +144,14 @@ export default function LeaseDetailPage() {
           </div>
         )}
         {canTerminate && (
-          <Button
-            block
-            color="primary"
-            className="lease-terminate-entry"
-            onClick={() => setTerminationOpen(true)}
-          >
-            发起退租
-          </Button>
+          <div className="room-list-actions">
+            <Button color="primary" onClick={() => setTransferOpen(true)}>
+              同租客换房
+            </Button>
+            <Button color="primary" onClick={() => setTerminationOpen(true)}>
+              发起退租
+            </Button>
+          </div>
         )}
       </Can>
       {pending > 0 && (
@@ -278,6 +269,14 @@ export default function LeaseDetailPage() {
         onClose={() => setRenewOpen(false)}
         onSaved={(newId) => {
           void refresh();
+          if (newId) void navigate(`/leases/${newId}`);
+        }}
+      />
+      <TransferLeaseForm
+        lease={lease}
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        onSaved={(newId) => {
           if (newId) void navigate(`/leases/${newId}`);
         }}
       />

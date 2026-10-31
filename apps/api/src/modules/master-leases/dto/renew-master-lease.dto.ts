@@ -6,6 +6,7 @@ import {
   IsNumber,
   IsOptional,
   IsPositive,
+  Max,
   Min,
   ValidateIf,
   ValidateNested,
@@ -36,6 +37,12 @@ export class RenewMasterLeaseDto {
   @IsOptional()
   @IsEnum(RentCycle)
   rentCycle?: RentCycle;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
 
   /** 新合同付房东押金（缺省沿用旧合同押金金额） */
   @IsOptional()

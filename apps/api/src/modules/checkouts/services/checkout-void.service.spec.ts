@@ -86,10 +86,10 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       status: LeaseStatus.ACTIVE,
       terminatedAt: null,
     });
-    // 房间回退占用（仅仍为 VACANT 的）
+    // 房间从退租整备回退为在租，并清空本次空置起点
     expect(harness.repos.room.update).toHaveBeenCalledWith(
-      { id: 'r1', status: 'VACANT' },
-      { status: 'OCCUPIED' },
+      { id: 'r1', status: 'PREPARING' },
+      { status: 'OCCUPIED', vacantSince: null },
     );
   });
 

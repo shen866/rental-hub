@@ -56,6 +56,7 @@ import { MasterMeterService } from './services/master-meter.service';
     ExpenseEventListener,
   ],
   exports: [
+    ManualExpensesService,
     ExpenseEngineService,
     ExpensePaymentsService,
     MasterLeaseExpenseSettlementService,

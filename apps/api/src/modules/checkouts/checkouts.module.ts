@@ -40,6 +40,6 @@ import { CheckoutService } from './checkout.service';
     LandlordCheckoutService,
     RentSettlementService,
   ],
-  exports: [CheckoutService, LandlordCheckoutService],
+  exports: [CheckoutService, LandlordCheckoutService, LeaseCheckoutService],
 })
 export class CheckoutsModule {}

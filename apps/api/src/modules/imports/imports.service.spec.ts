@@ -14,6 +14,16 @@ import { Meter } from '../apartments/entities/meter.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Lease } from '../leases/entities/lease.entity';
+import { Room } from '../apartments/entities/room.entity';
+import { Landlord } from '../landlords/entities/landlord.entity';
+import { Tenant } from '../tenants/entities/tenant.entity';
+import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import { Expense } from '../expenses/entities/expense.entity';
+import { Payment } from '../bills/entities/payment.entity';
+import { Disbursement } from '../expenses/entities/disbursement.entity';
+import { Deposit } from '../leases/entities/deposit.entity';
+import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
+import { WorkOrder } from '../work-orders/entities/work-order.entity';
 
 const KIND = ImportBatchKind.MIGRATION;
 
@@ -382,10 +392,20 @@ describe('ImportsService.exportSystemData', () => {
     };
     const repos = new Map<unknown, ReturnType<typeof repoOf>>([
       [Apartment, repoOf(data.apartments)],
+      [Room, repoOf([])],
+      [Landlord, repoOf([])],
+      [Tenant, repoOf([])],
+      [MasterLease, repoOf([])],
       [Lease, repoOf(data.leases)],
       [Bill, repoOf(data.bills)],
+      [Expense, repoOf([])],
+      [Payment, repoOf([])],
+      [Disbursement, repoOf([])],
+      [Deposit, repoOf([])],
+      [LandlordDeposit, repoOf([])],
       [Meter, repoOf(data.meters)],
       [MeterReading, repoOf(data.readings)],
+      [WorkOrder, repoOf([])],
     ]);
     const dataSource = {
       getRepository: (entity: unknown) => repos.get(entity),
@@ -402,7 +422,7 @@ describe('ImportsService.exportSystemData', () => {
     return { service, parser, repos };
   };
 
-  it('读取公寓、租约、账单后组装三张工作表并交给解析器', async () => {
+  it('按领域组装全量工作表并交给解析器', async () => {
     const { service, parser } = setupExport({
       apartments: [{ id: 'apt-1', name: '阳光公寓', rooms: [{ id: 'r1' }] }],
       bills: [{ id: 'bill-1', leaseId: 'lease-1' }],
@@ -413,8 +433,24 @@ describe('ImportsService.exportSystemData', () => {
         calls: [{ name: string; rows: unknown[][] }[]][];
       }
     ).calls[0][0];
-    expect(sheets.map((sheet) => sheet.name)).toEqual(['公寓', '租约', '账单']);
-    expect(sheets[0].rows[0]?.[0]).toBe('阳光公寓');
+    expect(sheets.map((sheet) => sheet.name)).toEqual([
+      'apartments',
+      'rooms',
+      'landlords',
+      'tenants',
+      'masterLeases',
+      'leases',
+      'bills',
+      'expenses',
+      'payments',
+      'disbursements',
+      'deposits',
+      'landlordDeposits',
+      'meters',
+      'readings',
+      'workOrders',
+    ]);
+    expect(sheets[0].rows[0]?.[0]).toBe('apt-1');
   });
 
   it('按 500 条 keyset 分批读取主表并加载账单关联', async () => {
@@ -447,11 +483,17 @@ describe('ImportsService.exportSystemData', () => {
         take: 500,
       }),
     );
-    expect(
-      (repos.get(Meter)!.findBy as jest.Mock).mock.calls[0][0],
-    ).toMatchObject({ scope: 'ROOM' });
-    const readingsWhere = (repos.get(MeterReading)!.findBy as jest.Mock).mock
-      .calls[0][0] as { leaseId: { _value: string[] } };
-    expect(readingsWhere.leaseId._value).toEqual(['lease-1']);
+    expect(repos.get(Meter)!.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relations: { room: true, apartment: true },
+        take: 500,
+      }),
+    );
+    expect(repos.get(MeterReading)!.find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        relations: { meter: true, lease: true },
+        take: 500,
+      }),
+    );
   });
 });

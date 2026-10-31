@@ -7,7 +7,6 @@ import { Payment } from '../entities/payment.entity';
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -25,7 +24,6 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { BillingEngineService } from '../services/billing-engine.service';
@@ -187,7 +185,7 @@ export class BillsController {
   }
 
   @Post(':id/void')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_VOID)
   @ApiOperation({ summary: '作废账单' })
   @ApiCreatedResponse({ type: VoidBillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
@@ -197,7 +195,7 @@ export class BillsController {
   }
 
   @Post(':id/write-off')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @RequirePermissions(PERMISSIONS.BILL_WRITE_OFF)
   @ApiOperation({ summary: '核销账单（确认收不回的尾账转 WRITTEN_OFF）' })
   @ApiCreatedResponse({ type: BillResponseDto })
   @ApiNotFoundResponse({ description: '账单不存在' })
@@ -208,17 +206,6 @@ export class BillsController {
     @CurrentUser() user: User,
   ) {
     return this.billsService.writeOff(id, dto.note, user.id);
-  }
-
-  @Delete(':id')
-  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
-  @ApiOperation({ summary: '删除账单' })
-  @ApiOkResponse({ type: SuccessResponseDto })
-  @ApiNotFoundResponse({ description: '账单不存在' })
-  @ApiBadRequestResponse({ description: '当前账单状态不允许此操作' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.billsService.remove(id);
-    return { success: true };
   }
 
   @Post('utility-readings/batch')

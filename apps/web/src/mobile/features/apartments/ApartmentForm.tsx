@@ -1,4 +1,4 @@
-import { Button, Form, Input, Toast } from 'antd-mobile';
+import { Button, Form, Input, Selector, Toast } from 'antd-mobile';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
 import NumberInput from '../../components/NumberInput';
@@ -6,8 +6,18 @@ import { errorMessage } from '../../lib/format';
 import { integerRule, required } from '../../lib/validation';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
 
-type ApartmentDraft = { name: string; address: string; floors: number };
-const initialDraft: ApartmentDraft = { name: '', address: '', floors: 1 };
+type ApartmentDraft = {
+  name: string;
+  address: string;
+  floors: number;
+  pricingMode: 'MANAGEMENT_FEE' | 'UTILITY_MARGIN';
+};
+const initialDraft: ApartmentDraft = {
+  name: '',
+  address: '',
+  floors: 1,
+  pricingMode: 'MANAGEMENT_FEE',
+};
 
 /** 新增公寓同时支持底部弹层和独立页面，提交字段与后端契约保持一致。 */
 export default function ApartmentForm({
@@ -50,6 +60,7 @@ export default function ApartmentForm({
             name: draft.name.trim(),
             address: draft.address.trim(),
             floors: draft.floors,
+            pricingMode: draft.pricingMode,
           },
         })
       }
@@ -72,7 +83,19 @@ export default function ApartmentForm({
         </Form.Item>
       </section>
       <section className="form-section">
-        <h2>楼栋信息</h2>
+        <h2>楼栋与计费</h2>
+        <Form.Item
+          name="pricingMode"
+          label="计费模式"
+          rules={[required('请选择计费模式')]}
+        >
+          <Selector
+            options={[
+              { value: 'MANAGEMENT_FEE', label: '新房源（管理费）' },
+              { value: 'UTILITY_MARGIN', label: '存量房源（水电差价）' },
+            ]}
+          />
+        </Form.Item>
         <Form.Item
           name="floors"
           label="楼层数量"

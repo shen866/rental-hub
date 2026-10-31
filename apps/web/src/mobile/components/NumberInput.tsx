@@ -8,6 +8,7 @@ export default function NumberInput({
   step = 1,
   digits = 2,
   ariaLabel,
+  disabled,
 }: {
   value?: number | null;
   onChange?: (value: number | null) => void;
@@ -16,6 +17,7 @@ export default function NumberInput({
   step?: number;
   digits?: number;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   return (
     <Stepper
@@ -26,6 +28,7 @@ export default function NumberInput({
       max={max}
       step={step}
       digits={digits}
+      disabled={disabled}
       aria-label={ariaLabel}
     />
   );

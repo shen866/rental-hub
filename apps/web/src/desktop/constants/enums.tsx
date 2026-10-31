@@ -38,20 +38,25 @@ function meta(label: string, color?: string): EnumMeta {
  * 中文文案与颜色属于前端呈现职责，不参与契约生成。
  */
 export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
-  VACANT: meta('空置', 'green'),
-  OCCUPIED: meta('已租', 'blue'),
-  MAINTENANCE: meta('维护中', 'orange'),
-  SELF_USE: meta('自用', 'purple'),
+  PENDING_HANDOVER: meta('待收房', 'default'),
+  VACANT: meta('可出租', 'green'),
+  RESERVED: meta('已预定', 'gold'),
+  OCCUPIED: meta('在租', 'blue'),
+  PREPARING: meta('退租整备中', 'orange'),
+  EXITED: meta('已退出', 'default'),
 };
 
 /** 租约 / 拿房合同共用同一组状态 */
 export const LEASE_STATUS: Record<LeaseStatus, EnumMeta> = {
   DRAFT: meta('草稿', 'default'),
-  ACTIVE: meta('生效中', 'processing'),
+  PENDING_PAYMENT: meta('待首款', 'gold'),
+  ACTIVE: meta('履约中', 'processing'),
   TERMINATING: meta('退租中', 'warning'),
   EXPIRED: meta('已到期', 'warning'),
   RENEWED: meta('已续租', 'cyan'),
   TERMINATED: meta('已终止', 'red'),
+  TERMINATED_EARLY: meta('提前终止', 'red'),
+  VOID: meta('已作废', 'default'),
 };
 
 export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {
@@ -65,11 +70,12 @@ export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {
 export const BILL_STATUS: Record<BillStatus, EnumMeta> = {
   REFUND_PENDING: meta('待退款', 'orange'),
   UNVERIFIED: meta('待核实', 'gold'),
-  UNPAID: meta('未收', 'red'),
+  UNPAID: meta('待收', 'red'),
+  PARTIAL: meta('部分收讫', 'orange'),
   PENDING: meta('待抄表', 'gold'),
-  PAID: meta('已收', 'green'),
+  PAID: meta('已结清', 'green'),
   VOID: meta('已作废', 'default'),
-  WRITTEN_OFF: meta('已核销', 'purple'),
+  WRITTEN_OFF: meta('坏账', 'purple'),
 };
 
 export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
@@ -77,12 +83,14 @@ export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
   PERIODIC: meta('周期账单'),
   SETTLEMENT: meta('退租结算'),
   DEPOSIT: meta('押金'),
+  WORK_ORDER: meta('工单费用'),
 };
 
 export const BILL_CATEGORY: Record<BillItemCategory, EnumMeta> = {
   RENT: meta('租金', 'blue'),
   UTILITY: meta('水电', 'cyan'),
-  FEE: meta('附加费', 'geekblue'),
+  FEE: meta('管理费', 'geekblue'),
+  REPAIR: meta('维修费', 'orange'),
   DEPOSIT: meta('押金', 'gold'),
   OTHER: meta('其他'),
 };

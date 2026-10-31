@@ -62,6 +62,14 @@ import {
   type UtilityReadings,
 } from '../../../common/utils/meter-readings';
 import type { RequiredReadingMonth } from '../../../common/utils/reading-task-status';
+import { SystemState } from '../../setup/entities/system-state.entity';
+
+const DEFAULT_BILLING_LEAD_DAYS = 7;
+
+function paymentDateOf(periodStart: Date, paymentDay: number): Date {
+  const month = startOfDay(periodStart).startOf('month');
+  return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
+}
 
 /** 水电用量入参 */
 export type UtilityReadingInput = {
@@ -132,6 +140,17 @@ function buildPrepaidItems(
       periodStart: periods.prepaid.start,
       periodEnd: periods.prepaid.end,
     },
+    ...(lease.managementFee > 0
+      ? [
+          {
+            category: BillCategory.FEE,
+            name: '管理费',
+            amount: lease.managementFee,
+            periodStart: periods.prepaid.start,
+            periodEnd: periods.prepaid.end,
+          },
+        ]
+      : []),
     ...(lease.fees ?? []).map((fee) => ({
       category:
         fee.type === LeaseFeeCategory.OTHER
@@ -408,9 +427,15 @@ export class BillingEngineService {
     let cursor = startOfDay(
       lease.nextBillingDate ?? this.firstBillingDate(lease),
     );
-    const bound = startOfDay(
-      this.billingBound(lease, options?.horizon ?? businessDateStart()),
+    const leadDays =
+      lease.status === LeaseStatus.PENDING_PAYMENT
+        ? 0
+        : await this.billingLeadDays(manager);
+    const horizon = startOfDay(options?.horizon ?? businessDateStart()).add(
+      leadDays,
+      'day',
     );
+    const bound = startOfDay(this.billingBound(lease, horizon.toDate()));
     const months = CYCLE_MONTHS[lease.rentCycle];
     const rentFrom = lease.importHandover?.rentFrom
       ? startOfDay(lease.importHandover.rentFrom)
@@ -440,12 +465,16 @@ export class BillingEngineService {
     return { billIds };
   }
 
-  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许 TERMINATING 并完整补账。 */
+  /** 待首款租约只生成首期账单，生效租约生成周期账单，终止结算允许完整补账。 */
   private isBillable(lease: Lease, forTermination = false): boolean {
     if (
-      [LeaseStatus.DRAFT, LeaseStatus.TERMINATED, LeaseStatus.RENEWED].includes(
-        lease.status,
-      ) ||
+      [
+        LeaseStatus.DRAFT,
+        LeaseStatus.TERMINATED,
+        LeaseStatus.TERMINATED_EARLY,
+        LeaseStatus.RENEWED,
+        LeaseStatus.VOID,
+      ].includes(lease.status) ||
       (lease.status === LeaseStatus.TERMINATING && !forTermination)
     )
       return false;
@@ -456,6 +485,13 @@ export class BillingEngineService {
     )
       return false;
     return true;
+  }
+
+  private async billingLeadDays(manager: EntityManager): Promise<number> {
+    const state = await manager.getRepository(SystemState).findOne({
+      where: { key: 'default' },
+    });
+    return state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
   }
 
   /** 序列首日出账日：startDate 对齐的首个周期日；迁入租约钳到 rentFrom 起首个周期日 */
@@ -473,16 +509,17 @@ export class BillingEngineService {
     return cursor.toDate();
   }
 
-  /** 出账上界：ACTIVE 固定期限钳结束日；EXPIRED 占用中/不定期钳 horizon（持续占用持续出账） */
+  /** 待首款只出首期；其他状态按当前出账提前期推进，且不超过固定租期。 */
   private billingBound(lease: Lease, horizon: Date): Date {
+    if (lease.status === LeaseStatus.PENDING_PAYMENT)
+      return startOfDay(lease.startDate).toDate();
     const leaseEnd = lease.endDate ? startOfDay(lease.endDate) : null;
     if (
       lease.status !== LeaseStatus.EXPIRED &&
       leaseEnd &&
       startOfDay(horizon).isAfter(leaseEnd, 'day')
-    ) {
+    )
       return leaseEnd.toDate();
-    }
     return startOfDay(horizon).toDate();
   }
 
@@ -544,7 +581,7 @@ export class BillingEngineService {
     const existingBills = await this.bills(manager).find({
       where: {
         leaseId,
-        billingDate: billingDay,
+        periodStart: billingDay,
         source: BillSource.PERIODIC,
         status: Not(BillStatus.VOID),
       },
@@ -763,10 +800,15 @@ export class BillingEngineService {
   ): Promise<Bill> {
     // 名称中的周期段取租金条目的费用覆盖区间（跨月周期一目了然），缺失按出账月份
     const rentItem = items.find((item) => item.category === BillCategory.RENT);
+    const leadDays = await this.billingLeadDays(manager);
+    const issueDate =
+      lease.status === LeaseStatus.PENDING_PAYMENT
+        ? startOfDay(businessDateStart()).toDate()
+        : startOfDay(billingDay).subtract(leadDays, 'day').toDate();
     const bill = await this.bills(manager).save(
       this.bills(manager).create({
         leaseId: lease.id,
-        ref: await allocateBillRef(manager, billingDay),
+        ref: await allocateBillRef(manager, issueDate),
         name: billDisplayNameOf({
           source: BillSource.PERIODIC,
           billingDate: billingDay,
@@ -776,8 +818,9 @@ export class BillingEngineService {
           periodEnd: rentItem?.periodEnd,
           depositItemName: depositItemNameOf(items),
         }),
-        billingDate: billingDay,
-        dueDate: billingDay,
+        billingDate: issueDate,
+        periodStart: billingDay,
+        dueDate: paymentDateOf(billingDay, lease.paymentDay),
         status,
       }),
     );
@@ -798,6 +841,98 @@ export class BillingEngineService {
       manager,
     );
     return { ...bill, items: savedItems };
+  }
+
+  /** 完工工单由租客承担时，生成独立维修应收账单。 */
+  async createWorkOrderBill(
+    leaseId: string,
+    workOrderId: string,
+    amount: number,
+    description: string,
+    manager: EntityManager,
+  ): Promise<Bill> {
+    const today = startOfDay(businessDateStart()).toDate();
+    const bill = await this.bills(manager).save(
+      this.bills(manager).create({
+        leaseId,
+        ref: await allocateBillRef(manager, today),
+        name: description,
+        billingDate: today,
+        periodStart: today,
+        dueDate: today,
+        source: BillSource.WORK_ORDER,
+        status: BillStatus.UNPAID,
+        note: `工单 ${workOrderId}`,
+      }),
+    );
+    await this.billItems(manager).save(
+      this.billItems(manager).create({
+        billId: bill.id,
+        category: BillCategory.REPAIR,
+        name: description,
+        amount,
+        periodStart: today,
+        periodEnd: today,
+      }),
+    );
+    await this.paymentsService.refreshBillTotals(bill.id, manager);
+    return bill;
+  }
+
+  /** 创建切换日未结应收，历史已核销金额只作快照，不虚构收款流水。 */
+  async createOpeningReceivable(
+    input: {
+      leaseId: string;
+      billType: string;
+      period: Date;
+      dueDate: Date;
+      amount: number;
+      settledAmount: number;
+      operatorId: string;
+    },
+    manager: EntityManager,
+  ): Promise<Bill> {
+    const status =
+      input.settledAmount === input.amount
+        ? BillStatus.PAID
+        : input.settledAmount > 0
+          ? BillStatus.PARTIAL
+          : BillStatus.UNPAID;
+    const bill = await this.bills(manager).save({
+      leaseId: input.leaseId,
+      ref: await allocateBillRef(manager, input.period),
+      name: '历史未结账单',
+      billingDate: input.period,
+      periodStart: input.period,
+      dueDate: input.dueDate,
+      source: BillSource.HISTORY,
+      status,
+      totalAmount: input.amount,
+      confirmedAmount: input.amount,
+      paidAmount: input.settledAmount,
+      openingPaidAmount: input.settledAmount,
+      historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
+      note: '期初迁入，历史已核销金额非当日现金流水',
+    });
+    const category =
+      input.billType === '租金'
+        ? BillCategory.RENT
+        : input.billType === '水电费'
+          ? BillCategory.UTILITY
+          : input.billType === '管理费'
+            ? BillCategory.FEE
+            : input.billType === '维修费'
+              ? BillCategory.REPAIR
+              : BillCategory.OTHER;
+    await this.billItems(manager).save({
+      billId: bill.id,
+      category,
+      name: input.billType,
+      amount: input.amount,
+      periodStart: input.period,
+      periodEnd: input.period,
+    });
+    return bill;
   }
 
   /** 生成账单入口：指定租约或全部生效（ACTIVE + EXPIRED）租约 */

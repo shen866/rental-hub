@@ -39,12 +39,8 @@ export default function DashboardPage() {
     overdueSummary,
     earliestOverdue,
     pendingTotal,
-    dueTodayCount,
-    dueTodayTotal,
-    expiringMasterLeases,
-    meterTodoCount,
-    upcomingSummary,
     monthCollected,
+    reminders,
   } = data;
 
   const selectedName = selected
@@ -143,17 +139,7 @@ export default function DashboardPage() {
           overview={overview}
           monthCollected={monthCollected}
         />
-        <TodoSection
-          overdueCount={overdueSummary?.totalCount ?? 0}
-          overdueAmount={overdueSummary?.totalAmount ?? 0}
-          earliestOverdue={earliestOverdue}
-          dueTodayCount={dueTodayCount}
-          dueTodayTotal={dueTodayTotal}
-          expiringSoonCount={expiringMasterLeases.expiringSoon.length}
-          expiredCount={expiringMasterLeases.expired.length}
-          meterTodoCount={meterTodoCount}
-          upcomingSummary={upcomingSummary}
-        />
+        <TodoSection reminders={reminders} />
       </div>
 
       <ApartmentTable

@@ -4,7 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, DataSource, EntityManager, Repository } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  EntityManager,
+  LessThanOrEqual,
+  Repository,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -105,11 +111,28 @@ export class MasterLeasesService {
     return { expiringSoon, expired };
   }
 
+  /** 已到生效日但仍为草稿的合同，供每日生命周期任务自动激活。 */
+  findDueDrafts(today = businessDateStart()): Promise<MasterLease[]> {
+    return this.masterLeasesRepository.find({
+      where: {
+        status: MasterLeaseStatus.DRAFT,
+        startDate: LessThanOrEqual(startOfDay(today).toDate()),
+      },
+    });
+  }
+
   /** 签约前置校验：公寓与房东属于本组织；直接生效时校验公寓排他 */
   async assertSignable(dto: SignMasterLeaseDto): Promise<void> {
     await this.apartmentsService.getById(dto.apartmentId);
     await this.landlordsService.getById(dto.landlordId);
     if (dto.status === MasterLeaseStatus.ACTIVE) {
+      if (
+        startOfDay(dto.startDate).isAfter(
+          startOfDay(businessDateStart()),
+          'day',
+        )
+      )
+        throw new BadRequestException('拿房合同须到生效日才能激活');
       await this.assertApartmentAvailable(dto.apartmentId);
     }
   }
@@ -148,6 +171,7 @@ export class MasterLeasesService {
         startDate: startOfDay(dto.startDate).toDate(),
         endDate: startOfDay(dto.endDate).toDate(),
         rentCycle: dto.rentCycle,
+        paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? 0,
         utilityBillingMode:
@@ -183,14 +207,30 @@ export class MasterLeasesService {
       where: { id },
     });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
-    if (masterLease.status !== MasterLeaseStatus.DRAFT) {
+    if (masterLease.status !== MasterLeaseStatus.DRAFT)
       throw new BadRequestException('仅草稿状态的拿房合同可以激活');
-    }
+    if (
+      startOfDay(masterLease.startDate).isAfter(
+        startOfDay(businessDateStart()),
+        'day',
+      )
+    )
+      throw new BadRequestException('拿房合同须到生效日才能激活');
     await this.assertApartmentAvailable(
       masterLease.apartmentId,
       masterLease.id,
     );
     return { masterLease };
+  }
+
+  /** 仅草稿合同可作废；已生效合同必须走退出流程。 */
+  async void(id: string): Promise<void> {
+    const masterLease = await this.getById(id);
+    if (masterLease.status !== MasterLeaseStatus.DRAFT)
+      throw new BadRequestException('仅草稿拿房合同可以作废');
+    await this.masterLeasesRepository.update(id, {
+      status: MasterLeaseStatus.VOID,
+    });
   }
 
   /** 在给定事务内把合同置为 ACTIVE 并写入 Apartment.currentMasterLeaseId */

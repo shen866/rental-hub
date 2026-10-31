@@ -25,7 +25,10 @@ export type LeaseSettlementInput = {
   damageDeduction?: number;
   finalWaterReading?: number;
   finalPowerReading?: number;
+  paymentAmount?: number;
+  paymentMethod?: PaymentMethod;
   refundMethod?: PaymentMethod;
+  deferDepositRefund?: boolean;
   terminationReason?: TerminationReason | null;
 };
 

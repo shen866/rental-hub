@@ -190,7 +190,7 @@ export class ApartmentsService {
       currentMasterLeaseId: null,
       status: ApartmentStatus.TERMINATED,
     });
-    await this.roomLifecycle.releaseOccupiedRooms(manager, apartmentId);
+    await this.roomLifecycle.exitRooms(manager, apartmentId);
   }
 
   /** 根据当前拿房合同重新计算并更新公寓状态 */
@@ -240,6 +240,7 @@ export class ApartmentsService {
       await this.apartmentRepo(m).update(apartmentId, {
         status: ApartmentStatus.DELIVERED,
       });
+      await this.roomLifecycle.deliverRooms(m, apartmentId);
     });
   }
 

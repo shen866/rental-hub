@@ -5,7 +5,7 @@
 ## 架构要点
 
 - 路由使用 react-router-dom 7。`src/main.tsx` 只按设备 User-Agent 动态加载对应应用，不承担跨端响应式适配。
-- 桌面端位于 `src/desktop`，使用 antd 6 与 `layouts/AdminLayout.tsx` 左侧导航；移动端位于 `src/mobile`，使用 antd-mobile 5 与 `components/AppShell.tsx` 五栏底部导航（房间、租约、工作台、待办、我的）。两端各自维护路由、页面、组件和样式，不互相复用 UI。
+- 桌面端位于 `src/desktop`，使用 antd 6 与 `layouts/AdminLayout.tsx` 左侧导航；移动端位于 `src/mobile`，使用 antd-mobile 5 与 `components/AppShell.tsx` 四栏底部导航（工作台、公寓、账单、我的）。两端各自维护路由、页面、组件和样式，不互相复用 UI。
 - 两端登录态分别在各自 `auth/AuthContext.tsx` 中维护，使用相同的 localStorage token 与用户键；401 由 API 客户端统一跳转登录页。
 - 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；移动端高频查询由 `mobile/data/RentalDataContext.tsx` 聚合，两端分别通过 antd `message` 或 antd-mobile `Toast` 展示错误。
 - 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。

@@ -11,7 +11,9 @@ export const confirmedTotal = (items: BillItem[]) =>
 export const collectibleAmount = (
   bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
 ) =>
-  [BillStatus.UNPAID, BillStatus.PENDING].includes(bill.status)
+  [BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
+    bill.status,
+  )
     ? Math.max(
         0,
         subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),

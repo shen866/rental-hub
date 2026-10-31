@@ -17,5 +17,9 @@ export class UpdateTenantDto {
 
   @IsOptional()
   @IsString()
+  emergencyContact?: string;
+
+  @IsOptional()
+  @IsString()
   note?: string;
 }

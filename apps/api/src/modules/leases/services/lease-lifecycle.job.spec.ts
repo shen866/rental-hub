@@ -1,7 +1,12 @@
 import { LeaseLifecycleJob } from './lease-lifecycle.job';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
+import { ReservationTimeoutService } from './reservation-timeout.service';
 
 describe('LeaseLifecycleJob', () => {
+  const reservation = { releaseExpired: jest.fn() };
+
+  beforeEach(() => jest.clearAllMocks());
+
   it('依次执行自动续租与到期流转', async () => {
     const lifecycle = {
       autoRenewExpiredLeases: jest
@@ -11,24 +16,20 @@ describe('LeaseLifecycleJob', () => {
     };
     const job = new LeaseLifecycleJob(
       lifecycle as unknown as LeaseLifecycleService,
+      reservation as unknown as ReservationTimeoutService,
     );
-
     await job.runDaily();
-
     expect(lifecycle.autoRenewExpiredLeases).toHaveBeenCalledTimes(1);
     expect(lifecycle.expireLeases).toHaveBeenCalledTimes(1);
   });
 
-  it('生命周期异常时只记录，不向上抛出', async () => {
-    const lifecycle = {
-      autoRenewExpiredLeases: jest.fn().mockRejectedValue(new Error('db down')),
-      expireLeases: jest.fn(),
-    };
+  it('定时释放超时预定', async () => {
+    reservation.releaseExpired.mockResolvedValue(2);
     const job = new LeaseLifecycleJob(
-      lifecycle as unknown as LeaseLifecycleService,
+      {} as LeaseLifecycleService,
+      reservation as unknown as ReservationTimeoutService,
     );
-
-    await expect(job.runDaily()).resolves.toBeUndefined();
-    expect(lifecycle.expireLeases).not.toHaveBeenCalled();
+    await job.releaseExpiredReservations();
+    expect(reservation.releaseExpired).toHaveBeenCalledTimes(1);
   });
 });

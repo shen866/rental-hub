@@ -49,6 +49,14 @@ import {
   ExpenseStatus,
 } from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
+import { SystemState } from '../../setup/entities/system-state.entity';
+
+const DEFAULT_BILLING_LEAD_DAYS = 7;
+
+function paymentDateOf(periodStart: Date, paymentDay: number): Date {
+  const month = startOfDay(periodStart).startOf('month');
+  return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
+}
 
 /**
  * 应付出账引擎（与应收账单引擎同构）：整租租金（免租/递增）+ 总表水电。
@@ -99,7 +107,7 @@ export class ExpenseEngineService {
   }
 
   /** 以出账原点为锚推进周期，避免 1 月 31 日等月末日期逐期漂移。 */
-  private shiftBillingDate(
+  shiftBillingDate(
     masterLease: MasterLease,
     billingDate: Date,
     months: number,
@@ -359,12 +367,14 @@ export class ExpenseEngineService {
     let cursor = startOfDay(
       masterLease.nextBillingDate ?? this.resolveBillingOrigin(masterLease),
     );
-    const bound = startOfDay(
-      this.expenseBillingBound(
-        masterLease,
-        options?.horizon ?? businessDateStart(),
-      ),
-    );
+    const state = await manager.getRepository(SystemState).findOne({
+      where: { key: 'default' },
+    });
+    const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
+    const horizon = startOfDay(options?.horizon ?? businessDateStart())
+      .add(leadDays, 'day')
+      .toDate();
+    const bound = startOfDay(this.expenseBillingBound(masterLease, horizon));
     const months = CYCLE_MONTHS[masterLease.rentCycle];
 
     const expenseIds: string[] = [];
@@ -424,11 +434,17 @@ export class ExpenseEngineService {
     billingDate: Date,
     manager: EntityManager,
   ): Promise<string[]> {
-    const billingDay = startOfDay(billingDate).toDate();
+    const state = await manager.getRepository(SystemState).findOne({
+      where: { key: 'default' },
+    });
+    const leadDays = state?.billingLeadDays ?? DEFAULT_BILLING_LEAD_DAYS;
+    const billingDay = startOfDay(billingDate)
+      .subtract(leadDays, 'day')
+      .toDate();
     const periods = this.calculateBillingPeriods(masterLease, billingDate);
     const existing = await this.findExistingContractKinds(
       masterLease.id,
-      billingDay,
+      startOfDay(billingDate).toDate(),
       manager,
     );
     const expenseIds: string[] = [];
@@ -474,21 +490,21 @@ export class ExpenseEngineService {
       where: [
         {
           masterLeaseId,
-          billingDate,
+          periodStart: billingDate,
           source: ExpenseSource.CONTRACT,
           status: Not(ExpenseStatus.VOID),
           billKind: ExpenseBillKind.RENT,
         },
         {
           masterLeaseId,
-          billingDate,
+          periodStart: billingDate,
           source: ExpenseSource.CONTRACT,
           status: Not(ExpenseStatus.VOID),
           billKind: ExpenseBillKind.UTILITY,
         },
         {
           masterLeaseId,
-          billingDate,
+          periodStart: billingDate,
           source: ExpenseSource.CONTRACT,
           status: Not(ExpenseStatus.VOID),
           billKind: IsNull(),
@@ -539,7 +555,8 @@ export class ExpenseEngineService {
         source: ExpenseSource.CONTRACT,
         billKind: ExpenseBillKind.RENT,
         billingDate: billingDay,
-        dueDate: billingDay,
+        periodStart: startOfDay(billingDate).toDate(),
+        dueDate: paymentDateOf(billingDate, masterLease.paymentDay),
         status: ExpenseStatus.UNPAID,
       }),
     );
@@ -619,7 +636,8 @@ export class ExpenseEngineService {
         source: ExpenseSource.CONTRACT,
         billKind: ExpenseBillKind.UTILITY,
         billingDate: billingDay,
-        dueDate: billingDay,
+        periodStart: startOfDay(billingDate).toDate(),
+        dueDate: paymentDateOf(billingDate, masterLease.paymentDay),
         status,
       }),
     );
@@ -665,6 +683,7 @@ export class ExpenseEngineService {
         masterLeaseId: masterLease.id,
         source: ExpenseSource.DEPOSIT,
         billingDate: billingDay,
+        periodStart: billingDay,
         dueDate: billingDay,
         status: ExpenseStatus.UNPAID,
       }),
