@@ -69,7 +69,7 @@ a {
 }
 
 .page {
-  min-height: 100dvh;
+  min-height: 100%;
   padding: 10px var(--page-gutter) calc(78px + env(safe-area-inset-bottom));
 }
 

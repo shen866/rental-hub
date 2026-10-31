@@ -30,8 +30,7 @@
 .apartment-detail-page {
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--app-header-height));
-  height: calc(100dvh - var(--app-header-height));
+  height: 100%;
   min-height: 0;
   padding-bottom: 0;
   overflow: hidden;
