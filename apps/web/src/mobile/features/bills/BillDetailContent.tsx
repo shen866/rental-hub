@@ -1,5 +1,4 @@
-import { Button } from 'antd-mobile';
-import { useState } from 'react';
+import { NoticeBar } from 'antd-mobile';
 import { useBillsControllerGetById } from '@rental-hub/api-client';
 import { ListState, SectionTitle, Status } from '../../components/UI';
 import {
@@ -8,14 +7,27 @@ import {
   useRentalData,
 } from '../../data/RentalDataContext';
 import { date, money, period } from '../../lib/format';
-import PaymentSheet from './PaymentSheet';
 import BillActions from './BillActions';
 import BillHistory from './BillHistory';
+import BillPaymentAction from './BillPaymentAction';
+
+const statusNotices: Record<string, string> = {
+  PARTIAL: '账单已部分收款，可继续登记剩余应收金额。',
+  WRITTEN_OFF: '账单已核销，不再计入常规待收；发生追缴时仍可登记收款。',
+  UNVERIFIED: '期初金额尚未核实，完成核实前不能登记收款。',
+  REFUND_PENDING: '账单存在待退付金额，请使用下方退付功能，不能继续收款。',
+  VOID: '账单已作废，仅保留费用、流水和变更历史供查看。',
+};
 
 /** 账单详情内容，供路由页面与弹层复用。 */
-export default function BillDetailContent({ billId }: { billId: string }) {
+export default function BillDetailContent({
+  billId,
+  presentation,
+}: {
+  billId: string;
+  presentation: 'page' | 'popup';
+}) {
   const { leases, refresh } = useRentalData();
-  const [paying, setPaying] = useState(false);
   const billQuery = useBillsControllerGetById(billId);
   const bill = billQuery.data?.status === 200 ? billQuery.data.data : undefined;
   const lease = leases.find((item) => item.id === bill?.leaseId);
@@ -35,9 +47,10 @@ export default function BillDetailContent({ billId }: { billId: string }) {
     );
 
   const remaining = outstanding(bill);
-  const payable =
-    remaining > 0 &&
-    ['UNPAID', 'UNVERIFIED', 'REFUND_PENDING'].includes(bill.status);
+  const changed = () => {
+    void billQuery.refetch();
+    void refresh();
+  };
   return (
     <>
       <section
@@ -52,6 +65,14 @@ export default function BillDetailContent({ billId }: { billId: string }) {
           {bill.status === 'PAID' ? '已完成收款' : `${date(bill.dueDate)} 到期`}
         </p>
       </section>
+      {statusNotices[bill.status] && (
+        <NoticeBar color="info" content={statusNotices[bill.status]} />
+      )}
+      <BillPaymentAction
+        bill={bill}
+        presentation={presentation}
+        onSaved={changed}
+      />
       <section className="invoice-info">
         <h3>
           {lease
@@ -108,28 +129,11 @@ export default function BillDetailContent({ billId }: { billId: string }) {
           <p>暂无流水</p>
         )}
       </section>
-      <BillActions
-        bill={bill}
-        onChanged={() => {
-          void billQuery.refetch();
-          void refresh();
-        }}
-      />
+      <BillActions bill={bill} onChanged={changed} />
       <BillHistory billId={bill.id} />
-      {payable && (
-        <section className="invoice-actions">
-          <Button block color="primary" onClick={() => setPaying(true)}>
-            登记收款
-          </Button>
-        </section>
-      )}
       <p className="safe-note">
         收款后按账期自动分摊销账，所有流水均保留业务记录。
       </p>
-      <PaymentSheet
-        bill={paying ? bill : null}
-        onClose={() => setPaying(false)}
-      />
     </>
   );
 }

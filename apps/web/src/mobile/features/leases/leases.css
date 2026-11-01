@@ -2,6 +2,23 @@
   height: auto;
 }
 
+.lease-operation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--page-gutter) 0;
+}
+
+.lease-operation-actions > button {
+  flex: 1 1 0;
+  min-height: var(--touch-target);
+  margin: 0;
+}
+
+.lease-pending-action {
+  min-height: var(--touch-target);
+}
+
 .lease-settlement-hint {
   line-height: 1.6;
 }

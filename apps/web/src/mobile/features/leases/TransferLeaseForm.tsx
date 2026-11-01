@@ -16,6 +16,7 @@ import {
   selectorValueProps,
 } from '../../lib/validation';
 import TerminationSettlementFields from './TerminationSettlementFields';
+import RoomPicker from './RoomPicker';
 import { toSettlementDto, type SettlementDraft } from './settlement-form';
 
 type TransferDraft = SettlementDraft & {
@@ -151,15 +152,8 @@ export default function TransferLeaseForm({
           name="targetRoomId"
           label="目标房间"
           rules={[required('请选择目标房间')]}
-          {...selectorValueProps}
         >
-          <Selector
-            className="soft-selector"
-            options={vacantRooms.map((room) => ({
-              value: room.id,
-              label: `${room.apartmentName} · ${room.roomNo}`,
-            }))}
-          />
+          <RoomPicker />
         </Form.Item>
         <div className="form-two">
           <Form.Item

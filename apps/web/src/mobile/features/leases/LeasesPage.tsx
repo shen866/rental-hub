@@ -7,8 +7,8 @@ import { ListState } from '../../components/UI';
 import HeaderIconButton from '../../components/HeaderIconButton';
 import { useHeaderAction } from '../../components/AppHeaderContext';
 import {
+  findLeaseCollectibleBill,
   leaseStatus,
-  outstanding,
   useRentalData,
 } from '../../data/RentalDataContext';
 import LeaseCard from './LeaseCard';
@@ -96,9 +96,7 @@ export default function LeasesPage() {
           const pending =
             pendingByLease.find((item) => item.leaseId === lease.id)?.pending ??
             0;
-          const bill = bills.find(
-            (item) => item.leaseId === lease.id && outstanding(item) > 0,
-          );
+          const bill = findLeaseCollectibleBill(bills, lease.id);
           return (
             <LeaseCard
               key={lease.id}

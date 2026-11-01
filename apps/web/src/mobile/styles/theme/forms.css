@@ -104,3 +104,15 @@
 .form-popup-body > button {
   min-height: 44px;
 }
+
+.lease-stacked-fields {
+  grid-template-columns: 1fr;
+}
+
+.date-field-trigger {
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: 0;
+  text-align: left;
+}

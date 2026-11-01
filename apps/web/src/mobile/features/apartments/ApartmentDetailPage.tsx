@@ -11,7 +11,6 @@ import { ListState, Metric, Status } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
 import { date, errorMessage, money, statusText } from '../../lib/format';
 import MasterLeaseForm from '../modules/MasterLeaseForm';
-import LeaseForm from '../leases/LeaseForm';
 import ApartmentDeliveryActions from './ApartmentDeliveryActions';
 import ApartmentMaintenance from './ApartmentMaintenance';
 import MetersPanel from './MetersPanel';
@@ -21,17 +20,15 @@ import { apartmentStatusText } from './apartmentStatus';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
 import './apartment-detail.css';
 
-/** 按路由 ID 查询公寓，串联房间、拿房签约和交付操作。 */
+/** 管理公寓硬件档案、表计、拿房合同、交付和上游成本。 */
 export default function ApartmentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [tab, setTab] = useState('房间');
+  const [tab, setTab] = useState('房间档案');
   const [roomsOpen, setRoomsOpen] = useState(false);
   const [leaseOpen, setLeaseOpen] = useState(false);
-  const [rentingOpen, setRentingOpen] = useState(false);
-  const [rentingRoomId] = useState('');
   const [activatingId, setActivatingId] = useState('');
-  const { overview, refresh } = useRentalData();
+  const { refresh } = useRentalData();
   const can = usePermission();
   const apartmentQuery = useApartmentsControllerGetById(id ?? '', {
     query: { enabled: Boolean(id) },
@@ -76,12 +73,11 @@ export default function ApartmentDetailPage() {
   }
 
   const rooms = apartment.rooms.length;
-  const occupied = apartment.rooms.filter(
-    (room) => room.status === 'OCCUPIED',
-  ).length;
-  const receivable =
-    overview?.rows.find((row) => row.apartmentId === apartment.id)
-      ?.receivable ?? 0;
+  const activeContract = contracts.find((lease) => lease.status === 'ACTIVE');
+  const changed = () => {
+    void refresh();
+    void apartmentQuery.refetch();
+  };
 
   return (
     <div className="page detail-page apartment-detail-page">
@@ -93,20 +89,13 @@ export default function ApartmentDetailPage() {
         </div>
         <p>{apartment.address}</p>
         <div className="detail-metrics">
-          <Metric label="在租 / 房间" value={`${occupied} / ${rooms}`} />
+          <Metric label="房间档案" value={`${rooms} 间`} />
+          <Metric label="楼层数量" value={apartment.floors ?? '未设置'} />
           <Metric
-            label="出租率"
-            value={`${rooms ? Math.round((occupied / rooms) * 100) : 0}%`}
+            label="上游周期成本"
+            value={activeContract ? money(activeContract.rentAmount) : '未签约'}
           />
-          <Metric label="本月应收" value={money(receivable)} />
         </div>
-        <ApartmentDeliveryActions
-          apartment={apartment}
-          onSaved={() => {
-            void refresh();
-            void apartmentQuery.refetch();
-          }}
-        />
       </section>
       <Tabs
         className="soft-tabs apartment-detail-tabs"
@@ -115,53 +104,52 @@ export default function ApartmentDetailPage() {
         onChange={setTab}
       >
         {[
-          '房间',
+          '房间档案',
+          '表计档案',
           ...(can(PERMISSIONS.masterLeaseView) ? ['拿房合同'] : []),
-          '表计',
           '基础资料',
         ].map((key) => (
           <Tabs.Tab title={key} key={key} />
         ))}
       </Tabs>
-      {tab === '房间' && (
+      {tab === '房间档案' && (
         <section className="room-section">
-          <div className="room-list-actions">
-            <Button
-              color="primary"
-              size="small"
-              onClick={() => setRoomsOpen(true)}
-            >
-              <AddOutline /> 批量添加房间
-            </Button>
-          </div>
+          {apartment.status !== 'TERMINATED' &&
+            can(PERMISSIONS.apartmentManage) && (
+              <div className="room-list-actions">
+                <Button
+                  color="primary"
+                  size="small"
+                  onClick={() => setRoomsOpen(true)}
+                >
+                  <AddOutline /> 批量添加房间
+                </Button>
+              </div>
+            )}
           <div className="room-list-scroll">
             <ListState empty={!rooms} />
-            <RoomMaintenance
-              rooms={apartment.rooms}
-              onSaved={() => {
-                void refresh();
-                void apartmentQuery.refetch();
-              }}
-            />
+            <RoomMaintenance rooms={apartment.rooms} onSaved={changed} />
           </div>
         </section>
       )}
-      {tab === '表计' && (
+      {tab === '表计档案' && (
         <div className="apartment-detail-panel">
           <MetersPanel apartment={apartment} />
         </div>
       )}
       {tab === '拿房合同' && (
         <section className="simple-list">
-          <div className="room-list-actions">
-            <Button
-              color="primary"
-              size="small"
-              onClick={() => setLeaseOpen(true)}
-            >
-              <AddOutline /> 发起拿房签约
-            </Button>
-          </div>
+          {can(PERMISSIONS.masterLeaseManage) && (
+            <div className="room-list-actions">
+              <Button
+                color="primary"
+                size="small"
+                onClick={() => setLeaseOpen(true)}
+              >
+                <AddOutline /> 发起拿房签约
+              </Button>
+            </div>
+          )}
           <ListState
             loading={masterLeases.isLoading}
             error={masterLeases.error}
@@ -189,6 +177,20 @@ export default function ApartmentDetailPage() {
               >
                 合同详情
               </Button>
+              {lease.status === 'ACTIVE' &&
+                lease.utilityBillingMode !== 'LANDLORD_BILL' &&
+                can(PERMISSIONS.billView) && (
+                  <Button
+                    size="small"
+                    onClick={() =>
+                      void navigate(
+                        `/meter-readings?tab=master&masterLeaseId=${lease.id}`,
+                      )
+                    }
+                  >
+                    总表抄表
+                  </Button>
+                )}
               {can(PERMISSIONS.masterLeaseManage) &&
                 lease.status === 'DRAFT' && (
                   <Button
@@ -222,36 +224,40 @@ export default function ApartmentDetailPage() {
             <b>{apartmentStatusText(apartment.status)}</b>
           </div>
           <div>
+            <span>当前房东</span>
+            <b>{activeContract?.landlord.name ?? '未签约'}</b>
+          </div>
+          <div>
+            <span>上游周期成本</span>
+            <b>
+              {activeContract ? money(activeContract.rentAmount) : '未签约'}
+            </b>
+          </div>
+          <div>
             <span>创建时间</span>
             <b>{date(apartment.createdAt)}</b>
           </div>
         </section>
       )}
+      <ApartmentDeliveryActions apartment={apartment} onSaved={changed} />
+      {apartment.status === 'DRAFT' && can(PERMISSIONS.masterLeaseManage) && (
+        <footer className="bottom-action">
+          <Button block color="primary" onClick={() => setLeaseOpen(true)}>
+            发起拿房签约
+          </Button>
+        </footer>
+      )}
       <RoomBatchForm
         apartmentId={apartment.id}
         open={roomsOpen}
         onClose={() => setRoomsOpen(false)}
-        onSaved={() => {
-          void refresh();
-        }}
+        onSaved={changed}
       />
       <MasterLeaseForm
         apartmentId={apartment.id}
         open={leaseOpen}
         onClose={() => setLeaseOpen(false)}
-        onSaved={() => {
-          void refresh();
-        }}
-      />
-      <LeaseForm
-        key={rentingRoomId || 'unselected'}
-        initialRoomId={rentingRoomId}
-        open={rentingOpen}
-        onClose={() => setRentingOpen(false)}
-        onSaved={() => {
-          void refresh();
-          void apartmentQuery.refetch();
-        }}
+        onSaved={changed}
       />
     </div>
   );

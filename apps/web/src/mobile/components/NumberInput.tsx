@@ -1,4 +1,6 @@
 import { Stepper } from 'antd-mobile';
+import type { StepperRef } from 'antd-mobile/es/components/stepper';
+import { useEffect, useRef } from 'react';
 
 export default function NumberInput({
   value,
@@ -19,8 +21,15 @@ export default function NumberInput({
   ariaLabel?: string;
   disabled?: boolean;
 }) {
+  const inputRef = useRef<StepperRef>(null);
+  useEffect(() => {
+    if (ariaLabel) {
+      inputRef.current?.nativeElement?.setAttribute('aria-label', ariaLabel);
+    }
+  }, [ariaLabel]);
   return (
     <Stepper
+      ref={inputRef}
       allowEmpty
       value={value}
       onChange={onChange}

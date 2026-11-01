@@ -24,6 +24,17 @@
   --page-gutter: 12px;
   --section-gap: 18px;
   --card-radius: 12px;
+  --popup-radius: 20px;
+  --radius-small: 8px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --touch-target: 44px;
+  --font-caption: 12px;
+  --font-body: 14px;
+  --font-title: 18px;
   --app-header-height: 48px;
   --adm-color-primary: #2f6bff;
   --adm-color-text: #1f2329;

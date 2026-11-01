@@ -64,7 +64,7 @@ const primaryEntries: readonly FunctionEntry[] = [
     permission: PERMISSIONS.billView,
   },
   {
-    label: '房间状态',
+    label: '房间状态概览',
     path: 'rooms',
     icon: <UnorderedListOutline />,
     permission: PERMISSIONS.apartmentView,

@@ -61,8 +61,8 @@ export default function BatchReadingSheet({
     <FormSheet
       open={open}
       form={form}
-      title={`批量录入 ${tasks.length} 项`}
-      submitText="提交全部"
+      title={tasks.length === 1 ? '录入读数' : `批量录入 ${tasks.length} 项`}
+      submitText={tasks.length === 1 ? '保存读数' : '提交全部'}
       loading={batch.isPending}
       onClose={onClose}
     >

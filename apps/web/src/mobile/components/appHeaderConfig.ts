@@ -8,7 +8,8 @@ const titledRoutes = [
   { path: '/', title: '工作台' },
   { path: '/mine', title: '我的' },
   { path: '/apartments/new', title: '添加公寓' },
-  { path: '/apartments/:apartmentId/rooms', title: '房间状态' },
+  { path: '/apartments/:apartmentId/rooms', title: '房间状态概览' },
+  { path: '/rooms/:id', title: '房间详情' },
   { path: '/apartments/:id', title: '公寓详情' },
   { path: '/apartments', title: '我的公寓' },
   { path: '/leases/new', title: '发起签约' },
@@ -47,6 +48,9 @@ export function resolveAppHeader(
   const title =
     pathname === '/bills' && new URLSearchParams(search).has('lease')
       ? '指定租约账单'
-      : matched.title;
+      : pathname === '/meter-readings' &&
+          new URLSearchParams(search).get('view') === 'history'
+        ? '租约抄表记录'
+        : matched.title;
   return { mode: 'title', title, back: !tabRootPaths.includes(pathname) };
 }

@@ -35,14 +35,15 @@ export default function ApartmentDeliveryActions({
   }
 
   return (
-    <div className="apartment-delivery-actions">
+    <footer className="bottom-action">
       <Button
+        block
         color="primary"
         loading={deliver.isPending}
         onClick={() => deliver.mutate({ id: apartment.id })}
       >
         确认已交付
       </Button>
-    </div>
+    </footer>
   );
 }

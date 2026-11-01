@@ -5,6 +5,7 @@ import { useAuth } from './AuthContext';
 export const PERMISSIONS = {
   apartmentView: 'apartment:view',
   apartmentManage: 'apartment:manage',
+  roomView: 'room:view',
   roomManage: 'room:manage',
   leaseView: 'lease:view',
   leaseManage: 'lease:manage',

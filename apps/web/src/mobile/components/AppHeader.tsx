@@ -1,6 +1,7 @@
 import { NavBar } from 'antd-mobile';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useBackNavigation } from '../hooks/useBackNavigation';
 import { resolveAppHeader } from './appHeaderConfig';
 import { useHeaderActionValue } from './AppHeaderContext';
 
@@ -15,7 +16,7 @@ function greeting() {
 /** 一级业务页使用居中标题，工作台展示问候语。 */
 export default function AppHeader() {
   const location = useLocation();
-  const navigate = useNavigate();
+  const goBack = useBackNavigation();
   const { user } = useAuth();
   const action = useHeaderActionValue();
   const config = resolveAppHeader(location.pathname, location.search);
@@ -29,7 +30,7 @@ export default function AppHeader() {
       <NavBar
         className="app-header-bar"
         back={config.back ? undefined : null}
-        onBack={config.back ? () => void navigate(-1) : undefined}
+        onBack={config.back ? goBack : undefined}
         right={action ?? undefined}
       >
         {title}
