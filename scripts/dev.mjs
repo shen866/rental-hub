@@ -77,7 +77,8 @@ runOrExit('pnpm', ['--filter', '@rental-hub/api', 'migration:run']);
 
 console.log(`
 → API : http://localhost:3006/api（Swagger: /api/api-docs）
-→ Web : http://localhost:5178
+→ Web    : http://localhost:5178
+→ Mobile : http://localhost:5179
 → 停止数据库：pnpm db:dev:down
 `);
 
@@ -89,6 +90,8 @@ const devProcess = spawn(
     '@rental-hub/api',
     '--filter',
     '@rental-hub/web',
+    '--filter',
+    '@rental-hub/mobile',
     'run',
     'dev',
   ],

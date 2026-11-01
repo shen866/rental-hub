@@ -36,7 +36,7 @@ export default tseslint.config(
   },
   {
     // 浏览器端（React + Vite、契约层客户端）
-    files: ['apps/web/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
+    files: ['apps/{web,mobile}/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
     languageOptions: {
       globals: globals.browser,
       sourceType: 'module',
@@ -170,10 +170,10 @@ export default tseslint.config(
     },
   },
   {
-    // 构建工具配置文件（vite / vitest config）：不在 apps/web/tsconfig.json 的
+    // 构建工具配置文件（vite / vitest config）：不在前端 tsconfig 的
     // include（仅 src）内，projectService 找不到所属工程会直接解析失败；
     // 放在末尾覆盖全局类型感知规则（如 no-floating-promises），对这类文件关闭之
-    files: ['apps/web/*.config.ts'],
+    files: ['apps/{web,mobile}/*.config.ts'],
     extends: [tseslint.configs.disableTypeChecked],
   },
 );
