@@ -1,0 +1,47 @@
+import { TabBar } from 'antd-mobile';
+import {
+  AppOutline,
+  BillOutline,
+  FileOutline,
+  UnorderedListOutline,
+} from 'antd-mobile-icons';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { PageHeaderProvider } from './AppHeader';
+
+const tabs = [
+  { key: '/', title: '工作台', icon: <AppOutline /> },
+  { key: '/apartments', title: '房源', icon: <UnorderedListOutline /> },
+  { key: '/bills', title: '账单', icon: <BillOutline /> },
+  { key: '/leases', title: '合同', icon: <FileOutline /> },
+];
+
+/** 主应用框架：统一 Header、业务内容和四个业务 Tab。 */
+export default function AppShell() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const activeTab = tabs.find((tab) => location.pathname === tab.key);
+  const activeKey = activeTab?.key ?? '/';
+
+  return (
+    <PageHeaderProvider>
+      <div className="app-shell">
+        <main className="app-content">
+          <Outlet />
+        </main>
+        {activeTab && (
+          <nav className="bottom-nav" aria-label="主导航">
+            <TabBar
+              activeKey={activeKey}
+              onChange={(key) => void navigate(key)}
+              safeArea
+            >
+              {tabs.map((tab) => (
+                <TabBar.Item key={tab.key} title={tab.title} icon={tab.icon} />
+              ))}
+            </TabBar>
+          </nav>
+        )}
+      </div>
+    </PageHeaderProvider>
+  );
+}
