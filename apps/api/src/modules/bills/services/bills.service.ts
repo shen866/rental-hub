@@ -54,6 +54,8 @@ interface BillFilters {
   keyword?: string;
   apartmentId?: string;
   leaseId?: string;
+  /** 账期月份（YYYY-MM），按 periodStart 归属月份过滤 */
+  period?: string;
   /** 排除某来源的账单（账单收款页排除退租结算单） */
   excludeSource?: BillSource;
 }
@@ -198,6 +200,16 @@ export class BillsService {
       qb.andWhere(
         '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
         { keyword: `%${escaped}%` },
+      );
+    }
+    if (filters.period) {
+      const monthStart = dayjs.utc(`${filters.period}-01`);
+      qb.andWhere(
+        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        {
+          periodStart: monthStart.toDate(),
+          periodEnd: monthStart.add(1, 'month').toDate(),
+        },
       );
     }
     if (filters.excludeSource) {

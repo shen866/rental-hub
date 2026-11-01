@@ -45,7 +45,10 @@ import {
   PendingSummaryDto,
 } from '../dto/pending-summary.dto';
 import { RecordPaymentDto } from '../dto/record-payment.dto';
-import { UtilityReadingDto } from '../dto/utility-reading.dto';
+import {
+  UtilityReadingContextDto,
+  UtilityReadingDto,
+} from '../dto/utility-reading.dto';
 import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
@@ -216,6 +219,15 @@ export class BillsController {
   @ApiOkResponse({ type: [UtilityReadingBatchItemResultDto] })
   applyUtilityReadingBatch(@Body() dto: ApplyUtilityReadingsBatchDto) {
     return this.billingEngine.applyUtilityReadingsBatch(dto);
+  }
+
+  @Get(':id/utility-reading')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '账单抄表上下文（上期水电读数回显）' })
+  @ApiOkResponse({ type: UtilityReadingContextDto })
+  @ApiNotFoundResponse({ description: '账单不存在' })
+  getUtilityReadingContext(@Param('id', ParseUUIDPipe) id: string) {
+    return this.billingEngine.getUtilityReadingContext(id);
   }
 
   @Post(':id/utility-reading')

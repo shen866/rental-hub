@@ -1719,6 +1719,16 @@
             }
           },
           {
+            "name": "period",
+            "required": false,
+            "in": "query",
+            "description": "账期月份（YYYY-MM），按 periodStart 归属月份过滤",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
             "name": "excludeSource",
             "required": false,
             "in": "query",
@@ -2268,6 +2278,36 @@
       }
     },
     "/api/v1/staff/bills/{id}/utility-reading": {
+      "get": {
+        "operationId": "BillsController_getUtilityReadingContext",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UtilityReadingContextDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "账单不存在"
+          }
+        },
+        "summary": "账单抄表上下文（上期水电读数回显）",
+        "tags": ["Bills"]
+      },
       "post": {
         "operationId": "BillsController_applyUtilityReading",
         "parameters": [
@@ -6501,9 +6541,18 @@
           "setupTokenRequired": {
             "type": "boolean",
             "description": "初始化是否需要提交 SETUP_TOKEN 令牌"
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "组织名称（初始化向导设置，未初始化时为空字符串）"
           }
         },
-        "required": ["initialized", "setupRequired", "setupTokenRequired"]
+        "required": [
+          "initialized",
+          "setupRequired",
+          "setupTokenRequired",
+          "organizationName"
+        ]
       },
       "InitializeSystemDto": {
         "type": "object",
@@ -9154,13 +9203,7 @@
             "minimum": 0
           }
         },
-        "required": [
-          "billId",
-          "previousWater",
-          "currentWater",
-          "previousPower",
-          "currentPower"
-        ]
+        "required": ["billId", "currentWater", "currentPower"]
       },
       "ApplyUtilityReadingsBatchDto": {
         "type": "object",
@@ -9196,6 +9239,35 @@
         },
         "required": ["billId", "success"]
       },
+      "UtilityReadingContextDto": {
+        "type": "object",
+        "properties": {
+          "currentMonth": {
+            "type": "string",
+            "description": "本期读数归属月份（YYYY-MM，出账日所在月）"
+          },
+          "previousMonth": {
+            "type": "string",
+            "description": "上期读数归属月份（YYYY-MM，前推一个付款周期）"
+          },
+          "previousWater": {
+            "type": "number",
+            "nullable": true,
+            "description": "上期水表读数（数据库未记录时为 null）"
+          },
+          "previousPower": {
+            "type": "number",
+            "nullable": true,
+            "description": "上期电表读数（数据库未记录时为 null）"
+          }
+        },
+        "required": [
+          "currentMonth",
+          "previousMonth",
+          "previousWater",
+          "previousPower"
+        ]
+      },
       "UtilityReadingDto": {
         "type": "object",
         "properties": {
@@ -9216,12 +9288,7 @@
             "minimum": 0
           }
         },
-        "required": [
-          "previousWater",
-          "currentWater",
-          "previousPower",
-          "currentPower"
-        ]
+        "required": ["currentWater", "currentPower"]
       },
       "RecordRefundDto": {
         "type": "object",
