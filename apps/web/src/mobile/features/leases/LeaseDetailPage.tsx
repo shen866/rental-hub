@@ -1,16 +1,22 @@
-import { Button } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { PlayOutline } from 'antd-mobile-icons';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useLeasesControllerGetById,
+  useLeasesControllerVoid,
   type TerminateLeaseResultDto,
 } from '@rental-hub/api-client';
 import { ListState, SectionTitle, Status } from '../../components/UI';
 import HeaderIconButton from '../../components/HeaderIconButton';
+import ConfirmSheet from '../../components/ConfirmSheet';
 import { useHeaderAction } from '../../components/AppHeaderContext';
-import { useRentalData } from '../../data/RentalDataContext';
-import { date, money, statusText } from '../../lib/format';
+import {
+  findLeaseCollectibleBill,
+  outstanding,
+  useRentalData,
+} from '../../data/RentalDataContext';
+import { date, errorMessage, money, statusText } from '../../lib/format';
 import PaymentSheet from '../bills/PaymentSheet';
 import { Can, PERMISSIONS, usePermission } from '../../auth/permissions';
 import LeaseBillsPopup from './LeaseBillsPopup';
@@ -26,7 +32,7 @@ const rentCycleText = (rentCycle: string) =>
   ({ MONTHLY: '月付', QUARTERLY: '季付', YEARLY: '年付' })[rentCycle] ??
   rentCycle;
 
-/** 按路由 ID 加载租约详情，并办理激活、收款和退租。 */
+/** 按路由 ID 加载租约详情，并按生命周期办理收款、续租、换房、退租和作废。 */
 export default function LeaseDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -38,6 +44,7 @@ export default function LeaseDetailPage() {
   const [renewOpen, setRenewOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
   const [terminationOpen, setTerminationOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
   const [settlement, setSettlement] = useState<TerminateLeaseResultDto | null>(
     null,
   );
@@ -45,7 +52,24 @@ export default function LeaseDetailPage() {
     query: { enabled: Boolean(id) },
   });
   const lease = leaseQuery.data?.data;
+  const bill = lease ? findLeaseCollectibleBill(bills, lease.id) : undefined;
   const can = usePermission();
+  const changed = () => {
+    void leaseQuery.refetch();
+    void refresh();
+  };
+  const voidLease = useLeasesControllerVoid({
+    mutation: {
+      onSuccess() {
+        Toast.show('租约已作废，房间预定已释放');
+        setVoidOpen(false);
+        changed();
+      },
+      onError(error) {
+        Toast.show(errorMessage(error));
+      },
+    },
+  });
   const headerAction = useMemo(
     () =>
       lease &&
@@ -54,10 +78,13 @@ export default function LeaseDetailPage() {
         <HeaderIconButton
           label="登记首期款"
           icon={<PlayOutline />}
-          onClick={() => setPaying(true)}
+          onClick={() => {
+            if (bill) setPaying(true);
+            else void navigate(`/bills?lease=${lease.id}`);
+          }}
         />
       ) : null,
-    [can, lease],
+    [bill, can, lease, navigate],
   );
   useHeaderAction(headerAction);
 
@@ -82,10 +109,11 @@ export default function LeaseDetailPage() {
 
   const pending =
     pendingByLease.find((item) => item.leaseId === lease.id)?.pending ?? 0;
-  const bill = bills.find(
-    (item) => item.leaseId === lease.id && item.status === 'UNPAID',
-  );
-  const canTerminate = lease.status === 'ACTIVE' || lease.status === 'EXPIRED';
+  const receivable = bill ? outstanding(bill) : pending;
+  const canUpdate = lease.status === 'ACTIVE';
+  const canRenew = lease.status === 'ACTIVE' || lease.status === 'EXPIRED';
+  const canTerminate = canRenew;
+  const canVoid = ['DRAFT', 'PENDING_PAYMENT'].includes(lease.status);
   const checkout = checkouts.find((item) => item.leaseId === lease.id);
 
   return (
@@ -132,42 +160,68 @@ export default function LeaseDetailPage() {
         </div>
       </section>
       <Can permission={PERMISSIONS.leaseManage}>
-        {!['TERMINATING', 'TERMINATED', 'RENEWED'].includes(lease.status) && (
-          <div className="room-list-actions">
-            <Button size="small" onClick={() => setEditingOpen(true)}>
-              编辑条款
-            </Button>
-            {lease.status === 'ACTIVE' && (
-              <Button size="small" onClick={() => setRenewOpen(true)}>
+        {(canUpdate || canRenew || canTerminate) && (
+          <div className="lease-operation-actions">
+            {canUpdate && (
+              <Button onClick={() => setEditingOpen(true)}>编辑条款</Button>
+            )}
+            {canRenew && (
+              <Button
+                disabled={!lease.endDate}
+                onClick={() => setRenewOpen(true)}
+              >
                 续租
               </Button>
             )}
+            {canTerminate && (
+              <>
+                <Button color="primary" onClick={() => setTransferOpen(true)}>
+                  同租客换房
+                </Button>
+                <Button
+                  color="primary"
+                  onClick={() => setTerminationOpen(true)}
+                >
+                  发起退租
+                </Button>
+              </>
+            )}
           </div>
         )}
-        {canTerminate && (
-          <div className="room-list-actions">
-            <Button color="primary" onClick={() => setTransferOpen(true)}>
-              同租客换房
-            </Button>
-            <Button color="primary" onClick={() => setTerminationOpen(true)}>
-              发起退租
-            </Button>
-          </div>
+        {canRenew && !lease.endDate && (
+          <p className="form-section-note lease-settlement-hint">
+            当前为不定期租约，请先在编辑条款中补定结束日，再办理续租。
+          </p>
         )}
       </Can>
-      {pending > 0 && (
+      {canVoid && (
+        <Can permission={PERMISSIONS.contractVoid}>
+          <div className="lease-operation-actions">
+            <Button
+              color="danger"
+              fill="none"
+              onClick={() => setVoidOpen(true)}
+            >
+              作废租约
+            </Button>
+          </div>
+        </Can>
+      )}
+      {receivable > 0 && (
         <section className="pending-strip">
           <div>
             <span>当前待收</span>
-            <strong>{money(pending)}</strong>
+            <strong>{money(receivable)}</strong>
           </div>
           <Button
+            className="lease-pending-action"
             color="primary"
-            size="small"
-            disabled={!bill}
-            onClick={() => setPaying(true)}
+            onClick={() => {
+              if (bill) setPaying(true);
+              else void navigate(`/bills?lease=${lease.id}`);
+            }}
           >
-            去收款
+            {bill ? '去收款' : '查看账单'}
           </Button>
         </section>
       )}
@@ -193,7 +247,14 @@ export default function LeaseDetailPage() {
             {checkout ? '查看验收与押金退付' : '发起退租后生成验收单'}
           </small>
         </Button>
-        <Button fill="none" onClick={() => void navigate('/meter-readings')}>
+        <Button
+          fill="none"
+          onClick={() =>
+            void navigate(
+              `/meter-readings?leaseId=${lease.id}&roomId=${lease.room.id}&view=history`,
+            )
+          }
+        >
           <span>⌁</span>
           <b>抄表记录</b>
           <small>分表水电读数</small>
@@ -245,6 +306,7 @@ export default function LeaseDetailPage() {
       <PaymentSheet
         bill={paying && bill ? bill : null}
         onClose={() => setPaying(false)}
+        onSaved={changed}
       />
       <LeaseBillsPopup
         leaseId={lease.id}
@@ -256,19 +318,13 @@ export default function LeaseDetailPage() {
         contracts={lease.contracts}
         open={contractsOpen}
         onClose={() => setContractsOpen(false)}
-        onChanged={() => {
-          void leaseQuery.refetch();
-          void refresh();
-        }}
+        onChanged={changed}
       />
       <LeaseEditForm
         lease={lease}
         open={editingOpen}
         onClose={() => setEditingOpen(false)}
-        onSaved={() => {
-          void leaseQuery.refetch();
-          void refresh();
-        }}
+        onSaved={changed}
       />
       <RenewLeaseForm
         lease={lease}
@@ -292,6 +348,14 @@ export default function LeaseDetailPage() {
         open={terminationOpen}
         onClose={() => setTerminationOpen(false)}
         onSettled={setSettlement}
+      />
+      <ConfirmSheet
+        open={voidOpen}
+        title="作废租约"
+        description="仅未发生首款核销的草稿或待首款租约可作废；关联首期账单将一并作废，房间预定会释放。"
+        loading={voidLease.isPending}
+        onClose={() => setVoidOpen(false)}
+        onConfirm={() => voidLease.mutate({ id: lease.id })}
       />
     </div>
   );

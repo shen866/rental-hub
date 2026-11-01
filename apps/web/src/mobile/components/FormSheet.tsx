@@ -1,6 +1,7 @@
 import { Button, Popup } from 'antd-mobile';
 import type { FormInstance } from 'antd-mobile/es/components/form';
-import type { ReactNode } from 'react';
+import { useCallback, type ReactNode } from 'react';
+import { usePopupHistory } from '../hooks/usePopupHistory';
 
 /** 移动端底部表单、桌面居中对话框。 */
 export default function FormSheet({
@@ -24,10 +25,14 @@ export default function FormSheet({
   onSubmit?: () => void;
   form?: FormInstance;
 }) {
+  const close = useCallback(() => {
+    if (!loading) onClose();
+  }, [loading, onClose]);
+  const requestClose = usePopupHistory(open, `form:${title}`, close);
   return (
     <Popup
       visible={open}
-      onMaskClick={onClose}
+      onMaskClick={loading ? undefined : requestClose}
       className="form-popup"
       bodyClassName="form-popup-body"
     >
@@ -37,7 +42,7 @@ export default function FormSheet({
           <span>{subtitle}</span>
           <h2>{title}</h2>
         </div>
-        <Button fill="none" onClick={onClose}>
+        <Button fill="none" disabled={loading} onClick={requestClose}>
           取消
         </Button>
       </div>

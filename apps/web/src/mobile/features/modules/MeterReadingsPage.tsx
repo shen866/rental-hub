@@ -1,4 +1,4 @@
-import { Button, Picker, Tabs } from 'antd-mobile';
+import { Button, Picker, SearchBar, Tabs } from 'antd-mobile';
 import { DownOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -13,6 +13,7 @@ import { ListState } from '../../components/UI';
 import { useServerPagination } from '../../hooks/useServerPagination';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import BatchReadingSheet from './BatchReadingSheet';
+import LeaseMeterReadings from './LeaseMeterReadings';
 import MasterReadingCard from './MasterReadingCard';
 import MeterHistorySheet from './MeterHistorySheet';
 import MeterReadingCard from './MeterReadingCard';
@@ -32,6 +33,7 @@ export default function MeterReadingsPage() {
     tabParam === 'master' && can(PERMISSIONS.masterLeaseView) ? '总表' : '分表';
   const [apartmentId, setApartmentId] = useUrlParam('apartmentId');
   const [windowDays, setWindowDays] = useUrlParam('upcomingDays', '30');
+  const [keyword, setKeyword] = useUrlParam('keyword');
   const [picker, setPicker] = useState<'apartment' | 'window' | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
@@ -42,17 +44,23 @@ export default function MeterReadingsPage() {
   const { page, pageSize, setPage, resetPage } = useServerPagination();
   const leaseId = params.get('leaseId') ?? undefined;
   const masterLeaseId = params.get('masterLeaseId') ?? undefined;
+  const leaseHistory = params.get('view') === 'history' && !!leaseId;
   const filter = {
     apartmentId: apartmentId || undefined,
     upcomingDays: windowDays === 'due' ? undefined : Number(windowDays),
   };
   const rooms = useMeterReadingsControllerListTasks(
-    { ...filter, leaseId, page, pageSize },
-    { query: { enabled: tab === '分表' } },
+    { ...filter, leaseId, keyword: keyword || undefined, page, pageSize },
+    { query: { enabled: !leaseHistory && tab === '分表' } },
   );
   const masters = useMasterMeterReadingTasksControllerListTasks(
     { ...filter, masterLeaseId },
-    { query: { enabled: tab === '总表' && can(PERMISSIONS.masterLeaseView) } },
+    {
+      query: {
+        enabled:
+          !leaseHistory && tab === '总表' && can(PERMISSIONS.masterLeaseView),
+      },
+    },
   );
   const apartments = useApartmentsControllerListOptions({ pageSize: 100 });
   const apartmentOptions = [
@@ -75,6 +83,17 @@ export default function MeterReadingsPage() {
     if (tab === '分表') void rooms.refetch();
     else void masters.refetch();
   };
+
+  if (leaseHistory) {
+    return (
+      <ModuleLayout>
+        <LeaseMeterReadings
+          leaseId={leaseId}
+          roomId={params.get('roomId') ?? ''}
+        />
+      </ModuleLayout>
+    );
+  }
 
   return (
     <ModuleLayout>
@@ -121,6 +140,15 @@ export default function MeterReadingsPage() {
           <DownOutline />
         </Button>
       </div>
+      <SearchBar
+        className="soft-search-bar meter-task-search"
+        placeholder="搜索房间号"
+        value={keyword}
+        onChange={(value) => {
+          setKeyword(value);
+          resetPage();
+        }}
+      />
       <Picker
         visible={picker === 'apartment'}
         columns={[apartmentOptions]}
@@ -190,6 +218,10 @@ export default function MeterReadingsPage() {
                 )
               }
               onHistory={() => setHistory({ roomId: task.roomId })}
+              onRecord={() => {
+                setSelected([task.taskId]);
+                setBatchOpen(true);
+              }}
             />
           ))}
           <Pager

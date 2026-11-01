@@ -37,9 +37,11 @@ export default function BillsPage() {
   const { bills: allBills, refresh } = useRentalData();
   const { page, pageSize, setPage } = useServerPagination();
   const leaseId = params.get('lease') ?? undefined;
+  const apartmentId = params.get('apartmentId') ?? undefined;
   const tab = params.get('status') ?? '全部';
   const billsQuery = useBillsControllerList({
     leaseId,
+    apartmentId,
     page,
     pageSize,
     keyword: query || undefined,
@@ -70,7 +72,7 @@ export default function BillsPage() {
   const can = usePermission();
   const headerAction = useMemo(
     () =>
-      can(PERMISSIONS.billManage) ? (
+      can(PERMISSIONS.billManage) && !apartmentId ? (
         <HeaderIconButton
           label={leaseId ? '租约出账' : '生成账单'}
           icon={<AddOutline />}
@@ -78,11 +80,14 @@ export default function BillsPage() {
           onClick={() => generate.mutate({ data: { leaseId } })}
         />
       ) : null,
-    [can, generate.isPending, generate.mutate, leaseId],
+    [apartmentId, can, generate.isPending, generate.mutate, leaseId],
   );
   useHeaderAction(headerAction);
   const filtered = billsQuery.data?.data.items ?? [];
-  const monthlyBills = currentMonthBills(allBills);
+  const contextBills = apartmentId
+    ? allBills.filter((bill) => bill.lease.room.apartmentId === apartmentId)
+    : allBills;
+  const monthlyBills = currentMonthBills(contextBills);
   const receivable = monthlyBills.reduce(
     (total, bill) => total + bill.confirmedAmount,
     0,
@@ -107,8 +112,8 @@ export default function BillsPage() {
   };
   const countFor = (key: string) =>
     key === '全部'
-      ? allBills.length
-      : allBills.filter((bill) => billStatus(bill) === key).length;
+      ? contextBills.length
+      : contextBills.filter((bill) => billStatus(bill) === key).length;
 
   return (
     <div className="page standard-page bills-page">
@@ -168,7 +173,13 @@ export default function BillsPage() {
       </div>
       <div className="list-caption">
         共 {billsQuery.data?.data.total ?? filtered.length} 笔账单
-        <span>{leaseId ? '已按指定租约筛选' : '本月账款实时汇总'}</span>
+        <span>
+          {leaseId
+            ? '已按指定租约筛选'
+            : apartmentId
+              ? '已按指定公寓筛选'
+              : '本月账款实时汇总'}
+        </span>
       </div>
       <ListState
         loading={billsQuery.isLoading}

@@ -21,6 +21,7 @@ import ApartmentsPage from '../features/apartments/ApartmentsPage';
 import ApartmentDetailPage from '../features/apartments/ApartmentDetailPage';
 import AddApartmentPage from '../features/apartments/AddApartmentPage';
 import RoomsPage from '../features/apartments/RoomsPage';
+import RoomDetailPage from '../features/apartments/RoomDetailPage';
 import LeasesPage from '../features/leases/LeasesPage';
 import LeaseCreatePage from '../features/leases/LeaseCreatePage';
 import LeaseDetailPage from '../features/leases/LeaseDetailPage';
@@ -103,6 +104,13 @@ export default function App() {
                       element={guarded(
                         PERMISSIONS.apartmentView,
                         <RoomsPage />,
+                      )}
+                    />
+                    <Route
+                      path="/rooms/:id"
+                      element={guarded(
+                        PERMISSIONS.roomView,
+                        <RoomDetailPage />,
                       )}
                     />
                     <Route

@@ -8,7 +8,9 @@ export function findRoomLease(roomId: string, leases: Lease[]) {
   return leases.find(
     (lease) =>
       lease.room.id === roomId &&
-      ['ACTIVE', 'TERMINATING', 'EXPIRED'].includes(lease.status),
+      ['PENDING_PAYMENT', 'ACTIVE', 'TERMINATING', 'EXPIRED'].includes(
+        lease.status,
+      ),
   );
 }
 
@@ -50,6 +52,7 @@ export default function RoomMatrix({
                     fill="none"
                     key={room.id}
                     className={`room-card ${room.status.toLowerCase()} ${lease?.status === 'TERMINATING' ? 'checkout' : ''}`}
+                    aria-label={`查看房间 ${room.roomNo} 详情，当前${status}`}
                     onClick={() => onRoomSelect(room, lease)}
                   >
                     <strong>{room.roomNo}</strong>

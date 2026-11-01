@@ -25,7 +25,7 @@ export default function BillDetailPopup({
           关闭
         </Button>
       </div>
-      {billId && <BillDetailContent billId={billId} />}
+      {billId && <BillDetailContent billId={billId} presentation="popup" />}
     </Popup>
   );
 }

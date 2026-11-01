@@ -1,4 +1,4 @@
-import { Button, Empty, List, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Empty, List, Popup, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import {
   useLeaseContractsControllerRemove,
@@ -24,7 +24,6 @@ export default function LeaseContracts({
   onClose: () => void;
   onChanged: () => void;
 }) {
-  const [side, setSide] = useState<string[]>(['TENANT']);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<LeaseContractResponseDto | null>(null);
   const [deleting, setDeleting] = useState<LeaseContractResponseDto | null>(
@@ -66,7 +65,7 @@ export default function LeaseContracts({
     upload.mutate({
       leaseId,
       data: { file },
-      params: { side: side[0] as 'TENANT' | 'LANDLORD' },
+      params: { side: 'TENANT' },
     });
   };
   return (
@@ -86,14 +85,6 @@ export default function LeaseContracts({
         </Button>
       </div>
       <Can permission={PERMISSIONS.leaseManage}>
-        <Selector
-          options={[
-            { label: '租客侧', value: 'TENANT' },
-            { label: '房东侧', value: 'LANDLORD' },
-          ]}
-          value={side}
-          onChange={setSide}
-        />
         <input
           aria-label="合同照片"
           type="file"
@@ -114,7 +105,7 @@ export default function LeaseContracts({
           {contracts.map((contract) => (
             <List.Item
               key={contract.id}
-              description={`${contract.side === 'LANDLORD' ? '房东侧' : '租客侧'} · ${date(contract.createdAt)}`}
+              description={`上传于 ${date(contract.createdAt)}`}
               onClick={() => setPreview(contract)}
               extra={
                 <Can permission={PERMISSIONS.leaseManage}>

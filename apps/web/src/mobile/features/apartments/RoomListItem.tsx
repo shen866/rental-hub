@@ -33,7 +33,12 @@ export default function RoomListItem({
       ? leaseStatus(lease)
       : roomStatusText(room);
   return (
-    <Button fill="none" className="room-list-item" onClick={onClick}>
+    <Button
+      fill="none"
+      className="room-list-item"
+      aria-label={`查看房间 ${room.roomNo} 详情`}
+      onClick={onClick}
+    >
       <span
         className={`room-number ${overdue ? 'expiring' : lease ? 'rented' : 'empty'}`}
       >

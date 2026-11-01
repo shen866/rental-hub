@@ -34,7 +34,7 @@ export default function RoomMaintenance({
         {rooms.map((room) => (
           <List.Item
             key={room.id}
-            description={`${room.layout} · ${statusText(room.status)}`}
+            description={`${room.layout}${room.area ? ` · ${room.area}㎡` : ''} · ${statusText(room.status)}${room.furnishings.length ? ` · ${room.furnishings.join('、')}` : ''}`}
             extra={
               <>
                 <Button size="mini" onClick={() => setEditing(room)}>

@@ -1,25 +1,25 @@
-import { Button, SearchBar, Tabs, Toast } from 'antd-mobile';
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { PERMISSIONS, usePermission } from '../../auth/permissions';
+import { Button, SearchBar, Tabs } from 'antd-mobile';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ListState, Status } from '../../components/UI';
 import { outstanding, useRentalData } from '../../data/RentalDataContext';
-import { statusText } from '../../lib/format';
+import { useScrollRestoration } from '../../hooks/useScrollRestoration';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import RoomListItem from './RoomListItem';
 import RoomMatrix, { findRoomLease, type RoomRecord } from './RoomMatrix';
+import RoomOperationsPanel from './RoomOperationsPanel';
+import './apartment-detail.css';
 
 const filters = ['全部', '在租', '空置', '即将到期', '欠费', '退租中'] as const;
 
-/** 单处公寓的房态列表与楼层速览，并保留签约、合同和退租入口。 */
+/** 展示并管理当前公寓经营信息；所有房间统一进入房间详情。 */
 export default function RoomsPage() {
   const { apartmentId = '' } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { apartments, leases, bills, loading, error, retry } = useRentalData();
   const [query, setQuery] = useUrlParam('keyword');
-  const [filter, setFilter] = useState<(typeof filters)[number]>('全部');
-  const [view, setView] = useState<'list' | 'grid'>('list');
-  const can = usePermission();
+  const [filter, setFilter] = useUrlParam('filter', '全部');
+  const [view, setView] = useUrlParam('view', 'list');
   const apartment = apartments.find((item) => item.id === apartmentId);
   const rooms = apartment?.rooms ?? [];
   const findLease = (room: RoomRecord) => findRoomLease(room.id, leases);
@@ -54,41 +54,49 @@ export default function RoomsPage() {
     ? Math.round((occupied / rooms.length) * 100)
     : 0;
   const handleRoomSelect = (room: RoomRecord): void => {
-    const lease = findLease(room);
-    if (lease) return void navigate(`/leases/${lease.id}`);
-    if (room.status === 'VACANT' && can(PERMISSIONS.leaseManage))
-      return void navigate(`/leases/new?roomId=${room.id}`);
-    Toast.show(`该房间当前为${statusText(room.status)}状态`);
+    void navigate(`/rooms/${room.id}`);
   };
+  useScrollRestoration(
+    `${location.pathname}${location.search}`,
+    Boolean(apartment) && !loading,
+  );
 
   return (
     <div className="page standard-page rooms-page">
       {apartment && (
-        <section className="rooms-apartment-strip">
-          <span className="apartment-logo">{apartment.name.slice(0, 1)}</span>
-          <div>
-            <strong>
-              {apartment.name} <Status>{`出租率 ${occupancy}%`}</Status>
-            </strong>
-            <small>
-              {apartment.address} · {rooms.length} 间
-            </small>
-          </div>
-          <Button
-            fill="none"
-            color="primary"
-            size="small"
-            onClick={() => void navigate(`/apartments/${apartment.id}`)}
-          >
-            公寓详情
-          </Button>
-        </section>
+        <>
+          <section className="rooms-apartment-strip">
+            <span className="apartment-logo">{apartment.name.slice(0, 1)}</span>
+            <div>
+              <strong>
+                {apartment.name} <Status>{`出租率 ${occupancy}%`}</Status>
+              </strong>
+              <small>
+                {apartment.address} · {rooms.length} 间
+              </small>
+            </div>
+            <Button
+              fill="none"
+              color="primary"
+              size="small"
+              aria-label="查看公寓硬件与上游信息"
+              onClick={() => void navigate(`/apartments/${apartment.id}`)}
+            >
+              公寓详情
+            </Button>
+          </section>
+          <RoomOperationsPanel
+            apartment={apartment}
+            bills={bills}
+            onSelectVacant={() => setFilter('空置')}
+          />
+        </>
       )}
       <Tabs
         className="filter-tabs"
         stretch={false}
         activeKey={filter}
-        onChange={(key) => setFilter(key as (typeof filters)[number])}
+        onChange={setFilter}
       >
         {filters.map((key) => (
           <Tabs.Tab title={key} key={key} />

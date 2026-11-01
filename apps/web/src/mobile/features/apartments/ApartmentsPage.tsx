@@ -10,7 +10,7 @@ import { useRentalData } from '../../data/RentalDataContext';
 import { useUrlParam } from '../../hooks/useUrlParam';
 import ApartmentCard from './ApartmentCard';
 
-/** 公寓总览；点击卡片进入独立的房间状态页。 */
+/** 公寓总览；点击卡片进入当前公寓的房间状态概览。 */
 export default function ApartmentsPage() {
   const navigate = useNavigate();
   const { apartments, bills, loading, error, retry } = useRentalData();

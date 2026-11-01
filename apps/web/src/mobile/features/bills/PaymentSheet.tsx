@@ -14,9 +14,11 @@ import { PERMISSIONS, usePermission } from '../../auth/permissions';
 export default function PaymentSheet({
   bill,
   onClose,
+  onSaved,
 }: {
   bill: Bill | BillDetailResponseDto | null;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { refresh } = useRentalData();
   const [method, setMethod] = useState<RecordPaymentDtoMethod>('WECHAT');
@@ -33,6 +35,7 @@ export default function PaymentSheet({
         Toast.show('收款成功，账单已销账');
         setNote('');
         void refresh();
+        onSaved?.();
         onClose();
       },
       onError(error) {

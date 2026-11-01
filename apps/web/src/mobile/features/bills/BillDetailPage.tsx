@@ -6,7 +6,7 @@ export default function BillDetailPage() {
   const { id = '' } = useParams();
   return (
     <div className="page detail-page">
-      <BillDetailContent billId={id} />
+      <BillDetailContent billId={id} presentation="page" />
     </div>
   );
 }

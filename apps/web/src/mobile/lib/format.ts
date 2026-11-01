@@ -37,6 +37,7 @@ export const statusText = (status: string) =>
     EXPIRED: '已到期',
     RENEWED: '已续租',
     UNPAID: '待收',
+    PARTIAL: '部分收款',
     PENDING: '待抄表',
     UNVERIFIED: '待核实',
     PAID: '已结清',

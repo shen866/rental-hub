@@ -17,6 +17,7 @@ import {
   type LedgerOverviewResponseDto,
 } from '@rental-hub/api-client';
 import { PERMISSIONS, usePermission } from '../auth/permissions';
+import { outstanding } from '../lib/bills';
 
 type LedgerOverview = Omit<LedgerOverviewResponseDto, 'vacancyCost'> & {
   vacancyCost: number | null;
@@ -115,11 +116,11 @@ export function useRentalData() {
   return value;
 }
 
-export function outstanding(
-  bill: Pick<Bill, 'confirmedAmount' | 'paidAmount'>,
-) {
-  return Math.max(0, bill.confirmedAmount - bill.paidAmount);
-}
+export {
+  findLeaseCollectibleBill,
+  isBillCollectible,
+  outstanding,
+} from '../lib/bills';
 
 export function leaseStatus(lease: Lease) {
   if (lease.status === 'ACTIVE' && lease.endDate) {
@@ -132,11 +133,14 @@ export function leaseStatus(lease: Lease) {
     (
       {
         ACTIVE: '履约中',
+        PENDING_PAYMENT: '待首款',
         DRAFT: '草稿',
         TERMINATING: '退租中',
         TERMINATED: '已退租',
+        TERMINATED_EARLY: '提前终止',
         EXPIRED: '已到期',
         RENEWED: '已续租',
+        VOID: '已作废',
       } as Record<string, string>
     )[lease.status] ?? lease.status
   );
@@ -155,6 +159,7 @@ export function billStatus(
     (
       {
         UNPAID: '待收',
+        PARTIAL: '部分收款',
         PENDING: '待抄表',
         UNVERIFIED: '待核实',
         PAID: '已结清',

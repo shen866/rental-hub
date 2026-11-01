@@ -62,15 +62,20 @@ export default function BillActions({
   });
   const hasCash = bill.paidAmount !== 0 || bill.payments.length > 0;
   const refundable = bill.paidAmount - bill.totalAmount > 0;
+  const adjustable =
+    bill.source === 'PERIODIC' &&
+    !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status);
   const canVoid =
     !hasCash &&
     ['UNPAID', 'PENDING', 'UNVERIFIED', 'PAID'].includes(bill.status);
   return (
     <Can permission={PERMISSIONS.billManage}>
       <Space wrap>
-        <Button size="small" onClick={() => setAction('adjust')}>
-          调整
-        </Button>
+        {adjustable && (
+          <Button size="small" onClick={() => setAction('adjust')}>
+            调整
+          </Button>
+        )}
         {refundable && (
           <Button size="small" onClick={() => setAction('refund')}>
             退付

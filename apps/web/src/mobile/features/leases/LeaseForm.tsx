@@ -1,10 +1,19 @@
-import { Button, Form, Input, Selector, Steps, Toast } from 'antd-mobile';
-import { useState } from 'react';
+import {
+  Button,
+  Dialog,
+  Form,
+  NoticeBar,
+  Selector,
+  Steps,
+  Toast,
+} from 'antd-mobile';
+import { useRef, useState } from 'react';
 import {
   useLeasesControllerCreate,
   type CreateLeaseDto,
 } from '@rental-hub/api-client';
 import FormSheet from '../../components/FormSheet';
+import DateField from '../../components/DateField';
 import NumberInput from '../../components/NumberInput';
 import { ListState } from '../../components/UI';
 import { useRentalData } from '../../data/RentalDataContext';
@@ -16,29 +25,17 @@ import {
   selectorValueProps,
 } from '../../lib/validation';
 import { PERMISSIONS, usePermission } from '../../auth/permissions';
+import { useAuth } from '../../auth/AuthContext';
 import TenantForm from './TenantForm';
+import TenantPicker from './TenantPicker';
+import RoomPicker from './RoomPicker';
+import {
+  createInitialDraft,
+  parseLeaseDraft,
+  suggestedEndDate,
+  type LeaseDraft,
+} from './leaseDraft';
 import './leases.css';
-
-function createInitialDraft(initialRoomId = '') {
-  return {
-    roomId: initialRoomId,
-    tenantId: '',
-    startDate: new Date().toISOString().slice(0, 10),
-    endDate: '',
-    rentAmount: null as number | null,
-    managementFee: 0,
-    paymentDay: 1,
-    roomDepositAmount: null as number | null,
-    keyDepositAmount: null as number | null,
-    waterUnitPrice: null as number | null,
-    powerUnitPrice: null as number | null,
-    initialWaterReading: null as number | null,
-    initialPowerReading: null as number | null,
-    rentCycle: 'MONTHLY' as CreateLeaseDto['rentCycle'],
-  };
-}
-
-type LeaseDraft = ReturnType<typeof createInitialDraft>;
 
 /** 移动端待首款签约，字段规则与桌面端及后端一致。 */
 export default function LeaseForm({
@@ -52,14 +49,27 @@ export default function LeaseForm({
   presentation?: 'sheet' | 'page';
   initialRoomId?: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (newLeaseId?: string) => void;
 }) {
-  const { vacantRooms, tenants, apartments, optionsError, retry } =
-    useRentalData();
+  const { vacantRooms, apartments, optionsError, retry } = useRentalData();
+  const { user } = useAuth();
   const [form] = Form.useForm<LeaseDraft>();
   const [tenantOpen, setTenantOpen] = useState(false);
+  const submittingRef = useRef(false);
+  const storageKey = `mobile:lease-create:${user?.id ?? 'anonymous'}`;
+  const [storedDraft] = useState(() => {
+    if (presentation !== 'page') return null;
+    try {
+      return parseLeaseDraft(sessionStorage.getItem(storageKey), initialRoomId);
+    } catch {
+      return null;
+    }
+  });
+  const [restored, setRestored] = useState(Boolean(storedDraft));
+  const initialDraft = storedDraft ?? createInitialDraft(initialRoomId);
   const roomId = Form.useWatch('roomId', form);
   const tenantId = Form.useWatch('tenantId', form);
+  const startDate = Form.useWatch('startDate', form);
   const endDate = Form.useWatch('endDate', form);
   const rentAmount = Form.useWatch('rentAmount', form);
   const managementFee = Form.useWatch('managementFee', form);
@@ -70,15 +80,34 @@ export default function LeaseForm({
     (apartment) => apartment.id === selectedRoom?.apartmentId,
   )?.pricingMode;
   const isManagementMode = pricingMode === 'MANAGEMENT_FEE';
+  const saveDraft = (draft: LeaseDraft) => {
+    if (presentation !== 'page') return;
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(draft));
+    } catch {
+      return;
+    }
+  };
+  const clearStoredDraft = () => {
+    try {
+      sessionStorage.removeItem(storageKey);
+    } catch {
+      return;
+    }
+  };
   const create = useLeasesControllerCreate({
     mutation: {
-      onSuccess() {
+      onSuccess(response) {
+        submittingRef.current = false;
+        clearStoredDraft();
+        setRestored(false);
         Toast.show('待首款租约已创建，请登记首期款');
         form.resetFields();
-        onSaved();
+        onSaved(response.data ? response.data.id : undefined);
         if (presentation === 'sheet') onClose();
       },
       onError(error) {
+        submittingRef.current = false;
         Toast.show(errorMessage(error));
       },
     },
@@ -86,14 +115,16 @@ export default function LeaseForm({
   const can = usePermission();
   if (!can(PERMISSIONS.leaseManage)) return null;
 
+  /** 只提交一次待首款租约；失败时保留表单及会话草稿。 */
   const submit = (draft: LeaseDraft) => {
+    if (submittingRef.current) return;
     const dto: CreateLeaseDto = {
       roomId: draft.roomId,
       tenantId: draft.tenantId,
       startDate: draft.startDate,
       endDate: draft.endDate,
       rentCycle: draft.rentCycle,
-      paymentDay: draft.paymentDay,
+      paymentDay: Math.trunc(draft.paymentDay),
       rentAmount: draft.rentAmount ?? 0,
       managementFee: isManagementMode ? (draft.managementFee ?? 0) : 0,
       roomDepositAmount: draft.roomDepositAmount ?? undefined,
@@ -107,16 +138,44 @@ export default function LeaseForm({
         ? { powerUnitPrice: draft.powerUnitPrice }
         : {}),
     };
+    saveDraft(draft);
+    submittingRef.current = true;
     create.mutate({ data: dto });
+  };
+
+  /** 明确确认后清除草稿并恢复空白表单，返回或刷新不会调用此动作。 */
+  const discardDraft = async () => {
+    const confirmed = await Dialog.confirm({
+      content: '确定清除未提交的签约内容吗？此操作无法撤销。',
+      confirmText: '清除草稿',
+      cancelText: '继续编辑',
+    });
+    if (!confirmed) return;
+    clearStoredDraft();
+    form.setFieldsValue(createInitialDraft(initialRoomId));
+    setRestored(false);
   };
 
   const content = (
     <>
       <ListState error={optionsError} onRetry={() => void retry()} />
+      {restored && presentation === 'page' && (
+        <NoticeBar
+          className="lease-draft-notice"
+          color="info"
+          content="已恢复本次未提交的签约内容"
+          extra={
+            <Button fill="none" size="mini" onClick={() => void discardDraft()}>
+              清除草稿
+            </Button>
+          }
+        />
+      )}
       <Form
         form={form}
         layout={presentation === 'page' ? 'horizontal' : 'vertical'}
-        initialValues={createInitialDraft(initialRoomId)}
+        initialValues={initialDraft}
+        onValuesChange={(_, values: LeaseDraft) => saveDraft(values)}
         onFinish={submit}
       >
         <section className="form-section">
@@ -125,15 +184,8 @@ export default function LeaseForm({
             name="roomId"
             label="可出租单元"
             rules={[required('请选择可出租单元')]}
-            {...selectorValueProps}
           >
-            <Selector
-              className="soft-selector"
-              options={vacantRooms.map((room) => ({
-                value: room.id,
-                label: `${room.apartmentName} · ${room.roomNo}`,
-              }))}
-            />
+            <RoomPicker />
           </Form.Item>
           {selectedRoom && (
             <p className="form-section-note">
@@ -149,35 +201,19 @@ export default function LeaseForm({
             name="tenantId"
             label="租客"
             rules={[required('请选择租客')]}
-            {...selectorValueProps}
           >
-            <Selector
-              className="soft-selector"
-              options={tenants.map((tenant) => ({
-                value: tenant.id,
-                label: `${tenant.name} · ${tenant.phone}`,
-              }))}
-            />
+            <TenantPicker onCreateNew={() => setTenantOpen(true)} />
           </Form.Item>
-          <Button
-            className="lease-form-inline-action"
-            fill="none"
-            color="primary"
-            size="small"
-            onClick={() => setTenantOpen(true)}
-          >
-            + 新建租客
-          </Button>
         </section>
         <section className="form-section">
           <h2>租约信息</h2>
-          <div className="form-two">
+          <div className="form-two lease-stacked-fields">
             <Form.Item
               name="startDate"
               label="起租日期"
               rules={[required('请选择起租日期')]}
             >
-              <Input type="date" />
+              <DateField label="起租日期" />
             </Form.Item>
             <Form.Item
               name="endDate"
@@ -187,14 +223,17 @@ export default function LeaseForm({
                 required('请选择到期日期'),
                 ({ getFieldValue }) => ({
                   validator(_rule, value: string) {
-                    return value > getFieldValue('startDate')
+                    return !value || value > getFieldValue('startDate')
                       ? Promise.resolve()
                       : Promise.reject(new Error('到期日期必须晚于起租日期'));
                   },
                 }),
               ]}
             >
-              <Input type="date" />
+              <DateField
+                label="到期日期"
+                initialValue={suggestedEndDate(startDate)}
+              />
             </Form.Item>
           </div>
           <Form.Item
@@ -217,7 +256,7 @@ export default function LeaseForm({
             label="每期付款日"
             rules={[required('请输入付款日')]}
           >
-            <NumberInput ariaLabel="每期付款日" min={1} max={31} />
+            <NumberInput ariaLabel="每期付款日" min={1} max={31} digits={0} />
           </Form.Item>
           <Form.Item
             name="rentAmount"
@@ -236,7 +275,7 @@ export default function LeaseForm({
             </Form.Item>
           )}
           {!isManagementMode && roomId && (
-            <div className="form-two">
+            <div className="form-two lease-stacked-fields">
               <Form.Item
                 name="waterUnitPrice"
                 label="水费单价"
@@ -273,7 +312,7 @@ export default function LeaseForm({
           >
             <NumberInput ariaLabel="钥匙押金" />
           </Form.Item>
-          <div className="form-two">
+          <div className="form-two lease-stacked-fields">
             <Form.Item
               name="initialWaterReading"
               label="初始水表读数"
@@ -343,6 +382,7 @@ export default function LeaseForm({
               block
               color="primary"
               loading={create.isPending}
+              disabled={create.isPending}
               onClick={() => form.submit()}
             >
               生成首期账单
@@ -365,7 +405,10 @@ export default function LeaseForm({
       <TenantForm
         open={tenantOpen}
         onClose={() => setTenantOpen(false)}
-        onCreated={(tenant) => form.setFieldValue('tenantId', tenant.id)}
+        onCreated={(tenant) => {
+          form.setFieldValue('tenantId', tenant.id);
+          saveDraft({ ...form.getFieldsValue(), tenantId: tenant.id });
+        }}
       />
     </>
   );
