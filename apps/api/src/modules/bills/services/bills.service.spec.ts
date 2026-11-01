@@ -178,6 +178,17 @@ describe('BillsService', () => {
       );
     });
 
+    it('按账期月份过滤（periodStart 归属月份）', async () => {
+      await service.list({ period: '2025-03' });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        {
+          periodStart: new Date('2025-03-01T00:00:00.000Z'),
+          periodEnd: new Date('2025-04-01T00:00:00.000Z'),
+        },
+      );
+    });
+
     it('逾期筛选：仅返回 dueDate 早于今天且未结清的账单', async () => {
       qb.getCount.mockResolvedValue(1);
       qb.getRawMany.mockResolvedValue([{ id: 'b1' }]);

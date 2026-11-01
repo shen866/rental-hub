@@ -56,6 +56,7 @@ import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
 } from '../dto/utility-reading-batch.dto';
+import { UtilityReadingContextDto } from '../dto/utility-reading.dto';
 import { PaymentsService } from './payments.service';
 import {
   findTenancyReadingAtMonth,
@@ -71,15 +72,19 @@ function paymentDateOf(periodStart: Date, paymentDay: number): Date {
   return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
 }
 
-/** 水电用量入参 */
+/** 水电用量入参；上期读数省略时取数据库中该期的已有读数 */
 export type UtilityReadingInput = {
+  previousWater?: number;
+  currentWater: number;
+  previousPower?: number;
+  currentPower: number;
+};
+
+type UtilityAmountInput = {
   previousWater: number;
   currentWater: number;
   previousPower: number;
   currentPower: number;
-};
-
-type UtilityAmountInput = UtilityReadingInput & {
   waterUnitPrice: number;
   powerUnitPrice: number;
 };
@@ -1058,6 +1063,43 @@ export class BillingEngineService {
     return saveMeterReading(manager, data);
   }
 
+  /**
+   * 解析上期读数：请求携带时登记（upsert）；省略时取数据库该期已有读数，
+   * 数据库也无记录时拒绝，提示先补录上期读数。
+   */
+  private async resolvePreviousReading(
+    input: {
+      leaseId: string;
+      meterId: string;
+      month: Date;
+      value?: number;
+      meterLabel: string;
+    },
+    manager: EntityManager,
+  ): Promise<MeterReading> {
+    if (input.value !== undefined)
+      return this.upsertMeterReading(
+        {
+          leaseId: input.leaseId,
+          meterId: input.meterId,
+          month: input.month,
+          value: input.value,
+        },
+        manager,
+      );
+    const existing = await findTenancyReadingAtMonth(
+      this.meterReadings(manager),
+      input.meterId,
+      input.month,
+      { leaseId: input.leaseId },
+    );
+    if (!existing)
+      throw new BadRequestException(
+        `上期${input.meterLabel}读数未记录，请先在抄表记录中补录`,
+      );
+    return existing;
+  }
+
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
   async applyUtilityReadingToBill(
     billId: string,
@@ -1110,12 +1152,13 @@ export class BillingEngineService {
       MeterType.POWER,
       manager,
     );
-    const previousWater = await this.upsertMeterReading(
+    const previousWater = await this.resolvePreviousReading(
       {
         ...readingBase,
         meterId: waterMeter.id,
         month: previousMonth,
         value: readings.previousWater,
+        meterLabel: '水表',
       },
       manager,
     );
@@ -1128,12 +1171,13 @@ export class BillingEngineService {
       },
       manager,
     );
-    const previousPower = await this.upsertMeterReading(
+    const previousPower = await this.resolvePreviousReading(
       {
         ...readingBase,
         meterId: powerMeter.id,
         month: previousMonth,
         value: readings.previousPower,
+        meterLabel: '电表',
       },
       manager,
     );
@@ -1171,6 +1215,44 @@ export class BillingEngineService {
       where: { id: bill.id },
       relations: { items: true },
     }) as Promise<Bill>;
+  }
+
+  /** 账单抄表上下文：上期水电读数回显（数据库未记录时为 null） */
+  async getUtilityReadingContext(
+    billId: string,
+  ): Promise<UtilityReadingContextDto> {
+    const bill = await this.bills().findOne({
+      where: { id: billId },
+      relations: { lease: true },
+    });
+    if (!bill) throw new NotFoundException('账单不存在');
+    // 与补录口径一致：本期 = 出账日所在月，上期 = 前推一个付款周期
+    const months = CYCLE_MONTHS[bill.lease.rentCycle];
+    const currentMonth = monthOf(bill.billingDate);
+    const previousMonth = monthShift(currentMonth, -months);
+    const tenancy = { leaseId: bill.leaseId };
+    const previousOf = async (type: MeterType) => {
+      const meter = await this.metersService.findRoomMeter(
+        bill.lease.roomId,
+        type,
+      );
+      return meter
+        ? findTenancyReadingAtMonth(
+            this.meterReadings(),
+            meter.id,
+            previousMonth,
+            tenancy,
+          )
+        : null;
+    };
+    const previousWater = await previousOf(MeterType.WATER);
+    const previousPower = await previousOf(MeterType.POWER);
+    return {
+      currentMonth: monthKeyOf(currentMonth),
+      previousMonth: monthKeyOf(previousMonth),
+      previousWater: previousWater ? billingValue(previousWater) : null,
+      previousPower: previousPower ? billingValue(previousPower) : null,
+    };
   }
 
   /**
