@@ -319,6 +319,8 @@ export class LeaseCheckoutService {
       { lease, terminateDate, items },
       manager,
     );
+    // 遗留待抄表周期账单的水电已由尾期水电兜底，置 0 额确认使账单脱离待抄表
+    await this.settlementBills.supersedePendingUtilityBills(lease.id, manager);
     return {
       rentResult,
       depositResult,
