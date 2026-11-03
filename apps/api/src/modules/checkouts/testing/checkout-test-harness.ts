@@ -158,6 +158,8 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
   };
   // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
   repos.bill.find.mockResolvedValue([]);
+  // 缺省无被结算并入的水电条目（restoreSupersededUtilityBills 查询）
+  repos.billItem.find.mockResolvedValue([]);
   const settlementQueryBuilder = createQueryBuilderMock();
   repos.settlement.createQueryBuilder.mockReturnValue(settlementQueryBuilder);
 

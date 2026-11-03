@@ -110,6 +110,11 @@ export class CheckoutVoidService {
         manager,
       );
     }
+    // 结算时并入尾期水电的待抄表周期账单对称恢复
+    await this.settlementBills.restoreSupersededUtilityBills(
+      checkout.leaseId!,
+      manager,
+    );
     await this.depositService.reverseCheckoutRefunds(checkout.id, manager);
 
     // 锁定租约行并回退；仅已终止（结算完成）的退租释放过房间，退租中作废时房间本仍占用

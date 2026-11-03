@@ -7,7 +7,10 @@ import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentsService } from './payments.service';
-import { SettlementBillService } from './settlement-bill.service';
+import {
+  SettlementBillService,
+  UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+} from './settlement-bill.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -159,6 +162,91 @@ describe('SettlementBillService', () => {
     );
     expect(billItemsRepo.update).not.toHaveBeenCalled();
     expect(billsRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('并入待抄表账单：未确认水电条目置 0 额确认并重算账单', async () => {
+    billsRepo.find.mockResolvedValue([
+      {
+        id: 'pb1',
+        items: [
+          { id: 'i-rent', category: 'RENT', confirmation: 'CONFIRMED' },
+          {
+            id: 'i-water',
+            category: 'UTILITY',
+            confirmation: 'MISSING_READING',
+          },
+          {
+            id: 'i-power',
+            category: 'UTILITY',
+            confirmation: 'INVALID_READING',
+          },
+        ],
+      },
+      {
+        id: 'pb2',
+        items: [
+          { id: 'i-rent2', category: 'RENT', confirmation: 'CONFIRMED' },
+          { id: 'i-water2', category: 'UTILITY', confirmation: 'CONFIRMED' },
+        ],
+      },
+    ]);
+
+    const result = await service.supersedePendingUtilityBills('l1', manager);
+
+    expect(billsRepo.find).toHaveBeenCalledWith({
+      where: {
+        leaseId: 'l1',
+        source: BillSource.PERIODIC,
+        status: BillStatus.PENDING,
+      },
+      relations: { items: true },
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-water', {
+      confirmation: 'CONFIRMED',
+      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-power', {
+      confirmation: 'CONFIRMED',
+      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledTimes(2);
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb1',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(['pb1']);
+  });
+
+  it('恢复并入：标记条目回到未确认并按账单重算', async () => {
+    billItemsRepo.find.mockResolvedValue([
+      { id: 'i-water', billId: 'pb1' },
+      { id: 'i-power', billId: 'pb1' },
+      { id: 'i-water2', billId: 'pb2' },
+    ]);
+
+    await service.restoreSupersededUtilityBills('l1', manager);
+
+    expect(billItemsRepo.find).toHaveBeenCalledWith({
+      where: {
+        confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+        bill: { leaseId: 'l1', source: BillSource.PERIODIC },
+      },
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-water', {
+      confirmation: 'MISSING_READING',
+      confirmationReason: null,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledTimes(3);
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb1',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb2',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledTimes(2);
   });
 
   it('独立押金账单：整单作废并清零条目', async () => {
