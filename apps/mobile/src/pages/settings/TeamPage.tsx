@@ -8,7 +8,7 @@ export default function TeamPage() {
   usePageTitle('员工与角色', '/settings');
   return (
     <div className="page">
-      <Tabs>
+      <Tabs className="mobile-tabs">
         <Tabs.Tab title="系统成员" key="staff">
           <StaffPanel />
         </Tabs.Tab>

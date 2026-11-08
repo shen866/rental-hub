@@ -25,18 +25,35 @@ export default function AppShell() {
   return (
     <PageHeaderProvider>
       <div className="app-shell">
-        <main className="app-content">
+        <main className={`app-content${activeTab ? ' with-bottom-nav' : ''}`}>
           <Outlet />
         </main>
         {activeTab && (
           <nav className="bottom-nav" aria-label="主导航">
             <TabBar
+              className="bottom-nav-tabs"
               activeKey={activeKey}
               onChange={(key) => void navigate(key)}
-              safeArea
             >
               {tabs.map((tab) => (
-                <TabBar.Item key={tab.key} title={tab.title} icon={tab.icon} />
+                <TabBar.Item
+                  key={tab.key}
+                  className="bottom-nav-item"
+                  icon={(active) => (
+                    <span
+                      className={`bottom-nav-icon${active ? ' is-active' : ''}`}
+                    >
+                      {tab.icon}
+                    </span>
+                  )}
+                  title={(active) => (
+                    <span
+                      className={`bottom-nav-title${active ? ' is-active' : ''}`}
+                    >
+                      {tab.title}
+                    </span>
+                  )}
+                />
               ))}
             </TabBar>
           </nav>

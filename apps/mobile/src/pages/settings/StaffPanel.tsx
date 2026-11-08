@@ -111,6 +111,7 @@ export default function StaffPanel() {
                   />
                 </div>
                 <Selector
+                  className="mobile-selector"
                   options={roleOptions}
                   value={member.roleId ? [member.roleId] : []}
                   onChange={(value) => {
@@ -130,7 +131,8 @@ export default function StaffPanel() {
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        bodyClassName="bottom-sheet-body"
+        showCloseButton
         destroyOnClose
       >
         <div className="form-popup">

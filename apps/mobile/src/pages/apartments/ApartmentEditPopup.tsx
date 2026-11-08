@@ -54,7 +54,8 @@ export default function ApartmentEditPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -101,6 +102,7 @@ export default function ApartmentEditPopup({
           </Form.Item>
           <Form.Item name="pricingMode" label="定价方式">
             <Selector
+              className="mobile-selector"
               options={[
                 { label: '水电差价', value: 'UTILITY_MARGIN' },
                 { label: '管理费模式', value: 'MANAGEMENT_FEE' },

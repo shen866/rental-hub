@@ -30,7 +30,11 @@ export default function TodoSummaryCard({
       aria-label={`查看${title}列表`}
       onClick={onClick}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') onClick();
+        if (event.key === 'Enter') onClick();
+        if (event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
       }}
     >
       <Card>

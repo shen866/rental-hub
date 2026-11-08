@@ -129,6 +129,7 @@ export default function LeaseDetailPage() {
                 loading={billsQuery.isLoading}
                 error={billsQuery.error}
                 empty={!bills.length}
+                onRetry={() => void billsQuery.refetch()}
               >
                 <div className="record-list">
                   {bills.map((bill) => (

@@ -93,7 +93,8 @@ export default function LeaseCreatePopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -151,6 +152,7 @@ export default function LeaseCreatePopup({
           </Form.Item>
           <Form.Item name="rentCycle" label="付款周期">
             <Selector
+              className="mobile-selector"
               options={[
                 { label: '月付', value: 'MONTHLY' },
                 { label: '季付', value: 'QUARTERLY' },

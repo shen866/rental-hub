@@ -47,7 +47,8 @@ export default function LeaseTerminatePopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -79,6 +80,7 @@ export default function LeaseTerminatePopup({
           </Form.Item>
           <Form.Item name="terminationReason" label="退租方式">
             <Selector
+              className="mobile-selector"
               options={[
                 { label: '双方协商', value: 'MUTUAL' },
                 { label: '租客提出', value: 'TENANT' },

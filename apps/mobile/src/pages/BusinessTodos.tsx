@@ -6,6 +6,7 @@ import {
   useBillsControllerList,
   useCheckoutsControllerList,
 } from '@rental-hub/api-client';
+import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
 import { formatMoney } from '../lib/format';
 import BillDetailPopup from './bills/BillDetailPopup';
@@ -62,6 +63,14 @@ export default function BusinessTodos() {
     void unpaid.refetch();
     void partial.refetch();
   };
+  const summaryLoading =
+    paymentLoading || meter.isLoading || checkouts.isLoading;
+  const summaryError = paymentError ?? meter.error ?? checkouts.error;
+  const retrySummary = () => {
+    retryPayments();
+    void meter.refetch();
+    void checkouts.refetch();
+  };
   const popupTitle =
     todoType === 'payment'
       ? '待收款账单'
@@ -71,59 +80,62 @@ export default function BusinessTodos() {
 
   return (
     <Section title="经营待办">
-      <div className="todo-card-list">
-        <TodoSummaryCard
-          title="账单收款"
-          icon={<PayCircleOutline />}
-          count={paymentCount}
-          onClick={() => setTodoType('payment')}
-          metrics={[
-            { label: '待收金额', value: formatMoney(paymentAmount) },
-            ...(overdueAmount > 0
-              ? [
-                  {
-                    label: '逾期金额',
-                    value: formatMoney(overdueAmount),
-                    danger: true,
-                  },
-                ]
-              : []),
-          ]}
-        />
-        <TodoSummaryCard
-          title="抄表任务"
-          icon={<BillOutline />}
-          count={meterRooms.size}
-          onClick={() => setTodoType('meter')}
-          metrics={
-            overdueMeterRooms.size > 0
-              ? [
-                  {
-                    label: '已逾期',
-                    value: `${overdueMeterRooms.size} 间`,
-                    danger: true,
-                  },
-                ]
-              : []
-          }
-        />
-        <TodoSummaryCard
-          title="退房验收"
-          icon={<FileOutline />}
-          count={checkoutCount}
-          onClick={() => setTodoType('checkout')}
-          metrics={[]}
-        />
-      </div>
+      <AsyncContent
+        loading={summaryLoading}
+        error={summaryError}
+        onRetry={retrySummary}
+      >
+        <div className="todo-card-list">
+          <TodoSummaryCard
+            title="账单收款"
+            icon={<PayCircleOutline />}
+            count={paymentCount}
+            onClick={() => setTodoType('payment')}
+            metrics={[
+              { label: '待收金额', value: formatMoney(paymentAmount) },
+              ...(overdueAmount > 0
+                ? [
+                    {
+                      label: '逾期金额',
+                      value: formatMoney(overdueAmount),
+                      danger: true,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          <TodoSummaryCard
+            title="抄表任务"
+            icon={<BillOutline />}
+            count={meterRooms.size}
+            onClick={() => setTodoType('meter')}
+            metrics={
+              overdueMeterRooms.size > 0
+                ? [
+                    {
+                      label: '已逾期',
+                      value: `${overdueMeterRooms.size} 间`,
+                      danger: true,
+                    },
+                  ]
+                : []
+            }
+          />
+          <TodoSummaryCard
+            title="退房验收"
+            icon={<FileOutline />}
+            count={checkoutCount}
+            onClick={() => setTodoType('checkout')}
+            metrics={[]}
+          />
+        </div>
+      </AsyncContent>
       <Popup
         visible={Boolean(todoType)}
         onMaskClick={() => setTodoType(null)}
         onClose={() => setTodoType(null)}
-        bodyStyle={{
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          height: '75vh',
-        }}
+        bodyClassName="bottom-sheet-body bottom-sheet-body-list"
+        showCloseButton
         destroyOnClose
       >
         <div className="form-popup">

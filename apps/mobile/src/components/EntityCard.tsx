@@ -10,6 +10,7 @@ export default function EntityCard({
   children,
   onClick,
   ariaLabel,
+  opensDialog = false,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -17,15 +18,23 @@ export default function EntityCard({
   children?: ReactNode;
   onClick: () => void;
   ariaLabel: string;
+  opensDialog?: boolean;
 }) {
   return (
     <div
-      role="link"
+      className="entity-card-link"
+      role={opensDialog ? 'button' : 'link'}
       aria-label={ariaLabel}
+      aria-haspopup={opensDialog ? 'dialog' : undefined}
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter') onClick();
+        if (opensDialog && event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
       }}
     >
       <Card className="entity-card">

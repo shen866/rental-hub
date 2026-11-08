@@ -52,6 +52,10 @@ export default function MeterReadingPopup({
     },
   });
   const submit = (values: Readings) => {
+    if (!context) {
+      Toast.show('上期读数尚未加载完成，请重试');
+      return;
+    }
     if (
       (context?.previousWater != null &&
         Number(values.currentWater) < context.previousWater) ||
@@ -71,7 +75,8 @@ export default function MeterReadingPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -81,11 +86,21 @@ export default function MeterReadingPopup({
           {contextQuery.isLoading ? (
             <SpinLoading />
           ) : contextQuery.isError ? (
-            <p className="popup-subtitle" style={{ margin: 0 }}>
-              上期读数加载失败：{getErrorMessage(contextQuery.error)}
-            </p>
+            <div className="inline-actions">
+              <p className="popup-subtitle popup-subtitle-flat">
+                上期读数加载失败：{getErrorMessage(contextQuery.error)}
+              </p>
+              <Button
+                color="primary"
+                fill="outline"
+                loading={contextQuery.isFetching}
+                onClick={() => void contextQuery.refetch()}
+              >
+                重新加载
+              </Button>
+            </div>
           ) : (
-            <p className="popup-subtitle" style={{ margin: 0 }}>
+            <p className="popup-subtitle popup-subtitle-flat">
               上期水表（{context?.previousMonth}）：
               {previousText(context?.previousWater, '吨')}
               <br />
@@ -101,6 +116,7 @@ export default function MeterReadingPopup({
               block
               color="primary"
               type="submit"
+              disabled={contextQuery.isLoading || contextQuery.isError}
               loading={mutation.isPending}
             >
               确认抄表
