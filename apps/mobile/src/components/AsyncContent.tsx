@@ -17,23 +17,38 @@ export default function AsyncContent({
 }) {
   if (loading)
     return (
-      <div className="state-container">
+      <div
+        className="state-container"
+        role="status"
+        aria-live="polite"
+        aria-busy="true"
+        aria-label="正在加载数据"
+      >
         <Skeleton.Title animated />
         <Skeleton.Paragraph lineCount={4} animated />
       </div>
     );
   if (error)
     return (
-      <ErrorBlock
-        status="default"
-        title="数据加载失败"
-        description="请检查网络后重试"
-      >
-        <Button color="primary" fill="outline" onClick={onRetry}>
-          重新加载
-        </Button>
-      </ErrorBlock>
+      <div className="state-container" role="alert">
+        <ErrorBlock
+          status="default"
+          title="数据加载失败"
+          description="请检查网络后重试"
+        >
+          {onRetry && (
+            <Button color="primary" fill="outline" onClick={onRetry}>
+              重新加载
+            </Button>
+          )}
+        </ErrorBlock>
+      </div>
     );
-  if (empty) return <Empty description="暂无数据" />;
+  if (empty)
+    return (
+      <div className="state-container" role="status">
+        <Empty description="暂无数据" />
+      </div>
+    );
   return children;
 }

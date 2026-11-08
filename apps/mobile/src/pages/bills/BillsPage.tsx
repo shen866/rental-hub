@@ -53,11 +53,16 @@ export default function BillsPage() {
       </div>
       <div className="filter-panel">
         <SearchBar
+          className="mobile-search"
           placeholder="搜索房间号或租客"
           value={keyword}
           onChange={setKeyword}
         />
-        <Tabs activeKey={status} onChange={changeStatus}>
+        <Tabs
+          className="mobile-tabs"
+          activeKey={status}
+          onChange={changeStatus}
+        >
           {tabs.map((tab) => (
             <Tabs.Tab key={tab.key} title={tab.title} />
           ))}
@@ -83,6 +88,7 @@ export default function BillsPage() {
               }
               onClick={() => setSelectedId(bill.id)}
               ariaLabel={`查看账单${bill.name ?? bill.ref}`}
+              opensDialog
             >
               <div className="entity-metrics">
                 <div className="metric">

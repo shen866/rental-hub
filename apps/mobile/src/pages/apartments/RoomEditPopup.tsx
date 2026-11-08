@@ -70,7 +70,8 @@ export default function RoomEditPopup({
       visible={Boolean(room)}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -122,7 +123,11 @@ export default function RoomEditPopup({
               <Input type="number" inputMode="numeric" />
             </Form.Item>
             <Form.Item name="furnishings" label="家具家电">
-              <Selector multiple options={furnishingOptions} />
+              <Selector
+                className="mobile-selector"
+                multiple
+                options={furnishingOptions}
+              />
             </Form.Item>
             {!hardwareOnly && (
               <Form.Item name="targetRent" label="目标租金（元/月）">

@@ -7,7 +7,7 @@ import {
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import StatusTag from '../../components/StatusTag';
-import { billStatusLabels } from '../../lib/labels';
+import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import BillActions from './BillActions';
 
@@ -40,11 +40,8 @@ export default function BillDetailPopup({
       visible={Boolean(billId)}
       onMaskClick={close}
       onClose={close}
-      bodyStyle={{
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        height: '88vh',
-      }}
+      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -88,7 +85,7 @@ export default function BillDetailPopup({
                   void history.refetch();
                 }}
               />
-              <Tabs>
+              <Tabs className="mobile-tabs">
                 <Tabs.Tab title="账单明细" key="detail">
                   <div className="record-list popup-section">
                     {bill.items.map((item) => (
@@ -114,6 +111,7 @@ export default function BillDetailPopup({
                     loading={history.isLoading}
                     error={history.error}
                     empty={!history.data?.data.length}
+                    onRetry={() => void history.refetch()}
                   >
                     <div className="record-list popup-section">
                       {(history.data?.data ?? []).map((item) => (
@@ -140,7 +138,8 @@ export default function BillDetailPopup({
                           <div className="record-row-main">
                             <strong>{formatMoney(payment.amount)}</strong>
                             <span className="metric-label">
-                              {payment.method}
+                              {paymentMethodLabels[payment.method] ??
+                                payment.method}
                             </span>
                           </div>
                           <div className="record-row-description">

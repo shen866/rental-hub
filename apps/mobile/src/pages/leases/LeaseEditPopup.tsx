@@ -60,7 +60,8 @@ export default function LeaseEditPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">

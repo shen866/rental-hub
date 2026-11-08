@@ -43,7 +43,7 @@ export default function SettingsPage() {
             onClick={() => void navigate('/settings/system')}
             arrow
           >
-            系统设置<div className="metric-label">通知与全局使用偏好</div>
+            系统设置<div className="metric-label">组织、角色及业务规则说明</div>
           </List.Item>
           <List.Item
             prefix={<LockOutline />}

@@ -17,6 +17,8 @@ export default function MonthField({
       <Button
         className="month-field"
         fill="none"
+        aria-haspopup="dialog"
+        aria-label={`选择账期，当前 ${value}`}
         onClick={() => setVisible(true)}
       >
         <CalendarOutline />

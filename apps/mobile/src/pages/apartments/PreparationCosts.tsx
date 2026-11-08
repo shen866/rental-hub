@@ -52,6 +52,7 @@ export default function PreparationCosts({
   });
   const costs = query.data?.data.items ?? [];
   const total = costs.reduce((sum, item) => sum + item.totalAmount, 0);
+  const summaryUnavailable = query.isLoading || query.isError;
   const submit = (values: CostForm) => {
     const amount = Number(values.amount);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -84,14 +85,18 @@ export default function PreparationCosts({
         </Button>
       }
     >
-      <div className="entity-metrics">
-        <div className="metric">
+      <div className="entity-metrics entity-metrics-with-feature">
+        <div className="metric metric-feature">
           <span className="metric-label">累计成本</span>
-          <strong className="metric-value large">{formatMoney(total)}</strong>
+          <strong className="metric-value large">
+            {summaryUnavailable ? '—' : formatMoney(total)}
+          </strong>
         </div>
         <div className="metric">
           <span className="metric-label">记录数</span>
-          <strong className="metric-value">{costs.length} 笔</strong>
+          <strong className="metric-value">
+            {summaryUnavailable ? '—' : `${costs.length} 笔`}
+          </strong>
         </div>
         <div className="metric">
           <span className="metric-label">当前阶段</span>
@@ -101,6 +106,7 @@ export default function PreparationCosts({
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
+        empty={!costs.length}
         onRetry={() => void query.refetch()}
       >
         <div className="record-list">
@@ -127,7 +133,8 @@ export default function PreparationCosts({
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        bodyClassName="bottom-sheet-body"
+        showCloseButton
         destroyOnClose
       >
         <div className="form-popup">
@@ -180,6 +187,7 @@ export default function PreparationCosts({
             </Form.Item>
             <Form.Item name="method" label="支付方式">
               <Selector
+                className="mobile-selector"
                 options={Object.entries(paymentMethodLabels).map(
                   ([value, label]) => ({ value, label }),
                 )}

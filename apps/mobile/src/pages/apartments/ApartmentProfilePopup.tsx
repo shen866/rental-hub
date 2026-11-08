@@ -30,12 +30,13 @@ export default function ApartmentProfilePopup({
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        bodyClassName="bottom-sheet-body"
+        showCloseButton
         destroyOnClose
       >
         <div className="form-popup">
           <h2 className="popup-title">公寓资料</h2>
-          <Tabs>
+          <Tabs className="mobile-tabs">
             <Tabs.Tab title="基本信息" key="basic">
               <div className="popup-section">
                 <DescriptionList

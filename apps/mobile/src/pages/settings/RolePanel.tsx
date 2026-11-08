@@ -71,6 +71,7 @@ export default function RolePanel() {
           loading={roles.isLoading}
           error={roles.error}
           empty={!items.length}
+          onRetry={() => void roles.refetch()}
         >
           <div className="record-list">
             {items.map((role) => (
@@ -103,7 +104,8 @@ export default function RolePanel() {
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        bodyClassName="bottom-sheet-body"
+        showCloseButton
         destroyOnClose
       >
         <div className="form-popup">
@@ -141,7 +143,11 @@ export default function RolePanel() {
               label="权限配置"
               rules={[{ required: true, message: '请选择权限' }]}
             >
-              <Selector multiple options={options} />
+              <Selector
+                className="mobile-selector"
+                multiple
+                options={options}
+              />
             </Form.Item>
           </Form>
         </div>

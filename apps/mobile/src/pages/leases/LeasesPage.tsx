@@ -54,6 +54,7 @@ export default function LeasesPage() {
     <div className="page">
       <div className="filter-panel">
         <Selector
+          className="mobile-selector"
           options={options}
           value={apartmentId}
           onChange={setApartmentId}
@@ -63,6 +64,7 @@ export default function LeasesPage() {
           <div className="metric-label">点击公寓名称筛选，再次点击取消</div>
         )}
         <Tabs
+          className="mobile-tabs"
           activeKey={status}
           onChange={(key) => {
             setStatus(key);

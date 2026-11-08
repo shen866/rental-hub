@@ -19,6 +19,9 @@ export default function DateField({
         block
         fill="outline"
         color="default"
+        className={value ? 'date-field' : 'date-field is-placeholder'}
+        aria-haspopup="dialog"
+        aria-label={value ? `选择日期，当前 ${value}` : placeholder}
         onClick={() => setVisible(true)}
       >
         {value || placeholder}

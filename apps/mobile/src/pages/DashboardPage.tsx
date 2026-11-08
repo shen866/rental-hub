@@ -14,6 +14,7 @@ import {
   useBillsControllerPendingSummary,
   useLedgerControllerOverview,
 } from '@rental-hub/api-client';
+import AsyncContent from '../components/AsyncContent';
 import MonthField from '../components/MonthField';
 import BusinessTodos from './BusinessTodos';
 import { currentMonth, formatMoney } from '../lib/format';
@@ -47,7 +48,13 @@ export default function DashboardPage() {
   const data = overview.data?.data;
   const pendingData = pending.data?.data;
   const overdueData = overdue.data?.data;
-  const loading = overview.isLoading || pending.isLoading;
+  const loading = overview.isLoading || pending.isLoading || overdue.isLoading;
+  const summaryError = overview.error ?? pending.error ?? overdue.error;
+  const retrySummary = () => {
+    void overview.refetch();
+    void pending.refetch();
+    void overdue.refetch();
+  };
 
   return (
     <div className="page">
@@ -68,32 +75,38 @@ export default function DashboardPage() {
           <RightOutline />
         </button>
       )}
-      <section className="summary-hero">
-        <div className="summary-hero-label">{month} 应收金额</div>
-        <div className="summary-hero-value">
-          {loading ? '—' : formatMoney(data?.receivable)}
-        </div>
-        <div className="summary-hero-grid">
-          <div className="metric">
-            <span className="metric-label">当前待收</span>
-            <strong className="metric-value">
-              {formatMoney(pendingData?.pendingAmount)}
-            </strong>
+      <AsyncContent
+        loading={loading}
+        error={summaryError}
+        onRetry={retrySummary}
+      >
+        <section className="summary-hero">
+          <div className="summary-hero-label">{month} 应收金额</div>
+          <div className="summary-hero-value">
+            {formatMoney(data?.receivable)}
           </div>
-          <div className="metric">
-            <span className="metric-label">本月应付</span>
-            <strong className="metric-value">
-              {formatMoney(data?.payable)}
-            </strong>
+          <div className="summary-hero-grid">
+            <div className="metric">
+              <span className="metric-label">当前待收</span>
+              <strong className="metric-value">
+                {formatMoney(pendingData?.pendingAmount)}
+              </strong>
+            </div>
+            <div className="metric">
+              <span className="metric-label">本月应付</span>
+              <strong className="metric-value">
+                {formatMoney(data?.payable)}
+              </strong>
+            </div>
+            <div className="metric">
+              <span className="metric-label">出租房间</span>
+              <strong className="metric-value">
+                {data?.occupiedRoomCount ?? 0}/{data?.totalRoomCount ?? 0}
+              </strong>
+            </div>
           </div>
-          <div className="metric">
-            <span className="metric-label">出租房间</span>
-            <strong className="metric-value">
-              {data?.occupiedRoomCount ?? 0}/{data?.totalRoomCount ?? 0}
-            </strong>
-          </div>
-        </div>
-      </section>
+        </section>
+      </AsyncContent>
       <BusinessTodos />
       <Card className="section-card">
         <div className="section-heading">

@@ -51,7 +51,7 @@ export default function ApartmentRooms({
         empty={!rooms.length}
         onRetry={() => void query.refetch()}
       >
-        <Tabs>
+        <Tabs className="mobile-tabs">
           <Tabs.Tab title="列表" key="list">
             <div>
               {rooms.map((room) => (

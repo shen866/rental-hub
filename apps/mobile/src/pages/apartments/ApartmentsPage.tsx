@@ -2,15 +2,9 @@ import { SearchBar, Tabs } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useApartmentsControllerList } from '@rental-hub/api-client';
-import type {
-  Apartment,
-  ApartmentsControllerListStatus,
-} from '@rental-hub/api-client';
+import type { ApartmentsControllerListStatus } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
-import StatusTag from '../../components/StatusTag';
-import { apartmentStatusLabels } from '../../lib/labels';
-import { formatMoney } from '../../lib/format';
+import ApartmentCard from './ApartmentCard';
 
 const statusTabs = [
   { key: 'DELIVERED', title: '经营中' },
@@ -46,12 +40,17 @@ export default function ApartmentsPage() {
     <div className="page">
       <div className="filter-panel">
         <SearchBar
+          className="mobile-search"
           placeholder="搜索公寓名称或地址"
           value={keyword}
           onChange={setKeyword}
           onClear={() => setKeyword('')}
         />
-        <Tabs activeKey={status} onChange={changeStatus}>
+        <Tabs
+          className="mobile-tabs"
+          activeKey={status}
+          onChange={changeStatus}
+        >
           {statusTabs.map((tab) => (
             <Tabs.Tab key={tab.key} title={tab.title} />
           ))}
@@ -74,72 +73,5 @@ export default function ApartmentsPage() {
         </div>
       </AsyncContent>
     </div>
-  );
-}
-
-function ApartmentCard({
-  apartment,
-  onClick,
-}: {
-  apartment: Apartment;
-  onClick: () => void;
-}) {
-  const rooms = apartment.rooms ?? [];
-  const occupied = rooms.filter((room) => room.status === 'OCCUPIED').length;
-  const vacant = rooms.filter((room) => room.status === 'VACANT').length;
-  const targetRent = rooms.reduce(
-    (sum, room) => sum + (room.targetRent ?? 0),
-    0,
-  );
-  const active = apartment.status === 'DELIVERED';
-  return (
-    <EntityCard
-      title={apartment.name}
-      subtitle={apartment.address}
-      status={
-        <StatusTag
-          status={apartment.status}
-          label={apartmentStatusLabels[apartment.status]}
-        />
-      }
-      onClick={onClick}
-      ariaLabel={`查看公寓${apartment.name}`}
-    >
-      <div className="entity-metrics">
-        <div className="metric">
-          <span className="metric-label">房间总数</span>
-          <strong className="metric-value">{rooms.length} 间</strong>
-        </div>
-        {active ? (
-          <>
-            <div className="metric">
-              <span className="metric-label">已租 / 空置</span>
-              <strong className="metric-value">
-                {occupied} / {vacant}
-              </strong>
-            </div>
-            <div className="metric">
-              <span className="metric-label">当前状态</span>
-              <strong className="metric-value">经营中</strong>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="metric">
-              <span className="metric-label">目标月租</span>
-              <strong className="metric-value">
-                {formatMoney(targetRent)}
-              </strong>
-            </div>
-            <div className="metric">
-              <span className="metric-label">楼层</span>
-              <strong className="metric-value">
-                {apartment.floors ?? '—'} 层
-              </strong>
-            </div>
-          </>
-        )}
-      </div>
-    </EntityCard>
   );
 }

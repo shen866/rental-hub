@@ -37,7 +37,11 @@ export default function StatusTag({
   label: string;
 }) {
   return (
-    <Tag color={colors[status] ?? 'default'} fill="outline">
+    <Tag
+      className="status-tag"
+      color={colors[status] ?? 'default'}
+      fill="outline"
+    >
       {label}
     </Tag>
   );

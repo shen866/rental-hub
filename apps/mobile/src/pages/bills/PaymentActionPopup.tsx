@@ -74,7 +74,8 @@ export default function PaymentActionPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyStyle={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
       destroyOnClose
     >
       <div className="form-popup">
@@ -113,7 +114,7 @@ export default function PaymentActionPopup({
             />
           </Form.Item>
           <Form.Item name="method" label="支付方式">
-            <Selector options={options} />
+            <Selector className="mobile-selector" options={options} />
           </Form.Item>
           {!refund && (
             <Form.Item name="note" label="备注">
