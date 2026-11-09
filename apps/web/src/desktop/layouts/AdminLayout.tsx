@@ -15,7 +15,16 @@ import {
   ToolOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import { App, Button, Dropdown, Form, Input, Layout, Modal } from 'antd';
+import {
+  App,
+  Button,
+  Dropdown,
+  Form,
+  Input,
+  Layout,
+  Modal,
+  Switch,
+} from 'antd';
 import type { ReactNode } from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import type { MenuProps } from 'antd';
@@ -26,6 +35,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { useErrorMessage } from '../lib/http';
+import { readTeamMode, writeTeamMode } from '../lib/preferences';
 
 const { Header, Content } = Layout;
 
@@ -104,6 +114,8 @@ export default function AdminLayout() {
   const showError = useErrorMessage();
 
   const [pwdOpen, setPwdOpen] = useState(false);
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [teamMode, setTeamMode] = useState(readTeamMode);
   const [pwdForm] = Form.useForm<{
     oldPassword: string;
     newPassword: string;
@@ -239,29 +251,28 @@ export default function AdminLayout() {
         ],
       },
       {
-        title: '系统',
+        title: '系统与数据',
         items: [
-          {
-            key: '/organization',
-            icon: <SettingOutlined />,
-            label: '组织管理',
-            path: '/organization',
-          },
-        ],
-      },
-      {
-        title: '数据迁移',
-        items: [
+          ...(teamMode
+            ? [
+                {
+                  key: '/organization',
+                  icon: <SettingOutlined />,
+                  label: '团队与角色',
+                  path: '/organization',
+                },
+              ]
+            : []),
           {
             key: '/imports/migration',
             icon: <ImportOutlined />,
-            label: '数据迁入',
+            label: '数据迁入（低频）',
             path: '/imports/migration',
           },
         ],
       },
     ],
-    [overdueCount],
+    [overdueCount, teamMode],
   );
 
   const activeKey = matchedMenuKey(location.pathname);
@@ -270,11 +281,14 @@ export default function AdminLayout() {
   /** 用户下拉菜单 */
   const userMenu: MenuProps = {
     items: [
+      { key: 'preferences', label: '偏好设置' },
       { key: 'password', label: '修改密码' },
       { key: 'logout', label: '退出登录', danger: true },
     ],
     onClick: ({ key }) => {
-      if (key === 'password') {
+      if (key === 'preferences') {
+        setPrefsOpen(true);
+      } else if (key === 'password') {
         setPwdOpen(true);
       } else if (key === 'logout') {
         signOut();
@@ -375,6 +389,28 @@ export default function AdminLayout() {
           </div>
         </Content>
       </div>
+
+      <Modal
+        title="偏好设置"
+        open={prefsOpen}
+        onCancel={() => setPrefsOpen(false)}
+        footer={null}
+        destroyOnHidden
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <Switch
+            checked={teamMode}
+            onChange={(checked) => {
+              setTeamMode(checked);
+              writeTeamMode(checked);
+            }}
+          />
+          <span>团队模式</span>
+        </div>
+        <div className="ux-note" style={{ marginTop: 12 }}>
+          默认按单人使用：隐藏团队与角色入口。将来请人帮忙收租或看报表时打开即可，后端能力不变。
+        </div>
+      </Modal>
 
       <Modal
         title="修改密码"

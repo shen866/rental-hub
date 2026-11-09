@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   App,
   Button,
   Card,
   Col,
+  Collapse,
   DatePicker,
   Form,
   Input,
@@ -12,7 +13,6 @@ import {
   Row,
   Select,
   Space,
-  Steps,
   Switch,
 } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
@@ -21,10 +21,12 @@ import dayjs, { type Dayjs } from 'dayjs';
 import {
   useApartmentsControllerList,
   useLeasesControllerCreate,
+  useMasterLeasesControllerList,
   useRoomsControllerListOptions,
   useTenantsControllerList,
   type CreateLeaseDto,
   type LeaseDetailResponseDto,
+  type MasterLease,
   type Tenant,
 } from '@rental-hub/api-client';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
@@ -34,6 +36,12 @@ import { useErrorMessage } from '../../lib/http';
 import { DetailHeader, PageCard } from '../../components';
 import { TenantFormModal } from '../../components/TenantFormModal';
 import RoomPicker from './RoomPicker';
+import { LeaseFeeFields } from './LeaseFeeFields';
+
+interface LeaseFeeFormValue {
+  name?: string;
+  amount?: number;
+}
 
 interface CreateLeaseForm {
   roomId: string;
@@ -52,53 +60,100 @@ interface CreateLeaseForm {
   initialPowerReading?: number;
   autoRenew?: boolean;
   note?: string;
+  fees?: LeaseFeeFormValue[];
 }
-
-const STEP_LABELS = ['选择房间', '选择租客', '租金与押金', '租期与计费'];
 
 function roundAmount(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-/** 新建待首款租约；计费字段由房源定价模式决定。 */
+/** 从公寓现有拿房合同取默认单价：生效中的优先，其次取最近创建的。 */
+function pickMasterLease(
+  leases: MasterLease[],
+  apartmentId: string | undefined,
+): MasterLease | undefined {
+  if (!apartmentId) return undefined;
+  return leases
+    .filter((lease) => lease.apartmentId === apartmentId)
+    .sort((a, b) => {
+      if (a.status === 'ACTIVE' && b.status !== 'ACTIVE') return -1;
+      if (b.status === 'ACTIVE' && a.status !== 'ACTIVE') return 1;
+      return b.createdAt.localeCompare(a.createdAt);
+    })[0];
+}
+
+/** 新建待首款租约：只让用户填入住事实，单价/付款日/押金按上下文预填。 */
 export default function CreateLeasePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
   const showError = useErrorMessage();
   const [form] = Form.useForm<CreateLeaseForm>();
   const [newTenantOpen, setNewTenantOpen] = useState(false);
+
   const roomsQuery = useRoomsControllerListOptions({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
   const rooms = roomsQuery.data?.data?.items ?? [];
   const vacantRooms = rooms.filter((room) => room.status === 'VACANT');
+
   const apartmentsQuery = useApartmentsControllerList({
     pageSize: DICTIONARY_PAGE_SIZE,
   });
   const apartments = apartmentsQuery.data?.data?.items ?? [];
+  const masterLeasesQuery = useMasterLeasesControllerList({ pageSize: 1000 });
+  const masterLeases = useMemo(
+    () => masterLeasesQuery.data?.data?.items ?? [],
+    [masterLeasesQuery.data],
+  );
+
   const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
   const tenants = tenantsQuery.data?.data?.items ?? [];
+
   const watchedRoomId = Form.useWatch('roomId', form);
-  const watchedTenantId = Form.useWatch('tenantId', form);
   const watchedRentAmount = Form.useWatch('rentAmount', form);
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
-  const watchedStartDate = Form.useWatch('startDate', form);
-  const watchedEndDate = Form.useWatch('endDate', form);
+
   const selectedRoom = rooms.find((room) => room.id === watchedRoomId);
   const pricingMode = apartments.find(
     (apartment) => apartment.id === selectedRoom?.apartmentId,
   )?.pricingMode;
   const isManagementMode = pricingMode === 'MANAGEMENT_FEE';
+  const selectedMasterLease = pickMasterLease(
+    masterLeases,
+    selectedRoom?.apartmentId,
+  );
 
-  useEffect(() => {
-    if (!watchedRoomId || form.getFieldValue('rentAmount')) return;
+  const fillLeaseDefaults = () => {
     const targetRent = selectedRoom?.targetRent;
-    if (!targetRent || targetRent <= 0) return;
+    if (targetRent && targetRent > 0 && !form.getFieldValue('rentAmount')) {
+      form.setFieldsValue({
+        rentAmount: targetRent,
+        roomDepositAmount: roundAmount(targetRent * 2),
+      });
+    }
+    if (!isManagementMode && selectedMasterLease) {
+      form.setFieldsValue({
+        waterUnitPrice: selectedMasterLease.waterUnitPrice,
+        powerUnitPrice: selectedMasterLease.powerUnitPrice,
+      });
+    }
+  };
+
+  useEffect(fillLeaseDefaults, [
+    selectedRoom,
+    selectedMasterLease,
+    isManagementMode,
+    form,
+  ]);
+
+  const fillDates = (start: Dayjs | undefined) => {
+    if (!start) return;
+    const currentEnd = form.getFieldValue('endDate') as Dayjs | undefined;
     form.setFieldsValue({
-      rentAmount: targetRent,
-      roomDepositAmount: roundAmount(targetRent * 2),
+      paymentDay: start.date(),
+      endDate: currentEnd ?? start.add(1, 'year'),
     });
-  }, [watchedRoomId, selectedRoom, form]);
+  };
 
   const createMutation = useLeasesControllerCreate({
     mutation: {
@@ -122,6 +177,9 @@ export default function CreateLeasePage() {
   });
 
   const onCreate = (values: CreateLeaseForm) => {
+    const fees = (values.fees ?? [])
+      .filter((fee) => fee.name?.trim() && fee.amount != null)
+      .map((fee) => ({ name: fee.name.trim(), amount: fee.amount }));
     const dto: CreateLeaseDto = {
       roomId: values.roomId,
       tenantId: values.tenantId,
@@ -130,27 +188,19 @@ export default function CreateLeasePage() {
       rentCycle: values.rentCycle as CreateLeaseDto['rentCycle'],
       paymentDay: values.paymentDay,
       rentAmount: values.rentAmount,
-      managementFee: isManagementMode ? (values.managementFee ?? 0) : 0,
+      ...(isManagementMode
+        ? { managementFee: values.managementFee ?? 0 }
+        : {
+            waterUnitPrice: values.waterUnitPrice,
+            powerUnitPrice: values.powerUnitPrice,
+          }),
+      roomDepositAmount: values.roomDepositAmount ?? 0,
+      keyDepositAmount: values.keyDepositAmount ?? 0,
+      initialWaterReading: values.initialWaterReading,
+      initialPowerReading: values.initialPowerReading,
       autoRenew: values.autoRenew ?? true,
       ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-      ...(values.roomDepositAmount != null
-        ? { roomDepositAmount: values.roomDepositAmount }
-        : {}),
-      ...(values.keyDepositAmount != null
-        ? { keyDepositAmount: values.keyDepositAmount }
-        : {}),
-      ...(values.initialWaterReading != null
-        ? { initialWaterReading: values.initialWaterReading }
-        : {}),
-      ...(values.initialPowerReading != null
-        ? { initialPowerReading: values.initialPowerReading }
-        : {}),
-      ...(!isManagementMode && values.waterUnitPrice != null
-        ? { waterUnitPrice: values.waterUnitPrice }
-        : {}),
-      ...(!isManagementMode && values.powerUnitPrice != null
-        ? { powerUnitPrice: values.powerUnitPrice }
-        : {}),
+      ...(fees.length ? { fees } : {}),
     };
     createMutation.mutate({ data: dto });
   };
@@ -163,14 +213,7 @@ export default function CreateLeasePage() {
       ? watchedDeposit != null && watchedDeposit !== expectedDeposit
         ? `已手动修改（默认 ${formatAmount(expectedDeposit)}）`
         : `默认按两个月房租：${formatAmount(watchedRentAmount)} × 2`
-      : null;
-  const stepFlags = [
-    Boolean(watchedRoomId),
-    Boolean(watchedTenantId),
-    Boolean(watchedRentAmount),
-    Boolean(watchedStartDate) && Boolean(watchedEndDate),
-  ];
-  const currentStep = stepFlags.findIndex((done) => !done);
+      : '默认按两个月房租自动计算';
 
   return (
     <Form<CreateLeaseForm>
@@ -180,14 +223,14 @@ export default function CreateLeasePage() {
       onFinish={onCreate}
       initialValues={{
         rentCycle: 'MONTHLY',
-        paymentDay: 1,
         autoRenew: true,
         managementFee: 0,
+        fees: [],
       }}
     >
       <DetailHeader
         title="新建租约"
-        sub="提交后预定房间 48 小时；首期租金、管理费与押金全部到账后合同才生效。"
+        sub="只需填写入住事实；单价、付款日和押金会按公寓与房间自动预填。提交后预定房间 48 小时。"
         onBack={() => void navigate('/leases')}
         actions={
           <Space>
@@ -202,116 +245,62 @@ export default function CreateLeasePage() {
           </Space>
         }
       />
+
       <Card style={{ marginBottom: 16 }}>
-        <Steps
-          responsive
-          size="small"
-          current={currentStep === -1 ? STEP_LABELS.length : currentStep}
-          items={STEP_LABELS.map((title, index) => ({
-            title,
-            status: stepFlags[index]
-              ? 'finish'
-              : index === currentStep
-                ? 'process'
-                : 'wait',
-          }))}
-        />
-      </Card>
-      <Alert
-        type="info"
-        showIcon
-        message={
-          pricingMode
-            ? isManagementMode
-              ? '新房源：水电按上游结算价收取，不得加价；经营收益通过管理费体现。'
-              : '存量房源：可保留水电差价，不另收管理费。'
-            : '请选择房间后确认计费模式。'
-        }
-        style={{ marginBottom: 16 }}
-      />
-      <PageCard title="① 选择房间">
-        <Form.Item
-          name="roomId"
-          rules={[{ required: true, message: '请选择房间' }]}
-          style={{ marginBottom: 0 }}
-        >
-          <RoomPicker rooms={vacantRooms} loading={roomsQuery.isLoading} />
-        </Form.Item>
-      </PageCard>
-      <PageCard title="② 选择租客">
-        <Form.Item
-          name="tenantId"
-          label="租客"
-          rules={[{ required: true, message: '请选择租客' }]}
-        >
-          <Select
-            showSearch
-            optionFilterProp="label"
-            placeholder="请选择租客"
-            options={tenants.map((tenant) => ({
-              label: `${tenant.name}（${tenant.phone}）`,
-              value: tenant.id,
-            }))}
-          />
-        </Form.Item>
-        <Button
-          type="link"
-          icon={<PlusOutlined />}
-          onClick={() => setNewTenantOpen(true)}
-        >
-          没有该租客？新建租客
-        </Button>
-      </PageCard>
-      <PageCard title="③ 租金与押金">
         <Row gutter={16}>
-          <Col xs={24} md={8}>
+          <Col xs={24} md={14}>
             <Form.Item
-              name="rentAmount"
-              label="每期租金（元）"
-              rules={[{ required: true, message: '请输入租金' }]}
+              name="roomId"
+              label="房间"
+              rules={[{ required: true, message: '请选择房间' }]}
+              style={{ marginBottom: 0 }}
             >
-              <InputNumber
-                min={1}
-                precision={2}
-                style={{ width: '100%' }}
-                onChange={(value) => {
-                  if (value != null && value > 0)
-                    form.setFieldValue(
-                      'roomDepositAmount',
-                      roundAmount(value * 2),
-                    );
-                }}
+              <RoomPicker rooms={vacantRooms} loading={roomsQuery.isLoading} />
+            </Form.Item>
+          </Col>
+          <Col xs={24} md={10}>
+            <Form.Item
+              name="tenantId"
+              label="租客"
+              rules={[{ required: true, message: '请选择租客' }]}
+              style={{ marginBottom: 8 }}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="请选择租客"
+                options={tenants.map((tenant) => ({
+                  label: `${tenant.name}（${tenant.phone}）`,
+                  value: tenant.id,
+                }))}
               />
             </Form.Item>
-          </Col>
-          <Col xs={24} md={8}>
-            <Form.Item
-              name="roomDepositAmount"
-              label="房租押金（元）"
-              extra={depositHint}
+            <Button
+              type="link"
+              icon={<PlusOutlined />}
+              onClick={() => setNewTenantOpen(true)}
             >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={8}>
-            <Form.Item name="keyDepositAmount" label="钥匙押金（元）">
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
+              没有该租客？新建租客
+            </Button>
           </Col>
         </Row>
-      </PageCard>
-      <PageCard title="④ 租期与计费">
+      </Card>
+
+      <PageCard title="租期、租金与押金">
         <Row gutter={16}>
-          <Col xs={24} md={8}>
+          <Col xs={24} md={6}>
             <Form.Item
               name="startDate"
               label="起租日期"
               rules={[{ required: true, message: '请选择起租日期' }]}
             >
-              <DatePicker style={{ width: '100%' }} />
+              <DatePicker
+                style={{ width: '100%' }}
+                onChange={(value) => fillDates(value ?? undefined)}
+              />
             </Form.Item>
           </Col>
-          <Col xs={24} md={8}>
+          <Col xs={24} md={6}>
             <Form.Item
               name="endDate"
               label="结束日期"
@@ -327,95 +316,200 @@ export default function CreateLeasePage() {
               />
             </Form.Item>
           </Col>
-          <Col xs={24} md={8}>
+          <Col xs={24} md={6}>
             <Form.Item
-              name="rentCycle"
-              label="付款周期"
-              rules={[{ required: true, message: '请选择付款周期' }]}
-            >
-              <Select options={enumOptions(RENT_CYCLE)} />
-            </Form.Item>
-          </Col>
-          <Col xs={24} md={8}>
-            <Form.Item
-              name="paymentDay"
-              label="每期付款日"
-              rules={[{ required: true, message: '请输入付款日' }]}
+              name="rentAmount"
+              label="每期租金（元）"
+              rules={[{ required: true, message: '请输入租金' }]}
             >
               <InputNumber
                 min={1}
-                max={31}
-                precision={0}
+                precision={2}
                 style={{ width: '100%' }}
+                onChange={(value) => {
+                  if (
+                    value != null &&
+                    value > 0 &&
+                    !form.isFieldTouched('roomDepositAmount')
+                  )
+                    form.setFieldValue(
+                      'roomDepositAmount',
+                      roundAmount(value * 2),
+                    );
+                }}
               />
             </Form.Item>
           </Col>
-          {isManagementMode && (
-            <Col xs={24} md={8}>
-              <Form.Item
-                name="managementFee"
-                label="每期管理费（元）"
-                rules={[{ required: true, message: '请输入管理费' }]}
-              >
-                <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-              </Form.Item>
-            </Col>
-          )}
-          {!isManagementMode && watchedRoomId && (
-            <>
-              <Col xs={24} md={8}>
-                <Form.Item
-                  name="waterUnitPrice"
-                  label="水费单价（元/吨）"
-                  rules={[{ required: true, message: '请输入水费单价' }]}
-                >
-                  <InputNumber
-                    min={0.01}
-                    precision={2}
-                    style={{ width: '100%' }}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={8}>
-                <Form.Item
-                  name="powerUnitPrice"
-                  label="电费单价（元/度）"
-                  rules={[{ required: true, message: '请输入电费单价' }]}
-                >
-                  <InputNumber
-                    min={0.01}
-                    precision={2}
-                    style={{ width: '100%' }}
-                  />
-                </Form.Item>
-              </Col>
-            </>
-          )}
+          <Col xs={24} md={6}>
+            <Form.Item
+              name="roomDepositAmount"
+              label="押金总额（元）"
+              extra={depositHint}
+            >
+              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+            </Form.Item>
+          </Col>
+        </Row>
+        {pricingMode && (
+          <Alert
+            type="info"
+            showIcon
+            message={
+              isManagementMode
+                ? '这套房按“水电按成本价收”：租约单价自动取拿房合同单价，收益通过管理费体现。'
+                : '这套房按“水电可加价”：单价默认取拿房合同单价，可在此租约上调整。'
+            }
+          />
+        )}
+      </PageCard>
+
+      <PageCard title="入住表底数">
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginBottom: 16 }}
+          message="请按入住当天的表底数填写"
+          description="空置期间可能产生用量，不能沿用上一任租客的最后读数；首次账单将从这里起算。"
+        />
+        <Row gutter={16}>
           <Col xs={24} md={8}>
-            <Form.Item name="initialWaterReading" label="初始水表读数（可选）">
+            <Form.Item
+              name="initialWaterReading"
+              label="水表底数（吨）"
+              rules={[{ required: true, message: '请填写入住当天水表底数' }]}
+            >
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
           <Col xs={24} md={8}>
-            <Form.Item name="initialPowerReading" label="初始电表读数（可选）">
+            <Form.Item
+              name="initialPowerReading"
+              label="电表底数（度）"
+              rules={[{ required: true, message: '请填写入住当天电表底数' }]}
+            >
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
           </Col>
         </Row>
       </PageCard>
-      <PageCard title="其他设置">
-        <Form.Item
-          name="autoRenew"
-          label="到期自动续租"
-          valuePropName="checked"
-          extra="双方未提出退租时自动转入不定期；关闭则到期等待退租。"
-        >
-          <Switch />
-        </Form.Item>
-        <Form.Item name="note" label="备注（可选）">
-          <Input.TextArea rows={3} maxLength={200} />
-        </Form.Item>
-      </PageCard>
+
+      <Collapse
+        ghost
+        items={[
+          {
+            key: 'more',
+            label: '更多设置（可选：管理费、水电单价、钥匙押金、附加费、备注）',
+            forceRender: true,
+            children: (
+              <PageCard>
+                <Row gutter={16}>
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      name="rentCycle"
+                      label="付款周期"
+                      rules={[{ required: true, message: '请选择付款周期' }]}
+                    >
+                      <Select options={enumOptions(RENT_CYCLE)} />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      name="paymentDay"
+                      label="每期付款日"
+                      extra="默认随起租日"
+                      rules={[{ required: true, message: '请输入付款日' }]}
+                    >
+                      <InputNumber
+                        min={1}
+                        max={31}
+                        precision={0}
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                  </Col>
+                  {isManagementMode && (
+                    <Col xs={24} md={8}>
+                      <Form.Item
+                        name="managementFee"
+                        label="每期管理费（元）"
+                        extra="管理费是这套房的主要收益来源，可为 0"
+                      >
+                        <InputNumber
+                          min={0}
+                          precision={2}
+                          style={{ width: '100%' }}
+                        />
+                      </Form.Item>
+                    </Col>
+                  )}
+                  {!isManagementMode && watchedRoomId && (
+                    <>
+                      <Col xs={24} md={8}>
+                        <Form.Item
+                          name="waterUnitPrice"
+                          label="水费单价（元/吨）"
+                          rules={[
+                            { required: true, message: '请输入水费单价' },
+                          ]}
+                        >
+                          <InputNumber
+                            min={0.01}
+                            precision={2}
+                            style={{ width: '100%' }}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item
+                          name="powerUnitPrice"
+                          label="电费单价（元/度）"
+                          rules={[
+                            { required: true, message: '请输入电费单价' },
+                          ]}
+                        >
+                          <InputNumber
+                            min={0.01}
+                            precision={2}
+                            style={{ width: '100%' }}
+                          />
+                        </Form.Item>
+                      </Col>
+                    </>
+                  )}
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      name="keyDepositAmount"
+                      label="钥匙押金（元）"
+                      extra="不收可留空"
+                    >
+                      <InputNumber
+                        min={0}
+                        precision={2}
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
+                <Form.Item
+                  name="autoRenew"
+                  label="到期自动续租"
+                  valuePropName="checked"
+                  extra="双方未提出退租时自动转入不定期；关闭则到期等待退租。"
+                >
+                  <Switch />
+                </Form.Item>
+                <Form.Item label="其他固定费用（可选）">
+                  <LeaseFeeFields />
+                </Form.Item>
+                <Form.Item name="note" label="备注（可选）">
+                  <Input.TextArea rows={2} maxLength={200} />
+                </Form.Item>
+              </PageCard>
+            ),
+          },
+        ]}
+      />
+
       <div
         style={{
           display: 'flex',
@@ -433,6 +527,7 @@ export default function CreateLeasePage() {
           生成首期账单
         </Button>
       </div>
+
       {newTenantOpen && (
         <TenantFormModal
           onClose={() => setNewTenantOpen(false)}

@@ -17,7 +17,7 @@ import {
   leaseStatusLabels,
   roomStatusLabels,
 } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
 
@@ -167,7 +167,10 @@ export default function RoomDetailPage() {
                     label: '家具家电',
                     value: room.furnishings?.join('、') || '—',
                   },
-                  { label: '分摊比例', value: `${room.shareRatio}%` },
+                  {
+                    label: '分摊比例',
+                    value: formatPercent(room.shareRatio),
+                  },
                 ]}
               />
             </Section>
@@ -219,6 +222,7 @@ export default function RoomDetailPage() {
         )}
       </AsyncContent>
       <LeaseCreatePopup
+        room={room}
         roomId={id}
         visible={signing}
         onClose={() => setSigning(false)}

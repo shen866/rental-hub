@@ -1,12 +1,7 @@
-import { Button, Form, Input, InputNumber, Select, Space, Tooltip } from 'antd';
+import { Button, Form, Input, InputNumber, Space, Tooltip } from 'antd';
 import type { FormInstance } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import type { BatchRoomItemDto } from '@rental-hub/api-client';
-import {
-  enumOptions,
-  ROOM_FURNISHING,
-  ROOM_LAYOUT,
-} from '../../constants/enums';
 
 export interface BatchRoomsFormValues {
   rooms: BatchRoomItemDto[];
@@ -18,7 +13,7 @@ interface BatchRoomsFormProps {
   onFinish: (values: BatchRoomsFormValues) => void;
 }
 
-/** 批量建房表单：纯表单组件，不持有 mutation 与弹窗状态 */
+/** 批量建房表单：只收房号与目标租金，户型/面积/配置留空后按需补录。 */
 export default function BatchRoomsForm({
   form,
   onFinish,
@@ -40,52 +35,18 @@ export default function BatchRoomsForm({
                 wrap
                 style={{ display: 'flex', marginBottom: 8 }}
               >
-                <Form.Item name={[field.name, 'floor']}>
-                  <InputNumber
-                    precision={0}
-                    placeholder="楼层"
-                    style={{ width: 90 }}
-                  />
-                </Form.Item>
                 <Form.Item
                   name={[field.name, 'roomNo']}
                   rules={[{ required: true, message: '请输入房号' }]}
                 >
-                  <Input placeholder="房号" style={{ width: 110 }} />
-                </Form.Item>
-                <Form.Item
-                  name={[field.name, 'layout']}
-                  rules={[{ required: true, message: '请选择户型' }]}
-                >
-                  <Select
-                    placeholder="户型"
-                    style={{ width: 130 }}
-                    options={enumOptions(ROOM_LAYOUT)}
-                  />
-                </Form.Item>
-                <Form.Item name={[field.name, 'area']}>
-                  <InputNumber
-                    min={0}
-                    precision={2}
-                    placeholder="面积"
-                    style={{ width: 110 }}
-                  />
+                  <Input placeholder="房号" style={{ width: 140 }} />
                 </Form.Item>
                 <Form.Item name={[field.name, 'targetRent']}>
                   <InputNumber
                     min={0}
                     precision={2}
                     placeholder="目标租金"
-                    style={{ width: 120 }}
-                  />
-                </Form.Item>
-                <Form.Item name={[field.name, 'furnishings']}>
-                  <Select
-                    mode="multiple"
-                    placeholder="配置"
-                    style={{ width: 180 }}
-                    options={enumOptions(ROOM_FURNISHING)}
-                    maxTagCount="responsive"
+                    style={{ width: 140 }}
                   />
                 </Form.Item>
                 <Tooltip title="删除此行">

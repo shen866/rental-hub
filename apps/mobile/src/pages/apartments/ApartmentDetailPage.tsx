@@ -71,21 +71,17 @@ export default function ApartmentDetailPage() {
                 <DescriptionList
                   items={[
                     { label: '公寓名称', value: apartment.name },
-                    {
-                      label: '楼层',
-                      value: apartment.floors ? `${apartment.floors} 层` : '—',
-                    },
                     { label: '地址', value: apartment.address },
                     {
                       label: '房间数量',
                       value: `${apartment.rooms?.length ?? 0} 间`,
                     },
                     {
-                      label: '定价方式',
+                      label: '水电收费方式',
                       value:
                         apartment.pricingMode === 'UTILITY_MARGIN'
-                          ? '水电差价'
-                          : '管理费模式',
+                          ? '可加价（收益走差价）'
+                          : '按成本价收（收益走管理费）',
                     },
                   ]}
                 />

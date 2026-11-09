@@ -24,12 +24,6 @@ import {
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
-/** 「交接日期 + 免租月数 → 起收租日期」换算辅助（T1/F-4） */
-export const computeRentStartDate = (
-  startDate: Date | string,
-  freeRentMonths: number,
-): Date => startOfDay(startDate).add(freeRentMonths, 'month').toDate();
-
 /** 到期看板默认窗口：未来 30 天 */
 export const MASTER_LEASE_EXPIRING_WINDOW_DAYS = 30;
 
@@ -179,13 +173,11 @@ export class MasterLeasesService {
         // 房东直缴时单价可缺省（不参与应付计算），落库置 0
         waterUnitPrice: dto.waterUnitPrice ?? 0,
         powerUnitPrice: dto.powerUnitPrice ?? 0,
-        freeRentDays: dto.freeRentDays ?? 0,
-        // 起收租日期：显式录入优先；否则按「交接日期 + 免租月数」换算；均缺省回退 startDate
+        freeRentDays: 0,
+        // 起收租日期：有免租期时显式录入；缺省回退 startDate
         rentStartDate: dto.rentStartDate
           ? startOfDay(dto.rentStartDate).toDate()
-          : dto.freeRentMonths
-            ? computeRentStartDate(dto.startDate, dto.freeRentMonths)
-            : startOfDay(dto.startDate).toDate(),
+          : startOfDay(dto.startDate).toDate(),
         // 约定交付日：缺省回退 startDate（即合同生效日即为约定交付日）
         deliveryDate: dto.deliveryDate
           ? startOfDay(dto.deliveryDate).toDate()

@@ -60,9 +60,9 @@ export default function ApartmentCard({
               </strong>
             </div>
             <div className="metric">
-              <span className="metric-label">楼层</span>
+              <span className="metric-label">房间</span>
               <strong className="metric-value">
-                {apartment.floors ?? '—'} 层
+                {apartment.rooms?.length ?? 0} 间
               </strong>
             </div>
           </>

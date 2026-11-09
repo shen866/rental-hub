@@ -9,7 +9,7 @@ import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { roomStatusLabels } from '../../lib/labels';
-import { formatMoney } from '../../lib/format';
+import { formatMoney, formatPercent } from '../../lib/format';
 import RoomEditPopup from './RoomEditPopup';
 
 type ApartmentRoomMode = 'operating' | 'preparing' | 'evaluating';
@@ -96,7 +96,7 @@ export default function ApartmentRooms({
                         <div className="metric">
                           <span className="metric-label">分摊比例</span>
                           <strong className="metric-value">
-                            {room.shareRatio}%
+                            {formatPercent(room.shareRatio)}
                           </strong>
                         </div>
                         <div className="metric">

@@ -6691,10 +6691,6 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
@@ -6768,10 +6764,6 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
@@ -6841,9 +6833,6 @@
           "pricingMode": {
             "type": "string",
             "enum": ["UTILITY_MARGIN", "MANAGEMENT_FEE"]
-          },
-          "floors": {
-            "type": "number"
           }
         },
         "required": ["name", "address"]
@@ -6856,9 +6845,6 @@
           },
           "address": {
             "type": "string"
-          },
-          "floors": {
-            "type": "number"
           },
           "pricingMode": {
             "type": "string",
@@ -6873,7 +6859,8 @@
             "type": "string"
           },
           "layout": {
-            "type": "string"
+            "type": "string",
+            "description": "户型；缺省按“单间”建档，后续可在房间编辑中补充"
           },
           "area": {
             "type": "number"
@@ -6892,7 +6879,7 @@
             "description": "挂牌目标价"
           }
         },
-        "required": ["roomNo", "layout"]
+        "required": ["roomNo"]
       },
       "BatchCreateRoomsDto": {
         "type": "object",
@@ -7127,6 +7114,7 @@
         "properties": {
           "scope": {
             "type": "string",
+            "description": "安装范围；缺省按是否指定房间自动判定（房间=分表，否则=总表）",
             "enum": ["ROOM", "APARTMENT"]
           },
           "type": {
@@ -7148,7 +7136,7 @@
             "minimum": 0
           }
         },
-        "required": ["scope", "type"]
+        "required": ["type"]
       },
       "TenantCurrentRoomDto": {
         "type": "object",
@@ -7220,10 +7208,6 @@
           },
           "deletedAt": {
             "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "organizationId": {
             "type": "string",
             "nullable": true
           }
@@ -7324,10 +7308,6 @@
           },
           "deletedAt": {
             "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "organizationId": {
             "type": "string",
             "nullable": true
           }
@@ -7699,10 +7679,6 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
@@ -7920,10 +7896,6 @@
           },
           "deletedAt": {
             "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "organizationId": {
             "type": "string",
             "nullable": true
           }
@@ -8321,10 +8293,6 @@
           },
           "deletedAt": {
             "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "organizationId": {
             "type": "string",
             "nullable": true
           }
@@ -9324,19 +9292,14 @@
             "description": "一次收款意图的稳定请求 ID，重试时原样使用。",
             "format": "uuid"
           },
-          "transactionId": {
-            "type": "string",
-            "description": "第三方交易号；支付回调重试时必须原样携带。",
-            "maxLength": 128
-          },
           "amount": {
             "type": "number",
             "minimum": 1
           },
           "discountAmount": {
             "type": "number",
-            "minimum": 0,
-            "maximum": 10
+            "description": "减免/抹零金额；上限由剩余应收决定，不再限制固定金额",
+            "minimum": 0
           },
           "method": {
             "enum": [
@@ -10010,6 +9973,20 @@
         },
         "required": ["items", "total"]
       },
+      "LeaseFeeInputDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": ["name", "amount"]
+      },
       "CreateLeaseDto": {
         "type": "object",
         "properties": {
@@ -10033,6 +10010,7 @@
           },
           "paymentDay": {
             "type": "number",
+            "description": "付款日；缺省取起租日的“日”，无需用户单独填写",
             "minimum": 1,
             "maximum": 31
           },
@@ -10058,14 +10036,17 @@
           },
           "keyDepositAmount": {
             "type": "number",
+            "description": "钥匙押金（默认 0，收进“更多”选项）",
             "minimum": 0
           },
           "initialWaterReading": {
             "type": "number",
+            "description": "入住当天的新表底数：签约接口必填，续租等内部复用可缺省",
             "minimum": 0
           },
           "initialPowerReading": {
             "type": "number",
+            "description": "入住当天的新表底数：签约接口必填，续租等内部复用可缺省",
             "minimum": 0
           },
           "autoRenew": {
@@ -10073,6 +10054,14 @@
           },
           "note": {
             "type": "string"
+          },
+          "fees": {
+            "description": "其他固定费用（宽带、卫生费等），每条按同一账期随租金收取",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
           }
         },
         "required": [
@@ -10387,6 +10376,14 @@
           "powerUnitPrice": {
             "type": "number",
             "minimum": 1
+          },
+          "fees": {
+            "description": "其他固定费用；传空数组即清空，未传则保持原值",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
           }
         }
       },
@@ -10803,10 +10800,6 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": ["id", "name", "phone", "createdAt", "updatedAt"]
@@ -10936,10 +10929,6 @@
           },
           "deletedAt": {
             "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "organizationId": {
             "type": "string",
             "nullable": true
           }
@@ -11396,16 +11385,6 @@
             "description": "总表电费单价（METERED 必填，LANDLORD_BILL 选填但须为正数）",
             "minimum": 1
           },
-          "freeRentDays": {
-            "type": "number",
-            "description": "免租期天数（仅展示/追溯，不参与计费；计费以 rentStartDate 为准）",
-            "minimum": 0
-          },
-          "freeRentMonths": {
-            "type": "number",
-            "description": "免租月数（辅助换算：rentStartDate 缺省时按 startDate + freeRentMonths 推导）",
-            "minimum": 0
-          },
           "rentStartDate": {
             "type": "string",
             "description": "起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付）"
@@ -11479,10 +11458,6 @@
             "type": "number",
             "description": "METERED 必填，LANDLORD_BILL 选填但须为正数",
             "minimum": 1
-          },
-          "freeRentDays": {
-            "type": "number",
-            "minimum": 0
           },
           "escalations": {
             "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
@@ -11917,10 +11892,6 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
@@ -12344,10 +12315,6 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [
@@ -12431,7 +12398,8 @@
             "type": "string"
           },
           "dueDate": {
-            "type": "string"
+            "type": "string",
+            "description": "截止日期；缺省与发生日期一致（单人经营不需要单独维护应付账龄）"
           },
           "voucher": {
             "type": "string",
@@ -12447,8 +12415,7 @@
           "payee",
           "expenseCategory",
           "amount",
-          "occurredDate",
-          "dueDate"
+          "occurredDate"
         ]
       },
       "AdjustManualExpenseDto": {
@@ -12492,7 +12459,8 @@
             "type": "string"
           },
           "dueDate": {
-            "type": "string"
+            "type": "string",
+            "description": "截止日期；缺省与发生日期一致（单人经营不需要单独维护应付账龄）"
           },
           "voucher": {
             "type": "string",
@@ -12518,7 +12486,6 @@
           "expenseCategory",
           "amount",
           "occurredDate",
-          "dueDate",
           "revision",
           "reason"
         ]
@@ -13306,10 +13273,6 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "organizationId": {
-            "type": "string",
-            "nullable": true
           }
         },
         "required": [

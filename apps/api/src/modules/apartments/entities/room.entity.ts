@@ -11,7 +11,6 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Apartment } from './apartment.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 出租单元状态机 */
 export enum RoomStatus {
@@ -26,7 +25,7 @@ export enum RoomStatus {
 /** 房间：公寓内可出租的最小单元 */
 @Entity('rooms')
 @Unique(['apartmentId', 'roomNo'])
-export class Room extends OrganizationScopedEntity {
+export class Room {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

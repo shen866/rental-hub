@@ -4,7 +4,7 @@ import { getErrorMessage } from '../../lib/format';
 
 interface RoomFormValues {
   roomNo: string;
-  layout: string;
+  layout?: string;
   area?: string;
   floor?: string;
   targetRent?: string;
@@ -52,7 +52,7 @@ export default function RoomEditPopup({
       id: room.id,
       data: {
         roomNo: values.roomNo.trim(),
-        layout: values.layout.trim(),
+        layout: values.layout?.trim() || room.layout,
         area: values.area ? Number(values.area) : undefined,
         floor: values.floor ? Number(values.floor) : undefined,
         furnishings: values.furnishings,
@@ -107,13 +107,7 @@ export default function RoomEditPopup({
             >
               <Input maxLength={30} />
             </Form.Item>
-            <Form.Item
-              name="layout"
-              label="户型"
-              rules={[
-                { required: true, whitespace: true, message: '请输入户型' },
-              ]}
-            >
+            <Form.Item name="layout" label="户型（可选）">
               <Input placeholder="例如：一室一厅" maxLength={50} />
             </Form.Item>
             <Form.Item name="area" label="面积（㎡）">

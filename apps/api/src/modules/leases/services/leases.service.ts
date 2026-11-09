@@ -17,9 +17,10 @@ import { PricingMode } from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
-import { CreateLeaseDto } from '../dto/create-lease.dto';
+import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
+import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { allocateLeaseRef } from './lease-ref';
 import {
@@ -36,6 +37,40 @@ type LeaseTermsInput = {
   waterUnitPrice?: number;
   powerUnitPrice?: number;
 };
+
+/**
+ * 同步租约附加费：按名称匹配保留原条目（含历史导入的 type/feeTypeId），
+ * 只更新金额、补新增、软删移除项；名称不允许重复。
+ */
+async function replaceLeaseFees(
+  manager: EntityManager,
+  leaseId: string,
+  fees: LeaseFeeInputDto[],
+): Promise<void> {
+  const names = new Set(fees.map((fee) => fee.name.trim().toLowerCase()));
+  if (names.size !== fees.length)
+    throw new BadRequestException('附加费名称不能重复');
+  const repo = manager.getRepository(LeaseFee);
+  const existing = await repo.find({ where: { leaseId } });
+  const byName = new Map(
+    existing.map((fee) => [fee.name.trim().toLowerCase(), fee]),
+  );
+  const kept = new Set<string>();
+  for (const fee of fees) {
+    const name = fee.name.trim();
+    const key = name.toLowerCase();
+    const matched = byName.get(key);
+    if (matched) {
+      await repo.update(matched.id, { name, amount: fee.amount });
+    } else {
+      await repo.save({ leaseId, name, amount: fee.amount });
+    }
+    kept.add(key);
+  }
+  for (const fee of existing) {
+    if (!kept.has(fee.name.trim().toLowerCase())) await repo.softDelete(fee.id);
+  }
+}
 
 @Injectable()
 export class LeasesService {
@@ -227,7 +262,7 @@ export class LeasesService {
     const reservedUntil = new Date(
       Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
     );
-    return manager.getRepository(Lease).save(
+    const lease = await manager.getRepository(Lease).save(
       manager.getRepository(Lease).create({
         ref: await allocateLeaseRef(manager),
         roomId: dto.roomId,
@@ -251,6 +286,8 @@ export class LeasesService {
         autoRenew: dto.autoRenew ?? true,
       }),
     );
+    await replaceLeaseFees(manager, lease.id, dto.fees ?? []);
+    return lease;
   }
 
   /** 生效租约变更仍受上游边界和计费模式约束。 */
@@ -301,6 +338,11 @@ export class LeasesService {
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
       });
+      if (dto.fees !== undefined) await replaceLeaseFees(manager, id, dto.fees);
+      const currentFees = (lease.fees ?? []).map((fee) => ({
+        name: fee.name,
+        amount: fee.amount,
+      }));
       await manager.getRepository(LeaseAmendment).save({
         leaseId: id,
         before: {
@@ -313,6 +355,7 @@ export class LeasesService {
           waterUnitPrice: lease.waterUnitPrice,
           powerUnitPrice: lease.powerUnitPrice,
           autoRenew: lease.autoRenew,
+          fees: currentFees,
         },
         after: {
           startDate: lease.startDate,
@@ -324,6 +367,13 @@ export class LeasesService {
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
           autoRenew: dto.autoRenew ?? lease.autoRenew,
+          fees:
+            dto.fees !== undefined
+              ? dto.fees.map((fee) => ({
+                  name: fee.name.trim(),
+                  amount: fee.amount,
+                }))
+              : currentFees,
         },
         operatorId,
       });

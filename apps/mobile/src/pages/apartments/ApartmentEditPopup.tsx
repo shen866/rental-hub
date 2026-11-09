@@ -8,7 +8,6 @@ import { getErrorMessage } from '../../lib/format';
 interface ApartmentFormValues {
   name: string;
   address: string;
-  floors?: string;
   pricingMode: [Apartment['pricingMode']];
 }
 
@@ -43,7 +42,6 @@ export default function ApartmentEditPopup({
       data: {
         name: values.name.trim(),
         address: values.address.trim(),
-        floors: values.floors ? Number(values.floors) : undefined,
         pricingMode: values.pricingMode[0],
       },
     });
@@ -64,7 +62,6 @@ export default function ApartmentEditPopup({
           initialValues={{
             name: apartment.name,
             address: apartment.address,
-            floors: apartment.floors?.toString(),
             pricingMode: [apartment.pricingMode],
           }}
           onFinish={submit}
@@ -97,15 +94,12 @@ export default function ApartmentEditPopup({
           >
             <Input maxLength={200} />
           </Form.Item>
-          <Form.Item name="floors" label="楼层数">
-            <Input type="number" inputMode="numeric" min={1} />
-          </Form.Item>
-          <Form.Item name="pricingMode" label="定价方式">
+          <Form.Item name="pricingMode" label="水电收费方式">
             <Selector
               className="mobile-selector"
               options={[
-                { label: '水电差价', value: 'UTILITY_MARGIN' },
-                { label: '管理费模式', value: 'MANAGEMENT_FEE' },
+                { label: '水电可加价', value: 'UTILITY_MARGIN' },
+                { label: '按成本价收', value: 'MANAGEMENT_FEE' },
               ]}
             />
           </Form.Item>

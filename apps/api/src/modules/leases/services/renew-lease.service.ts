@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager } from 'typeorm';
 import { depositAvailable } from '../../../common/utils/money.util';
+import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
@@ -139,6 +140,19 @@ export class RenewLeaseService {
           autoRenew: dto.autoRenew ?? oldLease.autoRenew,
         }),
       );
+      const carriedFees = await manager
+        .getRepository(LeaseFee)
+        .find({ where: { leaseId } });
+      if (carriedFees.length)
+        await manager.getRepository(LeaseFee).save(
+          carriedFees.map((fee) => ({
+            leaseId: newLease.id,
+            feeTypeId: fee.feeTypeId,
+            type: fee.type,
+            name: fee.name,
+            amount: fee.amount,
+          })),
+        );
       if (isTransfer)
         await this.roomLifecycle.reserveRoom(manager, roomId, reservedUntil!);
       const carried = await this.carryOverDeposits(

@@ -58,7 +58,7 @@ export class ManualExpensesService {
       occurredDate: new Date(input.occurredDate),
       billingDate: new Date(input.occurredDate),
       periodStart: new Date(input.occurredDate),
-      dueDate: new Date(input.dueDate),
+      dueDate: new Date(input.dueDate ?? input.occurredDate),
       totalAmount: input.amount,
       voucher: input.voucher ?? null,
       note: input.note ?? null,

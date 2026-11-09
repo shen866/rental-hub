@@ -1,15 +1,5 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Space,
-  Tooltip,
-} from 'antd';
+import { App, Button, Form, Input, Modal, Select, Space, Tooltip } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,7 +31,6 @@ import { useErrorMessage } from '../../lib/http';
 interface ApartmentForm {
   name: string;
   address: string;
-  floors?: number;
   pricingMode: 'MANAGEMENT_FEE' | 'UTILITY_MARGIN';
 }
 
@@ -152,7 +141,6 @@ export default function ApartmentListPage() {
     form.setFieldsValue({
       name: record.name,
       address: record.address,
-      floors: record.floors ?? undefined,
       pricingMode: record.pricingMode,
     });
     setModalOpen(true);
@@ -233,13 +221,6 @@ export default function ApartmentListPage() {
       width: 200,
       minWidth: 140,
       ellipsis: true,
-    },
-    {
-      title: '楼层数',
-      dataIndex: 'floors',
-      width: 100,
-      minWidth: 90,
-      render: (floors: number | null | undefined) => floors ?? '-',
     },
     {
       title: '房间数',
@@ -367,25 +348,17 @@ export default function ApartmentListPage() {
           </Form.Item>
           <Form.Item
             name="pricingMode"
-            label="计费模式"
+            label="水电收费方式"
             rules={[{ required: true, message: '请选择计费模式' }]}
           >
             <Select
               options={[
                 {
                   value: 'MANAGEMENT_FEE',
-                  label: '新房源（管理费，水电不加价）',
+                  label: '水电按成本价收（收益走管理费）',
                 },
-                { value: 'UTILITY_MARGIN', label: '存量房源（水电差价）' },
+                { value: 'UTILITY_MARGIN', label: '水电可加价（收益走差价）' },
               ]}
-            />
-          </Form.Item>
-          <Form.Item name="floors" label="楼层数">
-            <InputNumber
-              min={1}
-              precision={0}
-              style={{ width: '100%' }}
-              placeholder="可选"
             />
           </Form.Item>
         </Form>

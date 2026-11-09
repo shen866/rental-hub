@@ -205,6 +205,15 @@ export class ApartmentsService {
       new Date(),
     );
     await this.updateStatus(masterLease.apartmentId, status, manager);
+    if (status === ApartmentStatus.DELIVERED) {
+      if (manager) {
+        await this.roomLifecycle.deliverRooms(manager, masterLease.apartmentId);
+      } else {
+        await this.dataSource.transaction((tx) =>
+          this.roomLifecycle.deliverRooms(tx, masterLease.apartmentId),
+        );
+      }
+    }
   }
 
   /** 确认实际交付：写入当前拿房合同 deliveredAt 并把公寓置为已交付 */

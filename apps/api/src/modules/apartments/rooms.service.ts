@@ -133,9 +133,14 @@ export class RoomsService {
         apartment.status === ApartmentStatus.DELIVERED
           ? RoomStatus.VACANT
           : RoomStatus.PENDING_HANDOVER;
-      const saved = await manager
-        .getRepository(Room)
-        .save(toCreate.map((room) => ({ ...room, apartmentId, status })));
+      const saved = await manager.getRepository(Room).save(
+        toCreate.map((room) => ({
+          ...room,
+          apartmentId,
+          status,
+          layout: room.layout?.trim() || '单间',
+        })),
+      );
       await this.roomLifecycle.recalculateCostShares(manager, apartmentId);
       return saved;
     });

@@ -54,8 +54,6 @@ interface PaymentModalProps {
   initialMethod?: string;
   /** 金额最小值，默认 0 */
   amountMin?: number;
-  /** 减免上限，默认 10 元；仅收款方向显示 */
-  maxDiscount?: number;
   confirmLoading?: boolean;
   /** 底部提示文案 */
   hint?: ReactNode;
@@ -74,7 +72,6 @@ export default function PaymentModal({
   initialAmount,
   initialMethod,
   amountMin = 0,
-  maxDiscount = 10,
   confirmLoading,
   hint,
   onCancel,
@@ -194,11 +191,10 @@ export default function PaymentModal({
         {isCollect && (
           <Form.Item
             name="discountAmount"
-            label={`减免（选填，最多 ${maxDiscount} 元）`}
+            label="减免 / 抹零（选填，不能超过应收）"
           >
             <InputNumber
               min={0}
-              max={maxDiscount}
               precision={2}
               placeholder="0"
               suffix="元"

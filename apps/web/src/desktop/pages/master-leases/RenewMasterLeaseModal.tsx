@@ -24,7 +24,6 @@ interface RenewFormValues {
   /** METERED 时必填，LANDLORD_BILL 不提交 */
   waterUnitPrice?: number;
   powerUnitPrice?: number;
-  freeRentDays?: number;
   escalations?: EscalationStepDto[];
 }
 
@@ -55,8 +54,6 @@ export function RenewMasterLeaseModal({
 
   const onOk = async () => {
     const values = await form.validateFields();
-    // 房东直缴无需单价，提交时不带单价字段
-    const isMetered = values.utilityBillingMode === 'METERED';
     renewMutation.mutate({
       id: lease.id,
       data: {
@@ -65,13 +62,12 @@ export function RenewMasterLeaseModal({
         rentCycle: values.rentCycle,
         depositAmount: values.depositAmount,
         utilityBillingMode: values.utilityBillingMode,
-        ...(isMetered
-          ? {
-              waterUnitPrice: values.waterUnitPrice,
-              powerUnitPrice: values.powerUnitPrice,
-            }
+        ...(values.waterUnitPrice != null
+          ? { waterUnitPrice: values.waterUnitPrice }
           : {}),
-        freeRentDays: values.freeRentDays,
+        ...(values.powerUnitPrice != null
+          ? { powerUnitPrice: values.powerUnitPrice }
+          : {}),
         escalations: values.escalations,
       },
     });
@@ -98,7 +94,6 @@ export function RenewMasterLeaseModal({
           utilityBillingMode: lease.utilityBillingMode ?? 'METERED',
           waterUnitPrice: lease.waterUnitPrice,
           powerUnitPrice: lease.powerUnitPrice,
-          freeRentDays: lease.freeRentDays,
           escalations: lease.escalations,
         }}
       >
@@ -129,16 +124,21 @@ export function RenewMasterLeaseModal({
         >
           <Select options={enumOptions(UTILITY_BILLING_MODE)} />
         </Form.Item>
-        {/* 单价仅抄表结算时需要 */}
         <Form.Item noStyle shouldUpdate>
-          {({ getFieldValue }) =>
-            getFieldValue('utilityBillingMode') === 'METERED' && (
+          {({ getFieldValue }) => {
+            const metered = getFieldValue('utilityBillingMode') === 'METERED';
+            return (
               <Space.Compact block>
                 <Form.Item
                   name="waterUnitPrice"
                   label="水费单价"
                   style={{ width: '50%' }}
-                  rules={[{ required: true, message: '请输入水费单价' }]}
+                  rules={[
+                    {
+                      required: metered,
+                      message: '抄表结算时必须填写水费单价',
+                    },
+                  ]}
                 >
                   <InputNumber
                     min={0}
@@ -150,7 +150,12 @@ export function RenewMasterLeaseModal({
                   name="powerUnitPrice"
                   label="电费单价"
                   style={{ width: '50%' }}
-                  rules={[{ required: true, message: '请输入电费单价' }]}
+                  rules={[
+                    {
+                      required: metered,
+                      message: '抄表结算时必须填写电费单价',
+                    },
+                  ]}
                 >
                   <InputNumber
                     min={0}
@@ -159,14 +164,8 @@ export function RenewMasterLeaseModal({
                   />
                 </Form.Item>
               </Space.Compact>
-            )
-          }
-        </Form.Item>
-        <Form.Item
-          name="freeRentDays"
-          label="免租天数（仅记录展示，不参与计费）"
-        >
-          <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+            );
+          }}
         </Form.Item>
         <EscalationFields />
       </Form>

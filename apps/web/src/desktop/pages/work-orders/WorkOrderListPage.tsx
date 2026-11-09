@@ -150,7 +150,11 @@ export default function WorkOrderListPage() {
       dataIndex: 'costBearer',
       width: 100,
       render: (value: string | null) =>
-        value === 'TENANT' ? '租客' : value === 'LANDLORD' ? '房东' : '-',
+        value === 'TENANT'
+          ? '租客'
+          : value === 'LANDLORD'
+            ? '我（二房东）'
+            : '-',
     },
     {
       title: '创建时间',
@@ -194,7 +198,7 @@ export default function WorkOrderListPage() {
     <div>
       <PageHeader
         title="维修保洁工单"
-        sub="登记 → 派单 → 完工 → 费用归属；房东承担生成应付，租客承担生成应收。"
+        sub="登记 → 派单 → 完工 → 费用归属；我承担记支出，租客承担记应收。"
         actions={
           <Button
             type="primary"
@@ -296,8 +300,8 @@ export default function WorkOrderListPage() {
               >
                 <Select
                   options={[
-                    { value: 'LANDLORD', label: '房东承担（生成应付）' },
-                    { value: 'TENANT', label: '租客承担（生成应收）' },
+                    { value: 'LANDLORD', label: '我来承担（记支出）' },
+                    { value: 'TENANT', label: '租客承担（记应收）' },
                   ]}
                 />
               </Form.Item>

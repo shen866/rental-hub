@@ -4,6 +4,12 @@ export function formatMoney(value?: number | null) {
   return `¥${(value ?? 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** 将后端 0~1 比例格式化为百分比。 */
+export function formatPercent(value?: number | null) {
+  const percent = (value ?? 0) * 100;
+  return `${percent.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}%`;
+}
+
 export function formatDate(value?: string | null) {
   return value ? dayjs(value).format('YYYY-MM-DD') : '—';
 }
