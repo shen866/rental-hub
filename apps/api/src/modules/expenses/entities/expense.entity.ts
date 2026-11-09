@@ -16,7 +16,6 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from './disbursement.entity';
 import { ExpenseItem } from './expense-item.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 应付状态：待付 / 待总表读数 / 已结清 / 已作废（与账单同构，无核销） */
 export enum ExpenseStatus {
@@ -55,7 +54,7 @@ export enum ExpenseBillKind {
   `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND payee IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL) OR (source = 'DEPOSIT' AND "masterLeaseId" IS NOT NULL)`,
 )
 @Index(['masterLeaseId', 'billingDate'])
-export class Expense extends OrganizationScopedEntity {
+export class Expense {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

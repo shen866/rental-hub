@@ -76,10 +76,8 @@ describe('assertBillPaymentAllowed', () => {
     );
   });
 
-  it('减免金额必须在 0~10 元之间', () => {
-    expect(() => assertBillPaymentAllowed(bill, 1000, 10.01)).toThrow(
-      BadRequestException,
-    );
+  it('减免金额不能为负，且可超过 10 元（以剩余应收为上限）', () => {
+    expect(() => assertBillPaymentAllowed(bill, 900, 100)).not.toThrow();
     expect(() => assertBillPaymentAllowed(bill, 1000, -0.1)).toThrow(
       BadRequestException,
     );

@@ -42,7 +42,6 @@ interface ManualExpenseFormValues {
   amount: number;
   method: string;
   occurredDate: Dayjs;
-  dueDate: Dayjs;
   voucher?: string;
   note?: string;
 }
@@ -74,7 +73,6 @@ function toDto(values: ManualExpenseFormValues): ManualExpenseDto {
     amount: values.amount,
     method: values.method as NonNullable<ManualExpenseDto['method']>,
     occurredDate: values.occurredDate.format('YYYY-MM-DD'),
-    dueDate: values.dueDate.format('YYYY-MM-DD'),
     ...(values.voucher ? { voucher: values.voucher } : {}),
     ...(values.note ? { note: values.note } : {}),
   };
@@ -106,21 +104,6 @@ export function ManualExpenseModal({
     (apartment) => ({ label: apartment.name, value: apartment.id }),
   );
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList({
-    pageSize: 1000,
-  });
-  const masterLeases = masterLeaseData?.data?.items ?? [];
-
-  const selectedApartmentId = Form.useWatch('apartmentId', form);
-  const masterLeaseOptions = masterLeases
-    .filter(
-      (ml) => !selectedApartmentId || ml.apartmentId === selectedApartmentId,
-    )
-    .map((ml) => ({
-      label: `${ml.apartment?.name ?? ''}（房东：${ml.landlord?.name ?? ''}）`,
-      value: ml.id,
-    }));
-
   useEffect(() => {
     if (open) {
       form.resetFields();
@@ -132,7 +115,6 @@ export function ManualExpenseModal({
         amount: initial?.amount,
         method: 'BANK_TRANSFER',
         occurredDate: dayjs(),
-        dueDate: dayjs(),
       });
     }
   }, [open]);
@@ -178,18 +160,8 @@ export function ManualExpenseModal({
             options={apartmentOptions}
           />
         </Form.Item>
-        <Form.Item
-          name="masterLeaseId"
-          label="关联合同（可选）"
-          extra="清退损失等可关联合同；无合同时仅归属公寓"
-        >
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            placeholder="请选择拿房合同"
-            options={masterLeaseOptions}
-          />
+        <Form.Item name="masterLeaseId" hidden>
+          <Input />
         </Form.Item>
         <Form.Item
           name="payee"
@@ -237,19 +209,6 @@ export function ManualExpenseModal({
           rules={[{ required: true, message: '请选择发生日期' }]}
         >
           <DatePicker style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item
-          name="dueDate"
-          label="截止日期"
-          rules={[{ required: true, message: '请选择截止日期' }]}
-        >
-          <DatePicker style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item name="voucher" label="凭证编号或链接">
-          <Input maxLength={2000} />
-        </Form.Item>
-        <Form.Item name="note" label="备注">
-          <Input.TextArea rows={2} maxLength={2000} />
         </Form.Item>
       </Form>
     </Modal>
@@ -303,7 +262,6 @@ export function ManualExpenseAdjustModal({
         occurredDate: expense.occurredDate
           ? dayjs(expense.occurredDate)
           : dayjs(),
-        dueDate: dayjs(expense.dueDate),
         voucher: expense.voucher ?? undefined,
         note: expense.note ?? undefined,
       });
@@ -396,9 +354,6 @@ export function ManualExpenseAdjustModal({
           label="发生日期"
           rules={[{ required: true }]}
         >
-          <DatePicker style={{ width: '100%' }} />
-        </Form.Item>
-        <Form.Item name="dueDate" label="截止日期" rules={[{ required: true }]}>
           <DatePicker style={{ width: '100%' }} />
         </Form.Item>
         <Form.Item name="voucher" label="凭证编号或链接">

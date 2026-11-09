@@ -65,16 +65,18 @@ export class MetersService {
     );
   }
 
-  /** 创建表计：scope=APARTMENT 挂到路径公寓，scope=ROOM 挂到该公寓内的房间 */
+  /** 创建表计：指定房间即分表挂房间，否则作为总表挂公寓 */
   async create(apartmentId: string, dto: CreateMeterDto): Promise<Meter> {
     const apartment = await this.apartmentsRepository.findOne({
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
     await this.apartmentsService.assertApartmentEditable(apartmentId);
+    const scope =
+      dto.scope ?? (dto.roomId ? MeterScope.ROOM : MeterScope.APARTMENT);
 
     let roomId: string | null = null;
-    if (dto.scope === MeterScope.ROOM) {
+    if (scope === MeterScope.ROOM) {
       if (!dto.roomId) throw new BadRequestException('分表必须指定房间');
       const room = await this.roomsRepository.findOne({
         where: { id: dto.roomId, apartmentId },
@@ -89,11 +91,11 @@ export class MetersService {
 
     return this.metersRepository.save(
       this.metersRepository.create({
-        scope: dto.scope,
+        scope,
         type: dto.type,
         roomId,
-        apartmentId: dto.scope === MeterScope.APARTMENT ? apartmentId : null,
-        code: dto.code ?? this.autoCode(dto.scope, dto.type),
+        apartmentId: scope === MeterScope.APARTMENT ? apartmentId : null,
+        code: dto.code ?? this.autoCode(scope, dto.type),
         initialValue: dto.initialValue ?? 0,
       }),
     );

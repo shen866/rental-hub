@@ -1,15 +1,18 @@
-import { Button, Dialog, List } from 'antd-mobile';
+import { Button, Dialog, List, Switch } from 'antd-mobile';
 import { LockOutline, SetOutline, TeamOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import { usePageTitle } from '../../components/AppHeader';
 import Section from '../../components/Section';
+import { readTeamMode, writeTeamMode } from '../../lib/preferences';
 
 /** 设置入口：团队、系统偏好、密码和退出登录。 */
 export default function SettingsPage() {
   usePageTitle('设置', '/');
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const [teamMode, setTeamMode] = useState(readTeamMode);
   const logout = async () => {
     if (await Dialog.confirm({ content: '确认退出当前账号？' })) {
       signOut();
@@ -31,12 +34,30 @@ export default function SettingsPage() {
       </Section>
       <Section title="团队与设置">
         <List>
+          {teamMode && (
+            <List.Item
+              prefix={<TeamOutline />}
+              onClick={() => void navigate('/settings/team')}
+              arrow
+            >
+              员工与角色
+              <div className="metric-label">系统成员与角色权限配置</div>
+            </List.Item>
+          )}
           <List.Item
-            prefix={<TeamOutline />}
-            onClick={() => void navigate('/settings/team')}
-            arrow
+            prefix={<SetOutline />}
+            extra={
+              <Switch
+                checked={teamMode}
+                onChange={(checked) => {
+                  setTeamMode(checked);
+                  writeTeamMode(checked);
+                }}
+              />
+            }
           >
-            员工与角色<div className="metric-label">系统成员与角色权限配置</div>
+            团队模式
+            <div className="metric-label">默认单人使用；请人帮忙时打开</div>
           </List.Item>
           <List.Item
             prefix={<SetOutline />}

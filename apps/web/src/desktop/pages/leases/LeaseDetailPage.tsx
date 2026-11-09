@@ -45,6 +45,7 @@ import TerminateLeaseButton from './TerminateLeaseButton';
 import TransferLeaseButton from './TransferLeaseButton';
 import LeaseMeterReadingsTab from './LeaseMeterReadingsTab';
 import LeaseContractsTab from './LeaseContractsTab';
+import { LeaseFeeFields } from './LeaseFeeFields';
 import { useAuth } from '../../auth/AuthContext';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
@@ -72,6 +73,7 @@ interface UpdateForm {
   waterUnitPrice: number;
   powerUnitPrice: number;
   endDate?: Dayjs;
+  fees?: { name?: string; amount?: number }[];
 }
 
 interface RenewForm {
@@ -182,6 +184,8 @@ export default function LeaseDetailPage() {
   }
 
   const { status } = lease;
+  const isManagementMode =
+    lease.room?.apartment?.pricingMode === 'MANAGEMENT_FEE';
   const canUpdate = status === 'ACTIVE';
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
@@ -197,6 +201,10 @@ export default function LeaseDetailPage() {
       paymentDay: lease.paymentDay,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
+      fees: (lease.fees ?? []).map((fee) => ({
+        name: fee.name,
+        amount: fee.amount,
+      })),
       ...(lease.endDate ? { endDate: dayjs(lease.endDate) } : {}),
     });
     setActiveModal('update');
@@ -219,13 +227,19 @@ export default function LeaseDetailPage() {
   const onUpdate = (values: UpdateForm) => {
     const dto: UpdateLeaseDto = {
       rentAmount: values.rentAmount,
-      managementFee: values.managementFee,
       paymentDay: values.paymentDay,
-      waterUnitPrice: values.waterUnitPrice,
-      powerUnitPrice: values.powerUnitPrice,
+      ...(isManagementMode
+        ? { managementFee: values.managementFee }
+        : {
+            waterUnitPrice: values.waterUnitPrice,
+            powerUnitPrice: values.powerUnitPrice,
+          }),
       ...(values.endDate
         ? { endDate: values.endDate.format('YYYY-MM-DD') }
         : {}),
+      fees: (values.fees ?? [])
+        .filter((fee) => fee.name?.trim() && fee.amount != null)
+        .map((fee) => ({ name: fee.name.trim(), amount: fee.amount })),
     };
     updateMutation.mutate({ id, data: dto });
   };
@@ -239,16 +253,22 @@ export default function LeaseDetailPage() {
       ...(values.rentAmount !== undefined && values.rentAmount !== null
         ? { rentAmount: values.rentAmount }
         : {}),
-      ...(values.managementFee !== undefined && values.managementFee !== null
+      ...(isManagementMode &&
+      values.managementFee !== undefined &&
+      values.managementFee !== null
         ? { managementFee: values.managementFee }
         : {}),
       ...(values.paymentDay !== undefined && values.paymentDay !== null
         ? { paymentDay: values.paymentDay }
         : {}),
-      ...(values.waterUnitPrice !== undefined && values.waterUnitPrice !== null
+      ...(!isManagementMode &&
+      values.waterUnitPrice !== undefined &&
+      values.waterUnitPrice !== null
         ? { waterUnitPrice: values.waterUnitPrice }
         : {}),
-      ...(values.powerUnitPrice !== undefined && values.powerUnitPrice !== null
+      ...(!isManagementMode &&
+      values.powerUnitPrice !== undefined &&
+      values.powerUnitPrice !== null
         ? { powerUnitPrice: values.powerUnitPrice }
         : {}),
       ...(values.roomDepositAmount !== undefined &&
@@ -635,13 +655,15 @@ export default function LeaseDetailPage() {
             >
               <InputNumber min={1} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item
-              name="managementFee"
-              label="每期管理费（元）"
-              rules={[{ required: true, message: '请输入管理费' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {isManagementMode && (
+              <Form.Item
+                name="managementFee"
+                label="每期管理费（元）"
+                rules={[{ required: true, message: '请输入管理费' }]}
+              >
+                <InputNumber min={0} precision={2} style={{ width: 140 }} />
+              </Form.Item>
+            )}
             <Form.Item
               name="paymentDay"
               label="每期付款日"
@@ -654,20 +676,32 @@ export default function LeaseDetailPage() {
                 style={{ width: 140 }}
               />
             </Form.Item>
-            <Form.Item
-              name="waterUnitPrice"
-              label="水费单价（元/吨）"
-              rules={[{ required: true, message: '请输入水费单价' }]}
-            >
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
-              name="powerUnitPrice"
-              label="电费单价（元/度）"
-              rules={[{ required: true, message: '请输入电费单价' }]}
-            >
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {!isManagementMode && (
+              <>
+                <Form.Item
+                  name="waterUnitPrice"
+                  label="水费单价（元/吨）"
+                  rules={[{ required: true, message: '请输入水费单价' }]}
+                >
+                  <InputNumber
+                    min={0.01}
+                    precision={2}
+                    style={{ width: 140 }}
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="powerUnitPrice"
+                  label="电费单价（元/度）"
+                  rules={[{ required: true, message: '请输入电费单价' }]}
+                >
+                  <InputNumber
+                    min={0.01}
+                    precision={2}
+                    style={{ width: 140 }}
+                  />
+                </Form.Item>
+              </>
+            )}
           </Space>
           {isOpenEnded && (
             <Alert
@@ -687,6 +721,9 @@ export default function LeaseDetailPage() {
               style={{ width: 220 }}
               disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
             />
+          </Form.Item>
+          <Form.Item label="其他固定费用（可选）">
+            <LeaseFeeFields />
           </Form.Item>
         </Form>
       </Modal>
@@ -723,9 +760,11 @@ export default function LeaseDetailPage() {
             <Form.Item name="rentAmount" label="每期租金（元，可选）">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="managementFee" label="每期管理费（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {isManagementMode && (
+              <Form.Item name="managementFee" label="每期管理费（元，可选）">
+                <InputNumber min={0} precision={2} style={{ width: 140 }} />
+              </Form.Item>
+            )}
             <Form.Item name="paymentDay" label="每期付款日（可选）">
               <InputNumber
                 min={1}
@@ -734,12 +773,16 @@ export default function LeaseDetailPage() {
                 style={{ width: 140 }}
               />
             </Form.Item>
-            <Form.Item name="waterUnitPrice" label="水费单价（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="powerUnitPrice" label="电费单价（可选）">
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {!isManagementMode && (
+              <>
+                <Form.Item name="waterUnitPrice" label="水费单价（可选）">
+                  <InputNumber min={0} precision={2} style={{ width: 140 }} />
+                </Form.Item>
+                <Form.Item name="powerUnitPrice" label="电费单价（可选）">
+                  <InputNumber min={0} precision={2} style={{ width: 140 }} />
+                </Form.Item>
+              </>
+            )}
           </Space>
           <Space size={16} wrap>
             <Form.Item name="roomDepositAmount" label="房租押金（元，可选）">

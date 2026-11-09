@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
@@ -21,6 +21,11 @@ export class SignLeaseService {
 
   /** 签约只创建待首款租约、预定单元并生成首期账单，不直接生效。 */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
+    if (
+      dto.initialWaterReading === undefined ||
+      dto.initialPowerReading === undefined
+    )
+      throw new BadRequestException('请填写入住当天的水表、电表底数');
     const { room, masterLease } = await this.leasesService.assertSignable(dto);
     const leaseId = await this.dataSource.transaction(async (manager) => {
       const lease = await this.leasesService.createLeaseRecord(

@@ -26,9 +26,6 @@ export default function ApartmentOverviewTab({
       <Descriptions.Item label="地址">
         {apartment.address ?? '-'}
       </Descriptions.Item>
-      <Descriptions.Item label="楼层数">
-        {apartment.floors ?? '-'}
-      </Descriptions.Item>
       <Descriptions.Item label="房间数">{rooms.length}</Descriptions.Item>
       <Descriptions.Item label="空置数">{vacantCount}</Descriptions.Item>
       <Descriptions.Item label="当前拿房合同">

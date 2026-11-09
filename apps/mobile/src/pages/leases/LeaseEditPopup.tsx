@@ -26,15 +26,20 @@ export default function LeaseEditPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const isManagementMode =
+    lease.room?.apartment?.pricingMode === 'MANAGEMENT_FEE';
   const mutation = useMutation({
     mutationFn: (values: EditForm) =>
       leasesControllerUpdate(lease.id, {
         endDate: values.endDate,
         rentAmount: Number(values.rentAmount),
-        managementFee: Number(values.managementFee),
         paymentDay: Number(values.paymentDay),
-        waterUnitPrice: Number(values.waterUnitPrice),
-        powerUnitPrice: Number(values.powerUnitPrice),
+        ...(isManagementMode
+          ? { managementFee: Number(values.managementFee) }
+          : {
+              waterUnitPrice: Number(values.waterUnitPrice),
+              powerUnitPrice: Number(values.powerUnitPrice),
+            }),
         autoRenew: values.autoRenew,
       }),
     onSuccess: async () => {
@@ -91,17 +96,22 @@ export default function LeaseEditPopup({
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          <Form.Item name="managementFee" label="管理费">
-            <Input type="number" inputMode="decimal" />
-          </Form.Item>
+          {isManagementMode ? (
+            <Form.Item name="managementFee" label="管理费">
+              <Input type="number" inputMode="decimal" />
+            </Form.Item>
+          ) : (
+            <>
+              <Form.Item name="waterUnitPrice" label="水费单价">
+                <Input type="number" inputMode="decimal" />
+              </Form.Item>
+              <Form.Item name="powerUnitPrice" label="电费单价">
+                <Input type="number" inputMode="decimal" />
+              </Form.Item>
+            </>
+          )}
           <Form.Item name="paymentDay" label="每月付款日">
             <Input type="number" min={1} max={31} />
-          </Form.Item>
-          <Form.Item name="waterUnitPrice" label="水费单价">
-            <Input type="number" inputMode="decimal" />
-          </Form.Item>
-          <Form.Item name="powerUnitPrice" label="电费单价">
-            <Input type="number" inputMode="decimal" />
           </Form.Item>
           <Form.Item name="autoRenew" label="自动续租" valuePropName="checked">
             <Switch />

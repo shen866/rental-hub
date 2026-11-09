@@ -103,7 +103,7 @@ export class RenewMasterLeaseService {
         // 房东直缴时单价可缺省（不参与应付计算），落库置 0
         waterUnitPrice: dto.waterUnitPrice ?? 0,
         powerUnitPrice: dto.powerUnitPrice ?? 0,
-        freeRentDays: dto.freeRentDays ?? 0,
+        freeRentDays: 0,
         escalations: dto.escalations ?? [],
         // 续租默认从衔接日起已交付（继承原物业交付状态）
         deliveryDate: newLeaseStart,

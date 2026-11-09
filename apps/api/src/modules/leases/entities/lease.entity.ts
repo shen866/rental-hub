@@ -19,7 +19,6 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from './deposit.entity';
 import { LeaseContract } from './lease-contract.entity';
 import { LeaseFee } from './lease-fee.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 付款周期 */
 export enum RentCycle {
@@ -79,7 +78,7 @@ export const EFFECTIVE_LEASE_STATUSES = [
   unique: true,
   where: '"deletedAt" IS NULL',
 })
-export class Lease extends OrganizationScopedEntity {
+export class Lease {
   /** 导入收费接续范围；普通签约为 null。 */
   @ApiPropertyOptional({ type: () => ImportHandoverStateDto })
   @Column({ type: 'jsonb', nullable: true })

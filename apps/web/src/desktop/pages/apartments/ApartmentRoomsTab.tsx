@@ -38,7 +38,6 @@ interface RoomFormValues {
   floor?: number;
   furnishings?: string[];
   targetRent?: number;
-  status?: string;
 }
 
 interface ApartmentRoomsTabProps {
@@ -112,7 +111,6 @@ export default function ApartmentRoomsTab({
       floor: record.floor ?? undefined,
       furnishings: record.furnishings ?? [],
       targetRent: record.targetRent ?? undefined,
-      status: record.status,
     });
     setRoomModalOpen(true);
   };
@@ -128,7 +126,6 @@ export default function ApartmentRoomsTab({
       floor: values.floor,
       furnishings: values.furnishings,
       targetRent: values.targetRent,
-      status: values.status as UpdateRoomDto['status'],
     };
     updateRoomMutation.mutate({ id: editingRoom.id, data });
   };
@@ -282,11 +279,7 @@ export default function ApartmentRoomsTab({
           >
             <Input />
           </Form.Item>
-          <Form.Item
-            name="layout"
-            label="户型"
-            rules={[{ required: true, message: '请选择户型' }]}
-          >
+          <Form.Item name="layout" label="户型（可选）">
             <Select
               placeholder="请选择户型"
               options={enumOptions(ROOM_LAYOUT)}
@@ -310,9 +303,6 @@ export default function ApartmentRoomsTab({
               options={enumOptions(ROOM_FURNISHING)}
               maxTagCount="responsive"
             />
-          </Form.Item>
-          <Form.Item name="status" label="状态">
-            <Select options={enumOptions(ROOM_STATUS)} />
           </Form.Item>
         </Form>
       </Modal>
