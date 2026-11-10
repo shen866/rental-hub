@@ -177,29 +177,32 @@ describe('MasterLeaseTerminationTaskService', () => {
   });
 
   it('retry：仅失败任务可重试，重试沿用原请求并重新触发执行', async () => {
-    taskRepo.findOneBy.mockResolvedValue({
-      id: 'task1',
-      status: MasterLeaseTerminationTaskStatus.FAILED,
-    });
+    taskRepo.update.mockResolvedValue({ affected: 1 });
     const get = jest.spyOn(service, 'get').mockResolvedValue({} as never);
 
     await service.retry('task1');
 
-    expect(taskRepo.update).toHaveBeenCalledWith('task1', {
-      status: MasterLeaseTerminationTaskStatus.PENDING,
-      error: null,
-      currentStep: 'RETRY_PENDING',
-      completedAt: null,
-    });
+    expect(taskRepo.update).toHaveBeenCalledWith(
+      { id: 'task1', status: MasterLeaseTerminationTaskStatus.FAILED },
+      {
+        status: MasterLeaseTerminationTaskStatus.PENDING,
+        error: null,
+        currentStep: 'RETRY_PENDING',
+        completedAt: null,
+      },
+    );
     expect(runner.kick).toHaveBeenCalledWith('task1');
     expect(get).toHaveBeenCalledWith('task1');
   });
 
-  it('retry：非失败任务拒绝', async () => {
+  it('retry：并发认领失败时不重复 kick，也不覆盖其他状态', async () => {
+    taskRepo.update.mockResolvedValue({ affected: 0 });
     taskRepo.findOneBy.mockResolvedValue({
       id: 'task1',
       status: MasterLeaseTerminationTaskStatus.SUCCEEDED,
     });
+
     await expect(service.retry('task1')).rejects.toThrow(BadRequestException);
+    expect(runner.kick).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -21,7 +21,7 @@ describe('LeaseLifecycleService', () => {
 
   beforeEach(async () => {
     leasesRepo = { find: jest.fn(), update: jest.fn() };
-    managerUpdate = jest.fn();
+    managerUpdate = jest.fn().mockResolvedValue({ affected: 1 });
     managerFindOne = jest.fn();
     manager = {
       getRepository: () => ({ update: managerUpdate, findOne: managerFindOne }),
@@ -195,10 +195,13 @@ describe('LeaseLifecycleService', () => {
         previousStatus: LeaseStatus.TERMINATED,
         roomId: 'r1',
       });
-      expect(managerUpdate).toHaveBeenCalledWith('l1', {
-        status: LeaseStatus.ACTIVE,
-        terminatedAt: null,
-      });
+      expect(managerUpdate).toHaveBeenCalledWith(
+        { id: 'l1', status: LeaseStatus.TERMINATED },
+        {
+          status: LeaseStatus.ACTIVE,
+          terminatedAt: null,
+        },
+      );
     });
 
     it('restoreAfterTerminationVoid：结束日已过时恢复 EXPIRED', async () => {
@@ -214,25 +217,85 @@ describe('LeaseLifecycleService', () => {
         'l1',
       );
 
-      expect(result?.previousStatus).toBe(LeaseStatus.TERMINATING);
-      expect(managerUpdate).toHaveBeenCalledWith('l1', {
-        status: LeaseStatus.EXPIRED,
-        terminatedAt: null,
-      });
+      expect(result.previousStatus).toBe(LeaseStatus.TERMINATING);
+      expect(managerUpdate).toHaveBeenCalledWith(
+        { id: 'l1', status: LeaseStatus.TERMINATING },
+        {
+          status: LeaseStatus.EXPIRED,
+          terminatedAt: null,
+        },
+      );
     });
 
-    it('restoreAfterTerminationVoid：不可恢复状态返回 null 且不写入', async () => {
+    it('restoreAfterTerminationVoid：提前终止恢复 ACTIVE', async () => {
       managerFindOne.mockResolvedValue({
         id: 'l1',
         roomId: 'r1',
-        status: LeaseStatus.ACTIVE,
+        status: LeaseStatus.TERMINATED_EARLY,
+        endDate: new Date('2099-12-31T00:00:00Z'),
+      });
+
+      const result = await service.restoreAfterTerminationVoid(
+        txManager(),
+        'l1',
+      );
+
+      expect(result.previousStatus).toBe(LeaseStatus.TERMINATED_EARLY);
+      expect(managerUpdate).toHaveBeenCalledWith(
+        { id: 'l1', status: LeaseStatus.TERMINATED_EARLY },
+        { status: LeaseStatus.ACTIVE, terminatedAt: null },
+      );
+    });
+
+    it('restoreAfterTerminationVoid：提前终止且结束日已过恢复 EXPIRED', async () => {
+      managerFindOne.mockResolvedValue({
+        id: 'l1',
+        roomId: 'r1',
+        status: LeaseStatus.TERMINATED_EARLY,
+        endDate: new Date('2000-01-01T00:00:00Z'),
+      });
+
+      const result = await service.restoreAfterTerminationVoid(
+        txManager(),
+        'l1',
+      );
+
+      expect(result.previousStatus).toBe(LeaseStatus.TERMINATED_EARLY);
+      expect(managerUpdate).toHaveBeenCalledWith(
+        { id: 'l1', status: LeaseStatus.TERMINATED_EARLY },
+        { status: LeaseStatus.EXPIRED, terminatedAt: null },
+      );
+    });
+
+    it.each([LeaseStatus.RENEWED, LeaseStatus.ACTIVE, LeaseStatus.VOID])(
+      'restoreAfterTerminationVoid：%s 不可恢复，冲突且不写入',
+      async (status) => {
+        managerFindOne.mockResolvedValue({
+          id: 'l1',
+          roomId: 'r1',
+          status,
+          endDate: null,
+        });
+
+        await expect(
+          service.restoreAfterTerminationVoid(txManager(), 'l1'),
+        ).rejects.toThrow(ConflictException);
+        expect(managerUpdate).not.toHaveBeenCalled();
+      },
+    );
+
+    it('restoreAfterTerminationVoid：条件更新未命中时冲突失败', async () => {
+      managerFindOne.mockResolvedValue({
+        id: 'l1',
+        roomId: 'r1',
+        status: LeaseStatus.TERMINATED,
         endDate: null,
       });
+      managerUpdate.mockResolvedValueOnce({ affected: 0 });
 
       await expect(
         service.restoreAfterTerminationVoid(txManager(), 'l1'),
-      ).resolves.toBeNull();
-      expect(managerUpdate).not.toHaveBeenCalled();
+      ).rejects.toThrow('租约状态已变化，退租作废已回滚');
     });
   });
 
@@ -265,16 +328,32 @@ describe('LeaseLifecycleService', () => {
 
       const update = managerUpdate;
       expect(update).toHaveBeenCalledTimes(2);
-      expect(update).toHaveBeenNthCalledWith(1, 'l1', {
-        endDate: null,
-        originalEndDate: new Date('2025-01-31'),
-        autoRenewedAt: expect.any(Date),
-      });
-      expect(update).toHaveBeenNthCalledWith(2, 'l2', {
-        endDate: null,
-        originalEndDate: new Date('2025-01-15'),
-        autoRenewedAt: expect.any(Date),
-      });
+      expect(update).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          id: 'l1',
+          status: LeaseStatus.ACTIVE,
+          autoRenew: true,
+        }),
+        {
+          endDate: null,
+          originalEndDate: new Date('2025-01-31'),
+          autoRenewedAt: expect.any(Date),
+        },
+      );
+      expect(update).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({
+          id: 'l2',
+          status: LeaseStatus.ACTIVE,
+          autoRenew: true,
+        }),
+        {
+          endDate: null,
+          originalEndDate: new Date('2025-01-15'),
+          autoRenewedAt: expect.any(Date),
+        },
+      );
 
       expect(outbox.record).toHaveBeenCalledTimes(2);
       expect(outbox.record).toHaveBeenCalledWith(
@@ -289,6 +368,20 @@ describe('LeaseLifecycleService', () => {
 
       expect(result.renewedCount).toBe(2);
       expect(result.leaseIds).toEqual(['l1', 'l2']);
+    });
+
+    it('候选读取后状态已变化时不转不定期、不发事件', async () => {
+      leasesRepo.find.mockResolvedValue([
+        { id: 'l1', endDate: new Date('2025-01-31') },
+      ]);
+      managerUpdate.mockResolvedValue({ affected: 0 });
+
+      const result = await service.autoRenewExpiredLeases(
+        new Date('2025-02-01T10:00:00Z'),
+      );
+
+      expect(result).toEqual({ renewedCount: 0, leaseIds: [] });
+      expect(outbox.record).not.toHaveBeenCalled();
     });
 
     it('无候选项时直接返回 0，不进入事务', async () => {

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
@@ -98,6 +98,22 @@ export class LandlordDepositService {
       where: { masterLeaseId },
       order: { createdAt: 'DESC' },
     });
+  }
+
+  /** 付款冲正前置检查：调用方须先锁父拿房合同；已回收、扣减或结转的押金不可再冲减实付。 */
+  async assertReversibleByMasterLease(
+    masterLeaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const deposit = await this.deposits(manager).findOne({
+      where: { masterLeaseId },
+      order: { createdAt: 'DESC' },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (deposit && (deposit.refundedAmount > 0 || deposit.deductedAmount > 0))
+      throw new BadRequestException(
+        '房东押金已回收、扣减或结转，请先撤销对应处置后再冲正原付款',
+      );
   }
 
   /** 查押金及其流水 */

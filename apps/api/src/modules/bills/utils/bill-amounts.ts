@@ -10,15 +10,20 @@ export const confirmedTotal = (items: BillItem[]) =>
 
 export const collectibleAmount = (
   bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
-) =>
-  [BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
-    bill.status,
-  )
+) => {
+  if (bill.totalAmount <= 0) return 0;
+  return [
+    BillStatus.UNPAID,
+    BillStatus.PARTIAL,
+    BillStatus.PENDING,
+    BillStatus.WRITTEN_OFF,
+  ].includes(bill.status)
     ? Math.max(
         0,
         subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount),
       )
     : 0;
+};
 
 export const refundAvailable = (
   bill: Pick<Bill, 'status' | 'totalAmount' | 'paidAmount'>,

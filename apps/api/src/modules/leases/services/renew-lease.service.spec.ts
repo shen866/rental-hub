@@ -3,7 +3,10 @@ import { DataSource, EntityManager } from 'typeorm';
 import { RoomLifecycleService } from '../../apartments';
 import { BillingEngineService } from '../../bills';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { DepositType } from '../entities/deposit.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
@@ -65,7 +68,15 @@ describe('RenewLeaseService', () => {
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
     manager = {
-      getRepository: jest.fn(() => leaseRepo),
+      getRepository: jest.fn((entity: unknown) =>
+        entity === MasterLease
+          ? {
+              findOne: jest.fn().mockResolvedValue({
+                status: MasterLeaseStatus.ACTIVE,
+              }),
+            }
+          : leaseRepo,
+      ),
       query: jest.fn().mockResolvedValue([]),
     } as unknown as EntityManager;
     leasesService = {
@@ -222,5 +233,18 @@ describe('RenewLeaseService', () => {
       ),
     ).rejects.toThrow('换租前必须先完成原单元现场结算');
     expect(leaseRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('锁后发现旧租约已 RENEWED 时不重复创建 successor 或结转押金', async () => {
+    oldLease.status = LeaseStatus.ACTIVE;
+    leaseRepo.findOne
+      .mockResolvedValueOnce(oldLease)
+      .mockResolvedValueOnce({ ...oldLease, status: LeaseStatus.RENEWED });
+
+    await expect(
+      service.execute('lease-1', { endDate: '2026-12-31' }, 'operator-1'),
+    ).rejects.toThrow('租约状态已变化，请刷新后重试');
+    expect(leaseRepo.save).not.toHaveBeenCalled();
+    expect(depositService.recordTransaction).not.toHaveBeenCalled();
   });
 });

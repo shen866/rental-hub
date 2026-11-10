@@ -10,6 +10,7 @@ import RoomDetailPage from './pages/rooms/RoomDetailPage';
 import BillsPage from './pages/bills/BillsPage';
 import LeasesPage from './pages/leases/LeasesPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
+import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
@@ -41,6 +42,7 @@ export default function App() {
                 />
                 <Route path="/rooms/:id" element={<RoomDetailPage />} />
                 <Route path="/leases/:id" element={<LeaseDetailPage />} />
+                <Route path="/checkouts/:id" element={<CheckoutDetailPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="/settings/team" element={<TeamPage />} />
                 <Route

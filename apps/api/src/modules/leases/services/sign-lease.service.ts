@@ -8,6 +8,10 @@ import { LeaseWithExpiredFlag } from './lease-lifecycle.service';
 import { LeasesService } from './leases.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
+  MasterLease,
+} from '../../master-leases/entities/master-lease.entity';
 
 @Injectable()
 export class SignLeaseService {
@@ -28,6 +32,19 @@ export class SignLeaseService {
       throw new BadRequestException('请填写入住当天的水表、电表底数');
     const { room, masterLease } = await this.leasesService.assertSignable(dto);
     const leaseId = await this.dataSource.transaction(async (manager) => {
+      // 与拿房终止/续租共用父合同锁，禁止基于失效上游合同建立新占用。
+      const currentMasterLease = await manager
+        .getRepository(MasterLease)
+        .findOne({
+          where: { id: masterLease.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+      if (
+        !currentMasterLease ||
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
+      ) {
+        throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
+      }
       const lease = await this.leasesService.createLeaseRecord(
         manager,
         dto,

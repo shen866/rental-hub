@@ -27,6 +27,8 @@ const colors: Record<
   PENDING_PAYMENT: 'warning',
   TERMINATING: 'danger',
   EXPIRED: 'warning',
+  INSPECTED: 'warning',
+  SETTLED: 'success',
 };
 
 export default function StatusTag({

@@ -1,8 +1,9 @@
 import { Button } from 'antd-mobile';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import {
   useBillsControllerList,
+  useCheckoutsControllerList,
   useLeasesControllerGetById,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
@@ -26,12 +27,20 @@ type Action = 'edit' | 'terminate' | 'transfer' | null;
 /** 合同详情集中展示条款、账单与未完成合同的操作。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
+  const navigate = useNavigate();
   const [action, setAction] = useState<Action>(null);
   const [billId, setBillId] = useState<string | null>(null);
   const query = useLeasesControllerGetById(id);
   const billsQuery = useBillsControllerList({ leaseId: id, pageSize: 100 });
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
+  const checkoutsQuery = useCheckoutsControllerList(
+    { status: 'INSPECTED', pageSize: 100 },
+    { query: { enabled: lease?.status === 'TERMINATING' } },
+  );
+  const pendingCheckout = checkoutsQuery.data?.data.items.find(
+    (checkout) => checkout.leaseId === id,
+  );
   const bills = billsQuery.data?.data.items ?? [];
   const manageable = lease?.status === 'ACTIVE' || lease?.status === 'EXPIRED';
   usePageTitle(lease ? `合同 ${lease.ref}` : '合同详情', '/leases');
@@ -119,6 +128,20 @@ export default function LeaseDetailPage() {
                 <p className="empty-hint">
                   退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
                 </p>
+                <Button
+                  block
+                  color="primary"
+                  loading={checkoutsQuery.isLoading}
+                  onClick={() => {
+                    if (pendingCheckout) {
+                      void navigate(`/checkouts/${pendingCheckout.id}`);
+                    } else {
+                      void checkoutsQuery.refetch();
+                    }
+                  }}
+                >
+                  {pendingCheckout ? '办理退租结算' : '重新加载待结算验收单'}
+                </Button>
               </Section>
             )}
             <Section

@@ -12,7 +12,12 @@ import {
 } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
-import { EFFECTIVE_LEASE_STATUSES, Lease } from '../entities/lease.entity';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  OCCUPYING_LEASE_STATUSES,
+  Lease,
+  LeaseStatus,
+} from '../entities/lease.entity';
 
 @Injectable()
 export class LeaseQueryService {
@@ -100,8 +105,20 @@ export class LeaseQueryService {
   }
 
   findEffectiveByApartment(apartmentId: string): Promise<Lease[]> {
+    return this.findByApartmentStatuses(apartmentId, EFFECTIVE_LEASE_STATUSES);
+  }
+
+  /** 上游退出使用占用口径，包含待首款预定与退租中的租约。 */
+  findOccupyingByApartment(apartmentId: string): Promise<Lease[]> {
+    return this.findByApartmentStatuses(apartmentId, OCCUPYING_LEASE_STATUSES);
+  }
+
+  private findByApartmentStatuses(
+    apartmentId: string,
+    statuses: LeaseStatus[],
+  ): Promise<Lease[]> {
     return this.leasesRepository.find({
-      where: EFFECTIVE_LEASE_STATUSES.map((status) => ({
+      where: statuses.map((status) => ({
         status,
         room: { apartmentId },
         importHandover: Raw(

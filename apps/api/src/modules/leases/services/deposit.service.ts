@@ -164,7 +164,7 @@ export class DepositService {
     await this.deposits(manager).update(depositId, link);
   }
 
-  /** 收款冲正前置检查：账单关联押金已退付或结转时禁止冲正（按账单锁定押金行）。 */
+  /** 收款退款/冲正前置检查：关联押金已退付、扣减或结转时拒绝，并按账单锁定押金行。 */
   async assertReversibleByBill(
     billId: string,
     manager?: EntityManager,
@@ -176,7 +176,7 @@ export class DepositService {
     for (const deposit of linkedDeposits) {
       if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
         throw new BadRequestException(
-          '押金已退付或结转，请先撤销对应处置后再冲正原收款',
+          '押金已退付、扣减或结转，请先撤销对应处置后再退款或冲正原收款',
         );
     }
   }

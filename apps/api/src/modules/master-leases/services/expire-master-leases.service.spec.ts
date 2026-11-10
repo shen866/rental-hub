@@ -18,7 +18,9 @@ describe('ExpireMasterLeasesService', () => {
 
   beforeEach(async () => {
     masterLeasesRepo = { find: jest.fn().mockResolvedValue([]) };
-    masterLeasesManager = { update: jest.fn() };
+    masterLeasesManager = {
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
     outbox = { record: jest.fn().mockResolvedValue(undefined) };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -47,12 +49,20 @@ describe('ExpireMasterLeasesService', () => {
       expiredCount: 2,
       masterLeaseIds: ['ml-1', 'ml-2'],
     });
-    expect(masterLeasesManager.update).toHaveBeenCalledWith('ml-1', {
-      status: MasterLeaseStatus.EXPIRED,
-    });
-    expect(masterLeasesManager.update).toHaveBeenCalledWith('ml-2', {
-      status: MasterLeaseStatus.EXPIRED,
-    });
+    expect(masterLeasesManager.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'ml-1',
+        status: MasterLeaseStatus.ACTIVE,
+      }),
+      { status: MasterLeaseStatus.EXPIRED },
+    );
+    expect(masterLeasesManager.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'ml-2',
+        status: MasterLeaseStatus.ACTIVE,
+      }),
+      { status: MasterLeaseStatus.EXPIRED },
+    );
     expect(outbox.record).toHaveBeenCalledTimes(2);
     expect(outbox.record).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -88,5 +98,15 @@ describe('ExpireMasterLeasesService', () => {
     const second = await service.expireMasterLeases(today);
     expect(second.expiredCount).toBe(0);
     expect(expired.status).toBe(MasterLeaseStatus.EXPIRED);
+  });
+
+  it('候选读取后已迁出 ACTIVE 时不覆盖新状态，也不发到期事件', async () => {
+    masterLeasesRepo.find.mockResolvedValue([{ id: 'ml-1' }]);
+    masterLeasesManager.update.mockResolvedValue({ affected: 0 });
+
+    const result = await service.expireMasterLeases(today);
+
+    expect(result).toEqual({ expiredCount: 0, masterLeaseIds: [] });
+    expect(outbox.record).not.toHaveBeenCalled();
   });
 });

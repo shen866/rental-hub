@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import {
   billsControllerRecordPayment,
   billsControllerRecordRefund,
+  paymentsControllerRefund,
 } from '@rental-hub/api-client';
 import type {
   BillDetailResponseDto,
@@ -35,20 +36,38 @@ export default function PaymentActionPopup({
   const queryClient = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
   const refund = mode === 'refund';
-  const mutation = useMutation({
-    mutationFn: (values: PaymentForm) =>
-      refund
-        ? billsControllerRecordRefund(bill.id, {
-            requestId: requestId.current,
-            amount: Number(values.amount),
-            method: values.method[0],
-          })
-        : billsControllerRecordPayment(bill.id, {
-            requestId: requestId.current,
-            amount: Number(values.amount),
-            method: values.method[0],
-            note: values.note,
-          }),
+  const mutation = useMutation<unknown, Error, PaymentForm>({
+    mutationFn: (values: PaymentForm) => {
+      if (!refund) {
+        return billsControllerRecordPayment(bill.id, {
+          requestId: requestId.current,
+          amount: Number(values.amount),
+          method: values.method[0],
+          note: values.note,
+        });
+      }
+      if (bill.source === 'SETTLEMENT' && bill.totalAmount < 0) {
+        return billsControllerRecordRefund(bill.id, {
+          requestId: requestId.current,
+          amount: Number(values.amount),
+          method: values.method[0],
+        });
+      }
+      const originalPayment = [...bill.payments]
+        .filter((payment) => payment.amount > 0 && !payment.reversedAt)
+        .sort(
+          (left, right) =>
+            new Date(right.paidAt).getTime() - new Date(left.paidAt).getTime(),
+        )[0];
+      if (!originalPayment) {
+        throw new Error('未找到可退款的原收款，请刷新账单后重试');
+      }
+      return paymentsControllerRefund(originalPayment.id, {
+        requestId: requestId.current,
+        amount: Number(values.amount),
+        method: values.method[0],
+      });
+    },
     onSuccess: async () => {
       Toast.show({
         icon: 'success',

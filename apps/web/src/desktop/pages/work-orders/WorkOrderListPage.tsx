@@ -6,6 +6,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Tag,
@@ -14,6 +15,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import {
   useRoomsControllerListOptions,
   useWorkOrdersControllerAssign,
+  useWorkOrdersControllerCancel,
   useWorkOrdersControllerComplete,
   useWorkOrdersControllerCreate,
   useWorkOrdersControllerList,
@@ -65,6 +67,9 @@ export default function WorkOrderListPage() {
       onSuccess: refresh('完工及费用归属已登记'),
       onError: showError,
     },
+  });
+  const cancel = useWorkOrdersControllerCancel({
+    mutation: { onSuccess: refresh('工单已取消'), onError: showError },
   });
   const open = (nextMode: EditorMode, order?: WorkOrder) => {
     setSelected(order ?? null);
@@ -165,7 +170,7 @@ export default function WorkOrderListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 150,
+      width: 220,
       fixed: 'right',
       render: (_, order) => (
         <Space>
@@ -178,6 +183,19 @@ export default function WorkOrderListPage() {
             <Button type="link" onClick={() => open('complete', order)}>
               完工
             </Button>
+          )}
+          {(order.status === 'REPORTED' || order.status === 'ASSIGNED') && (
+            <Popconfirm
+              title="确认取消该工单？"
+              okText="确认取消"
+              cancelText="返回"
+              okButtonProps={{ danger: true, loading: cancel.isPending }}
+              onConfirm={() => cancel.mutate({ id: order.id })}
+            >
+              <Button type="link" danger>
+                取消
+              </Button>
+            </Popconfirm>
           )}
           {order.billId && (
             <Button type="link" href={`/bills/${order.billId}`}>

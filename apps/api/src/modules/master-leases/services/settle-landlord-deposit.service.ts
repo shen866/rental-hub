@@ -14,7 +14,7 @@ import {
 } from '../entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../entities/landlord-deposit.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
-import { MasterLeasesService } from './master-leases.service';
+import { MasterLease } from '../entities/master-lease.entity';
 
 /** 押金清算入参 */
 export type SettleLandlordDepositInput = {
@@ -33,7 +33,6 @@ export type SettleLandlordDepositInput = {
 export class SettleLandlordDepositService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly masterLeasesService: MasterLeasesService,
     private readonly landlordDepositService: LandlordDepositService,
     private readonly outbox: OutboxPublisher,
   ) {}
@@ -54,7 +53,12 @@ export class SettleLandlordDepositService {
         this.execute(masterLeaseId, input, transaction),
       );
     }
-    await this.masterLeasesService.getById(masterLeaseId);
+    // 可用额判断与流水写入共用父合同锁，避免并发清算/续租重复处置押金。
+    const masterLease = await manager.getRepository(MasterLease).findOne({
+      where: { id: masterLeaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!masterLease) throw new NotFoundException('拿房合同不存在');
     const deposit = await this.landlordDepositService.findByMasterLease(
       masterLeaseId,
       manager,

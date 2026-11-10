@@ -5,13 +5,16 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { DataSource, ILike, Not } from 'typeorm';
+import { DataSource, ILike, In, Not } from 'typeorm';
 import {
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { MasterLeaseLifecycleService } from '../master-leases';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import {
+  Lease,
+  OCCUPYING_LEASE_STATUSES,
+} from '../leases/entities/lease.entity';
 import {
   ApartmentsService,
   computeApartmentStatus,
@@ -180,7 +183,7 @@ describe('ApartmentsService', () => {
       expect(leasesRepository.count).toHaveBeenCalledWith({
         where: {
           room: { apartmentId: 'a1' },
-          status: LeaseStatus.ACTIVE,
+          status: In(OCCUPYING_LEASE_STATUSES),
         },
       });
     });
@@ -292,7 +295,11 @@ describe('ApartmentsService', () => {
         currentMasterLeaseId: 'ml1',
       });
       const masterLeaseRepo = {
-        findOne: jest.fn().mockResolvedValue({ id: 'ml1', apartmentId: 'a1' }),
+        findOne: jest.fn().mockResolvedValue({
+          id: 'ml1',
+          apartmentId: 'a1',
+          status: MasterLeaseStatus.ACTIVE,
+        }),
         update: jest.fn(),
       };
       const repoMap = new Map<unknown, unknown>([

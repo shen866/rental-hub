@@ -60,9 +60,12 @@ describe('DepositService（押金写入与退租处置）', () => {
     });
   });
 
-  it('收付款冲正前拒绝已退付/已结转的关联押金', async () => {
+  it.each([
+    ['退付', { refundedAmount: 100, deductedAmount: 0 }],
+    ['扣减/结转', { refundedAmount: 0, deductedAmount: 100 }],
+  ])('退款或冲正前拒绝已%s的关联押金', async (_action, snapshot) => {
     depositsRepo.find.mockResolvedValue([
-      { id: 'd1', billId: 'b1', refundedAmount: 100, deductedAmount: 0 },
+      { id: 'd1', billId: 'b1', ...snapshot },
     ]);
 
     await expect(service.assertReversibleByBill('b1', manager)).rejects.toThrow(

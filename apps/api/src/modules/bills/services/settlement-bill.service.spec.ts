@@ -139,10 +139,12 @@ describe('SettlementBillService', () => {
     expect(outbox.record).not.toHaveBeenCalled();
   });
 
-  it('作废结算账单：条目清零、状态 VOID、总额清零', async () => {
+  it('作废结算账单：净额为零时保留历史核销流水，条目清零并置 VOID', async () => {
     billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
+    paymentsRepo.findOne.mockResolvedValue({ id: 'historical-allocation' });
     await service.voidSettlementBill('b1', manager);
 
+    expect(paymentsRepo.findOne).not.toHaveBeenCalled();
     expect(billItemsRepo.update).toHaveBeenCalledWith(
       { billId: 'b1' },
       { amount: 0 },
@@ -153,12 +155,15 @@ describe('SettlementBillService', () => {
     });
   });
 
-  it('已有收退款流水的结算账单拒绝作废', async () => {
-    billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
-    paymentsRepo.findOne.mockResolvedValue({ id: 'p1' });
+  it('仍有净收付的结算账单拒绝作废', async () => {
+    billsRepo.findOne.mockResolvedValue({
+      id: 'b1',
+      leaseId: 'l1',
+      paidAmount: 100,
+    });
 
     await expect(service.voidSettlementBill('b1', manager)).rejects.toThrow(
-      '结算账单已发生收款或退款，不能作废退租',
+      '结算账单仍有净收付，不能作废退租',
     );
     expect(billItemsRepo.update).not.toHaveBeenCalled();
     expect(billsRepo.update).not.toHaveBeenCalled();
@@ -273,7 +278,7 @@ describe('SettlementBillService', () => {
     });
   });
 
-  it('首期合并账单：仅收敛押金条目并重算总额', async () => {
+  it('首期合并账单：仅收敛押金条目，减免不保留为可退押金', async () => {
     billsRepo.findOne.mockResolvedValue({
       id: 'pb1',
       status: BillStatus.UNPAID,
@@ -283,6 +288,7 @@ describe('SettlementBillService', () => {
         { id: 'i-rent', category: 'RENT', amount: 3000 },
         { id: 'i-deposit', category: 'DEPOSIT', amount: 1000 },
       ],
+      allocations: [{ amount: 3000, discountAmount: 1000 }],
       payments: [],
     });
 

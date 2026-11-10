@@ -92,6 +92,16 @@ export default function ApartmentRoomsTab({
     },
   });
 
+  const completePreparationMutation = useRoomsControllerUpdate({
+    mutation: {
+      onSuccess: () => {
+        message.success('整备完成');
+        onChanged();
+      },
+      onError: showError,
+    },
+  });
+
   const removeRoomMutation = useRoomsControllerRemove({
     mutation: {
       onSuccess: () => {
@@ -182,11 +192,30 @@ export default function ApartmentRoomsTab({
     {
       title: '操作',
       key: 'actions',
-      width: 140,
-      minWidth: 120,
+      width: 220,
+      minWidth: 200,
       fixed: 'right',
       render: (_, record) => (
         <Space>
+          {record.status === 'PREPARING' && (
+            <Button
+              type="link"
+              size="small"
+              disabled={!canEdit}
+              loading={
+                completePreparationMutation.isPending &&
+                completePreparationMutation.variables?.id === record.id
+              }
+              onClick={() =>
+                completePreparationMutation.mutate({
+                  id: record.id,
+                  data: { status: 'VACANT' },
+                })
+              }
+            >
+              完成整备
+            </Button>
+          )}
           <Button
             type="link"
             size="small"

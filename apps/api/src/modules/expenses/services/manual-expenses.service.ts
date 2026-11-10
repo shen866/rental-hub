@@ -124,6 +124,7 @@ export class ManualExpensesService {
           : ExpenseStatus.UNPAID,
       totalAmount: input.amount,
       paidAmount: input.settledAmount,
+      openingPaidAmount: input.settledAmount,
       recordedById: input.operatorId,
       note: '历史未结应付，已核销金额非当日现金流水',
     });

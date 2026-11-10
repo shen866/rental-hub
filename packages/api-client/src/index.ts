@@ -17,6 +17,7 @@ export * from './generated/master-meter-readings/master-meter-readings';
 export * from './generated/meter-readings/meter-readings';
 export * from './generated/meters/meters';
 export * from './generated/migration-imports/migration-imports';
+export * from './generated/outbox/outbox';
 export * from './generated/payments/payments';
 export * from './generated/reminders/reminders';
 export * from './generated/roles/roles';

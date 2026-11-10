@@ -15,7 +15,10 @@ import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { PricingMode } from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
+  MasterLease,
+} from '../../master-leases/entities/master-lease.entity';
 import { Tenant } from '../../tenants/entities/tenant.entity';
 import { CreateLeaseDto, LeaseFeeInputDto } from '../dto/create-lease.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
@@ -323,21 +326,49 @@ export class LeasesService {
       powerUnitPrice: dto.powerUnitPrice ?? lease.powerUnitPrice,
     });
     await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(Lease).update(id, {
-        ...(endDate
-          ? {
-              endDate: endDate.toDate(),
-              originalEndDate: null,
-              autoRenewedAt: null,
-            }
-          : {}),
-        ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
-        ...(dto.paymentDay !== undefined ? { paymentDay: dto.paymentDay } : {}),
-        rentAmount: terms.rentAmount,
-        managementFee: terms.managementFee,
-        waterUnitPrice: terms.waterUnitPrice,
-        powerUnitPrice: terms.powerUnitPrice,
+      const currentMasterLease = await manager
+        .getRepository(MasterLease)
+        .findOne({
+          where: { id: masterLease.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+      if (
+        !currentMasterLease ||
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
+      ) {
+        throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
+      }
+      const currentLease = await manager.getRepository(Lease).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
       });
+      if (!currentLease) throw new NotFoundException('租约不存在');
+      if (currentLease.status !== LeaseStatus.ACTIVE) {
+        throw new BadRequestException('仅生效租约可以变更');
+      }
+      const updated = await manager.getRepository(Lease).update(
+        { id, status: LeaseStatus.ACTIVE },
+        {
+          ...(endDate
+            ? {
+                endDate: endDate.toDate(),
+                originalEndDate: null,
+                autoRenewedAt: null,
+              }
+            : {}),
+          ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
+          ...(dto.paymentDay !== undefined
+            ? { paymentDay: dto.paymentDay }
+            : {}),
+          rentAmount: terms.rentAmount,
+          managementFee: terms.managementFee,
+          waterUnitPrice: terms.waterUnitPrice,
+          powerUnitPrice: terms.powerUnitPrice,
+        },
+      );
+      if (!updated.affected) {
+        throw new BadRequestException('租约状态已变化，请刷新后重试');
+      }
       if (dto.fees !== undefined) await replaceLeaseFees(manager, id, dto.fees);
       const currentFees = (lease.fees ?? []).map((fee) => ({
         name: fee.name,
@@ -381,28 +412,20 @@ export class LeasesService {
     return this.getById(id);
   }
 
-  /** 首期款核销入口调用的唯一状态推进方法。 */
-  async activateLeaseRecord(
-    manager: EntityManager,
-    lease: Lease,
-  ): Promise<Lease> {
-    if (lease.status !== LeaseStatus.PENDING_PAYMENT)
-      throw new BadRequestException('仅待首款租约可以激活');
-    await manager.getRepository(Lease).update(lease.id, {
-      status: LeaseStatus.ACTIVE,
-      reservedUntil: null,
-    });
-    return { ...lease, status: LeaseStatus.ACTIVE, reservedUntil: null };
-  }
-
   /** 管理员只能作废草稿或待首款租约，账单与预定在同一事务内回滚。 */
   async void(id: string): Promise<void> {
-    const lease = await this.getById(id);
-    if (
-      ![LeaseStatus.DRAFT, LeaseStatus.PENDING_PAYMENT].includes(lease.status)
-    )
-      throw new BadRequestException('仅草稿或待首款租约可以作废');
     await this.dataSource.transaction(async (manager) => {
+      // 与收款共用租约→账单锁序，并以锁后状态作为唯一迁移依据。
+      const lease = await manager.getRepository(Lease).findOne({
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!lease) throw new NotFoundException('租约不存在');
+      if (
+        ![LeaseStatus.DRAFT, LeaseStatus.PENDING_PAYMENT].includes(lease.status)
+      ) {
+        throw new BadRequestException('仅草稿或待首款租约可以作废');
+      }
       const bills = await manager.getRepository(Bill).find({
         where: {
           leaseId: id,
@@ -423,10 +446,16 @@ export class LeasesService {
           '管理员作废待首款租约',
           manager,
         );
-      await manager.getRepository(Lease).update(id, {
-        status: LeaseStatus.VOID,
-        reservedUntil: null,
-      });
+      const updated = await manager.getRepository(Lease).update(
+        { id, status: lease.status },
+        {
+          status: LeaseStatus.VOID,
+          reservedUntil: null,
+        },
+      );
+      if (!updated.affected) {
+        throw new BadRequestException('租约状态已变化，请刷新后重试');
+      }
       await this.roomLifecycle.releaseExpiredReservation(manager, lease.roomId);
     });
   }

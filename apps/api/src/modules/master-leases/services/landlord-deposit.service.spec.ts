@@ -1,5 +1,6 @@
+import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   LandlordDepositTransaction,
@@ -31,6 +32,7 @@ describe('LandlordDepositService', () => {
   let service: LandlordDepositService;
   let depositsRepo: RepoMock;
   let transactionsRepo: RepoMock;
+  let manager: EntityManager;
 
   const buildDeposit = (overrides: Partial<LandlordDeposit> = {}) =>
     ({
@@ -51,9 +53,9 @@ describe('LandlordDepositService', () => {
       [LandlordDeposit, depositsRepo],
       [LandlordDepositTransaction, transactionsRepo],
     ]);
-    const dataSource = {
-      getRepository: jest.fn((entity) => repoMap.get(entity)),
-    };
+    const getRepository = jest.fn((entity) => repoMap.get(entity));
+    const dataSource = { getRepository };
+    manager = { getRepository } as unknown as EntityManager;
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -171,6 +173,31 @@ describe('LandlordDepositService', () => {
           note: '押金应付付款冲回',
         }),
       );
+    });
+  });
+
+  describe('assertReversibleByMasterLease', () => {
+    it.each([
+      ['RECOVER', { refundedAmount: 100, deductedAmount: 0 }],
+      ['DEDUCT', { refundedAmount: 0, deductedAmount: 100 }],
+    ])('已发生 %s 的押金拒绝原付款冲正', async (_type, snapshot) => {
+      depositsRepo.findOne.mockResolvedValue(buildDeposit(snapshot));
+
+      await expect(
+        service.assertReversibleByMasterLease('ml1', manager),
+      ).rejects.toThrow(BadRequestException);
+      expect(depositsRepo.findOne).toHaveBeenCalledWith({
+        where: { masterLeaseId: 'ml1' },
+        order: { createdAt: 'DESC' },
+        lock: { mode: 'pessimistic_write' },
+      });
+    });
+
+    it('未处置押金允许原付款冲正', async () => {
+      depositsRepo.findOne.mockResolvedValue(buildDeposit());
+      await expect(
+        service.assertReversibleByMasterLease('ml1', manager),
+      ).resolves.toBeUndefined();
     });
   });
 

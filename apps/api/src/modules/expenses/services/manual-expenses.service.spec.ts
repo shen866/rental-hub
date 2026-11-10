@@ -1,5 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
@@ -24,9 +24,10 @@ describe('ManualExpensesService.create（登记即完成支出）', () => {
   let service: ManualExpensesService;
   let expensePayments: { recordExpensePayment: jest.Mock };
   let manager: { getRepository: (entity: unknown) => unknown };
+  let expenseRepo: { save: jest.Mock; findOne: jest.Mock };
 
   beforeEach(async () => {
-    const expenseRepo = {
+    expenseRepo = {
       save: jest.fn((data: object) => Promise.resolve({ id: 'e1', ...data })),
       findOne: jest.fn().mockResolvedValue({
         id: 'e1',
@@ -83,6 +84,31 @@ describe('ManualExpensesService.create（登记即完成支出）', () => {
       'op1',
       expect.objectContaining({ method: PaymentMethod.OTHER }),
       manager,
+    );
+  });
+
+  it('期初应付把历史已付同时写入快照与 openingPaidAmount', async () => {
+    await service.createOpeningPayable(
+      {
+        masterLeaseId: 'ml1',
+        apartmentId: 'apt1',
+        billType: '租金',
+        period: new Date('2025-12-01T00:00:00Z'),
+        dueDate: new Date('2025-12-05T00:00:00Z'),
+        amount: 1000,
+        settledAmount: 400,
+        operatorId: 'op1',
+      },
+      manager as unknown as EntityManager,
+    );
+
+    expect(expenseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        totalAmount: 1000,
+        paidAmount: 400,
+        openingPaidAmount: 400,
+        status: ExpenseStatus.UNPAID,
+      }),
     );
   });
 });

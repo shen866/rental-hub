@@ -50,8 +50,13 @@ describe('SignLeaseService', () => {
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
     };
+    const manager = {
+      getRepository: jest.fn(() => ({
+        findOne: jest.fn().mockResolvedValue(masterLease),
+      })),
+    };
     const dataSource = {
-      transaction: jest.fn((callback) => callback({})),
+      transaction: jest.fn((callback) => callback(manager)),
     };
     const outbox = { record: jest.fn() };
     const service = new SignLeaseService(
@@ -66,11 +71,11 @@ describe('SignLeaseService', () => {
 
     expect(result.status).toBe(LeaseStatus.PENDING_PAYMENT);
     expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
-      {},
+      manager,
       'r1',
       lease.reservedUntil,
     );
-    expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager: {} });
+    expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager });
     expect(outbox.record).toHaveBeenCalled();
   });
 

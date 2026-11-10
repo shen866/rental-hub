@@ -41,11 +41,20 @@ export class ExpireMasterLeasesService {
       return { expiredCount: 0, masterLeaseIds: [] };
     }
 
+    const expiredIds: string[] = [];
     await this.dataSource.transaction(async (manager) => {
       for (const candidate of candidates) {
-        await manager
-          .getRepository(MasterLease)
-          .update(candidate.id, { status: MasterLeaseStatus.EXPIRED });
+        // 候选读取后可能发生续租/终止；写时重新校验 ACTIVE 和到期条件。
+        const updated = await manager.getRepository(MasterLease).update(
+          {
+            id: candidate.id,
+            status: MasterLeaseStatus.ACTIVE,
+            endDate: LessThan(startOfDay(today).toDate()),
+          },
+          { status: MasterLeaseStatus.EXPIRED },
+        );
+        if (!updated.affected) continue;
+        expiredIds.push(candidate.id);
         await this.outbox.record(
           {
             eventType: DomainEventType.MasterLeaseExpired,
@@ -59,8 +68,8 @@ export class ExpireMasterLeasesService {
     });
 
     return {
-      expiredCount: candidates.length,
-      masterLeaseIds: candidates.map((lease) => lease.id),
+      expiredCount: expiredIds.length,
+      masterLeaseIds: expiredIds,
     };
   }
 }

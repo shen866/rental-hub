@@ -19,7 +19,10 @@ describe('ApartmentDeliveryOverdueJob', () => {
   let dataSource: { getRepository: jest.Mock; transaction: jest.Mock };
 
   beforeEach(async () => {
-    apartmentRepo = { find: jest.fn(), update: jest.fn() };
+    apartmentRepo = {
+      find: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
     masterLeaseRepo = { find: jest.fn() };
     outbox = { record: jest.fn() };
     dataSource = {
@@ -73,11 +76,12 @@ describe('ApartmentDeliveryOverdueJob', () => {
         deliveryDate: LessThanOrEqual(expect.any(Date)),
       },
     });
-    expect(apartmentRepo.update).toHaveBeenCalledWith('a1', {
-      status: ApartmentStatus.DELIVERY_OVERDUE,
-    });
+    expect(apartmentRepo.update).toHaveBeenCalledWith(
+      { id: 'a1', status: ApartmentStatus.PENDING_DELIVERY },
+      { status: ApartmentStatus.DELIVERY_OVERDUE },
+    );
     expect(apartmentRepo.update).not.toHaveBeenCalledWith(
-      'a2',
+      expect.objectContaining({ id: 'a2' }),
       expect.anything(),
     );
     expect(outbox.record).toHaveBeenCalledWith(
