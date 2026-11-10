@@ -7,7 +7,7 @@ import { DepositService, LeaseBillingCursorService } from '../../leases';
 import { BillsService } from './bills.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -87,7 +87,7 @@ describe('BillsService', () => {
       [BillAudit, createRepoMock()],
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
-      [Payment, paymentsRepo],
+      [PaymentAllocation, paymentsRepo],
     ]);
     billsRepo.createQueryBuilder.mockReturnValue(qb);
     const dataSource = {
@@ -141,7 +141,13 @@ describe('BillsService', () => {
       await service.list({ unsettled: true });
       expect(qb.andWhere).toHaveBeenCalledWith(
         'bill.status IN (:...unsettledStatuses)',
-        { unsettledStatuses: [BillStatus.UNPAID, BillStatus.PENDING] },
+        {
+          unsettledStatuses: [
+            BillStatus.UNPAID,
+            BillStatus.PARTIAL,
+            BillStatus.PENDING,
+          ],
+        },
       );
     });
 
@@ -188,7 +194,11 @@ describe('BillsService', () => {
       expect(qb.andWhere).toHaveBeenCalledWith(
         expect.stringContaining('bill.status IN (:...filterOpenStatuses)'),
         expect.objectContaining({
-          filterOpenStatuses: [BillStatus.UNPAID, BillStatus.PENDING],
+          filterOpenStatuses: [
+            BillStatus.UNPAID,
+            BillStatus.PARTIAL,
+            BillStatus.PENDING,
+          ],
         }),
       );
       expect(result.items.map((bill: { id: string }) => bill.id)).toEqual([
@@ -376,7 +386,13 @@ describe('BillsService', () => {
       });
       expect(qb.andWhere).toHaveBeenCalledWith(
         'bill.status IN (:...openStatuses)',
-        { openStatuses: [BillStatus.UNPAID, BillStatus.PENDING] },
+        {
+          openStatuses: [
+            BillStatus.UNPAID,
+            BillStatus.PARTIAL,
+            BillStatus.PENDING,
+          ],
+        },
       );
     });
 
@@ -599,65 +615,6 @@ describe('BillsService', () => {
       await expect(service.void('b1')).rejects.toThrow(
         '该账单存在已收 ¥300.00（含期初已收），不能作废；请先调整已收',
       );
-    });
-  });
-
-  describe('remove', () => {
-    it('仅允许删除零额的 PAID / VOID 账单', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.UNPAID,
-        totalAmount: 0,
-        paidAmount: 0,
-      });
-      await expect(service.remove('b1')).rejects.toThrow(BadRequestException);
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b2',
-        status: BillStatus.PAID,
-        totalAmount: 100,
-        paidAmount: 100,
-      });
-      await expect(service.remove('b2')).rejects.toThrow(BadRequestException);
-    });
-
-    it('零额且无流水的已作废账单可删除，但绝不删除收款流水', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.VOID,
-        totalAmount: 0,
-        paidAmount: 0,
-      });
-      await service.remove('b1');
-      expect(paymentsRepo.delete).not.toHaveBeenCalled();
-      expect(paymentsRepo.existsBy).toHaveBeenCalledWith({ billId: 'b1' });
-      expect(billsRepo.delete).toHaveBeenCalledWith('b1');
-    });
-
-    it('存在收款流水的零额已作废账单不允许删除（流水不可物理删除）', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.VOID,
-        totalAmount: 0,
-        paidAmount: 0,
-      });
-      paymentsRepo.existsBy.mockResolvedValue(true);
-      await expect(service.remove('b1')).rejects.toThrow(
-        '该账单存在收款/退付流水，不能删除；请通过保留流水的账单调整处理',
-      );
-      expect(billsRepo.delete).not.toHaveBeenCalled();
-    });
-
-    it('存在已收金额（含期初已收）的账单不允许删除', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.VOID,
-        totalAmount: 0,
-        paidAmount: 500,
-      });
-      await expect(service.remove('b1')).rejects.toThrow(
-        '该账单存在已收 ¥500.00（含期初已收），不能删除；请先调整已收',
-      );
-      expect(billsRepo.delete).not.toHaveBeenCalled();
     });
   });
 });

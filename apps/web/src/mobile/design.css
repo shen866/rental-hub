@@ -1,0 +1,1514 @@
+:root {
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --text-1: #1f2329;
+  --text-2: rgba(31, 35, 41, 0.55);
+  --text-3: rgba(31, 35, 41, 0.38);
+  --line: rgba(31, 35, 41, 0.08);
+  --primary: #2f6bff;
+  --primary-soft: rgba(47, 107, 255, 0.08);
+  --green: #16a34a;
+  --green-soft: rgba(22, 163, 74, 0.1);
+  --orange: #ea7a1f;
+  --orange-soft: rgba(234, 122, 31, 0.1);
+  --red: #e5484d;
+  --red-soft: rgba(229, 72, 77, 0.1);
+  --page-bg: var(--bg);
+  --paper: var(--card);
+  --ink: var(--text-1);
+  --muted: var(--text-2);
+  --warning: var(--orange);
+  --warning-soft: var(--orange-soft);
+  --danger: var(--red);
+  --danger-soft: var(--red-soft);
+  --page-gutter: 12px;
+  --section-gap: 18px;
+  --card-radius: 12px;
+  --app-header-height: 48px;
+  --adm-color-primary: #2f6bff;
+  --adm-color-text: #1f2329;
+  --adm-color-text-secondary: rgba(31, 35, 41, 0.55);
+  --adm-color-weak: rgba(31, 35, 41, 0.38);
+  --adm-color-wathet: rgba(47, 107, 255, 0.08);
+  --adm-font-size-main: 14px;
+  --adm-button-border-radius: 10px;
+  --adm-tag-border-radius: 6px;
+  color: var(--text-1);
+  background: var(--bg);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text-1);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-shell {
+  background: var(--bg);
+}
+
+.app-header {
+  border-bottom: 0.5px solid var(--line);
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.app-header-bar {
+  --height: 48px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.app-header-action {
+  color: var(--primary);
+}
+
+.page {
+  min-height: 100dvh;
+  padding: 10px var(--page-gutter) calc(78px + env(safe-area-inset-bottom));
+}
+
+.standard-page {
+  padding-top: 10px;
+}
+
+.detail-page {
+  padding: 0 0 calc(78px + env(safe-area-inset-bottom));
+}
+
+.main-nav {
+  border-top: 0.5px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 -1px 6px rgba(31, 35, 41, 0.04);
+}
+
+.main-tabbar {
+  --active-color: var(--primary);
+  --item-font-size: 10px;
+  --icon-size: 22px;
+  min-height: 58px;
+}
+
+.page-end {
+  padding: 18px 0 8px;
+  color: var(--text-3);
+  font-size: 12px;
+  text-align: center;
+}
+
+.success-text {
+  color: var(--green);
+}
+.warning-text {
+  color: var(--orange);
+}
+.danger-text,
+.metric > strong.danger-text {
+  color: var(--red);
+}
+
+.section-title {
+  min-height: 38px;
+  margin: 12px 4px 6px;
+}
+
+.section-title h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section-title > button {
+  min-height: 36px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.list-caption {
+  margin: 12px 4px 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.list-summary {
+  padding: 10px 4px 2px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.soft-search-bar {
+  --background: var(--card);
+  --border-radius: 10px;
+  --height: 38px;
+  --padding-left: 12px;
+  border: none;
+  font-size: 13px;
+}
+
+.soft-tabs,
+.filter-tabs {
+  --active-line-color: var(--primary);
+  --active-title-color: var(--primary);
+  --content-padding: 0;
+  --fixed-active-line-width: 20px;
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-bottom: 0.5px solid var(--line);
+  background: var(--card);
+}
+
+.soft-selector {
+  --color: rgba(31, 35, 41, 0.05);
+  --checked-color: var(--primary-soft);
+  --checked-text-color: var(--primary);
+  --border-radius: 8px;
+}
+
+.status {
+  --border-color: transparent;
+  --text-color: var(--text-2);
+  --background-color: rgba(31, 35, 41, 0.06);
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.status-primary {
+  --text-color: var(--primary);
+  --background-color: var(--primary-soft);
+}
+
+.status-success {
+  --text-color: var(--green);
+  --background-color: var(--green-soft);
+}
+
+.status-warning {
+  --text-color: var(--orange);
+  --background-color: var(--orange-soft);
+}
+
+.status-danger {
+  --text-color: var(--red);
+  --background-color: var(--red-soft);
+}
+
+/* 工作台 */
+.home-notification {
+  position: relative;
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(31, 35, 41, 0.05);
+  font-size: 21px;
+}
+
+.home-notification i {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--card);
+  border-radius: 50%;
+  background: var(--red);
+}
+
+.home-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 14px 0;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.home-stats > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.home-stats strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-stats span {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.home-stats small {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.home-section-title {
+  margin-top: 16px;
+}
+
+.home-todos,
+.home-function-panel,
+.mine-menu,
+.room-list,
+.bill-list {
+  overflow: hidden;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.home-todo {
+  display: block;
+  width: 100%;
+  min-height: 66px;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.home-todo + .home-todo {
+  border-top: 0.5px solid var(--line);
+}
+
+.home-todo > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+}
+
+.home-todo-icon {
+  display: grid;
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 10px;
+  font-size: 20px;
+}
+
+.home-todo-icon.blue,
+.home-todo b.blue {
+  color: var(--primary);
+}
+.home-todo-icon.blue {
+  background: var(--primary-soft);
+}
+.home-todo-icon.orange,
+.home-todo b.orange {
+  color: var(--orange);
+}
+.home-todo-icon.orange {
+  background: var(--orange-soft);
+}
+.home-todo-icon.red,
+.home-todo b.red {
+  color: var(--red);
+}
+.home-todo-icon.red {
+  background: var(--red-soft);
+}
+
+.home-todo-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.home-todo-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.home-todo-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-todo > span > b {
+  font-size: 17px;
+}
+
+.home-todo > span > svg {
+  color: var(--text-3);
+}
+
+.home-function-group {
+  margin-bottom: 8px;
+}
+
+.home-function-group .section-title {
+  margin-top: 12px;
+}
+
+.home-function-panel {
+  padding: 6px 0 10px;
+}
+
+.home-function-entry {
+  display: block;
+  min-height: 78px;
+  padding: 8px 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.home-function-entry > span {
+  gap: 7px;
+}
+
+.home-function-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+
+.home-function-icon.tone-0,
+.mine-menu-icon.tone-0 {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.home-function-icon.tone-1,
+.mine-menu-icon.tone-1 {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.home-function-icon.tone-2,
+.mine-menu-icon.tone-2 {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+.home-function-icon.tone-3,
+.mine-menu-icon.tone-3 {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.home-function-label {
+  font-size: 12px;
+}
+
+/* 公寓与房间 */
+.apartment-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.apartment-card {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  color: var(--text-1);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+  text-align: left;
+}
+
+.apartment-card > span {
+  display: block;
+  width: 100%;
+  padding: 14px;
+}
+
+.apartment-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.apartment-logo {
+  display: grid;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.apartment-card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.apartment-card-title > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apartment-card-title strong {
+  overflow: hidden;
+  font-size: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-title small,
+.rooms-apartment-strip small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-head > svg {
+  color: var(--text-3);
+}
+
+.apartment-card-metrics {
+  display: flex;
+  margin-top: 12px;
+}
+
+.apartment-card-metrics > span {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.apartment-card-metrics strong {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.apartment-card-metrics small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.apartment-occupancy {
+  display: block;
+  margin-top: 12px;
+}
+
+.apartment-occupancy > span {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+  color: var(--text-3);
+}
+
+.rooms-apartment-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.rooms-apartment-strip .apartment-logo {
+  flex-basis: 38px;
+  width: 38px;
+  height: 38px;
+}
+
+.rooms-apartment-strip > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rooms-apartment-strip strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.rooms-page .filter-tabs,
+.leases-page .filter-tabs,
+.bills-page .filter-tabs {
+  margin-top: 10px;
+}
+
+.room-search-row,
+.bill-search-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.room-search-row .soft-search-bar,
+.bill-search-row .soft-search-bar {
+  flex: 1;
+}
+
+.view-toggle {
+  flex: 0 0 52px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.room-list {
+  margin-top: 10px;
+}
+
+.room-list-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.room-list-item + .room-list-item {
+  border-top: 0.5px solid var(--line);
+}
+
+.room-list-item > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px;
+}
+
+.room-number {
+  display: flex;
+  flex: 0 0 46px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.room-number.rented {
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.room-number.empty {
+  background: rgba(31, 35, 41, 0.05);
+  color: var(--text-2);
+}
+.room-number.expiring {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+.room-number small {
+  font-size: 9px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+.room-list-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.room-list-copy > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.room-list-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.room-list-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.room-list-price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+
+.room-list-price strong {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.room-list-price small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.room-matrix {
+  margin-top: 10px;
+}
+
+.room-floor {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.room-floor > h2 {
+  margin-bottom: 8px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.room-grid {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.room-grid .room-card {
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  aspect-ratio: 1;
+  padding: 4px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.room-grid .room-card::before,
+.room-grid .room-card > span > span,
+.room-grid .room-card small,
+.room-grid .room-card i {
+  display: none;
+}
+
+.room-grid .room-card.vacant {
+  border: 1px dashed rgba(31, 35, 41, 0.18);
+  background: transparent;
+  color: var(--text-2);
+}
+
+.room-grid .room-card.checkout {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.room-card strong {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.room-card > span {
+  align-items: center;
+}
+
+/* 合同 */
+.leases-page > .soft-search-bar {
+  margin-top: 10px;
+}
+
+.lease-list {
+  gap: 10px;
+}
+
+.lease-card {
+  border: none;
+  border-radius: var(--card-radius);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.lease-card-main {
+  padding: 0;
+}
+
+.lease-card-main > span {
+  padding: 14px;
+}
+
+.lease-head {
+  width: 100%;
+}
+
+.lease-head > span:first-child {
+  gap: 2px;
+}
+
+.lease-head strong {
+  font-size: 14px;
+}
+.lease-head small {
+  color: var(--primary);
+  font-size: 11px;
+}
+
+.lease-facts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 0.85fr) minmax(0, 0.65fr);
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.lease-facts-row > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lease-facts-row small,
+.lease-ref {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.lease-facts-row strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lease-ref {
+  width: 100%;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--line);
+}
+
+.lease-card-actions {
+  justify-content: flex-end;
+  min-height: 48px;
+  padding: 6px 12px;
+}
+
+.lease-card-actions > a {
+  margin-right: auto;
+  color: var(--text-2);
+  font-size: 11px;
+}
+
+.lease-card-actions .lease-settled {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+/* 账单 */
+.bill-summary-hero {
+  padding: 16px;
+  border-radius: var(--card-radius);
+  background: linear-gradient(135deg, #2f6bff, #4f8dff);
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(47, 107, 255, 0.16);
+}
+
+.bill-summary-hero > span {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.bill-summary-hero > strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bill-summary-hero > div {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.bill-summary-hero > div > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bill-summary-hero small {
+  font-size: 10px;
+  opacity: 0.75;
+}
+
+.bill-summary-hero b {
+  overflow: hidden;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-summary-hero .bill-overdue-value {
+  color: #ffd6d8;
+}
+
+.bill-list {
+  display: block;
+}
+
+.bill-list-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.bill-list-item + .bill-list-item {
+  border-top: 0.5px solid var(--line);
+}
+
+.bill-list-item > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+}
+
+.bill-list-icon {
+  display: flex;
+  flex: 0 0 40px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 16px;
+}
+
+.bill-list-icon small {
+  font-size: 9px;
+}
+
+.bill-list-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bill-list-copy strong {
+  font-size: 14px;
+  font-weight: 500;
+}
+.bill-list-copy small {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bill-list-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.bill-list-amount > strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.bill-list-item.overdue .bill-list-amount > strong {
+  color: var(--red);
+}
+
+/* 我的 */
+.mine-page {
+  padding-top: 0;
+}
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 -12px 10px;
+  padding: 22px 16px 18px;
+  background: var(--card);
+}
+
+.profile-card .avatar {
+  width: 56px;
+  height: 56px;
+  font-size: 20px;
+}
+
+.profile-card h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.profile-card p {
+  margin-top: 3px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.mine-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 10px 0;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.mine-stats button {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 4px;
+}
+
+.mine-stats button + button {
+  border-left: 0.5px solid var(--line);
+}
+
+.mine-stats button > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.mine-stats strong {
+  font-size: 17px;
+}
+.mine-stats span {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.mine-section-title {
+  margin: 18px 4px 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.mine-menu-item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  color: var(--text-1);
+  text-align: left;
+}
+
+.mine-menu-item + .mine-menu-item {
+  border-top: 0.5px solid var(--line);
+}
+
+.mine-menu-item > span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+}
+
+.mine-menu-icon {
+  display: grid;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  font-size: 18px;
+}
+
+.mine-menu-item > span > span:nth-child(2) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.mine-menu-item strong {
+  font-size: 14px;
+  font-weight: 400;
+}
+.mine-menu-item small {
+  color: var(--text-3);
+  font-size: 11px;
+}
+.mine-menu-item > span > svg {
+  color: var(--text-3);
+}
+
+.sign-out-button {
+  min-height: 44px;
+  margin-top: 20px;
+  border: none;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+/* 完整表单页 */
+.standalone-form-page {
+  padding: 0 0 calc(86px + env(safe-area-inset-bottom));
+}
+
+.standalone-form-content {
+  padding: 0 12px;
+}
+
+.form-section {
+  margin-top: 10px;
+  padding: 2px 14px 10px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.form-section > h2 {
+  padding: 10px 0 4px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.form-section-note {
+  padding: 4px 0 8px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.bottom-action {
+  position: fixed;
+  z-index: 40;
+  bottom: 0;
+  left: 50%;
+  display: flex;
+  gap: 10px;
+  width: min(100%, 480px);
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  border-top: 0.5px solid var(--line);
+  background: var(--card);
+}
+
+.bottom-action > button {
+  min-height: 44px;
+}
+
+.bottom-action-secondary {
+  flex: 0 0 112px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.sign-steps {
+  padding: 14px 18px 10px;
+  background: var(--card);
+}
+
+.picked-room {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.picked-room strong {
+  color: var(--primary);
+  font-size: 16px;
+}
+.picked-room span {
+  flex: 1;
+}
+
+.sign-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.sign-summary .sign-summary-total {
+  margin-top: 5px;
+  padding-top: 9px;
+  border-top: 0.5px solid var(--line);
+  color: var(--text-1);
+}
+
+.sign-summary-total strong {
+  color: var(--primary);
+}
+
+.form-popup-body {
+  background: var(--bg);
+}
+
+.form-popup-body > button {
+  min-height: 44px;
+}
+
+/* 抄表与二级业务卡片 */
+.module-content {
+  padding-top: 10px;
+}
+
+.module-content > button {
+  margin-top: 8px;
+}
+
+.module-content > .soft-selector {
+  margin-bottom: 10px;
+}
+
+.reading-item,
+.checkout-card,
+.contract-panel,
+.master-row,
+.investment-card,
+.import-batch {
+  margin: 10px 0;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgba(31, 35, 41, 0.04);
+}
+
+.reading-head strong {
+  font-size: 14px;
+}
+.reading-head span,
+.checkout-card > p,
+.contract-panel p,
+.master-row p,
+.investment-card p {
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.reading-input {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.settlement-preview,
+.master-money {
+  background: var(--bg);
+}
+
+.detail-hero,
+.tenant-hero,
+.invoice-hero {
+  margin: 0 0 10px;
+  padding: 20px 16px;
+  border-bottom: none;
+  background: var(--card);
+}
+
+.detail-hero h1 {
+  font-size: 22px;
+}
+.detail-hero > p {
+  color: var(--text-3);
+}
+
+.detail-metrics,
+.property-summary,
+.master-summary,
+.finance-metrics,
+.org-data {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.lease-facts,
+.fee-section,
+.invoice-info,
+.fact-section,
+.finance-total,
+.finance-metrics,
+.account-section {
+  margin-top: 10px;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.pending-strip {
+  margin-top: 10px;
+  padding: 14px;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--red-soft);
+}
+
+.lease-actions button {
+  border: none;
+  background: var(--card);
+}
+
+.fee-section > div:not(.section-title),
+.fact-section > div:not(.section-title) {
+  border-bottom: 0.5px solid var(--line);
+}
+
+.simple-list,
+.room-section,
+.module-content,
+.fee-section,
+.fact-section,
+.invoice-info,
+.invoice-actions,
+.lease-actions,
+.pending-strip {
+  margin-right: 12px;
+  margin-left: 12px;
+}
+
+.task-list {
+  overflow: hidden;
+  border: none;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.task-list-row {
+  padding: 0 14px;
+}
+
+.task-kind {
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.task-kind-收款,
+.task-kind-退租 {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.task-kind-续租 {
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.ledger-list,
+.deposit-list,
+.contact-list,
+.team-list {
+  padding: 0 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.auth-page {
+  background: var(--bg);
+}
+
+.auth-card {
+  padding: 28px 20px;
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: 0 8px 30px rgba(31, 35, 41, 0.06);
+}
+
+.meter-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.meter-filter-grid > section {
+  min-width: 0;
+  padding: 10px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+}
+
+.meter-filter-grid > section > span {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.meter-filter-grid .soft-selector {
+  font-size: 11px;
+}
+
+.meter-progress {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 11px;
+}
+
+.meter-batch-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.reading-room-title,
+.reading-room-title > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reading-room-title > div {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+}
+
+.reading-room-number {
+  color: var(--primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.meter-reading-inputs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.meter-reading-inputs > button {
+  grid-column: 1 / -1;
+}
+
+.reading-usage {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 2px 8px;
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.reading-usage strong {
+  color: var(--primary);
+  font-weight: 500;
+}
+
+.page-form .form-two {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.reading-head > .reading-room-title {
+  flex-direction: row;
+}
+
+.meter-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.meter-pick-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: var(--card-radius);
+  background: var(--card);
+  text-align: left;
+}
+
+.meter-pick-card > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.meter-pick-card small {
+  color: var(--text-3);
+  font-size: 10px;
+}
+
+.meter-pick-card strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 350px) {
+  :root {
+    --page-gutter: 10px;
+  }
+  .profile-card {
+    margin-right: -10px;
+    margin-left: -10px;
+  }
+  .home-stats strong {
+    font-size: 17px;
+  }
+  .room-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .lease-facts-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lease-facts-row > span:first-child {
+    grid-column: 1 / -1;
+  }
+}

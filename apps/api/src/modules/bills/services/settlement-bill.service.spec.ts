@@ -5,7 +5,7 @@ import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentsService } from './payments.service';
 import { SettlementBillService } from './settlement-bill.service';
 
@@ -51,7 +51,7 @@ describe('SettlementBillService', () => {
       if (entity === Bill) return billsRepo;
       if (entity === BillItem) return billItemsRepo;
       if (entity === Lease) return leaseRepo;
-      if (entity === Payment) return paymentsRepo;
+      if (entity === PaymentAllocation) return paymentsRepo;
       throw new Error('unexpected repository');
     });
     manager = {

@@ -6,6 +6,7 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
+import { RoomLifecycleService } from '../../apartments';
 
 describe('LeaseLifecycleService', () => {
   let service: LeaseLifecycleService;
@@ -36,6 +37,10 @@ describe('LeaseLifecycleService', () => {
         { provide: getRepositoryToken(Lease), useValue: leasesRepo },
         { provide: DataSource, useValue: dataSource },
         { provide: OutboxPublisher, useValue: outbox },
+        {
+          provide: RoomLifecycleService,
+          useValue: { occupyReservedRoom: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(LeaseLifecycleService);

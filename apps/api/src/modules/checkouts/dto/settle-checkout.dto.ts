@@ -55,7 +55,17 @@ export class SettleCheckoutDto {
   @Min(0)
   finalPowerReading?: number;
 
-  /** 押金退付方式（有已收押金时缺省为 BANK_TRANSFER） */
+  /** 本次结算补收金额；净额为正时必须全额现场收讫 */
+  @IsOptional()
+  @IsNumber()
+  @Min(0.01)
+  paymentAmount?: number;
+
+  @IsOptional()
+  @IsEnum(PaymentMethod)
+  paymentMethod?: PaymentMethod;
+
+  /** 押金及净退付方式（有退付时缺省为 BANK_TRANSFER） */
   @IsOptional()
   @IsEnum(PaymentMethod)
   refundMethod?: PaymentMethod;

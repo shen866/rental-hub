@@ -6,6 +6,7 @@ import { CheckoutStatus } from '../entities/checkout.entity';
 import { SettlementStatus } from '../entities/settlement.entity';
 import { LeaseCheckoutService } from './lease-checkout.service';
 import { TerminationReason } from '../termination-reason.enum';
+import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   CheckoutTestHarness,
   buildLease,
@@ -84,7 +85,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         status: 'PAID',
       });
       harness.repos.bill.find.mockResolvedValue([
-        { id: 'pb1', totalAmount: 1200, paidAmount: 0 },
+        { id: 'pb1', totalAmount: 1200, paidAmount: 1200 },
       ]);
 
       const result = await terminateFully(
@@ -94,6 +95,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
           terminationReason: TerminationReason.MUTUAL,
           damageDeduction: 100,
           inspectionNote: '墙面污损',
+          refundMethod: PaymentMethod.BANK_TRANSFER,
         },
         'u1',
       );
@@ -130,13 +132,13 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         }),
         expect.anything(),
       );
-      // 结算快照：净额 -1300，周期账单未收 1200 不参与轧差
+      // 周期账单与本次结算均已结清，不再保留挂账金额
       expect(harness.repos.settlement.save).toHaveBeenCalledWith(
         expect.objectContaining({
           leaseId: 'l1',
           settlementNetAmount: -1300,
-          unpaidAmount: 1200,
-          outstandingAmount: 1200,
+          unpaidAmount: 0,
+          outstandingAmount: 0,
           depositAppliedAmount: 0,
           depositReturnedAmount: 1000,
           damageAmount: 100,
@@ -153,16 +155,16 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
         { id: 'r1', status: 'OCCUPIED' },
-        { status: 'VACANT' },
+        expect.objectContaining({ status: 'PREPARING' }),
       );
       expect(harness.repos.lease.update).toHaveBeenCalledWith(
         { id: 'l1', status: expect.anything() },
         {
-          status: 'TERMINATED',
+          status: 'TERMINATED_EARLY',
           terminatedAt: expect.any(Date),
         },
       );
-      expect(result.unpaidPeriodicAmount).toBe(1200);
+      expect(result.unpaidPeriodicAmount).toBe(0);
     });
 
     it('无任何结算条目时不建结算账单', async () => {
@@ -230,7 +232,13 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         harness.repos.lease.findOne.mockResolvedValue(buildLease({ endDate }));
         const result = await terminateFully(
           'l1',
-          { terminateDate: date, terminationReason: reason },
+          {
+            terminateDate: date,
+            terminationReason: reason,
+            paymentAmount: penalty > 0 ? penalty : undefined,
+            paymentMethod: penalty > 0 ? PaymentMethod.CASH : undefined,
+            refundMethod: PaymentMethod.BANK_TRANSFER,
+          },
           'u1',
         );
         expect(result).toMatchObject({
@@ -386,6 +394,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         inspectionNote: '墙面破损',
         damageDeduction: 100,
         finalWaterReading: 130,
+        refundMethod: PaymentMethod.BANK_TRANSFER,
       });
 
       // 结算时录入验收与终表事实
@@ -418,13 +427,13 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       expect(harness.repos.lease.update).toHaveBeenCalledWith(
         { id: 'l1', status: expect.anything() },
         {
-          status: 'TERMINATED',
+          status: 'TERMINATED_EARLY',
           terminatedAt: expect.any(Date),
         },
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
         { id: 'r1', status: 'OCCUPIED' },
-        { status: 'VACANT' },
+        expect.objectContaining({ status: 'PREPARING' }),
       );
       expect(result.settlementNetAmount).toBe(-300);
       expect(result.terminationReason).toBe(TerminationReason.MUTUAL);
@@ -450,6 +459,17 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       await expect(service.settleCheckout('c2', 'u1', {})).rejects.toThrow(
         BadRequestException,
       );
+    });
+
+    it('历史周期账单未结清时禁止挂账退租', async () => {
+      harness.repos.lease.findOne.mockResolvedValue(buildLease());
+      harness.repos.bill.find.mockResolvedValue([
+        { id: 'unpaid', totalAmount: 1200, paidAmount: 300 },
+      ]);
+      await expect(
+        terminateFully('l1', { terminateDate: '2025-07-01' }),
+      ).rejects.toThrow('仍有周期账单未结清 ¥900.00，请先现场收讫');
+      expect(harness.repos.room.update).not.toHaveBeenCalled();
     });
   });
 });

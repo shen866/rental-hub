@@ -1,0 +1,226 @@
+import { Test } from '@nestjs/testing';
+import { DataSource, EntityManager } from 'typeorm';
+import { RoomLifecycleService } from '../../apartments';
+import { BillingEngineService } from '../../bills';
+import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import { DepositTransactionType } from '../entities/deposit-transaction.entity';
+import { DepositType } from '../entities/deposit.entity';
+import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { DepositService } from './deposit.service';
+import { LeasesService } from './leases.service';
+import { RenewLeaseService } from './renew-lease.service';
+
+const utc = (value: string) => new Date(`${value}T00:00:00Z`);
+
+describe('RenewLeaseService', () => {
+  let service: RenewLeaseService;
+  let leaseRepo: {
+    findOne: jest.Mock;
+    find: jest.Mock;
+    create: jest.Mock;
+    save: jest.Mock;
+    update: jest.Mock;
+  };
+  let manager: EntityManager;
+  let leasesService: {
+    assertSignable: jest.Mock;
+    assertWithinMasterLease: jest.Mock;
+    resolveLeaseTerms: jest.Mock;
+  };
+  let depositService: {
+    findByLeaseId: jest.Mock;
+    recordTransaction: jest.Mock;
+    create: jest.Mock;
+  };
+  let roomLifecycle: { reserveRoom: jest.Mock };
+  let billingEngine: { billUpTo: jest.Mock };
+  let oldLease: Lease;
+
+  beforeEach(async () => {
+    oldLease = {
+      id: 'lease-1',
+      roomId: 'room-1',
+      masterLeaseId: 'master-1',
+      tenantId: 'tenant-1',
+      startDate: utc('2025-01-01'),
+      endDate: utc('2025-12-31'),
+      rentCycle: RentCycle.MONTHLY,
+      paymentDay: 1,
+      rentAmount: 3000,
+      managementFee: 100,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      depositAmount: 3000,
+      keyDepositAmount: 100,
+      autoRenew: true,
+      status: LeaseStatus.TERMINATED_EARLY,
+      room: { apartment: {} },
+    } as Lease;
+    leaseRepo = {
+      findOne: jest.fn().mockResolvedValue(oldLease),
+      find: jest.fn().mockResolvedValue([]),
+      create: jest.fn((value) => value),
+      save: jest.fn((value) => Promise.resolve({ id: 'lease-2', ...value })),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    manager = {
+      getRepository: jest.fn(() => leaseRepo),
+      query: jest.fn().mockResolvedValue([]),
+    } as unknown as EntityManager;
+    leasesService = {
+      assertSignable: jest.fn().mockResolvedValue({
+        room: { id: 'room-2' },
+        masterLease: { id: 'master-2' } as MasterLease,
+      }),
+      assertWithinMasterLease: jest.fn().mockResolvedValue({ id: 'master-1' }),
+      resolveLeaseTerms: jest.fn(() => ({
+        rentAmount: 3000,
+        managementFee: 100,
+        waterUnitPrice: 4,
+        powerUnitPrice: 0.8,
+      })),
+    };
+    depositService = {
+      findByLeaseId: jest.fn().mockResolvedValue([
+        {
+          id: 'deposit-room',
+          type: DepositType.ROOM,
+          paidAmount: 3000,
+          deductedAmount: 500,
+          refundedAmount: 0,
+        },
+        {
+          id: 'deposit-key',
+          type: DepositType.KEY,
+          paidAmount: 100,
+          deductedAmount: 0,
+          refundedAmount: 0,
+        },
+      ]),
+      recordTransaction: jest.fn().mockResolvedValue({}),
+      create: jest.fn((input) =>
+        Promise.resolve({
+          id: input.type === DepositType.ROOM ? 'new-room' : 'new-key',
+        }),
+      ),
+    };
+    roomLifecycle = { reserveRoom: jest.fn().mockResolvedValue(undefined) };
+    billingEngine = { billUpTo: jest.fn().mockResolvedValue([]) };
+    const dataSource = {
+      manager: { getRepository: jest.fn(() => leaseRepo) },
+      transaction: jest.fn((callback: (manager: EntityManager) => unknown) =>
+        callback(manager),
+      ),
+    };
+    const module = await Test.createTestingModule({
+      providers: [
+        RenewLeaseService,
+        { provide: DataSource, useValue: dataSource },
+        { provide: LeasesService, useValue: leasesService },
+        { provide: DepositService, useValue: depositService },
+        { provide: RoomLifecycleService, useValue: roomLifecycle },
+        { provide: BillingEngineService, useValue: billingEngine },
+        { provide: OutboxPublisher, useValue: { record: jest.fn() } },
+      ],
+    }).compile();
+    service = module.get(RenewLeaseService);
+  });
+
+  it('换租按实际退租次日签约，预定目标房并结转可用押金而不退付', async () => {
+    const result = await service.execute(
+      'lease-1',
+      {
+        targetRoomId: 'room-2',
+        startDate: '2025-03-16',
+        endDate: '2026-03-15',
+      },
+      'operator-1',
+    );
+
+    expect(leaseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roomId: 'room-2',
+        masterLeaseId: 'master-2',
+        tenantId: 'tenant-1',
+        startDate: utc('2025-03-16'),
+        endDate: utc('2026-03-15'),
+        status: LeaseStatus.PENDING_PAYMENT,
+        reservedUntil: expect.any(Date),
+      }),
+    );
+    expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
+      manager,
+      'room-2',
+      expect.any(Date),
+    );
+    expect(depositService.recordTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositId: 'deposit-room',
+        type: DepositTransactionType.DEDUCT,
+        amount: 2500,
+      }),
+      manager,
+    );
+    expect(depositService.recordTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositId: 'new-room',
+        type: DepositTransactionType.CHARGE,
+        amount: 2500,
+      }),
+      manager,
+    );
+    expect(depositService.recordTransaction).toHaveBeenCalledWith(
+      expect.objectContaining({
+        depositId: 'new-key',
+        type: DepositTransactionType.CHARGE,
+        amount: 100,
+      }),
+      manager,
+    );
+    expect(depositService.recordTransaction).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: DepositTransactionType.REFUND }),
+      expect.anything(),
+    );
+    expect(billingEngine.billUpTo).toHaveBeenCalledWith('lease-2', { manager });
+    expect(result).toEqual({
+      leaseId: 'lease-2',
+      carried: [
+        { type: DepositType.ROOM, amount: 2500 },
+        { type: DepositType.KEY, amount: 100 },
+      ],
+    });
+  });
+
+  it('普通续租沿用合同结束日次日，不触发换房预定', async () => {
+    oldLease.status = LeaseStatus.ACTIVE;
+
+    await service.execute('lease-1', { endDate: '2026-12-31' }, 'operator-1');
+
+    expect(leaseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        roomId: 'room-1',
+        startDate: utc('2026-01-01'),
+        reservedUntil: null,
+      }),
+    );
+    expect(roomLifecycle.reserveRoom).not.toHaveBeenCalled();
+  });
+
+  it('原单元尚未完成现场结算时拒绝换租', async () => {
+    oldLease.status = LeaseStatus.ACTIVE;
+
+    await expect(
+      service.execute(
+        'lease-1',
+        {
+          targetRoomId: 'room-2',
+          startDate: '2025-03-16',
+          endDate: '2026-03-15',
+        },
+        'operator-1',
+      ),
+    ).rejects.toThrow('换租前必须先完成原单元现场结算');
+    expect(leaseRepo.save).not.toHaveBeenCalled();
+  });
+});

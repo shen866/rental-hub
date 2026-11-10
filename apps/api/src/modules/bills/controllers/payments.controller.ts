@@ -22,7 +22,9 @@ import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { ReversePaymentDto } from '../dto/reverse-payment.dto';
+import { RecordRefundDto } from '../dto/record-refund.dto';
 import { Payment } from '../entities/payment.entity';
+import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentsService } from '../services/payments.service';
 
 /** 收款记录接口（查看需 bill:view，冲正需 bill:manage） */
@@ -43,6 +45,20 @@ export class PaymentsController {
       query.page,
       query.pageSize,
     );
+  }
+
+  @Post(':id/refunds')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({ summary: '登记原收款退款（保留原收款与核销历史）' })
+  @ApiCreatedResponse({ type: PaymentRefund })
+  @ApiNotFoundResponse({ description: '收款流水不存在' })
+  @ApiBadRequestResponse({ description: '退款金额超过原收款可退余额' })
+  refund(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: RecordRefundDto,
+  ) {
+    return this.paymentsService.recordPaymentRefund(id, user.id, dto);
   }
 
   @Post(':id/reverse')

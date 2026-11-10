@@ -3,11 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
 import { AuditModule } from '../audit/audit.module';
 import { MasterLeaseDepositModule } from '../master-leases/master-lease-deposit.module';
+import { BillsModule } from '../bills/bills.module';
+import { ExpensesModule } from '../expenses/expenses.module';
 import { ImportBatch } from './entities/import-batch.entity';
 import { ApartmentMasterLeaseImporter } from './importers/apartment-master-lease-importer';
 import { HistoryExcelParser } from './parsers/history-excel.parser';
 import { HistoryImporter } from './importers/history-importer';
 import { MigrationImporter } from './importers/migration-importer';
+import { OperationImporter } from './importers/operation-importer';
 import { ApartmentImportRowValidator } from './validators/apartment-import-row.validator';
 import { HistoryRowValidator } from './validators/history-row.validator';
 import { MigrationImportsController } from './migration-imports.controller';
@@ -24,6 +27,8 @@ import { ImportsService } from './imports.service';
     TypeOrmModule.forFeature([ImportBatch]),
     ApartmentsModule,
     MasterLeaseDepositModule,
+    BillsModule,
+    ExpensesModule,
   ],
   controllers: [MigrationImportsController],
   providers: [
@@ -34,6 +39,7 @@ import { ImportsService } from './imports.service';
     ApartmentImportRowValidator,
     ApartmentMasterLeaseImporter,
     MigrationImporter,
+    OperationImporter,
   ],
 })
 export class ImportsModule {}

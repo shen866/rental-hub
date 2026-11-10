@@ -2,8 +2,11 @@ import {
   IsBoolean,
   IsDateString,
   IsEnum,
+  IsInt,
   IsNumber,
   IsOptional,
+  IsUUID,
+  Max,
   Min,
 } from 'class-validator';
 import { RentCycle } from '../entities/lease.entity';
@@ -18,9 +21,30 @@ export class RenewLeaseDto {
   @IsDateString()
   endDate: string;
 
+  /** 换租时的目标房间；普通续租不填 */
+  @IsOptional()
+  @IsUUID()
+  targetRoomId?: string;
+
+  /** 换租新租期开始日，缺省为原合同结束日次日 */
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
   @IsOptional()
   @IsEnum(RentCycle)
   rentCycle?: RentCycle;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  managementFee?: number;
 
   /** 新租约每期租金（缺省预填旧租约租金） */
   @IsOptional()

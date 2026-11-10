@@ -66,16 +66,25 @@ export class MeterReadingsController {
   @ApiCreatedResponse({ type: RecordMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '房间不存在' })
   @ApiBadRequestResponse({ description: '本期读数不能小于上期读数' })
-  record(@Body() dto: RecordMeterReadingDto) {
-    return this.meterReadingsService.record(dto);
+  record(@Body() dto: RecordMeterReadingDto, @CurrentUser() user: User) {
+    return this.meterReadingsService.record({
+      ...dto,
+      operatorPermissions: user.role?.permissions ?? [],
+    });
   }
 
   @Post('batch')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({ summary: '批量录入抄表读数（逐房间独立事务，部分成功）' })
   @ApiCreatedResponse({ type: [MeterReadingBatchItemResultDto] })
-  recordBatch(@Body() dto: RecordMeterReadingsBatchDto) {
-    return this.meterReadingsService.recordBatch(dto);
+  recordBatch(
+    @Body() dto: RecordMeterReadingsBatchDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.meterReadingsService.recordBatch(
+      dto,
+      user.role?.permissions ?? [],
+    );
   }
 
   @Patch(':id')

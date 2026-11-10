@@ -1,0 +1,543 @@
+import { RolePermissionReview } from './RolePermissionReview';
+import { useMemo, useState } from 'react';
+import {
+  App,
+  Button,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Select,
+  Space,
+  Tabs,
+  Tag,
+  Typography,
+} from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getRolesControllerListRolesQueryKey,
+  getUsersControllerListUsersQueryKey,
+  useRolesControllerCreateRole,
+  useRolesControllerDeleteRole,
+  useRolesControllerListRoles,
+  useRolesControllerPermissionCatalog,
+  useRolesControllerUpdateRole,
+  useUsersControllerAddMember,
+  useUsersControllerListUsers,
+  useUsersControllerRemoveMember,
+  useUsersControllerUpdateMember,
+} from '@rental-hub/api-client';
+import type {
+  AddMemberDto,
+  CreateRoleDto,
+  Role,
+  User,
+} from '@rental-hub/api-client';
+import { useAuth } from '../../auth/AuthContext';
+import { PageCard, PageHeader, ResizableTable } from '../../components';
+import type { ResizableColumnType } from '../../components';
+import { PERMISSION, enumLabel } from '../../constants/enums';
+import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
+import { usePagination } from '../../hooks/usePagination';
+import { useStickyTable } from '../../hooks/useStickyScroll';
+import { formatDateTime } from '../../lib/format';
+import { useErrorMessage } from '../../lib/http';
+
+export default function OrganizationPage() {
+  const tableSticky = useStickyTable();
+  const { message } = App.useApp();
+  const { user: currentUser } = useAuth();
+  const showError = useErrorMessage();
+  const queryClient = useQueryClient();
+
+  const usersPagination = usePagination();
+  const rolesPagination = usePagination();
+  const usersQuery = useUsersControllerListUsers({
+    page: usersPagination.page,
+    pageSize: usersPagination.pageSize,
+  });
+  // 角色下拉需要全量选项，与分页表格分开取
+  const roleOptionsQuery = useRolesControllerListRoles({
+    pageSize: DICTIONARY_PAGE_SIZE,
+  });
+  const rolesQuery = useRolesControllerListRoles({
+    page: rolesPagination.page,
+    pageSize: rolesPagination.pageSize,
+  });
+  const users = useMemo(
+    () => usersQuery.data?.data?.items ?? [],
+    [usersQuery.data],
+  );
+  const usersTotal = usersQuery.data?.data?.total ?? 0;
+  const roles = useMemo(
+    () => rolesQuery.data?.data?.items ?? [],
+    [rolesQuery.data],
+  );
+  const rolesTotal = rolesQuery.data?.data?.total ?? 0;
+
+  const roleOptions = useMemo(
+    () =>
+      (roleOptionsQuery.data?.data?.items ?? []).map((role) => ({
+        label: role.name,
+        value: role.id,
+      })),
+    [roleOptionsQuery.data],
+  );
+
+  const [memberOpen, setMemberOpen] = useState(false);
+  const [roleTarget, setRoleTarget] = useState<Role | null>(null);
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [pendingMemberId, setPendingMemberId] = useState<User['id'] | null>(
+    null,
+  );
+  const [memberForm] = Form.useForm<AddMemberDto>();
+  const [roleForm] = Form.useForm<CreateRoleDto>();
+
+  const invalidate = () => {
+    void queryClient.invalidateQueries({
+      queryKey: getUsersControllerListUsersQueryKey(),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: getRolesControllerListRolesQueryKey(),
+    });
+  };
+
+  // ===== Mutations =====
+  const addMemberMutation = useUsersControllerAddMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员已添加');
+        setMemberOpen(false);
+        memberForm.resetFields();
+        invalidate();
+      },
+      onError: showError,
+    },
+  });
+
+  const updateMemberMutation = useUsersControllerUpdateMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员信息已更新');
+        invalidate();
+      },
+      onError: showError,
+      onSettled: () => {
+        setPendingMemberId(null);
+      },
+    },
+  });
+
+  const removeMemberMutation = useUsersControllerRemoveMember({
+    mutation: {
+      onSuccess: () => {
+        message.success('成员已移除');
+        invalidate();
+      },
+      onError: showError,
+    },
+  });
+
+  const saveRoleMutation = useRolesControllerCreateRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已创建');
+        setRoleOpen(false);
+        invalidate();
+      },
+      onError: showError,
+    },
+  });
+
+  const updateRoleMutation = useRolesControllerUpdateRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已更新');
+        setRoleTarget(null);
+        invalidate();
+      },
+      onError: showError,
+    },
+  });
+
+  const deleteRoleMutation = useRolesControllerDeleteRole({
+    mutation: {
+      onSuccess: () => {
+        message.success('角色已删除');
+        invalidate();
+      },
+      onError: showError,
+    },
+  });
+
+  const handleAddMember = async () => {
+    const values = await memberForm.validateFields();
+    addMemberMutation.mutate({ data: values });
+  };
+
+  const handleSaveRole = async () => {
+    const values = await roleForm.validateFields();
+    saveRoleMutation.mutate({ data: values });
+  };
+
+  const handleUpdateRole = async () => {
+    if (!roleTarget) return;
+    const values = await roleForm.validateFields();
+    updateRoleMutation.mutate({ id: roleTarget.id, data: values });
+  };
+
+  // ===== Table Columns =====
+  const memberColumns: ResizableColumnType<User>[] = [
+    {
+      title: '用户名',
+      dataIndex: 'username',
+      key: 'username',
+      width: 120,
+      minWidth: 100,
+    },
+    {
+      title: '手机号',
+      dataIndex: 'phone',
+      key: 'phone',
+      width: 130,
+      minWidth: 120,
+    },
+    {
+      title: '角色',
+      key: 'role',
+      width: 100,
+      minWidth: 90,
+      render: (_, record) =>
+        record.role ? (
+          <Tag color="blue">{record.role.name}</Tag>
+        ) : (
+          <Typography.Text type="secondary">未分配</Typography.Text>
+        ),
+    },
+    {
+      title: '加入时间',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 160,
+      minWidth: 140,
+      render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 230,
+      minWidth: 200,
+      fixed: 'right',
+      render: (_, record) =>
+        currentUser?.id === record.id ? (
+          <Typography.Text type="secondary">当前用户</Typography.Text>
+        ) : (
+          <Space size="small">
+            <Select
+              size="small"
+              placeholder="请选择角色"
+              style={{ width: 140 }}
+              options={roleOptions}
+              value={record.role?.id ?? undefined}
+              disabled={pendingMemberId === record.id}
+              onChange={(roleId) => {
+                if (pendingMemberId === record.id) return;
+                setPendingMemberId(record.id);
+                updateMemberMutation.mutate({
+                  id: record.id,
+                  data: { roleId },
+                });
+              }}
+            />
+            <Popconfirm
+              title="确认移除该成员？"
+              onConfirm={() => removeMemberMutation.mutate({ id: record.id })}
+            >
+              <Button type="link" size="small" danger>
+                移除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ),
+    },
+  ];
+
+  const roleColumns: ResizableColumnType<Role>[] = [
+    {
+      title: '名称',
+      dataIndex: 'name',
+      key: 'name',
+      width: 140,
+      minWidth: 120,
+    },
+    {
+      title: '编码',
+      dataIndex: 'code',
+      key: 'code',
+      width: 140,
+      minWidth: 120,
+      ellipsis: true,
+    },
+    {
+      title: '描述',
+      dataIndex: 'description',
+      key: 'description',
+      width: 200,
+      minWidth: 140,
+      ellipsis: true,
+      render: (value: string | null) => value || '-',
+    },
+    {
+      title: '权限',
+      key: 'permissions',
+      width: 240,
+      minWidth: 160,
+      render: (_, record) =>
+        record.permissions.includes('*') ? (
+          <Tag color="gold">全部权限</Tag>
+        ) : (
+          <Space size={4} wrap>
+            {record.permissions.map((permission) => (
+              <Tag key={permission}>{enumLabel(PERMISSION, permission)}</Tag>
+            ))}
+          </Space>
+        ),
+    },
+    {
+      title: '类型',
+      key: 'system',
+      width: 100,
+      minWidth: 90,
+      render: (_, record) =>
+        record.system ? <Tag>系统预置</Tag> : <Tag color="cyan">自定义</Tag>,
+    },
+    {
+      title: '操作',
+      key: 'actions',
+      width: 140,
+      minWidth: 120,
+      fixed: 'right',
+      render: (_, record) =>
+        record.system ? (
+          '-'
+        ) : (
+          <Space size="small">
+            <Button
+              type="link"
+              size="small"
+              onClick={() => {
+                setRoleTarget(record);
+                roleForm.setFieldsValue({
+                  name: record.name,
+                  description: record.description ?? undefined,
+                  permissions: record.permissions,
+                });
+              }}
+            >
+              编辑
+            </Button>
+            <Popconfirm
+              title="确认删除该角色？"
+              description="角色下仍有活跃成员时不可删除。"
+              onConfirm={() => deleteRoleMutation.mutate({ id: record.id })}
+            >
+              <Button type="link" size="small" danger>
+                删除
+              </Button>
+            </Popconfirm>
+          </Space>
+        ),
+    },
+  ];
+
+  const { data: catalog } = useRolesControllerPermissionCatalog({
+    query: {
+      enabled: !!currentUser?.role?.permissions.some(
+        (permission) => permission === '*' || permission === 'role:manage',
+      ),
+    },
+  });
+  const permissionOptions = (catalog?.data ?? []).map((value) => ({
+    value,
+    label: enumLabel(PERMISSION, value),
+  }));
+
+  const roleFormItems = (
+    <>
+      <Form.Item
+        name="name"
+        label="角色名称"
+        rules={[{ required: true, message: '请输入角色名称' }]}
+      >
+        <Input maxLength={50} />
+      </Form.Item>
+      <Form.Item name="description" label="描述（可选）">
+        <Input.TextArea rows={2} maxLength={200} />
+      </Form.Item>
+      <Form.Item
+        name="permissions"
+        label="权限"
+        rules={[{ required: true, message: '请选择至少一项权限' }]}
+      >
+        <Select
+          mode="multiple"
+          placeholder="选择该角色拥有的权限"
+          options={permissionOptions}
+        />
+      </Form.Item>
+    </>
+  );
+
+  return (
+    <div>
+      <RolePermissionReview
+        enabled={
+          !!currentUser?.role?.permissions.some(
+            (permission) => permission === '*' || permission === 'role:manage',
+          )
+        }
+      />
+      <PageHeader
+        title="用户与角色管理"
+        sub="管理团队成员、分配角色与权限；系统预置角色不可删除。"
+      />
+      <PageCard>
+        <Tabs
+          items={[
+            {
+              key: 'members',
+              label: '成员',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Button type="primary" onClick={() => setMemberOpen(true)}>
+                      添加成员
+                    </Button>
+                  </Space>
+                  <ResizableTable<User>
+                    rowKey="id"
+                    loading={usersQuery.isLoading}
+                    columns={memberColumns}
+                    dataSource={users}
+                    sticky={tableSticky}
+                    scroll={{ x: 'max-content' }}
+                    pagination={{
+                      ...usersPagination.pagination,
+                      total: usersTotal,
+                    }}
+                  />
+                </>
+              ),
+            },
+            {
+              key: 'roles',
+              label: '角色',
+              children: (
+                <>
+                  <Space style={{ marginBottom: 16 }}>
+                    <Button
+                      type="primary"
+                      onClick={() => {
+                        roleForm.resetFields();
+                        setRoleOpen(true);
+                      }}
+                    >
+                      新建角色
+                    </Button>
+                  </Space>
+                  <ResizableTable<Role>
+                    rowKey="id"
+                    loading={rolesQuery.isLoading}
+                    columns={roleColumns}
+                    dataSource={roles}
+                    sticky={tableSticky}
+                    scroll={{ x: 'max-content' }}
+                    pagination={{
+                      ...rolesPagination.pagination,
+                      total: rolesTotal,
+                    }}
+                  />
+                </>
+              ),
+            },
+          ]}
+        />
+      </PageCard>
+
+      {/* 添加成员 */}
+      <Modal
+        title="添加成员"
+        open={memberOpen}
+        onOk={() => {
+          void handleAddMember();
+        }}
+        onCancel={() => setMemberOpen(false)}
+        confirmLoading={addMemberMutation.isPending}
+        destroyOnHidden
+      >
+        <Form form={memberForm} layout="vertical" preserve={false}>
+          <Form.Item
+            name="phone"
+            label="手机号"
+            rules={[{ required: true, message: '请输入手机号' }]}
+          >
+            <Input maxLength={11} placeholder="用于登录的手机号" />
+          </Form.Item>
+          <Form.Item
+            name="username"
+            label="用户名"
+            rules={[{ required: true, message: '请输入用户名' }]}
+          >
+            <Input maxLength={50} placeholder="成员展示名称" />
+          </Form.Item>
+          <Form.Item
+            name="password"
+            label="初始密码"
+            rules={[{ required: true, message: '请设置初始密码' }]}
+          >
+            <Input.Password placeholder="首次登录后建议自行修改" />
+          </Form.Item>
+          <Form.Item
+            name="roleId"
+            label="角色"
+            rules={[{ required: true, message: '请选择角色' }]}
+          >
+            <Select options={roleOptions} placeholder="选择角色" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      {/* 新建角色 */}
+      <Modal
+        title="新建角色"
+        open={roleOpen}
+        onOk={() => {
+          void handleSaveRole();
+        }}
+        onCancel={() => setRoleOpen(false)}
+        confirmLoading={saveRoleMutation.isPending}
+        destroyOnHidden
+      >
+        <Form form={roleForm} layout="vertical" preserve={false}>
+          {roleFormItems}
+        </Form>
+      </Modal>
+
+      {/* 编辑角色 */}
+      <Modal
+        title={`编辑角色：${roleTarget?.name ?? ''}`}
+        open={roleTarget !== null}
+        onOk={() => {
+          void handleUpdateRole();
+        }}
+        onCancel={() => setRoleTarget(null)}
+        confirmLoading={updateRoleMutation.isPending}
+        destroyOnHidden={false}
+      >
+        <Form form={roleForm} layout="vertical" preserve={false}>
+          {roleFormItems}
+        </Form>
+      </Modal>
+    </div>
+  );
+}

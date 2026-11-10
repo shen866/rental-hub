@@ -34,7 +34,7 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
   {
     code: 'manager',
     name: '管家',
-    description: '管理公寓、房间、租约、账单',
+    description: '房源、签约、抄表、退租、工单与收款登记',
     permissions: [
       PERMISSIONS.APARTMENT_VIEW,
       PERMISSIONS.APARTMENT_MANAGE,
@@ -46,10 +46,33 @@ const SYSTEM_ROLE_PRESETS: SystemRolePreset[] = [
       PERMISSIONS.BILL_MANAGE,
       PERMISSIONS.DEPOSIT_VIEW,
       PERMISSIONS.DEPOSIT_MANAGE,
-      PERMISSIONS.INVESTMENT_VIEW,
-      PERMISSIONS.INVESTMENT_MANAGE,
+      PERMISSIONS.WORK_ORDER_VIEW,
+      PERMISSIONS.WORK_ORDER_MANAGE,
+      PERMISSIONS.REMINDER_VIEW,
       PERMISSIONS.IMPORT_MANAGE,
-      PERMISSIONS.DATA_EXPORT,
+    ],
+    system: true,
+  },
+  {
+    code: 'finance',
+    name: '财务',
+    description: '账单、收付款、押金与对账，不可修改合同条款',
+    permissions: [
+      PERMISSIONS.APARTMENT_VIEW,
+      PERMISSIONS.ROOM_VIEW,
+      PERMISSIONS.LEASE_VIEW,
+      PERMISSIONS.MASTER_LEASE_VIEW,
+      PERMISSIONS.BILL_VIEW,
+      PERMISSIONS.BILL_MANAGE,
+      PERMISSIONS.BILL_VOID,
+      PERMISSIONS.BILL_WRITE_OFF,
+      PERMISSIONS.DEPOSIT_VIEW,
+      PERMISSIONS.DEPOSIT_MANAGE,
+      PERMISSIONS.EXPENSE_VIEW,
+      PERMISSIONS.EXPENSE_MANAGE,
+      PERMISSIONS.LEDGER_VIEW,
+      PERMISSIONS.REMINDER_VIEW,
+      PERMISSIONS.IMPORT_MANAGE,
     ],
     system: true,
   },
@@ -86,15 +109,17 @@ export class RolesService implements OnApplicationBootstrap {
     await this.ensureSystemRoles();
   }
 
-  /** 创建 owner、manager、readonly 三个系统预置角色（仅缺失时插入） */
+  /** 启动时同步系统角色，确保高风险权限不会残留在旧角色定义中。 */
   async ensureSystemRoles(): Promise<void> {
     for (const preset of SYSTEM_ROLE_PRESETS) {
       const existing = await this.rolesRepository.findOneBy({
         code: preset.code,
       });
-      if (!existing) {
-        await this.rolesRepository.save(this.rolesRepository.create(preset));
-      }
+      await this.rolesRepository.save(
+        existing
+          ? { ...existing, ...preset }
+          : this.rolesRepository.create(preset),
+      );
     }
     this.logger.log('系统预置角色已就绪');
   }

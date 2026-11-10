@@ -5,36 +5,51 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { User } from '../../identity/entities/user.entity';
+import { Lease } from '../../leases/entities/lease.entity';
+import { PaymentAllocation } from './payment-allocation.entity';
 import { Bill } from './bill.entity';
 import { PaymentMethod } from './payment-method.enum';
 
-/** 收款记录：一笔针对账单的实收（负额为退付或冲正红冲流水） */
+/** 收款记录：一笔完整实收；通过核销记录支持抵多张账单，负额仅用于历史退付或冲正。 */
 @Entity('payments')
 @Index(['billId', 'paidAt'])
+@Index(['leaseId', 'paidAt'])
 @Index('IDX_payment_request', ['requestId'])
+@Index('uq_payments_transaction', ['transactionId'], {
+  unique: true,
+  where: '"transactionId" IS NOT NULL',
+})
 @Index('uq_payments_reversal_of', ['reversalOfId'], { unique: true })
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  billId: string;
+  /** 首个核销账单，仅作展示兼容；完整多对多关系见 allocations。 */
+  @Column({ type: 'uuid', nullable: true })
+  billId?: string | null;
+
+  @Column('uuid')
+  leaseId: string;
 
   @Column({ type: 'uuid', nullable: true })
   requestId?: string | null;
 
+  /** 第三方支付交易号，全局唯一；重复回调直接返回本笔处理结果。 */
+  @Column({ type: 'varchar', length: 128, nullable: true })
+  transactionId?: string | null;
+
   @Column({ type: 'uuid', nullable: true })
   refundId?: string | null;
 
-  /** 操作人 */
   @Column()
   recordedById: string;
 
-  /** 实收金额 */
+  /** 本笔实际收到的全部金额，不随核销或退款改写。 */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -42,7 +57,6 @@ export class Payment {
   })
   amount: number;
 
-  /** 减免金额（0~MAX_DISCOUNT_AMOUNT 元，含抹零与小额优惠，见 settlement.util） */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -50,6 +64,15 @@ export class Payment {
     transformer: decimalTransformer,
   })
   discountAmount: number;
+
+  /** 尚未核销的实收余额；多付部分保留在这里，不增加账单已收。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  unallocatedAmount: number;
 
   @Column({ type: 'enum', enum: PaymentMethod })
   method: PaymentMethod;
@@ -60,21 +83,25 @@ export class Payment {
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 
-  /** 本笔所冲正的原流水 id（本笔为负向红冲流水时非空，唯一约束防重复冲正） */
   @Column({ type: 'uuid', nullable: true })
   reversalOfId?: string | null;
 
-  /** 冲正时间：本笔被红冲的时间（未被冲正为 null，原流水上留痕） */
   @Column({ type: 'timestamptz', nullable: true })
   reversedAt?: Date | null;
 
-  /** 冲正操作人：执行红冲的经办人（原流水上留痕） */
   @Column({ type: 'uuid', nullable: true })
   reversedById?: string | null;
 
-  @ManyToOne(() => Bill, (bill) => bill.payments)
+  @ManyToOne(() => Bill, (bill) => bill.payments, { nullable: true })
   @JoinColumn({ name: 'billId' })
-  bill: Bill;
+  bill?: Bill | null;
+
+  @ManyToOne(() => Lease)
+  @JoinColumn({ name: 'leaseId' })
+  lease: Lease;
+
+  @OneToMany(() => PaymentAllocation, (allocation) => allocation.payment)
+  allocations: PaymentAllocation[];
 
   @ManyToOne(() => Payment, { nullable: true })
   @JoinColumn({ name: 'reversalOfId' })

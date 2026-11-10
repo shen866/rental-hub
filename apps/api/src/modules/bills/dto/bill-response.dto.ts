@@ -23,8 +23,11 @@ export class BillResponseDto {
    */
   name?: string | null;
 
-  /** 出账日期（预付账期开始日） */
+  /** 实际出账日期 */
   billingDate: Date;
+
+  /** 费用所属账期开始日 */
+  periodStart: Date;
 
   /** 应收截止日期 */
   dueDate: Date | null;

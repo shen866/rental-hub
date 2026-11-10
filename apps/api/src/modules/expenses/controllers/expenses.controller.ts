@@ -8,7 +8,6 @@ import { BillingAttempt } from '../../../shared/database/billing-attempt.entity'
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -26,7 +25,6 @@ import {
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { SuccessResponseDto } from '../../../common/dto/success-response.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { GenerateExpensesResultDto } from '../dto/generate-expenses-result.dto';
@@ -178,16 +176,5 @@ export class ExpensesController {
   @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
   void(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
     return this.expensesService.void(id, user.id);
-  }
-
-  @Delete(':id')
-  @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '删除应付' })
-  @ApiOkResponse({ type: SuccessResponseDto })
-  @ApiNotFoundResponse({ description: '应付账单不存在' })
-  @ApiBadRequestResponse({ description: '当前应付状态不允许此操作' })
-  async remove(@Param('id', ParseUUIDPipe) id: string) {
-    await this.expensesService.remove(id);
-    return { success: true };
   }
 }
