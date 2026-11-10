@@ -9,7 +9,6 @@ import { BillRefund } from '../entities/bill-refund.entity';
 import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
 import { recordBillAudit } from '../utils/bill-audit';
 import { allocateDepositShares } from '../utils/deposit-allocation';
-import { MAX_DISCOUNT_AMOUNT } from '../../../common/utils/settlement.util';
 import {
   And,
   DataSource,
@@ -85,8 +84,7 @@ export const assertBillPaymentAllowed = (
   if (bill.totalAmount < 0)
     throw new BadRequestException('该账单为退付单，不能收款，请登记退付');
   if (amount <= 0) throw new BadRequestException('收款金额必须大于 0');
-  if (discountAmount < 0 || discountAmount > MAX_DISCOUNT_AMOUNT)
-    throw new BadRequestException('减免金额必须在 0~10 元之间');
+  if (discountAmount < 0) throw new BadRequestException('减免金额不能为负数');
   const remaining = subMoney(
     bill.confirmedAmount ?? bill.totalAmount,
     bill.paidAmount,
@@ -336,6 +334,10 @@ export class PaymentsService {
 
     const totalAmount = addMoney(...bill.items.map((item) => item.amount));
     const paymentFacts = bill.allocations ?? bill.payments ?? [];
+    const cashPaidAmount = addMoney(
+      bill.openingPaidAmount ?? 0,
+      ...paymentFacts.map((fact) => fact.amount),
+    );
     const netPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
       ...paymentFacts.map((fact) => addMoney(fact.amount, fact.discountAmount)),
@@ -399,11 +401,11 @@ export class PaymentsService {
             (a, b) =>
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
           )[0];
-      const shares = allocateDepositShares(bill.items, netPaidAmount);
+      const shares = allocateDepositShares(bill.items, cashPaidAmount);
       for (const deposit of activeDeposits) {
         const share = deposit.itemId
           ? (shares.get(deposit.itemId) ?? 0)
-          : Math.min(netPaidAmount, deposit.amount);
+          : Math.min(cashPaidAmount, deposit.amount);
         await this.depositService.syncChargeFromBill(
           deposit.id,
           share,
@@ -685,6 +687,12 @@ export class PaymentsService {
           throw new BadRequestException(
             `退款金额不能超过可退金额 ¥${available.toFixed(2)}`,
           );
+        const involvedBillIds = [
+          ...new Set(allocations.map((allocation) => allocation.billId)),
+        ];
+        for (const billId of involvedBillIds)
+          await this.depositService.assertReversibleByBill(billId, manager);
+
         const grossAllocated = addMoney(
           ...allocations
             .filter((allocation) => allocation.amount > 0)
@@ -900,8 +908,7 @@ export class PaymentsService {
     const paymentAmount = roundMoney(request.amount);
     const discount = roundMoney(request.discountAmount ?? 0);
     if (paymentAmount <= 0) throw new BadRequestException('收款金额必须大于 0');
-    if (discount < 0 || discount > MAX_DISCOUNT_AMOUNT)
-      throw new BadRequestException('减免金额必须在 0~10 元之间');
+    if (discount < 0) throw new BadRequestException('减免金额不能为负数');
 
     try {
       return await this.dataSource.transaction(async (manager) => {
@@ -931,6 +938,7 @@ export class PaymentsService {
             leaseId,
             status: In([
               BillStatus.UNPAID,
+              BillStatus.PARTIAL,
               BillStatus.PENDING,
               BillStatus.WRITTEN_OFF,
             ]),

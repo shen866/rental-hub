@@ -1,0 +1,98 @@
+import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { leasesControllerTerminate } from '@rental-hub/api-client';
+import type {
+  LeaseDetailResponseDto,
+  TerminateLeaseDtoTerminationReason,
+} from '@rental-hub/api-client';
+import DateField from '../../components/DateField';
+import { getErrorMessage, today } from '../../lib/format';
+
+interface TerminateForm {
+  terminateDate: string;
+  terminationReason: TerminateLeaseDtoTerminationReason[];
+  inspectionNote?: string;
+}
+
+/** 发起退租并生成待验收任务，不跳过结算流程。 */
+export default function LeaseTerminatePopup({
+  lease,
+  visible,
+  onClose,
+}: {
+  lease: LeaseDetailResponseDto;
+  visible: boolean;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const mutation = useMutation({
+    mutationFn: (values: TerminateForm) =>
+      leasesControllerTerminate(lease.id, {
+        initiateOnly: true,
+        terminateDate: values.terminateDate,
+        terminationReason: values.terminationReason[0],
+        inspectionNote: values.inspectionNote,
+      }),
+    onSuccess: async () => {
+      Toast.show({ icon: 'success', content: '退租已发起，请继续验收结算' });
+      onClose();
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => {
+      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+    },
+  });
+  return (
+    <Popup
+      visible={visible}
+      onMaskClick={onClose}
+      onClose={onClose}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
+      destroyOnClose
+    >
+      <div className="form-popup">
+        <h2 className="popup-title">发起退租</h2>
+        <p className="popup-subtitle">
+          提交后合同进入退租中，需在验收结算后完成退租。
+        </p>
+        <Form
+          initialValues={{
+            terminateDate: today(),
+            terminationReason: ['MUTUAL'],
+          }}
+          onFinish={(values: TerminateForm) =>
+            void mutation.mutateAsync(values)
+          }
+          footer={
+            <Button
+              block
+              color="danger"
+              type="submit"
+              loading={mutation.isPending}
+            >
+              确认发起退租
+            </Button>
+          }
+        >
+          <Form.Item name="terminateDate" label="退租日期">
+            <DateField />
+          </Form.Item>
+          <Form.Item name="terminationReason" label="退租方式">
+            <Selector
+              className="mobile-selector"
+              options={[
+                { label: '双方协商', value: 'MUTUAL' },
+                { label: '租客提出', value: 'TENANT' },
+                { label: '房东提出', value: 'LANDLORD' },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="inspectionNote" label="验收说明">
+            <Input placeholder="可选" />
+          </Form.Item>
+        </Form>
+      </div>
+    </Popup>
+  );
+}

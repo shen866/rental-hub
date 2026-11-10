@@ -427,7 +427,7 @@ export class ImportsService {
     batchId: string,
     operatorId: string,
   ): Promise<MigrationConfirmResultDto> {
-    return this.dataSource.transaction(async (manager) => {
+    const outcome = await this.dataSource.transaction(async (manager) => {
       await manager.query('SELECT pg_advisory_xact_lock($1)', [
         IMPORT_LOCK_KEY,
       ]);
@@ -451,9 +451,10 @@ export class ImportsService {
           errors,
           failedRows,
         });
-        throw new BadRequestException(
-          `仍有 ${failedRows} 行未通过校验，请处理后重新提交`,
-        );
+        // 校验错误随事务提交，再在事务外抛出；业务导入本身仍保持整批原子性。
+        return {
+          validationMessage: `仍有 ${failedRows} 行未通过校验，请处理后重新提交`,
+        } as const;
       }
       const { outcomes, warnings } = await this.migrationImporter.execute(
         manager,
@@ -479,8 +480,12 @@ export class ImportsService {
         },
         manager,
       );
-      return this.summarize(batchId, outcomes);
+      return { result: this.summarize(batchId, outcomes) } as const;
     });
+    if ('validationMessage' in outcome) {
+      throw new BadRequestException(outcome.validationMessage);
+    }
+    return outcome.result;
   }
 
   /** 提交迁入结果口径：公寓落地统计 + 租约按动作计数 */

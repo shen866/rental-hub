@@ -58,7 +58,7 @@ export class ManualExpensesService {
       occurredDate: new Date(input.occurredDate),
       billingDate: new Date(input.occurredDate),
       periodStart: new Date(input.occurredDate),
-      dueDate: new Date(input.dueDate),
+      dueDate: new Date(input.dueDate ?? input.occurredDate),
       totalAmount: input.amount,
       voucher: input.voucher ?? null,
       note: input.note ?? null,
@@ -124,6 +124,7 @@ export class ManualExpensesService {
           : ExpenseStatus.UNPAID,
       totalAmount: input.amount,
       paidAmount: input.settledAmount,
+      openingPaidAmount: input.settledAmount,
       recordedById: input.operatorId,
       note: '历史未结应付，已核销金额非当日现金流水',
     });

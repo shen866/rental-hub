@@ -1,15 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Radio,
-  Select,
-} from 'antd';
+import { App, Button, Form, Modal, Popconfirm, Radio, Select } from 'antd';
 import { useState } from 'react';
 import {
   useMetersControllerCreate,
@@ -33,8 +23,6 @@ interface MeterFormValues {
   scope: 'ROOM' | 'APARTMENT';
   type: 'WATER' | 'POWER';
   roomId?: string;
-  code?: string;
-  initialValue?: number;
 }
 
 interface ApartmentMetersTabProps {
@@ -95,8 +83,6 @@ export default function ApartmentMetersTab({
         scope: values.scope,
         type: values.type,
         roomId: values.scope === 'ROOM' ? values.roomId : undefined,
-        code: values.code || undefined,
-        initialValue: values.initialValue,
       },
     });
   };
@@ -133,19 +119,6 @@ export default function ApartmentMetersTab({
           '-'
         );
       },
-    },
-    {
-      title: '表号',
-      dataIndex: 'code',
-      width: 180,
-      minWidth: 140,
-      ellipsis: true,
-    },
-    {
-      title: '初始读数',
-      dataIndex: 'initialValue',
-      width: 100,
-      minWidth: 90,
     },
     {
       title: '操作',
@@ -212,11 +185,11 @@ export default function ApartmentMetersTab({
           onFinish={onSubmitMeter}
           initialValues={{ scope: 'ROOM', type: 'POWER' }}
         >
-          <Form.Item name="scope" label="范围" rules={[{ required: true }]}>
+          <Form.Item name="scope" label="安装位置" rules={[{ required: true }]}>
             <Radio.Group
               options={[
-                { label: '房间', value: 'ROOM' },
-                { label: '整栋', value: 'APARTMENT' },
+                { label: '某个房间（分表）', value: 'ROOM' },
+                { label: '整栋（总表）', value: 'APARTMENT' },
               ]}
               optionType="button"
             />
@@ -243,17 +216,6 @@ export default function ApartmentMetersTab({
                 { label: '电表', value: 'POWER' },
               ]}
               optionType="button"
-            />
-          </Form.Item>
-          <Form.Item name="code" label="表号">
-            <Input placeholder="可选，缺省自动生成" />
-          </Form.Item>
-          <Form.Item name="initialValue" label="初始读数">
-            <InputNumber
-              min={0}
-              precision={2}
-              style={{ width: '100%' }}
-              placeholder="可选，缺省 0"
             />
           </Form.Item>
         </Form>

@@ -89,7 +89,7 @@ export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
 export const BILL_CATEGORY: Record<BillItemCategory, EnumMeta> = {
   RENT: meta('租金', 'blue'),
   UTILITY: meta('水电', 'cyan'),
-  FEE: meta('管理费', 'geekblue'),
+  FEE: meta('固定费用', 'geekblue'),
   REPAIR: meta('维修费', 'orange'),
   DEPOSIT: meta('押金', 'gold'),
   OTHER: meta('其他'),

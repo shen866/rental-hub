@@ -24,12 +24,6 @@ import {
   UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
-/** 「交接日期 + 免租月数 → 起收租日期」换算辅助（T1/F-4） */
-export const computeRentStartDate = (
-  startDate: Date | string,
-  freeRentMonths: number,
-): Date => startOfDay(startDate).add(freeRentMonths, 'month').toDate();
-
 /** 到期看板默认窗口：未来 30 天 */
 export const MASTER_LEASE_EXPIRING_WINDOW_DAYS = 30;
 
@@ -179,13 +173,11 @@ export class MasterLeasesService {
         // 房东直缴时单价可缺省（不参与应付计算），落库置 0
         waterUnitPrice: dto.waterUnitPrice ?? 0,
         powerUnitPrice: dto.powerUnitPrice ?? 0,
-        freeRentDays: dto.freeRentDays ?? 0,
-        // 起收租日期：显式录入优先；否则按「交接日期 + 免租月数」换算；均缺省回退 startDate
+        freeRentDays: 0,
+        // 起收租日期：有免租期时显式录入；缺省回退 startDate
         rentStartDate: dto.rentStartDate
           ? startOfDay(dto.rentStartDate).toDate()
-          : dto.freeRentMonths
-            ? computeRentStartDate(dto.startDate, dto.freeRentMonths)
-            : startOfDay(dto.startDate).toDate(),
+          : startOfDay(dto.startDate).toDate(),
         // 约定交付日：缺省回退 startDate（即合同生效日即为约定交付日）
         deliveryDate: dto.deliveryDate
           ? startOfDay(dto.deliveryDate).toDate()
@@ -201,11 +193,17 @@ export class MasterLeasesService {
     );
   }
 
-  /** 激活前置校验：合同须为 DRAFT，公寓无其他生效拿房合同 */
-  async assertActivatable(id: string): Promise<{ masterLease: MasterLease }> {
-    const masterLease = await this.masterLeasesRepository.findOne({
-      where: { id },
-    });
+  /** 激活前置校验：传入事务管理器时锁定合同，并以锁后状态为准。 */
+  async assertActivatable(
+    id: string,
+    manager?: EntityManager,
+  ): Promise<{ masterLease: MasterLease }> {
+    const masterLease = await (manager ?? this.dataSource)
+      .getRepository(MasterLease)
+      .findOne({
+        where: { id },
+        ...(manager ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+      });
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
     if (masterLease.status !== MasterLeaseStatus.DRAFT)
       throw new BadRequestException('仅草稿状态的拿房合同可以激活');
@@ -219,28 +217,38 @@ export class MasterLeasesService {
     await this.assertApartmentAvailable(
       masterLease.apartmentId,
       masterLease.id,
+      manager,
     );
     return { masterLease };
   }
 
-  /** 仅草稿合同可作废；已生效合同必须走退出流程。 */
+  /** 仅草稿合同可作废；条件更新防止与激活并发时覆盖 ACTIVE。 */
   async void(id: string): Promise<void> {
-    const masterLease = await this.getById(id);
-    if (masterLease.status !== MasterLeaseStatus.DRAFT)
+    const result = await this.masterLeasesRepository.update(
+      { id, status: MasterLeaseStatus.DRAFT },
+      { status: MasterLeaseStatus.VOID },
+    );
+    if (!result.affected) {
+      const current = await this.masterLeasesRepository.findOneBy({ id });
+      if (!current) throw new NotFoundException('拿房合同不存在');
       throw new BadRequestException('仅草稿拿房合同可以作废');
-    await this.masterLeasesRepository.update(id, {
-      status: MasterLeaseStatus.VOID,
-    });
+    }
   }
 
-  /** 在给定事务内把合同置为 ACTIVE 并写入 Apartment.currentMasterLeaseId */
+  /** 在给定事务内把草稿合同原子置为 ACTIVE，并写入当前合同指针。 */
   async activateMasterLeaseRecord(
     manager: EntityManager,
     masterLease: MasterLease,
   ): Promise<MasterLease> {
-    await manager.getRepository(MasterLease).update(masterLease.id, {
-      status: MasterLeaseStatus.ACTIVE,
-    });
+    const result = await manager
+      .getRepository(MasterLease)
+      .update(
+        { id: masterLease.id, status: MasterLeaseStatus.DRAFT },
+        { status: MasterLeaseStatus.ACTIVE },
+      );
+    if (!result.affected) {
+      throw new BadRequestException('仅草稿状态的拿房合同可以激活');
+    }
     await this.apartmentsService.setCurrentMasterLease(
       masterLease.apartmentId,
       masterLease.id,

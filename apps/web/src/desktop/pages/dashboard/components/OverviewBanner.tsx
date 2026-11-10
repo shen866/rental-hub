@@ -127,7 +127,7 @@ export default function OverviewBanner({
           <HeroStat
             label="管理费收入"
             value={formatAmount(managementFee)}
-            sub="新房源固定收益"
+            sub="按成本价收水电时的固定收益"
             gain={managementFee > 0}
           />
           <HeroStat

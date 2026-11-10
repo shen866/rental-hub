@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -98,11 +98,20 @@ describe('MasterLeaseLifecycleService', () => {
     expect(result).toEqual({
       previousStatus: MasterLeaseStatus.TERMINATED,
       apartmentId: 'a1',
+      restoredMasterLease: expect.objectContaining({
+        id: 'ml1',
+        apartmentId: 'a1',
+        status: MasterLeaseStatus.ACTIVE,
+        terminatedAt: null,
+      }),
     });
-    expect(repo.update).toHaveBeenCalledWith('ml1', {
-      status: MasterLeaseStatus.ACTIVE,
-      terminatedAt: null,
-    });
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'ml1', status: MasterLeaseStatus.TERMINATED },
+      {
+        status: MasterLeaseStatus.ACTIVE,
+        terminatedAt: null,
+      },
+    );
   });
 
   it('restoreAfterTerminationVoid：结束日已过恢复 EXPIRED', async () => {
@@ -113,23 +122,44 @@ describe('MasterLeaseLifecycleService', () => {
       endDate: new Date('2000-01-01T00:00:00Z'),
     });
     const result = await service.restoreAfterTerminationVoid(manager, 'ml1');
-    expect(result?.previousStatus).toBe(MasterLeaseStatus.TERMINATING);
-    expect(repo.update).toHaveBeenCalledWith('ml1', {
-      status: MasterLeaseStatus.EXPIRED,
-      terminatedAt: null,
-    });
+    expect(result.previousStatus).toBe(MasterLeaseStatus.TERMINATING);
+    expect(result.restoredMasterLease.status).toBe(MasterLeaseStatus.EXPIRED);
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'ml1', status: MasterLeaseStatus.TERMINATING },
+      {
+        status: MasterLeaseStatus.EXPIRED,
+        terminatedAt: null,
+      },
+    );
   });
 
-  it('restoreAfterTerminationVoid：不可恢复状态返回 null', async () => {
+  it.each([MasterLeaseStatus.RENEWED, MasterLeaseStatus.ACTIVE])(
+    'restoreAfterTerminationVoid：%s 不可恢复，冲突且不写入',
+    async (status) => {
+      repo.findOne.mockResolvedValue({
+        id: 'ml1',
+        apartmentId: 'a1',
+        status,
+        endDate: null,
+      });
+      await expect(
+        service.restoreAfterTerminationVoid(manager, 'ml1'),
+      ).rejects.toThrow(ConflictException);
+      expect(repo.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('restoreAfterTerminationVoid：条件更新未命中时冲突失败', async () => {
     repo.findOne.mockResolvedValue({
       id: 'ml1',
       apartmentId: 'a1',
-      status: MasterLeaseStatus.ACTIVE,
-      endDate: null,
+      status: MasterLeaseStatus.TERMINATED,
+      endDate: new Date('2099-12-31T00:00:00Z'),
     });
+    repo.update.mockResolvedValueOnce({ affected: 0 });
+
     await expect(
       service.restoreAfterTerminationVoid(manager, 'ml1'),
-    ).resolves.toBeNull();
-    expect(repo.update).not.toHaveBeenCalled();
+    ).rejects.toThrow('拿房合同状态已变化，退房作废已回滚');
   });
 });

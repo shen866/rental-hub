@@ -13,7 +13,6 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { DepositTransaction } from './deposit-transaction.entity';
 import { Lease } from './lease.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 押金类型：房租押金 / 钥匙押金 */
 export enum DepositType {
@@ -33,7 +32,7 @@ export enum DepositStatus {
 /** 租约押金：一份租约每种类型最多一笔 */
 @Entity('deposits')
 @Unique(['leaseId', 'type'])
-export class Deposit extends OrganizationScopedEntity {
+export class Deposit {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

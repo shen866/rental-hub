@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
@@ -58,13 +58,19 @@ export class LandlordCheckoutService {
     );
   }
 
-  /** 验收单置 SETTLED */
+  /** 验收单仅允许从 INSPECTED 原子推进到 SETTLED。 */
   async settleCheckout(
     checkoutId: string,
     manager: EntityManager,
   ): Promise<void> {
-    await manager.getRepository(Checkout).update(checkoutId, {
-      status: CheckoutStatus.SETTLED,
-    });
+    const result = await manager
+      .getRepository(Checkout)
+      .update(
+        { id: checkoutId, status: CheckoutStatus.INSPECTED },
+        { status: CheckoutStatus.SETTLED },
+      );
+    if (!result.affected) {
+      throw new BadRequestException('仅待结算验收单可以完成结算');
+    }
   }
 }

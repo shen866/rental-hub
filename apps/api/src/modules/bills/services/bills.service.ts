@@ -38,7 +38,6 @@ import {
 } from '../dto/pending-summary.dto';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { PaymentAllocation } from '../entities/payment-allocation.entity';
 
 dayjs.extend(utc);
 
@@ -54,6 +53,8 @@ interface BillFilters {
   keyword?: string;
   apartmentId?: string;
   leaseId?: string;
+  /** 账期月份（YYYY-MM），按 periodStart 归属月份过滤 */
+  period?: string;
   /** 排除某来源的账单（账单收款页排除退租结算单） */
   excludeSource?: BillSource;
 }
@@ -198,6 +199,16 @@ export class BillsService {
       qb.andWhere(
         '(room."roomNo" ILIKE :keyword OR tenant."name" ILIKE :keyword)',
         { keyword: `%${escaped}%` },
+      );
+    }
+    if (filters.period) {
+      const monthStart = dayjs.utc(`${filters.period}-01`);
+      qb.andWhere(
+        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        {
+          periodStart: monthStart.toDate(),
+          periodEnd: monthStart.add(1, 'month').toDate(),
+        },
       );
     }
     if (filters.excludeSource) {
@@ -655,7 +666,7 @@ export class BillsService {
       const bill = await this.loadBillForUpdate(manager, id);
       this.assertBillNotInImport(bill);
       this.assertBillVoidable(bill);
-      await this.assertNoBillCashFlow(manager, bill, '作废');
+      this.assertNoBillCashFlow(bill, '作废');
 
       const items = await manager
         .getRepository(BillItem)
@@ -764,25 +775,8 @@ export class BillsService {
     }
   }
 
-  /**
-   * 作废/删除前置：账单存在任何收退款流水或已收金额（含期初已收）时拒绝。
-   * 作废只清应收却留已收、删除更会连带抹掉流水证据，都会造成「账单不显示待收、
-   * 收款记录也查不到」的对账缺口，因此必须先冲正流水再作废/删除。
-   */
-  private async assertNoBillCashFlow(
-    manager: EntityManager,
-    bill: Bill,
-    action: '作废' | '删除',
-  ): Promise<void> {
-    if (
-      await manager
-        .getRepository(PaymentAllocation)
-        .existsBy({ billId: bill.id })
-    ) {
-      throw new BadRequestException(
-        `该账单存在收款/退付流水，不能${action}；请通过保留流水的账单调整处理`,
-      );
-    }
+  /** 作废前要求净已收为零；完整冲正后的原流水与红冲流水继续保留审计。 */
+  private assertNoBillCashFlow(bill: Bill, action: '作废' | '删除'): void {
     if (bill.paidAmount !== 0) {
       throw new BadRequestException(
         `该账单存在已收 ¥${bill.paidAmount.toFixed(2)}（含期初已收），不能${action}；请先调整已收`,

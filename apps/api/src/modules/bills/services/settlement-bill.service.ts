@@ -5,10 +5,19 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { BillItem } from '../entities/bill-item.entity';
+import {
+  AmountConfirmation,
+  BillCategory,
+  BillItem,
+} from '../entities/bill-item.entity';
 import { allocateBillRef } from '../utils/bill-ref';
+
+/**
+ * 退租结算并入尾期水电的标记：遗留待抄表周期账单的未确认水电条目按此原因置 0 额确认，
+ * 作废退租时按此标记对称恢复为待抄表。
+ */
+export const UTILITY_SUPERSEDED_BY_CHECKOUT_REASON = '退租结算并入尾期水电实算';
 import { billDisplayNameOf } from '../utils/bill-name';
 import { allocateDepositShares } from '../utils/deposit-allocation';
 import { PaymentsService } from './payments.service';
@@ -105,17 +114,76 @@ export class SettlementBillService {
       where: { id: billId },
       lock: { mode: 'pessimistic_write' },
     });
-    const cashFlow = await manager.getRepository(PaymentAllocation).findOne({
-      where: { billId },
-      select: { id: true },
-    });
-    if (cashFlow || (bill && (bill.paidAmount ?? 0) !== 0))
-      throw new BadRequestException('结算账单已发生收款或退款，不能作废退租');
+    if (bill && (bill.paidAmount ?? 0) !== 0) {
+      throw new BadRequestException('结算账单仍有净收付，不能作废退租');
+    }
+    // 已完整冲正的正负核销流水保留审计，不再永久阻止状态补偿。
     await manager.getRepository(BillItem).update({ billId }, { amount: 0 });
     await billRepo.update(billId, {
       status: BillStatus.VOID,
       totalAmount: 0,
     });
+  }
+
+  /**
+   * 退租结算收敛遗留的待抄表周期账单：其未确认水电条目对应的用量已由结算单的
+   * 尾期水电（终表读数实算）兜底，若留在待抄表，后续任何抄表重算都会重复计费。
+   * 条目金额保持 0 不动，仅置为已确认并留痕，账单随 refreshBillTotals 脱离待抄表
+   * （租金等已确认条目未收的部分仍按原额走正常收款）。
+   */
+  async supersedePendingUtilityBills(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<string[]> {
+    const bills = await manager.getRepository(Bill).find({
+      where: {
+        leaseId,
+        source: BillSource.PERIODIC,
+        status: BillStatus.PENDING,
+      },
+      relations: { items: true },
+    });
+    const superseded: string[] = [];
+    for (const bill of bills) {
+      const pendingItems = (bill.items ?? []).filter(
+        (item) =>
+          item.category === BillCategory.UTILITY &&
+          item.confirmation !== AmountConfirmation.CONFIRMED,
+      );
+      if (pendingItems.length === 0) continue;
+      for (const item of pendingItems)
+        await manager.getRepository(BillItem).update(item.id, {
+          confirmation: AmountConfirmation.CONFIRMED,
+          confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+        });
+      await this.paymentsService.refreshBillTotals(bill.id, manager);
+      superseded.push(bill.id);
+    }
+    return superseded;
+  }
+
+  /**
+   * 作废退租时对称恢复：被结算并入的水电条目回到未确认，账单重回待抄表。
+   * 原 INVALID_READING（读数倒退）统一恢复为 MISSING_READING，下次重算会自行判回异常。
+   */
+  async restoreSupersededUtilityBills(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const items = await manager.getRepository(BillItem).find({
+      where: {
+        confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+        bill: { leaseId, source: BillSource.PERIODIC },
+      },
+    });
+    const billIds = [...new Set(items.map((item) => item.billId))];
+    for (const item of items)
+      await manager.getRepository(BillItem).update(item.id, {
+        confirmation: AmountConfirmation.MISSING_READING,
+        confirmationReason: null,
+      });
+    for (const billId of billIds)
+      await this.paymentsService.refreshBillTotals(billId, manager);
   }
 
   /**
@@ -155,13 +223,14 @@ export class SettlementBillService {
       (candidate) => candidate.id === deposit.itemId,
     );
     if (!item) return;
-    const netPaidAmount = addMoney(
+    // 押金应收只能保留真实现金；减免可结清账单，但不能形成可退押金。
+    const cashPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
-      ...(bill.allocations ?? bill.payments ?? []).map((allocation) =>
-        addMoney(allocation.amount, allocation.discountAmount),
+      ...(bill.allocations ?? bill.payments ?? []).map(
+        (allocation) => allocation.amount,
       ),
     );
-    const share = allocateDepositShares(bill.items ?? [], netPaidAmount).get(
+    const share = allocateDepositShares(bill.items ?? [], cashPaidAmount).get(
       deposit.itemId,
     );
     await manager

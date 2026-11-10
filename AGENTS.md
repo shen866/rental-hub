@@ -1,13 +1,14 @@
 # Agent Instructions
 
-> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/web/AGENTS.md`（前端专项规范）。越深层的规则越具体。
+> 分层披露：本文档只含 monorepo 全局信息。修改具体端代码前，必须同时阅读该端的 `AGENTS.md`——`apps/api/AGENTS.md`（后端模块边界、运行时架构、命令与安全清单）、`apps/web/AGENTS.md`（桌面端规范）、`apps/mobile/AGENTS.md`（移动端规范）。越深层的规则越具体。
 
 ## 项目简介
 
 本项目是公寓租赁管理系统的全栈 monorepo，采用 pnpm workspace（Node 22 + pnpm 10）：
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/web`：React 19 + Vite 8 前端 SPA（`@rental-hub/web`）；`src/desktop` 使用 antd 6，`src/mobile` 使用 antd-mobile 5，两端独立实现
+- `apps/web`：React 19 + Vite 8 桌面端 SPA（`@rental-hub/web`），使用 antd 6
+- `apps/mobile`：React 19 + Vite 8 移动端 SPA（`@rental-hub/mobile`），使用 antd-mobile 5；与桌面端独立路由、UI 和构建
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
 业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、投资测算（收益计算）、数据迁移、初始化向导等。
@@ -17,8 +18,9 @@
 ```
 rental-hub/
 ├── apps/
-│   ├── api/                    # 后端（NestJS），内部结构与专项规范见 apps/api/AGENTS.md
-│   └── web/                    # 前端（React + Vite），专项规范见 apps/web/AGENTS.md
+│   ├── api/                    # 后端（NestJS），专项规范见 apps/api/AGENTS.md
+│   ├── web/                    # 桌面端（React + Vite），专项规范见 apps/web/AGENTS.md
+│   └── mobile/                 # 移动端（独立 React + Vite），专项规范见 apps/mobile/AGENTS.md
 ├── packages/
 │   └── api-client/
 │       ├── src/generated/      # orval 产物（不入库，ESLint 忽略）
@@ -28,7 +30,7 @@ rental-hub/
 ├── docker-compose.dev.yml      # 开发数据库；--profile full 为容器化兜底
 ├── deploy/                     # ci.sh / build.sh / release.sh / deploy.sh / backup.sh / 运维手册
 ├── env/                        # SOPS 加密环境文件与说明
-├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web
+├── scripts/dev.mjs             # pnpm dev：数据库 + 迁移 + 宿主 api/web/mobile
 ├── .workflow/                  # Gitee Go：ci.yml（PR 校验）/ release.yml（发布）
 ├── .nvmrc                        # Node 22 工具链锁定；pnpm 版本由 package.json 的 packageManager 经 corepack 提供
 ├── .env.example                # 环境变量模板（根目录 .env.local 为本地开发配置）
@@ -40,14 +42,15 @@ rental-hub/
 准备工作（一次性）：`nvm use` 安装并切换到 Node 22（`.nvmrc`），然后 `corepack enable` 并 `pnpm install`。默认开发方式是**宿主运行前后端、只有数据库用 Docker**：
 
 ```bash
-# 方式 A（默认）：一条命令，自动生成 .env.local、启动 postgres、跑迁移、并行启动 api/web
+# 方式 A（默认）：一条命令，自动生成 .env.local、启动 postgres、跑迁移、并行启动 api/web/mobile
 pnpm dev
 
 # 方式 B：分步控制
 pnpm db:dev                  # 启动 Docker 开发数据库
 pnpm db:migrate              # 首次 / schema 更新后执行迁移
 pnpm dev:api                 # 后端：http://localhost:3006/api，Swagger UI 在 /api/api-docs
-pnpm dev:web                 # 前端：http://localhost:5178，Vite 把 /api 代理到 3006
+pnpm dev:web                 # 桌面端：http://localhost:5178，Vite 把 /api 代理到 3006
+pnpm dev:mobile              # 移动端：http://localhost:5179，独立 Vite 应用
 
 # 方式 C：完全容器化兜底（验证 Dockerfile / 复现环境）
 pnpm dev:docker

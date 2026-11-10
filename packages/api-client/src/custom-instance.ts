@@ -8,9 +8,12 @@
  * 部署基路径（Vite 注入的 BASE_URL，如 /rental-hub/）。
  * 生成代码里的请求是 /api/v1/... 这种根路径，宿主机把应用挂在子路径时需补上前缀。
  */
-const BASE_URL =
-  (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ??
-  '/';
+const env = (
+  import.meta as ImportMeta & {
+    env?: { BASE_URL?: string; VITE_API_BASE_PATH?: string };
+  }
+).env;
+const BASE_URL = env?.VITE_API_BASE_PATH ?? env?.BASE_URL ?? '/';
 const BASE_PATH = BASE_URL.replace(/\/$/, '');
 const withBase = (url: string) =>
   url.startsWith('/') ? `${BASE_PATH}${url}` : url;

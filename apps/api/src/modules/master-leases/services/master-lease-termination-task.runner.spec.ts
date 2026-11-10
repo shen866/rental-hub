@@ -9,7 +9,11 @@ import {
   MasterLeaseTerminationTask,
   MasterLeaseTerminationTaskStatus,
 } from '../entities/master-lease-termination-task.entity';
-import { MasterLeaseTerminationTaskStep } from '../entities/master-lease-termination-task-step.entity';
+import {
+  MasterLeaseTerminationStepStatus,
+  MasterLeaseTerminationStepType,
+  MasterLeaseTerminationTaskStep,
+} from '../entities/master-lease-termination-task-step.entity';
 import { MasterLeasesService } from './master-leases.service';
 import { MasterLeaseTerminationTaskRunner } from './master-lease-termination-task.runner';
 import { TerminateMasterLeaseService } from './terminate-master-lease.service';
@@ -38,7 +42,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
   let settlementRepo: RepoMock;
   let masterLeasesService: { getById: jest.Mock };
   let leaseQueries: {
-    findEffectiveByApartment: jest.Mock;
+    findOccupyingByApartment: jest.Mock;
     findById: jest.Mock;
   };
   let checkoutService: { terminateLease: jest.Mock };
@@ -53,7 +57,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
       getById: jest.fn().mockResolvedValue({ id: 'ml1', apartmentId: 'a1' }),
     };
     leaseQueries = {
-      findEffectiveByApartment: jest.fn().mockResolvedValue([]),
+      findOccupyingByApartment: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
     };
     checkoutService = { terminateLease: jest.fn() };
@@ -173,11 +177,92 @@ describe('MasterLeaseTerminationTaskRunner', () => {
       }),
     );
     expect(taskRepo.update).toHaveBeenCalledWith(
-      'task1',
+      { id: 'task1', status: MasterLeaseTerminationTaskStatus.RUNNING },
       expect.objectContaining({
         status: MasterLeaseTerminationTaskStatus.FAILED,
         error: '后续租约失败',
         completedAt: expect.any(Date),
+      }),
+    );
+  });
+
+  it('最终步骤已成功但主任务未收尾时，恢复后仍完成主任务', async () => {
+    taskRepo.findOneBy.mockResolvedValue({
+      id: 'task1',
+      masterLeaseId: 'ml1',
+      status: MasterLeaseTerminationTaskStatus.PENDING,
+      request: {},
+      operatorId: 'u1',
+      checkoutId: null,
+      settlementId: null,
+    });
+    stepRepo.find.mockResolvedValue([
+      {
+        id: 'step-master',
+        taskId: 'task1',
+        stepKey: 'master-lease',
+        stepType: MasterLeaseTerminationStepType.MASTER_LEASE,
+        status: MasterLeaseTerminationStepStatus.SUCCEEDED,
+        checkoutId: 'checkout-1',
+      },
+    ]);
+    settlementRepo.findOne.mockResolvedValue({ id: 'settlement-1' });
+
+    await runner.run('task1');
+
+    expect(terminateMasterLeaseService.execute).not.toHaveBeenCalled();
+    expect(taskRepo.update).toHaveBeenCalledWith(
+      { id: 'task1', status: MasterLeaseTerminationTaskStatus.RUNNING },
+      expect.objectContaining({
+        status: MasterLeaseTerminationTaskStatus.SUCCEEDED,
+        currentStep: 'DONE',
+        checkoutId: 'checkout-1',
+        settlementId: 'settlement-1',
+      }),
+    );
+  });
+
+  it('提前终止的租约步骤在恢复时复用原验收单，不重复退租', async () => {
+    taskRepo.findOneBy.mockResolvedValue({
+      id: 'task1',
+      masterLeaseId: 'ml1',
+      status: MasterLeaseTerminationTaskStatus.PENDING,
+      request: {},
+      operatorId: 'u1',
+    });
+    stepRepo.find.mockResolvedValue([
+      {
+        id: 'step-lease',
+        taskId: 'task1',
+        stepKey: 'lease:l1',
+        stepType: MasterLeaseTerminationStepType.LEASE,
+        leaseId: 'l1',
+        status: MasterLeaseTerminationStepStatus.RUNNING,
+      },
+      {
+        id: 'step-master',
+        taskId: 'task1',
+        stepKey: 'master-lease',
+        stepType: MasterLeaseTerminationStepType.MASTER_LEASE,
+        status: MasterLeaseTerminationStepStatus.SUCCEEDED,
+        checkoutId: 'checkout-master',
+      },
+    ]);
+    leaseQueries.findById.mockResolvedValue({
+      id: 'l1',
+      status: 'TERMINATED_EARLY',
+    });
+    checkoutRepo.findOne.mockResolvedValue({ id: 'checkout-lease' });
+    settlementRepo.findOne.mockResolvedValue(null);
+
+    await runner.run('task1');
+
+    expect(checkoutService.terminateLease).not.toHaveBeenCalled();
+    expect(stepRepo.update).toHaveBeenCalledWith(
+      'step-lease',
+      expect.objectContaining({
+        status: MasterLeaseTerminationStepStatus.SUCCEEDED,
+        checkoutId: 'checkout-lease',
       }),
     );
   });

@@ -5,6 +5,7 @@ import { EventAuditListener } from './event-audit-listener.service';
 import { OutboxDispatcher } from './outbox-dispatcher.service';
 import { OutboxEvent } from './outbox-event.entity';
 import { OutboxPublisher } from './outbox-publisher.service';
+import { OutboxController } from './outbox.controller';
 
 /**
  * 域事件基础设施（ADR-002）：
@@ -14,6 +15,7 @@ import { OutboxPublisher } from './outbox-publisher.service';
 @Global()
 @Module({
   imports: [TypeOrmModule.forFeature([OutboxEvent])],
+  controllers: [OutboxController],
   providers: [
     DomainEventBus,
     OutboxPublisher,

@@ -99,6 +99,30 @@ services:
     depends_on:
       - api
 
+  mobile:
+    profiles: ['full']
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: dev
+    restart: unless-stopped
+    init: true
+    command: sh -c "pnpm --filter @rental-hub/api-client codegen && pnpm --filter @rental-hub/mobile dev"
+    environment:
+      DOCKERIZED: 'true'
+      VITE_API_TARGET: http://api:3006
+    volumes:
+      - ./apps/api/openapi.json:/app/apps/api/openapi.json:ro
+      - ./packages/api-client/src:/app/packages/api-client/src
+      - ./apps/mobile/src:/app/apps/mobile/src
+      - ./apps/mobile/index.html:/app/apps/mobile/index.html
+      - ./apps/mobile/vite.config.ts:/app/apps/mobile/vite.config.ts
+      - ./apps/mobile/tsconfig.json:/app/apps/mobile/tsconfig.json
+    ports:
+      - '${MOBILE_HTTP_PORT:-5179}:5179'
+    depends_on:
+      - api
+
 volumes:
   # 固定卷名：开发数据一直存放在 rental-hub_postgres_dev_data，
   # 避免项目名调整后（rental-hub-dev）挂载到新建空卷导致开发数据「丢失」

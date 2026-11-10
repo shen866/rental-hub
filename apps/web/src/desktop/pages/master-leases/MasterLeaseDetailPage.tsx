@@ -219,9 +219,11 @@ export default function MasterLeaseDetailPage() {
                       </Descriptions.Item>
                     </>
                   )}
-                  <Descriptions.Item label="免租天数">
-                    {lease.freeRentDays ?? 0} 天
-                  </Descriptions.Item>
+                  {lease.freeRentDays > 0 && (
+                    <Descriptions.Item label="免租天数（历史）">
+                      {lease.freeRentDays} 天
+                    </Descriptions.Item>
+                  )}
                   <Descriptions.Item label="起收租日期（计费起点）">
                     {formatDate(lease.rentStartDate)}
                   </Descriptions.Item>

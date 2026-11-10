@@ -83,18 +83,6 @@ export class SignMasterLeaseDto {
   @IsPositive()
   powerUnitPrice?: number;
 
-  /** 免租期天数（仅展示/追溯，不参与计费；计费以 rentStartDate 为准） */
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  freeRentDays?: number;
-
-  /** 免租月数（辅助换算：rentStartDate 缺省时按 startDate + freeRentMonths 推导） */
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  freeRentMonths?: number;
-
   /** 起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付） */
   @IsOptional()
   @IsDateString()

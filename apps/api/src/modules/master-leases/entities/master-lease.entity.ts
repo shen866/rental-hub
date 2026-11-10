@@ -13,7 +13,6 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 拿房合同状态（与租约同构，RENEWED 为续租接替终态） */
 export enum MasterLeaseStatus {
@@ -71,7 +70,7 @@ export class MasterLeaseEscalation {
   unique: true,
   where: "status IN ('ACTIVE','EXPIRED','TERMINATING')",
 })
-export class MasterLease extends OrganizationScopedEntity {
+export class MasterLease {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

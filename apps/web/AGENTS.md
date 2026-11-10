@@ -4,10 +4,10 @@
 
 ## 架构要点
 
-- 路由使用 react-router-dom 7。`src/main.tsx` 只按设备 User-Agent 动态加载对应应用，不承担跨端响应式适配。
-- 桌面端位于 `src/desktop`，使用 antd 6 与 `layouts/AdminLayout.tsx` 左侧导航；移动端位于 `src/mobile`，使用 antd-mobile 5 与 `components/AppShell.tsx` 四栏底部导航（工作台、公寓、账单、我的）。两端各自维护路由、页面、组件和样式，不互相复用 UI。
-- 两端登录态分别在各自 `auth/AuthContext.tsx` 中维护，使用相同的 localStorage token 与用户键；401 由 API 客户端统一跳转登录页。
-- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；移动端高频查询由 `mobile/data/RentalDataContext.tsx` 聚合，两端分别通过 antd `message` 或 antd-mobile `Toast` 展示错误。
+- 路由使用 react-router-dom 7，`src/main.tsx` 直接加载桌面端应用；移动端是独立 workspace `apps/mobile`，不在本应用内。
+- 桌面端位于 `src/desktop`，使用 antd 6 与 `layouts/AdminLayout.tsx` 左侧导航。
+- 登录态在 `auth/AuthContext.tsx` 中维护；401 由 API 客户端统一跳转登录页。
+- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks，通过 antd `message` 展示错误。
 - 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。
 - 构建：`tsc --noEmit` + `vite build`（构建内含类型检查）。
 
@@ -24,46 +24,46 @@
 
 ## DOM 与组件实现规范
 
-桌面端使用 antd 6，移动端使用 antd-mobile 5.43.0。各端页面和组件必须优先使用本端组件库已有能力，并尽量保留组件的默认结构、交互和视觉风格。
+桌面端使用 antd 6。页面和组件必须优先使用组件库已有能力，并尽量保留组件的默认结构、交互和视觉风格。
 
 ### 组件选型顺序
 
 实现界面元素时按以下顺序选择：
 
-1. 直接使用 antd-mobile 组件。
-2. 组合多个 antd-mobile 组件实现业务组件。
-3. 仅在 antd-mobile 没有合适能力时使用原生语义化 HTML。
+1. 直接使用 antd 组件。
+2. 组合多个 antd 组件实现业务组件。
+3. 仅在 antd 没有合适能力时使用原生语义化 HTML。
 4. 只有在以上方式都无法满足需求时，才允许实现自定义交互组件。
 
 常见映射包括但不限于：
 
-| 场景             | 应优先使用                                                     |
-| ---------------- | -------------------------------------------------------------- |
-| 按钮与操作       | `Button`                                                       |
-| 输入与选择       | `Input`、`Selector`、`DatePicker`、`Cascader`                  |
-| 单选、多选、开关 | `Radio`、`Checkbox`、`Switch`、`Selector`                      |
-| 表单布局与校验   | `Form`、`Form.Item`                                            |
-| 数据展示         | `List`、`Card`、`Grid`                                         |
-| 容器与分区       | `Card`、`Collapse`、`Tabs`、`Divider`、`Space`                 |
-| 状态与反馈       | `Tag`、`Badge`、`NoticeBar`、`Empty`、`ErrorBlock`、`Skeleton` |
-| 弹层与确认       | `Popup`、`CenterPopup`、`Dialog`、`Popover`                    |
-| 导航与流程       | `NavBar`、`TabBar`、`Pagination`、`Steps`                      |
+| 场景             | 应优先使用                                             |
+| ---------------- | ------------------------------------------------------ |
+| 按钮与操作       | `Button`                                               |
+| 输入与选择       | `Input`、`Select`、`DatePicker`、`Cascader`            |
+| 单选、多选、开关 | `Radio`、`Checkbox`、`Switch`、`Select`                |
+| 表单布局与校验   | `Form`、`Form.Item`                                    |
+| 数据展示         | `Table`、`List`、`Card`、`Descriptions`、`Tag`         |
+| 容器与分区       | `Card`、`Collapse`、`Tabs`、`Divider`、`Space`         |
+| 状态与反馈       | `Tag`、`Badge`、`Alert`、`Empty`、`Result`、`Skeleton` |
+| 弹层与确认       | `Modal`、`Drawer`、`Popconfirm`、`Popover`             |
+| 导航与流程       | `Menu`、`Pagination`、`Steps`、`Breadcrumb`            |
 
 ### 禁止事项
 
-- 禁止用 `div`、`span` 或原生 `button` 重造 antd-mobile 已有的按钮、标签、卡片、提示条、开关、分段选择器、步骤条、空状态等组件。
-- 禁止复制 antd-mobile 的 DOM 结构或类名来模拟组件行为。
-- 禁止通过 `.adm-*` 选择器、`!important` 或依赖 antd-mobile 内部 DOM 层级覆盖组件样式。
+- 禁止用 `div`、`span` 或原生 `button` 重造 antd 已有的按钮、标签、卡片、提示条、开关、步骤条、空状态等组件。
+- 禁止复制 antd 的 DOM 结构或类名来模拟组件行为。
+- 禁止通过 `.ant-*` 选择器、`!important` 或依赖 antd 内部 DOM 层级覆盖组件样式。
 - 禁止仅为了改变圆角、高度、内边距、阴影、字号等外观而包装一套自定义组件。
 - 禁止在页面中重复实现已有的项目级业务组件；应优先复用 `src/components` 中的组件。
 
 ### 样式边界
 
 - 布局相关样式可以按需设置，例如宽度、外边距、网格、定位、滚动区域和响应式布局。
-- 业务语义可以使用 antd-mobile 的 `color`、`fill`、`size`、`disabled` 等公开 props 表达。
-- 当前 antd-mobile 5.43.0 的 `ConfigProvider` 不提供 `theme` 属性。全局主题应使用官方公开的全局 CSS 变量（如 `--adm-color-primary`）；组件级主题通过项目自有 `className` 或组件公开 `style` 设置其 `NativeProps` 中声明的 CSS 变量，不得选择内部 DOM。
-- 页面级样式不得改变 antd-mobile 组件的内部结构和默认交互状态。
-- 确需自定义样式时，应作用于项目自己的容器类名，并在代码中说明 antd-mobile 无法满足的原因。
+- 业务语义可以使用 antd 组件的 `type`、`status`、`size`、`disabled` 等公开 props 表达。
+- 全局主题通过 `ConfigProvider` 的 `theme` 配置；组件级样式通过项目自有 `className` 或组件公开 `style` 设置，不得选择内部 DOM。
+- 页面级样式不得改变 antd 组件的内部结构和默认交互状态。
+- 确需自定义样式时，应作用于项目自己的容器类名，并在代码中说明 antd 无法满足的原因。
 
 ### 允许使用原生 DOM 的场景
 
@@ -106,5 +106,3 @@ onSuccess: () => {
 
 如果需要保留返回值，也必须显式忽略：`void message.error(...)`。
 该规则同样适用于 `notification`、`Modal` 等返回 thenable 的 antd 反馈类 API。
-
----

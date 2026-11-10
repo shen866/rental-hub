@@ -108,21 +108,24 @@ export class MasterLeaseTerminationTaskService {
     return task ? this.toDto(task) : null;
   }
 
-  /** 仅 FAILED 任务可重试；沿用原请求快照，已成功步骤会跳过 */
+  /** 仅 FAILED 任务可重试；条件更新保证并发请求只有一个能重新领取任务。 */
   async retry(taskId: string): Promise<MasterLeaseTerminationTaskDto> {
-    const task = await this.tasks.findOneBy({ id: taskId });
-    if (!task) throw new NotFoundException('清退任务不存在');
-    if (task.status !== MasterLeaseTerminationTaskStatus.FAILED) {
+    const claimed = await this.tasks.update(
+      { id: taskId, status: MasterLeaseTerminationTaskStatus.FAILED },
+      {
+        status: MasterLeaseTerminationTaskStatus.PENDING,
+        error: null,
+        currentStep: 'RETRY_PENDING',
+        completedAt: null,
+      },
+    );
+    if (!claimed.affected) {
+      const current = await this.tasks.findOneBy({ id: taskId });
+      if (!current) throw new NotFoundException('清退任务不存在');
       throw new BadRequestException('仅失败任务可以重试');
     }
-    await this.tasks.update(task.id, {
-      status: MasterLeaseTerminationTaskStatus.PENDING,
-      error: null,
-      currentStep: 'RETRY_PENDING',
-      completedAt: null,
-    });
-    this.runner.kick(task.id);
-    return this.get(task.id);
+    this.runner.kick(taskId);
+    return this.get(taskId);
   }
 
   private toDto(

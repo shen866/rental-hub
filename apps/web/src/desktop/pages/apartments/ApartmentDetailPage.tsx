@@ -73,8 +73,8 @@ export default function ApartmentDetailPage() {
         title={apartment.name}
         sub={
           <>
-            {apartment.address ?? '暂无地址'} · 共 {apartment.floors ?? '-'} 层
-            · {rooms.length} 间房（空置 {vacantCount} 间）
+            {apartment.address ?? '暂无地址'} · {rooms.length} 间房（空置{' '}
+            {vacantCount} 间）
           </>
         }
         tags={<EnumStatusTag map={APARTMENT_STATUS} value={apartment.status} />}

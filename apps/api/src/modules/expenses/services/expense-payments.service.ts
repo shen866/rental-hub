@@ -295,6 +295,7 @@ export class ExpensePaymentsService {
 
     const totalAmount = addMoney(...expense.items.map((item) => item.amount));
     const paidAmount = addMoney(
+      expense.openingPaidAmount ?? 0,
       ...expense.disbursements.map((disbursement) => disbursement.amount),
     );
     const status = [ExpenseStatus.VOID, ExpenseStatus.PENDING].includes(
@@ -434,6 +435,14 @@ export class ExpensePaymentsService {
       });
       if (!disbursement) throw new NotFoundException('付款流水不存在');
       assertDisbursementReversible(disbursement);
+      if (
+        lockedExpense.source === ExpenseSource.DEPOSIT &&
+        lockedExpense.masterLeaseId
+      )
+        await this.landlordDepositService.assertReversibleByMasterLease(
+          lockedExpense.masterLeaseId,
+          manager,
+        );
 
       const reversal = await this.disbursements(manager).save(
         this.disbursements(manager).create({

@@ -179,8 +179,10 @@ export class MasterLeaseTerminationTaskRunner
     if (
       finalStep.status === MasterLeaseTerminationStepStatus.SUCCEEDED ||
       finalStep.status === MasterLeaseTerminationStepStatus.SKIPPED
-    )
+    ) {
+      await this.recoverSucceededTask(task, finalStep);
       return;
+    }
 
     await this.steps.update(finalStep.id, {
       status: MasterLeaseTerminationStepStatus.RUNNING,
@@ -217,14 +219,7 @@ export class MasterLeaseTerminationTaskRunner
         completedAt: new Date(),
         error: null,
       });
-      await this.tasks.update(task.id, {
-        status: MasterLeaseTerminationTaskStatus.SUCCEEDED,
-        currentStep: 'DONE',
-        checkoutId,
-        settlementId,
-        completedAt: new Date(),
-        error: null,
-      });
+      await this.markTaskSucceeded(task.id, checkoutId, settlementId);
     } catch (error) {
       await this.steps.update(finalStep.id, {
         status: MasterLeaseTerminationStepStatus.FAILED,
@@ -243,8 +238,17 @@ export class MasterLeaseTerminationTaskRunner
   ): Promise<string | null> {
     if (!step.leaseId) throw new Error('租约步骤缺少 leaseId');
     const lease = await this.leaseQueries.findById(step.leaseId);
-    if (!lease || lease.status === LeaseStatus.TERMINATED) {
+    if (
+      !lease ||
+      lease.status === LeaseStatus.TERMINATED ||
+      lease.status === LeaseStatus.TERMINATED_EARLY
+    ) {
       return (await this.findLeaseCheckout(step.leaseId))?.id ?? null;
+    }
+    if (lease.status === LeaseStatus.PENDING_PAYMENT) {
+      throw new BadRequestException(
+        '存在待首款租约，请先作废其预定后再重试清退',
+      );
     }
     if (lease.status === LeaseStatus.TERMINATING) {
       throw new BadRequestException('租约处于退租中，请先完成或作废其退房结算');
@@ -279,7 +283,7 @@ export class MasterLeaseTerminationTaskRunner
     const existing = await this.steps.find({ where: { taskId: task.id } });
     if (existing.length > 0) return this.sortSteps(existing);
 
-    const leases = await this.leaseQueries.findEffectiveByApartment(
+    const leases = await this.leaseQueries.findOccupyingByApartment(
       masterLease.apartmentId,
     );
     await this.dataSource.transaction(async (manager) => {
@@ -349,6 +353,48 @@ export class MasterLeaseTerminationTaskRunner
     });
   }
 
+  /** 最终步骤已落库但主任务未落库时，恢复验收关联并完成主任务收尾。 */
+  private async recoverSucceededTask(
+    task: MasterLeaseTerminationTask,
+    finalStep: MasterLeaseTerminationTaskStep,
+  ): Promise<void> {
+    const checkoutId =
+      finalStep.checkoutId ??
+      task.checkoutId ??
+      (await this.findMasterLeaseCheckout(task.masterLeaseId))?.id ??
+      null;
+    const settlementId =
+      task.settlementId ??
+      (checkoutId
+        ? ((await this.findSettlement(checkoutId))?.id ?? null)
+        : null);
+    await this.markTaskSucceeded(task.id, checkoutId, settlementId);
+  }
+
+  /** 仅执行中的任务可以完成；已被其他执行器完成时保持幂等。 */
+  private async markTaskSucceeded(
+    taskId: string,
+    checkoutId: string | null,
+    settlementId: string | null,
+  ): Promise<void> {
+    const updated = await this.tasks.update(
+      { id: taskId, status: MasterLeaseTerminationTaskStatus.RUNNING },
+      {
+        status: MasterLeaseTerminationTaskStatus.SUCCEEDED,
+        currentStep: 'DONE',
+        checkoutId,
+        settlementId,
+        completedAt: new Date(),
+        error: null,
+      },
+    );
+    if (updated.affected) return;
+    const current = await this.tasks.findOneBy({ id: taskId });
+    if (current?.status !== MasterLeaseTerminationTaskStatus.SUCCEEDED) {
+      throw new Error('清退任务当前状态不允许完成');
+    }
+  }
+
   private async updateCurrentStep(
     taskId: string,
     currentStep: string,
@@ -366,11 +412,14 @@ export class MasterLeaseTerminationTaskRunner
         completedAt: new Date(),
       },
     );
-    await this.tasks.update(taskId, {
-      status: MasterLeaseTerminationTaskStatus.FAILED,
-      error: message,
-      completedAt: new Date(),
-    });
+    await this.tasks.update(
+      { id: taskId, status: MasterLeaseTerminationTaskStatus.RUNNING },
+      {
+        status: MasterLeaseTerminationTaskStatus.FAILED,
+        error: message,
+        completedAt: new Date(),
+      },
+    );
     this.logger.warn(`清退任务 ${taskId} 失败：${message}`);
   }
 

@@ -7,7 +7,10 @@ import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentsService } from './payments.service';
-import { SettlementBillService } from './settlement-bill.service';
+import {
+  SettlementBillService,
+  UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+} from './settlement-bill.service';
 
 type RepoMock = {
   find: jest.Mock;
@@ -136,10 +139,12 @@ describe('SettlementBillService', () => {
     expect(outbox.record).not.toHaveBeenCalled();
   });
 
-  it('作废结算账单：条目清零、状态 VOID、总额清零', async () => {
+  it('作废结算账单：净额为零时保留历史核销流水，条目清零并置 VOID', async () => {
     billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
+    paymentsRepo.findOne.mockResolvedValue({ id: 'historical-allocation' });
     await service.voidSettlementBill('b1', manager);
 
+    expect(paymentsRepo.findOne).not.toHaveBeenCalled();
     expect(billItemsRepo.update).toHaveBeenCalledWith(
       { billId: 'b1' },
       { amount: 0 },
@@ -150,15 +155,103 @@ describe('SettlementBillService', () => {
     });
   });
 
-  it('已有收退款流水的结算账单拒绝作废', async () => {
-    billsRepo.findOne.mockResolvedValue({ id: 'b1', leaseId: 'l1' });
-    paymentsRepo.findOne.mockResolvedValue({ id: 'p1' });
+  it('仍有净收付的结算账单拒绝作废', async () => {
+    billsRepo.findOne.mockResolvedValue({
+      id: 'b1',
+      leaseId: 'l1',
+      paidAmount: 100,
+    });
 
     await expect(service.voidSettlementBill('b1', manager)).rejects.toThrow(
-      '结算账单已发生收款或退款，不能作废退租',
+      '结算账单仍有净收付，不能作废退租',
     );
     expect(billItemsRepo.update).not.toHaveBeenCalled();
     expect(billsRepo.update).not.toHaveBeenCalled();
+  });
+
+  it('并入待抄表账单：未确认水电条目置 0 额确认并重算账单', async () => {
+    billsRepo.find.mockResolvedValue([
+      {
+        id: 'pb1',
+        items: [
+          { id: 'i-rent', category: 'RENT', confirmation: 'CONFIRMED' },
+          {
+            id: 'i-water',
+            category: 'UTILITY',
+            confirmation: 'MISSING_READING',
+          },
+          {
+            id: 'i-power',
+            category: 'UTILITY',
+            confirmation: 'INVALID_READING',
+          },
+        ],
+      },
+      {
+        id: 'pb2',
+        items: [
+          { id: 'i-rent2', category: 'RENT', confirmation: 'CONFIRMED' },
+          { id: 'i-water2', category: 'UTILITY', confirmation: 'CONFIRMED' },
+        ],
+      },
+    ]);
+
+    const result = await service.supersedePendingUtilityBills('l1', manager);
+
+    expect(billsRepo.find).toHaveBeenCalledWith({
+      where: {
+        leaseId: 'l1',
+        source: BillSource.PERIODIC,
+        status: BillStatus.PENDING,
+      },
+      relations: { items: true },
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-water', {
+      confirmation: 'CONFIRMED',
+      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-power', {
+      confirmation: 'CONFIRMED',
+      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledTimes(2);
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb1',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledTimes(1);
+    expect(result).toEqual(['pb1']);
+  });
+
+  it('恢复并入：标记条目回到未确认并按账单重算', async () => {
+    billItemsRepo.find.mockResolvedValue([
+      { id: 'i-water', billId: 'pb1' },
+      { id: 'i-power', billId: 'pb1' },
+      { id: 'i-water2', billId: 'pb2' },
+    ]);
+
+    await service.restoreSupersededUtilityBills('l1', manager);
+
+    expect(billItemsRepo.find).toHaveBeenCalledWith({
+      where: {
+        confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+        bill: { leaseId: 'l1', source: BillSource.PERIODIC },
+      },
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledWith('i-water', {
+      confirmation: 'MISSING_READING',
+      confirmationReason: null,
+    });
+    expect(billItemsRepo.update).toHaveBeenCalledTimes(3);
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb1',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'pb2',
+      manager,
+    );
+    expect(paymentsService.refreshBillTotals).toHaveBeenCalledTimes(2);
   });
 
   it('独立押金账单：整单作废并清零条目', async () => {
@@ -185,7 +278,7 @@ describe('SettlementBillService', () => {
     });
   });
 
-  it('首期合并账单：仅收敛押金条目并重算总额', async () => {
+  it('首期合并账单：仅收敛押金条目，减免不保留为可退押金', async () => {
     billsRepo.findOne.mockResolvedValue({
       id: 'pb1',
       status: BillStatus.UNPAID,
@@ -195,6 +288,7 @@ describe('SettlementBillService', () => {
         { id: 'i-rent', category: 'RENT', amount: 3000 },
         { id: 'i-deposit', category: 'DEPOSIT', amount: 1000 },
       ],
+      allocations: [{ amount: 3000, discountAmount: 1000 }],
       payments: [],
     });
 

@@ -6,7 +6,10 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import {
+  Lease,
+  OCCUPYING_LEASE_STATUSES,
+} from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentStatus } from './entities/apartment.entity';
 import { Room, RoomStatus } from './entities/room.entity';
@@ -210,7 +213,7 @@ describe('RoomsService', () => {
       expect(leasesRepository.count).toHaveBeenCalledWith({
         where: {
           roomId: 'r1',
-          status: In([LeaseStatus.PENDING_PAYMENT, LeaseStatus.ACTIVE]),
+          status: In(OCCUPYING_LEASE_STATUSES),
         },
       });
     });

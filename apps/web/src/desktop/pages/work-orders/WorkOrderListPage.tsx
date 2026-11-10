@@ -6,6 +6,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Popconfirm,
   Select,
   Space,
   Tag,
@@ -14,6 +15,7 @@ import { PlusOutlined } from '@ant-design/icons';
 import {
   useRoomsControllerListOptions,
   useWorkOrdersControllerAssign,
+  useWorkOrdersControllerCancel,
   useWorkOrdersControllerComplete,
   useWorkOrdersControllerCreate,
   useWorkOrdersControllerList,
@@ -65,6 +67,9 @@ export default function WorkOrderListPage() {
       onSuccess: refresh('完工及费用归属已登记'),
       onError: showError,
     },
+  });
+  const cancel = useWorkOrdersControllerCancel({
+    mutation: { onSuccess: refresh('工单已取消'), onError: showError },
   });
   const open = (nextMode: EditorMode, order?: WorkOrder) => {
     setSelected(order ?? null);
@@ -150,7 +155,11 @@ export default function WorkOrderListPage() {
       dataIndex: 'costBearer',
       width: 100,
       render: (value: string | null) =>
-        value === 'TENANT' ? '租客' : value === 'LANDLORD' ? '房东' : '-',
+        value === 'TENANT'
+          ? '租客'
+          : value === 'LANDLORD'
+            ? '我（二房东）'
+            : '-',
     },
     {
       title: '创建时间',
@@ -161,7 +170,7 @@ export default function WorkOrderListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 150,
+      width: 220,
       fixed: 'right',
       render: (_, order) => (
         <Space>
@@ -174,6 +183,19 @@ export default function WorkOrderListPage() {
             <Button type="link" onClick={() => open('complete', order)}>
               完工
             </Button>
+          )}
+          {(order.status === 'REPORTED' || order.status === 'ASSIGNED') && (
+            <Popconfirm
+              title="确认取消该工单？"
+              okText="确认取消"
+              cancelText="返回"
+              okButtonProps={{ danger: true, loading: cancel.isPending }}
+              onConfirm={() => cancel.mutate({ id: order.id })}
+            >
+              <Button type="link" danger>
+                取消
+              </Button>
+            </Popconfirm>
           )}
           {order.billId && (
             <Button type="link" href={`/bills/${order.billId}`}>
@@ -194,7 +216,7 @@ export default function WorkOrderListPage() {
     <div>
       <PageHeader
         title="维修保洁工单"
-        sub="登记 → 派单 → 完工 → 费用归属；房东承担生成应付，租客承担生成应收。"
+        sub="登记 → 派单 → 完工 → 费用归属；我承担记支出，租客承担记应收。"
         actions={
           <Button
             type="primary"
@@ -296,8 +318,8 @@ export default function WorkOrderListPage() {
               >
                 <Select
                   options={[
-                    { value: 'LANDLORD', label: '房东承担（生成应付）' },
-                    { value: 'TENANT', label: '租客承担（生成应收）' },
+                    { value: 'LANDLORD', label: '我来承担（记支出）' },
+                    { value: 'TENANT', label: '租客承担（记应收）' },
                   ]}
                 />
               </Form.Item>

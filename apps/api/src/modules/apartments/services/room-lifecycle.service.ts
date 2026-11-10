@@ -70,7 +70,7 @@ export class RoomLifecycleService {
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
-    await this.roomRepo(manager).update(
+    const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.RESERVED },
       {
         status: RoomStatus.VACANT,
@@ -78,11 +78,14 @@ export class RoomLifecycleService {
         vacantSince: new Date(),
       },
     );
+    if (!result.affected) {
+      throw new ConflictException('房间预定状态已变化，不能释放');
+    }
   }
 
   /** 现场结清后进入退租整备，并开始计算本次空置成本。 */
   async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
-    await this.roomRepo(manager).update(
+    const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.OCCUPIED },
       {
         status: RoomStatus.PREPARING,
@@ -90,6 +93,9 @@ export class RoomLifecycleService {
         vacantSince: new Date(),
       },
     );
+    if (!result.affected) {
+      throw new ConflictException('房间当前不在租，不能完成退租');
+    }
   }
 
   /** 作废退租结算时恢复在租状态并终止本次空置计时。 */
@@ -97,10 +103,13 @@ export class RoomLifecycleService {
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
-    await this.roomRepo(manager).update(
+    const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.PREPARING },
       { status: RoomStatus.OCCUPIED, vacantSince: null },
     );
+    if (!result.affected) {
+      throw new ConflictException('房间已离开整备状态，不能恢复历史租约');
+    }
   }
 
   /** 上游退出后，全部出租单元进入终态。 */
@@ -200,16 +209,25 @@ export class RoomLifecycleService {
 
   /** 人工只能完成整备或修改档案，不能绕过首款和退租流程改变占用状态。 */
   async saveManualEdit(room: Room, data: Partial<Room>): Promise<void> {
-    if (data.status !== undefined && data.status !== room.status) {
-      const completesPreparation =
-        room.status === RoomStatus.PREPARING &&
-        data.status === RoomStatus.VACANT;
-      if (!completesPreparation)
-        throw new BadRequestException(
-          '房态只能通过签约、收款、退租或整备完成流转',
-        );
+    if (data.status === undefined || data.status === room.status) {
+      await this.roomsRepository.update(room.id, data);
+      return;
     }
-    await this.roomsRepository.update(room.id, data);
+    const completesPreparation =
+      room.status === RoomStatus.PREPARING && data.status === RoomStatus.VACANT;
+    if (!completesPreparation) {
+      throw new BadRequestException(
+        '房态只能通过签约、收款、退租或整备完成流转',
+      );
+    }
+    // 状态迁移使用数据库当前行作条件，避免与结算作废并发时互相覆盖。
+    const result = await this.roomsRepository.update(
+      { id: room.id, status: RoomStatus.PREPARING },
+      data,
+    );
+    if (!result.affected) {
+      throw new ConflictException('房态已变化，请刷新后重试');
+    }
   }
 
   /** 按当前房源的出租单元数平均分摊上游成本。 */

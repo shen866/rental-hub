@@ -57,4 +57,10 @@ export class WorkOrdersController {
   ) {
     return this.workOrders.complete(id, dto);
   }
+
+  @Post(':id/cancel')
+  @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
+  cancel(@Param('id', ParseUUIDPipe) id: string) {
+    return this.workOrders.cancel(id);
+  }
 }

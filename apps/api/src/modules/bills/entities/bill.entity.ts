@@ -15,7 +15,6 @@ import { Lease } from '../../leases/entities/lease.entity';
 import { BillItem } from './bill-item.entity';
 import { Payment } from './payment.entity';
 import { PaymentAllocation } from './payment-allocation.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销（WRITTEN_OFF 保留处置事实，允许追缴回收） */
 export enum BillStatus {
@@ -42,7 +41,7 @@ export enum BillSource {
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
-export class Bill extends OrganizationScopedEntity {
+export class Bill {
   /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
   @Column('decimal', {
     precision: 12,

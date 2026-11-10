@@ -9,7 +9,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Room } from './room.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 export enum PricingMode {
   UTILITY_MARGIN = 'UTILITY_MARGIN',
@@ -48,7 +47,7 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
   unique: true,
   where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
 })
-export class Apartment extends OrganizationScopedEntity {
+export class Apartment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

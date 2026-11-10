@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Descriptions, Flex } from 'antd';
+import { Alert, Card, Descriptions, Flex } from 'antd';
 import type { Settlement } from '@rental-hub/api-client';
 import { EnumStatusTag, StatusTag } from '../../../components';
 import { BILL_STATUS } from '../../../constants/enums';
@@ -11,9 +11,8 @@ import { formatAmount, formatDate } from '../../../lib/format';
 interface TenantSettlementCardProps {
   settlement: Settlement | null;
   bill: SettlementBillView | undefined;
-  /** 周期账单未收金额（> 0 时展示去收款提醒） */
+  /** 周期账单未收金额（> 0 时展示未收提醒） */
   unpaidAmount: number;
-  onCollect: () => void;
 }
 
 /** 租客侧结算单：结算口径摘要 + 轧差结算账单明细 */
@@ -21,7 +20,6 @@ export default function TenantSettlementCard({
   settlement,
   bill,
   unpaidAmount,
-  onCollect,
 }: TenantSettlementCardProps) {
   if (!settlement) return null;
   const isDaily = settlement.rentSettlementMode === 'DAILY';
@@ -93,11 +91,6 @@ export default function TenantSettlementCard({
           showIcon
           title={`周期账单未收 ${formatAmount(unpaidAmount)} 元`}
           description="原周期账单保持不变，请到账单列表按原额继续收取。"
-          action={
-            <Button type="primary" onClick={onCollect}>
-              去收款
-            </Button>
-          }
         />
       )}
     </>

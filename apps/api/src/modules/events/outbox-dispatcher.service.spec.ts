@@ -7,6 +7,8 @@ import { OutboxEvent, OutboxStatus } from './outbox-event.entity';
 type RepoMock = {
   createQueryBuilder: jest.Mock;
   update: jest.Mock;
+  findOneBy: jest.Mock;
+  findOneByOrFail: jest.Mock;
 };
 
 type QbMock = {
@@ -53,6 +55,8 @@ describe('OutboxDispatcher', () => {
     repo = {
       createQueryBuilder: jest.fn().mockReturnValue(qb),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
+      findOneBy: jest.fn(),
+      findOneByOrFail: jest.fn(),
     };
     bus = { deliver: jest.fn().mockResolvedValue(undefined) };
     // 关键：领取查询必须走 dataSource.transaction（FOR UPDATE 需事务内执行）
@@ -199,5 +203,38 @@ describe('OutboxDispatcher', () => {
       attempts: 2,
       lastError: null,
     });
+  });
+
+  it('人工重放以 FAILED 为条件恢复 PENDING，并开启新的重试预算', async () => {
+    const replayed = buildEvent({
+      status: OutboxStatus.PENDING,
+      lastError: '持久性故障',
+    });
+    repo.findOneByOrFail.mockResolvedValue(replayed);
+    const schedule = jest
+      .spyOn(
+        dispatcher as unknown as { scheduleDispatch: () => void },
+        'scheduleDispatch',
+      )
+      .mockImplementation(() => {});
+
+    await expect(dispatcher.replayFailed('evt1')).resolves.toBe(replayed);
+
+    expect(repo.update).toHaveBeenCalledWith(
+      { id: 'evt1', status: OutboxStatus.FAILED },
+      { status: OutboxStatus.PENDING, attempts: 0, dispatchedAt: null },
+    );
+    expect(schedule).toHaveBeenCalled();
+  });
+
+  it('非 FAILED 事件不能重放', async () => {
+    repo.update.mockResolvedValue({ affected: 0 });
+    repo.findOneBy.mockResolvedValue(
+      buildEvent({ status: OutboxStatus.DISPATCHED }),
+    );
+
+    await expect(dispatcher.replayFailed('evt1')).rejects.toThrow(
+      '仅投递失败的事件可以重放',
+    );
   });
 });

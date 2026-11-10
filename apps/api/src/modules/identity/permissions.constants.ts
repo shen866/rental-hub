@@ -30,6 +30,7 @@ export const PERMISSIONS = {
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',
   DATA_EXPORT: 'data:export',
+  OUTBOX_REPLAY: 'outbox:replay',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
