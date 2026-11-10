@@ -65,13 +65,21 @@ export const EFFECTIVE_LEASE_STATUSES = [
   LeaseStatus.EXPIRED,
 ];
 
+/** 占用房间的租约：待首款预定与退租中同样不得被上游退出流程遗漏。 */
+export const OCCUPYING_LEASE_STATUSES = [
+  LeaseStatus.PENDING_PAYMENT,
+  LeaseStatus.ACTIVE,
+  LeaseStatus.EXPIRED,
+  LeaseStatus.TERMINATING,
+];
+
 /** 租约：房间与租客之间的一段租赁关系 */
 @Entity('leases')
 @Index(['roomId', 'status'])
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index('uq_leases_room_active', ['roomId'], {
   unique: true,
-  where: "status IN ('PENDING_PAYMENT','ACTIVE','EXPIRED')",
+  where: "status IN ('PENDING_PAYMENT','ACTIVE','EXPIRED','TERMINATING')",
 })
 // 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
 @Index('uq_leases_ref', ['ref'], {

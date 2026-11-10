@@ -69,7 +69,7 @@ describe('RenewMasterLeaseService', () => {
     masterLeaseRepo = {
       create: jest.fn((data) => data),
       save: jest.fn((data) => Promise.resolve({ id: 'ml2', ...data })),
-      update: jest.fn(),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
       findOne: jest.fn().mockResolvedValue(oldLease),
     };
     leaseRepo = { find: jest.fn().mockResolvedValue([]) };
@@ -154,9 +154,10 @@ describe('RenewMasterLeaseService', () => {
         status: MasterLeaseStatus.DRAFT,
       }),
     );
-    expect(masterLeaseRepo.update).toHaveBeenCalledWith('ml1', {
-      status: MasterLeaseStatus.RENEWED,
-    });
+    expect(masterLeaseRepo.update).toHaveBeenCalledWith(
+      { id: 'ml1', status: expect.anything() },
+      { status: MasterLeaseStatus.RENEWED },
+    );
     expect(masterLeasesService.activateMasterLeaseRecord).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ id: 'ml2' }),
@@ -256,5 +257,18 @@ describe('RenewMasterLeaseService', () => {
       '存在不定期分租，请先明确租约结束日再续租',
     );
     expect(masterLeaseRepo.save).not.toHaveBeenCalled();
+  });
+
+  it('锁后发现旧合同已 RENEWED 时拒绝重复续租和押金结转', async () => {
+    masterLeaseRepo.findOne.mockResolvedValue({
+      ...oldLease,
+      status: MasterLeaseStatus.RENEWED,
+    });
+
+    await expect(service.execute('ml1', dto)).rejects.toThrow(
+      '仅生效中的拿房合同可以续租',
+    );
+    expect(masterLeaseRepo.save).not.toHaveBeenCalled();
+    expect(landlordDepositService.recordTransaction).not.toHaveBeenCalled();
   });
 });

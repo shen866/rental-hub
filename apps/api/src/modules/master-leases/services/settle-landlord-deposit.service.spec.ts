@@ -6,6 +6,7 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { LandlordDepositTransactionType } from '../entities/landlord-deposit-transaction.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
+import { MasterLease } from '../entities/master-lease.entity';
 import { depositAvailable } from '../../../common/utils/money.util';
 import { SettleLandlordDepositService } from './settle-landlord-deposit.service';
 
@@ -55,8 +56,15 @@ describe('SettleLandlordDepositService', () => {
         {
           provide: DataSource,
           useValue: {
-            // 无外部事务时服务自包事务（ADR-002 同事务写 outbox）
-            transaction: jest.fn((cb: (manager: unknown) => unknown) => cb({})),
+            // 无外部事务时服务自包事务，并在事务内锁定父合同。
+            transaction: jest.fn((cb: (manager: unknown) => unknown) =>
+              cb({
+                getRepository: (entity: unknown) =>
+                  entity === MasterLease
+                    ? { findOne: jest.fn().mockResolvedValue({ id: 'ml1' }) }
+                    : undefined,
+              }),
+            ),
           },
         },
         { provide: MasterLeasesService, useValue: masterLeasesService },

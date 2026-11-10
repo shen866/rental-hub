@@ -49,8 +49,13 @@ export default function BillActions({
     if (result) void confirm.mutateAsync();
   };
   const collectible =
-    ['UNPAID', 'PARTIAL', 'WRITTEN_OFF'].includes(bill.status) &&
+    ['UNPAID', 'PARTIAL', 'PENDING', 'WRITTEN_OFF'].includes(bill.status) &&
+    bill.totalAmount > 0 &&
     bill.collectibleAmount > 0;
+  const refundable =
+    bill.refundAvailable > 0 &&
+    (bill.status === 'REFUND_PENDING' ||
+      (bill.source === 'SETTLEMENT' && bill.totalAmount < 0));
 
   return (
     <>
@@ -74,9 +79,9 @@ export default function BillActions({
             收款
           </Button>
         )}
-        {bill.status === 'REFUND_PENDING' && bill.refundAvailable > 0 && (
+        {refundable && (
           <Button color="danger" onClick={() => onAction('refund')}>
-            退款
+            登记退付
           </Button>
         )}
       </div>

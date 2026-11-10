@@ -30,7 +30,9 @@ export default function BusinessTodos() {
   const paymentBills = [
     ...(unpaid.data?.data.items ?? []),
     ...(partial.data?.data.items ?? []),
-  ].sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  ]
+    .filter((bill) => bill.totalAmount > 0)
+    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
   const meterBills = meter.data?.data.items ?? [];
   const overduePayments = paymentBills.filter(
     (bill) => bill.dueDate && dayjs(bill.dueDate).isBefore(dayjs(), 'day'),
@@ -46,8 +48,7 @@ export default function BusinessTodos() {
       .map((bill) => bill.lease?.roomId)
       .filter(Boolean),
   );
-  const paymentCount =
-    (unpaid.data?.data.total ?? 0) + (partial.data?.data.total ?? 0);
+  const paymentCount = paymentBills.length;
   const paymentAmount = paymentBills.reduce(
     (sum, bill) => sum + Math.max(0, bill.confirmedAmount - bill.paidAmount),
     0,

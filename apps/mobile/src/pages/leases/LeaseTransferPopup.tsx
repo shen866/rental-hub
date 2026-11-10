@@ -18,9 +18,15 @@ import type {
   TransferLeaseDtoTerminationReason,
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
+import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
+import {
+  createCheckoutSettlementInitialValues,
+  toCheckoutSettlementDto,
+  type CheckoutSettlementFormValues,
+} from '../../lib/checkout-settlement';
 import { getErrorMessage, today } from '../../lib/format';
 
-interface TransferForm {
+interface TransferForm extends CheckoutSettlementFormValues {
   targetRoomId: string[];
   newEndDate: string;
   terminateDate: string;
@@ -48,21 +54,28 @@ export default function LeaseTransferPopup({
     { query: { enabled: visible } },
   );
   const mutation = useMutation({
-    mutationFn: (values: TransferForm) =>
-      leaseTransferControllerTransfer(lease.id, {
+    mutationFn: (values: TransferForm) => {
+      const targetRoom = rooms.data?.data.items.find(
+        (room) => room.id === values.targetRoomId[0],
+      );
+      const managementMode =
+        targetRoom?.apartment?.pricingMode === 'MANAGEMENT_FEE';
+      return leaseTransferControllerTransfer(lease.id, {
+        ...toCheckoutSettlementDto(values),
         targetRoomId: values.targetRoomId[0],
         newEndDate: values.newEndDate,
         terminateDate: values.terminateDate,
         terminationReason: values.terminationReason[0],
+        rentCycle: lease.rentCycle,
         rentAmount: Number(values.rentAmount),
-        finalWaterReading: values.finalWaterReading
-          ? Number(values.finalWaterReading)
-          : undefined,
-        finalPowerReading: values.finalPowerReading
-          ? Number(values.finalPowerReading)
-          : undefined,
-        inspectionNote: values.inspectionNote,
-      }),
+        paymentDay: lease.paymentDay,
+        managementFee: managementMode ? lease.managementFee : 0,
+        waterUnitPrice: managementMode ? undefined : lease.waterUnitPrice,
+        powerUnitPrice: managementMode ? undefined : lease.powerUnitPrice,
+        roomDepositAmount: lease.depositAmount,
+        keyDepositAmount: lease.keyDepositAmount,
+      });
+    },
     onSuccess: async ({ data }) => {
       Toast.show({ icon: 'success', content: '换房完成' });
       onClose();
@@ -95,6 +108,7 @@ export default function LeaseTransferPopup({
         </p>
         <Form
           initialValues={{
+            ...createCheckoutSettlementInitialValues(),
             terminateDate: today(),
             newEndDate: lease.endDate ?? '',
             terminationReason: ['MUTUAL'],
@@ -148,23 +162,7 @@ export default function LeaseTransferPopup({
           <Form.Item name="rentAmount" label="新租约每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          <Form.Item name="finalWaterReading" label="原房终表水读数">
-            <Input
-              type="number"
-              inputMode="decimal"
-              placeholder="按表计情况填写"
-            />
-          </Form.Item>
-          <Form.Item name="finalPowerReading" label="原房终表电读数">
-            <Input
-              type="number"
-              inputMode="decimal"
-              placeholder="按表计情况填写"
-            />
-          </Form.Item>
-          <Form.Item name="inspectionNote" label="验收说明">
-            <Input placeholder="可选" />
-          </Form.Item>
+          <CheckoutSettlementFields />
         </Form>
       </div>
     </Popup>

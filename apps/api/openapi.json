@@ -1,6 +1,35 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/api/v1/staff/outbox/{id}/replay": {
+      "post": {
+        "operationId": "OutboxController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutboxEvent"
+                }
+              }
+            }
+          }
+        },
+        "summary": "重放投递耗尽的领域事件",
+        "tags": ["Outbox"]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "HealthController_liveness",
@@ -5456,6 +5485,34 @@
         "tags": ["WorkOrders"]
       }
     },
+    "/api/v1/staff/work-orders/{id}/cancel": {
+      "post": {
+        "operationId": "WorkOrdersController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["WorkOrders"]
+      }
+    },
     "/api/v1/staff/imports/migration/template": {
       "get": {
         "operationId": "MigrationImportsController_downloadTemplate",
@@ -6065,6 +6122,65 @@
       }
     },
     "schemas": {
+      "OutboxEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "eventType": {
+            "type": "string",
+            "description": "事件类型（见 domain-event.ts 的 DomainEventType）"
+          },
+          "aggregateType": {
+            "type": "string",
+            "description": "聚合类型，取值见 events/domain-event.ts 的 AggregateType"
+          },
+          "aggregateId": {
+            "type": "string",
+            "description": "聚合根 ID"
+          },
+          "payload": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "事件负载（jsonb）"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["PENDING", "DISPATCHED", "FAILED"]
+          },
+          "attempts": {
+            "type": "number",
+            "description": "已尝试投递次数"
+          },
+          "dispatchedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "lastError": {
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次投递错误信息"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "eventType",
+          "aggregateType",
+          "aggregateId",
+          "payload",
+          "status",
+          "attempts",
+          "dispatchedAt",
+          "lastError",
+          "createdAt"
+        ]
+      },
       "Role": {
         "type": "object",
         "properties": {
@@ -12278,6 +12394,10 @@
           "paidAmount": {
             "type": "number"
           },
+          "openingPaidAmount": {
+            "type": "number",
+            "description": "历史累计已付：不创建虚构付款流水，不计入迁入后的现金支出。"
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -12335,6 +12455,7 @@
           "status",
           "totalAmount",
           "paidAmount",
+          "openingPaidAmount",
           "masterLease",
           "items",
           "disbursements",

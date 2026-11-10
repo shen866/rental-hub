@@ -133,7 +133,10 @@ export type CheckoutTestHarness = {
     recordBillPayment: jest.Mock;
     recordRefund: jest.Mock;
   };
-  apartmentsService: { setCurrentMasterLease: jest.Mock };
+  apartmentsService: {
+    setCurrentMasterLease: jest.Mock;
+    updateStatusFromMasterLease: jest.Mock;
+  };
   outbox: { record: jest.Mock };
   manager: EntityManager;
 };
@@ -200,7 +203,10 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       return Promise.resolve({ id: 'refund-1' });
     }),
   };
-  const apartmentsService = { setCurrentMasterLease: jest.fn() };
+  const apartmentsService = {
+    setCurrentMasterLease: jest.fn(),
+    updateStatusFromMasterLease: jest.fn(),
+  };
   const outbox = { record: jest.fn() };
 
   const repoMap = new Map<unknown, RepoMock>([

@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import {
-  EFFECTIVE_LEASE_STATUSES,
+  OCCUPYING_LEASE_STATUSES,
   Lease,
 } from '../../leases/entities/lease.entity';
 import { ExpenseEngineService } from '../../expenses';
@@ -48,20 +48,44 @@ export class RenewMasterLeaseService {
     }
 
     const newLeaseId = await this.dataSource.transaction(async (manager) => {
-      await manager.getRepository(MasterLease).findOne({
+      const currentLease = await manager.getRepository(MasterLease).findOne({
         where: { id: oldLease.id },
         lock: { mode: 'pessimistic_write' },
       });
+      if (
+        !currentLease ||
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentLease.status)
+      ) {
+        throw new BadRequestException('仅生效中的拿房合同可以续租');
+      }
+      const lockedSuccessorStart = startOfDay(currentLease.endDate).add(
+        1,
+        'day',
+      );
+      if (!startOfDay(dto.endDate).isAfter(lockedSuccessorStart, 'day')) {
+        throw new BadRequestException('续租结束日必须晚于衔接开始日');
+      }
       await this.assertSuccessorCoversLeases(
-        oldLease.apartmentId,
+        currentLease.apartmentId,
         dto.endDate,
         manager,
       );
-      const newLease = await this.createSuccessorLease(oldLease, dto, manager);
+      const newLease = await this.createSuccessorLease(
+        currentLease,
+        dto,
+        manager,
+      );
       // 旧合同置 RENEWED（不生效、退出排他索引）
-      await manager.getRepository(MasterLease).update(oldLease.id, {
-        status: MasterLeaseStatus.RENEWED,
-      });
+      const renewed = await manager.getRepository(MasterLease).update(
+        {
+          id: currentLease.id,
+          status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
+        },
+        { status: MasterLeaseStatus.RENEWED },
+      );
+      if (!renewed.affected) {
+        throw new BadRequestException('拿房合同状态已变化，请刷新后重试');
+      }
       // 新合同激活：接过排他与 Apartment.currentMasterLeaseId
       const activeLease =
         await this.masterLeasesService.activateMasterLeaseRecord(
@@ -72,7 +96,7 @@ export class RenewMasterLeaseService {
         activeLease,
         manager,
       );
-      await this.carryOverLandlordDeposit(oldLease, newLease, manager);
+      await this.carryOverLandlordDeposit(currentLease, newLease, manager);
       // 新合同首期应付（游标懒收养：起收租日期起首期，未来起租则空转）
       await this.expenseEngine.billExpensesUpTo(activeLease.id, { manager });
       return newLease.id;
@@ -122,7 +146,7 @@ export class RenewMasterLeaseService {
     const leases = await manager.getRepository(Lease).find({
       where: {
         room: { apartmentId },
-        status: In(EFFECTIVE_LEASE_STATUSES),
+        status: In(OCCUPYING_LEASE_STATUSES),
       },
     });
     if (leases.some((lease) => lease.endDate === null)) {

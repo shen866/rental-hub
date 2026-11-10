@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
+  NotFoundException,
   OnApplicationBootstrap,
   OnApplicationShutdown,
 } from '@nestjs/common';
@@ -114,6 +116,29 @@ export class OutboxDispatcher
         .setLock('pessimistic_write')
         .getMany(),
     );
+  }
+
+  /** 人工重放耗尽事件：重置本轮预算并保留 lastError 供追溯。 */
+  async replayFailed(eventId: string): Promise<OutboxEvent> {
+    const replayed = await this.dataSource.transaction(async (manager) => {
+      const repository = manager.getRepository(OutboxEvent);
+      const claimed = await repository.update(
+        { id: eventId, status: OutboxStatus.FAILED },
+        {
+          status: OutboxStatus.PENDING,
+          attempts: 0,
+          dispatchedAt: null,
+        },
+      );
+      if (!claimed.affected) {
+        const current = await repository.findOneBy({ id: eventId });
+        if (!current) throw new NotFoundException('事件不存在');
+        throw new BadRequestException('仅投递失败的事件可以重放');
+      }
+      return repository.findOneByOrFail({ id: eventId });
+    });
+    this.scheduleDispatch();
+    return replayed;
   }
 
   /** 投递单条：成功标记 DISPATCHED，失败 attempts+1（达上限 FAILED） */

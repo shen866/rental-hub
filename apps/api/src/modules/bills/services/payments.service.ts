@@ -334,6 +334,10 @@ export class PaymentsService {
 
     const totalAmount = addMoney(...bill.items.map((item) => item.amount));
     const paymentFacts = bill.allocations ?? bill.payments ?? [];
+    const cashPaidAmount = addMoney(
+      bill.openingPaidAmount ?? 0,
+      ...paymentFacts.map((fact) => fact.amount),
+    );
     const netPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
       ...paymentFacts.map((fact) => addMoney(fact.amount, fact.discountAmount)),
@@ -397,11 +401,11 @@ export class PaymentsService {
             (a, b) =>
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
           )[0];
-      const shares = allocateDepositShares(bill.items, netPaidAmount);
+      const shares = allocateDepositShares(bill.items, cashPaidAmount);
       for (const deposit of activeDeposits) {
         const share = deposit.itemId
           ? (shares.get(deposit.itemId) ?? 0)
-          : Math.min(netPaidAmount, deposit.amount);
+          : Math.min(cashPaidAmount, deposit.amount);
         await this.depositService.syncChargeFromBill(
           deposit.id,
           share,
@@ -683,6 +687,12 @@ export class PaymentsService {
           throw new BadRequestException(
             `退款金额不能超过可退金额 ¥${available.toFixed(2)}`,
           );
+        const involvedBillIds = [
+          ...new Set(allocations.map((allocation) => allocation.billId)),
+        ];
+        for (const billId of involvedBillIds)
+          await this.depositService.assertReversibleByBill(billId, manager);
+
         const grossAllocated = addMoney(
           ...allocations
             .filter((allocation) => allocation.amount > 0)
@@ -928,6 +938,7 @@ export class PaymentsService {
             leaseId,
             status: In([
               BillStatus.UNPAID,
+              BillStatus.PARTIAL,
               BillStatus.PENDING,
               BillStatus.WRITTEN_OFF,
             ]),

@@ -11,7 +11,7 @@ export const roomStatusLabels: Record<string, string> = {
   VACANT: '空置',
   RESERVED: '已预定',
   OCCUPIED: '已租',
-  PREPARING: '停用',
+  PREPARING: '退租整备中',
   EXITED: '已退出',
 };
 
@@ -35,6 +35,12 @@ export const leaseStatusLabels: Record<string, string> = {
   TERMINATED_EARLY: '提前退租',
   EXPIRED: '已到期',
   RENEWED: '已续租',
+  VOID: '已作废',
+};
+
+export const checkoutStatusLabels: Record<string, string> = {
+  INSPECTED: '待结算',
+  SETTLED: '已结算',
   VOID: '已作废',
 };
 

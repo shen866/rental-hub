@@ -104,10 +104,14 @@ export default function BillsPage() {
                   </strong>
                 </div>
                 <div className="metric">
-                  <span className="metric-label">待收余额</span>
+                  <span className="metric-label">
+                    {bill.totalAmount < 0 ? '待退金额' : '待收余额'}
+                  </span>
                   <strong className="metric-value income">
                     {formatMoney(
-                      Math.max(0, bill.confirmedAmount - bill.paidAmount),
+                      bill.totalAmount < 0
+                        ? Math.max(0, bill.paidAmount - bill.totalAmount)
+                        : Math.max(0, bill.confirmedAmount - bill.paidAmount),
                     )}
                   </strong>
                 </div>

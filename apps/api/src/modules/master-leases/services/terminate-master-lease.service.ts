@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { depositAvailable, subMoney } from '../../../common/utils/money.util';
@@ -64,20 +65,25 @@ export class TerminateMasterLeaseService {
     operatorId: string,
     options?: TerminateMasterLeaseOptions,
   ): Promise<TerminateMasterLeaseResult> {
-    const masterLease = await this.masterLeasesService.getById(id);
     const allowedStatuses = options?.allowTerminating
       ? [...EFFECTIVE_MASTER_LEASE_STATUSES, MasterLeaseStatus.TERMINATING]
       : EFFECTIVE_MASTER_LEASE_STATUSES;
-    if (!allowedStatuses.includes(masterLease.status)) {
-      throw new BadRequestException('仅生效中的拿房合同可以退房');
-    }
-    await this.assertNoBlockingLeases(masterLease);
     if (dto.paymentAmount && !dto.paymentMethod) {
       throw new BadRequestException('结清应付时必须指定付款方式');
     }
 
     const { checkoutId, settlementId } = await this.dataSource.transaction(
       async (manager) => {
+        // 状态判断、占用检查和资金副作用均在父合同锁内，拦截并发重复退房。
+        const masterLease = await manager.getRepository(MasterLease).findOne({
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!masterLease) throw new NotFoundException('拿房合同不存在');
+        if (!allowedStatuses.includes(masterLease.status)) {
+          throw new BadRequestException('仅生效中的拿房合同可以退房');
+        }
+        await this.assertNoBlockingLeases(masterLease);
         const checkout = await this.landlordCheckout.createInspectedCheckout(
           {
             masterLeaseId: id,
@@ -138,7 +144,7 @@ export class TerminateMasterLeaseService {
   private async assertNoBlockingLeases(
     masterLease: MasterLease,
   ): Promise<void> {
-    const blockingLeases = await this.leaseQueries.findEffectiveByApartment(
+    const blockingLeases = await this.leaseQueries.findOccupyingByApartment(
       masterLease.apartmentId,
     );
     if (blockingLeases.length === 0) return;

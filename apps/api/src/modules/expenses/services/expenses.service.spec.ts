@@ -201,7 +201,7 @@ describe('ExpensesService.void / remove', () => {
     );
   });
 
-  it('存在付款流水的应付不允许作废', async () => {
+  it('仍有净已付金额的应付不允许作废', async () => {
     expensesRepo.findOne.mockResolvedValue({
       id: 'e1',
       status: ExpenseStatus.UNPAID,
@@ -210,7 +210,7 @@ describe('ExpensesService.void / remove', () => {
     });
     disbursementsRepo.existsBy.mockResolvedValue(true);
     await expect(service.void('e1')).rejects.toThrow(
-      '该应付存在付款流水，不能作废；请先冲正相关流水',
+      '该应付存在已付 ¥500.00，不能作废；请先调整已付',
     );
     expect(expenseItemsRepo.update).not.toHaveBeenCalled();
   });
@@ -225,6 +225,25 @@ describe('ExpensesService.void / remove', () => {
     await expect(service.void('e1')).rejects.toThrow(
       '该应付存在已付 ¥300.00，不能作废；请先调整已付',
     );
+  });
+
+  it('完整冲正后净已付为零时允许作废并保留流水', async () => {
+    expensesRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.UNPAID,
+      totalAmount: 1000,
+      paidAmount: 0,
+      revision: 2,
+    });
+    disbursementsRepo.existsBy.mockResolvedValue(true);
+    expenseItemsRepo.findBy.mockResolvedValue([]);
+
+    await service.void('e1');
+
+    expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+      status: ExpenseStatus.VOID,
+      revision: 3,
+    });
   });
 });
 

@@ -49,7 +49,7 @@ export default function CheckoutTodoList({
                 <span>退房日 {formatDate(checkout.terminateDate)}</span>
                 {lease && (
                   <>
-                    <strong className="todo-list-action">查看合同</strong>
+                    <strong className="todo-list-action">办理结算</strong>
                     <RightOutline />
                   </>
                 )}
@@ -60,7 +60,7 @@ export default function CheckoutTodoList({
             <button
               className="todo-list-item"
               key={checkout.id}
-              onClick={() => void navigate(`/leases/${lease.id}`)}
+              onClick={() => void navigate(`/checkouts/${checkout.id}`)}
             >
               {content}
             </button>

@@ -20,6 +20,7 @@ import {
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
+import RoomPreparationAction from './RoomPreparationAction';
 
 const currentLeaseStatuses = [
   'PENDING_PAYMENT',
@@ -174,6 +175,9 @@ export default function RoomDetailPage() {
                 ]}
               />
             </Section>
+            {room.status === 'PREPARING' && (
+              <RoomPreparationAction roomId={room.id} />
+            )}
             {room.status === 'VACANT' &&
               room.apartment?.status === 'DELIVERED' && (
                 <Button

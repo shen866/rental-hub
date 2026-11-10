@@ -5,7 +5,6 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import {
   AmountConfirmation,
@@ -115,12 +114,10 @@ export class SettlementBillService {
       where: { id: billId },
       lock: { mode: 'pessimistic_write' },
     });
-    const cashFlow = await manager.getRepository(PaymentAllocation).findOne({
-      where: { billId },
-      select: { id: true },
-    });
-    if (cashFlow || (bill && (bill.paidAmount ?? 0) !== 0))
-      throw new BadRequestException('结算账单已发生收款或退款，不能作废退租');
+    if (bill && (bill.paidAmount ?? 0) !== 0) {
+      throw new BadRequestException('结算账单仍有净收付，不能作废退租');
+    }
+    // 已完整冲正的正负核销流水保留审计，不再永久阻止状态补偿。
     await manager.getRepository(BillItem).update({ billId }, { amount: 0 });
     await billRepo.update(billId, {
       status: BillStatus.VOID,
@@ -226,13 +223,14 @@ export class SettlementBillService {
       (candidate) => candidate.id === deposit.itemId,
     );
     if (!item) return;
-    const netPaidAmount = addMoney(
+    // 押金应收只能保留真实现金；减免可结清账单，但不能形成可退押金。
+    const cashPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
-      ...(bill.allocations ?? bill.payments ?? []).map((allocation) =>
-        addMoney(allocation.amount, allocation.discountAmount),
+      ...(bill.allocations ?? bill.payments ?? []).map(
+        (allocation) => allocation.amount,
       ),
     );
-    const share = allocateDepositShares(bill.items ?? [], netPaidAmount).get(
+    const share = allocateDepositShares(bill.items ?? [], cashPaidAmount).get(
       deposit.itemId,
     );
     await manager

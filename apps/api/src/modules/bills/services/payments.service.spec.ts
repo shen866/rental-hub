@@ -16,7 +16,7 @@ import {
   LeaseQueryService,
 } from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { BillItem } from '../entities/bill-item.entity';
+import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
@@ -328,6 +328,77 @@ describe('PaymentsService', () => {
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd-key',
         0,
+        expect.anything(),
+        null,
+        null,
+      );
+    });
+
+    it('独立押金账单的减免只结清账单，不生成押金 CHARGE', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        openingPaidAmount: 0,
+        items: [{ id: 'i-room', category: BillCategory.DEPOSIT, amount: 1000 }],
+        payments: [{ amount: 900, discountAmount: 100 }],
+      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd-room',
+          itemId: 'i-room',
+          amount: 1000,
+          status: DepositStatus.PARTIAL,
+        },
+      ]);
+
+      await service.refreshBillTotals('b1');
+
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: 1000,
+        confirmedAmount: 1000,
+        paidAmount: 1000,
+        status: BillStatus.PAID,
+      });
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
+        'd-room',
+        900,
+        expect.anything(),
+        null,
+        null,
+      );
+    });
+
+    it('合并账单的减免只结清账单，押金仍按真实现金分摊', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        openingPaidAmount: 0,
+        items: [
+          { id: 'i-rent', category: BillCategory.RENT, amount: 1000 },
+          { id: 'i-room', category: BillCategory.DEPOSIT, amount: 1000 },
+        ],
+        payments: [{ amount: 1500, discountAmount: 500 }],
+      });
+      depositService.listByBillId.mockResolvedValue([
+        {
+          id: 'd-room',
+          itemId: 'i-room',
+          amount: 1000,
+          status: DepositStatus.PARTIAL,
+        },
+      ]);
+
+      await service.refreshBillTotals('b1');
+
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        totalAmount: 2000,
+        confirmedAmount: 2000,
+        paidAmount: 2000,
+        status: BillStatus.PAID,
+      });
+      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
+        'd-room',
+        500,
         expect.anything(),
         null,
         null,
@@ -824,6 +895,70 @@ describe('PaymentsService', () => {
       );
     });
 
+    it('连续 PARTIAL 收款会继续分摊同一账单的剩余应收', async () => {
+      leaseQueryService.findById.mockResolvedValue(lease);
+      const bill = {
+        id: 'b1',
+        totalAmount: 1000,
+        paidAmount: 0,
+        status: BillStatus.UNPAID,
+        billingDate: new Date('2025-01-01T00:00:00Z'),
+      };
+      const paymentFacts: Array<{ amount: number; discountAmount: number }> =
+        [];
+      let paymentSequence = 0;
+      paymentsRepo.save.mockImplementation((data) =>
+        Promise.resolve({ id: `p${++paymentSequence}`, ...data }),
+      );
+      allocationsRepo.save.mockImplementation((data) => {
+        paymentFacts.push({
+          amount: data.amount,
+          discountAmount: data.discountAmount,
+        });
+        return Promise.resolve(data);
+      });
+      billsRepo.find.mockResolvedValue([bill]);
+      billsRepo.findOne.mockImplementation(() =>
+        Promise.resolve({
+          ...bill,
+          items: [{ amount: bill.totalAmount }],
+          payments: paymentFacts,
+        }),
+      );
+      billsRepo.update.mockImplementation((_id, data) => {
+        Object.assign(bill, data);
+        return Promise.resolve(undefined);
+      });
+
+      await service.recordLeasePayment('l1', 'u1', {
+        requestId: 'partial-1',
+        amount: 300,
+        method: PaymentMethod.CASH,
+      });
+      expect(bill).toMatchObject({
+        paidAmount: 300,
+        status: BillStatus.PARTIAL,
+      });
+
+      await service.recordLeasePayment('l1', 'u1', {
+        requestId: 'partial-2',
+        amount: 300,
+        method: PaymentMethod.CASH,
+      });
+      expect(bill).toMatchObject({
+        paidAmount: 600,
+        status: BillStatus.PARTIAL,
+      });
+      expect(allocationsRepo.save).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ billId: 'b1', amount: 300 }),
+      );
+      const statusFilter = billsRepo.find.mock.calls[1][0].where.status;
+      expect(statusFilter.value).toEqual(
+        expect.arrayContaining([BillStatus.PARTIAL]),
+      );
+    });
+
     it('减免分摊到最后一笔尾差', async () => {
       leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
@@ -1000,6 +1135,45 @@ describe('PaymentsService', () => {
       );
     });
 
+    it('只退未分配余额也在写退款前检查原收款涉及的全部账单', async () => {
+      allocationsRepo.find.mockResolvedValue([
+        { paymentId: 'p1', billId: 'b1', amount: 60, discountAmount: 0 },
+        { paymentId: 'p1', billId: 'b2', amount: 40, discountAmount: 0 },
+      ]);
+
+      await service.recordPaymentRefund('p1', 'u1', {
+        ...input,
+        amount: 20,
+      });
+
+      expect(depositService.assertReversibleByBill).toHaveBeenCalledTimes(2);
+      expect(depositService.assertReversibleByBill).toHaveBeenCalledWith(
+        'b1',
+        expect.anything(),
+      );
+      expect(depositService.assertReversibleByBill).toHaveBeenCalledWith(
+        'b2',
+        expect.anything(),
+      );
+      expect(
+        depositService.assertReversibleByBill.mock.invocationCallOrder[1],
+      ).toBeLessThan(refundsRepo.save.mock.invocationCallOrder[0]);
+      expect(allocationsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('关联押金已处置时拒绝退款且不写退款或负向核销', async () => {
+      depositService.assertReversibleByBill.mockRejectedValue(
+        new BadRequestException('押金已退付、扣减或结转'),
+      );
+
+      await expect(
+        service.recordPaymentRefund('p1', 'u1', input),
+      ).rejects.toThrow(BadRequestException);
+      expect(refundsRepo.save).not.toHaveBeenCalled();
+      expect(allocationsRepo.save).not.toHaveBeenCalled();
+      expect(paymentsRepo.update).not.toHaveBeenCalled();
+    });
+
     it('累计退款不能超过原实收', async () => {
       await expect(
         service.recordPaymentRefund('p1', 'u1', {
@@ -1118,6 +1292,18 @@ describe('PaymentsService', () => {
       await expect(
         service.reversePayment('p1', 'u1', '不存在'),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('关联押金已处置时拒绝冲正且不写红冲流水', async () => {
+      depositService.assertReversibleByBill.mockRejectedValue(
+        new BadRequestException('押金已退付、扣减或结转'),
+      );
+
+      await expect(
+        service.reversePayment('p1', 'u1', '已处置后冲正'),
+      ).rejects.toThrow(BadRequestException);
+      expect(paymentsRepo.save).not.toHaveBeenCalled();
+      expect(allocationsRepo.save).not.toHaveBeenCalled();
     });
 
     it('已退款的收款不能直接冲正', async () => {

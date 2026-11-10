@@ -1,5 +1,10 @@
 import { businessDateStart } from '../../../common/utils/date.util';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -132,23 +137,29 @@ export class LeaseLifecycleService {
   }
 
   /**
-   * 结算作废恢复租约：TERMINATED/TERMINATING → ACTIVE/EXPIRED（按结束日是否已过）。
-   * 返回恢复前状态与房间 id；租约不在可恢复状态时返回 null，供调用方决定是否回退房间占用。
+   * 结算作废恢复租约：TERMINATED/TERMINATED_EARLY/TERMINATING → ACTIVE/EXPIRED。
+   * 在租约行锁内拒绝已续租及其他终态，避免调用方只留下 VOID 单据而租约未恢复。
    */
   async restoreAfterTerminationVoid(
     manager: EntityManager,
     leaseId: string,
-  ): Promise<{ previousStatus: LeaseStatus; roomId: string } | null> {
+  ): Promise<{ previousStatus: LeaseStatus; roomId: string }> {
     const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
+    if (!lease) throw new NotFoundException('租约不存在，无法作废退租');
+    if (lease.status === LeaseStatus.RENEWED) {
+      throw new ConflictException('租约已续租，不能作废原退租并恢复合同');
+    }
     if (
-      !lease ||
-      (lease.status !== LeaseStatus.TERMINATED &&
-        lease.status !== LeaseStatus.TERMINATING)
+      lease.status !== LeaseStatus.TERMINATED &&
+      lease.status !== LeaseStatus.TERMINATED_EARLY &&
+      lease.status !== LeaseStatus.TERMINATING
     ) {
-      return null;
+      throw new ConflictException(
+        `租约当前状态 ${lease.status} 不允许恢复，不能作废退租`,
+      );
     }
     const previousStatus = lease.status;
     const restored =
@@ -156,10 +167,16 @@ export class LeaseLifecycleService {
       startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
         ? LeaseStatus.EXPIRED
         : LeaseStatus.ACTIVE;
-    await manager.getRepository(Lease).update(lease.id, {
-      status: restored,
-      terminatedAt: null,
-    });
+    const result = await manager.getRepository(Lease).update(
+      { id: lease.id, status: previousStatus },
+      {
+        status: restored,
+        terminatedAt: null,
+      },
+    );
+    if (result.affected !== 1) {
+      throw new ConflictException('租约状态已变化，退租作废已回滚');
+    }
     return { previousStatus, roomId: lease.roomId };
   }
 
@@ -181,18 +198,31 @@ export class LeaseLifecycleService {
     if (candidates.length === 0) return { renewedCount: 0, leaseIds: [] };
 
     const renewedAt = new Date();
+    const renewedIds: string[] = [];
     await this.dataSource.transaction(async (manager) => {
       for (const candidate of candidates) {
+        if (!candidate.endDate) continue;
         if (
           candidate.importHandover &&
           candidate.importHandover.managementStatus !== 'MANAGED'
         )
           continue;
-        await manager.getRepository(Lease).update(candidate.id, {
-          endDate: null,
-          originalEndDate: candidate.endDate,
-          autoRenewedAt: renewedAt,
-        });
+        // 候选读取后可能已退租或续租；仅状态与结束日均未变化时才转不定期。
+        const updated = await manager.getRepository(Lease).update(
+          {
+            id: candidate.id,
+            status: LeaseStatus.ACTIVE,
+            autoRenew: true,
+            endDate: candidate.endDate,
+          },
+          {
+            endDate: null,
+            originalEndDate: candidate.endDate,
+            autoRenewedAt: renewedAt,
+          },
+        );
+        if (!updated.affected) continue;
+        renewedIds.push(candidate.id);
         await this.outbox.record(
           {
             eventType: DomainEventType.LeaseAutoRenewed,
@@ -206,8 +236,8 @@ export class LeaseLifecycleService {
     });
 
     return {
-      renewedCount: candidates.length,
-      leaseIds: candidates.map((lease) => lease.id),
+      renewedCount: renewedIds.length,
+      leaseIds: renewedIds,
     };
   }
 

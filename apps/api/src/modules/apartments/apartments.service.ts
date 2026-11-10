@@ -7,15 +7,19 @@ import {
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, ILike, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, ILike, In, Not, Repository } from 'typeorm';
 import { ListOptionDto } from '../../common/dto/list-option.dto';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import {
+  Lease,
+  OCCUPYING_LEASE_STATUSES,
+} from '../leases/entities/lease.entity';
 import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
@@ -216,31 +220,42 @@ export class ApartmentsService {
     }
   }
 
-  /** 确认实际交付：写入当前拿房合同 deliveredAt 并把公寓置为已交付 */
+  /** 确认实际交付：锁后重检上游合同与公寓指针，再同步合同、公寓和房间。 */
   async deliver(apartmentId: string, manager?: EntityManager): Promise<void> {
-    const apartment = await this.apartmentRepo(manager).findOne({
+    const initial = await this.apartmentRepo(manager).findOne({
       where: { id: apartmentId },
     });
-    if (!apartment) throw new NotFoundException('公寓不存在');
-    if (
-      apartment.status !== ApartmentStatus.PENDING_DELIVERY &&
-      apartment.status !== ApartmentStatus.DELIVERY_OVERDUE
-    ) {
-      throw new BadRequestException('仅待交付或交付逾期公寓可以确认交付');
-    }
-    if (!apartment.currentMasterLeaseId) {
+    if (!initial) throw new NotFoundException('公寓不存在');
+    if (!initial.currentMasterLeaseId) {
       throw new BadRequestException('公寓无生效拿房合同，无法确认交付');
     }
 
-    const masterLease = await (manager ?? this.dataSource)
-      .getRepository(MasterLease)
-      .findOne({ where: { id: apartment.currentMasterLeaseId } });
-    if (!masterLease) {
-      throw new BadRequestException('当前拿房合同不存在');
-    }
-
-    await (manager ?? this.dataSource).transaction(async (tx) => {
-      const m = manager ?? tx;
+    const execute = async (m: EntityManager) => {
+      // 锁顺序与激活/续租一致：先拿房合同，再公寓，最后房间。
+      const masterLease = await m.getRepository(MasterLease).findOne({
+        where: { id: initial.currentMasterLeaseId! },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (
+        !masterLease ||
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)
+      ) {
+        throw new BadRequestException('当前拿房合同已失效，无法确认交付');
+      }
+      const apartment = await this.apartmentRepo(m).findOne({
+        where: { id: apartmentId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!apartment) throw new NotFoundException('公寓不存在');
+      if (apartment.currentMasterLeaseId !== masterLease.id) {
+        throw new BadRequestException('公寓当前拿房合同已变化，请刷新后重试');
+      }
+      if (
+        apartment.status !== ApartmentStatus.PENDING_DELIVERY &&
+        apartment.status !== ApartmentStatus.DELIVERY_OVERDUE
+      ) {
+        throw new BadRequestException('仅待交付或交付逾期公寓可以确认交付');
+      }
       await this.masterLeaseLifecycle.markDelivered(
         m,
         masterLease.id,
@@ -250,7 +265,9 @@ export class ApartmentsService {
         status: ApartmentStatus.DELIVERED,
       });
       await this.roomLifecycle.deliverRooms(m, apartmentId);
-    });
+    };
+    if (manager) return execute(manager);
+    await this.dataSource.transaction(execute);
   }
 
   /** 校验公寓当前是否允许维护房间 */
@@ -287,7 +304,10 @@ export class ApartmentsService {
   async remove(id: string): Promise<void> {
     await this.getById(id);
     const activeLeases = await this.leasesRepository.count({
-      where: { room: { apartmentId: id }, status: LeaseStatus.ACTIVE },
+      where: {
+        room: { apartmentId: id },
+        status: In(OCCUPYING_LEASE_STATUSES),
+      },
     });
     if (activeLeases > 0) {
       throw new BadRequestException('公寓内存在生效中的租约，无法删除');

@@ -40,6 +40,7 @@ describe('TerminateMasterLeaseService', () => {
   let service: TerminateMasterLeaseService;
   let checkoutRepo: RepoMock;
   let settlementRepo: RepoMock;
+  let masterLeaseRepo: RepoMock;
   let masterLeasesService: { getById: jest.Mock };
   let apartmentsService: { terminateApartment: jest.Mock };
   let landlordCheckout: {
@@ -47,7 +48,7 @@ describe('TerminateMasterLeaseService', () => {
     createSettlementSnapshot: jest.Mock;
     settleCheckout: jest.Mock;
   };
-  let leaseQueries: { findEffectiveByApartment: jest.Mock };
+  let leaseQueries: { findOccupyingByApartment: jest.Mock };
   let expenseSettlement: { settleUpToTermination: jest.Mock };
   let landlordDepositService: { findByMasterLease: jest.Mock };
   let settleDeposit: { execute: jest.Mock };
@@ -72,6 +73,8 @@ describe('TerminateMasterLeaseService', () => {
   beforeEach(async () => {
     checkoutRepo = createRepoMock();
     settlementRepo = createRepoMock();
+    masterLeaseRepo = createRepoMock();
+    masterLeaseRepo.findOne.mockResolvedValue(masterLease);
     checkoutRepo.findOne.mockResolvedValue({
       id: 'c1',
       status: CheckoutStatus.SETTLED,
@@ -83,8 +86,11 @@ describe('TerminateMasterLeaseService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [Checkout, checkoutRepo],
       [Settlement, settlementRepo],
+      [MasterLease, masterLeaseRepo],
     ]);
-    const manager = {} as EntityManager;
+    const manager = {
+      getRepository: (entity: unknown) => repoMap.get(entity),
+    } as unknown as EntityManager;
     const dataSource = {
       getRepository: (entity: unknown) => repoMap.get(entity),
       transaction: jest.fn((cb: (m: unknown) => unknown) => cb(manager)),
@@ -104,7 +110,7 @@ describe('TerminateMasterLeaseService', () => {
       settleCheckout: jest.fn(),
     };
     leaseQueries = {
-      findEffectiveByApartment: jest.fn().mockResolvedValue([]),
+      findOccupyingByApartment: jest.fn().mockResolvedValue([]),
     };
     expenseSettlement = {
       settleUpToTermination: jest.fn().mockResolvedValue({
@@ -150,7 +156,7 @@ describe('TerminateMasterLeaseService', () => {
   });
 
   it('非生效合同不可退房', async () => {
-    masterLeasesService.getById.mockResolvedValue({
+    masterLeaseRepo.findOne.mockResolvedValue({
       ...masterLease,
       status: MasterLeaseStatus.TERMINATED,
     });
@@ -160,7 +166,7 @@ describe('TerminateMasterLeaseService', () => {
   });
 
   it('清退任务重试时允许从 TERMINATING 继续', async () => {
-    masterLeasesService.getById.mockResolvedValue({
+    masterLeaseRepo.findOne.mockResolvedValue({
       ...masterLease,
       status: MasterLeaseStatus.TERMINATING,
     });
@@ -172,27 +178,30 @@ describe('TerminateMasterLeaseService', () => {
     ).resolves.toBeDefined();
   });
 
-  it('公寓存在生效租约时 409 并返回待清租约列表', async () => {
-    leaseQueries.findEffectiveByApartment.mockResolvedValue([
-      {
-        id: 'l1',
-        roomId: 'r1',
-        room: { roomNo: '101' },
-        status: 'ACTIVE',
-        endDate: utc('2025-06-30'),
-      },
-    ]);
-    const error = await service.execute('ml1', dto, 'u1').catch((e) => e);
-    expect(error).toBeInstanceOf(ConflictException);
-    expect(error.getResponse()).toEqual(
-      expect.objectContaining({
-        blockedLeases: [
-          expect.objectContaining({ leaseId: 'l1', roomNo: '101' }),
-        ],
-      }),
-    );
-    expect(landlordCheckout.createInspectedCheckout).not.toHaveBeenCalled();
-  });
+  it.each(['ACTIVE', 'PENDING_PAYMENT', 'TERMINATING'])(
+    '公寓存在 %s 占用租约时 409 并返回待处理列表',
+    async (status) => {
+      leaseQueries.findOccupyingByApartment.mockResolvedValue([
+        {
+          id: 'l1',
+          roomId: 'r1',
+          room: { roomNo: '101' },
+          status,
+          endDate: utc('2025-06-30'),
+        },
+      ]);
+      const error = await service.execute('ml1', dto, 'u1').catch((e) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error.getResponse()).toEqual(
+        expect.objectContaining({
+          blockedLeases: [
+            expect.objectContaining({ leaseId: 'l1', roomNo: '101', status }),
+          ],
+        }),
+      );
+      expect(landlordCheckout.createInspectedCheckout).not.toHaveBeenCalled();
+    },
+  );
 
   it('退房全流程：验收单 → 应付结算 → 押金清算 → 结算快照 → 合同/公寓终止', async () => {
     const result = await service.execute('ml1', dto, 'u1');

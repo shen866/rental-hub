@@ -113,6 +113,15 @@ export class Expense {
   })
   paidAmount: number;
 
+  /** 历史累计已付：不创建虚构付款流水，不计入迁入后的现金支出。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  openingPaidAmount: number;
+
   @Column({ type: 'varchar', nullable: true })
   note?: string | null;
 

@@ -16,7 +16,10 @@ import {
 } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate, resolvePagination } from '../../common/utils/paginate';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import {
+  Lease,
+  OCCUPYING_LEASE_STATUSES,
+} from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import {
   ListRoomOptionsQueryDto,
@@ -165,7 +168,7 @@ export class RoomsService {
     const activeLeases = await this.leasesRepository.count({
       where: {
         roomId,
-        status: In([LeaseStatus.PENDING_PAYMENT, LeaseStatus.ACTIVE]),
+        status: In(OCCUPYING_LEASE_STATUSES),
       },
     });
     if (activeLeases > 0)
