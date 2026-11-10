@@ -38,12 +38,16 @@ import {
 } from '../dto/pending-summary.dto';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 
 dayjs.extend(utc);
 
 /** 逾期派生口径（T3 决策：不落库、不依赖 cron）：未结清且 dueDate 早于今天 */
-const OPEN_BILL_STATUSES = [BillStatus.UNPAID, BillStatus.PENDING];
+const OPEN_BILL_STATUSES = [
+  BillStatus.UNPAID,
+  BillStatus.PARTIAL,
+  BillStatus.PENDING,
+];
 
 /** 账单列表/计数/分组共用的筛选条件 */
 interface BillFilters {
@@ -515,21 +519,30 @@ export class BillsService {
     }));
   }
 
-  /** 账单详情（附派生 isOverdue） */
+  /** 账单详情：收款流水按本单核销额展示，一笔跨单收款不会重复计入全额。 */
   async getById(id: string) {
     const bill = await this.bills().findOne({
       where: { id },
       relations: {
         lease: { room: { apartment: true }, tenant: true },
         items: true,
-        payments: true,
+        allocations: { payment: true },
       },
     });
     if (!bill || bill.status === BillStatus.UNVERIFIED)
       throw new NotFoundException('账单不存在');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new NotFoundException('账单不存在');
-    return { ...billMoneyView(bill), isOverdue: isBillOverdue(bill) };
+    const payments = (bill.allocations ?? []).map((allocation) => ({
+      ...allocation.payment,
+      billId: bill.id,
+      amount: allocation.amount,
+      discountAmount: allocation.discountAmount,
+    }));
+    return {
+      ...billMoneyView({ ...bill, payments }),
+      isOverdue: isBillOverdue(bill),
+    };
   }
 
   /**
@@ -632,8 +645,13 @@ export class BillsService {
     id: string,
     operatorId: string | null = null,
     reason = '经办人作废',
-  ) {
-    await this.dataSource.transaction(async (manager) => {
+    manager?: EntityManager,
+  ): Promise<Bill | null> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.void(id, operatorId, reason, transaction),
+      );
+    {
       const bill = await this.loadBillForUpdate(manager, id);
       this.assertBillNotInImport(bill);
       this.assertBillVoidable(bill);
@@ -659,7 +677,7 @@ export class BillsService {
         await this.billingCursor.resetIfAfter(
           manager,
           bill.leaseId,
-          bill.billingDate,
+          bill.periodStart,
         );
       }
       // 合并口径下一张账单可挂多笔押金（首期押金条目）；作废时一并清理未收押金台账
@@ -669,7 +687,7 @@ export class BillsService {
           await this.depositService.remove(deposit.id, manager);
         }
       }
-    });
+    }
 
     return this.bills().findOne({ where: { id }, relations: { items: true } });
   }
@@ -702,17 +720,6 @@ export class BillsService {
     return this.dataSource
       .getRepository(BillAudit)
       .find({ where: { billId: id }, order: { createdAt: 'DESC' } });
-  }
-
-  /** 删除账单：仅允许零额的已结清/已作废账单，且必须不存在任何收退款流水（流水是只增台账事实） */
-  async remove(id: string) {
-    await this.dataSource.transaction(async (manager) => {
-      const bill = await this.loadBillForUpdate(manager, id);
-      this.assertBillNotInImport(bill);
-      this.assertBillDeletable(bill);
-      await this.assertNoBillCashFlow(manager, bill, '删除');
-      await manager.getRepository(Bill).delete(id);
-    });
   }
 
   /**
@@ -757,18 +764,6 @@ export class BillsService {
     }
   }
 
-  /** 删除状态前置：仅零额的已结清/已作废账单可删除 */
-  private assertBillDeletable(bill: Bill): void {
-    const isZeroAmountDeletable =
-      (bill.status === BillStatus.PAID || bill.status === BillStatus.VOID) &&
-      bill.totalAmount === 0;
-    if (!isZeroAmountDeletable) {
-      throw new BadRequestException(
-        `当前账单状态不允许删除（状态：${bill.status}，金额：${bill.totalAmount}，已付：${bill.paidAmount}）`,
-      );
-    }
-  }
-
   /**
    * 作废/删除前置：账单存在任何收退款流水或已收金额（含期初已收）时拒绝。
    * 作废只清应收却留已收、删除更会连带抹掉流水证据，都会造成「账单不显示待收、
@@ -779,7 +774,11 @@ export class BillsService {
     bill: Bill,
     action: '作废' | '删除',
   ): Promise<void> {
-    if (await manager.getRepository(Payment).existsBy({ billId: bill.id })) {
+    if (
+      await manager
+        .getRepository(PaymentAllocation)
+        .existsBy({ billId: bill.id })
+    ) {
       throw new BadRequestException(
         `该账单存在收款/退付流水，不能${action}；请通过保留流水的账单调整处理`,
       );

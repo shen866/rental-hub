@@ -24,7 +24,6 @@ import { MasterLeaseLifecycleService } from '../master-leases';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 import {
   Apartment,
-  ApartmentOperationStatus,
   ApartmentStatus,
   EDITABLE_APARTMENT_STATUSES,
   RENTABLE_APARTMENT_STATUSES,
@@ -190,9 +189,8 @@ export class ApartmentsService {
     await this.apartmentRepo(manager).update(apartmentId, {
       currentMasterLeaseId: null,
       status: ApartmentStatus.TERMINATED,
-      operationStatus: ApartmentOperationStatus.NORMAL,
     });
-    await this.roomLifecycle.releaseOccupiedRooms(manager, apartmentId);
+    await this.roomLifecycle.exitRooms(manager, apartmentId);
   }
 
   /** 根据当前拿房合同重新计算并更新公寓状态 */
@@ -242,22 +240,8 @@ export class ApartmentsService {
       await this.apartmentRepo(m).update(apartmentId, {
         status: ApartmentStatus.DELIVERED,
       });
+      await this.roomLifecycle.deliverRooms(m, apartmentId);
     });
-  }
-
-  /** 更新物业经营状态 */
-  async updateOperationStatus(
-    id: string,
-    operationStatus: ApartmentOperationStatus,
-  ): Promise<void> {
-    const apartment = await this.getById(id);
-    if (
-      operationStatus === ApartmentOperationStatus.RENOVATING &&
-      apartment.status !== ApartmentStatus.DELIVERED
-    ) {
-      throw new BadRequestException('仅已交付公寓可标记为装修中');
-    }
-    await this.apartmentsRepository.update(id, { operationStatus });
   }
 
   /** 校验公寓当前是否允许维护房间 */
@@ -286,9 +270,6 @@ export class ApartmentsService {
     if (!apartment) throw new NotFoundException('公寓不存在');
     if (!RENTABLE_APARTMENT_STATUSES.includes(apartment.status)) {
       throw new BadRequestException('当前公寓尚未交付，无法出租');
-    }
-    if (apartment.operationStatus === ApartmentOperationStatus.RENOVATING) {
-      throw new BadRequestException('公寓装修中，无法出租');
     }
     return apartment;
   }

@@ -40,6 +40,16 @@ import { Apartment } from '../apartments/entities/apartment.entity';
 import { Meter, MeterScope } from '../apartments/entities/meter.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
+import { Room } from '../apartments/entities/room.entity';
+import { Landlord } from '../landlords/entities/landlord.entity';
+import { Tenant } from '../tenants/entities/tenant.entity';
+import { MasterLease } from '../master-leases/entities/master-lease.entity';
+import { Expense } from '../expenses/entities/expense.entity';
+import { Payment } from '../bills/entities/payment.entity';
+import { Disbursement } from '../expenses/entities/disbursement.entity';
+import { Deposit } from '../leases/entities/deposit.entity';
+import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
+import { WorkOrder } from '../work-orders/entities/work-order.entity';
 import type {
   MigrationBatchResult,
   MigrationBatchRows,
@@ -268,11 +278,34 @@ export class ImportsService {
     );
   }
 
-  /** 导出系统数据：三张主表按 id keyset 分批读取，避免全表单次加载。 */
+  /** 全量导出各业务领域，关联对象一并保留，供迁移与供应商退出使用。 */
   async exportSystemData(operatorId: string): Promise<Buffer> {
-    const [apartments, leases, bills] = await Promise.all([
+    const [
+      apartments,
+      rooms,
+      landlords,
+      tenants,
+      masterLeases,
+      leases,
+      bills,
+      expenses,
+      payments,
+      disbursements,
+      deposits,
+      landlordDeposits,
+      meters,
+      readings,
+      workOrders,
+    ] = await Promise.all([
       this.loadKeyset(this.dataSource.getRepository(Apartment), {
         rooms: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(Room), { apartment: true }),
+      this.loadKeyset(this.dataSource.getRepository(Landlord), {}),
+      this.loadKeyset(this.dataSource.getRepository(Tenant), {}),
+      this.loadKeyset(this.dataSource.getRepository(MasterLease), {
+        apartment: true,
+        landlord: true,
       }),
       this.loadKeyset(this.dataSource.getRepository(Lease), {
         room: { apartment: true },
@@ -283,23 +316,64 @@ export class ImportsService {
         items: true,
         lease: { room: { apartment: true }, tenant: true },
       }),
+      this.loadKeyset(this.dataSource.getRepository(Expense), {
+        items: true,
+        masterLease: true,
+        apartment: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(Payment), {
+        allocations: { bill: true },
+      }),
+      this.loadKeyset(this.dataSource.getRepository(Disbursement), {
+        expense: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(Deposit), {
+        lease: true,
+        transactions: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(LandlordDeposit), {
+        masterLease: true,
+        transactions: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(Meter), {
+        room: true,
+        apartment: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(MeterReading), {
+        meter: true,
+        lease: true,
+      }),
+      this.loadKeyset(this.dataSource.getRepository(WorkOrder), {
+        room: { apartment: true },
+      }),
     ]);
-    const [meters, readings] = await Promise.all([
-      this.roomMetersOfBills(bills),
-      this.leaseReadingsOfBills(bills),
-    ]);
+    const data = {
+      apartments,
+      rooms,
+      landlords,
+      tenants,
+      masterLeases,
+      leases,
+      bills,
+      expenses,
+      payments,
+      disbursements,
+      deposits,
+      landlordDeposits,
+      meters,
+      readings,
+      workOrders,
+    };
     const workbook = this.parser.buildSheetsWorkbook(
-      buildSystemExportSheets({ apartments, leases, bills, meters, readings }),
+      buildSystemExportSheets(data),
     );
     await this.auditService.record({
       action: 'data.export',
       actorId: operatorId,
       targetType: 'system_data',
-      details: {
-        apartments: apartments.length,
-        leases: leases.length,
-        bills: bills.length,
-      },
+      details: Object.fromEntries(
+        Object.entries(data).map(([key, rows]) => [key, rows.length]),
+      ),
     });
     return workbook;
   }

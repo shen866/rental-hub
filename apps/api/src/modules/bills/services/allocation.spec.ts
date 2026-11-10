@@ -63,7 +63,17 @@ describe('allocatePayment', () => {
     expect(allocations).toEqual([{ billId: 'b1', amount: 0.2, discount: 0 }]);
   });
 
-  it('无账单时不产生任何分摊', () => {
+  it('多付时先完成减免核销，剩余实收进入未分配余额', () => {
+    const bills = [bill('b1', 100)];
+    const result = allocatePayment(bills, 120, 10);
+    expect(result.allocations).toEqual([
+      { billId: 'b1', amount: 90, discount: 10 },
+    ]);
+    expect(result.remainingPayment).toBe(30);
+    expect(result.remainingDiscount).toBe(0);
+  });
+
+  it('无账单时全部实收进入未分配余额', () => {
     const { allocations, fullyPaidBillIds } = allocatePayment([], 100, 0);
     expect(allocations).toEqual([]);
     expect(fullyPaidBillIds).toEqual([]);

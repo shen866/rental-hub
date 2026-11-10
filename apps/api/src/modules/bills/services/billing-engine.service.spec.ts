@@ -26,6 +26,7 @@ import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { SystemState } from '../../setup/entities/system-state.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -243,6 +244,13 @@ describe('BillingEngineService', () => {
       [MeterReading, meterReadingsRepo],
       [Deposit, depositsRepo],
       [Meter, createRepoMock()],
+      [
+        SystemState,
+        {
+          ...createRepoMock(),
+          findOne: jest.fn().mockResolvedValue({ billingLeadDays: 7 }),
+        },
+      ],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -501,10 +509,10 @@ describe('BillingEngineService', () => {
       // 2025-01-01 与 2025-02-01 已有未作废账单（等价于作废后游标回滚），2025-03-01 缺失
       // 同一 repo.find 也服务于账单编号取号（where.ref），此处按 where 形态分流
       billsRepo.find.mockImplementation(
-        ({ where }: { where: { billingDate?: Date; ref?: unknown } }) => {
-          if (!where.billingDate) return Promise.resolve([]);
+        ({ where }: { where: { periodStart?: Date; ref?: unknown } }) => {
+          if (!where.periodStart) return Promise.resolve([]);
           return Promise.resolve(
-            where.billingDate.getTime() <= utc('2025-02-01').getTime()
+            where.periodStart.getTime() <= utc('2025-02-01').getTime()
               ? [{ id: 'b0', items: [{ category: BillCategory.RENT }] }]
               : [],
           );
@@ -516,7 +524,10 @@ describe('BillingEngineService', () => {
       });
       expect(billsRepo.save).toHaveBeenCalledTimes(1);
       expect(billsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ billingDate: utc('2025-03-01') }),
+        expect.objectContaining({
+          billingDate: utc('2025-02-22'),
+          periodStart: utc('2025-03-01'),
+        }),
       );
       expect(billIds).toEqual(['b1']);
       expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
@@ -593,9 +604,9 @@ describe('BillingEngineService', () => {
         ([bill]) => (bill as { billingDate: Date }).billingDate,
       );
       expect(billingDates).toEqual([
-        utc('2025-10-01'),
-        utc('2025-11-01'),
-        utc('2025-12-01'),
+        utc('2025-09-24'),
+        utc('2025-10-25'),
+        utc('2025-11-24'),
       ]);
       expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
         nextBillingDate: utc('2026-01-01'),
@@ -778,9 +789,9 @@ describe('BillingEngineService', () => {
         ([bill]) => (bill as { billingDate: Date }).billingDate,
       );
       expect(billingDates).toEqual([
-        utc('2025-04-01'),
-        utc('2025-05-01'),
-        utc('2025-06-01'),
+        utc('2025-03-25'),
+        utc('2025-04-24'),
+        utc('2025-05-25'),
       ]);
       expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
         nextBillingDate: utc('2025-07-01'),
@@ -1324,6 +1335,13 @@ describe('BillingEngineService', () => {
         [BillItem, billItemsRepo],
         [MeterReading, meterReadingsRepo],
         [Deposit, depositsRepo],
+        [
+          SystemState,
+          {
+            ...createRepoMock(),
+            findOne: jest.fn().mockResolvedValue({ billingLeadDays: 7 }),
+          },
+        ],
       ]);
       const dataSource = {
         getRepository: (entity: unknown) => repos.get(entity),

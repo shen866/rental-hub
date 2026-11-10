@@ -9,14 +9,18 @@ export interface ApartmentImportRowFields {
   apartmentCode: string;
   apartmentName: string;
   address: string;
+  pricingMode: string;
   landlordName: string;
   landlordPhone: string;
   startDate: string;
   endDate: string;
   rentAmount: number;
   rentCycle: string;
+  paymentDay: number;
   rentStartDate: string;
+  escalations: string;
   depositAmount: number;
+  depositPaidAmount: number;
   utilityBillingMode: string;
   waterUnitPrice: number;
   powerUnitPrice: number;

@@ -5,13 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 import { Room, RoomStatus } from '../entities/room.entity';
 
-/**
- * 房间状态唯一写入口：签约/激活占用、退租/拿房终止释放、结算作废恢复、
- * 历史迁入占用与人工编辑都经由此服务；其他域只读房间实体，不再直接写入状态。
- */
 @Injectable()
 export class RoomLifecycleService {
   constructor(
@@ -23,67 +19,130 @@ export class RoomLifecycleService {
     return manager ? manager.getRepository(Room) : this.roomsRepository;
   }
 
-  /**
-   * 签约/激活占用：事务内锁定房间行，仅允许 VACANT → OCCUPIED。
-   * 并发占用失败抛出 409，调用方事务回滚租约、读数与账单。
-   */
+  /** 创建待首款租约时预定空置单元，预定期间禁止其他签约。 */
+  async reserveRoom(
+    manager: EntityManager,
+    roomId: string,
+    reservedUntil: Date,
+  ): Promise<void> {
+    const room = await this.lockRoom(manager, roomId);
+    if (room.status !== RoomStatus.VACANT)
+      throw new ConflictException('仅可出租单元可以签约');
+    await this.roomRepo(manager).update(roomId, {
+      status: RoomStatus.RESERVED,
+      reservedUntil,
+      vacantSince: null,
+    });
+  }
+
+  /** 首期款全部核销后，将已预定单元转为在租。 */
+  async occupyReservedRoom(
+    manager: EntityManager,
+    roomId: string,
+  ): Promise<void> {
+    const room = await this.lockRoom(manager, roomId);
+    if (![RoomStatus.RESERVED, RoomStatus.OCCUPIED].includes(room.status))
+      throw new ConflictException('房间未处于待首款或续租占用状态');
+    await this.roomRepo(manager).update(roomId, {
+      status: RoomStatus.OCCUPIED,
+      reservedUntil: null,
+      vacantSince: null,
+    });
+  }
+
+  /** 历史迁入直接建立在住单元，不产生首款流程。 */
   async occupyVacantRoom(
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
-    if (room.status !== RoomStatus.VACANT) {
-      throw new ConflictException(
-        '房间当前不是空置状态，无法占用，请刷新后重试',
-      );
-    }
+    if (room.status !== RoomStatus.VACANT)
+      throw new ConflictException('房间当前不是可出租状态');
     await this.roomRepo(manager).update(roomId, {
       status: RoomStatus.OCCUPIED,
+      reservedUntil: null,
+      vacantSince: null,
     });
   }
 
-  /** 退租结算完成释放房间：只释放仍为 OCCUPIED 的房间，不覆盖维修/自用等后续状态。 */
-  async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
+  /** 预定超时后释放单元；租约与首期账单由调用方在同一事务内作废。 */
+  async releaseExpiredReservation(
+    manager: EntityManager,
+    roomId: string,
+  ): Promise<void> {
     await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.OCCUPIED },
-      { status: RoomStatus.VACANT },
+      { id: roomId, status: RoomStatus.RESERVED },
+      {
+        status: RoomStatus.VACANT,
+        reservedUntil: null,
+        vacantSince: new Date(),
+      },
     );
   }
 
-  /** 结算作废恢复占用：只允许 VACANT → OCCUPIED，避免覆盖新租约、维修或自用。 */
+  /** 现场结清后进入退租整备，并开始计算本次空置成本。 */
+  async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
+    await this.roomRepo(manager).update(
+      { id: roomId, status: RoomStatus.OCCUPIED },
+      {
+        status: RoomStatus.PREPARING,
+        reservedUntil: null,
+        vacantSince: new Date(),
+      },
+    );
+  }
+
+  /** 作废退租结算时恢复在租状态并终止本次空置计时。 */
   async restoreOccupiedRoom(
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
     await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED },
+      { id: roomId, status: RoomStatus.PREPARING },
+      { status: RoomStatus.OCCUPIED, vacantSince: null },
     );
   }
 
-  /** 拿房终止批量释放：仅释放仍为 OCCUPIED 的房间，维修/自用房间不动。 */
-  async releaseOccupiedRooms(
+  /** 上游退出后，全部出租单元进入终态。 */
+  async exitRooms(manager: EntityManager, apartmentId: string): Promise<void> {
+    await this.roomRepo(manager).update(
+      {
+        apartmentId,
+        status: In([
+          RoomStatus.PENDING_HANDOVER,
+          RoomStatus.VACANT,
+          RoomStatus.RESERVED,
+          RoomStatus.OCCUPIED,
+          RoomStatus.PREPARING,
+        ]),
+      },
+      { status: RoomStatus.EXITED, reservedUntil: null, vacantSince: null },
+    );
+  }
+
+  /** 作废上游退出时，将未重新使用的单元恢复为可出租。 */
+  async restoreExitedRooms(
     manager: EntityManager,
     apartmentId: string,
   ): Promise<void> {
     await this.roomRepo(manager).update(
-      { apartmentId, status: RoomStatus.OCCUPIED },
-      { status: RoomStatus.VACANT },
+      { apartmentId, status: RoomStatus.EXITED },
+      { status: RoomStatus.VACANT, vacantSince: new Date() },
     );
   }
 
-  /** 房东侧结算作废批量恢复：仅 VACANT → OCCUPIED（防御性回退，不覆盖维修/自用）。 */
-  async restoreVacantRooms(
+  /** 上游交付后，待收房单元统一进入可出租状态。 */
+  async deliverRooms(
     manager: EntityManager,
     apartmentId: string,
   ): Promise<void> {
+    const now = new Date();
     await this.roomRepo(manager).update(
-      { apartmentId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED },
+      { apartmentId, status: RoomStatus.PENDING_HANDOVER },
+      { status: RoomStatus.VACANT, vacantSince: now },
     );
   }
 
-  /** 历史迁入新建房间：待补录、空置，记录导入批次，纳入管理前 managedAt 为空。 */
   createImportedRoom(
     manager: EntityManager,
     data: {
@@ -103,7 +162,34 @@ export class RoomLifecycleService {
     );
   }
 
-  /** 历史迁入占用：VACANT → OCCUPIED，并写入 managedAt 将房间纳入管理。 */
+  /** 迁入时创建或更新出租单元，统一由 apartments 域维护房间事实。 */
+  async saveImportedRoom(
+    manager: EntityManager,
+    data: {
+      apartmentId: string;
+      roomNo: string;
+      layout: string;
+      status: RoomStatus;
+      vacantSince: Date | null;
+      importBatchId: string;
+    },
+  ): Promise<void> {
+    const repo = this.roomRepo(manager);
+    const existing = await repo.findOneBy({
+      apartmentId: data.apartmentId,
+      roomNo: data.roomNo,
+    });
+    const values = {
+      layout: data.layout,
+      status: data.status,
+      vacantSince: data.vacantSince,
+      importBatchId: data.importBatchId,
+      managedAt: new Date(),
+    };
+    if (existing) await repo.update(existing.id, values);
+    else await repo.save({ ...data, ...values });
+  }
+
   async occupyImportedRoom(
     manager: EntityManager,
     roomId: string,
@@ -112,21 +198,43 @@ export class RoomLifecycleService {
     await this.roomRepo(manager).update(roomId, { managedAt: new Date() });
   }
 
-  /**
-   * 人工编辑房间：状态变更沿用既有规则（已租房间不能直接改为空置），
-   * 其余字段与状态在同一次更新中写入。
-   */
+  /** 人工只能完成整备或修改档案，不能绕过首款和退租流程改变占用状态。 */
   async saveManualEdit(room: Room, data: Partial<Room>): Promise<void> {
-    if (
-      room.status === RoomStatus.OCCUPIED &&
-      data.status === RoomStatus.VACANT
-    ) {
-      throw new BadRequestException('已租房间不能直接改为空置，请先办理退租');
+    if (data.status !== undefined && data.status !== room.status) {
+      const completesPreparation =
+        room.status === RoomStatus.PREPARING &&
+        data.status === RoomStatus.VACANT;
+      if (!completesPreparation)
+        throw new BadRequestException(
+          '房态只能通过签约、收款、退租或整备完成流转',
+        );
     }
     await this.roomsRepository.update(room.id, data);
   }
 
-  /** 事务内锁定房间行；不存在时返回 404，避免把缺失房间误报为冲突。 */
+  /** 按当前房源的出租单元数平均分摊上游成本。 */
+  async recalculateCostShares(
+    manager: EntityManager,
+    apartmentId: string,
+  ): Promise<void> {
+    const repo = this.roomRepo(manager);
+    const rooms = await repo.find({
+      where: {
+        apartmentId,
+        status: In([
+          RoomStatus.PENDING_HANDOVER,
+          RoomStatus.VACANT,
+          RoomStatus.RESERVED,
+          RoomStatus.OCCUPIED,
+          RoomStatus.PREPARING,
+        ]),
+      },
+    });
+    if (rooms.length === 0) return;
+    const shareRatio = 1 / rooms.length;
+    await repo.update({ apartmentId }, { shareRatio });
+  }
+
   private async lockRoom(
     manager: EntityManager,
     roomId: string,

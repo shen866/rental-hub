@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsPositive,
   IsUUID,
+  Max,
   Min,
   ValidateIf,
   ValidateNested,
@@ -41,6 +42,12 @@ export class SignMasterLeaseDto {
 
   @IsEnum(RentCycle)
   rentCycle: RentCycle;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(31)
+  paymentDay?: number;
 
   /** 整租租金（递增基数） */
   @IsNumber()

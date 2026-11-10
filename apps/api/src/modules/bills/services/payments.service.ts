@@ -33,11 +33,14 @@ import { Lease } from '../../leases/entities/lease.entity';
 import {
   DepositService,
   isImportedLeaseManaged,
+  LeaseLifecycleService,
   LeaseQueryService,
 } from '../../leases';
 import { User } from '../../identity/entities/user.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
+import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -45,6 +48,7 @@ import { OutboxPublisher } from '../../events/outbox-publisher.service';
 /** 收款入参 */
 export type RecordPaymentInput = {
   requestId?: string;
+  transactionId?: string;
   amount: number;
   discountAmount?: number;
   method: PaymentMethod;
@@ -55,14 +59,11 @@ export type RecordPaymentInput = {
 type PaymentReplayScope = {
   billId?: string;
   leaseId?: string;
+  paymentId?: string;
   refund?: boolean;
 };
 
-/**
- * 校验账单是否允许收款：
- * 已结清/作废/待抄表不可收；退付单（负总额）不能收款只能登记退付；
- * 金额必须大于 0；减免 0~10 元，实收+减免不超过剩余应收
- */
+/** 校验账单收款状态与减免上限；多付实收保留为未分配金额，不增加账单已收。 */
 export const assertBillPaymentAllowed = (
   bill: {
     status: BillStatus;
@@ -90,10 +91,9 @@ export const assertBillPaymentAllowed = (
     bill.confirmedAmount ?? bill.totalAmount,
     bill.paidAmount,
   );
-  const total = addMoney(amount, discountAmount);
-  if (total > remaining)
+  if (discountAmount > remaining)
     throw new BadRequestException(
-      `收款金额加减免金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
+      `减免金额不能超过剩余应收 ¥${remaining.toFixed(2)}`,
     );
 };
 
@@ -119,6 +119,7 @@ export class PaymentsService {
     private readonly dataSource: DataSource,
     private readonly leaseQueries: LeaseQueryService,
     private readonly depositService: DepositService,
+    private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
   ) {}
 
@@ -130,6 +131,14 @@ export class PaymentsService {
     return (manager ?? this.dataSource).getRepository(Payment);
   }
 
+  private allocations(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(PaymentAllocation);
+  }
+
+  private refunds(manager?: EntityManager) {
+    return (manager ?? this.dataSource).getRepository(PaymentRefund);
+  }
+
   private lockLease(leaseId: string, manager: EntityManager) {
     return manager.getRepository(Lease).findOne({
       where: { id: leaseId },
@@ -137,17 +146,21 @@ export class PaymentsService {
     });
   }
 
+  private findTransaction(transactionId: string, manager?: EntityManager) {
+    return this.payments(manager).findOne({ where: { transactionId } });
+  }
+
   /** 按原账期顺序读取请求组，保证重放响应顺序与首次一致。 */
   private async findRequest(requestId: string, manager?: EntityManager) {
     const payments = await this.payments(manager).find({
       where: { requestId },
-      relations: { bill: true },
+      relations: { bill: true, allocations: true },
     });
     return payments.sort(
       (a, b) =>
-        new Date(a.bill.billingDate).getTime() -
-          new Date(b.bill.billingDate).getTime() ||
-        a.billId.localeCompare(b.billId),
+        new Date(a.bill?.billingDate ?? 0).getTime() -
+          new Date(b.bill?.billingDate ?? 0).getTime() ||
+        (a.billId ?? '').localeCompare(b.billId ?? ''),
     );
   }
 
@@ -167,8 +180,15 @@ export class PaymentsService {
     const payments = await this.findRequest(requestId, manager);
     if (payments.length === 0) return null;
     const scopeMatches = scope.billId
-      ? payments.length === 1 && payments[0].billId === scope.billId
-      : payments.every((payment) => payment.bill?.leaseId === scope.leaseId);
+      ? payments.length === 1 &&
+        (payments[0].billId === scope.billId ||
+          payments[0].allocations?.some(
+            (allocation) => allocation.billId === scope.billId,
+          ))
+      : payments.every(
+          (payment) =>
+            (payment.leaseId ?? payment.bill?.leaseId) === scope.leaseId,
+        );
     const amount = addMoney(...payments.map((payment) => payment.amount));
     const expectedAmount = roundMoney(
       scope.refund ? -input.amount : input.amount,
@@ -182,6 +202,7 @@ export class PaymentsService {
       payments.every(
         (payment) =>
           payment.method === input.method &&
+          (payment.transactionId ?? null) === (input.transactionId ?? null) &&
           (scope.refund || (payment.note ?? null) === (input.note ?? null)) &&
           (!input.paidAt ||
             new Date(payment.paidAt).getTime() ===
@@ -195,12 +216,14 @@ export class PaymentsService {
 
   private requestDefinition(scope: PaymentReplayScope) {
     return {
-      kind: scope.refund
-        ? 'refund'
-        : scope.billId
-          ? 'bill-payment'
-          : 'lease-payment',
-      targetId: scope.billId ?? scope.leaseId!,
+      kind: scope.paymentId
+        ? 'payment-refund'
+        : scope.refund
+          ? 'refund'
+          : scope.billId
+            ? 'bill-payment'
+            : 'lease-payment',
+      targetId: scope.paymentId ?? scope.billId ?? scope.leaseId!,
     };
   }
 
@@ -271,17 +294,16 @@ export class PaymentsService {
                 ),
               }
             : {}),
-          bill: {
-            lease: {
-              importHandover: Raw(
-                (alias) =>
-                  `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
-              ),
-            },
+          lease: {
+            importHandover: Raw(
+              (alias) =>
+                `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
+            ),
           },
         },
         relations: {
-          bill: { lease: { room: { apartment: true }, tenant: true } },
+          bill: true,
+          lease: { room: { apartment: true }, tenant: true },
           recordedBy: true,
         },
         order: { paidAt: 'DESC' },
@@ -297,23 +319,26 @@ export class PaymentsService {
     return result;
   }
 
-  /** 回写账单总额/已收/状态，并联动关联押金的已付金额与状态 */
+  /** 按核销明细回写账单已收与状态，并联动关联押金；未分配收款不计入账单。 */
   async refreshBillTotals(
     billId: string,
     manager?: EntityManager,
   ): Promise<void> {
+    if (!manager)
+      return this.dataSource.transaction((transaction) =>
+        this.refreshBillTotals(billId, transaction),
+      );
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
-      relations: { items: true, payments: true },
+      relations: { items: true, allocations: { payment: true } },
     });
     if (!bill) return;
 
     const totalAmount = addMoney(...bill.items.map((item) => item.amount));
+    const paymentFacts = bill.allocations ?? bill.payments ?? [];
     const netPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
-      ...bill.payments.map((payment) =>
-        addMoney(payment.amount, payment.discountAmount),
-      ),
+      ...paymentFacts.map((fact) => addMoney(fact.amount, fact.discountAmount)),
     );
     const confirmedAmount = confirmedTotal(bill.items);
     const pending = bill.items.some((item) => !isAmountConfirmed(item));
@@ -332,7 +357,9 @@ export class PaymentsService {
             : BillStatus.REFUND_PENDING
           : netPaidAmount === totalAmount
             ? BillStatus.PAID
-            : BillStatus.UNPAID;
+            : netPaidAmount !== 0
+              ? BillStatus.PARTIAL
+              : BillStatus.UNPAID;
 
     await this.bills(manager).update(bill.id, {
       totalAmount,
@@ -354,9 +381,6 @@ export class PaymentsService {
         await refundRepo.save({ billId, remainingAmount, auditId: null });
     }
 
-    // 押金实收同步为 CHARGE 流水（流水是唯一事实源）；已退/已抵扣后不再随账单联动。
-    // 一张账单可关联多笔押金（首期合并押金条目 / 存量独立押金账单）：
-    // 实收先覆盖非押金条目，余额按条目顺序分摊到各押金（口径见 allocateDepositShares）。
     const deposits = await this.depositService.listByBillId(bill.id, manager);
     const activeDeposits = deposits.filter((deposit) =>
       [
@@ -366,14 +390,17 @@ export class PaymentsService {
       ].includes(deposit.status),
     );
     if (activeDeposits.length > 0) {
-      // relations 未保证顺序，按付款时间取最新一笔作为押金流水的操作人来源
-      const lastPayment = [...bill.payments].sort(
-        (a, b) =>
-          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-      )[0];
+      const lastPayment = bill.allocations
+        ? [...bill.allocations].sort(
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+          )[0]?.payment
+        : [...(bill.payments ?? [])].sort(
+            (a, b) =>
+              new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+          )[0];
       const shares = allocateDepositShares(bill.items, netPaidAmount);
       for (const deposit of activeDeposits) {
-        // 条目关联缺失（迁移前存量）时按整单净收、押金额封顶兜底
         const share = deposit.itemId
           ? (shares.get(deposit.itemId) ?? 0)
           : Math.min(netPaidAmount, deposit.amount);
@@ -386,6 +413,12 @@ export class PaymentsService {
         );
       }
     }
+
+    if (status === BillStatus.PAID && bill.source === BillSource.PERIODIC)
+      await this.leaseLifecycle.activateAfterInitialPayment(
+        manager,
+        bill.leaseId,
+      );
   }
 
   /** 核销账单追缴保留原处置状态，以回收流水减少剩余核销损失。 */
@@ -415,7 +448,7 @@ export class PaymentsService {
     );
   }
 
-  /** 单账单收款 */
+  /** 单账单收款：实收、核销与账单状态在同一事务落库，多付保留为未分配余额。 */
   async recordBillPayment(
     billId: string,
     userId: string,
@@ -430,6 +463,10 @@ export class PaymentsService {
         );
       } catch (error) {
         if (!this.isUniqueViolation(error)) throw error;
+        if (request.transactionId) {
+          const processed = await this.findTransaction(request.transactionId);
+          if (processed) return processed;
+        }
         const replay = await this.replayRequest(request.requestId, request, {
           billId,
         });
@@ -441,12 +478,17 @@ export class PaymentsService {
     const target = await this.bills(manager).findOne({ where: { id: billId } });
     if (!target) throw new NotFoundException('账单不存在');
     await this.lockLease(target.leaseId, manager);
+    if (request.transactionId) {
+      const processed = await this.findTransaction(
+        request.transactionId,
+        manager,
+      );
+      if (processed) return processed;
+    }
     const replay = await this.replayRequest(
       request.requestId,
       request,
-      {
-        billId,
-      },
+      { billId },
       manager,
     );
     if (replay) return replay[0];
@@ -465,18 +507,37 @@ export class PaymentsService {
       throw new BadRequestException('该账单尚未完成数据迁移，请先完成迁入确认');
     assertBillPaymentAllowed(bill, request.amount, request.discountAmount ?? 0);
 
+    const result = allocatePayment(
+      [{ ...bill, totalAmount: bill.confirmedAmount ?? bill.totalAmount }],
+      request.amount,
+      request.discountAmount ?? 0,
+    );
     const payment = await this.payments(manager).save(
       this.payments(manager).create({
         billId: bill.id,
+        leaseId: bill.leaseId,
         requestId: request.requestId,
+        transactionId: request.transactionId ?? null,
         recordedById: userId,
-        amount: request.amount,
-        discountAmount: request.discountAmount ?? 0,
+        amount: roundMoney(request.amount),
+        discountAmount: roundMoney(request.discountAmount ?? 0),
+        unallocatedAmount: result.remainingPayment,
         method: request.method,
         note: request.note ?? null,
         paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
       }),
     );
+    const allocation = result.allocations[0];
+    if (allocation) {
+      await this.allocations(manager).save(
+        this.allocations(manager).create({
+          paymentId: payment.id,
+          billId,
+          amount: allocation.amount,
+          discountAmount: allocation.discount,
+        }),
+      );
+    }
     await this.refreshBillTotals(bill.id, manager);
     await this.recordWriteOffRecovery(bill, userId, manager);
     await this.outbox.record(
@@ -491,14 +552,7 @@ export class PaymentsService {
     return payment;
   }
 
-  /**
-   * 冲正收款流水（整笔全额红冲）：生成等额负向红冲流水并在原流水上留痕，
-   * 再重算账单已收与状态；流水只增不改，冲正本身也是一条可追溯的现金事实。
-   *
-   * 仅正向收款可冲正（退付与红冲流水不可再冲正），同一笔原流水只能冲正一次
-   * （reversedAt 前置校验 + reversalOfId 唯一索引兜底）。
-   * 不限制账单状态：账单一旦被误作废/核销，更需要能冲正其中的流水来纠正台账。
-   */
+  /** 整笔冲正原收款及其全部核销；原实收金额不改写，已退款收款须先纠正退款。 */
   async reversePayment(
     paymentId: string,
     userId: string,
@@ -509,159 +563,332 @@ export class PaymentsService {
         where: { id: paymentId },
       });
       if (!target) throw new NotFoundException('收款流水不存在');
-      const targetBill = await this.bills(manager).findOne({
-        where: { id: target.billId },
-      });
-      if (!targetBill) throw new NotFoundException('账单不存在');
-      await this.lockLease(targetBill.leaseId, manager);
-      // 父租约、账单、流水依次加锁，与收款及退租作废路径一致。
-      const lockedBill = await this.bills(manager).findOne({
-        where: { id: target.billId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!lockedBill) throw new NotFoundException('账单不存在');
+      await this.lockLease(target.leaseId, manager);
       const payment = await this.payments(manager).findOne({
         where: { id: paymentId },
         lock: { mode: 'pessimistic_write' },
       });
       if (!payment) throw new NotFoundException('收款流水不存在');
       assertPaymentReversible(payment);
-      const hasRefund = await this.payments(manager).find({
-        where: { billId: payment.billId },
+      if (await this.refunds(manager).existsBy({ paymentId }))
+        throw new BadRequestException('该收款已登记实际退款，请先处理退款记录');
+      const allocations = await this.allocations(manager).find({
+        where: { paymentId },
+        order: { createdAt: 'ASC', id: 'ASC' },
       });
-      if (hasRefund.some((flow) => flow.amount < 0 && !flow.reversalOfId))
-        throw new BadRequestException(
-          '该账单已登记实际退款，请通过退款纠错处理原收款',
+      for (const allocation of allocations)
+        await this.depositService.assertReversibleByBill(
+          allocation.billId,
+          manager,
         );
-      await this.depositService.assertReversibleByBill(payment.billId, manager);
 
       const reversal = await this.payments(manager).save(
         this.payments(manager).create({
-          billId: payment.billId,
+          billId: payment.billId ?? null,
+          leaseId: payment.leaseId,
           recordedById: userId,
           amount: -payment.amount,
           discountAmount: -payment.discountAmount,
+          unallocatedAmount: -(payment.unallocatedAmount ?? 0),
           method: payment.method,
           paidAt: new Date(),
           note: `收款冲正：${note}`,
           reversalOfId: payment.id,
         }),
       );
+      for (const allocation of allocations) {
+        await this.allocations(manager).save(
+          this.allocations(manager).create({
+            paymentId: reversal.id,
+            billId: allocation.billId,
+            amount: -allocation.amount,
+            discountAmount: -allocation.discountAmount,
+          }),
+        );
+      }
       await this.payments(manager).update(payment.id, {
         reversedAt: new Date(),
         reversedById: userId,
       });
-      await this.refreshBillTotals(payment.billId, manager);
-      await this.outbox.record(
-        {
-          eventType: DomainEventType.PaymentReversed,
-          aggregateType: AggregateType.Payment,
-          aggregateId: reversal.id,
-          payload: { paymentId: reversal.id, billId: payment.billId },
-        },
-        manager,
-      );
+      const billIds = [...new Set(allocations.map((item) => item.billId))];
+      for (const billId of billIds)
+        await this.refreshBillTotals(billId, manager);
+      for (const billId of billIds.length > 0 ? billIds : [null]) {
+        await this.outbox.record(
+          {
+            eventType: DomainEventType.PaymentReversed,
+            aggregateType: AggregateType.Payment,
+            aggregateId: reversal.id,
+            payload: { paymentId: reversal.id, billId },
+          },
+          manager,
+        );
+      }
       return reversal;
     });
   }
 
-  /** 锁定父租约与账单后登记实际退付；同一请求重试返回原退款流水。 */
+  /** 登记原收款退款：优先退未分配余额，其余以负向核销回滚账单，原收款不删除不改额。 */
+  async recordPaymentRefund(
+    paymentId: string,
+    userId: string,
+    input: { amount: number; method: PaymentMethod; requestId?: string },
+  ): Promise<PaymentRefund> {
+    const request = { ...input, requestId: input.requestId ?? randomUUID() };
+    const scope = { paymentId, refund: true };
+    try {
+      return await this.dataSource.transaction(async (manager) => {
+        const target = await this.payments(manager).findOne({
+          where: { id: paymentId },
+        });
+        if (!target) throw new NotFoundException('收款流水不存在');
+        await this.lockLease(target.leaseId, manager);
+        await this.assertRequestDefinition(
+          request.requestId,
+          request,
+          scope,
+          manager,
+        );
+        const existing = await this.refunds(manager).findOne({
+          where: { requestId: request.requestId },
+        });
+        if (existing) {
+          if (
+            existing.paymentId !== paymentId ||
+            existing.amount !== roundMoney(request.amount) ||
+            existing.method !== request.method
+          )
+            throw new ConflictException('同一 requestId 不能用于不同退款请求');
+          return existing;
+        }
+        await this.claimRequest(request.requestId, request, scope, manager);
+        const payment = await this.payments(manager).findOne({
+          where: { id: paymentId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!payment) throw new NotFoundException('收款流水不存在');
+        if (payment.amount <= 0 || payment.reversedAt)
+          throw new BadRequestException('仅未冲正的正向收款可以退款');
+        if (request.method === PaymentMethod.DEPOSIT_DEDUCT)
+          throw new BadRequestException('退款方式不能为押金抵扣');
+        const amount = roundMoney(request.amount);
+        const [allocations, refunds] = await Promise.all([
+          this.allocations(manager).find({
+            where: { paymentId },
+            order: { createdAt: 'ASC', id: 'ASC' },
+          }),
+          this.refunds(manager).find({ where: { paymentId } }),
+        ]);
+        const refunded = addMoney(...refunds.map((refund) => refund.amount));
+        const available = subMoney(payment.amount, refunded);
+        if (amount <= 0 || amount > available)
+          throw new BadRequestException(
+            `退款金额不能超过可退金额 ¥${available.toFixed(2)}`,
+          );
+        const grossAllocated = addMoney(
+          ...allocations
+            .filter((allocation) => allocation.amount > 0)
+            .map((allocation) => allocation.amount),
+        );
+        const allocatedRefunded = addMoney(
+          ...allocations
+            .filter((allocation) => allocation.refundId)
+            .map((allocation) => -allocation.amount),
+        );
+        const unallocatedRefunded = subMoney(refunded, allocatedRefunded);
+        const currentUnallocated = subMoney(
+          subMoney(payment.amount, grossAllocated),
+          unallocatedRefunded,
+        );
+        const unallocatedRefund = roundMoney(
+          Math.min(amount, Math.max(0, currentUnallocated)),
+        );
+        let allocatedRefund = subMoney(amount, unallocatedRefund);
+        const refund = await this.refunds(manager).save(
+          this.refunds(manager).create({
+            paymentId,
+            requestId: request.requestId,
+            recordedById: userId,
+            amount,
+            method: request.method,
+            refundedAt: new Date(),
+            note: '原收款退款',
+          }),
+        );
+
+        const netByBill = new Map<string, number>();
+        for (const allocation of allocations)
+          netByBill.set(
+            allocation.billId,
+            addMoney(netByBill.get(allocation.billId) ?? 0, allocation.amount),
+          );
+        const affectedBillIds: string[] = [];
+        for (const [billId, netAllocated] of [...netByBill].reverse()) {
+          if (allocatedRefund <= 0) break;
+          const reversalAmount = roundMoney(
+            Math.min(allocatedRefund, Math.max(0, netAllocated)),
+          );
+          if (reversalAmount <= 0) continue;
+          await this.allocations(manager).save(
+            this.allocations(manager).create({
+              paymentId,
+              billId,
+              refundId: refund.id,
+              amount: -reversalAmount,
+              discountAmount: 0,
+            }),
+          );
+          affectedBillIds.push(billId);
+          allocatedRefund = subMoney(allocatedRefund, reversalAmount);
+        }
+        if (allocatedRefund > 0)
+          throw new BadRequestException('退款金额超过原收款已核销余额');
+        await this.payments(manager).update(paymentId, {
+          unallocatedAmount: subMoney(currentUnallocated, unallocatedRefund),
+        });
+        for (const billId of affectedBillIds)
+          await this.refreshBillTotals(billId, manager);
+        const eventBillIds = [
+          ...affectedBillIds,
+          ...(unallocatedRefund > 0 ? [null] : []),
+        ];
+        for (const billId of eventBillIds) {
+          await this.outbox.record(
+            {
+              eventType: DomainEventType.PaymentRefunded,
+              aggregateType: AggregateType.Payment,
+              aggregateId: paymentId,
+              payload: { paymentId, refundId: refund.id, billId },
+            },
+            manager,
+          );
+        }
+        return refund;
+      });
+    } catch (error) {
+      if (!this.isUniqueViolation(error)) throw error;
+      const existing = await this.refunds().findOne({
+        where: { requestId: request.requestId },
+      });
+      if (
+        !existing ||
+        existing.paymentId !== paymentId ||
+        existing.amount !== roundMoney(request.amount) ||
+        existing.method !== request.method
+      )
+        throw new ConflictException('同一 requestId 不能用于不同退款请求');
+      return existing;
+    }
+  }
+
+  /** 退租结算净退付的旧接口；普通收款退款使用 recordPaymentRefund。 */
   async recordRefund(
     billId: string,
     userId: string,
     input: { amount: number; method: PaymentMethod; requestId?: string },
-  ) {
+    manager?: EntityManager,
+  ): Promise<Payment> {
     const request = { ...input, requestId: input.requestId ?? randomUUID() };
-    try {
-      return await this.dataSource.transaction(async (manager) => {
-        const target = await this.bills(manager).findOne({
-          where: { id: billId },
-        });
-        if (!target) throw new NotFoundException('账单不存在');
-        await this.lockLease(target.leaseId, manager);
-        const replay = await this.replayRequest(
-          request.requestId,
-          request,
-          { billId, refund: true },
-          manager,
+    if (!manager) {
+      try {
+        return await this.dataSource.transaction((transaction) =>
+          this.recordRefund(billId, userId, request, transaction),
         );
-        if (replay) return replay[0];
-        await this.claimRequest(
-          request.requestId,
-          request,
-          { billId, refund: true },
-          manager,
-        );
-        const bill = await this.bills(manager).findOne({
-          where: { id: billId },
-          lock: { mode: 'pessimistic_write' },
+      } catch (error) {
+        if (!this.isUniqueViolation(error)) throw error;
+        const replay = await this.replayRequest(request.requestId, request, {
+          billId,
+          refund: true,
         });
-        if (!bill) throw new NotFoundException('账单不存在');
-        const refund = await manager
-          .getRepository(BillRefund)
-          .findOneBy({ billId });
+        if (!replay)
+          throw new ConflictException('同一 requestId 不能用于不同退款请求');
+        return replay[0];
+      }
+    }
+    {
+      const target = await this.bills(manager).findOne({
+        where: { id: billId },
+      });
+      if (!target) throw new NotFoundException('账单不存在');
+      await this.lockLease(target.leaseId, manager);
+      const replay = await this.replayRequest(
+        request.requestId,
+        request,
+        { billId, refund: true },
+        manager,
+      );
+      if (replay) return replay[0];
+      await this.claimRequest(
+        request.requestId,
+        request,
+        { billId, refund: true },
+        manager,
+      );
+      const bill = await this.bills(manager).findOne({
+        where: { id: billId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!bill) throw new NotFoundException('账单不存在');
+      const refund = await manager
+        .getRepository(BillRefund)
+        .findOneBy({ billId });
 
-        if (
-          !(
-            (bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
-            bill.status === BillStatus.REFUND_PENDING
-          ) ||
-          request.method === PaymentMethod.DEPOSIT_DEDUCT
-        ) {
-          throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
-        }
-        if (
-          bill.status === BillStatus.VOID ||
-          bill.status === BillStatus.WRITTEN_OFF
-        ) {
-          throw new BadRequestException('账单已作废或核销，不能登记退付');
-        }
-        const available = roundMoney(
-          subMoney(bill.paidAmount, bill.totalAmount),
+      if (
+        !(bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
+        request.method === PaymentMethod.DEPOSIT_DEDUCT
+      ) {
+        throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
+      }
+      if (
+        bill.status === BillStatus.VOID ||
+        bill.status === BillStatus.WRITTEN_OFF
+      ) {
+        throw new BadRequestException('账单已作废或核销，不能登记退付');
+      }
+      const available = roundMoney(subMoney(bill.paidAmount, bill.totalAmount));
+      const amount = roundMoney(request.amount);
+      if (amount <= 0 || amount > available)
+        throw new BadRequestException(
+          `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
         );
-        const amount = roundMoney(request.amount);
-        if (amount <= 0 || amount > available)
-          throw new BadRequestException(
-            `退付金额不能超过可退付金额 ¥${available.toFixed(2)}`,
-          );
-        const payment = await this.payments(manager).save(
-          this.payments(manager).create({
-            billId,
-            recordedById: userId,
-            amount: -amount,
-            requestId: request.requestId,
-            refundId: refund?.id ?? null,
-            discountAmount: 0,
-            method: request.method,
-            paidAt: new Date(),
-            note: '结算退付（实际退付登记）',
-          }),
-        );
-        await this.refreshBillTotals(billId, manager);
-        await this.outbox.record(
-          {
-            eventType: DomainEventType.PaymentRecorded,
-            aggregateType: AggregateType.Payment,
-            aggregateId: payment.id,
-            payload: { paymentId: payment.id, billId },
-          },
-          manager,
-        );
-        return payment;
-      });
-    } catch (error) {
-      if (!this.isUniqueViolation(error)) throw error;
-      const replay = await this.replayRequest(request.requestId, request, {
-        billId,
-        refund: true,
-      });
-      if (!replay)
-        throw new ConflictException('同一 requestId 不能用于不同收款请求');
-      return replay[0];
+      const payment = await this.payments(manager).save(
+        this.payments(manager).create({
+          billId,
+          leaseId: bill.leaseId,
+          recordedById: userId,
+          amount: -amount,
+          requestId: request.requestId,
+          refundId: refund?.id ?? null,
+          discountAmount: 0,
+          unallocatedAmount: 0,
+          method: request.method,
+          paidAt: new Date(),
+          note: '结算退付（实际退付登记）',
+        }),
+      );
+      await this.allocations(manager).save(
+        this.allocations(manager).create({
+          paymentId: payment.id,
+          billId,
+          amount: -amount,
+          discountAmount: 0,
+        }),
+      );
+      await this.refreshBillTotals(billId, manager);
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.PaymentRecorded,
+          aggregateType: AggregateType.Payment,
+          aggregateId: payment.id,
+          payload: { paymentId: payment.id, billId },
+        },
+        manager,
+      );
+      return payment;
     }
   }
 
-  /** 租约级收款：父租约串行化分摊，同一请求键重放整个原流水组。 */
+  /** 租约级收款：一笔实收对应多条核销；请求键或第三方交易号重放原处理结果。 */
   async recordLeasePayment(
     leaseId: string,
     userId: string,
@@ -679,6 +906,13 @@ export class PaymentsService {
     try {
       return await this.dataSource.transaction(async (manager) => {
         await this.lockLease(leaseId, manager);
+        if (request.transactionId) {
+          const processed = await this.findTransaction(
+            request.transactionId,
+            manager,
+          );
+          if (processed) return [processed];
+        }
         const replay = await this.replayRequest(
           request.requestId,
           request,
@@ -710,32 +944,38 @@ export class PaymentsService {
           totalAmount: bill.confirmedAmount ?? bill.totalAmount,
         }));
         const totalRemaining = sumTotalRemaining(allocatable);
-        const totalSettlement = addMoney(paymentAmount, discount);
-        if (totalSettlement > totalRemaining)
+        if (discount > totalRemaining)
           throw new BadRequestException(
-            `收款金额加减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
+            `减免金额不能超过剩余应收 ¥${totalRemaining.toFixed(2)}`,
           );
 
-        const { allocations, fullyPaidBillIds } = allocatePayment(
-          allocatable,
-          paymentAmount,
-          discount,
+        const result = allocatePayment(allocatable, paymentAmount, discount);
+        if (result.remainingDiscount > 0)
+          throw new BadRequestException('减免金额必须全部用于账单核销');
+        const payment = await this.payments(manager).save(
+          this.payments(manager).create({
+            billId: result.allocations[0]?.billId ?? bills[0]?.id ?? null,
+            leaseId,
+            requestId: request.requestId,
+            transactionId: request.transactionId ?? null,
+            recordedById: userId,
+            amount: paymentAmount,
+            discountAmount: discount,
+            unallocatedAmount: result.remainingPayment,
+            method: request.method,
+            note: request.note ?? null,
+            paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
+          }),
         );
-        const created: Payment[] = [];
-        for (const allocation of allocations) {
-          const payment = await this.payments(manager).save(
-            this.payments(manager).create({
+        for (const allocation of result.allocations) {
+          await this.allocations(manager).save(
+            this.allocations(manager).create({
+              paymentId: payment.id,
               billId: allocation.billId,
-              requestId: request.requestId,
-              recordedById: userId,
               amount: allocation.amount,
               discountAmount: allocation.discount,
-              method: request.method,
-              note: request.note ?? null,
-              paidAt: request.paidAt ? new Date(request.paidAt) : new Date(),
             }),
           );
-          created.push(payment);
           await this.refreshBillTotals(allocation.billId, manager);
           const originalBill = bills.find(
             (bill) => bill.id === allocation.billId,
@@ -752,12 +992,27 @@ export class PaymentsService {
             manager,
           );
         }
-        for (const billId of fullyPaidBillIds)
+        for (const billId of result.fullyPaidBillIds)
           await this.refreshBillTotals(billId, manager);
-        return created;
+        if (result.allocations.length === 0) {
+          await this.outbox.record(
+            {
+              eventType: DomainEventType.PaymentRecorded,
+              aggregateType: AggregateType.Payment,
+              aggregateId: payment.id,
+              payload: { paymentId: payment.id, billId: null },
+            },
+            manager,
+          );
+        }
+        return [payment];
       });
     } catch (error) {
       if (!this.isUniqueViolation(error)) throw error;
+      if (request.transactionId) {
+        const processed = await this.findTransaction(request.transactionId);
+        if (processed) return [processed];
+      }
       const replay = await this.replayRequest(request.requestId, request, {
         leaseId,
       });

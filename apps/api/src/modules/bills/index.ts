@@ -2,6 +2,8 @@ export { BillingEngineService } from './services/billing-engine.service';
 export { PaymentsService } from './services/payments.service';
 export { SettlementBillService } from './services/settlement-bill.service';
 export { MeterReadingsService } from './services/meter-readings.service';
+export { BillsService } from './services/bills.service';
+export { allocateBillRef } from './utils/bill-ref';
 export { MeterTransitionDto } from './dto/meter-transition.dto';
 export { billingValue, utilityAmount } from './utils/meter-usage';
 export { saveMeterReading } from './utils/save-meter-reading';

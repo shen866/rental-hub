@@ -7,8 +7,9 @@ import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
 import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { BillItem, BillCategory } from '../bills/entities/bill-item.entity';
+import { BillCategory } from '../bills/entities/bill-item.entity';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
+import { rentMonthStart, rentalMonthIndex } from '../bills';
 import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
 import {
@@ -17,15 +18,14 @@ import {
   LeaseStatus,
 } from '../leases/entities/lease.entity';
 import { isImportedLeaseManaged } from '../leases';
-import {
-  ExpenseItem,
-  ExpenseCategory,
-} from '../expenses/entities/expense-item.entity';
+import { ExpenseCategory } from '../expenses/entities/expense-item.entity';
 import {
   Expense,
+  ExpenseBillKind,
   ExpenseSource,
   ExpenseStatus,
 } from '../expenses/entities/expense.entity';
+import { ExpenseEngineService } from '../expenses';
 import { LandlordDepositTransactionType } from '../master-leases/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
 import {
@@ -37,48 +37,104 @@ dayjs.extend(utc);
 
 type PeriodRange = { start: Date; end: Date };
 
-/** 经营台账只读快照：收入、支出和押金均按所选账期的历史事实重建。 */
 @Injectable()
 export class LedgerService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly expenseEngine: ExpenseEngineService,
+  ) {}
 
-  /** 单公寓账期对账；历史房态无事实源时显式返回 null。 */
   async apartmentPeriod(apartmentId: string, period: string) {
     const apartment = await this.dataSource.getRepository(Apartment).findOne({
       where: { id: apartmentId },
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
-    const { start, end } = this.resolvePeriod(period);
-    const currentPeriod = monthKeyOf(start) === monthKeyOf(businessDateStart());
+    return this.snapshot({ apartmentId, period });
+  }
 
+  /** 单元级经营下钻；上游费用按房间分摊比例计算。 */
+  async roomPeriod(roomId: string, period: string) {
+    const room = await this.dataSource.getRepository(Room).findOne({
+      where: { id: roomId },
+    });
+    if (!room) throw new NotFoundException('房间不存在');
+    return this.snapshot({ apartmentId: room.apartmentId, roomId, period });
+  }
+
+  async overview(period: string) {
+    const apartments = await this.dataSource.getRepository(Apartment).find();
+    const rows: Array<Awaited<ReturnType<LedgerService['apartmentPeriod']>>> =
+      [];
+    for (const apartment of apartments)
+      rows.push(await this.apartmentPeriod(apartment.id, period));
+    return {
+      period,
+      apartmentCount: rows.length,
+      receivable: addMoney(...rows.map((row) => row.receivable)),
+      expectedReceivable: addMoney(
+        ...rows.map((row) => row.expectedReceivable),
+      ),
+      expectedPayable: addMoney(...rows.map((row) => row.expectedPayable)),
+      writeOffLoss: addMoney(...rows.map((row) => row.writeOffLoss)),
+      payable: addMoney(...rows.map((row) => row.payable)),
+      grossProfit: addMoney(...rows.map((row) => row.grossProfit)),
+      utilityDiff: addMoney(...rows.map((row) => row.utilityDiff)),
+      managementFee: addMoney(...rows.map((row) => row.managementFee)),
+      vacancyCost: rows.some((row) => row.vacancyCost !== null)
+        ? addMoney(...rows.map((row) => row.vacancyCost ?? 0))
+        : null,
+      vacancyDays: rows.reduce((sum, row) => sum + row.vacancyDays, 0),
+      depositNetPosition: addMoney(
+        ...rows.map((row) => row.depositNetPosition),
+      ),
+      totalRoomCount: rows.reduce((sum, row) => sum + row.totalRoomCount, 0),
+      occupiedRoomCount: rows.reduce(
+        (sum, row) => sum + row.occupiedRoomCount,
+        0,
+      ),
+      rows,
+    };
+  }
+
+  /** 按费用账期重建实际发生额，并补充尚未出账的合同计划。 */
+  private async snapshot(input: {
+    apartmentId: string;
+    roomId?: string;
+    period: string;
+  }) {
+    const { apartmentId, roomId, period } = input;
+    const { start, end } = this.resolvePeriod(period);
+    const today = businessDateStart();
+    const currentPeriod = monthKeyOf(start) === monthKeyOf(today);
     const rooms = (
       await this.dataSource.getRepository(Room).find({
-        where: { apartmentId },
-        withDeleted: false,
+        where: { apartmentId, ...(roomId ? { id: roomId } : {}) },
       })
     ).filter(
       (room) =>
         (!room.importBatchId || room.managedAt) &&
+        room.status !== RoomStatus.EXITED &&
         (!room.createdAt || room.createdAt < end),
     );
-    const rentableRooms = currentPeriod
-      ? rooms.filter((room) => room.status !== RoomStatus.SELF_USE).length
-      : null;
-    const vacantRooms = currentPeriod
-      ? rooms.filter(
-          (room) =>
-            room.status === RoomStatus.VACANT ||
-            room.status === RoomStatus.MAINTENANCE,
-        ).length
-      : null;
+    const roomIds = rooms.map((room) => room.id);
+    const costRatio = roomId ? (rooms[0]?.shareRatio ?? 0) : 1;
+    const occupiedRoomCount = rooms.filter(
+      (room) => room.status === RoomStatus.OCCUPIED,
+    ).length;
+    const totalRoomCount = rooms.length;
 
     const leases = (
       await this.dataSource.getRepository(Lease).find({
-        where: { room: { apartmentId } },
+        where: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
+        relations: { room: true },
       })
     ).filter(
       (lease) =>
-        lease.status !== LeaseStatus.DRAFT &&
+        ![
+          LeaseStatus.DRAFT,
+          LeaseStatus.PENDING_PAYMENT,
+          LeaseStatus.VOID,
+        ].includes(lease.status) &&
         isImportedLeaseManaged(lease.importHandover) &&
         this.overlapsPeriod(lease.startDate, lease.endDate, start, end),
     );
@@ -88,47 +144,57 @@ export class LedgerService {
         order: { createdAt: 'DESC' },
       })
     ).filter(
-      (masterLease) =>
-        masterLease.status !== MasterLeaseStatus.DRAFT &&
-        this.overlapsPeriod(
-          masterLease.startDate,
-          masterLease.endDate,
-          start,
-          end,
-        ),
+      (master) =>
+        master.status !== MasterLeaseStatus.DRAFT &&
+        master.status !== MasterLeaseStatus.VOID &&
+        this.overlapsPeriod(master.startDate, master.endDate, start, end),
     );
     const masterLease = masterLeases[0] ?? null;
 
-    const bills = await this.dataSource.getRepository(Bill).find({
-      where: {
-        source: In([
-          BillSource.PERIODIC,
-          BillSource.SETTLEMENT,
-          BillSource.HISTORY,
-        ]),
-        status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
-        lease: { room: { apartmentId } },
-      },
-      relations: { lease: true, items: true },
-    });
-    const periodBills = bills.filter(
-      (bill) =>
-        isImportedLeaseManaged(bill.lease?.importHandover) &&
-        this.inPeriod(bill.billingDate, start, end),
+    const bills = roomIds.length
+      ? await this.dataSource.getRepository(Bill).find({
+          where: {
+            source: In([
+              BillSource.PERIODIC,
+              BillSource.SETTLEMENT,
+              BillSource.HISTORY,
+            ]),
+            status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
+            lease: { roomId: In(roomIds) },
+          },
+          relations: { lease: true, items: true },
+        })
+      : [];
+    const periodBillItems = bills.flatMap((bill) =>
+      bill.items
+        .filter(
+          (item) =>
+            item.category !== BillCategory.DEPOSIT &&
+            this.inPeriod(item.periodStart, start, end),
+        )
+        .map((item) => ({ bill, item })),
     );
-    const receivable = addMoney(
-      ...periodBills.map((bill) => this.operatingReceivable(bill)),
+    const actualReceivable = addMoney(
+      ...periodBillItems.map(({ item }) => item.amount),
+    );
+    const expected = this.expectedLeaseAmounts(leases, bills, start, end);
+    const expectedReceivable = expected.rent + expected.managementFee;
+    const receivable = addMoney(actualReceivable, expectedReceivable);
+    const managementFee = addMoney(
+      ...periodBillItems
+        .filter(({ item }) => item.name === '管理费')
+        .map(({ item }) => item.amount),
+      expected.managementFee,
     );
     const writeOffLoss = addMoney(
-      ...periodBills
-        .filter((bill) => bill.status === BillStatus.WRITTEN_OFF)
-        .map((bill) => {
-          const original = this.operatingReceivable(bill);
-          return subMoney(
-            original,
-            Math.min(Math.max(bill.paidAmount, 0), original),
-          );
-        }),
+      ...periodBillItems
+        .filter(({ bill }) => bill.status === BillStatus.WRITTEN_OFF)
+        .map(({ bill, item }) =>
+          subMoney(
+            item.amount,
+            Math.min(Math.max(bill.paidAmount, 0), item.amount),
+          ),
+        ),
     );
 
     const expenses = await this.dataSource.getRepository(Expense).find({
@@ -146,39 +212,45 @@ export class LedgerService {
       ],
       relations: { items: true },
     });
-    const periodExpenses = expenses.filter((expense) =>
-      this.inPeriod(expense.billingDate, start, end),
+    const periodExpenseItems = expenses.flatMap((expense) =>
+      expense.items.filter((item) =>
+        this.inPeriod(item.periodStart, start, end),
+      ),
     );
-    const payable = addMoney(
-      ...periodExpenses.map((expense) => expense.totalAmount),
+    const actualPayable = addMoney(
+      ...periodExpenseItems.map((item) => item.amount),
     );
-    const utilityDiff = this.utilityDiffFromItems(
-      bills
-        .filter((bill) => isImportedLeaseManaged(bill.lease?.importHandover))
-        .flatMap((bill) => bill.items),
-      expenses.flatMap((expense) => expense.items),
+    const expectedPayable = this.expectedMasterRent(
+      masterLeases,
+      expenses,
       start,
       end,
     );
-
-    const vacancyCost =
-      rentableRooms !== null &&
-      vacantRooms !== null &&
-      rentableRooms > 0 &&
-      masterLease
-        ? roundMoney(
-            this.monthlyRent(masterLease) * (vacantRooms / rentableRooms),
-          )
-        : null;
-    const totalRent = addMoney(
-      ...leases.map((lease) => this.monthlyRent(lease)),
+    const payable = roundMoney((actualPayable + expectedPayable) * costRatio);
+    const utilityDiff = roundMoney(
+      subMoney(
+        periodBillItems
+          .filter(({ item }) => item.category === BillCategory.UTILITY)
+          .reduce((sum, { item }) => addMoney(sum, item.amount), 0),
+        periodExpenseItems
+          .filter((item) => item.category === ExpenseCategory.UTILITY)
+          .reduce((sum, item) => addMoney(sum, item.amount), 0) * costRatio,
+      ),
     );
-    const masterMonthlyRent = masterLease ? this.monthlyRent(masterLease) : 0;
-    const rentCoverage =
-      masterMonthlyRent > 0 ? roundMoney(totalRent / masterMonthlyRent) : null;
 
+    const vacancy = this.vacancyCost({
+      rooms,
+      masterLease,
+      start,
+      end,
+      today,
+      currentPeriod,
+      roomId,
+    });
     const tenantDeposits = await this.dataSource.getRepository(Deposit).find({
-      where: { lease: { room: { apartmentId } } },
+      where: {
+        lease: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
+      },
       relations: { transactions: true },
     });
     const tenantSnapshot = summarizeDepositTransactions(
@@ -213,105 +285,197 @@ export class LedgerService {
         refunded: LandlordDepositTransactionType.RECOVER,
       },
     );
-    const landlordDepositNet = subMoney(
-      landlordSnapshot.paidAmount,
-      addMoney(
-        landlordSnapshot.deductedAmount,
-        landlordSnapshot.refundedAmount,
-      ),
+    const landlordDepositNet = roundMoney(
+      subMoney(
+        landlordSnapshot.paidAmount,
+        addMoney(
+          landlordSnapshot.deductedAmount,
+          landlordSnapshot.refundedAmount,
+        ),
+      ) * costRatio,
     );
-    const occupiedRoomCount = new Set(leases.map((lease) => lease.roomId)).size;
+    const totalRent = addMoney(
+      ...leases.map((lease) => this.monthlyRent(lease)),
+    );
+    const masterMonthlyRent = masterLease ? this.monthlyRent(masterLease) : 0;
 
     return {
       apartmentId,
+      ...(roomId ? { roomId } : {}),
       period,
       receivable,
+      expectedReceivable,
+      expectedPayable: roundMoney(expectedPayable * costRatio),
       writeOffLoss,
       payable,
       grossProfit: subMoney(subMoney(receivable, writeOffLoss), payable),
       utilityDiff,
-      vacancyCost,
+      managementFee,
+      vacancyCost: vacancy.cost,
+      vacancyDays: vacancy.days,
       occupancy:
-        rentableRooms !== null && vacantRooms !== null && rentableRooms > 0
-          ? roundMoney((rentableRooms - vacantRooms) / rentableRooms)
+        currentPeriod && totalRoomCount > 0
+          ? roundMoney(occupiedRoomCount / totalRoomCount)
           : null,
-      rentCoverage,
+      rentCoverage:
+        masterMonthlyRent > 0
+          ? roundMoney(totalRent / masterMonthlyRent)
+          : null,
       tenantDepositNet,
       landlordDepositNet,
       depositNetPosition: subMoney(tenantDepositNet, landlordDepositNet),
-      totalRoomCount: rooms.length,
+      totalRoomCount,
       occupiedRoomCount,
       effectiveLeaseCount: leases.length,
     };
   }
 
-  /** 概览逐公寓重建；所有公寓均不知道历史空置成本时保持 null。 */
-  async overview(period: string) {
-    const apartments = await this.dataSource.getRepository(Apartment).find();
-    const rows: Array<Awaited<ReturnType<LedgerService['apartmentPeriod']>>> =
-      [];
-    for (const apartment of apartments)
-      rows.push(await this.apartmentPeriod(apartment.id, period));
-    return {
-      period,
-      apartmentCount: rows.length,
-      receivable: addMoney(...rows.map((row) => row.receivable)),
-      writeOffLoss: addMoney(...rows.map((row) => row.writeOffLoss)),
-      payable: addMoney(...rows.map((row) => row.payable)),
-      grossProfit: addMoney(...rows.map((row) => row.grossProfit)),
-      utilityDiff: addMoney(...rows.map((row) => row.utilityDiff)),
-      vacancyCost: rows.some((row) => row.vacancyCost !== null)
-        ? addMoney(...rows.map((row) => row.vacancyCost ?? 0))
-        : null,
-      depositNetPosition: addMoney(
-        ...rows.map((row) => row.depositNetPosition),
-      ),
-      totalRoomCount: rows.reduce((sum, row) => sum + row.totalRoomCount, 0),
-      occupiedRoomCount: rows.reduce(
-        (sum, row) => sum + row.occupiedRoomCount,
-        0,
-      ),
-      rows,
-    };
-  }
-
-  /** 应收保留核销账单原收入，只剔除押金条目。 */
-  private operatingReceivable(bill: Bill): number {
-    return addMoney(
-      ...bill.items
-        .filter((item) => item.category !== BillCategory.DEPOSIT)
-        .map((item) => item.amount),
-    );
-  }
-
-  /** 水电使用账期条目快照，不按当前合同单价或当前读数重估历史。 */
-  private utilityDiffFromItems(
-    billItems: BillItem[],
-    expenseItems: ExpenseItem[],
+  /** 计算租约在当前账期尚未出账的租金与管理费计划。 */
+  private expectedLeaseAmounts(
+    leases: Lease[],
+    bills: Bill[],
     start: Date,
     end: Date,
-  ): number {
-    const overlaps = (item: BillItem | ExpenseItem) =>
-      dayjs.utc(item.periodStart).isBefore(end, 'day') &&
-      !dayjs.utc(item.periodEnd).isBefore(start, 'day');
-    const subMeterTotal = addMoney(
-      ...billItems
-        .filter(
-          (item) => item.category === BillCategory.UTILITY && overlaps(item),
-        )
-        .map((item) => item.amount),
-    );
-    const masterMeterTotal = addMoney(
-      ...expenseItems
-        .filter(
-          (item) => item.category === ExpenseCategory.UTILITY && overlaps(item),
-        )
-        .map((item) => item.amount),
-    );
-    return subMoney(subMeterTotal, masterMeterTotal);
+  ) {
+    let rent = 0;
+    let managementFee = 0;
+    for (const lease of leases) {
+      if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
+        continue;
+      const months = CYCLE_MONTHS[lease.rentCycle];
+      let index = Math.max(
+        0,
+        Math.floor(rentalMonthIndex(lease.startDate, start) / months) * months,
+      );
+      let cursor = rentMonthStart(lease.startDate, index);
+      while (cursor.isBefore(startOfMonth(start), 'day')) {
+        index += months;
+        cursor = rentMonthStart(lease.startDate, index);
+      }
+      while (cursor.isBefore(end, 'day')) {
+        if (
+          (!lease.endDate ||
+            !cursor.isAfter(dayjs.utc(lease.endDate), 'day')) &&
+          !cursor.isBefore(dayjs.utc(lease.startDate), 'day')
+        ) {
+          const hasRent = this.hasBillItem(
+            bills,
+            lease.id,
+            '房租',
+            cursor.toDate(),
+          );
+          const hasManagement = this.hasBillItem(
+            bills,
+            lease.id,
+            '管理费',
+            cursor.toDate(),
+          );
+          if (!hasRent) rent = addMoney(rent, lease.rentAmount);
+          if (!hasManagement)
+            managementFee = addMoney(managementFee, lease.managementFee);
+        }
+        index += months;
+        cursor = rentMonthStart(lease.startDate, index);
+      }
+    }
+    return { rent, managementFee };
   }
 
-  /** 覆盖度统一折算为月租金，避免季付/年付周期金额直接相比。 */
+  /** 计算上游尚未出账的租金计划，免租与递增沿用应付引擎。 */
+  private expectedMasterRent(
+    masters: MasterLease[],
+    expenses: Expense[],
+    start: Date,
+    end: Date,
+  ) {
+    let expected = 0;
+    for (const master of masters) {
+      const months = CYCLE_MONTHS[master.rentCycle];
+      const origin = this.expenseEngine.resolveBillingOrigin(master);
+      let cursor = dayjs.utc(origin);
+      while (cursor.isBefore(startOfMonth(start), 'day'))
+        cursor = dayjs.utc(
+          this.expenseEngine.shiftBillingDate(master, cursor.toDate(), months),
+        );
+      while (
+        cursor.isBefore(end, 'day') &&
+        !cursor.isAfter(dayjs.utc(master.endDate), 'day')
+      ) {
+        const exists = expenses.some(
+          (expense) =>
+            expense.masterLeaseId === master.id &&
+            expense.source === ExpenseSource.CONTRACT &&
+            expense.billKind === ExpenseBillKind.RENT &&
+            monthKeyOf(expense.periodStart) === monthKeyOf(cursor.toDate()),
+        );
+        if (!exists)
+          expected = addMoney(
+            expected,
+            this.expenseEngine.calculateRentAmount(master, cursor.toDate()),
+          );
+        cursor = dayjs.utc(
+          this.expenseEngine.shiftBillingDate(master, cursor.toDate(), months),
+        );
+      }
+    }
+    return expected;
+  }
+
+  /** 仅对当前月按真实空置起算日累计；历史房态未知时返回 null。 */
+  private vacancyCost(input: {
+    rooms: Room[];
+    masterLease: MasterLease | null;
+    start: Date;
+    end: Date;
+    today: Date;
+    currentPeriod: boolean;
+    roomId?: string;
+  }) {
+    const { rooms, masterLease, start, end, today, currentPeriod } = input;
+    if (!currentPeriod || !masterLease) return { cost: null, days: 0 };
+    const dailyRent =
+      this.expenseEngine.calculateRentAmount(masterLease, today) /
+      CYCLE_MONTHS[masterLease.rentCycle] /
+      dayjs.utc(today).daysInMonth();
+    let days = 0;
+    let cost = 0;
+    for (const room of rooms) {
+      if (
+        !room.vacantSince ||
+        ![RoomStatus.VACANT, RoomStatus.PREPARING].includes(room.status)
+      )
+        continue;
+      const vacantSince = dayjs.utc(room.vacantSince);
+      const from = vacantSince.isAfter(start, 'day')
+        ? vacantSince
+        : dayjs.utc(start);
+      const tomorrow = dayjs.utc(today).add(1, 'day');
+      const to = tomorrow.isBefore(end, 'day') ? tomorrow : dayjs.utc(end);
+      const vacantDays = Math.max(0, to.diff(from, 'day'));
+      days += vacantDays;
+      cost += dailyRent * room.shareRatio * vacantDays;
+    }
+    return { cost: roundMoney(cost), days };
+  }
+
+  private hasBillItem(
+    bills: Bill[],
+    leaseId: string,
+    name: string,
+    periodStart: Date,
+  ) {
+    return bills.some(
+      (bill) =>
+        bill.leaseId === leaseId &&
+        bill.status !== BillStatus.VOID &&
+        bill.items.some(
+          (item) =>
+            item.name === name &&
+            monthKeyOf(item.periodStart) === monthKeyOf(periodStart),
+        ),
+    );
+  }
+
   private monthlyRent(lease: Lease | MasterLease): number {
     return lease.rentAmount / CYCLE_MONTHS[lease.rentCycle];
   }
@@ -321,7 +485,7 @@ export class LedgerService {
     contractEnd: Date | null,
     start: Date,
     end: Date,
-  ): boolean {
+  ) {
     return (
       dayjs.utc(contractStart).isBefore(end, 'day') &&
       (!contractEnd || !dayjs.utc(contractEnd).isBefore(start, 'day'))
@@ -338,8 +502,14 @@ export class LedgerService {
     };
   }
 
-  private inPeriod(date: Date, start: Date, end: Date): boolean {
+  private inPeriod(date: Date, start: Date, end: Date) {
     const day = dayjs.utc(date);
-    return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
+    return (
+      day.isBefore(end, 'day') && !day.isBefore(startOfMonth(start), 'day')
+    );
   }
+}
+
+function startOfMonth(date: Date) {
+  return dayjs.utc(date).startOf('month');
 }

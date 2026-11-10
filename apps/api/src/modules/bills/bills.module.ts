@@ -9,6 +9,7 @@ import { Room } from '../apartments/entities/room.entity';
 import { LeaseDataModule } from '../leases/lease-data.module';
 import { LeaseDepositModule } from '../leases/lease-deposit.module';
 import { LeaseBillingCursorModule } from '../leases/lease-billing-cursor.module';
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
 import { BillsService } from './services/bills.service';
 import { BillingDueJob } from './services/billing-due.job';
 import { MeterReadingsService } from './services/meter-readings.service';
@@ -18,6 +19,8 @@ import { BillItem } from './entities/bill-item.entity';
 import { Bill } from './entities/bill.entity';
 import { MeterReading } from './entities/meter-reading.entity';
 import { Payment } from './entities/payment.entity';
+import { PaymentAllocation } from './entities/payment-allocation.entity';
+import { PaymentRefund } from './entities/payment-refund.entity';
 import { BillingEngineService } from './services/billing-engine.service';
 import { BillingEventListener } from './services/billing-listener.service';
 import { BillsController } from './controllers/bills.controller';
@@ -36,6 +39,7 @@ import { PaymentsController } from './controllers/payments.controller';
     LeaseDataModule,
     LeaseDepositModule,
     LeaseBillingCursorModule,
+    LeaseLifecycleModule,
     TypeOrmModule.forFeature([
       BillingAttempt,
       BillRefund,
@@ -43,6 +47,8 @@ import { PaymentsController } from './controllers/payments.controller';
       Bill,
       BillItem,
       Payment,
+      PaymentAllocation,
+      PaymentRefund,
       MeterReading,
       Room,
     ]),
@@ -63,6 +69,12 @@ import { PaymentsController } from './controllers/payments.controller';
     BillingDueJob,
     BillingEventListener,
   ],
-  exports: [BillingEngineService, MeterReadingsService, SettlementBillService],
+  exports: [
+    BillingEngineService,
+    MeterReadingsService,
+    SettlementBillService,
+    PaymentsService,
+    BillsService,
+  ],
 })
 export class BillsModule {}

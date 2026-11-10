@@ -5,7 +5,7 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { allocateBillRef } from '../utils/bill-ref';
@@ -55,6 +55,7 @@ export class SettlementBillService {
           roomNo: lease.room?.roomNo,
         }),
         billingDate: terminateDate,
+        periodStart: terminateDate,
         dueDate: terminateDate,
         source: BillSource.SETTLEMENT,
         status: BillStatus.UNPAID,
@@ -104,7 +105,7 @@ export class SettlementBillService {
       where: { id: billId },
       lock: { mode: 'pessimistic_write' },
     });
-    const cashFlow = await manager.getRepository(Payment).findOne({
+    const cashFlow = await manager.getRepository(PaymentAllocation).findOne({
       where: { billId },
       select: { id: true },
     });
@@ -129,11 +130,13 @@ export class SettlementBillService {
     if (!deposit.billId) return;
     const bill = await manager.getRepository(Bill).findOne({
       where: { id: deposit.billId },
-      relations: { items: true, payments: true },
+      relations: { items: true, allocations: true },
     });
     if (
       !bill ||
-      (bill.status !== BillStatus.UNPAID && bill.status !== BillStatus.PENDING)
+      ![BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING].includes(
+        bill.status,
+      )
     ) {
       return;
     }
@@ -154,8 +157,8 @@ export class SettlementBillService {
     if (!item) return;
     const netPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
-      ...bill.payments.map((payment) =>
-        addMoney(payment.amount, payment.discountAmount),
+      ...(bill.allocations ?? bill.payments ?? []).map((allocation) =>
+        addMoney(allocation.amount, allocation.discountAmount),
       ),
     );
     const share = allocateDepositShares(bill.items ?? [], netPaidAmount).get(

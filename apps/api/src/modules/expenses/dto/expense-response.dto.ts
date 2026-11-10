@@ -7,8 +7,11 @@ export class VoidExpenseResponseDto {
 
   masterLeaseId: string;
 
-  /** 出账日期（预付账期开始日） */
+  /** 实际出账日期 */
   billingDate: Date;
+
+  /** 费用所属账期开始日 */
+  periodStart: Date;
 
   /** 应付截止日期 */
   dueDate: Date;

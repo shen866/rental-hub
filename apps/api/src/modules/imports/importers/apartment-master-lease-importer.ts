@@ -1,11 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In, LessThan, MoreThan } from 'typeorm';
 import {
   businessToday,
   monthKeyOf,
   monthOf,
 } from '../../../common/utils/date.util';
-import { Apartment } from '../../apartments/entities/apartment.entity';
+import {
+  Apartment,
+  PricingMode,
+} from '../../apartments/entities/apartment.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { ApartmentsService, MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
@@ -34,6 +37,14 @@ import {
   APARTMENT_IMPORT_RENT_CYCLES,
   APARTMENT_IMPORT_UTILITY_MODES,
 } from '../validators/apartment-import-row.validator';
+
+function parseEscalations(value?: string): MasterLease['escalations'] {
+  if (!value) return [];
+  const parsed: unknown = JSON.parse(value);
+  if (!Array.isArray(parsed))
+    throw new BadRequestException('递增规则 JSON 必须为数组');
+  return parsed as MasterLease['escalations'];
+}
 
 /**
  * 接管出账起点：在 rentStartDate 起、按付款周期步进的出账日序列上，
@@ -183,6 +194,7 @@ export class ApartmentMasterLeaseImporter {
           manager,
           masterLease.id,
           row.depositAmount!,
+          row.depositPaidAmount ?? row.depositAmount!,
           operatorId,
         );
       await this.saveBaselineReadings(
@@ -408,6 +420,10 @@ export class ApartmentMasterLeaseImporter {
       name: row.apartmentName!,
       address: row.address!,
       code: row.apartmentCode,
+      pricingMode:
+        row.pricingMode === '存量水电差价'
+          ? PricingMode.UTILITY_MARGIN
+          : PricingMode.MANAGEMENT_FEE,
     });
     return { apartment, created: true };
   }
@@ -451,6 +467,9 @@ export class ApartmentMasterLeaseImporter {
       landlordId: landlord.id,
       rentAmount: row.rentAmount ?? 0,
       rentCycle: resolveRentCycle(row),
+      paymentDay:
+        row.paymentDay ?? new Date(`${startKey}T00:00:00Z`).getUTCDate(),
+      escalations: parseEscalations(row.escalations),
       depositAmount: row.depositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
@@ -466,28 +485,30 @@ export class ApartmentMasterLeaseImporter {
     });
   }
 
-  /** 付房东押金视为已付：押金记录 + PAY 流水（method 为空，非当日现金流水），对齐租客侧口径 */
+  /** 按上游押金实际余额建立期初台账，不虚构当日付款。 */
   private async createPaidDeposit(
     manager: EntityManager,
     masterLeaseId: string,
     amount: number,
+    paidAmount: number,
     operatorId: string,
   ): Promise<void> {
     const deposit = await this.landlordDepositService.create(
       { masterLeaseId, amount },
       manager,
     );
-    await this.landlordDepositService.recordTransaction(
-      {
-        landlordDepositId: deposit.id,
-        type: LandlordDepositTransactionType.PAY,
-        amount,
-        method: null,
-        operatorId,
-        note: '历史迁入期初（视为已付，非当日现金流水）',
-      },
-      manager,
-    );
+    if (paidAmount > 0)
+      await this.landlordDepositService.recordTransaction(
+        {
+          landlordDepositId: deposit.id,
+          type: LandlordDepositTransactionType.PAY,
+          amount: paidAmount,
+          method: null,
+          operatorId,
+          note: '历史迁入期初余额，非当日现金流水',
+        },
+        manager,
+      );
   }
 
   /** 总表基线读数记在接管月并归属新拿房合同：次期应付的「上期」读数，水电自此接续 */

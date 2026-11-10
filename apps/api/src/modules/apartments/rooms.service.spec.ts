@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import { ApartmentsService } from './apartments.service';
 import { ApartmentStatus } from './entities/apartment.entity';
@@ -59,6 +59,14 @@ describe('RoomsService', () => {
         { provide: getRepositoryToken(Room), useValue: roomsRepository },
         { provide: getRepositoryToken(Lease), useValue: leasesRepository },
         { provide: ApartmentsService, useValue: apartmentsService },
+        {
+          provide: DataSource,
+          useValue: {
+            transaction: jest.fn((callback) =>
+              callback({ getRepository: () => roomsRepository }),
+            ),
+          },
+        },
       ],
     }).compile();
     service = module.get(RoomsService);
@@ -181,18 +189,29 @@ describe('RoomsService', () => {
 
   describe('remove', () => {
     it('无生效租约时软删除', async () => {
-      roomsRepository.findOne.mockResolvedValue({ id: 'r1' });
+      roomsRepository.findOne.mockResolvedValue({
+        id: 'r1',
+        apartmentId: 'a1',
+      });
+      roomsRepository.find.mockResolvedValue([]);
       leasesRepository.count.mockResolvedValue(0);
       await service.remove('r1');
       expect(roomsRepository.softDelete).toHaveBeenCalledWith('r1');
     });
 
     it('存在生效租约时拒绝删除', async () => {
-      roomsRepository.findOne.mockResolvedValue({ id: 'r1' });
+      roomsRepository.findOne.mockResolvedValue({
+        id: 'r1',
+        apartmentId: 'a1',
+      });
+      roomsRepository.find.mockResolvedValue([]);
       leasesRepository.count.mockResolvedValue(1);
       await expect(service.remove('r1')).rejects.toThrow(BadRequestException);
       expect(leasesRepository.count).toHaveBeenCalledWith({
-        where: { roomId: 'r1', status: LeaseStatus.ACTIVE },
+        where: {
+          roomId: 'r1',
+          status: In([LeaseStatus.PENDING_PAYMENT, LeaseStatus.ACTIVE]),
+        },
       });
     });
   });

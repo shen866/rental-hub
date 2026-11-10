@@ -22,6 +22,7 @@ import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 import { ExpensePaymentsService } from './expense-payments.service';
+import { SystemState } from '../../setup/entities/system-state.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -63,6 +64,7 @@ describe('ExpenseEngineService', () => {
       endDate: utc('2025-12-31'),
       rentAmount: 3000,
       rentCycle: RentCycle.MONTHLY,
+      paymentDay: 1,
       depositAmount: 3000,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
@@ -112,6 +114,13 @@ describe('ExpenseEngineService', () => {
       [ExpenseItem, expenseItemsRepo],
       [MeterReading, meterReadingsRepo],
       [MasterLease, masterLeasesRepo],
+      [
+        SystemState,
+        {
+          ...createRepoMock(),
+          findOne: jest.fn().mockResolvedValue({ billingLeadDays: 7 }),
+        },
+      ],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -314,7 +323,7 @@ describe('ExpenseEngineService', () => {
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
           masterLeaseId: 'ml1',
-          billingDate: utc('2025-01-01'),
+          billingDate: utc('2024-12-25'),
           status: ExpenseStatus.UNPAID,
         }),
       );
@@ -477,7 +486,10 @@ describe('ExpenseEngineService', () => {
       // 起收租日为 2/1（免租 1 月），但出账原点是 startDate 1/1：2/1 期仍带 1 月后付水电，故租金 + 水电两张
       expect(result.expenseIds).toEqual(['e1', 'e2']);
       expect(expensesRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ billingDate: utc('2025-02-01') }),
+        expect.objectContaining({
+          billingDate: utc('2025-01-25'),
+          periodStart: utc('2025-02-01'),
+        }),
       );
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-03-01'),
@@ -492,7 +504,10 @@ describe('ExpenseEngineService', () => {
       });
       expect(result.expenseIds).toEqual(['e1']);
       expect(expensesRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ billingDate: utc('2025-01-01') }),
+        expect.objectContaining({
+          billingDate: utc('2024-12-25'),
+          periodStart: utc('2025-01-01'),
+        }),
       );
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-02-01'),
@@ -622,7 +637,7 @@ describe('ExpenseEngineService', () => {
       const lastSaved = expensesRepo.save.mock.calls.at(
         -1,
       )![0] as Partial<Expense>;
-      expect(lastSaved.billingDate).toEqual(utc('2025-03-01'));
+      expect(lastSaved.billingDate).toEqual(utc('2025-02-22'));
       expect(masterLeasesRepo.update).toHaveBeenCalledWith('ml1', {
         nextBillingDate: utc('2025-04-01'),
       });
@@ -682,7 +697,8 @@ describe('ExpenseEngineService', () => {
       expect(result.expenseIds).toEqual(['e1']);
       expect(expensesRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          billingDate: utc('2026-09-01'),
+          billingDate: utc('2026-08-25'),
+          periodStart: utc('2026-09-01'),
           status: ExpenseStatus.UNPAID,
         }),
       );
@@ -742,7 +758,10 @@ describe('ExpenseEngineService', () => {
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-01-10') });
       expect(firstSavedItems()).toHaveLength(1);
       expect(expensesRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ billingDate: utc('2025-01-01') }),
+        expect.objectContaining({
+          billingDate: utc('2024-12-25'),
+          periodStart: utc('2025-01-01'),
+        }),
       );
     });
   });

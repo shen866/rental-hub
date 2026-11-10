@@ -24,6 +24,8 @@ export const DomainEventType = {
   PaymentRecorded: 'payment.recorded',
   /** 收款流水冲正（负向红冲流水，原流水留痕 reversedAt/reversedById） */
   PaymentReversed: 'payment.reversed',
+  /** 原收款的实际退款（独立退款记录与负向核销） */
+  PaymentRefunded: 'payment.refunded',
   DisbursementRecorded: 'disbursement.recorded',
   DisbursementReversed: 'disbursement.reversed',
   /** 退房结算完成（租客侧 / 房东侧） */
@@ -63,8 +65,19 @@ export type DomainEventPayloadMap = {
   [DomainEventType.LeaseTerminated]: { leaseId: string };
   [DomainEventType.MasterLeaseSigned]: { masterLeaseId: string };
   [DomainEventType.BillGenerated]: { billId: string; leaseId: string };
-  [DomainEventType.PaymentRecorded]: { paymentId: string; billId: string };
-  [DomainEventType.PaymentReversed]: { paymentId: string; billId: string };
+  [DomainEventType.PaymentRecorded]: {
+    paymentId: string;
+    billId: string | null;
+  };
+  [DomainEventType.PaymentReversed]: {
+    paymentId: string;
+    billId: string | null;
+  };
+  [DomainEventType.PaymentRefunded]: {
+    paymentId: string;
+    refundId: string;
+    billId: string | null;
+  };
   [DomainEventType.DisbursementRecorded]: {
     disbursementId: string;
     expenseId: string;

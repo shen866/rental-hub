@@ -13,6 +13,7 @@ import { decimalTransformer } from '../../../shared/database/decimal.transformer
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 /** 拿房合同状态（与租约同构，RENEWED 为续租接替终态） */
 export enum MasterLeaseStatus {
@@ -23,6 +24,7 @@ export enum MasterLeaseStatus {
   /** 终止中：强制清退任务执行期间仍占用公寓，禁止新合同 */
   TERMINATING = 'TERMINATING',
   TERMINATED = 'TERMINATED',
+  VOID = 'VOID',
 }
 
 /** 「生效」= ACTIVE/EXPIRED：可续租、自动到期、周期出账（不含终止中） */
@@ -69,7 +71,7 @@ export class MasterLeaseEscalation {
   unique: true,
   where: "status IN ('ACTIVE','EXPIRED','TERMINATING')",
 })
-export class MasterLease {
+export class MasterLease extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -91,6 +93,9 @@ export class MasterLease {
 
   @Column({ type: 'enum', enum: RentCycle, default: RentCycle.MONTHLY })
   rentCycle: RentCycle;
+
+  @Column({ type: 'int', default: 1 })
+  paymentDay: number;
 
   /** 付房东押金 */
   @Column('decimal', {

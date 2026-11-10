@@ -6,6 +6,7 @@ import { Deposit } from '../entities/deposit.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { LeaseContractResponseDto } from './lease-contract.dto';
 import { LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { LeaseAmendment } from '../entities/lease-amendment.entity';
 
 /** 租约响应基础（标量字段 + hasExpired 过期标记） */
 export class LeaseResponseDto {
@@ -47,6 +48,11 @@ export class LeaseResponseDto {
 
   /** 付款周期 */
   rentCycle: RentCycle;
+
+  masterLeaseId: string;
+  paymentDay: number;
+  managementFee: number;
+  reservedUntil?: Date | null;
 
   /** 房租押金 */
   depositAmount: number;
@@ -94,4 +100,5 @@ export class LeaseDetailResponseDto extends LeaseListItemResponseDto {
 
   /** 租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点） */
   contracts: LeaseContractResponseDto[];
+  amendments: LeaseAmendment[];
 }

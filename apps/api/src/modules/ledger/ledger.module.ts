@@ -7,6 +7,7 @@ import { Room } from '../apartments/entities/room.entity';
 import { Bill } from '../bills/entities/bill.entity';
 import { MeterReading } from '../bills/entities/meter-reading.entity';
 import { Expense } from '../expenses/entities/expense.entity';
+import { ExpensesModule } from '../expenses/expenses.module';
 import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
 import { MasterLease } from '../master-leases/entities/master-lease.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
@@ -18,6 +19,7 @@ import { LedgerService } from './ledger.service';
 @Module({
   imports: [
     ApartmentsModule,
+    ExpensesModule,
     TypeOrmModule.forFeature([
       Apartment,
       Room,

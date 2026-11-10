@@ -4,11 +4,12 @@
 
 ## 架构要点
 
-- 路由 react-router-dom 7，应用外壳为 `components/AppShell.tsx`：移动端五栏底部导航依次为房间、租约、工作台（中央）、待办、我的，桌面为同配置左侧导航；登录态在 `auth/AuthContext.tsx`（token + 当前用户存 localStorage）。
-- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；高频查询由 `data/RentalDataContext.tsx` 聚合，mutation 错误通过 `lib/format.ts` 的 `errorMessage()` 与 antd-mobile Toast 展示。
-- 全局错误提示：QueryClient 在 React 树外，通过 QueryCache 的 `onError` 调用 Toast；401 由 API 客户端统一跳转登录页。
+- 路由使用 react-router-dom 7。`src/main.tsx` 只按设备 User-Agent 动态加载对应应用，不承担跨端响应式适配。
+- 桌面端位于 `src/desktop`，使用 antd 6 与 `layouts/AdminLayout.tsx` 左侧导航；移动端位于 `src/mobile`，使用 antd-mobile 5 与 `components/AppShell.tsx` 四栏底部导航（工作台、公寓、账单、我的）。两端各自维护路由、页面、组件和样式，不互相复用 UI。
+- 两端登录态分别在各自 `auth/AuthContext.tsx` 中维护，使用相同的 localStorage token 与用户键；401 由 API 客户端统一跳转登录页。
+- 数据请求一律使用 `@rental-hub/api-client` 生成的 React Query hooks；移动端高频查询由 `mobile/data/RentalDataContext.tsx` 聚合，两端分别通过 antd `message` 或 antd-mobile `Toast` 展示错误。
 - 样式规范见根目录 Prettier 配置：`singleQuote: true`、`trailingComma: 'all'`。
-- 单测：`pnpm --filter @rental-hub/web test`（Vitest 4 + jsdom + @testing-library，`src/**/*.test.ts(x)`）；构建：`tsc --noEmit` + `vite build`（构建内含类型检查）。
+- 构建：`tsc --noEmit` + `vite build`（构建内含类型检查）。
 
 ## 组件文件拆分规范
 
@@ -23,7 +24,7 @@
 
 ## DOM 与组件实现规范
 
-本项目使用 antd-mobile 5.43.0。页面和组件中的 DOM 实现必须优先使用 antd-mobile 已提供的组件，并尽量保留组件的默认结构、交互和视觉风格。
+桌面端使用 antd 6，移动端使用 antd-mobile 5.43.0。各端页面和组件必须优先使用本端组件库已有能力，并尽量保留组件的默认结构、交互和视觉风格。
 
 ### 组件选型顺序
 

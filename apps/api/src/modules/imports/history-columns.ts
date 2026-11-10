@@ -11,6 +11,8 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '房间号', field: 'roomNo', required: true },
   { header: '租客姓名', field: 'tenantName' },
   { header: '租客手机号', field: 'tenantPhone' },
+  { header: '紧急联系人', field: 'emergencyContact' },
+  { header: '每期付款日', field: 'paymentDay', numeric: true },
   { header: '租约开始日期', field: 'startDate', date: true, required: true },
   { header: '租约结束日期', field: 'endDate', date: true },
   { header: '租金', field: 'rentAmount', numeric: true, required: true },
@@ -18,7 +20,9 @@ export const IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '网费', field: 'networkFee', numeric: true },
   { header: '卫生费', field: 'sanitationFee', numeric: true },
   { header: '押金', field: 'depositAmount', numeric: true },
+  { header: '押金实际余额', field: 'depositPaidAmount', numeric: true },
   { header: '钥匙押金', field: 'keyDepositAmount', numeric: true },
+  { header: '钥匙押金实际余额', field: 'keyDepositPaidAmount', numeric: true },
   {
     header: '水费单价',
     field: 'waterUnitPrice',

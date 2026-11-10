@@ -10,10 +10,16 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
-import { DepositService, LeaseQueryService } from '../../leases';
+import {
+  DepositService,
+  LeaseLifecycleService,
+  LeaseQueryService,
+} from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
+import { PaymentAllocation } from '../entities/payment-allocation.entity';
+import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentMethod } from '../entities/payment-method.enum';
 import {
   assertBillPaymentAllowed,
@@ -30,6 +36,7 @@ type RepoMock = {
   save: jest.Mock;
   update: jest.Mock;
   delete: jest.Mock;
+  existsBy: jest.Mock;
 };
 
 const createRepoMock = (): RepoMock => ({
@@ -39,6 +46,7 @@ const createRepoMock = (): RepoMock => ({
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
   delete: jest.fn(),
+  existsBy: jest.fn().mockResolvedValue(false),
 });
 
 describe('assertBillPaymentAllowed', () => {
@@ -77,12 +85,15 @@ describe('assertBillPaymentAllowed', () => {
     );
   });
 
-  it('收款加减免不能超过剩余应收', () => {
+  it('多付实收允许进入未分配余额，但减免不能超过剩余应收', () => {
     expect(() =>
       assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 601),
-    ).toThrow(BadRequestException);
+    ).not.toThrow();
     expect(() =>
       assertBillPaymentAllowed({ ...bill, paidAmount: 400 }, 599, 2),
+    ).not.toThrow();
+    expect(() =>
+      assertBillPaymentAllowed({ ...bill, paidAmount: 999.5 }, 1, 0.51),
     ).toThrow(BadRequestException);
   });
 
@@ -95,18 +106,16 @@ describe('assertBillPaymentAllowed', () => {
     expect(() => assertBillPaymentAllowed(bill, 100, 5)).not.toThrow();
   });
 
-  it('核销账单允许追缴剩余金额，但拒绝超额回收', () => {
+  it('核销账单允许追缴与多付，多付部分不计入账单', () => {
     const writtenOff = {
       ...bill,
       status: BillStatus.WRITTEN_OFF,
       paidAmount: 400,
     };
     expect(() => assertBillPaymentAllowed(writtenOff, 600)).not.toThrow();
-    expect(() => assertBillPaymentAllowed(writtenOff, 601)).toThrow(
-      BadRequestException,
-    );
+    expect(() => assertBillPaymentAllowed(writtenOff, 601)).not.toThrow();
     expect(() =>
-      assertBillPaymentAllowed({ ...writtenOff, paidAmount: 1000 }, 1),
+      assertBillPaymentAllowed({ ...writtenOff, paidAmount: 1000 }, 1, 0.01),
     ).toThrow(BadRequestException);
   });
 
@@ -142,6 +151,8 @@ describe('PaymentsService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
+  let allocationsRepo: RepoMock;
+  let refundsRepo: RepoMock;
   let leaseQueryService: { findById: jest.Mock };
   let depositService: {
     listByBillId: jest.Mock;
@@ -154,6 +165,8 @@ describe('PaymentsService', () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
+    allocationsRepo = createRepoMock();
+    refundsRepo = createRepoMock();
     leaseQueryService = { findById: jest.fn() };
     depositService = {
       listByBillId: jest.fn().mockResolvedValue([]),
@@ -169,6 +182,8 @@ describe('PaymentsService', () => {
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [Payment, paymentsRepo],
+      [PaymentAllocation, allocationsRepo],
+      [PaymentRefund, refundsRepo],
       [BillAudit, createRepoMock()],
     ]);
     const dataSource = {
@@ -189,6 +204,10 @@ describe('PaymentsService', () => {
         { provide: LeaseQueryService, useValue: leaseQueryService },
         { provide: DepositService, useValue: depositService },
         { provide: OutboxPublisher, useValue: outbox },
+        {
+          provide: LeaseLifecycleService,
+          useValue: { activateAfterInitialPayment: jest.fn() },
+        },
       ],
     }).compile();
     service = module.get(PaymentsService);
@@ -208,7 +227,7 @@ describe('PaymentsService', () => {
         totalAmount: 1050,
         confirmedAmount: 1050,
         paidAmount: 400,
-        status: BillStatus.UNPAID,
+        status: BillStatus.PARTIAL,
       });
     });
 
@@ -267,7 +286,7 @@ describe('PaymentsService', () => {
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd1',
         1000,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
@@ -304,14 +323,14 @@ describe('PaymentsService', () => {
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd-room',
         200,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
       expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
         'd-key',
         0,
-        undefined,
+        expect.anything(),
         null,
         null,
       );
@@ -399,7 +418,7 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('PENDING 账单不能超过已确认余额', async () => {
+    it('PENDING 账单的减免不能超过已确认余额', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PENDING,
@@ -408,7 +427,10 @@ describe('PaymentsService', () => {
         paidAmount: 0,
       });
       await expect(
-        service.recordBillPayment('b1', 'u1', input),
+        service.recordBillPayment('b1', 'u1', {
+          ...input,
+          discountAmount: 0.01,
+        }),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -593,7 +615,10 @@ describe('PaymentsService', () => {
         string,
         Array<{ amount: number; discountAmount: number }>
       > = {};
-      paymentsRepo.save.mockImplementation((data) => {
+      paymentsRepo.save.mockImplementation((data) =>
+        Promise.resolve({ id: 'p1', ...data }),
+      );
+      allocationsRepo.save.mockImplementation((data) => {
         const entry = {
           amount: data.amount,
           discountAmount: data.discountAmount,
@@ -602,7 +627,7 @@ describe('PaymentsService', () => {
           ...(paymentsByBill[data.billId] ?? []),
           entry,
         ];
-        return Promise.resolve({ id: `p${data.billId}`, ...data });
+        return Promise.resolve({ id: `a${data.billId}`, ...data });
       });
       billsRepo.find.mockResolvedValue(bills);
       billsRepo.findOne.mockImplementation(({ where }) => {
@@ -693,7 +718,23 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(ConflictException);
     });
 
-    it('收款加减免超过租约剩余应收时拒绝', async () => {
+    it('第三方交易号重复回调直接返回原收款', async () => {
+      leaseQueryService.findById.mockResolvedValue(lease);
+      const existing = { id: 'p1', transactionId: 'txn-1', amount: 800 };
+      paymentsRepo.findOne.mockResolvedValue(existing);
+      const result = await service.recordLeasePayment('l1', 'u1', {
+        requestId: 'request-1',
+        transactionId: 'txn-1',
+        amount: 800,
+        method: PaymentMethod.WECHAT,
+      });
+      expect(result).toEqual([existing]);
+      expect(paymentsRepo.save).not.toHaveBeenCalled();
+      expect(allocationsRepo.save).not.toHaveBeenCalled();
+      expect(billsRepo.find).not.toHaveBeenCalled();
+    });
+
+    it('多付部分进入未分配余额，不超过账单核销上限', async () => {
       leaseQueryService.findById.mockResolvedValue(lease);
       setupBills([
         {
@@ -704,12 +745,21 @@ describe('PaymentsService', () => {
           billingDate: new Date('2025-01-01T00:00:00Z'),
         },
       ]);
-      await expect(
-        service.recordLeasePayment('l1', 'u1', {
-          amount: 1001,
-          method: PaymentMethod.CASH,
-        }),
-      ).rejects.toThrow(BadRequestException);
+      const payments = await service.recordLeasePayment('l1', 'u1', {
+        amount: 1001,
+        method: PaymentMethod.CASH,
+      });
+      expect(payments).toHaveLength(1);
+      expect(payments[0]).toEqual(
+        expect.objectContaining({ amount: 1001, unallocatedAmount: 1 }),
+      );
+      expect(allocationsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ billId: 'b1', amount: 1000 }),
+      );
+      expect(billsRepo.update).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({ paidAmount: 1000, status: BillStatus.PAID }),
+      );
     });
 
     it('按账期从旧到新分摊到各未结清账单', async () => {
@@ -751,21 +801,28 @@ describe('PaymentsService', () => {
         amount: 800,
         method: PaymentMethod.ALIPAY,
       });
-      expect(payments).toHaveLength(2);
+      expect(payments).toHaveLength(1);
       expect(payments[0]).toEqual(
+        expect.objectContaining({
+          billId: 'b1',
+          amount: 800,
+          unallocatedAmount: 0,
+        }),
+      );
+      expect(allocationsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ billId: 'b1', amount: 600 }),
       );
-      expect(payments[1]).toEqual(
+      expect(allocationsRepo.save).toHaveBeenCalledWith(
         expect.objectContaining({ billId: 'b2', amount: 200 }),
       );
-      // b1 收齐 → PAID；b2 部分 → UNPAID
+      // b1 收齐 → PAID；b2 部分 → PARTIAL
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b1',
         expect.objectContaining({ status: BillStatus.PAID }),
       );
       expect(billsRepo.update).toHaveBeenCalledWith(
         'b2',
-        expect.objectContaining({ status: BillStatus.UNPAID }),
+        expect.objectContaining({ status: BillStatus.PARTIAL }),
       );
     });
 
@@ -895,12 +952,93 @@ describe('PaymentsService', () => {
     });
   });
 
+  describe('recordPaymentRefund', () => {
+    const original = {
+      id: 'p1',
+      leaseId: 'l1',
+      amount: 120,
+      unallocatedAmount: 20,
+      reversedAt: null,
+    };
+    const input = { amount: 40, method: PaymentMethod.BANK_TRANSFER };
+
+    beforeEach(() => {
+      paymentsRepo.findOne.mockResolvedValue(original);
+      allocationsRepo.find.mockResolvedValue([
+        { paymentId: 'p1', billId: 'b1', amount: 100, discountAmount: 0 },
+      ]);
+      refundsRepo.find.mockResolvedValue([]);
+      refundsRepo.save.mockImplementation((data) =>
+        Promise.resolve({ id: 'r1', ...data }),
+      );
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.PAID,
+        items: [{ amount: 100 }],
+        payments: [{ amount: 80, discountAmount: 0 }],
+      });
+    });
+
+    it('优先退未分配余额，其余以负向核销回滚账单', async () => {
+      const refund = await service.recordPaymentRefund('p1', 'u1', input);
+      expect(refund).toEqual(
+        expect.objectContaining({ id: 'r1', paymentId: 'p1', amount: 40 }),
+      );
+      expect(allocationsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          paymentId: 'p1',
+          billId: 'b1',
+          refundId: 'r1',
+          amount: -20,
+        }),
+      );
+      expect(paymentsRepo.update).toHaveBeenCalledWith('p1', {
+        unallocatedAmount: 0,
+      });
+      expect(original.amount).toBe(120);
+      expect(billsRepo.update).toHaveBeenCalledWith(
+        'b1',
+        expect.objectContaining({ paidAmount: 80 }),
+      );
+    });
+
+    it('累计退款不能超过原实收', async () => {
+      await expect(
+        service.recordPaymentRefund('p1', 'u1', {
+          ...input,
+          amount: 120.01,
+        }),
+      ).rejects.toThrow('退款金额不能超过可退金额 ¥120.00');
+      expect(refundsRepo.save).not.toHaveBeenCalled();
+    });
+
+    it('同一退款请求重放原记录，不重复退款或核销', async () => {
+      const existing = {
+        id: 'r1',
+        paymentId: 'p1',
+        requestId: 'request-1',
+        amount: 40,
+        method: PaymentMethod.BANK_TRANSFER,
+      };
+      refundsRepo.findOne.mockResolvedValue(existing);
+      const result = await service.recordPaymentRefund('p1', 'u1', {
+        ...input,
+        requestId: 'request-1',
+      });
+      expect(result).toBe(existing);
+      expect(refundsRepo.save).not.toHaveBeenCalled();
+      expect(allocationsRepo.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('reversePayment', () => {
     const original = {
       id: 'p1',
       billId: 'b1',
+      leaseId: 'l1',
       amount: 500,
       discountAmount: 2,
+      unallocatedAmount: 0,
       method: PaymentMethod.WECHAT,
       paidAt: new Date('2026-01-01T00:00:00Z'),
       reversalOfId: null,
@@ -910,8 +1048,10 @@ describe('PaymentsService', () => {
 
     beforeEach(() => {
       paymentsRepo.findOne.mockResolvedValue(original);
-      // 第一次是冲正前的账单加锁查询，第二次是 refreshBillTotals 的关联加载
-      billsRepo.findOne.mockResolvedValueOnce({ id: 'b1' }).mockResolvedValue({
+      allocationsRepo.find.mockResolvedValue([
+        { paymentId: 'p1', billId: 'b1', amount: 500, discountAmount: 2 },
+      ]);
+      billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PAID,
         items: [{ amount: 1000 }],
@@ -982,12 +1122,12 @@ describe('PaymentsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('账单不存在时抛出 404', async () => {
-      billsRepo.findOne.mockReset();
-      billsRepo.findOne.mockResolvedValue(null);
+    it('已退款的收款不能直接冲正', async () => {
+      refundsRepo.existsBy.mockResolvedValue(true);
       await expect(
-        service.reversePayment('p1', 'u1', '账单缺失'),
-      ).rejects.toThrow(NotFoundException);
+        service.reversePayment('p1', 'u1', '重复退款'),
+      ).rejects.toThrow('该收款已登记实际退款，请先处理退款记录');
+      expect(paymentsRepo.save).not.toHaveBeenCalled();
     });
   });
 });

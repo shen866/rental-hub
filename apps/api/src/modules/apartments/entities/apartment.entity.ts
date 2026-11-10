@@ -9,6 +9,12 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Room } from './room.entity';
+import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
+
+export enum PricingMode {
+  UTILITY_MARGIN = 'UTILITY_MARGIN',
+  MANAGEMENT_FEE = 'MANAGEMENT_FEE',
+}
 
 /** 公寓合同/交付生命周期状态 */
 export enum ApartmentStatus {
@@ -22,14 +28,6 @@ export enum ApartmentStatus {
   DELIVERED = 'DELIVERED',
   /** 已解约：拿房合同已终止并完成清算 */
   TERMINATED = 'TERMINATED',
-}
-
-/** 公寓物业经营状态 */
-export enum ApartmentOperationStatus {
-  /** 正常经营 */
-  NORMAL = 'NORMAL',
-  /** 装修中：影响居住，禁止新签租约 */
-  RENOVATING = 'RENOVATING',
 }
 
 /** 允许维护房间（增删改）的公寓状态 */
@@ -50,7 +48,7 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
   unique: true,
   where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
 })
-export class Apartment {
+export class Apartment extends OrganizationScopedEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -63,6 +61,13 @@ export class Apartment {
 
   @Column()
   address: string;
+
+  @Column({
+    type: 'enum',
+    enum: PricingMode,
+    default: PricingMode.MANAGEMENT_FEE,
+  })
+  pricingMode: PricingMode;
 
   /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
   @Column({ type: 'varchar', nullable: true })
@@ -77,13 +82,6 @@ export class Apartment {
     default: ApartmentStatus.DRAFT,
   })
   status: ApartmentStatus;
-
-  @Column({
-    type: 'enum',
-    enum: ApartmentOperationStatus,
-    default: ApartmentOperationStatus.NORMAL,
-  })
-  operationStatus: ApartmentOperationStatus;
 
   @OneToMany(() => Room, (room) => room.apartment)
   rooms: Room[];

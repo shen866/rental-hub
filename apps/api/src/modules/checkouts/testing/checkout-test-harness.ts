@@ -13,6 +13,7 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDepositTransaction } from '../../master-leases/entities/landlord-deposit-transaction.entity';
 import { Disbursement } from '../../expenses/entities/disbursement.entity';
 import { Payment } from '../../bills/entities/payment.entity';
+import { PaymentAllocation } from '../../bills/entities/payment-allocation.entity';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { AuditService } from '../../audit';
@@ -30,6 +31,7 @@ import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 export type RepoMock = {
   find: jest.Mock;
   findOne: jest.Mock;
+  findOneOrFail: jest.Mock;
   findOneByOrFail: jest.Mock;
   findAndCount: jest.Mock;
   create: jest.Mock;
@@ -64,6 +66,13 @@ export const createRepoMock = (idPrefix: string): RepoMock => {
   return {
     find: jest.fn(),
     findOne: jest.fn(),
+    findOneOrFail: jest.fn((criteria: { id?: string }) =>
+      Promise.resolve({
+        id: criteria?.id ?? `${idPrefix}-found`,
+        totalAmount: 0,
+        status: 'UNPAID',
+      }),
+    ),
     findOneByOrFail: jest.fn((criteria: { id?: string }) =>
       Promise.resolve({
         id: criteria?.id ?? `${idPrefix}-found`,
@@ -119,7 +128,11 @@ export type CheckoutTestHarness = {
     reverseCheckoutRefunds: jest.Mock;
     remove: jest.Mock;
   };
-  paymentsService: { refreshBillTotals: jest.Mock };
+  paymentsService: {
+    refreshBillTotals: jest.Mock;
+    recordBillPayment: jest.Mock;
+    recordRefund: jest.Mock;
+  };
   apartmentsService: { setCurrentMasterLease: jest.Mock };
   outbox: { record: jest.Mock };
   manager: EntityManager;
@@ -160,7 +173,31 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     reverseCheckoutRefunds: jest.fn(),
     remove: jest.fn(),
   };
-  const paymentsService = { refreshBillTotals: jest.fn() };
+  const paymentsService = {
+    refreshBillTotals: jest.fn(),
+    recordBillPayment: jest.fn((billId: string) => {
+      repos.bill.findOneByOrFail.mockResolvedValue({
+        id: billId,
+        status: 'PAID',
+      });
+      repos.bill.findOneOrFail.mockResolvedValue({
+        id: billId,
+        status: 'PAID',
+      });
+      return Promise.resolve({ id: 'payment-1' });
+    }),
+    recordRefund: jest.fn((billId: string) => {
+      repos.bill.findOneByOrFail.mockResolvedValue({
+        id: billId,
+        status: 'PAID',
+      });
+      repos.bill.findOneOrFail.mockResolvedValue({
+        id: billId,
+        status: 'PAID',
+      });
+      return Promise.resolve({ id: 'refund-1' });
+    }),
+  };
   const apartmentsService = { setCurrentMasterLease: jest.fn() };
   const outbox = { record: jest.fn() };
 
@@ -174,6 +211,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     [DepositTransaction, repos.depositTransaction],
     [MasterLease, repos.masterLease],
     [Payment, repos.payment],
+    [PaymentAllocation, createRepoMock('pa')],
     [Disbursement, repos.disbursement],
     [LandlordDepositTransaction, repos.landlordDepositTransaction],
   ]);

@@ -420,7 +420,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     });
   });
 
-  it('押金按已付登记：押金记录 + method 为空的 PAY 流水', async () => {
+  it('按历史实际余额登记押金，且不虚构当日付款流水', async () => {
     const { manager, importer, landlordDepositService } = setup();
     await importer.execute(
       manager,
@@ -439,7 +439,7 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
         type: LandlordDepositTransactionType.PAY,
         amount: 5000,
         method: null,
-        note: expect.stringContaining('视为已付'),
+        note: '历史迁入期初余额，非当日现金流水',
       }),
       manager,
     );

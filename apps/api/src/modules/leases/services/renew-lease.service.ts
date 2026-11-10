@@ -17,6 +17,9 @@ import { LeasesService } from './leases.service';
 import { allocateLeaseRef } from './lease-ref';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import { BillingEngineService } from '../../bills';
+import { RoomLifecycleService } from '../../apartments';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
 
@@ -27,83 +30,117 @@ export class RenewLeaseService {
     private readonly depositService: DepositService,
     private readonly outbox: OutboxPublisher,
     private readonly leasesService: LeasesService,
+    private readonly billingEngine: BillingEngineService,
+    private readonly roomLifecycle: RoomLifecycleService,
   ) {}
 
-  /**
-   * 续租编排（lease.renew），同一事务内：
-   * 旧约置 RENEWED（让出房间排他）→ 新约落库并直接 ACTIVE（开始日 = 旧结束日次日，
-   * 无空窗）→ 发布 LeaseActivated → 旧押金结转（旧记 DEDUCT、新记 CHARGE）。
-   * 统一账单口径：新押金高于结转额的补差不独立出账，随新约首期周期账单一并出账。
-   */
-  async execute(leaseId: string, dto: RenewLeaseDto, operatorId: string) {
-    const oldLease = await this.dataSource.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      relations: { room: { apartment: true } },
-    });
+  /** 续租创建衔接的待首款合同，结转旧押金并生成新合同首期账单。 */
+  async execute(
+    leaseId: string,
+    dto: RenewLeaseDto,
+    operatorId: string,
+    transactionManager?: EntityManager,
+  ) {
+    const oldLease = await (transactionManager ?? this.dataSource.manager)
+      .getRepository(Lease)
+      .findOne({
+        where: { id: leaseId },
+        relations: { room: { apartment: true } },
+      });
     if (!oldLease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(oldLease.importHandover))
-      throw new BadRequestException('该租约尚未完成数据迁移，请先完成迁入确认');
+      throw new BadRequestException('该租约尚未完成数据迁移');
+    const isTransfer = Boolean(dto.targetRoomId);
+    if (!isTransfer && dto.startDate)
+      throw new BadRequestException('普通续租开始日由原合同结束日自动衔接');
     if (
-      oldLease.status !== LeaseStatus.ACTIVE &&
-      oldLease.status !== LeaseStatus.EXPIRED
-    ) {
+      !isTransfer &&
+      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(oldLease.status)
+    )
       throw new BadRequestException('仅生效租约可以续租');
-    }
-    // 自动续租中的不定期租约（F-21）没有结束日作为衔接点，需先补定结束日再续租
-    if (oldLease.endDate === null) {
-      throw new BadRequestException(
-        '不定期租约（自动续租中）无结束日，请先在「变更」中补定结束日后再续租',
-      );
-    }
+    if (
+      isTransfer &&
+      ![LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED].includes(
+        oldLease.status,
+      )
+    )
+      throw new BadRequestException('换租前必须先完成原单元现场结算');
+    if (oldLease.endDate === null && !(isTransfer && dto.startDate))
+      throw new BadRequestException('不定期租约请先补定结束日再续租');
 
     const startDate = dayjs
-      .utc(oldLease.endDate)
-      .add(1, 'day')
+      .utc(dto.startDate ?? oldLease.endDate)
+      .add(dto.startDate ? 0 : 1, 'day')
       .startOf('day')
       .toDate();
     const endDate = dayjs.utc(dto.endDate).startOf('day').toDate();
-    if (!dayjs(endDate).isAfter(startDate, 'day')) {
+    if (!dayjs(endDate).isAfter(startDate, 'day'))
       throw new BadRequestException('续租结束日必须晚于衔接开始日');
+    const roomId = dto.targetRoomId ?? oldLease.roomId;
+    let masterLease: MasterLease;
+    let terms: ReturnType<LeasesService['resolveLeaseTerms']>;
+    if (isTransfer) {
+      const signable = await this.leasesService.assertSignable({
+        roomId,
+        tenantId: oldLease.tenantId,
+        startDate: startDate.toISOString(),
+        endDate: endDate.toISOString(),
+        rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
+        managementFee: dto.managementFee ?? oldLease.managementFee,
+        waterUnitPrice: dto.waterUnitPrice,
+        powerUnitPrice: dto.powerUnitPrice,
+      });
+      masterLease = signable.masterLease;
+      terms = this.leasesService.resolveLeaseTerms(signable.room, masterLease, {
+        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
+        managementFee: dto.managementFee ?? oldLease.managementFee,
+        waterUnitPrice: dto.waterUnitPrice,
+        powerUnitPrice: dto.powerUnitPrice,
+      });
+    } else {
+      masterLease = await this.leasesService.assertWithinMasterLease(
+        oldLease.room,
+        startDate,
+        endDate,
+      );
+      terms = this.leasesService.resolveLeaseTerms(oldLease.room, masterLease, {
+        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
+        managementFee: dto.managementFee ?? oldLease.managementFee,
+        waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
+        powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
+      });
     }
-    await this.leasesService.assertWithinMasterLease(
-      oldLease.room,
-      startDate,
-      endDate,
-    );
 
-    return this.dataSource.transaction(async (manager) => {
+    const execute = async (manager: EntityManager) => {
       const leaseRepo = manager.getRepository(Lease);
-
       await leaseRepo.update(leaseId, { status: LeaseStatus.RENEWED });
-
+      const reservedUntil = isTransfer
+        ? new Date(Date.now() + 48 * 60 * 60 * 1000)
+        : null;
       const newLease = await leaseRepo.save(
         leaseRepo.create({
           ref: await allocateLeaseRef(manager),
-          roomId: oldLease.roomId,
+          roomId,
+          masterLeaseId: masterLease.id,
           tenantId: oldLease.tenantId,
           startDate,
           endDate,
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
-          rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-          waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
-          powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
+          paymentDay: dto.paymentDay ?? oldLease.paymentDay,
+          rentAmount: terms.rentAmount,
+          managementFee: terms.managementFee,
+          waterUnitPrice: terms.waterUnitPrice,
+          powerUnitPrice: terms.powerUnitPrice,
           depositAmount: dto.roomDepositAmount ?? oldLease.depositAmount,
           keyDepositAmount: dto.keyDepositAmount ?? oldLease.keyDepositAmount,
-          status: LeaseStatus.ACTIVE,
-          // 到期自动续租设置缺省沿用旧租约（F-21）
+          status: LeaseStatus.PENDING_PAYMENT,
+          reservedUntil,
           autoRenew: dto.autoRenew ?? oldLease.autoRenew,
         }),
       );
-      await this.outbox.record(
-        {
-          eventType: DomainEventType.LeaseActivated,
-          aggregateType: AggregateType.Lease,
-          aggregateId: newLease.id,
-          payload: { leaseId: newLease.id },
-        },
-        manager,
-      );
-
+      if (isTransfer)
+        await this.roomLifecycle.reserveRoom(manager, roomId, reservedUntil!);
       const carried = await this.carryOverDeposits(
         leaseId,
         newLease,
@@ -111,22 +148,31 @@ export class RenewLeaseService {
         operatorId,
         manager,
       );
-
+      await this.billingEngine.billUpTo(newLease.id, { manager });
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.LeaseSigned,
+          aggregateType: AggregateType.Lease,
+          aggregateId: newLease.id,
+          payload: { leaseId: newLease.id },
+        },
+        manager,
+      );
       return { leaseId: newLease.id, carried };
-    });
+    };
+    return transactionManager
+      ? execute(transactionManager)
+      : this.dataSource.transaction(execute);
   }
 
-  /**
-   * 旧押金结转：旧押金按可用余额记 DEDUCT（note 指向新合同），
-   * 再逐笔转入新合同押金并记 CHARGE；返回结转清单（类型 + 结转金额）。
-   */
+  /** 旧押金按可用余额转出，再逐笔转入新合同。 */
   private async carryOverDeposits(
     oldLeaseId: string,
     newLease: Lease,
     dto: RenewLeaseDto,
     operatorId: string,
     manager: EntityManager,
-  ): Promise<Array<{ type: DepositType; amount: number }>> {
+  ) {
     const oldDeposits = await this.depositService.findByLeaseId(
       oldLeaseId,
       manager,
@@ -147,8 +193,7 @@ export class RenewLeaseService {
       );
       carried.push({ type: oldDeposit.type, amount: available });
     }
-
-    for (const item of carried) {
+    for (const item of carried)
       await this.createCarriedDeposit(
         oldLeaseId,
         newLease,
@@ -157,14 +202,9 @@ export class RenewLeaseService {
         operatorId,
         manager,
       );
-    }
     return carried;
   }
 
-  /**
-   * 在新合同创建结转押金：金额取「结转额与本次申请额的较大者」并记结转 CHARGE 流水；
-   * 目标金额高于结转额的补差不独立出账，由新约首期周期账单按差额并入押金条目。
-   */
   private async createCarriedDeposit(
     oldLeaseId: string,
     newLease: Lease,
@@ -179,11 +219,7 @@ export class RenewLeaseService {
         : dto.keyDepositAmount;
     const target = Math.max(item.amount, requested ?? item.amount);
     const newDeposit = await this.depositService.create(
-      {
-        leaseId: newLease.id,
-        type: item.type,
-        amount: target,
-      },
+      { leaseId: newLease.id, type: item.type, amount: target },
       manager,
     );
     await this.depositService.recordTransaction(

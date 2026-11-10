@@ -140,7 +140,7 @@ export class CheckoutVoidService {
       checkout.masterLeaseId!,
       manager,
     );
-    await this.roomLifecycle.restoreVacantRooms(manager, restored.apartmentId);
+    await this.roomLifecycle.restoreExitedRooms(manager, restored.apartmentId);
   }
 
   /** 本次终止后的付款与押金清算无法对称回退，必须在父合同锁内拒绝作废。 */

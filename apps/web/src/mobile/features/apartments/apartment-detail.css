@@ -1,0 +1,82 @@
+.apartment-delivery-actions {
+  margin-top: 16px;
+}
+
+/* 名称行：名称 + 状态标签 + 右侧操作按钮，压缩页头纵向空间 */
+.detail-hero-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.detail-hero-head h2 {
+  min-width: 0;
+  margin: 0;
+}
+
+.detail-hero-head .room-list-actions {
+  flex-shrink: 0;
+  margin: 0 0 0 auto;
+}
+
+.room-list-actions {
+  justify-content: flex-end;
+}
+
+.master-lease-actions > span {
+  line-height: 1.6;
+}
+
+.apartment-detail-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - var(--app-header-height));
+  height: calc(100dvh - var(--app-header-height));
+  min-height: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+}
+
+.apartment-detail-page > .detail-hero,
+.apartment-detail-page > .apartment-detail-tabs {
+  flex-shrink: 0;
+}
+
+.apartment-detail-page > .apartment-detail-tabs {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.apartment-detail-page > .room-section,
+.apartment-detail-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.apartment-detail-panel {
+  padding: 12px var(--page-gutter);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.apartment-detail-page > .simple-list,
+.apartment-detail-page > .fact-section {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.room-list-actions {
+  flex-shrink: 0;
+}
+
+.room-list-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

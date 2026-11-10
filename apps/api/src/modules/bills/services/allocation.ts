@@ -33,6 +33,8 @@ export function allocatePayment(
   const fullyPaidBillIds: string[] = [];
   let remainingPayment = roundMoney(paymentAmount);
   let remainingDiscount = roundMoney(discount);
+  const settlesAllBills =
+    addMoney(remainingPayment, remainingDiscount) >= sumTotalRemaining(bills);
 
   for (const bill of bills) {
     const billRemaining = subMoney(bill.totalAmount, bill.paidAmount);
@@ -43,20 +45,19 @@ export function allocatePayment(
     }
     if (remainingPayment <= 0 && remainingDiscount <= 0) continue;
 
-    let applyAmount = 0;
-    let applyDiscount = 0;
-    if (remainingPayment > 0) {
-      applyAmount = roundMoney(Math.min(remainingPayment, billRemaining));
-      remainingPayment = subMoney(remainingPayment, applyAmount);
-      const afterPayment = subMoney(billRemaining, applyAmount);
-      if (remainingDiscount > 0 && afterPayment > 0) {
-        applyDiscount = roundMoney(Math.min(remainingDiscount, afterPayment));
-        remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-      }
-    } else {
-      applyDiscount = roundMoney(Math.min(remainingDiscount, billRemaining));
-      remainingDiscount = subMoney(remainingDiscount, applyDiscount);
-    }
+    const settlesBill =
+      settlesAllBills &&
+      addMoney(remainingPayment, remainingDiscount) >= billRemaining;
+    const reservedDiscount = settlesBill
+      ? roundMoney(Math.min(remainingDiscount, billRemaining))
+      : 0;
+    const applyAmount = roundMoney(
+      Math.min(remainingPayment, billRemaining - reservedDiscount),
+    );
+    remainingPayment = subMoney(remainingPayment, applyAmount);
+    const afterPayment = subMoney(billRemaining, applyAmount);
+    const applyDiscount = roundMoney(Math.min(remainingDiscount, afterPayment));
+    remainingDiscount = subMoney(remainingDiscount, applyDiscount);
     if (applyAmount > 0 || applyDiscount > 0) {
       allocations.push({
         billId: bill.id,

@@ -7,7 +7,7 @@
 本项目是公寓租赁管理系统的全栈 monorepo，采用 pnpm workspace（Node 22 + pnpm 10）：
 
 - `apps/api`：NestJS 11 + TypeORM + PostgreSQL 16 后端（`@rental-hub/api`）
-- `apps/web`：React 19 + Vite 8 前端 SPA（`@rental-hub/web`，UI 组件库为 antd-mobile 5）
+- `apps/web`：React 19 + Vite 8 前端 SPA（`@rental-hub/web`）；`src/desktop` 使用 antd 6，`src/mobile` 使用 antd-mobile 5，两端独立实现
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
 业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、投资测算（收益计算）、数据迁移、初始化向导等。
@@ -73,11 +73,6 @@ pnpm dev:down
 - ESLint：`typescript-eslint` 的 recommendedTypeChecked；未使用变量以下划线 `_` 开头豁免；`no-explicit-any` 关闭但测试文件外请保持类型安全。
 - 提交前 lint-staged 会自动修复与格式化，`pnpm lint:ci` 是 CI 同款检查（告警即失败）。
 - 后端模块间的架构边界规则（`boundaries/dependencies`，error 级强制）见 `apps/api/AGENTS.md`。
-
-## 测试规范
-
-- **不要自动运行全量 e2e 测试。** e2e 耗时长，仅在用户明确要求或发布前验证时执行。
-- **每次修改逻辑代码后，只运行与之对应的单元测试**（按文件路径或测试名过滤；一个测试只验证一个行为），确认通过即视为验证完成。各端测试命令与约定见对应端 `AGENTS.md`。
 
 ## 函数设计规则
 

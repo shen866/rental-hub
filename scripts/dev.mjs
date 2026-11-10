@@ -19,6 +19,7 @@ import { resolve } from 'node:path';
 const rootDir = resolve(import.meta.dirname, '..');
 const envFile = resolve(rootDir, '.env.local');
 const envExample = resolve(rootDir, '.env.example');
+const useShell = process.platform === 'win32';
 
 if (!existsSync(envFile)) {
   if (!existsSync(envExample)) {
@@ -39,11 +40,14 @@ function runOrExit(command, args) {
     cwd: rootDir,
     stdio: 'inherit',
     env: process.env,
+    shell: useShell,
   });
 
   if (result.error) {
     if (result.error.code === 'ENOENT') {
-      console.error(`✗ 未找到命令：${command}。请先安装 Docker Desktop，并用 nvm（.nvmrc）安装 Node 22。`);
+      console.error(
+        `✗ 未找到命令：${command}。请先安装 Docker Desktop，并用 nvm（.nvmrc）安装 Node 22。`,
+      );
     } else {
       console.error(`✗ 执行失败：${command} ${args.join(' ')}`, result.error);
     }
@@ -88,7 +92,7 @@ const devProcess = spawn(
     'run',
     'dev',
   ],
-  { cwd: rootDir, stdio: 'inherit', env: process.env },
+  { cwd: rootDir, stdio: 'inherit', env: process.env, shell: useShell },
 );
 
 let shuttingDown = false;
