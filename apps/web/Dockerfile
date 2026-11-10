@@ -16,6 +16,7 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json ./apps/api/package.json
 COPY apps/web/package.json ./apps/web/package.json
+COPY apps/mobile/package.json ./apps/mobile/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json
 
 # 服务器仍使用 legacy builder（未安装 buildx），不支持 --mount=type=cache
@@ -37,12 +38,14 @@ ENV VITE_BASE_PATH=$VITE_BASE_PATH
 
 COPY . .
 RUN pnpm --filter @rental-hub/api-client codegen \
-    && pnpm --filter @rental-hub/web build
+    && pnpm --filter @rental-hub/web build \
+    && pnpm --filter @rental-hub/mobile build
 
 # 运行阶段：非特权 Nginx（监听 8080，无需 root）
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
 
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
+COPY --from=build /app/apps/mobile/dist /usr/share/nginx/html/mobile
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 8080
