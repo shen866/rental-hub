@@ -7,7 +7,7 @@ describe('LandlordCheckoutService', () => {
   const checkoutRepo = {
     create: jest.fn((data) => data),
     save: jest.fn((data) => Promise.resolve({ id: 'c1', ...data })),
-    update: jest.fn(),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
   const settlementRepo = {
     create: jest.fn((data) => data),
@@ -67,10 +67,11 @@ describe('LandlordCheckoutService', () => {
     expect(settlement.id).toBe('s1');
   });
 
-  it('验收单置 SETTLED', async () => {
+  it('验收单仅允许从 INSPECTED 置 SETTLED', async () => {
     await service.settleCheckout('c1', manager);
-    expect(checkoutRepo.update).toHaveBeenCalledWith('c1', {
-      status: CheckoutStatus.SETTLED,
-    });
+    expect(checkoutRepo.update).toHaveBeenCalledWith(
+      { id: 'c1', status: CheckoutStatus.INSPECTED },
+      { status: CheckoutStatus.SETTLED },
+    );
   });
 });

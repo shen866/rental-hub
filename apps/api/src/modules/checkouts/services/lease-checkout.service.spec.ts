@@ -147,7 +147,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       );
       // 验收单 → SETTLED 并记录结算账单
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
-        expect.any(String),
+        expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
           settlementBillId: expect.any(String),
@@ -180,7 +180,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       expect(result.settlementBillId).toBeNull();
       expect(result.settlementNetAmount).toBe(0);
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
-        expect.any(String),
+        expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({ settlementBillId: null }),
       );
     });
@@ -417,7 +417,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         }),
       );
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
-        'c9',
+        expect.objectContaining({ id: 'c9', status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
           settlementBillId: expect.any(String),

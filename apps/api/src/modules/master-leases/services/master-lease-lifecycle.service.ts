@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
@@ -72,7 +77,7 @@ export class MasterLeaseLifecycleService {
 
   /**
    * 结算作废恢复：TERMINATED/TERMINATING → ACTIVE/EXPIRED（按结束日是否已过）。
-   * 返回恢复前状态与公寓 id；不可恢复时返回 null。
+   * 返回恢复后的完整合同供公寓重算状态；已续租及其他不可恢复状态直接冲突失败。
    */
   async restoreAfterTerminationVoid(
     manager: EntityManager,
@@ -80,30 +85,52 @@ export class MasterLeaseLifecycleService {
   ): Promise<{
     previousStatus: MasterLeaseStatus;
     apartmentId: string;
-  } | null> {
+    restoredMasterLease: MasterLease;
+  }> {
     const masterLease = await manager.getRepository(MasterLease).findOne({
       where: { id: masterLeaseId },
       lock: { mode: 'pessimistic_write' },
     });
+    if (!masterLease) {
+      throw new NotFoundException('拿房合同不存在，无法作废退房');
+    }
+    if (masterLease.status === MasterLeaseStatus.RENEWED) {
+      throw new ConflictException('拿房合同已续租，不能作废原退房并恢复合同');
+    }
     if (
-      !masterLease ||
-      (masterLease.status !== MasterLeaseStatus.TERMINATED &&
-        masterLease.status !== MasterLeaseStatus.TERMINATING)
+      masterLease.status !== MasterLeaseStatus.TERMINATED &&
+      masterLease.status !== MasterLeaseStatus.TERMINATING
     ) {
-      return null;
+      throw new ConflictException(
+        `拿房合同当前状态 ${masterLease.status} 不允许恢复，不能作废退房`,
+      );
     }
     const previousStatus = masterLease.status;
-    const restored = startOfDay(masterLease.endDate).isBefore(
+    const restoredStatus = startOfDay(masterLease.endDate).isBefore(
       startOfDay(businessDateStart()),
       'day',
     )
       ? MasterLeaseStatus.EXPIRED
       : MasterLeaseStatus.ACTIVE;
-    await manager.getRepository(MasterLease).update(masterLease.id, {
-      status: restored,
-      terminatedAt: null,
-    });
-    return { previousStatus, apartmentId: masterLease.apartmentId };
+    const result = await manager.getRepository(MasterLease).update(
+      { id: masterLease.id, status: previousStatus },
+      {
+        status: restoredStatus,
+        terminatedAt: null,
+      },
+    );
+    if (result.affected !== 1) {
+      throw new ConflictException('拿房合同状态已变化，退房作废已回滚');
+    }
+    return {
+      previousStatus,
+      apartmentId: masterLease.apartmentId,
+      restoredMasterLease: {
+        ...masterLease,
+        status: restoredStatus,
+        terminatedAt: null,
+      },
+    };
   }
 
   /** 应付出账完成后推进合同出账游标 */

@@ -56,18 +56,40 @@ export class WorkOrdersService {
     });
   }
 
+  /** 原子派单：旧快照不得覆盖已完工或已取消的工单。 */
   async assign(id: string, assignee: string) {
-    const order = await this.dataSource.getRepository(WorkOrder).findOne({
-      where: { id },
-    });
-    if (!order) throw new NotFoundException('工单不存在');
-    if (order.status !== WorkOrderStatus.REPORTED)
+    const orders = this.dataSource.getRepository(WorkOrder);
+    const result = await orders.update(
+      { id, status: WorkOrderStatus.REPORTED },
+      {
+        assignee: assignee.trim(),
+        status: WorkOrderStatus.ASSIGNED,
+      },
+    );
+    if (!result.affected) {
+      if (!(await orders.existsBy({ id })))
+        throw new NotFoundException('工单不存在');
       throw new BadRequestException('仅待派单工单可以派单');
-    await this.dataSource.getRepository(WorkOrder).update(id, {
-      assignee: assignee.trim(),
-      status: WorkOrderStatus.ASSIGNED,
-    });
-    return this.dataSource.getRepository(WorkOrder).findOneBy({ id });
+    }
+    return orders.findOneBy({ id });
+  }
+
+  /** 未完工工单可取消；与完工并发时由状态条件保证只有一个迁移成功。 */
+  async cancel(id: string) {
+    const orders = this.dataSource.getRepository(WorkOrder);
+    const result = await orders.update(
+      {
+        id,
+        status: In([WorkOrderStatus.REPORTED, WorkOrderStatus.ASSIGNED]),
+      },
+      { status: WorkOrderStatus.CANCELLED },
+    );
+    if (!result.affected) {
+      if (!(await orders.existsBy({ id })))
+        throw new NotFoundException('工单不存在');
+      throw new BadRequestException('仅待派单或待完工工单可以取消');
+    }
+    return orders.findOneBy({ id });
   }
 
   /** 完工与费用归属同事务落库，失败时不会留下已完工但未出账的工单。 */

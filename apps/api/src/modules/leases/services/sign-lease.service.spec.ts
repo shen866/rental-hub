@@ -30,6 +30,8 @@ describe('SignLeaseService', () => {
     rentCycle: 'MONTHLY',
     rentAmount: 3000,
     managementFee: 100,
+    initialWaterReading: 120,
+    initialPowerReading: 80,
   };
 
   it('只创建待首款租约，预定房间并生成首期账单', async () => {
@@ -48,8 +50,13 @@ describe('SignLeaseService', () => {
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
     };
+    const manager = {
+      getRepository: jest.fn(() => ({
+        findOne: jest.fn().mockResolvedValue(masterLease),
+      })),
+    };
     const dataSource = {
-      transaction: jest.fn((callback) => callback({})),
+      transaction: jest.fn((callback) => callback(manager)),
     };
     const outbox = { record: jest.fn() };
     const service = new SignLeaseService(
@@ -64,12 +71,29 @@ describe('SignLeaseService', () => {
 
     expect(result.status).toBe(LeaseStatus.PENDING_PAYMENT);
     expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
-      {},
+      manager,
       'r1',
       lease.reservedUntil,
     );
-    expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager: {} });
+    expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager });
     expect(outbox.record).toHaveBeenCalled();
+  });
+
+  it('缺少入住表底数时拒绝签约', async () => {
+    const service = new SignLeaseService(
+      { transaction: jest.fn() } as unknown as DataSource,
+      { assertSignable: jest.fn() } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+    await expect(
+      service.execute({
+        ...dto,
+        initialWaterReading: undefined,
+        initialPowerReading: undefined,
+      } as never),
+    ).rejects.toThrow('请填写入住当天的水表、电表底数');
   });
 });
 

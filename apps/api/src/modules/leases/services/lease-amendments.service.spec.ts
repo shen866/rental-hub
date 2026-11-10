@@ -9,6 +9,10 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
 import { Lease, LeaseStatus, RentCycle } from '../entities/lease.entity';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
 import { LeasesService } from './leases.service';
 
 const utc = (value: string) => new Date(`${value}T00:00:00Z`);
@@ -46,6 +50,14 @@ describe('LeasesService 合同变更历史', () => {
       getRepository: jest.fn((entity: unknown) => {
         if (entity === Lease) return leaseRepo;
         if (entity === LeaseAmendment) return amendmentRepo;
+        if (entity === MasterLease) {
+          return {
+            findOne: jest.fn().mockResolvedValue({
+              id: 'master-1',
+              status: MasterLeaseStatus.ACTIVE,
+            }),
+          };
+        }
         return {
           findOneOrFail: jest.fn().mockResolvedValue({ id: 'master-1' }),
         };
@@ -89,7 +101,7 @@ describe('LeasesService 合同变更历史', () => {
     );
 
     expect(leaseRepo.update).toHaveBeenCalledWith(
-      'lease-1',
+      { id: 'lease-1', status: LeaseStatus.ACTIVE },
       expect.objectContaining({ rentAmount: 3500, paymentDay: 5 }),
     );
     expect(amendmentRepo.save).toHaveBeenCalledWith({

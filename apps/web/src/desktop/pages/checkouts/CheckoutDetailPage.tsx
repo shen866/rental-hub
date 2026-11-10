@@ -140,10 +140,6 @@ export default function CheckoutDetailPage() {
       ? `房租押金 ${formatAmount(checkout.lease.depositAmount)} ＋ 钥匙押金 ${formatAmount(checkout.lease.keyDepositAmount)}`
       : '-';
 
-  // 跳到账单列表收该租约的待收账单（按房间视图一键收款）
-  const goCollectBills = () =>
-    void navigate(`/bills?collect=1&leaseId=${checkout.leaseId ?? ''}`);
-
   return (
     <div>
       {/* 页头身份区：返回 + 首字块 + 标题 + 状态标签 + 关键编号 + 危险操作 */}
@@ -226,7 +222,6 @@ export default function CheckoutDetailPage() {
               voidReason={settlement?.voidReason}
               voidedAt={settlement?.voidedAt}
               isTenantSide={isTenantSide}
-              onCollect={goCollectBills}
               onRefunded={refreshAfterChange}
             />
           </PageCard>
@@ -239,7 +234,6 @@ export default function CheckoutDetailPage() {
                   settlement={settlement}
                   bill={settlementBill}
                   unpaidAmount={settlement.unpaidAmount ?? 0}
-                  onCollect={goCollectBills}
                 />
               ) : (
                 <div className="ux-note">

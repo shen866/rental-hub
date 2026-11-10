@@ -4,6 +4,11 @@ import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
 import { TransferLeaseDto } from '../dto/transfer-lease.dto';
 import { RenewLeaseService } from './renew-lease.service';
 import { TransferLeaseService } from './transfer-lease.service';
+import { Room } from '../../apartments/entities/room.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../../master-leases/entities/master-lease.entity';
 
 describe('TransferLeaseService', () => {
   let service: TransferLeaseService;
@@ -20,7 +25,20 @@ describe('TransferLeaseService', () => {
   };
 
   beforeEach(async () => {
-    manager = { id: 'shared-transaction' } as unknown as EntityManager;
+    manager = {
+      id: 'shared-transaction',
+      getRepository: jest.fn((entity: unknown) => ({
+        findOne: jest
+          .fn()
+          .mockResolvedValue(
+            entity === Room
+              ? { apartment: { currentMasterLeaseId: 'master-2' } }
+              : entity === MasterLease
+                ? { id: 'master-2', status: MasterLeaseStatus.ACTIVE }
+                : null,
+          ),
+      })),
+    } as unknown as EntityManager;
     checkout = {
       terminateLease: jest.fn().mockResolvedValue({ checkoutId: 'checkout-1' }),
     };

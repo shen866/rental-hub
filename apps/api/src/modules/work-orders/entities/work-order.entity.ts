@@ -9,7 +9,6 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Room } from '../../apartments/entities/room.entity';
-import { OrganizationScopedEntity } from '../../../shared/database/organization-scoped.entity';
 
 export enum WorkOrderType {
   REPAIR = 'REPAIR',
@@ -29,7 +28,7 @@ export enum CostBearer {
 }
 
 @Entity('work_orders')
-export class WorkOrder extends OrganizationScopedEntity {
+export class WorkOrder {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

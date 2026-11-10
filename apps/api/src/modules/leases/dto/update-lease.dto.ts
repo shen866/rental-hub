@@ -1,4 +1,6 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
@@ -7,7 +9,10 @@ import {
   IsPositive,
   Max,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { LeaseFeeInputDto } from './create-lease.dto';
 
 export class UpdateLeaseDto {
   @IsOptional()
@@ -43,4 +48,12 @@ export class UpdateLeaseDto {
   @IsNumber()
   @IsPositive()
   powerUnitPrice?: number;
+
+  /** 其他固定费用；传空数组即清空，未传则保持原值 */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => LeaseFeeInputDto)
+  fees?: LeaseFeeInputDto[];
 }

@@ -45,12 +45,14 @@ export class SetupService implements OnApplicationBootstrap {
   }
 
   async getStatus(): Promise<SetupStatusDto> {
-    const initialized = await this.isInitialized();
+    const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
+    const initialized = state?.initialized ?? false;
     return {
       initialized,
       setupRequired: !initialized,
       setupTokenRequired:
         this.configService.get<string | null>('app.setupToken') !== null,
+      organizationName: initialized ? (state?.organizationName ?? '') : '',
     };
   }
 

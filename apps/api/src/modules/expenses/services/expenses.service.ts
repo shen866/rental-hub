@@ -266,7 +266,7 @@ export class ExpensesService {
     await this.dataSource.transaction(async (manager) => {
       const expense = await this.loadExpenseForUpdate(manager, id);
       this.assertExpenseVoidable(expense);
-      await this.assertNoExpenseCashFlow(manager, expense, '作废');
+      this.assertNoExpenseCashFlow(expense, '作废');
 
       const before = {
         ...expense,
@@ -332,23 +332,13 @@ export class ExpensesService {
   }
 
   /**
-   * 作废/删除前置：应付存在任何付款流水或已付金额时拒绝。
+   * 作废前要求净已付为零；完整冲正后仍保留全部流水。
    * 作废只清应付却留已付、删除更会连带抹掉流水证据，都会造成付款记录与应付口径对不上，必须先行冲正。
    */
-  private async assertNoExpenseCashFlow(
-    manager: EntityManager,
+  private assertNoExpenseCashFlow(
     expense: Expense,
     action: '作废' | '删除',
-  ): Promise<void> {
-    if (
-      await manager
-        .getRepository(Disbursement)
-        .existsBy({ expenseId: expense.id })
-    ) {
-      throw new BadRequestException(
-        `该应付存在付款流水，不能${action}；请先冲正相关流水`,
-      );
-    }
+  ): void {
     if (expense.paidAmount !== 0) {
       throw new BadRequestException(
         `该应付存在已付 ¥${expense.paidAmount.toFixed(2)}，不能${action}；请先调整已付`,

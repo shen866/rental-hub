@@ -13,7 +13,11 @@ import {
 } from '../../master-leases';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from '../entities/disbursement.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import {
   assertExpensePaymentAllowed,
   ExpensePaymentsService,
@@ -84,16 +88,26 @@ describe('ExpensePaymentsService', () => {
   let service: ExpensePaymentsService;
   let expensesRepo: RepoMock;
   let disbursementsRepo: RepoMock;
+  let masterLeaseRepo: RepoMock;
   let masterLeaseQueries: { findById: jest.Mock };
+  let landlordDepositService: {
+    syncPayFromExpense: jest.Mock;
+    assertReversibleByMasterLease: jest.Mock;
+  };
 
   beforeEach(async () => {
     expensesRepo = createRepoMock();
     disbursementsRepo = createRepoMock();
+    masterLeaseRepo = createRepoMock();
     masterLeaseQueries = { findById: jest.fn() };
+    landlordDepositService = {
+      syncPayFromExpense: jest.fn(),
+      assertReversibleByMasterLease: jest.fn(),
+    };
 
     const repoMap = new Map<unknown, RepoMock>([
       [Expense, expensesRepo],
-      [MasterLease, createRepoMock()],
+      [MasterLease, masterLeaseRepo],
       [Disbursement, disbursementsRepo],
     ]);
     const dataSource = {
@@ -118,11 +132,31 @@ describe('ExpensePaymentsService', () => {
         { provide: MasterLeaseQueryService, useValue: masterLeaseQueries },
         {
           provide: LandlordDepositService,
-          useValue: { syncPayFromExpense: jest.fn() },
+          useValue: landlordDepositService,
         },
       ],
     }).compile();
     service = module.get(ExpensePaymentsService);
+  });
+
+  describe('refreshExpenseTotals', () => {
+    it('期初已付与后续付款流水共同推导已付并结清', async () => {
+      expensesRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.UNPAID,
+        openingPaidAmount: 400,
+        items: [{ amount: 1000 }],
+        disbursements: [{ amount: 600 }],
+      });
+
+      await service.refreshExpenseTotals('e1');
+
+      expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+        totalAmount: 1000,
+        paidAmount: 1000,
+        status: ExpenseStatus.PAID,
+      });
+    });
   });
 
   describe('recordExpensePayment', () => {
@@ -134,6 +168,32 @@ describe('ExpensePaymentsService', () => {
           method: PaymentMethod.BANK_TRANSFER,
         }),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('期初应付后续付款按剩余金额核销并保留期初已付', async () => {
+      expensesRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 400,
+        openingPaidAmount: 400,
+        items: [{ amount: 1000 }],
+        disbursements: [{ amount: 600 }],
+      });
+
+      await service.recordExpensePayment('e1', 'u1', {
+        amount: 600,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
+
+      expect(disbursementsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ expenseId: 'e1', amount: 600 }),
+      );
+      expect(expensesRepo.update).toHaveBeenCalledWith('e1', {
+        totalAmount: 1000,
+        paidAmount: 1000,
+        status: ExpenseStatus.PAID,
+      });
     });
 
     it('记录付款并回写应付总额（无抹零）', async () => {
@@ -364,6 +424,42 @@ describe('ExpensePaymentsService', () => {
       await expect(
         service.reverseDisbursement('d1', 'u1', '再冲正'),
       ).rejects.toThrow('仅正向付款流水可冲正，冲正流水不可再冲正');
+    });
+
+    it('押金应付在父合同锁内拒绝已处置押金的付款冲正', async () => {
+      expensesRepo.findOne.mockReset();
+      expensesRepo.findOne
+        .mockResolvedValueOnce({
+          id: 'e1',
+          masterLeaseId: 'ml1',
+          source: ExpenseSource.DEPOSIT,
+        })
+        .mockResolvedValueOnce({
+          id: 'e1',
+          masterLeaseId: 'ml1',
+          source: ExpenseSource.DEPOSIT,
+          status: ExpenseStatus.PAID,
+        });
+      landlordDepositService.assertReversibleByMasterLease.mockRejectedValue(
+        new BadRequestException('房东押金已回收或扣减'),
+      );
+
+      await expect(
+        service.reverseDisbursement('d1', 'u1', '已处置后冲正'),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(masterLeaseRepo.findOne).toHaveBeenCalledWith({
+        where: { id: 'ml1' },
+        lock: { mode: 'pessimistic_write' },
+      });
+      expect(
+        landlordDepositService.assertReversibleByMasterLease,
+      ).toHaveBeenCalledWith('ml1', expect.anything());
+      expect(masterLeaseRepo.findOne.mock.invocationCallOrder[0]).toBeLessThan(
+        landlordDepositService.assertReversibleByMasterLease.mock
+          .invocationCallOrder[0],
+      );
+      expect(disbursementsRepo.save).not.toHaveBeenCalled();
     });
 
     it('流水不存在时抛出 404', async () => {

@@ -133,7 +133,10 @@ export type CheckoutTestHarness = {
     recordBillPayment: jest.Mock;
     recordRefund: jest.Mock;
   };
-  apartmentsService: { setCurrentMasterLease: jest.Mock };
+  apartmentsService: {
+    setCurrentMasterLease: jest.Mock;
+    updateStatusFromMasterLease: jest.Mock;
+  };
   outbox: { record: jest.Mock };
   manager: EntityManager;
 };
@@ -158,6 +161,8 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
   };
   // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
   repos.bill.find.mockResolvedValue([]);
+  // 缺省无被结算并入的水电条目（restoreSupersededUtilityBills 查询）
+  repos.billItem.find.mockResolvedValue([]);
   const settlementQueryBuilder = createQueryBuilderMock();
   repos.settlement.createQueryBuilder.mockReturnValue(settlementQueryBuilder);
 
@@ -198,7 +203,10 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       return Promise.resolve({ id: 'refund-1' });
     }),
   };
-  const apartmentsService = { setCurrentMasterLease: jest.fn() };
+  const apartmentsService = {
+    setCurrentMasterLease: jest.fn(),
+    updateStatusFromMasterLease: jest.fn(),
+  };
   const outbox = { record: jest.fn() };
 
   const repoMap = new Map<unknown, RepoMock>([

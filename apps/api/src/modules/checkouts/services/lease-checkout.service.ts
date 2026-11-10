@@ -319,6 +319,8 @@ export class LeaseCheckoutService {
       { lease, terminateDate, items },
       manager,
     );
+    // 遗留待抄表周期账单的水电已由尾期水电兜底，置 0 额确认使账单脱离待抄表
+    await this.settlementBills.supersedePendingUtilityBills(lease.id, manager);
     return {
       rentResult,
       depositResult,
@@ -375,10 +377,16 @@ export class LeaseCheckoutService {
     settlementBillId: string | null,
     manager: EntityManager,
   ) {
-    await manager.getRepository(Checkout).update(checkout.id, {
-      status: CheckoutStatus.SETTLED,
-      settlementBillId,
-    });
+    const updated = await manager.getRepository(Checkout).update(
+      { id: checkout.id, status: CheckoutStatus.INSPECTED },
+      {
+        status: CheckoutStatus.SETTLED,
+        settlementBillId,
+      },
+    );
+    if (!updated.affected) {
+      throw new BadRequestException('验收单状态已变化，不能重复完成结算');
+    }
     await this.roomLifecycle.releaseRoom(manager, lease.roomId);
     const early = isEarlyTermination(
       lease.endDate,

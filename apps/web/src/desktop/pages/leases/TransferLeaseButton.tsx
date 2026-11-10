@@ -203,18 +203,32 @@ export default function TransferLeaseButton({
             <Form.Item name="rentAmount" label="每期租金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="managementFee" label="每期管理费">
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {isManagementMode && (
+              <Form.Item name="managementFee" label="每期管理费">
+                <InputNumber min={0} precision={2} style={{ width: 140 }} />
+              </Form.Item>
+            )}
             <Form.Item name="paymentDay" label="每期付款日">
               <InputNumber min={1} max={31} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="waterUnitPrice" label="水费单价">
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item name="powerUnitPrice" label="电费单价">
-              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
-            </Form.Item>
+            {!isManagementMode && (
+              <>
+                <Form.Item name="waterUnitPrice" label="水费单价">
+                  <InputNumber
+                    min={0.01}
+                    precision={2}
+                    style={{ width: 140 }}
+                  />
+                </Form.Item>
+                <Form.Item name="powerUnitPrice" label="电费单价">
+                  <InputNumber
+                    min={0.01}
+                    precision={2}
+                    style={{ width: 140 }}
+                  />
+                </Form.Item>
+              </>
+            )}
             <Form.Item name="roomDepositAmount" label="房租押金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>

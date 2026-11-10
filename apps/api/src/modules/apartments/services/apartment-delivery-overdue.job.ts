@@ -60,10 +60,17 @@ export class ApartmentDeliveryOverdueJob {
   /** 单个公寓标记逾期：置 DELIVERY_OVERDUE + 写 Outbox 域事件（同事务） */
   private async markOverdue(apartment: Apartment): Promise<void> {
     try {
+      let marked = false;
       await this.dataSource.transaction(async (manager) => {
-        await manager.getRepository(Apartment).update(apartment.id, {
-          status: ApartmentStatus.DELIVERY_OVERDUE,
-        });
+        const updated = await manager.getRepository(Apartment).update(
+          {
+            id: apartment.id,
+            status: ApartmentStatus.PENDING_DELIVERY,
+          },
+          { status: ApartmentStatus.DELIVERY_OVERDUE },
+        );
+        if (!updated.affected) return;
+        marked = true;
         await this.outbox.record(
           {
             eventType: DomainEventType.ApartmentDeliveryOverdue,
@@ -77,7 +84,7 @@ export class ApartmentDeliveryOverdueJob {
           manager,
         );
       });
-      this.logger.log(`公寓 ${apartment.id} 已标记为交付逾期`);
+      if (marked) this.logger.log(`公寓 ${apartment.id} 已标记为交付逾期`);
     } catch (error) {
       this.logger.error(
         `标记公寓 ${apartment.id} 交付逾期失败`,

@@ -21,7 +21,8 @@ export class ManualExpenseDto {
   /** 支付方式：登记即完成支出，按发生日期登记一笔付款 */
   @IsOptional() @IsEnum(PaymentMethod) method?: PaymentMethod;
   @IsDateString() occurredDate: string;
-  @IsDateString() dueDate: string;
+  /** 截止日期；缺省与发生日期一致（单人经营不需要单独维护应付账龄） */
+  @IsOptional() @IsDateString() dueDate?: string;
   @IsOptional() @IsString() @MaxLength(2000) voucher?: string;
   @IsOptional() @IsString() @MaxLength(2000) note?: string;
 }

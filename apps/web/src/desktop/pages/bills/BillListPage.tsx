@@ -469,7 +469,9 @@ export default function BillListPage() {
                   </Link>
                 </Tooltip>
               </Space>
-            ) : record.status === BillStatus.UNPAID ? (
+            ) : record.status === BillStatus.UNPAID ||
+              record.status === BillStatus.PARTIAL ||
+              record.status === BillStatus.WRITTEN_OFF ? (
               <Button
                 type="primary"
                 size="small"
@@ -615,11 +617,7 @@ export default function BillListPage() {
         direction="collect"
         title="收款登记"
         okText="✓ 确认收款"
-        initialAmount={
-          paymentBill
-            ? paymentBill.totalAmount - paymentBill.paidAmount
-            : undefined
-        }
+        initialAmount={paymentBill ? billRemaining(paymentBill) : undefined}
         initialMethod="WECHAT"
         confirmLoading={paymentMutation.isPending}
         hint={

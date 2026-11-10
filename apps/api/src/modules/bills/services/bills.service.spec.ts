@@ -178,6 +178,17 @@ describe('BillsService', () => {
       );
     });
 
+    it('按账期月份过滤（periodStart 归属月份）', async () => {
+      await service.list({ period: '2025-03' });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        {
+          periodStart: new Date('2025-03-01T00:00:00.000Z'),
+          periodEnd: new Date('2025-04-01T00:00:00.000Z'),
+        },
+      );
+    });
+
     it('逾期筛选：仅返回 dueDate 早于今天且未结清的账单', async () => {
       qb.getCount.mockResolvedValue(1);
       qb.getRawMany.mockResolvedValue([{ id: 'b1' }]);
@@ -600,7 +611,7 @@ describe('BillsService', () => {
       });
       paymentsRepo.existsBy.mockResolvedValue(true);
       await expect(service.void('b1')).rejects.toThrow(
-        '该账单存在收款/退付流水，不能作废；请通过保留流水的账单调整处理',
+        '该账单存在已收 ¥500.00（含期初已收），不能作废；请先调整已收',
       );
       expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
@@ -615,6 +626,26 @@ describe('BillsService', () => {
       await expect(service.void('b1')).rejects.toThrow(
         '该账单存在已收 ¥300.00（含期初已收），不能作废；请先调整已收',
       );
+    });
+
+    it('完整冲正后净已收为零时允许作废并保留历史流水', async () => {
+      const before = {
+        id: 'b1',
+        status: BillStatus.UNPAID,
+        totalAmount: 1000,
+        paidAmount: 0,
+        revision: 0,
+      };
+      billsRepo.findOne.mockResolvedValue(before);
+      paymentsRepo.existsBy.mockResolvedValue(true);
+      depositService.listByBillId.mockResolvedValue([]);
+
+      await service.void('b1');
+
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        status: BillStatus.VOID,
+        revision: 1,
+      });
     });
   });
 });

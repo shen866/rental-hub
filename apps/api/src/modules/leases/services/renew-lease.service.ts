@@ -7,6 +7,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { DataSource, EntityManager } from 'typeorm';
 import { depositAvailable } from '../../../common/utils/money.util';
+import { LeaseFee } from '../entities/lease-fee.entity';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { isImportedLeaseManaged } from '../entities/import-handover';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
@@ -19,7 +20,10 @@ import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { BillingEngineService } from '../../bills';
 import { RoomLifecycleService } from '../../apartments';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import {
+  EFFECTIVE_MASTER_LEASE_STATUSES,
+  MasterLease,
+} from '../../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
 
@@ -114,7 +118,36 @@ export class RenewLeaseService {
 
     const execute = async (manager: EntityManager) => {
       const leaseRepo = manager.getRepository(Lease);
-      await leaseRepo.update(leaseId, { status: LeaseStatus.RENEWED });
+      const currentMasterLease = await manager
+        .getRepository(MasterLease)
+        .findOne({
+          where: { id: masterLease.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+      if (
+        !currentMasterLease ||
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
+      ) {
+        throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
+      }
+      const currentOldLease = await leaseRepo.findOne({
+        where: { id: leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!currentOldLease) throw new NotFoundException('租约不存在');
+      const allowedStatuses = isTransfer
+        ? [LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED]
+        : [LeaseStatus.ACTIVE, LeaseStatus.EXPIRED];
+      if (!allowedStatuses.includes(currentOldLease.status)) {
+        throw new BadRequestException('租约状态已变化，请刷新后重试');
+      }
+      const renewed = await leaseRepo.update(
+        { id: leaseId, status: currentOldLease.status },
+        { status: LeaseStatus.RENEWED },
+      );
+      if (!renewed.affected) {
+        throw new BadRequestException('租约状态已变化，请刷新后重试');
+      }
       const reservedUntil = isTransfer
         ? new Date(Date.now() + 48 * 60 * 60 * 1000)
         : null;
@@ -139,6 +172,19 @@ export class RenewLeaseService {
           autoRenew: dto.autoRenew ?? oldLease.autoRenew,
         }),
       );
+      const carriedFees = await manager
+        .getRepository(LeaseFee)
+        .find({ where: { leaseId } });
+      if (carriedFees.length)
+        await manager.getRepository(LeaseFee).save(
+          carriedFees.map((fee) => ({
+            leaseId: newLease.id,
+            feeTypeId: fee.feeTypeId,
+            type: fee.type,
+            name: fee.name,
+            amount: fee.amount,
+          })),
+        );
       if (isTransfer)
         await this.roomLifecycle.reserveRoom(manager, roomId, reservedUntil!);
       const carried = await this.carryOverDeposits(

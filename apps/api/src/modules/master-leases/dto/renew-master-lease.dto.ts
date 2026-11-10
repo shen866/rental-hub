@@ -73,11 +73,6 @@ export class RenewMasterLeaseDto {
   @IsPositive()
   powerUnitPrice?: number;
 
-  @IsOptional()
-  @IsInt()
-  @Min(0)
-  freeRentDays?: number;
-
   /** 递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用） */
   @IsOptional()
   @IsArray()

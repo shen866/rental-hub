@@ -12,9 +12,9 @@ import {
   Radio,
   Select,
   Space,
+  Typography,
 } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
-import type { Dayjs } from 'dayjs';
 import {
   useApartmentsControllerCreate,
   useApartmentsControllerListOptions,
@@ -66,9 +66,6 @@ interface SignFormValues {
   /** METERED 时必填，LANDLORD_BILL 不提交 */
   waterUnitPrice?: number;
   powerUnitPrice?: number;
-  freeRentDays?: number;
-  /** 免租月数（换算辅助：自动推算起收租日期） */
-  freeRentMonths?: number;
   /** 起收租日期（计费口径：其前不产生应付） */
   rentStartDate?: { format: (pattern: string) => string };
   escalations?: EscalationStepDto[];
@@ -87,7 +84,6 @@ interface NewLandlordForm {
 interface NewApartmentForm {
   name: string;
   address: string;
-  floors?: number;
 }
 
 export default function MasterLeaseListPage() {
@@ -262,8 +258,6 @@ export default function MasterLeaseListPage() {
 
   const onSign = async () => {
     const values = await form.validateFields();
-    // 房东直缴无需单价，提交时不带单价字段
-    const isMetered = values.utilityBillingMode === 'METERED';
     signMutation.mutate({
       data: {
         apartmentId: values.apartmentId,
@@ -274,13 +268,12 @@ export default function MasterLeaseListPage() {
         rentAmount: values.rentAmount,
         depositAmount: values.depositAmount,
         utilityBillingMode: values.utilityBillingMode,
-        ...(isMetered
-          ? {
-              waterUnitPrice: values.waterUnitPrice,
-              powerUnitPrice: values.powerUnitPrice,
-            }
+        ...(values.waterUnitPrice != null
+          ? { waterUnitPrice: values.waterUnitPrice }
           : {}),
-        freeRentDays: values.freeRentDays,
+        ...(values.powerUnitPrice != null
+          ? { powerUnitPrice: values.powerUnitPrice }
+          : {}),
         ...(values.rentStartDate
           ? { rentStartDate: values.rentStartDate.format('YYYY-MM-DD') }
           : {}),
@@ -394,7 +387,7 @@ export default function MasterLeaseListPage() {
           preserve={false}
           initialValues={{
             status: 'DRAFT',
-            utilityBillingMode: 'LANDLORD_BILL',
+            utilityBillingMode: 'METERED',
           }}
         >
           <Form.Item label="公寓" required>
@@ -485,16 +478,21 @@ export default function MasterLeaseListPage() {
           >
             <Select options={enumOptions(UTILITY_BILLING_MODE)} />
           </Form.Item>
-          {/* 单价仅抄表结算时需要 */}
           <Form.Item noStyle shouldUpdate>
-            {({ getFieldValue }) =>
-              getFieldValue('utilityBillingMode') === 'METERED' && (
+            {({ getFieldValue }) => {
+              const metered = getFieldValue('utilityBillingMode') === 'METERED';
+              return (
                 <Space.Compact block>
                   <Form.Item
                     name="waterUnitPrice"
                     label="水费单价"
                     style={{ width: '50%' }}
-                    rules={[{ required: true, message: '请输入水费单价' }]}
+                    rules={[
+                      {
+                        required: metered,
+                        message: '抄表结算时必须填写水费单价',
+                      },
+                    ]}
                   >
                     <InputNumber
                       min={0}
@@ -506,7 +504,12 @@ export default function MasterLeaseListPage() {
                     name="powerUnitPrice"
                     label="电费单价"
                     style={{ width: '50%' }}
-                    rules={[{ required: true, message: '请输入电费单价' }]}
+                    rules={[
+                      {
+                        required: metered,
+                        message: '抄表结算时必须填写电费单价',
+                      },
+                    ]}
                   >
                     <InputNumber
                       min={0}
@@ -515,49 +518,20 @@ export default function MasterLeaseListPage() {
                     />
                   </Form.Item>
                 </Space.Compact>
-              )
-            }
+              );
+            }}
           </Form.Item>
+          <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
+            房东直缴时单价可留空；但分租租约（管理费模式）需要它作为成本参考，
+            建议至少填写房东结算单价。
+          </Typography.Paragraph>
           <Form.Item
-            name="freeRentDays"
-            label="免租天数（仅记录展示，不参与计费）"
+            name="rentStartDate"
+            label="起收租日期（计费起点）"
+            extra="有免租期时填免租结束后的第一天；不填等于开始日期"
           >
-            <InputNumber min={0} precision={0} style={{ width: '100%' }} />
+            <DatePicker style={{ width: '100%' }} />
           </Form.Item>
-          <Space.Compact block>
-            <Form.Item
-              name="freeRentMonths"
-              label="免租月数（换算辅助）"
-              style={{ width: '50%' }}
-              extra="按 开始日期 + 免租月数 自动推算起收租日期"
-            >
-              <InputNumber
-                min={0}
-                precision={0}
-                style={{ width: '100%' }}
-                onChange={(value) => {
-                  // 交接日期 + 免租月数 → 起收租日期；可手动微调
-                  const start = form.getFieldValue('startDate') as
-                    Dayjs | undefined;
-                  if (!start || value === null || value === undefined) {
-                    return;
-                  }
-                  form.setFieldValue(
-                    'rentStartDate',
-                    start.add(value, 'month'),
-                  );
-                }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="rentStartDate"
-              label="起收租日期（计费起点）"
-              style={{ width: '50%' }}
-              extra="该日期前不产生应付，缺省为开始日期"
-            >
-              <DatePicker style={{ width: '100%' }} />
-            </Form.Item>
-          </Space.Compact>
           <EscalationFields />
           <Form.Item name="status" label="初始状态">
             <Radio.Group
@@ -649,14 +623,6 @@ export default function MasterLeaseListPage() {
             rules={[{ required: true, message: '请输入地址' }]}
           >
             <Input placeholder="请输入公寓地址" />
-          </Form.Item>
-          <Form.Item name="floors" label="楼层数">
-            <InputNumber
-              min={1}
-              precision={0}
-              style={{ width: '100%' }}
-              placeholder="选填"
-            />
           </Form.Item>
         </Form>
       </Modal>

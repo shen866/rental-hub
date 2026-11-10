@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
@@ -43,6 +44,11 @@ export class ListBillsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsUUID()
   leaseId?: string;
+
+  /** 账期月份（YYYY-MM），按 periodStart 归属月份过滤 */
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}$/)
+  period?: string;
 
   /** 排除某来源的账单（如账单收款页排除退租结算单） */
   @IsOptional()
