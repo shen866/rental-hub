@@ -12,7 +12,7 @@ import { recordBillAudit } from '../utils/bill-audit';
 import { BillAudit } from '../entities/bill-audit.entity';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, SelectQueryBuilder } from 'typeorm';
+import { DataSource, EntityManager, In, SelectQueryBuilder } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   addMoney,
@@ -38,6 +38,7 @@ import {
 } from '../dto/pending-summary.dto';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
+import { PaymentRefund } from '../entities/payment-refund.entity';
 
 dayjs.extend(utc);
 
@@ -544,14 +545,40 @@ export class BillsService {
       throw new NotFoundException('账单不存在');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new NotFoundException('账单不存在');
-    const payments = (bill.allocations ?? []).map((allocation) => ({
+    const allocations = bill.allocations ?? [];
+    const paymentIds = [
+      ...new Set(allocations.map(({ payment }) => payment.id)),
+    ];
+    const refunds = paymentIds.length
+      ? await this.dataSource.getRepository(PaymentRefund).find({
+          where: { paymentId: In(paymentIds) },
+        })
+      : [];
+    const refundedByPaymentId = new Map<string, number>();
+    for (const refund of refunds) {
+      refundedByPaymentId.set(
+        refund.paymentId,
+        addMoney(refundedByPaymentId.get(refund.paymentId) ?? 0, refund.amount),
+      );
+    }
+    const payments = allocations.map((allocation) => ({
       ...allocation.payment,
       billId: bill.id,
       amount: allocation.amount,
       discountAmount: allocation.discountAmount,
+      refundableAmount: allocation.payment.reversedAt
+        ? 0
+        : Math.max(
+            0,
+            subMoney(
+              allocation.payment.amount,
+              refundedByPaymentId.get(allocation.payment.id) ?? 0,
+            ),
+          ),
     }));
     return {
       ...billMoneyView({ ...bill, payments }),
+      payments,
       isOverdue: isBillOverdue(bill),
     };
   }

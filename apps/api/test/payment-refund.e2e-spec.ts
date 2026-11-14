@@ -1,0 +1,179 @@
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { DataSource } from 'typeorm';
+import {
+  Apartment,
+  ApartmentStatus,
+} from '../src/modules/apartments/entities/apartment.entity';
+import {
+  Room,
+  RoomStatus,
+} from '../src/modules/apartments/entities/room.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../src/modules/bills/entities/bill.entity';
+import {
+  BillCategory,
+  BillItem,
+} from '../src/modules/bills/entities/bill-item.entity';
+import { Payment } from '../src/modules/bills/entities/payment.entity';
+import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
+import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { PaymentsService } from '../src/modules/bills/services/payments.service';
+import { Landlord } from '../src/modules/landlords/entities/landlord.entity';
+import {
+  Lease,
+  LeaseStatus,
+  RentCycle,
+} from '../src/modules/leases/entities/lease.entity';
+import {
+  MasterLease,
+  MasterLeaseStatus,
+} from '../src/modules/master-leases/entities/master-lease.entity';
+import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
+import { createTestApp, createUserAndOrg, randomPhone } from './helpers';
+
+const date = (value: string) => new Date(`${value}T00:00:00Z`);
+
+describe('Payment refunds with PostgreSQL (e2e)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let operatorId: string;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+    dataSource = app.get(DataSource);
+    operatorId = (await createUserAndOrg(app)).userId;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('退还原收款时优先退未分配余额，再回滚账单核销且原流水金额不变', async () => {
+    const landlord = await dataSource.getRepository(Landlord).save({
+      name: '退款测试房东',
+      phone: randomPhone(),
+    });
+    const apartment = await dataSource.getRepository(Apartment).save({
+      name: '退款测试公寓',
+      address: '退款测试地址',
+      status: ApartmentStatus.DELIVERED,
+    });
+    const masterLease = await dataSource.getRepository(MasterLease).save({
+      apartmentId: apartment.id,
+      landlordId: landlord.id,
+      rentAmount: 3000,
+      rentCycle: RentCycle.MONTHLY,
+      depositAmount: 0,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      startDate: date('2026-01-01'),
+      endDate: date('2099-12-31'),
+      status: MasterLeaseStatus.ACTIVE,
+    });
+    await dataSource.getRepository(Apartment).update(apartment.id, {
+      currentMasterLeaseId: masterLease.id,
+    });
+    const room = await dataSource.getRepository(Room).save({
+      apartmentId: apartment.id,
+      roomNo: '101',
+      layout: '一室一厅',
+      status: RoomStatus.OCCUPIED,
+      managedAt: new Date(),
+    });
+    const tenant = await dataSource.getRepository(Tenant).save({
+      name: '退款测试租客',
+      phone: randomPhone(),
+    });
+    const lease = await dataSource.getRepository(Lease).save({
+      ref: `REFUND-E2E-${randomUUID()}`,
+      roomId: room.id,
+      masterLeaseId: masterLease.id,
+      tenantId: tenant.id,
+      startDate: date('2026-01-01'),
+      endDate: date('2099-12-31'),
+      autoRenew: false,
+      rentAmount: 1000,
+      rentCycle: RentCycle.MONTHLY,
+      managementFee: 0,
+      depositAmount: 0,
+      keyDepositAmount: 0,
+      waterUnitPrice: 4,
+      powerUnitPrice: 0.8,
+      status: LeaseStatus.ACTIVE,
+    });
+    const bill = await dataSource.getRepository(Bill).save({
+      leaseId: lease.id,
+      ref: `REFUND-BILL-${randomUUID()}`,
+      name: '退款事务测试账单',
+      billingDate: date('2026-11-01'),
+      periodStart: date('2026-11-01'),
+      dueDate: date('2026-11-10'),
+      status: BillStatus.PAID,
+      source: BillSource.PERIODIC,
+      totalAmount: 100,
+      confirmedAmount: 100,
+      paidAmount: 100,
+    });
+    await dataSource.getRepository(BillItem).save({
+      billId: bill.id,
+      category: BillCategory.RENT,
+      name: '租金',
+      amount: 100,
+      periodStart: date('2026-11-01'),
+      periodEnd: date('2026-11-30'),
+    });
+    const payment = await dataSource.getRepository(Payment).save({
+      billId: bill.id,
+      leaseId: lease.id,
+      requestId: randomUUID(),
+      recordedById: operatorId,
+      amount: 120,
+      discountAmount: 0,
+      unallocatedAmount: 20,
+      method: PaymentMethod.BANK_TRANSFER,
+      paidAt: new Date(),
+    });
+    await dataSource.getRepository(PaymentAllocation).save({
+      paymentId: payment.id,
+      billId: bill.id,
+      amount: 100,
+      discountAmount: 0,
+    });
+
+    const refund = await app
+      .get(PaymentsService)
+      .recordPaymentRefund(payment.id, operatorId, {
+        requestId: randomUUID(),
+        amount: 40,
+        method: PaymentMethod.BANK_TRANSFER,
+      });
+
+    const persistedPayment = await dataSource
+      .getRepository(Payment)
+      .findOneByOrFail({ id: payment.id });
+    const persistedBill = await dataSource
+      .getRepository(Bill)
+      .findOneByOrFail({ id: bill.id });
+    const allocations = await dataSource
+      .getRepository(PaymentAllocation)
+      .findBy({ paymentId: payment.id });
+
+    expect(refund.amount).toBe(40);
+    expect(persistedPayment).toMatchObject({
+      amount: 120,
+      unallocatedAmount: 0,
+    });
+    expect(persistedBill).toMatchObject({
+      totalAmount: 100,
+      paidAmount: 80,
+      status: BillStatus.PARTIAL,
+    });
+    expect(
+      allocations.map((allocation) => allocation.amount).sort((a, b) => a - b),
+    ).toEqual([-20, 100]);
+  });
+});

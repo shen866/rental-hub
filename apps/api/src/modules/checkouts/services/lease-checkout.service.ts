@@ -370,7 +370,7 @@ export class LeaseCheckoutService {
     );
   }
 
-  /** 结算完成后的状态机推进：验收单 SETTLED、房间 VACANT、租约 TERMINATED，并发出结算事件 */
+  /** 结算完成后释放房间为可出租、终止租约并发出结算事件 */
   private async finalizeTermination(
     lease: Lease,
     checkout: Checkout,

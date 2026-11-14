@@ -8,6 +8,7 @@ import { BillsService } from './bills.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
+import { PaymentRefund } from '../entities/payment-refund.entity';
 
 type RepoMock = {
   find: jest.Mock;
@@ -69,6 +70,7 @@ describe('BillsService', () => {
   let billsRepo: RepoMock;
   let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
+  let paymentRefundsRepo: RepoMock;
   let depositService: { listByBillId: jest.Mock; remove: jest.Mock };
   let qb: ReturnType<typeof createQbMock>;
 
@@ -76,6 +78,8 @@ describe('BillsService', () => {
     billsRepo = createRepoMock();
     billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
+    paymentRefundsRepo = createRepoMock();
+    paymentRefundsRepo.find.mockResolvedValue([]);
     depositService = {
       listByBillId: jest.fn().mockResolvedValue([]),
       remove: jest.fn(),
@@ -88,6 +92,7 @@ describe('BillsService', () => {
       [Bill, billsRepo],
       [BillItem, billItemsRepo],
       [PaymentAllocation, paymentsRepo],
+      [PaymentRefund, paymentRefundsRepo],
     ]);
     billsRepo.createQueryBuilder.mockReturnValue(qb);
     const dataSource = {
@@ -492,6 +497,49 @@ describe('BillsService', () => {
     it('账单不存在时抛出 404', async () => {
       billsRepo.findOne.mockResolvedValue(null);
       await expect(service.getById('b9')).rejects.toThrow(NotFoundException);
+    });
+
+    it('账单详情按原收款总额扣除历史退款，已冲正收款不可退款', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        dueDate: null,
+        status: BillStatus.PARTIAL,
+        totalAmount: 100,
+        paidAmount: 40,
+        confirmedAmount: 100,
+        items: [],
+        lease: { importHandover: null },
+        allocations: [
+          {
+            amount: 40,
+            discountAmount: 0,
+            payment: {
+              id: 'p1',
+              amount: 100,
+              reversedAt: null,
+            },
+          },
+          {
+            amount: 10,
+            discountAmount: 0,
+            payment: {
+              id: 'p2',
+              amount: 25,
+              reversedAt: new Date(),
+            },
+          },
+        ],
+      });
+      paymentRefundsRepo.find.mockResolvedValue([
+        { paymentId: 'p1', amount: 35 },
+      ]);
+
+      const result = await service.getById('b1');
+
+      expect(result.payments).toEqual([
+        expect.objectContaining({ id: 'p1', amount: 40, refundableAmount: 65 }),
+        expect.objectContaining({ id: 'p2', amount: 10, refundableAmount: 0 }),
+      ]);
     });
   });
 

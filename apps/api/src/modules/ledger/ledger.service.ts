@@ -442,7 +442,11 @@ export class LedgerService {
     for (const room of rooms) {
       if (
         !room.vacantSince ||
-        ![RoomStatus.VACANT, RoomStatus.PREPARING].includes(room.status)
+        ![
+          RoomStatus.VACANT,
+          RoomStatus.PREPARING,
+          RoomStatus.RENOVATING,
+        ].includes(room.status)
       )
         continue;
       const vacantSince = dayjs.utc(room.vacantSince);
