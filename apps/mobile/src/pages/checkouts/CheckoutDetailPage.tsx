@@ -222,11 +222,7 @@ export default function CheckoutDetailPage() {
                     block
                     color="primary"
                     fill="outline"
-                    onClick={() =>
-                      void navigate(`/leases/${checkout.leaseId}`, {
-                        replace: true,
-                      })
-                    }
+                    onClick={() => void navigate(`/leases/${checkout.leaseId}`)}
                   >
                     查看合同 <RightOutline />
                   </Button>

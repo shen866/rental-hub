@@ -1,5 +1,6 @@
 import { Button, Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import {
   getBillsControllerListQueryKey,
   getCheckoutsControllerGetByIdQueryKey,
@@ -35,6 +36,8 @@ export default function CheckoutSettleForm({
   initialValues,
 }: CheckoutSettleFormProps) {
   const queryClient = useQueryClient();
+  const [form] = Form.useForm<CheckoutSettlementFormValues>();
+  const [step, setStep] = useState<0 | 1>(0);
   const mutation = useCheckoutsControllerSettle({
     mutation: {
       onSuccess: async () => {
@@ -76,23 +79,63 @@ export default function CheckoutSettleForm({
     });
   };
 
+  const continueToSettlement = async () => {
+    const rentMode = (
+      form.getFieldValue('rentSettlementMode') as
+        CheckoutSettlementFormValues['rentSettlementMode'] | undefined
+    )?.[0];
+    try {
+      await form.validateFields([
+        'rentSettlementMode',
+        ...(rentMode === 'DAILY' ? ['dailyRent'] : []),
+      ]);
+      setStep(1);
+    } catch {
+      return;
+    }
+  };
+
   return (
     <Form
+      form={form}
       initialValues={createCheckoutSettlementInitialValues(initialValues)}
       onFinish={submit}
       footer={
-        <Button
-          block
-          color="primary"
-          type="submit"
-          loading={mutation.isPending}
-          disabled={mutation.isPending}
-        >
-          现场结清并完成退租
-        </Button>
+        <div className="workflow-footer">
+          {step === 1 && (
+            <Button
+              fill="outline"
+              disabled={mutation.isPending}
+              onClick={() => setStep(0)}
+            >
+              上一步
+            </Button>
+          )}
+          <Button
+            block
+            color="primary"
+            loading={mutation.isPending}
+            disabled={mutation.isPending}
+            onClick={() =>
+              step === 0 ? void continueToSettlement() : form.submit()
+            }
+          >
+            {step === 0 ? '下一步：结算方式' : '确认结算并完成退租'}
+          </Button>
+        </div>
       }
     >
-      <CheckoutSettlementFields />
+      <div className="workflow-step-indicator" aria-label="退房结算步骤">
+        <span
+          className={`workflow-step${step === 0 ? ' is-current' : ' is-complete'}`}
+        >
+          <span>1</span>验收与租金
+        </span>
+        <span className={`workflow-step${step === 1 ? ' is-current' : ''}`}>
+          <span>2</span>收付与确认
+        </span>
+      </div>
+      <CheckoutSettlementFields step={step} />
     </Form>
   );
 }
