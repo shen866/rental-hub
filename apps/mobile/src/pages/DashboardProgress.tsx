@@ -1,6 +1,5 @@
 import { ProgressBar } from 'antd-mobile';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
-import Section from '../components/Section';
 import { formatMoney, formatPercent } from '../lib/format';
 
 function ProgressLine({
@@ -49,7 +48,11 @@ export default function DashboardProgress({
       : null;
 
   return (
-    <Section title="收款 · 出租 · 成本进度">
+    <section
+      className="dashboard-finance-progress"
+      aria-label="收款、出租和成本进度"
+    >
+      <h3>收款 · 出租 · 成本进度</h3>
       <div className="dashboard-progress-list">
         <ProgressLine
           label="收款进度"
@@ -67,6 +70,6 @@ export default function DashboardProgress({
           text={`空置损耗 ${formatMoney(vacancyCost)} / 应付 ${formatMoney(payable)}${vacancyRatio === null ? '' : ` · ${formatPercent(vacancyRatio)}`}`}
         />
       </div>
-    </Section>
+    </section>
   );
 }
