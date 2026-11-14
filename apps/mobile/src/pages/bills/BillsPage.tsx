@@ -1,4 +1,4 @@
-import { SearchBar, Tabs } from 'antd-mobile';
+import { Button, SearchBar, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useBillsControllerList } from '@rental-hub/api-client';
@@ -20,6 +20,7 @@ const tabs = [
   { key: 'PAID', title: '已结清' },
   { key: 'REFUND_PENDING', title: '待退款' },
 ];
+const BILLS_PAGE_SIZE = 20;
 
 /** 按账期和收款状态浏览账单。 */
 export default function BillsPage() {
@@ -31,32 +32,68 @@ export default function BillsPage() {
   const [period, setPeriod] = useState(currentMonth);
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
   const overdue = params.get('overdue') === '1';
   const query = useBillsControllerList({
-    period,
+    page,
+    pageSize: BILLS_PAGE_SIZE,
+    period: overdue ? undefined : period,
     status:
       status === 'ALL' ? undefined : (status as BillsControllerListStatus),
     keyword: keyword || undefined,
     overdue: overdue || undefined,
-    pageSize: 100,
   });
   const bills = query.data?.data.items ?? [];
+  const total = query.data?.data.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / BILLS_PAGE_SIZE));
   const changeStatus = (key: string) => {
     setStatus(key);
-    setParams(key === 'ALL' ? {} : { status: key }, { replace: true });
+    setPage(1);
+    setParams(
+      {
+        ...(key === 'ALL' ? {} : { status: key }),
+        ...(overdue ? { overdue: '1' } : {}),
+      },
+      { replace: true },
+    );
   };
 
   return (
     <div className="page">
       <div className="page-title">
-        <MonthField value={period} onChange={setPeriod} />
+        {overdue ? (
+          <div className="inline-actions">
+            <strong>全部账期的逾期账单</strong>
+            <Button
+              onClick={() => {
+                setPage(1);
+                setParams(status === 'ALL' ? {} : { status }, {
+                  replace: true,
+                });
+              }}
+            >
+              清除逾期筛选
+            </Button>
+          </div>
+        ) : (
+          <MonthField
+            value={period}
+            onChange={(value) => {
+              setPage(1);
+              setPeriod(value);
+            }}
+          />
+        )}
       </div>
       <div className="filter-panel">
         <SearchBar
           className="mobile-search"
           placeholder="搜索房间号或租客"
           value={keyword}
-          onChange={setKeyword}
+          onChange={(value) => {
+            setPage(1);
+            setKeyword(value);
+          }}
         />
         <Tabs
           className="mobile-tabs"
@@ -120,6 +157,22 @@ export default function BillsPage() {
           ))}
         </div>
       </AsyncContent>
+      {total > 0 && (
+        <div className="inline-actions popup-section">
+          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+            上一页
+          </Button>
+          <span>
+            {page} / {pageCount} 页，共 {total} 条
+          </span>
+          <Button
+            disabled={page >= pageCount}
+            onClick={() => setPage(page + 1)}
+          >
+            下一页
+          </Button>
+        </div>
+      )}
       <BillDetailPopup
         billId={selectedId}
         onClose={() => setSelectedId(null)}

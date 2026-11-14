@@ -821,6 +821,16 @@ button.record-row:active {
   color: #687587;
 }
 
+.room-cell.RENOVATING {
+  background: #fff7e8;
+  border-color: #f2d49a;
+}
+
+.room-cell.RENOVATING {
+  background: #fff7e8;
+  border-color: #f2d49a;
+}
+
 .login-page {
   min-height: 100vh;
   min-height: 100dvh;

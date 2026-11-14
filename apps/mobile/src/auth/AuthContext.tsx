@@ -7,6 +7,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import type { AuthUserDto } from '@rental-hub/api-client';
 
 interface AuthContextValue {
@@ -29,20 +30,26 @@ function readUser(): AuthUserDto | null {
 
 /** 提供与桌面端兼容的本地登录态。 */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [user, setUser] = useState<AuthUserDto | null>(readUser);
-  const signIn = useCallback((nextToken: string, nextUser: AuthUserDto) => {
-    localStorage.setItem('token', nextToken);
-    localStorage.setItem('user', JSON.stringify(nextUser));
-    setToken(nextToken);
-    setUser(nextUser);
-  }, []);
+  const signIn = useCallback(
+    (nextToken: string, nextUser: AuthUserDto) => {
+      if (localStorage.getItem('token') !== nextToken) queryClient.clear();
+      localStorage.setItem('token', nextToken);
+      localStorage.setItem('user', JSON.stringify(nextUser));
+      setToken(nextToken);
+      setUser(nextUser);
+    },
+    [queryClient],
+  );
   const signOut = useCallback(() => {
+    queryClient.clear();
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setToken(null);
     setUser(null);
-  }, []);
+  }, [queryClient]);
   const value = useMemo(
     () => ({ token, user, signIn, signOut }),
     [token, user, signIn, signOut],

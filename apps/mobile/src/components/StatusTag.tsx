@@ -12,6 +12,7 @@ const colors: Record<
   VACANT: 'primary',
   OCCUPIED: 'success',
   PREPARING: 'warning',
+  RENOVATING: 'warning',
   RESERVED: 'warning',
   PENDING_HANDOVER: 'default',
   EXITED: 'default',
