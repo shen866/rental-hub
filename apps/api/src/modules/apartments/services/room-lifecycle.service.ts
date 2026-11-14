@@ -83,12 +83,12 @@ export class RoomLifecycleService {
     }
   }
 
-  /** 现场结清后进入退租整备，并开始计算本次空置成本。 */
+  /** 现场结清后立即释放为可出租；短时清洁不阻塞签约。 */
   async releaseRoom(manager: EntityManager, roomId: string): Promise<void> {
     const result = await this.roomRepo(manager).update(
       { id: roomId, status: RoomStatus.OCCUPIED },
       {
-        status: RoomStatus.PREPARING,
+        status: RoomStatus.VACANT,
         reservedUntil: null,
         vacantSince: new Date(),
       },
@@ -98,17 +98,17 @@ export class RoomLifecycleService {
     }
   }
 
-  /** 作废退租结算时恢复在租状态并终止本次空置计时。 */
+  /** 作废退租结算时，仅在房间仍未被重新预定/出租时恢复在租状态。 */
   async restoreOccupiedRoom(
     manager: EntityManager,
     roomId: string,
   ): Promise<void> {
     const result = await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.PREPARING },
+      { id: roomId, status: RoomStatus.VACANT },
       { status: RoomStatus.OCCUPIED, vacantSince: null },
     );
     if (!result.affected) {
-      throw new ConflictException('房间已离开整备状态，不能恢复历史租约');
+      throw new ConflictException('房间已被重新使用，不能恢复历史租约');
     }
   }
 
@@ -123,6 +123,7 @@ export class RoomLifecycleService {
           RoomStatus.RESERVED,
           RoomStatus.OCCUPIED,
           RoomStatus.PREPARING,
+          RoomStatus.RENOVATING,
         ]),
       },
       { status: RoomStatus.EXITED, reservedUntil: null, vacantSince: null },
@@ -207,22 +208,27 @@ export class RoomLifecycleService {
     await this.roomRepo(manager).update(roomId, { managedAt: new Date() });
   }
 
-  /** 人工只能完成整备或修改档案，不能绕过首款和退租流程改变占用状态。 */
+  /** 人工可标记空置房间装修中或恢复可出租，不可绕过合同改变占用状态。 */
   async saveManualEdit(room: Room, data: Partial<Room>): Promise<void> {
     if (data.status === undefined || data.status === room.status) {
       await this.roomsRepository.update(room.id, data);
       return;
     }
-    const completesPreparation =
-      room.status === RoomStatus.PREPARING && data.status === RoomStatus.VACANT;
-    if (!completesPreparation) {
+    const allowedTransition =
+      (room.status === RoomStatus.VACANT &&
+        data.status === RoomStatus.RENOVATING) ||
+      (room.status === RoomStatus.RENOVATING &&
+        data.status === RoomStatus.VACANT) ||
+      (room.status === RoomStatus.PREPARING &&
+        data.status === RoomStatus.VACANT);
+    if (!allowedTransition) {
       throw new BadRequestException(
-        '房态只能通过签约、收款、退租或整备完成流转',
+        '房态只能通过签约、收款、退租、装修状态调整或整备完成流转',
       );
     }
-    // 状态迁移使用数据库当前行作条件，避免与结算作废并发时互相覆盖。
+    // 状态迁移使用数据库当前行作条件，避免与签约、退租并发时互相覆盖。
     const result = await this.roomsRepository.update(
-      { id: room.id, status: RoomStatus.PREPARING },
+      { id: room.id, status: room.status },
       data,
     );
     if (!result.affected) {
@@ -245,6 +251,7 @@ export class RoomLifecycleService {
           RoomStatus.RESERVED,
           RoomStatus.OCCUPIED,
           RoomStatus.PREPARING,
+          RoomStatus.RENOVATING,
         ]),
       },
     });

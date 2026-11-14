@@ -1093,6 +1093,7 @@
                 "RESERVED",
                 "OCCUPIED",
                 "PREPARING",
+                "RENOVATING",
                 "EXITED"
               ]
             }
@@ -1171,6 +1172,7 @@
                 "RESERVED",
                 "OCCUPIED",
                 "PREPARING",
+                "RENOVATING",
                 "EXITED"
               ]
             }
@@ -6760,6 +6762,7 @@
               "RESERVED",
               "OCCUPIED",
               "PREPARING",
+              "RENOVATING",
               "EXITED"
             ],
             "type": "string"
@@ -7043,6 +7046,7 @@
               "RESERVED",
               "OCCUPIED",
               "PREPARING",
+              "RENOVATING",
               "EXITED"
             ],
             "type": "string",
@@ -7131,6 +7135,7 @@
               "RESERVED",
               "OCCUPIED",
               "PREPARING",
+              "RENOVATING",
               "EXITED"
             ]
           }
@@ -8751,6 +8756,133 @@
           "createdAt"
         ]
       },
+      "BillPaymentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string",
+            "nullable": true,
+            "description": "首个核销账单，仅作展示兼容；完整多对多关系见 allocations。"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "nullable": true
+          },
+          "transactionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "第三方支付交易号，全局唯一；重复回调直接返回本笔处理结果。"
+          },
+          "refundId": {
+            "type": "string",
+            "nullable": true
+          },
+          "recordedById": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number",
+            "description": "本笔实际收到的全部金额，不随核销或退款改写。"
+          },
+          "discountAmount": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
+            "type": "number",
+            "description": "尚未核销的实收余额；多付部分保留在这里，不增加账单已收。"
+          },
+          "method": {
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversalOfId": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "reversedById": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Bill"
+              }
+            ]
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
+          },
+          "reversalOf": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Payment"
+              }
+            ]
+          },
+          "recordedBy": {
+            "$ref": "#/components/schemas/User"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "refundableAmount": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "recordedById",
+          "amount",
+          "discountAmount",
+          "unallocatedAmount",
+          "method",
+          "paidAt",
+          "lease",
+          "allocations",
+          "recordedBy",
+          "createdAt",
+          "refundableAmount"
+        ]
+      },
       "BillDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -8775,7 +8907,7 @@
           "payments": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Payment"
+              "$ref": "#/components/schemas/BillPaymentResponseDto"
             }
           },
           "isOverdue": {

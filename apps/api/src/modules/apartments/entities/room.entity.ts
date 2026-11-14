@@ -12,13 +12,14 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Apartment } from './apartment.entity';
 
-/** 出租单元状态机 */
+/** 房间状态：区分上游交付、租客占用、装修可租性与退租整备。 */
 export enum RoomStatus {
   PENDING_HANDOVER = 'PENDING_HANDOVER',
   VACANT = 'VACANT',
   RESERVED = 'RESERVED',
   OCCUPIED = 'OCCUPIED',
   PREPARING = 'PREPARING',
+  RENOVATING = 'RENOVATING',
   EXITED = 'EXITED',
 }
 

@@ -2,6 +2,11 @@ import { BillItem } from '../entities/bill-item.entity';
 import { BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 
+/** 账单详情中的收款视图，附带原收款剩余可退款额。 */
+export class BillPaymentResponseDto extends Payment {
+  refundableAmount: number;
+}
+
 /** 账单响应（标量字段，无关联对象） */
 export class BillResponseDto {
   openingPaidAmount: number;
@@ -60,7 +65,7 @@ export class BillDetailResponseDto extends BillResponseDto {
   unconfirmedItems: BillItem[];
   items: BillItem[];
 
-  payments: Payment[];
+  payments: BillPaymentResponseDto[];
 
   /** 派生字段：未结清且已过应收截止日期 */
   isOverdue: boolean;

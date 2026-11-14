@@ -133,7 +133,7 @@ export class CheckoutVoidService {
   }
 
   /**
-   * 仅允许把本次退租释放的 PREPARING 房间恢复为 OCCUPIED，不支持 VACANT 抢占。
+   * 仅允许把本次退租释放且仍为 VACANT 的房间恢复为 OCCUPIED；已重新预定/出租则拒绝作废。
    * 行锁前置校验与写后校验共同把条件更新 affected=0 转成事务异常。
    */
   private async restoreOccupiedRoomStrict(
@@ -145,9 +145,9 @@ export class CheckoutVoidService {
       where: { id: roomId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (room?.status !== RoomStatus.PREPARING) {
+    if (room?.status !== RoomStatus.VACANT) {
       throw new ConflictException(
-        '房间不在退租整备状态，不能恢复在租，退租作废已回滚',
+        '房间已被重新预定或出租，不能恢复历史租约，退租作废已回滚',
       );
     }
     await this.roomLifecycle.restoreOccupiedRoom(manager, roomId);
