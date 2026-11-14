@@ -1,7 +1,13 @@
-import { Button } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { useApartmentsControllerGetById } from '@rental-hub/api-client';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  getApartmentsControllerGetByIdQueryKey,
+  useApartmentsControllerDeliver,
+  useApartmentsControllerGetById,
+  useApartmentsControllerRemove,
+} from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import { usePageTitle } from '../../components/AppHeader';
@@ -14,12 +20,25 @@ import ApartmentProfilePopup from './ApartmentProfilePopup';
 import ApartmentRooms from './ApartmentRooms';
 import MasterLeaseCard from './MasterLeaseCard';
 import PreparationCosts from './PreparationCosts';
-import InvestmentPanel from './InvestmentPanel';
+import ApartmentMetersPanel from './ApartmentMetersPanel';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import { getErrorMessage } from '../../lib/format';
 
 /** 公寓详情按评估、筹备和经营阶段组合信息。 */
 export default function ApartmentDetailPage() {
   const { id = '' } = useParams();
-  const query = useApartmentsControllerGetById(id);
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const canView = hasPermission(user, 'apartment:view');
+  const canManage = hasPermission(user, 'apartment:manage');
+  const canViewRooms = hasPermission(user, 'room:view');
+  const canManageRooms = hasPermission(user, 'room:manage');
+  const canViewLedger = hasPermission(user, 'ledger:view');
+  const queryClient = useQueryClient();
+  const query = useApartmentsControllerGetById(id, {
+    query: { enabled: canView },
+  });
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
   const [period, setPeriod] = useState(() =>
@@ -32,100 +51,190 @@ export default function ApartmentDetailPage() {
     apartment?.status === 'DELIVERY_OVERDUE';
   const evaluating = apartment?.status === 'DRAFT';
   const terminated = apartment?.status === 'TERMINATED';
+  const canEditMeters =
+    canManage &&
+    ['DRAFT', 'PENDING_DELIVERY', 'DELIVERY_OVERDUE', 'DELIVERED'].includes(
+      apartment?.status ?? '',
+    );
+  const deliver = useApartmentsControllerDeliver({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '已确认公寓交付' });
+        await queryClient.invalidateQueries({
+          queryKey: getApartmentsControllerGetByIdQueryKey(id),
+        });
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  const remove = useApartmentsControllerRemove({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '公寓已删除' });
+        await queryClient.invalidateQueries();
+        void navigate('/apartments', { replace: true });
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
   usePageTitle(apartment?.name ?? '公寓详情', '/apartments');
 
   return (
     <div className="page">
-      <AsyncContent
-        loading={query.isLoading}
-        error={query.error}
-        empty={!apartment}
-        onRetry={() => void query.refetch()}
-      >
-        {apartment && (
-          <>
-            {active ? (
-              <ApartmentProfilePopup apartment={apartment} />
-            ) : (
-              <Section
-                title="公寓基本信息"
-                extra={
-                  <div className="inline-actions">
-                    <StatusTag
-                      status={apartment.status}
-                      label={apartmentStatusLabels[apartment.status]}
+      {!canView ? (
+        <p className="empty-hint">当前账号没有查看公寓的权限。</p>
+      ) : (
+        <>
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            empty={!apartment}
+            onRetry={() => void query.refetch()}
+          >
+            {apartment && (
+              <>
+                {active ? (
+                  <ApartmentProfilePopup
+                    apartment={apartment}
+                    canManage={canManage}
+                    onEdit={() => setEditing(true)}
+                  />
+                ) : (
+                  <Section
+                    title="公寓基本信息"
+                    extra={
+                      <div className="inline-actions">
+                        <StatusTag
+                          status={apartment.status}
+                          label={apartmentStatusLabels[apartment.status]}
+                        />
+                        {canManage && (
+                          <Button
+                            size="small"
+                            color="primary"
+                            fill="none"
+                            onClick={() => setEditing(true)}
+                          >
+                            编辑
+                          </Button>
+                        )}
+                      </div>
+                    }
+                  >
+                    <DescriptionList
+                      items={[
+                        { label: '公寓名称', value: apartment.name },
+                        { label: '地址', value: apartment.address },
+                        {
+                          label: '房间数量',
+                          value: `${apartment.rooms?.length ?? 0} 间`,
+                        },
+                        {
+                          label: '水电收费方式',
+                          value:
+                            apartment.pricingMode === 'UTILITY_MARGIN'
+                              ? '可加价（收益走差价）'
+                              : '按成本价收（收益走管理费）',
+                        },
+                      ]}
                     />
-                    {evaluating && (
+                  </Section>
+                )}
+                {active && canViewLedger && (
+                  <ApartmentOverview
+                    apartmentId={id}
+                    period={period}
+                    onPeriodChange={setPeriod}
+                  />
+                )}
+                {preparing && (
+                  <>
+                    <PreparationCosts apartmentId={id} />
+                    {canManage && (
                       <Button
-                        size="small"
+                        block
                         color="primary"
-                        fill="none"
-                        onClick={() => setEditing(true)}
+                        loading={deliver.isPending}
+                        disabled={deliver.isPending}
+                        onClick={async () => {
+                          if (
+                            await Dialog.confirm({
+                              content: '确认该公寓已实际交付？',
+                            })
+                          ) {
+                            deliver.mutate({ id });
+                          }
+                        }}
                       >
-                        编辑
+                        确认实际交付
                       </Button>
                     )}
-                  </div>
-                }
-              >
-                <DescriptionList
-                  items={[
-                    { label: '公寓名称', value: apartment.name },
-                    { label: '地址', value: apartment.address },
-                    {
-                      label: '房间数量',
-                      value: `${apartment.rooms?.length ?? 0} 间`,
-                    },
-                    {
-                      label: '水电收费方式',
-                      value:
-                        apartment.pricingMode === 'UTILITY_MARGIN'
-                          ? '可加价（收益走差价）'
-                          : '按成本价收（收益走管理费）',
-                    },
-                  ]}
+                  </>
+                )}
+                {(evaluating || preparing || active || terminated) && (
+                  <MasterLeaseCard apartmentId={id} />
+                )}
+                {(active || preparing || evaluating || terminated) && (
+                  <ApartmentRooms
+                    apartmentId={id}
+                    mode={
+                      evaluating
+                        ? 'evaluating'
+                        : preparing
+                          ? 'preparing'
+                          : terminated
+                            ? 'terminated'
+                            : 'operating'
+                    }
+                    canView={canViewRooms}
+                    onChanged={() => void query.refetch()}
+                    canManage={canManageRooms}
+                  />
+                )}
+                {canManage && (
+                  <ApartmentEditPopup
+                    apartment={apartment}
+                    visible={editing}
+                    onClose={() => setEditing(false)}
+                    onSaved={() => void query.refetch()}
+                  />
+                )}
+                {canManage && (
+                  <Section title="公寓管理">
+                    <Button
+                      block
+                      color="danger"
+                      fill="outline"
+                      loading={remove.isPending}
+                      disabled={remove.isPending}
+                      onClick={async () => {
+                        if (
+                          await Dialog.confirm({
+                            content:
+                              '确认删除该公寓？存在待首款或生效租约时，后端会拒绝删除。',
+                          })
+                        )
+                          remove.mutate({ id });
+                      }}
+                    >
+                      删除公寓
+                    </Button>
+                  </Section>
+                )}
+                <ApartmentMetersPanel
+                  apartmentId={id}
+                  rooms={apartment.rooms ?? []}
+                  canView={canView}
+                  canManage={canManage}
+                  canCreate={canEditMeters}
                 />
-              </Section>
-            )}
-            {active && (
-              <ApartmentOverview
-                apartmentId={id}
-                period={period}
-                onPeriodChange={setPeriod}
-              />
-            )}
-            {preparing && (
-              <>
-                <MasterLeaseCard apartmentId={id} />
-                <PreparationCosts apartmentId={id} />
               </>
             )}
-            {evaluating && <InvestmentPanel />}
-            {(active || preparing || evaluating || terminated) && (
-              <ApartmentRooms
-                apartmentId={id}
-                mode={
-                  evaluating
-                    ? 'evaluating'
-                    : preparing
-                      ? 'preparing'
-                      : 'operating'
-                }
-                onChanged={() => void query.refetch()}
-              />
-            )}
-            {terminated && <MasterLeaseCard apartmentId={id} />}
-            {evaluating && (
-              <ApartmentEditPopup
-                apartment={apartment}
-                visible={editing}
-                onClose={() => setEditing(false)}
-                onSaved={() => void query.refetch()}
-              />
-            )}
-          </>
-        )}
-      </AsyncContent>
+          </AsyncContent>
+        </>
+      )}
     </div>
   );
 }

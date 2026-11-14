@@ -1,0 +1,67 @@
+import { Button } from 'antd-mobile';
+import { useNavigate } from 'react-router-dom';
+import { useRemindersControllerList } from '@rental-hub/api-client';
+import AsyncContent from '../components/AsyncContent';
+import EntityCard from '../components/EntityCard';
+import Section from '../components/Section';
+import { usePageTitle } from '../components/AppHeader';
+import { formatDate } from '../lib/format';
+import { useAuth } from '../auth/AuthContext';
+import { hasPermission } from '../lib/permissions';
+import { canOpenReminder } from '../lib/reminders';
+
+/** 汇总后端生成的到期、逾期及运营提醒。 */
+export default function RemindersPage() {
+  usePageTitle('提醒', '/');
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const allowed = hasPermission(user, 'reminder:view');
+  const query = useRemindersControllerList({ query: { enabled: allowed } });
+  const reminders = (query.data?.data ?? []).filter((reminder) =>
+    canOpenReminder(reminder, user),
+  );
+
+  return (
+    <div className="page">
+      <Section title="业务提醒">
+        {!allowed ? (
+          <p className="empty-hint">当前账号没有查看提醒的权限。</p>
+        ) : (
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            empty={!reminders.length}
+            onRetry={() => void query.refetch()}
+          >
+            <div className="record-list">
+              {reminders.map((reminder) => (
+                <EntityCard
+                  key={reminder.id}
+                  title={reminder.title}
+                  subtitle={reminder.description}
+                  ariaLabel={`打开提醒：${reminder.title}`}
+                  onClick={() => void navigate(reminder.path)}
+                >
+                  <div className="record-row-description">
+                    {reminder.dueDate
+                      ? `截止 ${formatDate(reminder.dueDate)}`
+                      : '无截止日期'}
+                  </div>
+                  <Button
+                    size="small"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void navigate(reminder.path);
+                    }}
+                  >
+                    前往处理
+                  </Button>
+                </EntityCard>
+              ))}
+            </div>
+          </AsyncContent>
+        )}
+      </Section>
+    </div>
+  );
+}

@@ -1,7 +1,16 @@
-import { Button } from 'antd-mobile';
+import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { RightOutline } from 'antd-mobile-icons';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useCheckoutsControllerGetById } from '@rental-hub/api-client';
+import {
+  getCheckoutsControllerGetByIdQueryKey,
+  getCheckoutsControllerListQueryKey,
+  getLeasesControllerGetByIdQueryKey,
+  getMasterLeasesControllerGetByIdQueryKey,
+  useCheckoutsControllerGetById,
+  useCheckoutsControllerVoid,
+} from '@rental-hub/api-client';
 import type { Checkout, Settlement } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import { usePageTitle } from '../../components/AppHeader';
@@ -9,8 +18,11 @@ import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { checkoutStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import CheckoutSettleForm from './CheckoutSettleForm';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import BillDetailPopup from '../bills/BillDetailPopup';
 
 type CheckoutDetail = Checkout & { settlement?: Settlement | null };
 
@@ -25,11 +37,65 @@ function formatSettlementNet(value?: number | null) {
 export default function CheckoutDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
-  const query = useCheckoutsControllerGetById(id);
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [voidVisible, setVoidVisible] = useState(false);
+  const [settlementBillId, setSettlementBillId] = useState<string | null>(null);
+  const canViewLease = hasPermission(user, 'lease:view');
+  const canViewMasterLease = hasPermission(user, 'master_lease:view');
+  const canManageLease = hasPermission(user, 'lease:manage');
+  const canManageMasterLease = hasPermission(user, 'master_lease:manage');
+  const canViewBills = hasPermission(user, 'bill:view');
+  const canView = canViewLease || canViewMasterLease;
+  const query = useCheckoutsControllerGetById(id, {
+    query: { enabled: canView },
+  });
   const checkout = query.data?.data as unknown as CheckoutDetail | undefined;
   const lease = checkout?.lease;
   const canSettle =
-    checkout?.status === 'INSPECTED' && Boolean(checkout.leaseId);
+    canManageLease &&
+    checkout?.status === 'INSPECTED' &&
+    Boolean(checkout.leaseId);
+  const canVoid =
+    (checkout?.leaseId ? canManageLease : canManageMasterLease) &&
+    (checkout?.status === 'INSPECTED' || checkout?.status === 'SETTLED');
+  const voidMutation = useCheckoutsControllerVoid({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '结算已作废，可重新办理' });
+        setVoidVisible(false);
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: getCheckoutsControllerGetByIdQueryKey(id),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: getCheckoutsControllerListQueryKey(),
+          }),
+          ...(checkout?.leaseId
+            ? [
+                queryClient.invalidateQueries({
+                  queryKey: getLeasesControllerGetByIdQueryKey(
+                    checkout.leaseId,
+                  ),
+                }),
+              ]
+            : []),
+          ...(checkout?.masterLeaseId
+            ? [
+                queryClient.invalidateQueries({
+                  queryKey: getMasterLeasesControllerGetByIdQueryKey(
+                    checkout.masterLeaseId,
+                  ),
+                }),
+              ]
+            : []),
+          queryClient.invalidateQueries(),
+        ]);
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
   usePageTitle(
     '退租结算',
     checkout?.leaseId ? `/leases/${checkout.leaseId}` : '/',
@@ -37,117 +103,195 @@ export default function CheckoutDetailPage() {
 
   return (
     <div className="page">
-      <AsyncContent
-        loading={query.isLoading}
-        error={query.error}
-        empty={!checkout}
-        onRetry={() => void query.refetch()}
-      >
-        {checkout && (
-          <>
-            <Section
-              title="验收单信息"
-              extra={
-                <StatusTag
-                  status={checkout.status}
-                  label={
-                    checkoutStatusLabels[checkout.status] ?? checkout.status
+      {!canView ? (
+        <Section title="退租结算">
+          <p className="empty-hint">当前账号没有查看验收单的权限。</p>
+        </Section>
+      ) : (
+        <>
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            empty={!checkout}
+            onRetry={() => void query.refetch()}
+          >
+            {checkout && (
+              <>
+                <Section
+                  title="验收单信息"
+                  extra={
+                    <StatusTag
+                      status={checkout.status}
+                      label={
+                        checkoutStatusLabels[checkout.status] ?? checkout.status
+                      }
+                    />
                   }
-                />
-              }
-            >
-              <DescriptionList
-                items={[
-                  { label: '租客', value: lease?.tenant?.name ?? '—' },
-                  {
-                    label: '房间',
-                    value: lease
-                      ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`
-                      : (checkout.masterLease?.apartment?.name ?? '—'),
-                  },
-                  {
-                    label: '退租日期',
-                    value: formatDate(checkout.terminateDate),
-                  },
-                  { label: '合同编号', value: lease?.ref ?? '—' },
-                  { label: '每期租金', value: formatMoney(lease?.rentAmount) },
-                  {
-                    label: '房租 / 钥匙押金',
-                    value: `${formatMoney(lease?.depositAmount)} / ${formatMoney(lease?.keyDepositAmount)}`,
-                  },
-                  {
-                    label: '水费 / 电费单价',
-                    value: `${formatMoney(lease?.waterUnitPrice)} / ${formatMoney(lease?.powerUnitPrice)}`,
-                  },
-                  {
-                    label: '验收说明',
-                    value: checkout.inspectionNote || '—',
-                  },
-                ]}
-              />
-            </Section>
-            {canSettle && checkout.leaseId ? (
-              <Section title="办理退租结算">
-                <p className="popup-subtitle">
-                  请先结清历史周期账单，再录入验收事实和本次轧差收付。提交后合同终止、房间释放，并生成结算账单。
-                </p>
-                <CheckoutSettleForm
-                  checkoutId={checkout.id}
-                  leaseId={checkout.leaseId}
-                  initialValues={checkout}
-                />
-              </Section>
-            ) : (
-              <Section title="结算结果">
-                {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
-                  <p className="empty-hint">
-                    房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
-                  </p>
-                ) : (
+                >
                   <DescriptionList
                     items={[
+                      { label: '租客', value: lease?.tenant?.name ?? '—' },
                       {
-                        label: '验收单状态',
-                        value:
-                          checkoutStatusLabels[checkout.status] ??
-                          checkout.status,
+                        label: '房间',
+                        value: lease
+                          ? `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`
+                          : (checkout.masterLease?.apartment?.name ?? '—'),
                       },
                       {
-                        label: '轧差结果',
-                        value: formatSettlementNet(
-                          checkout.settlement?.settlementNetAmount,
-                        ),
+                        label: '退租日期',
+                        value: formatDate(checkout.terminateDate),
+                      },
+                      { label: '合同编号', value: lease?.ref ?? '—' },
+                      {
+                        label: '每期租金',
+                        value: formatMoney(lease?.rentAmount),
                       },
                       {
-                        label: '损坏扣款',
-                        value: formatMoney(checkout.damageDeduction),
+                        label: '房租 / 钥匙押金',
+                        value: `${formatMoney(lease?.depositAmount)} / ${formatMoney(lease?.keyDepositAmount)}`,
                       },
                       {
-                        label: '结算账单',
-                        value: checkout.settlementBillId ?? '—',
+                        label: '水费 / 电费单价',
+                        value: `${formatMoney(lease?.waterUnitPrice)} / ${formatMoney(lease?.powerUnitPrice)}`,
+                      },
+                      {
+                        label: '验收说明',
+                        value: checkout.inspectionNote || '—',
                       },
                     ]}
                   />
+                </Section>
+                {canSettle && checkout.leaseId ? (
+                  <Section title="办理退租结算">
+                    <p className="popup-subtitle">
+                      请先结清历史周期账单，再录入验收事实和本次轧差收付。提交后合同终止、房间释放，并生成结算账单。
+                    </p>
+                    <CheckoutSettleForm
+                      checkoutId={checkout.id}
+                      leaseId={checkout.leaseId}
+                      initialValues={checkout}
+                    />
+                  </Section>
+                ) : (
+                  <Section title="结算结果">
+                    {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
+                      <p className="empty-hint">
+                        房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
+                      </p>
+                    ) : (
+                      <DescriptionList
+                        items={[
+                          {
+                            label: '验收单状态',
+                            value:
+                              checkoutStatusLabels[checkout.status] ??
+                              checkout.status,
+                          },
+                          {
+                            label: '轧差结果',
+                            value: formatSettlementNet(
+                              checkout.settlement?.settlementNetAmount,
+                            ),
+                          },
+                          {
+                            label: '损坏扣款',
+                            value: formatMoney(checkout.damageDeduction),
+                          },
+                          {
+                            label: '结算账单',
+                            value: checkout.settlementBillId ?? '—',
+                          },
+                        ]}
+                      />
+                    )}
+                  </Section>
                 )}
-              </Section>
+                {canViewBills && checkout.settlementBillId && (
+                  <Button
+                    block
+                    fill="outline"
+                    onClick={() =>
+                      setSettlementBillId(checkout.settlementBillId ?? null)
+                    }
+                  >
+                    查看结算账单
+                  </Button>
+                )}
+                {!canSettle && checkout.leaseId && (
+                  <Button
+                    block
+                    color="primary"
+                    fill="outline"
+                    onClick={() =>
+                      void navigate(`/leases/${checkout.leaseId}`, {
+                        replace: true,
+                      })
+                    }
+                  >
+                    查看合同 <RightOutline />
+                  </Button>
+                )}
+                {canVoid && (
+                  <Button
+                    block
+                    color="danger"
+                    fill="outline"
+                    loading={voidMutation.isPending}
+                    onClick={() => setVoidVisible(true)}
+                  >
+                    作废结算
+                  </Button>
+                )}
+              </>
             )}
-            {!canSettle && checkout.leaseId && (
+          </AsyncContent>
+        </>
+      )}
+      <Popup
+        visible={voidVisible}
+        onMaskClick={() => setVoidVisible(false)}
+        onClose={() => setVoidVisible(false)}
+        bodyClassName="bottom-sheet-body"
+        showCloseButton
+        destroyOnClose
+      >
+        <div className="form-popup">
+          <h2 className="popup-title">作废结算</h2>
+          <p className="popup-subtitle">
+            作废原因会留存在结算记录中，并允许重新办理。
+          </p>
+          <Form
+            onFinish={(values: { reason: string }) =>
+              voidMutation.mutate({
+                id,
+                data: { reason: values.reason.trim() },
+              })
+            }
+            footer={
               <Button
                 block
-                color="primary"
-                fill="outline"
-                onClick={() =>
-                  void navigate(`/leases/${checkout.leaseId}`, {
-                    replace: true,
-                  })
-                }
+                color="danger"
+                type="submit"
+                loading={voidMutation.isPending}
               >
-                查看合同 <RightOutline />
+                确认作废
               </Button>
-            )}
-          </>
-        )}
-      </AsyncContent>
+            }
+          >
+            <Form.Item
+              name="reason"
+              label="作废原因"
+              rules={[{ required: true, message: '请填写作废原因' }]}
+            >
+              <Input placeholder="请输入原因" />
+            </Form.Item>
+          </Form>
+        </div>
+      </Popup>
+      <BillDetailPopup
+        billId={settlementBillId}
+        onClose={() => setSettlementBillId(null)}
+      />
     </div>
   );
 }

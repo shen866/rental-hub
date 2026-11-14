@@ -2,13 +2,18 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AuthUserDto } from '@rental-hub/api-client';
+import {
+  ApiError,
+  useAuthControllerGetProfile,
+  type AuthUserDto,
+} from '@rental-hub/api-client';
 
 interface AuthContextValue {
   token: string | null;
@@ -33,6 +38,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [token, setToken] = useState(() => localStorage.getItem('token'));
   const [user, setUser] = useState<AuthUserDto | null>(readUser);
+  const profile = useAuthControllerGetProfile({
+    query: { enabled: Boolean(token), retry: false },
+  });
   const signIn = useCallback(
     (nextToken: string, nextUser: AuthUserDto) => {
       if (localStorage.getItem('token') !== nextToken) queryClient.clear();
@@ -50,6 +58,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
   }, [queryClient]);
+  useEffect(() => {
+    const current = user;
+    const refreshed = profile.data?.data;
+    if (current && refreshed && refreshed.id === current.id) {
+      const nextUser: AuthUserDto = {
+        ...current,
+        ...refreshed,
+        role: refreshed.role
+          ? {
+              ...refreshed.role,
+              description: current.role?.description,
+              system: current.role?.system ?? false,
+            }
+          : null,
+      };
+      if (JSON.stringify(current) !== JSON.stringify(nextUser)) {
+        localStorage.setItem('user', JSON.stringify(nextUser));
+        setUser(nextUser);
+      }
+      return;
+    }
+    const profileError: unknown = profile.error;
+    if (profileError instanceof ApiError && profileError.status === 401) {
+      signOut();
+    }
+  }, [profile.data, profile.error, signOut, user]);
   const value = useMemo(
     () => ({ token, user, signIn, signOut }),
     [token, user, signIn, signOut],

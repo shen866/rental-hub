@@ -540,6 +540,31 @@ p {
   font-size: 15px;
 }
 
+.mobile-select,
+.mobile-date-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--text);
+  font: inherit;
+}
+
+.date-filter-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.form-field-label {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .month-field {
   min-height: 44px;
   padding: 0 4px;
@@ -727,6 +752,16 @@ button.record-row:active {
 
 .summary-hero-grid .metric-value {
   font-size: 14px;
+}
+
+.dashboard-progress-list {
+  display: grid;
+  gap: 16px;
+}
+
+.dashboard-progress-line {
+  display: grid;
+  gap: 8px;
 }
 
 .quick-grid {

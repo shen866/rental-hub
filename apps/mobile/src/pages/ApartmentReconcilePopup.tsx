@@ -1,0 +1,92 @@
+import { Popup } from 'antd-mobile';
+import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
+import AsyncContent from '../components/AsyncContent';
+import DescriptionList from '../components/DescriptionList';
+import { formatMoney, formatPercent } from '../lib/format';
+
+/** 移动端公寓账期对账明细。 */
+export default function ApartmentReconcilePopup({
+  apartmentId,
+  apartmentName,
+  period,
+  onClose,
+}: {
+  apartmentId: string | null;
+  apartmentName: string;
+  period: string;
+  onClose: () => void;
+}) {
+  const query = useLedgerControllerApartmentPeriod(
+    apartmentId ?? '',
+    { period },
+    { query: { enabled: Boolean(apartmentId) } },
+  );
+  const detail = query.data?.data;
+
+  return (
+    <Popup
+      visible={Boolean(apartmentId)}
+      onClose={onClose}
+      onMaskClick={onClose}
+      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      showCloseButton
+      destroyOnClose
+    >
+      <div className="form-popup">
+        <h2 className="popup-title">公寓账期对账</h2>
+        <p className="popup-subtitle">
+          {apartmentName} · {period}
+        </p>
+        <AsyncContent
+          loading={query.isLoading}
+          error={query.error}
+          empty={!detail}
+          onRetry={() => void query.refetch()}
+        >
+          {detail && (
+            <DescriptionList
+              items={[
+                { label: '账期', value: detail.period },
+                { label: '应收', value: formatMoney(detail.receivable) },
+                {
+                  label: '预期应收（未出账计划）',
+                  value: formatMoney(detail.expectedReceivable),
+                },
+                { label: '应付', value: formatMoney(detail.payable) },
+                { label: '经营毛利', value: formatMoney(detail.grossProfit) },
+                { label: '水电差价', value: formatMoney(detail.utilityDiff) },
+                {
+                  label: '管理费收入',
+                  value: formatMoney(detail.managementFee),
+                },
+                { label: '空置成本', value: formatMoney(detail.vacancyCost) },
+                { label: '空置天数', value: `${detail.vacancyDays} 天` },
+                { label: '出租率', value: formatPercent(detail.occupancy) },
+                {
+                  label: '租金覆盖度',
+                  value: formatPercent(detail.rentCoverage),
+                },
+                {
+                  label: '租客押金净额',
+                  value: formatMoney(detail.tenantDepositNet),
+                },
+                {
+                  label: '房东押金净额',
+                  value: formatMoney(detail.landlordDepositNet),
+                },
+                {
+                  label: '押金净头寸',
+                  value: formatMoney(detail.depositNetPosition),
+                },
+                {
+                  label: '有效租约',
+                  value: `${detail.effectiveLeaseCount} 份`,
+                },
+              ]}
+            />
+          )}
+        </AsyncContent>
+      </div>
+    </Popup>
+  );
+}

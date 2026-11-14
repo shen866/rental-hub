@@ -1,0 +1,87 @@
+import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { useApartmentsControllerCreate } from '@rental-hub/api-client';
+import type { Apartment } from '@rental-hub/api-client';
+import { getErrorMessage } from '../../lib/format';
+
+type ApartmentFormValues = {
+  name: string;
+  address: string;
+  pricingMode?: Apartment['pricingMode'][];
+};
+
+/** 创建待评估公寓。 */
+export default function ApartmentCreatePopup({
+  visible,
+  onClose,
+  onSaved,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const mutation = useApartmentsControllerCreate({
+    mutation: {
+      onSuccess: () => {
+        Toast.show({ icon: 'success', content: '公寓已创建' });
+        onSaved();
+        onClose();
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+
+  return (
+    <Popup
+      visible={visible}
+      onClose={onClose}
+      onMaskClick={onClose}
+      bodyClassName="bottom-sheet-body"
+      showCloseButton
+      destroyOnClose
+    >
+      <div className="form-popup">
+        <h2 className="popup-title">新建公寓</h2>
+        <Form
+          initialValues={{ pricingMode: ['MANAGEMENT_FEE'] }}
+          onFinish={(values: ApartmentFormValues) =>
+            mutation.mutate({
+              data: {
+                name: values.name.trim(),
+                address: values.address.trim(),
+                pricingMode: values.pricingMode?.[0],
+              },
+            })
+          }
+          footer={
+            <Button
+              block
+              color="primary"
+              type="submit"
+              loading={mutation.isPending}
+              disabled={mutation.isPending}
+            >
+              创建
+            </Button>
+          }
+        >
+          <Form.Item name="name" label="公寓名称" rules={[{ required: true }]}>
+            <Input maxLength={100} />
+          </Form.Item>
+          <Form.Item name="address" label="地址" rules={[{ required: true }]}>
+            <Input maxLength={200} />
+          </Form.Item>
+          <Form.Item name="pricingMode" label="水电收费方式">
+            <Selector
+              className="mobile-selector"
+              options={[
+                { label: '水电可加价', value: 'UTILITY_MARGIN' },
+                { label: '按成本价收', value: 'MANAGEMENT_FEE' },
+              ]}
+            />
+          </Form.Item>
+        </Form>
+      </div>
+    </Popup>
+  );
+}
