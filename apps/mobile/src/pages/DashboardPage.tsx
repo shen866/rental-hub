@@ -5,6 +5,7 @@ import {
   FileOutline,
   PayCircleOutline,
   RightOutline,
+  SetOutline,
 } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -26,19 +27,22 @@ import { hasPermission } from '../lib/permissions';
 
 const shortcuts = [
   {
-    title: '空房签约',
-    path: '/apartments?status=DELIVERED',
+    title: '新签租约',
+    path: '/leases/new',
     icon: <AddOutline />,
   },
   {
-    title: '账单收款',
+    title: '待收款',
     path: '/bills?status=UNPAID',
     icon: <PayCircleOutline />,
   },
-  { title: '待抄水电', path: '/bills?status=PENDING', icon: <BillOutline /> },
-  { title: '合同办理', path: '/leases?status=ACTIVE', icon: <FileOutline /> },
-  { title: '退房结算', path: '/checkouts', icon: <FileOutline /> },
-  { title: '拿房合同', path: '/master-leases', icon: <FileOutline /> },
+  { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
+  { title: '登记工单', path: '/work-orders', icon: <SetOutline /> },
+  {
+    title: '退房结算',
+    path: '/checkouts?status=INSPECTED',
+    icon: <FileOutline />,
+  },
 ];
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
@@ -77,31 +81,26 @@ export default function DashboardPage() {
     0,
   );
   const visibleShortcuts = shortcuts.filter((item) => {
-    if (item.title === '空房签约')
+    if (item.title === '新签租约')
       return (
-        hasPermission(user, 'apartment:view') &&
-        hasPermission(user, 'room:view') &&
-        hasPermission(user, 'lease:manage')
+        hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage')
       );
-    if (item.title === '账单收款' || item.title === '待抄水电')
+    if (item.title === '待收款')
       return (
         hasPermission(user, 'bill:view') && hasPermission(user, 'bill:manage')
       );
-    if (item.title === '合同办理')
+    if (item.title === '抄水电')
       return (
-        hasPermission(user, 'lease:view') && hasPermission(user, 'lease:manage')
+        hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
       );
-    if (item.title === '拿房合同')
+    if (item.title === '登记工单')
       return (
-        hasPermission(user, 'master_lease:view') ||
-        (hasPermission(user, 'master_lease:manage') &&
-          hasPermission(user, 'apartment:view') &&
-          hasPermission(user, 'landlord:view'))
+        hasPermission(user, 'work_order:manage') &&
+        hasPermission(user, 'room:view')
       );
     if (item.title === '退房结算')
       return (
-        hasPermission(user, 'lease:view') ||
-        hasPermission(user, 'master_lease:view')
+        hasPermission(user, 'lease:manage') && hasPermission(user, 'lease:view')
       );
     return true;
   });
@@ -122,10 +121,15 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="page">
-      <div className="page-title">
+    <div className="page dashboard-page">
+      <section className="dashboard-welcome">
+        <div>
+          <span className="dashboard-eyebrow">运营概览</span>
+          <h2>今天，先处理重要的事</h2>
+          <p>把待办逐项完成，房屋经营状态一目了然。</p>
+        </div>
         <MonthField value={month} onChange={setMonth} />
-      </div>
+      </section>
       {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
         <button
           className="notice-card"
@@ -140,19 +144,46 @@ export default function DashboardPage() {
           <RightOutline />
         </button>
       )}
+      <BusinessTodos />
+      {visibleShortcuts.length > 0 && (
+        <Card className="section-card dashboard-actions">
+          <div className="section-heading">
+            <div>
+              <span className="dashboard-eyebrow">高频事务</span>
+              <h2>现在开始</h2>
+            </div>
+          </div>
+          <div className="quick-grid">
+            {visibleShortcuts.map((item) => (
+              <button
+                className="quick-entry"
+                key={item.title}
+                onClick={() => void navigate(item.path)}
+              >
+                <span className="quick-icon">{item.icon}</span>
+                <span>{item.title}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+      )}
+      <DashboardReminders />
       <AsyncContent
         loading={loading}
         error={summaryError}
         onRetry={retrySummary}
       >
-        <section className="summary-hero">
-          <div className="summary-hero-label">
-            {canViewLedger ? `${month} 经营毛利` : '经营数据'}
+        <section className="summary-hero dashboard-finance">
+          <div className="dashboard-finance-heading">
+            <div>
+              <div className="summary-hero-label">{month} · 经营毛利</div>
+              <div className="summary-hero-value">
+                {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
+              </div>
+            </div>
+            <span className="finance-period">本月</span>
           </div>
-          <div className="summary-hero-value">
-            {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
-          </div>
-          <div className="summary-hero-grid">
+          <div className="summary-hero-grid dashboard-finance-primary">
             <div className="metric">
               <span className="metric-label">本月应收</span>
               <strong className="metric-value">
@@ -172,62 +203,44 @@ export default function DashboardPage() {
               </strong>
             </div>
           </div>
-          <div className="summary-hero-grid">
-            <div className="metric">
-              <span className="metric-label">本月应付</span>
-              <strong className="metric-value">
-                {canViewLedger ? formatMoney(data?.payable) : '—'}
-              </strong>
+          <details className="dashboard-more-metrics">
+            <summary>查看完整经营数据</summary>
+            <div className="summary-hero-grid">
+              <div className="metric">
+                <span className="metric-label">本月应付</span>
+                <strong className="metric-value">
+                  {canViewLedger ? formatMoney(data?.payable) : '—'}
+                </strong>
+              </div>
+              <div className="metric">
+                <span className="metric-label">出租房间</span>
+                <strong className="metric-value">
+                  {canViewLedger
+                    ? `${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`
+                    : '—'}
+                </strong>
+              </div>
+              <div className="metric">
+                <span className="metric-label">空置成本</span>
+                <strong className="metric-value">
+                  {canViewLedger ? formatMoney(data?.vacancyCost) : '—'}
+                </strong>
+              </div>
+              <div className="metric">
+                <span className="metric-label">水电差价</span>
+                <strong className="metric-value">
+                  {canViewLedger ? formatMoney(data?.utilityDiff) : '—'}
+                </strong>
+              </div>
             </div>
-            <div className="metric">
-              <span className="metric-label">出租房间</span>
-              <strong className="metric-value">
-                {canViewLedger
-                  ? `${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`
-                  : '—'}
-              </strong>
-            </div>
-            <div className="metric">
-              <span className="metric-label">空置成本</span>
-              <strong className="metric-value">
-                {canViewLedger ? formatMoney(data?.vacancyCost) : '—'}
-              </strong>
-            </div>
-            <div className="metric">
-              <span className="metric-label">水电差价</span>
-              <strong className="metric-value">
-                {canViewLedger ? formatMoney(data?.utilityDiff) : '—'}
-              </strong>
-            </div>
-          </div>
+          </details>
         </section>
       </AsyncContent>
-      <BusinessTodos />
       {canViewLedger && (
         <DashboardProgress overview={data} monthCollected={monthCollected} />
       )}
-      <DashboardReminders />
       {canViewLedger && data?.rows && data.rows.length > 0 && (
         <ApartmentLedgerRows rows={data.rows} period={month} />
-      )}
-      {visibleShortcuts.length > 0 && (
-        <Card className="section-card">
-          <div className="section-heading">
-            <h2>快捷功能</h2>
-          </div>
-          <div className="quick-grid">
-            {visibleShortcuts.map((item) => (
-              <button
-                className="quick-entry"
-                key={item.title}
-                onClick={() => void navigate(item.path)}
-              >
-                <span className="quick-icon">{item.icon}</span>
-                <span>{item.title}</span>
-              </button>
-            ))}
-          </div>
-        </Card>
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Button,
   Form,
@@ -49,6 +50,8 @@ export default function LeaseTransferPopup({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [form] = Form.useForm<TransferForm>();
+  const [step, setStep] = useState<0 | 1>(0);
   const rooms = useRoomsControllerList(
     { status: 'VACANT', pageSize: 100 },
     { query: { enabled: visible } },
@@ -92,6 +95,24 @@ export default function LeaseTransferPopup({
       label: `${room.apartment?.name ?? ''} ${room.roomNo} · ${room.layout}`,
       value: room.id,
     }));
+  const continueToSettlement = async () => {
+    const rentMode = (
+      form.getFieldValue('rentSettlementMode') as
+        CheckoutSettlementFormValues['rentSettlementMode'] | undefined
+    )?.[0];
+    try {
+      await form.validateFields([
+        'targetRoomId',
+        'newEndDate',
+        'rentAmount',
+        'rentSettlementMode',
+        ...(rentMode === 'DAILY' ? ['dailyRent'] : []),
+      ]);
+      setStep(1);
+    } catch {
+      return;
+    }
+  };
   return (
     <Popup
       visible={visible}
@@ -106,7 +127,18 @@ export default function LeaseTransferPopup({
         <p className="popup-subtitle">
           将结算当前房间，并在目标空房创建新租约。
         </p>
+        <div className="workflow-step-indicator" aria-label="换房步骤">
+          <span
+            className={`workflow-step${step === 0 ? ' is-current' : ' is-complete'}`}
+          >
+            <span>1</span>新房与验收
+          </span>
+          <span className={`workflow-step${step === 1 ? ' is-current' : ''}`}>
+            <span>2</span>收付与确认
+          </span>
+        </div>
         <Form
+          form={form}
           initialValues={{
             ...createCheckoutSettlementInitialValues(),
             terminateDate: today(),
@@ -116,53 +148,74 @@ export default function LeaseTransferPopup({
           }}
           onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
           footer={
-            <Button
-              block
-              color="primary"
-              type="submit"
-              loading={mutation.isPending}
-            >
-              确认换房
-            </Button>
-          }
-        >
-          <Form.Item
-            name="targetRoomId"
-            label="目标房间"
-            rules={[{ required: true, message: '请选择空置房间' }]}
-          >
-            <Picker columns={[options]}>
-              {(items) => (
-                <Button block fill="outline" color="default">
-                  {items[0]?.label ?? '请选择空置房间'}
+            <div className="workflow-footer">
+              {step === 1 && (
+                <Button
+                  fill="outline"
+                  disabled={mutation.isPending}
+                  onClick={() => setStep(0)}
+                >
+                  上一步
                 </Button>
               )}
-            </Picker>
-          </Form.Item>
-          <Form.Item name="terminateDate" label="原房退租日">
-            <DateField />
-          </Form.Item>
-          <Form.Item
-            name="newEndDate"
-            label="新租约结束日"
-            rules={[{ required: true }]}
-          >
-            <DateField />
-          </Form.Item>
-          <Form.Item name="terminationReason" label="换房方式">
-            <Selector
-              className="mobile-selector"
-              options={[
-                { label: '双方协商', value: 'MUTUAL' },
-                { label: '租客提出', value: 'TENANT' },
-                { label: '房东提出', value: 'LANDLORD' },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item name="rentAmount" label="新租约每期租金">
-            <Input type="number" inputMode="decimal" />
-          </Form.Item>
-          <CheckoutSettlementFields />
+              <Button
+                block
+                color="primary"
+                loading={mutation.isPending}
+                disabled={mutation.isPending}
+                onClick={() =>
+                  step === 0 ? void continueToSettlement() : form.submit()
+                }
+              >
+                {step === 0 ? '下一步：结算方式' : '确认换房并结算'}
+              </Button>
+            </div>
+          }
+        >
+          <div style={{ display: step === 0 ? 'block' : 'none' }}>
+            <Form.Item
+              name="targetRoomId"
+              label="目标房间"
+              rules={[{ required: true, message: '请选择空置房间' }]}
+            >
+              <Picker columns={[options]}>
+                {(items) => (
+                  <Button block fill="outline" color="default">
+                    {items[0]?.label ?? '请选择空置房间'}
+                  </Button>
+                )}
+              </Picker>
+            </Form.Item>
+            <Form.Item name="terminateDate" label="原房退租日">
+              <DateField />
+            </Form.Item>
+            <Form.Item
+              name="newEndDate"
+              label="新租约结束日"
+              rules={[{ required: true }]}
+            >
+              <DateField />
+            </Form.Item>
+            <Form.Item name="terminationReason" label="换房方式">
+              <Selector
+                className="mobile-selector"
+                options={[
+                  { label: '双方协商', value: 'MUTUAL' },
+                  { label: '租客提出', value: 'TENANT' },
+                  { label: '房东提出', value: 'LANDLORD' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
+              name="rentAmount"
+              label="新租约每期租金"
+              rules={[{ required: true, message: '请输入新租约租金' }]}
+            >
+              <Input type="number" inputMode="decimal" />
+            </Form.Item>
+            <CheckoutSettlementFields step={0} />
+          </div>
+          <CheckoutSettlementFields step={1} />
         </Form>
       </div>
     </Popup>

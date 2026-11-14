@@ -8,7 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import { canOpenReminder } from '../lib/reminders';
 
-const REMINDER_LIMIT = 8;
+const REMINDER_LIMIT = 3;
 
 /** 工作台展示后端排序的今日业务提醒。 */
 export default function DashboardReminders() {

@@ -290,7 +290,7 @@ export default function MigrationImportPage() {
     query: { enabled: canManage && Boolean(batchId) },
   });
   const batch = batchQuery.data?.data;
-  usePageTitle(batch ? `迁入 · ${batch.fileName}` : '数据迁入', '/settings');
+  usePageTitle(batch ? `迁入 · ${batch.fileName}` : '数据迁入', '/more');
 
   const refreshBatch = async () => {
     if (batchId) {

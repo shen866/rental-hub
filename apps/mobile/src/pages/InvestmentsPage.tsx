@@ -6,7 +6,7 @@ import InvestmentPanel from './apartments/InvestmentPanel';
 
 /** 独立管理全局投资测算方案。 */
 export default function InvestmentsPage() {
-  usePageTitle('投资测算', '/settings');
+  usePageTitle('投资测算', '/more');
   const { user } = useAuth();
   const canView = hasPermission(user, 'investment:view');
   const canManage = hasPermission(user, 'investment:manage');

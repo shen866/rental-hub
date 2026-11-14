@@ -37,9 +37,10 @@ export function PageHeaderProvider({ children }: { children: ReactNode }) {
 
 const routeTitles: Array<[RegExp, string]> = [
   [/^\/$/, '工作台'],
+  [/^\/more$/, '更多'],
   [/^\/apartments$/, '房源'],
-  [/^\/bills$/, '账单'],
-  [/^\/leases$/, '合同'],
+  [/^\/bills$/, '账务'],
+  [/^\/leases$/, '租务'],
   [/^\/settings$/, '设置'],
   [/^\/settings\/team$/, '员工与角色'],
   [/^\/settings\/system$/, '系统设置'],
@@ -50,9 +51,9 @@ function routeTitle(pathname: string) {
   return routeTitles.find(([pattern]) => pattern.test(pathname))?.[1] ?? '';
 }
 
-const tabPaths = ['/', '/apartments', '/bills', '/leases'];
+const tabPaths = ['/', '/apartments', '/bills', '/leases', '/more'];
 
-/** 全站统一顶部栏：四个 Tab 首页左侧是设置入口并展示账号区，其余页面左侧是返回并隐藏账号区。 */
+/** 全站统一顶部栏：主导航页展示账号入口，业务详情页提供返回操作。 */
 export default function AppHeader({
   config,
 }: {
@@ -98,11 +99,7 @@ export default function AppHeader({
       </div>
       {isTabPage && (
         <div className="header-side">
-          <button
-            className="user-entry"
-            onClick={() => void navigate('/settings')}
-            aria-label="进入设置"
-          >
+          <div className="user-entry">
             <span className="user-identity">
               <span className="user-name">{user?.username ?? '当前用户'}</span>
               {organizationName && (
@@ -112,7 +109,7 @@ export default function AppHeader({
             <span className="avatar">
               {user?.username?.slice(0, 1) ?? '用'}
             </span>
-          </button>
+          </div>
         </div>
       )}
     </header>

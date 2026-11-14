@@ -31,6 +31,7 @@ import MigrationImportPage from './pages/MigrationImportPage';
 import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
 import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
 import InvestmentsPage from './pages/InvestmentsPage';
+import MorePage from './pages/MorePage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -51,6 +52,7 @@ export default function App() {
               <Route element={<RequireAuth />}>
                 <Route element={<AppShell />}>
                   <Route index element={<DashboardPage />} />
+                  <Route path="/more" element={<MorePage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route
