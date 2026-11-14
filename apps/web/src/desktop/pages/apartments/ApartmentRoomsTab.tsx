@@ -92,10 +92,10 @@ export default function ApartmentRoomsTab({
     },
   });
 
-  const completePreparationMutation = useRoomsControllerUpdate({
+  const updateAvailabilityMutation = useRoomsControllerUpdate({
     mutation: {
       onSuccess: () => {
-        message.success('整备完成');
+        message.success('房间状态已更新');
         onChanged();
       },
       onError: showError,
@@ -197,24 +197,43 @@ export default function ApartmentRoomsTab({
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {record.status === 'PREPARING' && (
+          {(record.status === 'PREPARING' ||
+            record.status === 'RENOVATING') && (
             <Button
               type="link"
               size="small"
               disabled={!canEdit}
               loading={
-                completePreparationMutation.isPending &&
-                completePreparationMutation.variables?.id === record.id
+                updateAvailabilityMutation.isPending &&
+                updateAvailabilityMutation.variables?.id === record.id
               }
               onClick={() =>
-                completePreparationMutation.mutate({
+                updateAvailabilityMutation.mutate({
                   id: record.id,
                   data: { status: 'VACANT' },
                 })
               }
             >
-              完成整备
+              {record.status === 'RENOVATING' ? '装修完成' : '完成退租整备'}
             </Button>
+          )}
+          {record.status === 'VACANT' && (
+            <Popconfirm
+              title="将该房间标记为装修中？"
+              description="装修完成前，房间不能签约出租。"
+              okText="确认"
+              cancelText="取消"
+              onConfirm={() =>
+                updateAvailabilityMutation.mutate({
+                  id: record.id,
+                  data: { status: 'RENOVATING' },
+                })
+              }
+            >
+              <Button type="link" size="small" disabled={!canEdit}>
+                设为装修中
+              </Button>
+            </Popconfirm>
           )}
           <Button
             type="link"
