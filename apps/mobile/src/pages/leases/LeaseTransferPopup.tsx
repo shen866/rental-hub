@@ -61,8 +61,11 @@ export default function LeaseTransferPopup({
       const targetRoom = rooms.data?.data.items.find(
         (room) => room.id === values.targetRoomId[0],
       );
-      const managementMode =
-        targetRoom?.apartment?.pricingMode === 'MANAGEMENT_FEE';
+      const pricingMode =
+        targetRoom?.apartment?.pricingMode ??
+        'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+      const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+      const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
       return leaseTransferControllerTransfer(lease.id, {
         ...toCheckoutSettlementDto(values),
         targetRoomId: values.targetRoomId[0],
@@ -72,9 +75,13 @@ export default function LeaseTransferPopup({
         rentCycle: lease.rentCycle,
         rentAmount: Number(values.rentAmount),
         paymentDay: lease.paymentDay,
-        managementFee: managementMode ? lease.managementFee : 0,
-        waterUnitPrice: managementMode ? undefined : lease.waterUnitPrice,
-        powerUnitPrice: managementMode ? undefined : lease.powerUnitPrice,
+        ...(hasManagementFee ? { managementFee: lease.managementFee } : {}),
+        ...(hasUtilityRates
+          ? {
+              waterUnitPrice: lease.waterUnitPrice,
+              powerUnitPrice: lease.powerUnitPrice,
+            }
+          : {}),
         roomDepositAmount: lease.depositAmount,
         keyDepositAmount: lease.keyDepositAmount,
       });

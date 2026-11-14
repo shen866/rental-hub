@@ -98,8 +98,12 @@ export default function ApartmentEditPopup({
             <Selector
               className="mobile-selector"
               options={[
-                { label: '水电可加价', value: 'UTILITY_MARGIN' },
-                { label: '按成本价收', value: 'MANAGEMENT_FEE' },
+                { label: '仅收管理费', value: 'MANAGEMENT_FEE' },
+                { label: '仅收水电差价', value: 'UTILITY_MARGIN' },
+                {
+                  label: '管理费和水电差价',
+                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
+                },
               ]}
             />
           </Form.Item>

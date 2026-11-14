@@ -685,7 +685,7 @@ export default function MigrationImportPage() {
                         : field === 'rentCycle'
                           ? '月付 / 季付 / 年付'
                           : field === 'utilityBillingMode'
-                            ? '抄表结算 / 房东直缴'
+                            ? '按总表读数 / 按房东账单'
                             : `请输入${fieldLabels[field] ?? field}`
                     }
                   />
@@ -716,7 +716,7 @@ export default function MigrationImportPage() {
                               field === 'rentCycle'
                                 ? '月付 / 季付 / 年付'
                                 : field === 'utilityBillingMode'
-                                  ? '抄表结算 / 房东直缴'
+                                  ? '按总表读数 / 按房东账单'
                                   : '选填'
                             }
                           />

@@ -159,8 +159,8 @@ export default function MasterLeaseDetailPage() {
                         label: '水电结算方式',
                         value:
                           lease.utilityBillingMode === 'LANDLORD_BILL'
-                            ? '房东直缴'
-                            : '抄表结算',
+                            ? '按房东账单'
+                            : '按总表读数',
                       },
                       ...(lease.utilityBillingMode === 'LANDLORD_BILL'
                         ? []

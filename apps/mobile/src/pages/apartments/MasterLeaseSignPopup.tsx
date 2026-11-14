@@ -25,8 +25,8 @@ const rentCycles = [
   { label: '年付', value: 'YEARLY' },
 ];
 const billingModes = [
-  { label: '抄表结算', value: 'METERED' },
-  { label: '房东直缴', value: 'LANDLORD_BILL' },
+  { label: '按总表读数', value: 'METERED' },
+  { label: '按房东账单', value: 'LANDLORD_BILL' },
 ];
 const initialStatuses = [
   { label: '保存草稿', value: 'DRAFT' },
@@ -51,7 +51,7 @@ export default function MasterLeaseSignPopup({
   const [contractStatus, setContractStatus] = useState<'DRAFT' | 'ACTIVE'>(
     'DRAFT',
   );
-  const [utilityBillingMode, setUtilityBillingMode] = useState('METERED');
+  const [utilityBillingMode, setUtilityBillingMode] = useState('LANDLORD_BILL');
   const [leaseStartDate, setLeaseStartDate] = useState('');
   const canStartImmediately =
     leaseStartDate !== '' && leaseStartDate <= businessToday();
@@ -60,7 +60,7 @@ export default function MasterLeaseSignPopup({
       setEscalations([]);
       setIsDelivered(false);
       setContractStatus('DRAFT');
-      setUtilityBillingMode('METERED');
+      setUtilityBillingMode('LANDLORD_BILL');
       setLeaseStartDate('');
     }
   }, [visible]);
@@ -88,22 +88,23 @@ export default function MasterLeaseSignPopup({
     landlordId: string[];
     startDate: string;
     endDate: string;
-    rentCycle: string[];
+    rentCycle?: string[];
     rentAmount: string;
     paymentDay?: string;
     depositAmount?: string;
-    utilityBillingMode: string[];
+    utilityBillingMode?: string[];
     waterUnitPrice?: string;
     powerUnitPrice?: string;
     rentStartDate?: string;
     deliveryDate?: string;
   }) => {
-    const billingMode = values.utilityBillingMode[0] ?? 'METERED';
+    const rentCycle = values.rentCycle?.[0] ?? 'MONTHLY';
+    const billingMode = values.utilityBillingMode?.[0] ?? 'LANDLORD_BILL';
     if (
       billingMode === 'METERED' &&
       (!Number(values.waterUnitPrice) || !Number(values.powerUnitPrice))
     ) {
-      Toast.show({ icon: 'fail', content: '抄表结算必须填写总表水价和电价' });
+      Toast.show({ icon: 'fail', content: '按总表读数时必须填写水价和电价' });
       return;
     }
     const data: SignMasterLeaseDto = {
@@ -111,7 +112,7 @@ export default function MasterLeaseSignPopup({
       landlordId: values.landlordId[0],
       startDate: values.startDate,
       endDate: values.endDate,
-      rentCycle: values.rentCycle[0] as SignMasterLeaseDto['rentCycle'],
+      rentCycle: rentCycle as SignMasterLeaseDto['rentCycle'],
       rentAmount: Number(values.rentAmount),
       ...(values.paymentDay ? { paymentDay: Number(values.paymentDay) } : {}),
       ...(values.depositAmount
@@ -165,7 +166,7 @@ export default function MasterLeaseSignPopup({
               }
               if (Object.hasOwn(changedValues, 'utilityBillingMode'))
                 setUtilityBillingMode(
-                  changedValues.utilityBillingMode?.[0] ?? 'METERED',
+                  changedValues.utilityBillingMode?.[0] ?? 'LANDLORD_BILL',
                 );
             }}
             footer={
@@ -202,38 +203,39 @@ export default function MasterLeaseSignPopup({
               <DateField />
             </Form.Item>
             <Form.Item
-              name="rentCycle"
-              label="租金周期"
-              rules={[{ required: true }]}
-            >
-              <Selector options={rentCycles} columns={3} />
-            </Form.Item>
-            <Form.Item
               name="rentAmount"
-              label="每周期租金"
+              label="每期租金"
               rules={[{ required: true }]}
             >
               <Input type="number" inputMode="decimal" min={1} />
             </Form.Item>
-            <Form.Item
-              name="utilityBillingMode"
-              label="水电结算方式"
-              initialValue={['METERED']}
-            >
-              <Selector options={billingModes} columns={2} />
-            </Form.Item>
-            {utilityBillingMode === 'METERED' && (
-              <>
-                <Form.Item name="waterUnitPrice" label="总表水价（元/吨）">
-                  <Input type="number" inputMode="decimal" min={0.01} />
-                </Form.Item>
-                <Form.Item name="powerUnitPrice" label="总表电价（元/度）">
-                  <Input type="number" inputMode="decimal" min={0.01} />
-                </Form.Item>
-              </>
-            )}
             <Collapse>
               <Collapse.Panel key="advanced" title="其他合同条款（选填）">
+                <Form.Item
+                  name="rentCycle"
+                  label="租金周期"
+                  initialValue={['MONTHLY']}
+                  rules={[{ required: true }]}
+                >
+                  <Selector options={rentCycles} columns={3} />
+                </Form.Item>
+                <Form.Item
+                  name="utilityBillingMode"
+                  label="水电结算方式"
+                  initialValue={['LANDLORD_BILL']}
+                >
+                  <Selector options={billingModes} columns={2} />
+                </Form.Item>
+                {utilityBillingMode === 'METERED' && (
+                  <>
+                    <Form.Item name="waterUnitPrice" label="总表水价（元/吨）">
+                      <Input type="number" inputMode="decimal" min={0.01} />
+                    </Form.Item>
+                    <Form.Item name="powerUnitPrice" label="总表电价（元/度）">
+                      <Input type="number" inputMode="decimal" min={0.01} />
+                    </Form.Item>
+                  </>
+                )}
                 <Form.Item name="paymentDay" label="每月付款日（1–31）">
                   <Input type="number" inputMode="numeric" min={1} max={31} />
                 </Form.Item>

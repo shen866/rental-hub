@@ -13,6 +13,7 @@ import { Room } from './room.entity';
 export enum PricingMode {
   UTILITY_MARGIN = 'UTILITY_MARGIN',
   MANAGEMENT_FEE = 'MANAGEMENT_FEE',
+  UTILITY_MARGIN_AND_MANAGEMENT_FEE = 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
 }
 
 /** 公寓合同/交付生命周期状态 */
@@ -64,7 +65,7 @@ export class Apartment {
   @Column({
     type: 'enum',
     enum: PricingMode,
-    default: PricingMode.MANAGEMENT_FEE,
+    default: PricingMode.UTILITY_MARGIN_AND_MANAGEMENT_FEE,
   })
   pricingMode: PricingMode;
 

@@ -136,7 +136,7 @@ export function RenewMasterLeaseModal({
                   rules={[
                     {
                       required: metered,
-                      message: '抄表结算时必须填写水费单价',
+                      message: '按总表读数时必须填写水费单价',
                     },
                   ]}
                 >
@@ -153,7 +153,7 @@ export function RenewMasterLeaseModal({
                   rules={[
                     {
                       required: metered,
-                      message: '抄表结算时必须填写电费单价',
+                      message: '按总表读数时必须填写电费单价',
                     },
                   ]}
                 >

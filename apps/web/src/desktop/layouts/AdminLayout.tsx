@@ -11,7 +11,6 @@ import {
   ProfileOutlined,
   SettingOutlined,
   TeamOutlined,
-  ThunderboltOutlined,
   ToolOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
@@ -45,7 +44,6 @@ const CRUMB_MAP: Record<string, string> = {
   '/bills': '账单 · 收款',
   '/checkouts': '退房结算',
   '/work-orders': '维修保洁',
-  '/meter-readings': '抄表',
   '/leases': '租约管理',
   '/apartments': '公寓房间',
   '/master-leases': '拿房合同',
@@ -64,7 +62,6 @@ const MENU_KEYS = [
   '/bills',
   '/checkouts',
   '/work-orders',
-  '/meter-readings',
   '/leases',
   '/apartments',
   '/master-leases',
@@ -167,7 +164,7 @@ export default function AdminLayout() {
           {
             key: '/bills',
             icon: <PayCircleOutlined />,
-            label: '账单 · 收款',
+            label: '收租',
             path: '/bills',
             badge: overdueCount || undefined,
             badgeTone: 'danger',
@@ -177,12 +174,6 @@ export default function AdminLayout() {
             icon: <WalletOutlined />,
             label: '应付 · 付款',
             path: '/expenses',
-          },
-          {
-            key: '/meter-readings',
-            icon: <ThunderboltOutlined />,
-            label: '抄表',
-            path: '/meter-readings',
           },
           {
             key: '/work-orders',

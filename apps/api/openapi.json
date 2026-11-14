@@ -6843,7 +6843,11 @@
             "type": "string"
           },
           "pricingMode": {
-            "enum": ["UTILITY_MARGIN", "MANAGEMENT_FEE"],
+            "enum": [
+              "UTILITY_MARGIN",
+              "MANAGEMENT_FEE",
+              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
+            ],
             "type": "string"
           },
           "currentMasterLeaseId": {
@@ -6951,7 +6955,11 @@
           },
           "pricingMode": {
             "type": "string",
-            "enum": ["UTILITY_MARGIN", "MANAGEMENT_FEE"]
+            "enum": [
+              "UTILITY_MARGIN",
+              "MANAGEMENT_FEE",
+              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
+            ]
           }
         },
         "required": ["name", "address"]
@@ -6967,7 +6975,11 @@
           },
           "pricingMode": {
             "type": "string",
-            "enum": ["UTILITY_MARGIN", "MANAGEMENT_FEE"]
+            "enum": [
+              "UTILITY_MARGIN",
+              "MANAGEMENT_FEE",
+              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
+            ]
           }
         }
       },

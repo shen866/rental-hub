@@ -184,8 +184,10 @@ export default function LeaseDetailPage() {
   }
 
   const { status } = lease;
-  const isManagementMode =
-    lease.room?.apartment?.pricingMode === 'MANAGEMENT_FEE';
+  const pricingMode =
+    lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const canUpdate = status === 'ACTIVE';
   const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
@@ -228,12 +230,13 @@ export default function LeaseDetailPage() {
     const dto: UpdateLeaseDto = {
       rentAmount: values.rentAmount,
       paymentDay: values.paymentDay,
-      ...(isManagementMode
-        ? { managementFee: values.managementFee }
-        : {
+      ...(hasManagementFee ? { managementFee: values.managementFee } : {}),
+      ...(hasUtilityRates
+        ? {
             waterUnitPrice: values.waterUnitPrice,
             powerUnitPrice: values.powerUnitPrice,
-          }),
+          }
+        : {}),
       ...(values.endDate
         ? { endDate: values.endDate.format('YYYY-MM-DD') }
         : {}),
@@ -253,7 +256,7 @@ export default function LeaseDetailPage() {
       ...(values.rentAmount !== undefined && values.rentAmount !== null
         ? { rentAmount: values.rentAmount }
         : {}),
-      ...(isManagementMode &&
+      ...(hasManagementFee &&
       values.managementFee !== undefined &&
       values.managementFee !== null
         ? { managementFee: values.managementFee }
@@ -261,12 +264,12 @@ export default function LeaseDetailPage() {
       ...(values.paymentDay !== undefined && values.paymentDay !== null
         ? { paymentDay: values.paymentDay }
         : {}),
-      ...(!isManagementMode &&
+      ...(hasUtilityRates &&
       values.waterUnitPrice !== undefined &&
       values.waterUnitPrice !== null
         ? { waterUnitPrice: values.waterUnitPrice }
         : {}),
-      ...(!isManagementMode &&
+      ...(hasUtilityRates &&
       values.powerUnitPrice !== undefined &&
       values.powerUnitPrice !== null
         ? { powerUnitPrice: values.powerUnitPrice }
@@ -655,7 +658,7 @@ export default function LeaseDetailPage() {
             >
               <InputNumber min={1} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            {isManagementMode && (
+            {hasManagementFee && (
               <Form.Item
                 name="managementFee"
                 label="每期管理费（元）"
@@ -676,7 +679,7 @@ export default function LeaseDetailPage() {
                 style={{ width: 140 }}
               />
             </Form.Item>
-            {!isManagementMode && (
+            {hasUtilityRates && (
               <>
                 <Form.Item
                   name="waterUnitPrice"
@@ -760,7 +763,7 @@ export default function LeaseDetailPage() {
             <Form.Item name="rentAmount" label="每期租金（元，可选）">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            {isManagementMode && (
+            {hasManagementFee && (
               <Form.Item name="managementFee" label="每期管理费（元，可选）">
                 <InputNumber min={0} precision={2} style={{ width: 140 }} />
               </Form.Item>
@@ -773,7 +776,7 @@ export default function LeaseDetailPage() {
                 style={{ width: 140 }}
               />
             </Form.Item>
-            {!isManagementMode && (
+            {hasUtilityRates && (
               <>
                 <Form.Item name="waterUnitPrice" label="水费单价（可选）">
                   <InputNumber min={0} precision={2} style={{ width: 140 }} />

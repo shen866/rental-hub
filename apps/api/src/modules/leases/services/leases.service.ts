@@ -211,7 +211,7 @@ export class LeasesService {
     return masterLease;
   }
 
-  /** 新房源只能按上游结算价收水电，收益只能来自管理费；存量房源保留差价。 */
+  /** 根据房源收费方式保留管理费、水电单价的独立配置。 */
   resolveLeaseTerms(
     room: Room,
     masterLease: MasterLease,
@@ -237,15 +237,25 @@ export class LeasesService {
         powerUnitPrice,
       };
     }
-    if (managementFee !== 0)
-      throw new BadRequestException(
-        '存量房源收益通过水电差价体现，不得另收管理费',
-      );
+    if (room.apartment.pricingMode === PricingMode.UTILITY_MARGIN) {
+      if (managementFee !== 0)
+        throw new BadRequestException(
+          '存量房源收益通过水电差价体现，不得另收管理费',
+        );
+      if (!input.waterUnitPrice || !input.powerUnitPrice)
+        throw new BadRequestException('存量房源须填写水电收取单价');
+      return {
+        ...input,
+        managementFee: 0,
+        waterUnitPrice: input.waterUnitPrice,
+        powerUnitPrice: input.powerUnitPrice,
+      };
+    }
     if (!input.waterUnitPrice || !input.powerUnitPrice)
-      throw new BadRequestException('存量房源须填写水电收取单价');
+      throw new BadRequestException('请填写租客合同中的水电单价');
     return {
       ...input,
-      managementFee: 0,
+      managementFee,
       waterUnitPrice: input.waterUnitPrice,
       powerUnitPrice: input.powerUnitPrice,
     };

@@ -27,8 +27,8 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import CreateLeasePage from './pages/leases/CreateLeasePage';
 import CheckoutListPage from './pages/checkouts/CheckoutListPage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
-import BillListPage from './pages/bills/BillListPage';
-import MeterReadingTasksPage from './pages/meter-readings/MeterReadingTasksPage';
+import BillingWorkspacePage from './pages/bills/BillingWorkspacePage';
+import MeterReadingsRedirect from './pages/bills/MeterReadingsRedirect';
 import ExpenseListPage from './pages/expenses/ExpenseListPage';
 import FlowListPage from './pages/flows/FlowListPage';
 import OrganizationPage from './pages/organization/OrganizationPage';
@@ -109,11 +109,11 @@ export default function App() {
                         path="/checkouts/:id"
                         element={<CheckoutDetailPage />}
                       />
-                      <Route path="/bills" element={<BillListPage />} />
+                      <Route path="/bills" element={<BillingWorkspacePage />} />
                       <Route path="/payments" element={<FlowListPage />} />
                       <Route
                         path="/meter-readings"
-                        element={<MeterReadingTasksPage />}
+                        element={<MeterReadingsRedirect />}
                       />
                       <Route path="/expenses" element={<ExpenseListPage />} />
                       <Route

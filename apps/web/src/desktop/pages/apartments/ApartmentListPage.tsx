@@ -31,7 +31,8 @@ import { useErrorMessage } from '../../lib/http';
 interface ApartmentForm {
   name: string;
   address: string;
-  pricingMode: 'MANAGEMENT_FEE' | 'UTILITY_MARGIN';
+  pricingMode:
+    'MANAGEMENT_FEE' | 'UTILITY_MARGIN' | 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
 }
 
 export default function ApartmentListPage() {
@@ -132,7 +133,7 @@ export default function ApartmentListPage() {
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
-    form.setFieldsValue({ pricingMode: 'MANAGEMENT_FEE' });
+    form.setFieldsValue({ pricingMode: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE' });
     setModalOpen(true);
   };
 
@@ -355,9 +356,13 @@ export default function ApartmentListPage() {
               options={[
                 {
                   value: 'MANAGEMENT_FEE',
-                  label: '水电按成本价收（收益走管理费）',
+                  label: '仅收管理费',
                 },
-                { value: 'UTILITY_MARGIN', label: '水电可加价（收益走差价）' },
+                { value: 'UTILITY_MARGIN', label: '仅收水电差价' },
+                {
+                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
+                  label: '收管理费和水电差价',
+                },
               ]}
             />
           </Form.Item>

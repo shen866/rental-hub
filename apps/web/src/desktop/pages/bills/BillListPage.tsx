@@ -25,6 +25,7 @@ import {
 } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
+import { buildBillShareText } from '../../lib/bill-share';
 import {
   EmptyState,
   EnumStatusTag,
@@ -127,6 +128,16 @@ export default function BillListPage() {
     void billsQuery.refetch();
     void groupsQuery.refetch();
     void countsQuery.refetch();
+  };
+
+  /** Copy the room's complete collectible balance as a WeChat message. */
+  const handleCopyBill = async (group: LeaseBillGroupDto) => {
+    try {
+      await navigator.clipboard.writeText(buildBillShareText(group));
+      message.success('微信账单已复制');
+    } catch {
+      message.error('复制失败，请检查浏览器剪贴板权限');
+    }
   };
 
   // 生成账单弹窗里的租约选项
@@ -287,8 +298,8 @@ export default function BillListPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 180,
-      minWidth: 120,
+      width: 250,
+      minWidth: 220,
       align: 'right',
       fixed: 'right',
       render: (_, group) => (
@@ -300,6 +311,25 @@ export default function BillListPage() {
               </Link>
             </Tooltip>
           )}
+          <Tooltip
+            title={
+              group.pendingCount > 0
+                ? '请先完成本期抄表，再复制完整账单'
+                : '复制费用明细，可直接粘贴到微信发送'
+            }
+          >
+            <span>
+              <Button
+                size="small"
+                disabled={
+                  group.pendingCount > 0 || group.collectibleRemaining <= 0
+                }
+                onClick={() => void handleCopyBill(group)}
+              >
+                复制账单
+              </Button>
+            </span>
+          </Tooltip>
           <Button
             type="primary"
             size="small"

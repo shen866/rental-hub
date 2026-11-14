@@ -54,9 +54,12 @@ export default function ApartmentProfilePopup({
                     {
                       label: '水电收费方式',
                       value:
-                        apartment.pricingMode === 'UTILITY_MARGIN'
-                          ? '可加价（收益走差价）'
-                          : '按成本价收（收益走管理费）',
+                        apartment.pricingMode ===
+                        'UTILITY_MARGIN_AND_MANAGEMENT_FEE'
+                          ? '管理费和水电差价'
+                          : apartment.pricingMode === 'UTILITY_MARGIN'
+                            ? '仅收水电差价'
+                            : '仅收管理费',
                     },
                   ]}
                 />

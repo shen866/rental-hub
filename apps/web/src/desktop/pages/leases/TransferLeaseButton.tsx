@@ -71,10 +71,12 @@ export default function TransferLeaseButton({
   const targetRoom = roomsQuery.data?.data.items.find(
     (room) => room.id === targetRoomId,
   );
-  const isManagementMode =
+  const pricingMode =
     apartmentsQuery.data?.data.items.find(
       (apartment) => apartment.id === targetRoom?.apartmentId,
-    )?.pricingMode === 'MANAGEMENT_FEE';
+    )?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const transfer = useLeaseTransferControllerTransfer({
     mutation: {
       onSuccess: () => {
@@ -112,10 +114,14 @@ export default function TransferLeaseButton({
         terminationReason: values.terminationReason,
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
-        managementFee: isManagementMode ? values.managementFee : 0,
+        ...(hasManagementFee ? { managementFee: values.managementFee } : {}),
         paymentDay: values.paymentDay,
-        waterUnitPrice: isManagementMode ? undefined : values.waterUnitPrice,
-        powerUnitPrice: isManagementMode ? undefined : values.powerUnitPrice,
+        ...(hasUtilityRates
+          ? {
+              waterUnitPrice: values.waterUnitPrice,
+              powerUnitPrice: values.powerUnitPrice,
+            }
+          : {}),
         roomDepositAmount: values.roomDepositAmount,
         keyDepositAmount: values.keyDepositAmount,
       },
@@ -203,7 +209,7 @@ export default function TransferLeaseButton({
             <Form.Item name="rentAmount" label="每期租金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            {isManagementMode && (
+            {hasManagementFee && (
               <Form.Item name="managementFee" label="每期管理费">
                 <InputNumber min={0} precision={2} style={{ width: 140 }} />
               </Form.Item>
@@ -211,7 +217,7 @@ export default function TransferLeaseButton({
             <Form.Item name="paymentDay" label="每期付款日">
               <InputNumber min={1} max={31} style={{ width: 140 }} />
             </Form.Item>
-            {!isManagementMode && (
+            {hasUtilityRates && (
               <>
                 <Form.Item name="waterUnitPrice" label="水费单价">
                   <InputNumber

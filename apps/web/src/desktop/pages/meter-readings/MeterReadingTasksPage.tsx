@@ -19,7 +19,11 @@ export interface MeterReadingFocus {
  * 每个 Tab 在表格上方持有独立的「出账窗口 + 公寓」筛选。
  * 深链：/meter-readings?tab=master&masterLeaseId=xx / ?leaseId=xx&month=YYYY-MM
  */
-export default function MeterReadingTasksPage() {
+export default function MeterReadingTasksPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const [searchParams, setSearchParams] = useSearchParams();
   // 深链参数仅在首次挂载消费一次，转为 focus 状态传给对应 Tab
   const [focus] = useState<MeterReadingFocus>(() => ({
@@ -32,42 +36,50 @@ export default function MeterReadingTasksPage() {
   );
 
   useEffect(() => {
-    if (!searchParams.toString()) return;
-    setSearchParams(new URLSearchParams(), { replace: true });
+    const next = new URLSearchParams(searchParams);
+    ['leaseId', 'masterLeaseId', 'month', 'tab'].forEach((key) =>
+      next.delete(key),
+    );
+    if (next.toString() === searchParams.toString()) return;
+    setSearchParams(next, { replace: true });
     // 仅在首次挂载时清理深链参数（react-hooks 插件未启用，无需禁用注释）
   }, []);
 
+  const content = (
+    <Tabs
+      activeKey={activeKey}
+      onChange={setActiveKey}
+      items={[
+        {
+          key: 'rooms',
+          label: '分表抄表',
+          children: (
+            <RoomsReadingTab
+              focusLeaseId={focus.leaseId}
+              focusMonth={focus.month}
+            />
+          ),
+        },
+        {
+          key: 'master',
+          label: '总表抄表',
+          children: (
+            <MasterReadingTab focusMasterLeaseId={focus.masterLeaseId} />
+          ),
+        },
+      ]}
+    />
+  );
+
   return (
     <>
-      <PageHeader
-        title="抄表"
-        sub="全系统唯一的读数录入入口：分表用于生成租客水电账单，总表用于生成房东水电应付；支持当期、批量与任意历史月份补录，录入后自动重算受影响账单。"
-      />
-      <PageCard>
-        <Tabs
-          activeKey={activeKey}
-          onChange={setActiveKey}
-          items={[
-            {
-              key: 'rooms',
-              label: '分表抄表',
-              children: (
-                <RoomsReadingTab
-                  focusLeaseId={focus.leaseId}
-                  focusMonth={focus.month}
-                />
-              ),
-            },
-            {
-              key: 'master',
-              label: '总表抄表',
-              children: (
-                <MasterReadingTab focusMasterLeaseId={focus.masterLeaseId} />
-              ),
-            },
-          ]}
+      {!embedded && (
+        <PageHeader
+          title="抄表"
+          sub="分表用于生成租客水电账单，总表用于生成房东水电应付；支持批量与历史月份补录。"
         />
-      </PageCard>
+      )}
+      {embedded ? content : <PageCard>{content}</PageCard>}
     </>
   );
 }
