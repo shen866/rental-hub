@@ -87,17 +87,23 @@ export default function AppShell() {
     return true;
   });
   const activeKey = getActiveTabKey(location.pathname);
+  const showBottomNav =
+    visibleTabs.length > 1 &&
+    location.pathname !== '/settings' &&
+    !location.pathname.startsWith('/settings/');
 
   return (
     <PageHeaderProvider>
       <div className="app-shell">
-        <main className="app-content with-bottom-nav">
+        <main
+          className={`app-content${showBottomNav ? ' with-bottom-nav' : ''}`}
+        >
           {activeKey === '/apartments' && <ModuleNav module="property" />}
           {activeKey === '/leases' && <ModuleNav module="rental" />}
           {activeKey === '/bills' && <ModuleNav module="finance" />}
           <Outlet />
         </main>
-        {visibleTabs.length > 1 && (
+        {showBottomNav && (
           <nav className="bottom-nav" aria-label="主导航">
             <TabBar
               className="bottom-nav-tabs"
