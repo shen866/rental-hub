@@ -11,7 +11,8 @@ export const roomStatusLabels: Record<string, string> = {
   VACANT: '空置',
   RESERVED: '已预定',
   OCCUPIED: '已租',
-  PREPARING: '退租整备中',
+  PREPARING: '退租处理中',
+  RENOVATING: '装修中',
   EXITED: '已退出',
 };
 

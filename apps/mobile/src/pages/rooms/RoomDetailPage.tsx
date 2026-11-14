@@ -175,8 +175,11 @@ export default function RoomDetailPage() {
                 ]}
               />
             </Section>
-            {room.status === 'PREPARING' && (
-              <RoomPreparationAction roomId={room.id} />
+            {(room.status === 'PREPARING' ||
+              room.status === 'RENOVATING' ||
+              (room.status === 'VACANT' &&
+                room.apartment?.status === 'DELIVERED')) && (
+              <RoomPreparationAction roomId={room.id} status={room.status} />
             )}
             {room.status === 'VACANT' &&
               room.apartment?.status === 'DELIVERED' && (

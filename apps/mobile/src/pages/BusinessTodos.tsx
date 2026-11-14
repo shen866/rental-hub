@@ -1,6 +1,5 @@
 import { Popup } from 'antd-mobile';
 import { BillOutline, FileOutline, PayCircleOutline } from 'antd-mobile-icons';
-import dayjs from 'dayjs';
 import { useState } from 'react';
 import {
   useBillsControllerList,
@@ -8,24 +7,38 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
-import { formatMoney } from '../lib/format';
 import BillDetailPopup from './bills/BillDetailPopup';
 import BillTodoList from './BillTodoList';
 import CheckoutTodoList from './CheckoutTodoList';
 import TodoSummaryCard from './TodoSummaryCard';
 
 type TodoType = 'payment' | 'meter' | 'checkout';
+const TODO_PAGE_SIZE = 20;
 
 /** 工作台三类待办统计卡片，点击后通过 Popup 查看明细。 */
 export default function BusinessTodos() {
   const [todoType, setTodoType] = useState<TodoType | null>(null);
   const [billId, setBillId] = useState<string | null>(null);
-  const unpaid = useBillsControllerList({ status: 'UNPAID', pageSize: 1000 });
-  const partial = useBillsControllerList({ status: 'PARTIAL', pageSize: 1000 });
-  const meter = useBillsControllerList({ status: 'PENDING', pageSize: 1000 });
+  const [page, setPage] = useState(1);
+  const unpaid = useBillsControllerList({
+    status: 'UNPAID',
+    page,
+    pageSize: TODO_PAGE_SIZE,
+  });
+  const partial = useBillsControllerList({
+    status: 'PARTIAL',
+    page,
+    pageSize: TODO_PAGE_SIZE,
+  });
+  const meter = useBillsControllerList({
+    status: 'PENDING',
+    page,
+    pageSize: TODO_PAGE_SIZE,
+  });
   const checkouts = useCheckoutsControllerList({
     status: 'INSPECTED',
-    pageSize: 1000,
+    page,
+    pageSize: TODO_PAGE_SIZE,
   });
   const paymentBills = [
     ...(unpaid.data?.data.items ?? []),
@@ -34,30 +47,15 @@ export default function BusinessTodos() {
     .filter((bill) => bill.totalAmount > 0)
     .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
   const meterBills = meter.data?.data.items ?? [];
-  const overduePayments = paymentBills.filter(
-    (bill) => bill.dueDate && dayjs(bill.dueDate).isBefore(dayjs(), 'day'),
-  );
-  const meterRooms = new Set(
-    meterBills.map((bill) => bill.lease?.roomId).filter(Boolean),
-  );
-  const overdueMeterRooms = new Set(
-    meterBills
-      .filter(
-        (bill) => bill.dueDate && dayjs(bill.dueDate).isBefore(dayjs(), 'day'),
-      )
-      .map((bill) => bill.lease?.roomId)
-      .filter(Boolean),
-  );
   const paymentCount = paymentBills.length;
-  const paymentAmount = paymentBills.reduce(
-    (sum, bill) => sum + Math.max(0, bill.confirmedAmount - bill.paidAmount),
-    0,
+  const paymentPageCount = Math.max(
+    Math.ceil((unpaid.data?.data.total ?? 0) / TODO_PAGE_SIZE),
+    Math.ceil((partial.data?.data.total ?? 0) / TODO_PAGE_SIZE),
   );
-  const overdueAmount = overduePayments.reduce(
-    (sum, bill) => sum + Math.max(0, bill.confirmedAmount - bill.paidAmount),
-    0,
-  );
+  const meterCount = meter.data?.data.total ?? 0;
+  const meterPageCount = Math.ceil(meterCount / TODO_PAGE_SIZE);
   const checkoutCount = checkouts.data?.data.total ?? 0;
+  const checkoutPageCount = Math.ceil(checkoutCount / TODO_PAGE_SIZE);
   const paymentLoading = unpaid.isLoading || partial.isLoading;
   const paymentError = unpaid.error ?? partial.error;
   const retryPayments = () => {
@@ -88,45 +86,33 @@ export default function BusinessTodos() {
       >
         <div className="todo-card-list">
           <TodoSummaryCard
-            title="账单收款"
+            title="账单收款（本页）"
             icon={<PayCircleOutline />}
             count={paymentCount}
-            onClick={() => setTodoType('payment')}
-            metrics={[
-              { label: '待收金额', value: formatMoney(paymentAmount) },
-              ...(overdueAmount > 0
-                ? [
-                    {
-                      label: '逾期金额',
-                      value: formatMoney(overdueAmount),
-                      danger: true,
-                    },
-                  ]
-                : []),
-            ]}
+            onClick={() => {
+              setPage(1);
+              setTodoType('payment');
+            }}
+            metrics={[]}
           />
           <TodoSummaryCard
             title="抄表任务"
             icon={<BillOutline />}
-            count={meterRooms.size}
-            onClick={() => setTodoType('meter')}
-            metrics={
-              overdueMeterRooms.size > 0
-                ? [
-                    {
-                      label: '已逾期',
-                      value: `${overdueMeterRooms.size} 间`,
-                      danger: true,
-                    },
-                  ]
-                : []
-            }
+            count={meterCount}
+            onClick={() => {
+              setPage(1);
+              setTodoType('meter');
+            }}
+            metrics={[]}
           />
           <TodoSummaryCard
             title="退房验收"
             icon={<FileOutline />}
             count={checkoutCount}
-            onClick={() => setTodoType('checkout')}
+            onClick={() => {
+              setPage(1);
+              setTodoType('checkout');
+            }}
             metrics={[]}
           />
         </div>
@@ -144,6 +130,9 @@ export default function BusinessTodos() {
           {todoType === 'payment' && (
             <BillTodoList
               bills={paymentBills}
+              page={page}
+              pageCount={paymentPageCount}
+              onPageChange={setPage}
               loading={paymentLoading}
               error={paymentError}
               onRetry={retryPayments}
@@ -153,6 +142,9 @@ export default function BusinessTodos() {
           {todoType === 'meter' && (
             <BillTodoList
               bills={meterBills}
+              page={page}
+              pageCount={meterPageCount}
+              onPageChange={setPage}
               loading={meter.isLoading}
               error={meter.error}
               onRetry={() => void meter.refetch()}
@@ -162,6 +154,10 @@ export default function BusinessTodos() {
           {todoType === 'checkout' && (
             <CheckoutTodoList
               checkouts={checkouts.data?.data.items ?? []}
+              total={checkouts.data?.data.total ?? 0}
+              page={page}
+              pageCount={checkoutPageCount}
+              onPageChange={setPage}
               loading={checkouts.isLoading}
               error={checkouts.error}
               onRetry={() => void checkouts.refetch()}

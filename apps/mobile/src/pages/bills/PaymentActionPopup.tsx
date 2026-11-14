@@ -1,6 +1,6 @@
 import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import {
   billsControllerRecordPayment,
   billsControllerRecordRefund,
@@ -10,7 +10,7 @@ import type {
   BillDetailResponseDto,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { formatMoney, getErrorMessage } from '../../lib/format';
+import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 
 interface PaymentForm {
@@ -36,6 +36,26 @@ export default function PaymentActionPopup({
   const queryClient = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
   const refund = mode === 'refund';
+  const usesPaymentRefund =
+    refund && !(bill.source === 'SETTLEMENT' && bill.totalAmount < 0);
+  const refundablePayments = [
+    ...new Map(
+      bill.payments
+        .filter(
+          (payment) =>
+            payment.amount > 0 &&
+            !payment.reversedAt &&
+            payment.refundableAmount > 0,
+        )
+        .map((payment) => [payment.id, payment]),
+    ).values(),
+  ];
+  const [selectedPaymentId, setSelectedPaymentId] = useState(
+    refundablePayments[0]?.id ?? '',
+  );
+  const selectedPayment =
+    refundablePayments.find((payment) => payment.id === selectedPaymentId) ??
+    refundablePayments[0];
   const mutation = useMutation<unknown, Error, PaymentForm>({
     mutationFn: (values: PaymentForm) => {
       if (!refund) {
@@ -53,14 +73,11 @@ export default function PaymentActionPopup({
           method: values.method[0],
         });
       }
-      const originalPayment = [...bill.payments]
-        .filter((payment) => payment.amount > 0 && !payment.reversedAt)
-        .sort(
-          (left, right) =>
-            new Date(right.paidAt).getTime() - new Date(left.paidAt).getTime(),
-        )[0];
+      const originalPayment = refundablePayments.find(
+        (payment) => payment.id === selectedPayment?.id,
+      );
       if (!originalPayment) {
-        throw new Error('未找到可退款的原收款，请刷新账单后重试');
+        throw new Error('请选择一笔仍有可退余额的原收款');
       }
       return paymentsControllerRefund(originalPayment.id, {
         requestId: requestId.current,
@@ -86,7 +103,11 @@ export default function PaymentActionPopup({
     value,
     label,
   }));
-  const maxAmount = refund ? bill.refundAvailable : bill.collectibleAmount;
+  const maxAmount = refund
+    ? usesPaymentRefund
+      ? Math.min(bill.refundAvailable, selectedPayment?.refundableAmount ?? 0)
+      : bill.refundAvailable
+    : bill.collectibleAmount;
 
   return (
     <Popup
@@ -103,7 +124,26 @@ export default function PaymentActionPopup({
           {refund ? '可退' : '可收'} {formatMoney(maxAmount)} ·{' '}
           {bill.name ?? bill.ref}
         </p>
+        {usesPaymentRefund && (
+          <div className="popup-section">
+            <p className="field-label">选择原收款</p>
+            {refundablePayments.length ? (
+              <Selector
+                className="mobile-selector"
+                value={selectedPayment ? [selectedPayment.id] : []}
+                onChange={(values) => setSelectedPaymentId(values[0] ?? '')}
+                options={refundablePayments.map((payment) => ({
+                  value: payment.id,
+                  label: `${formatDate(payment.paidAt)} · 可退 ${formatMoney(payment.refundableAmount)}`,
+                }))}
+              />
+            ) : (
+              <p className="empty-hint">未找到仍有可退余额的原收款</p>
+            )}
+          </div>
+        )}
         <Form
+          key={`${mode}-${selectedPayment?.id ?? 'none'}`}
           initialValues={{
             amount: String(maxAmount),
             method: ['BANK_TRANSFER'],
@@ -115,6 +155,11 @@ export default function PaymentActionPopup({
               color={refund ? 'danger' : 'primary'}
               type="submit"
               loading={mutation.isPending}
+              disabled={
+                mutation.isPending ||
+                maxAmount <= 0 ||
+                (usesPaymentRefund && !selectedPayment)
+              }
             >
               确认{refund ? '退款' : '收款'}
             </Button>
