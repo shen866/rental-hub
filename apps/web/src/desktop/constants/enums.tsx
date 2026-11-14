@@ -42,7 +42,8 @@ export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
   VACANT: meta('可出租', 'green'),
   RESERVED: meta('已预定', 'gold'),
   OCCUPIED: meta('在租', 'blue'),
-  PREPARING: meta('退租整备中', 'orange'),
+  PREPARING: meta('退租处理中', 'orange'),
+  RENOVATING: meta('装修中', 'orange'),
   EXITED: meta('已退出', 'default'),
 };
 
