@@ -16,8 +16,8 @@ const rentCycleOptions = [
   { label: '年付', value: 'YEARLY' },
 ];
 const utilityBillingOptions = [
-  { label: '抄表结算', value: 'METERED' },
-  { label: '房东直缴', value: 'LANDLORD_BILL' },
+  { label: '按总表读数', value: 'METERED' },
+  { label: '按房东账单', value: 'LANDLORD_BILL' },
 ];
 
 /** 移动端续租表单：提交完整接替合同条款和递增档位。 */
@@ -62,7 +62,7 @@ export default function MasterLeaseRenewPopup({
       billingMode === 'METERED' &&
       (!Number(values.waterUnitPrice) || !Number(values.powerUnitPrice))
     ) {
-      Toast.show({ icon: 'fail', content: '抄表结算必须填写总表水价和电价' });
+      Toast.show({ icon: 'fail', content: '按总表读数时必须填写水价和电价' });
       return;
     }
     const data: RenewMasterLeaseDto = {

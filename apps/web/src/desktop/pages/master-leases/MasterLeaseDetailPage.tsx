@@ -247,15 +247,15 @@ export default function MasterLeaseDetailPage() {
               label: '押金',
               children: <DepositTab masterLeaseId={id} />,
             },
-            {
-              key: 'meter',
-              label: '总表抄表',
-              children: isMetered ? (
-                <MeterReadingTab masterLeaseId={id} />
-              ) : (
-                <Empty description="该合同为房东直缴，无需抄表；水电在「应付记录」中按房东账单录入" />
-              ),
-            },
+            ...(isMetered
+              ? [
+                  {
+                    key: 'meter',
+                    label: '总表抄表',
+                    children: <MeterReadingTab masterLeaseId={id} />,
+                  },
+                ]
+              : []),
             {
               key: 'expenses',
               label: '应付记录',

@@ -26,20 +26,25 @@ export default function LeaseEditPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const isManagementMode =
-    lease.room?.apartment?.pricingMode === 'MANAGEMENT_FEE';
+  const pricingMode =
+    lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const mutation = useMutation({
     mutationFn: (values: EditForm) =>
       leasesControllerUpdate(lease.id, {
         ...(values.endDate ? { endDate: values.endDate } : {}),
         rentAmount: Number(values.rentAmount),
         paymentDay: Number(values.paymentDay),
-        ...(isManagementMode
+        ...(hasManagementFee
           ? { managementFee: Number(values.managementFee) }
-          : {
+          : {}),
+        ...(hasUtilityRates
+          ? {
               waterUnitPrice: Number(values.waterUnitPrice),
               powerUnitPrice: Number(values.powerUnitPrice),
-            }),
+            }
+          : {}),
         autoRenew: values.autoRenew,
       }),
     onSuccess: async () => {
@@ -96,11 +101,12 @@ export default function LeaseEditPopup({
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          {isManagementMode ? (
+          {hasManagementFee && (
             <Form.Item name="managementFee" label="管理费">
               <Input type="number" inputMode="decimal" />
             </Form.Item>
-          ) : (
+          )}
+          {hasUtilityRates && (
             <>
               <Form.Item name="waterUnitPrice" label="水费单价">
                 <Input type="number" inputMode="decimal" />

@@ -90,7 +90,7 @@ export function ExpensesTab({
           本 Tab 为只读视图：付款、录入水电账单、生成应付统一在「应付 ·
           付款」页执行。
           {utilityBillingMode === 'LANDLORD_BILL' &&
-            '该合同为房东直缴，待录账应付在应付页按房东账单录入水电金额。'}
+            '按房东提供的水电账单录入金额，再到应付页付款。'}
         </Typography.Text>
         <Button
           type="primary"

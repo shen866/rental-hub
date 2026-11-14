@@ -116,8 +116,8 @@ export const UTILITY_BILLING_MODE: Record<
   MasterLeaseUtilityBillingMode,
   EnumMeta
 > = {
-  METERED: meta('抄表结算'),
-  LANDLORD_BILL: meta('房东直缴'),
+  METERED: meta('按总表读数'),
+  LANDLORD_BILL: meta('按房东账单'),
 };
 
 export const EXPENSE_CATEGORY: Record<ExpenseItemCategory, EnumMeta> = {

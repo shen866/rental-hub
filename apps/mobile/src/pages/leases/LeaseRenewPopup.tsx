@@ -34,8 +34,10 @@ export default function LeaseRenewPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const managementMode =
-    lease.room?.apartment?.pricingMode === 'MANAGEMENT_FEE';
+  const pricingMode =
+    lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const renew = useLeasesControllerRenew({
     mutation: {
       onSuccess: async () => {
@@ -56,12 +58,15 @@ export default function LeaseRenewPopup({
         RenewLeaseDto['rentCycle'] | undefined,
       rentAmount: Number(values.rentAmount),
       paymentDay: Number(values.paymentDay),
-      ...(managementMode
+      ...(hasManagementFee
         ? { managementFee: Number(values.managementFee) }
-        : {
+        : {}),
+      ...(hasUtilityRates
+        ? {
             waterUnitPrice: Number(values.waterUnitPrice),
             powerUnitPrice: Number(values.powerUnitPrice),
-          }),
+          }
+        : {}),
       roomDepositAmount: Number(values.roomDepositAmount),
       keyDepositAmount: Number(values.keyDepositAmount),
       autoRenew: Boolean(values.autoRenew),
@@ -119,11 +124,12 @@ export default function LeaseRenewPopup({
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          {managementMode ? (
+          {hasManagementFee && (
             <Form.Item name="managementFee" label="管理费">
               <Input type="number" inputMode="decimal" />
             </Form.Item>
-          ) : (
+          )}
+          {hasUtilityRates && (
             <>
               <Form.Item name="waterUnitPrice" label="水费单价">
                 <Input type="number" inputMode="decimal" />

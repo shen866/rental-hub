@@ -13,6 +13,7 @@ import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
+import { buildBillShareText } from '../../lib/bill-share';
 
 interface PaymentForm {
   amount: string;
@@ -101,6 +102,21 @@ export default function LeaseBillGroups({
     });
   };
 
+  const shareBill = async (group: LeaseBillGroupDto) => {
+    const text = buildBillShareText(group);
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: '租金账单', text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      Toast.show({ icon: 'success', content: '账单已复制，可粘贴到微信' });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      Toast.show({ icon: 'fail', content: '分享失败，请检查浏览器权限' });
+    }
+  };
+
   return (
     <>
       <Section title="按租约汇总">
@@ -153,6 +169,20 @@ export default function LeaseBillGroups({
                   <div className="record-row-description">
                     最早截止 {formatDate(group.earliestDueDate)}
                   </div>
+                )}
+                {canManage && (
+                  <Button
+                    size="small"
+                    disabled={
+                      group.pendingCount > 0 || group.collectibleRemaining <= 0
+                    }
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void shareBill(group);
+                    }}
+                  >
+                    转发账单
+                  </Button>
                 )}
                 <div className="record-list">
                   {group.unsettled.map((bill) => (

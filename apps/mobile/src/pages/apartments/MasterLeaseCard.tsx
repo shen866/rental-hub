@@ -42,8 +42,8 @@ const rentCycleOptions = [
   { label: '年付', value: 'YEARLY' },
 ];
 const utilityBillingOptions = [
-  { label: '抄表结算', value: 'METERED' },
-  { label: '房东直缴', value: 'LANDLORD_BILL' },
+  { label: '按总表读数', value: 'METERED' },
+  { label: '按房东账单', value: 'LANDLORD_BILL' },
 ];
 const masterLeaseStatusLabels: Record<string, string> = {
   DRAFT: '草稿',
@@ -273,7 +273,7 @@ export default function MasterLeaseCard({
                 ) {
                   Toast.show({
                     icon: 'fail',
-                    content: '抄表结算必须填写总表水价和电价',
+                    content: '按总表读数时必须填写水价和电价',
                   });
                   return;
                 }

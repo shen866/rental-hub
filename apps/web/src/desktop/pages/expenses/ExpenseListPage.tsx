@@ -372,7 +372,7 @@ export default function ExpenseListPage() {
     <>
       <PageHeader
         title="应付管理"
-        sub="按拿房合同自动生成应付账单，支持生成、付款、作废与水电补齐（房东直缴录账单金额 / 抄表结算录总表读数）；清退、维修等手工经营支出一并登记。"
+        sub="按拿房合同生成房租应付；水电按房东账单录入，清退、维修等支出单独登记。"
         actions={
           <>
             <Button icon={<PlusOutlined />} onClick={() => setManualOpen(true)}>

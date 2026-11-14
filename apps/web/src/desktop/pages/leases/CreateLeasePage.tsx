@@ -114,10 +114,11 @@ export default function CreateLeasePage() {
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
 
   const selectedRoom = rooms.find((room) => room.id === watchedRoomId);
-  const pricingMode = apartments.find(
-    (apartment) => apartment.id === selectedRoom?.apartmentId,
-  )?.pricingMode;
-  const isManagementMode = pricingMode === 'MANAGEMENT_FEE';
+  const pricingMode =
+    apartments.find((apartment) => apartment.id === selectedRoom?.apartmentId)
+      ?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
+  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
+  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const selectedMasterLease = pickMasterLease(
     masterLeases,
     selectedRoom?.apartmentId,
@@ -131,10 +132,14 @@ export default function CreateLeasePage() {
         roomDepositAmount: roundAmount(targetRent * 2),
       });
     }
-    if (!isManagementMode && selectedMasterLease) {
+    if (hasUtilityRates && selectedMasterLease) {
       form.setFieldsValue({
-        waterUnitPrice: selectedMasterLease.waterUnitPrice,
-        powerUnitPrice: selectedMasterLease.powerUnitPrice,
+        ...(selectedMasterLease.waterUnitPrice > 0
+          ? { waterUnitPrice: selectedMasterLease.waterUnitPrice }
+          : {}),
+        ...(selectedMasterLease.powerUnitPrice > 0
+          ? { powerUnitPrice: selectedMasterLease.powerUnitPrice }
+          : {}),
       });
     }
   };
@@ -142,7 +147,7 @@ export default function CreateLeasePage() {
   useEffect(fillLeaseDefaults, [
     selectedRoom,
     selectedMasterLease,
-    isManagementMode,
+    hasUtilityRates,
     form,
   ]);
 
@@ -188,12 +193,13 @@ export default function CreateLeasePage() {
       rentCycle: values.rentCycle as CreateLeaseDto['rentCycle'],
       paymentDay: values.paymentDay,
       rentAmount: values.rentAmount,
-      ...(isManagementMode
-        ? { managementFee: values.managementFee ?? 0 }
-        : {
+      ...(hasManagementFee ? { managementFee: values.managementFee } : {}),
+      ...(hasUtilityRates
+        ? {
             waterUnitPrice: values.waterUnitPrice,
             powerUnitPrice: values.powerUnitPrice,
-          }),
+          }
+        : {}),
       roomDepositAmount: values.roomDepositAmount ?? 0,
       keyDepositAmount: values.keyDepositAmount ?? 0,
       initialWaterReading: values.initialWaterReading,
@@ -224,7 +230,6 @@ export default function CreateLeasePage() {
       initialValues={{
         rentCycle: 'MONTHLY',
         autoRenew: true,
-        managementFee: 0,
         fees: [],
       }}
     >
@@ -350,14 +355,16 @@ export default function CreateLeasePage() {
             </Form.Item>
           </Col>
         </Row>
-        {pricingMode && (
+        {selectedRoom && (
           <Alert
             type="info"
             showIcon
             message={
-              isManagementMode
-                ? '这套房按“水电按成本价收”：租约单价自动取拿房合同单价，收益通过管理费体现。'
-                : '这套房按“水电可加价”：单价默认取拿房合同单价，可在此租约上调整。'
+              hasManagementFee && hasUtilityRates
+                ? '本租约可同时约定管理费和水电单价。'
+                : hasManagementFee
+                  ? '本租约收取管理费；水电费用按成本计入。'
+                  : '本租约按合同水电单价计费。'
             }
           />
         )}
@@ -427,22 +434,22 @@ export default function CreateLeasePage() {
                       />
                     </Form.Item>
                   </Col>
-                  {isManagementMode && (
+                  {hasManagementFee && (
                     <Col xs={24} md={8}>
                       <Form.Item
                         name="managementFee"
                         label="每期管理费（元）"
-                        extra="管理费是这套房的主要收益来源，可为 0"
+                        rules={[{ required: true, message: '请输入管理费' }]}
                       >
                         <InputNumber
-                          min={0}
+                          min={0.01}
                           precision={2}
                           style={{ width: '100%' }}
                         />
                       </Form.Item>
                     </Col>
                   )}
-                  {!isManagementMode && watchedRoomId && (
+                  {hasUtilityRates && watchedRoomId && (
                     <>
                       <Col xs={24} md={8}>
                         <Form.Item

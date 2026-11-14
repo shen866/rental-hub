@@ -43,7 +43,9 @@ export default function ApartmentCreatePopup({
       <div className="form-popup">
         <h2 className="popup-title">新建公寓</h2>
         <Form
-          initialValues={{ pricingMode: ['MANAGEMENT_FEE'] }}
+          initialValues={{
+            pricingMode: ['UTILITY_MARGIN_AND_MANAGEMENT_FEE'],
+          }}
           onFinish={(values: ApartmentFormValues) =>
             mutation.mutate({
               data: {
@@ -75,8 +77,12 @@ export default function ApartmentCreatePopup({
             <Selector
               className="mobile-selector"
               options={[
-                { label: '水电可加价', value: 'UTILITY_MARGIN' },
-                { label: '按成本价收', value: 'MANAGEMENT_FEE' },
+                { label: '仅收管理费', value: 'MANAGEMENT_FEE' },
+                { label: '仅收水电差价', value: 'UTILITY_MARGIN' },
+                {
+                  label: '管理费和水电差价',
+                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
+                },
               ]}
             />
           </Form.Item>

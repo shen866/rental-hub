@@ -3,6 +3,7 @@ import { useState } from 'react';
 import {
   App,
   Button,
+  Collapse,
   DatePicker,
   Flex,
   Form,
@@ -287,7 +288,7 @@ export default function MasterLeaseListPage() {
     <>
       <PageHeader
         title="拿房合同"
-        sub="与房东的整租合同，支持免租期、租金递增与两种水电结算方式。"
+        sub="默认按月付租、按房东账单录入水电；其他合同条款可按实际约定设置。"
         actions={
           <Button
             type="primary"
@@ -387,7 +388,8 @@ export default function MasterLeaseListPage() {
           preserve={false}
           initialValues={{
             status: 'DRAFT',
-            utilityBillingMode: 'METERED',
+            rentCycle: 'MONTHLY',
+            utilityBillingMode: 'LANDLORD_BILL',
           }}
         >
           <Form.Item label="公寓" required>
@@ -455,13 +457,6 @@ export default function MasterLeaseListPage() {
             </Form.Item>
           </Space.Compact>
           <Form.Item
-            name="rentCycle"
-            label="账期"
-            rules={[{ required: true, message: '请选择账期' }]}
-          >
-            <Select options={enumOptions(RENT_CYCLE)} />
-          </Form.Item>
-          <Form.Item
             name="rentAmount"
             label="整租租金"
             rules={[{ required: true, message: '请输入租金' }]}
@@ -471,68 +466,96 @@ export default function MasterLeaseListPage() {
           <Form.Item name="depositAmount" label="付房东押金（可选）">
             <InputNumber min={0} precision={2} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item
-            name="utilityBillingMode"
-            label="水电结算方式"
-            rules={[{ required: true, message: '请选择水电结算方式' }]}
-          >
-            <Select options={enumOptions(UTILITY_BILLING_MODE)} />
-          </Form.Item>
-          <Form.Item noStyle shouldUpdate>
-            {({ getFieldValue }) => {
-              const metered = getFieldValue('utilityBillingMode') === 'METERED';
-              return (
-                <Space.Compact block>
-                  <Form.Item
-                    name="waterUnitPrice"
-                    label="水费单价"
-                    style={{ width: '50%' }}
-                    rules={[
-                      {
-                        required: metered,
-                        message: '抄表结算时必须填写水费单价',
-                      },
-                    ]}
-                  >
-                    <InputNumber
-                      min={0}
-                      precision={2}
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                  <Form.Item
-                    name="powerUnitPrice"
-                    label="电费单价"
-                    style={{ width: '50%' }}
-                    rules={[
-                      {
-                        required: metered,
-                        message: '抄表结算时必须填写电费单价',
-                      },
-                    ]}
-                  >
-                    <InputNumber
-                      min={0}
-                      precision={2}
-                      style={{ width: '100%' }}
-                    />
-                  </Form.Item>
-                </Space.Compact>
-              );
-            }}
-          </Form.Item>
-          <Typography.Paragraph type="secondary" style={{ marginTop: -8 }}>
-            房东直缴时单价可留空；但分租租约（管理费模式）需要它作为成本参考，
-            建议至少填写房东结算单价。
-          </Typography.Paragraph>
-          <Form.Item
-            name="rentStartDate"
-            label="起收租日期（计费起点）"
-            extra="有免租期时填免租结束后的第一天；不填等于开始日期"
-          >
-            <DatePicker style={{ width: '100%' }} />
-          </Form.Item>
-          <EscalationFields />
+          <Collapse
+            ghost
+            items={[
+              {
+                key: 'terms',
+                label: '其他合同条款（可选）',
+                forceRender: true,
+                children: (
+                  <>
+                    <Form.Item
+                      name="rentCycle"
+                      label="账期"
+                      rules={[{ required: true, message: '请选择账期' }]}
+                    >
+                      <Select options={enumOptions(RENT_CYCLE)} />
+                    </Form.Item>
+                    <Form.Item
+                      name="utilityBillingMode"
+                      label="水电结算方式"
+                      rules={[
+                        { required: true, message: '请选择水电结算方式' },
+                      ]}
+                    >
+                      <Select options={enumOptions(UTILITY_BILLING_MODE)} />
+                    </Form.Item>
+                    <Form.Item noStyle shouldUpdate>
+                      {({ getFieldValue }) => {
+                        const metered =
+                          getFieldValue('utilityBillingMode') === 'METERED';
+                        return metered ? (
+                          <>
+                            <Space.Compact block>
+                              <Form.Item
+                                name="waterUnitPrice"
+                                label="水费单价"
+                                style={{ width: '50%' }}
+                                rules={[
+                                  {
+                                    required: true,
+                                    message: '按总表读数时必须填写水费单价',
+                                  },
+                                ]}
+                              >
+                                <InputNumber
+                                  min={0}
+                                  precision={2}
+                                  style={{ width: '100%' }}
+                                />
+                              </Form.Item>
+                              <Form.Item
+                                name="powerUnitPrice"
+                                label="电费单价"
+                                style={{ width: '50%' }}
+                                rules={[
+                                  {
+                                    required: true,
+                                    message: '按总表读数时必须填写电费单价',
+                                  },
+                                ]}
+                              >
+                                <InputNumber
+                                  min={0}
+                                  precision={2}
+                                  style={{ width: '100%' }}
+                                />
+                              </Form.Item>
+                            </Space.Compact>
+                            <Typography.Paragraph
+                              type="secondary"
+                              style={{ marginTop: -8 }}
+                            >
+                              仅在你需要自行抄录楼栋总表时填写。
+                            </Typography.Paragraph>
+                          </>
+                        ) : null;
+                      }}
+                    </Form.Item>
+                    <Form.Item
+                      name="rentStartDate"
+                      label="起收租日期（计费起点）"
+                      extra="有免租期时填写；不填则从合同开始日期起算"
+                    >
+                      <DatePicker style={{ width: '100%' }} />
+                    </Form.Item>
+                    <EscalationFields />
+                  </>
+                ),
+              },
+            ]}
+          />
           <Form.Item name="status" label="初始状态">
             <Radio.Group
               options={[
