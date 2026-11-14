@@ -8,7 +8,7 @@
 Gitee push main
   → Gitee Go Host Agent（腾讯云 CVM）
       deploy/ci.sh      干净 worktree：codegen:check / lint / 类型 / 单测
-      deploy/build.sh   本地构建 rental-hub/{api,web}:sha-<40 位完整 SHA>
+      deploy/build.sh   本地构建 rental-hub/{api,web}:sha-<40 位完整 SHA>（web 镜像内含桌面端与移动端产物）
       release.sh production --tag sha-$GITEE_COMMIT  手动触发（Gitee Go 人工阶段）
           → deploy.sh：备份 → 一次性迁移 → 切换镜像 → 健康门禁 → 失败自动回滚
 ```
@@ -91,6 +91,17 @@ cd /opt/rental-hub
 3. 重新构建并部署。`build.sh` 会把 `VITE_BASE_PATH` 作为构建参数传给 web 镜像；前端会自动把资源、路由和 `/api/v1` 请求都挂到该前缀下，api 服务无需改动。
 
 > 切回根路径：把 `VITE_BASE_PATH` 改成 `/`（或删掉）并移除 Caddy 前缀，然后重新构建部署。
+
+### 移动端入口
+
+移动端（`apps/mobile`）与桌面端共用同一个 `rental-hub/web` 镜像，没有独立容器：
+
+- `apps/web/Dockerfile` 依次构建 web 和 mobile，mobile 产物放进 Nginx 的 `/usr/share/nginx/html/mobile/`
+- 访问路径：`<VITE_BASE_PATH>/mobile/`（默认 `/mobile/`，子路径部署时为 `/rental-hub/mobile/`）
+- `apps/web/nginx.conf` 内置 `/mobile/` 的 SPA fallback 与 `/mobile/assets/` 长期缓存
+- mobile 的 API 请求通过 `VITE_API_BASE_PATH` 指回桌面端基路径，两个端共用同一套 API，API 服务无需改动
+
+注意：新增 workspace 应用时，必须在 `apps/web/Dockerfile` 的 deps 阶段加一行 `COPY apps/<新应用>/package.json`，否则镜像内 `pnpm install --frozen-lockfile` 会因 lockfile 与 workspace 不一致而失败。
 
 ## 4. Gitee Go 主机组
 
