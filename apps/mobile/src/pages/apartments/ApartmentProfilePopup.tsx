@@ -1,4 +1,4 @@
-import { Card, Popup, Tabs } from 'antd-mobile';
+import { Button, Card, Popup, Tabs } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import type { Apartment } from '@rental-hub/api-client';
@@ -8,8 +8,12 @@ import MasterLeaseCard from './MasterLeaseCard';
 /** 经营中公寓的单行资料入口，通过底部弹层查看基本与合同信息。 */
 export default function ApartmentProfilePopup({
   apartment,
+  canManage,
+  onEdit,
 }: {
   apartment: Apartment;
+  canManage: boolean;
+  onEdit: () => void;
 }) {
   const [visible, setVisible] = useState(false);
 
@@ -56,6 +60,19 @@ export default function ApartmentProfilePopup({
                     },
                   ]}
                 />
+                {canManage && (
+                  <Button
+                    block
+                    color="primary"
+                    fill="outline"
+                    onClick={() => {
+                      setVisible(false);
+                      onEdit();
+                    }}
+                  >
+                    编辑公寓资料
+                  </Button>
+                )}
               </div>
             </Tabs.Tab>
             <Tabs.Tab title="合同信息" key="contract">

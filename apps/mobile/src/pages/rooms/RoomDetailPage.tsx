@@ -21,6 +21,9 @@ import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
 import RoomPreparationAction from './RoomPreparationAction';
+import RoomLedgerSummary from './RoomLedgerSummary';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
 
 const currentLeaseStatuses = [
   'PENDING_PAYMENT',
@@ -33,10 +36,22 @@ const currentLeaseStatuses = [
 export default function RoomDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const canViewRoom = hasPermission(user, 'room:view');
+  const canManageRoom = hasPermission(user, 'room:manage');
+  const canViewLease = hasPermission(user, 'lease:view');
+  const canManageLease = hasPermission(user, 'lease:manage');
+  const canViewBills = hasPermission(user, 'bill:view');
+  const canViewLedger = hasPermission(user, 'ledger:view');
   const [signing, setSigning] = useState(false);
   const [billId, setBillId] = useState<string | null>(null);
-  const roomQuery = useRoomsControllerGetById(id);
-  const leasesQuery = useLeasesControllerList({ roomId: id, pageSize: 100 });
+  const roomQuery = useRoomsControllerGetById(id, {
+    query: { enabled: canViewRoom },
+  });
+  const leasesQuery = useLeasesControllerList(
+    { roomId: id, pageSize: 100 },
+    { query: { enabled: canViewLease } },
+  );
   const room = roomQuery.data?.data as
     import('@rental-hub/api-client').Room | undefined;
   const leases = leasesQuery.data?.data.items ?? [];
@@ -46,7 +61,7 @@ export default function RoomDetailPage() {
   const history = leases.filter((lease) => lease.id !== current?.id);
   const billsQuery = useBillsControllerList(
     { leaseId: current?.id, pageSize: 100 },
-    { query: { enabled: Boolean(current) } },
+    { query: { enabled: canViewBills && Boolean(current) } },
   );
   const bills = billsQuery.data?.data.items ?? [];
   usePageTitle(
@@ -54,11 +69,21 @@ export default function RoomDetailPage() {
     room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments',
   );
 
+  if (!canViewRoom) {
+    return (
+      <div className="page">
+        <Section title="房间详情">
+          <p className="empty-hint">当前账号没有查看房间的权限。</p>
+        </Section>
+      </div>
+    );
+  }
+
   return (
     <div className="page">
       <AsyncContent
-        loading={roomQuery.isLoading || leasesQuery.isLoading}
-        error={roomQuery.error ?? leasesQuery.error}
+        loading={roomQuery.isLoading || (canViewLease && leasesQuery.isLoading)}
+        error={roomQuery.error ?? (canViewLease ? leasesQuery.error : null)}
         empty={!room}
         onRetry={() => {
           void roomQuery.refetch();
@@ -67,7 +92,7 @@ export default function RoomDetailPage() {
       >
         {room && (
           <>
-            {current && (
+            {canViewBills && current && (
               <Section
                 title="当前租约账单"
                 extra={<span className="metric-label">{bills.length} 期</span>}
@@ -103,7 +128,7 @@ export default function RoomDetailPage() {
                 </AsyncContent>
               </Section>
             )}
-            {current && (
+            {canViewLease && current && (
               <Section
                 title="当前租约合同"
                 extra={
@@ -175,14 +200,17 @@ export default function RoomDetailPage() {
                 ]}
               />
             </Section>
-            {(room.status === 'PREPARING' ||
-              room.status === 'RENOVATING' ||
-              (room.status === 'VACANT' &&
-                room.apartment?.status === 'DELIVERED')) && (
-              <RoomPreparationAction roomId={room.id} status={room.status} />
-            )}
+            {canViewLedger && <RoomLedgerSummary roomId={room.id} />}
+            {canManageRoom &&
+              (room.status === 'PREPARING' ||
+                room.status === 'RENOVATING' ||
+                (room.status === 'VACANT' &&
+                  room.apartment?.status === 'DELIVERED')) && (
+                <RoomPreparationAction roomId={room.id} status={room.status} />
+              )}
             {room.status === 'VACANT' &&
-              room.apartment?.status === 'DELIVERED' && (
+              room.apartment?.status === 'DELIVERED' &&
+              canManageLease && (
                 <Button
                   block
                   size="large"
@@ -192,7 +220,7 @@ export default function RoomDetailPage() {
                   <AddOutline /> 立即签约
                 </Button>
               )}
-            {history.length > 0 && (
+            {canViewLease && history.length > 0 && (
               <Section title="历史租约记录">
                 <div className="record-list">
                   {history.map((lease) => (
@@ -228,12 +256,14 @@ export default function RoomDetailPage() {
           </>
         )}
       </AsyncContent>
-      <LeaseCreatePopup
-        room={room}
-        roomId={id}
-        visible={signing}
-        onClose={() => setSigning(false)}
-      />
+      {canManageLease && (
+        <LeaseCreatePopup
+          room={room}
+          roomId={id}
+          visible={signing}
+          onClose={() => setSigning(false)}
+        />
+      )}
       <BillDetailPopup billId={billId} onClose={() => setBillId(null)} />
     </div>
   );

@@ -31,7 +31,7 @@ export default function LeaseEditPopup({
   const mutation = useMutation({
     mutationFn: (values: EditForm) =>
       leasesControllerUpdate(lease.id, {
-        endDate: values.endDate,
+        ...(values.endDate ? { endDate: values.endDate } : {}),
         rentAmount: Number(values.rentAmount),
         paymentDay: Number(values.paymentDay),
         ...(isManagementMode
@@ -89,7 +89,7 @@ export default function LeaseEditPopup({
           <Form.Item
             name="endDate"
             label="结束日期"
-            rules={[{ required: true, message: '不定期租约请先选择结束日期' }]}
+            help="留空表示保持不定期租约"
           >
             <DateField />
           </Form.Item>

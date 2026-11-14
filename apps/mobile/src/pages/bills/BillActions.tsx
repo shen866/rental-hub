@@ -1,13 +1,22 @@
-import { Button, Dialog, Toast } from 'antd-mobile';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { billsControllerAdjust } from '@rental-hub/api-client';
+import { Button, Dialog, Form, Input, Popup, Toast } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useBillsControllerRetryBilling,
+  useBillsControllerVoid,
+  useBillsControllerWriteOff,
+} from '@rental-hub/api-client';
+import { useState } from 'react';
 import type { BillDetailResponseDto } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
 import PaymentActionPopup from './PaymentActionPopup';
+import BillAdjustmentPopup from './BillAdjustmentPopup';
 
 interface Props {
   bill: BillDetailResponseDto;
+  canManage: boolean;
+  canVoid: boolean;
+  canWriteOff: boolean;
   action: 'meter' | 'payment' | 'refund' | null;
   onAction: (action: 'meter' | 'payment' | 'refund' | null) => void;
   onChanged: () => void;
@@ -16,38 +25,56 @@ interface Props {
 /** 仅展示当前账单状态允许的操作。 */
 export default function BillActions({
   bill,
+  canManage,
+  canVoid,
+  canWriteOff,
   action,
   onAction,
   onChanged,
 }: Props) {
+  const [writingOff, setWritingOff] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const queryClient = useQueryClient();
-  const confirm = useMutation({
-    mutationFn: () =>
-      billsControllerAdjust(bill.id, {
-        revision: bill.revision,
-        reason: '移动端确认账单金额',
-        items: bill.items.map((item) => ({
-          itemId: item.id,
-          amount: item.amount,
-        })),
-      }),
-    onSuccess: async () => {
-      Toast.show({ icon: 'success', content: '账单已确认' });
-      onChanged();
-      await queryClient.invalidateQueries({
-        queryKey: ['/api/v1/staff/bills'],
-      });
-    },
-    onError: (error) => {
-      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+  const retryBilling = useBillsControllerRetryBilling({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '已重新出账' });
+        onChanged();
+        await queryClient.invalidateQueries({
+          queryKey: ['/api/v1/staff/bills'],
+        });
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  const confirmBill = async () => {
-    const result = await Dialog.confirm({
-      content: '确认当前账单全部明细金额无误？',
-    });
-    if (result) void confirm.mutateAsync();
-  };
+  const voidMutation = useBillsControllerVoid({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '账单已作废' });
+        onChanged();
+        await queryClient.invalidateQueries({
+          queryKey: ['/api/v1/staff/bills'],
+        });
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
+  const writeOffMutation = useBillsControllerWriteOff({
+    mutation: {
+      onSuccess: async () => {
+        Toast.show({ icon: 'success', content: '账单尾款已核销' });
+        setWritingOff(false);
+        onChanged();
+        await queryClient.invalidateQueries({
+          queryKey: ['/api/v1/staff/bills'],
+        });
+      },
+      onError: (error) =>
+        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
+    },
+  });
   const collectible =
     ['UNPAID', 'PARTIAL', 'PENDING', 'WRITTEN_OFF'].includes(bill.status) &&
     bill.totalAmount > 0 &&
@@ -56,48 +83,167 @@ export default function BillActions({
     bill.refundAvailable > 0 &&
     (bill.status === 'REFUND_PENDING' ||
       (bill.source === 'SETTLEMENT' && bill.totalAmount < 0));
+  const voidable =
+    bill.paidAmount === 0 &&
+    (bill.status === 'UNPAID' ||
+      bill.status === 'PENDING' ||
+      (bill.status === 'PAID' && bill.totalAmount === 0));
+  const writeOffable =
+    bill.status === 'UNPAID' && bill.confirmedAmount > bill.paidAmount;
+  const hasUtility = bill.items.some((item) => item.category === 'UTILITY');
+  const canRetryBilling =
+    canManage &&
+    bill.source !== 'HISTORY' &&
+    hasUtility &&
+    (bill.status === 'UNPAID' || bill.status === 'PENDING');
+  const adjustable =
+    canManage &&
+    !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status) &&
+    ['PERIODIC', 'WORK_ORDER'].includes(bill.source) &&
+    bill.items.length > 0 &&
+    bill.items.every(
+      (item) =>
+        item.confirmation === 'CONFIRMED' && item.category !== 'DEPOSIT',
+    );
 
   return (
     <>
       <div className="inline-actions popup-section">
-        {bill.status === 'PENDING' && (
+        {canManage && bill.status === 'PENDING' && (
           <Button color="primary" onClick={() => onAction('meter')}>
             录入水电读数
           </Button>
         )}
-        {bill.status === 'UNVERIFIED' && (
+        {canRetryBilling && (
           <Button
             color="primary"
-            loading={confirm.isPending}
-            onClick={() => void confirmBill()}
+            loading={retryBilling.isPending}
+            disabled={retryBilling.isPending}
+            onClick={async () => {
+              if (
+                await Dialog.confirm({
+                  content: '按已有抄表读数重新计算这张账单的水电金额？',
+                })
+              ) {
+                retryBilling.mutate({ id: bill.id });
+              }
+            }}
           >
-            确认账单金额
+            重新出账
           </Button>
         )}
-        {collectible && (
+        {adjustable && (
+          <Button color="primary" onClick={() => setAdjusting(true)}>
+            调整账单金额
+          </Button>
+        )}
+        {canManage && collectible && (
           <Button color="primary" onClick={() => onAction('payment')}>
             收款
           </Button>
         )}
-        {refundable && (
+        {canManage && refundable && (
           <Button color="danger" onClick={() => onAction('refund')}>
             登记退付
           </Button>
         )}
+        {canVoid && voidable && (
+          <Button
+            color="danger"
+            fill="outline"
+            loading={voidMutation.isPending}
+            onClick={async () => {
+              if (
+                await Dialog.confirm({
+                  content: '作废后该账单将保留审计记录，确认继续？',
+                })
+              ) {
+                voidMutation.mutate({ id: bill.id });
+              }
+            }}
+          >
+            作废账单
+          </Button>
+        )}
+        {canWriteOff && writeOffable && (
+          <Button
+            color="danger"
+            fill="outline"
+            onClick={() => setWritingOff(true)}
+          >
+            核销尾款
+          </Button>
+        )}
       </div>
-      <MeterReadingPopup
-        bill={bill}
-        visible={action === 'meter'}
-        onClose={() => onAction(null)}
-        onChanged={onChanged}
-      />
-      <PaymentActionPopup
-        bill={bill}
-        mode={action === 'refund' ? 'refund' : 'payment'}
-        visible={action === 'payment' || action === 'refund'}
-        onClose={() => onAction(null)}
-        onChanged={onChanged}
-      />
+      {canManage && (
+        <MeterReadingPopup
+          bill={bill}
+          visible={action === 'meter'}
+          onClose={() => onAction(null)}
+          onChanged={onChanged}
+        />
+      )}
+      {writingOff && (
+        <Popup
+          visible
+          onClose={() => setWritingOff(false)}
+          onMaskClick={() => setWritingOff(false)}
+          bodyClassName="bottom-sheet-body"
+          showCloseButton
+          destroyOnClose
+        >
+          <div className="form-popup">
+            <h2 className="popup-title">核销账单尾款</h2>
+            <p className="popup-subtitle">
+              请确认这笔未收余额已无法收回，并填写原因。
+            </p>
+            <Form
+              onFinish={(values: { note: string }) =>
+                writeOffMutation.mutate({
+                  id: bill.id,
+                  data: { note: values.note.trim() },
+                })
+              }
+              footer={
+                <Button
+                  block
+                  color="danger"
+                  type="submit"
+                  loading={writeOffMutation.isPending}
+                  disabled={writeOffMutation.isPending}
+                >
+                  确认核销
+                </Button>
+              }
+            >
+              <Form.Item
+                name="note"
+                label="核销原因"
+                rules={[{ required: true, whitespace: true }]}
+              >
+                <Input placeholder="请说明尾款无法收回的原因" maxLength={500} />
+              </Form.Item>
+            </Form>
+          </div>
+        </Popup>
+      )}
+      {canManage && (
+        <PaymentActionPopup
+          bill={bill}
+          mode={action === 'refund' ? 'refund' : 'payment'}
+          visible={action === 'payment' || action === 'refund'}
+          onClose={() => onAction(null)}
+          onChanged={onChanged}
+        />
+      )}
+      {adjustable && (
+        <BillAdjustmentPopup
+          bill={bill}
+          visible={adjusting}
+          onClose={() => setAdjusting(false)}
+          onChanged={onChanged}
+        />
+      )}
     </>
   );
 }

@@ -10,6 +10,8 @@ import StatusTag from '../../components/StatusTag';
 import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import BillActions from './BillActions';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
 
 /** 账单详情弹层，包含明细、变更历史与核销记录。 */
 export default function BillDetailPopup({
@@ -19,14 +21,19 @@ export default function BillDetailPopup({
   billId: string | null;
   onClose: () => void;
 }) {
+  const { user } = useAuth();
+  const canView = hasPermission(user, 'bill:view');
+  const canManage = hasPermission(user, 'bill:manage');
+  const canVoid = hasPermission(user, 'bill:void');
+  const canWriteOff = hasPermission(user, 'bill:write_off');
   const [action, setAction] = useState<'meter' | 'payment' | 'refund' | null>(
     null,
   );
   const detail = useBillsControllerGetById(billId ?? '', {
-    query: { enabled: Boolean(billId) },
+    query: { enabled: canView && Boolean(billId) },
   });
   const history = useBillsControllerHistory(billId ?? '', {
-    query: { enabled: Boolean(billId) },
+    query: { enabled: canView && Boolean(billId) },
   });
   const bill = detail.data?.data as
     import('@rental-hub/api-client').BillDetailResponseDto | undefined;
@@ -78,6 +85,9 @@ export default function BillDetailPopup({
               />
               <BillActions
                 bill={bill}
+                canManage={canManage}
+                canVoid={canVoid}
+                canWriteOff={canWriteOff}
                 action={action}
                 onAction={setAction}
                 onChanged={() => {

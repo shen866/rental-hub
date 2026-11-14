@@ -8,13 +8,29 @@ import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
 import RoomDetailPage from './pages/rooms/RoomDetailPage';
 import BillsPage from './pages/bills/BillsPage';
+import BillReminderRedirect from './pages/bills/BillReminderRedirect';
 import LeasesPage from './pages/leases/LeasesPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
+import LeaseCreatePage from './pages/leases/LeaseCreatePage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
+import CheckoutsPage from './pages/CheckoutsPage';
 import SettingsPage from './pages/settings/SettingsPage';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
+import PeopleDirectoryPage from './pages/PeopleDirectoryPage';
+import SetupGate from './auth/SetupGate';
+import SetupPage from './auth/SetupPage';
+import WorkOrdersPage from './pages/WorkOrdersPage';
+import DepositsPage from './pages/DepositsPage';
+import FlowsPage from './pages/FlowsPage';
+import ExpensesPage from './pages/ExpensesPage';
+import MeterReadingsPage from './pages/MeterReadingsPage';
+import RemindersPage from './pages/RemindersPage';
+import MigrationImportPage from './pages/MigrationImportPage';
+import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
+import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
+import InvestmentsPage from './pages/InvestmentsPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -28,35 +44,78 @@ export default function App() {
         basename={import.meta.env.BASE_URL.replace(/\/$/, '') || '/'}
       >
         <AuthProvider>
-          <Routes>
-            <Route path="/login" element={<LoginPage />} />
-            <Route element={<RequireAuth />}>
-              <Route element={<AppShell />}>
-                <Route index element={<DashboardPage />} />
-                <Route path="/apartments" element={<ApartmentsPage />} />
-                <Route path="/bills" element={<BillsPage />} />
-                <Route path="/leases" element={<LeasesPage />} />
-                <Route
-                  path="/apartments/:id"
-                  element={<ApartmentDetailPage />}
-                />
-                <Route path="/rooms/:id" element={<RoomDetailPage />} />
-                <Route path="/leases/:id" element={<LeaseDetailPage />} />
-                <Route path="/checkouts/:id" element={<CheckoutDetailPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="/settings/team" element={<TeamPage />} />
-                <Route
-                  path="/settings/system"
-                  element={<SystemSettingsPage />}
-                />
-                <Route
-                  path="/settings/password"
-                  element={<ChangePasswordPage />}
-                />
+          <SetupGate>
+            <Routes>
+              <Route path="/setup" element={<SetupPage />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route element={<RequireAuth />}>
+                <Route element={<AppShell />}>
+                  <Route index element={<DashboardPage />} />
+                  <Route path="/apartments" element={<ApartmentsPage />} />
+                  <Route path="/bills" element={<BillsPage />} />
+                  <Route
+                    path="/bills/:billId"
+                    element={<BillReminderRedirect />}
+                  />
+                  <Route path="/leases" element={<LeasesPage />} />
+                  <Route path="/leases/new" element={<LeaseCreatePage />} />
+                  <Route path="/checkouts" element={<CheckoutsPage />} />
+                  <Route path="/master-leases" element={<MasterLeasesPage />} />
+                  <Route path="/investments" element={<InvestmentsPage />} />
+                  <Route
+                    path="/master-leases/:id"
+                    element={<MasterLeaseDetailPage />}
+                  />
+                  <Route
+                    path="/landlords"
+                    element={<PeopleDirectoryPage kind="landlords" />}
+                  />
+                  <Route
+                    path="/tenants"
+                    element={<PeopleDirectoryPage kind="tenants" />}
+                  />
+                  <Route path="/work-orders" element={<WorkOrdersPage />} />
+                  <Route path="/deposits" element={<DepositsPage />} />
+                  <Route path="/payments" element={<FlowsPage />} />
+                  <Route path="/expenses" element={<ExpensesPage />} />
+                  <Route path="/reminders" element={<RemindersPage />} />
+                  <Route
+                    path="/imports/migration"
+                    element={<MigrationImportPage />}
+                  />
+                  <Route
+                    path="/imports/migration/:batchId"
+                    element={<MigrationImportPage />}
+                  />
+                  <Route
+                    path="/meter-readings"
+                    element={<MeterReadingsPage />}
+                  />
+                  <Route
+                    path="/apartments/:id"
+                    element={<ApartmentDetailPage />}
+                  />
+                  <Route path="/rooms/:id" element={<RoomDetailPage />} />
+                  <Route path="/leases/:id" element={<LeaseDetailPage />} />
+                  <Route
+                    path="/checkouts/:id"
+                    element={<CheckoutDetailPage />}
+                  />
+                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route path="/settings/team" element={<TeamPage />} />
+                  <Route
+                    path="/settings/system"
+                    element={<SystemSettingsPage />}
+                  />
+                  <Route
+                    path="/settings/password"
+                    element={<ChangePasswordPage />}
+                  />
+                </Route>
               </Route>
-            </Route>
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </SetupGate>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
