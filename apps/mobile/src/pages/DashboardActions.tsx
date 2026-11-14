@@ -1,0 +1,113 @@
+import { Badge, Card } from 'antd-mobile';
+import {
+  AddOutline,
+  BillOutline,
+  FileOutline,
+  PayCircleOutline,
+  SetOutline,
+} from 'antd-mobile-icons';
+import { useNavigate } from 'react-router-dom';
+import {
+  useRemindersControllerList,
+  useWorkOrdersControllerList,
+} from '@rental-hub/api-client';
+import { useAuth } from '../auth/AuthContext';
+import { hasPermission } from '../lib/permissions';
+import { canOpenReminder } from '../lib/reminders';
+
+const shortcuts = [
+  {
+    title: '新签租约',
+    path: '/leases/new',
+    icon: <AddOutline />,
+  },
+  {
+    title: '待收款',
+    path: '/bills?status=UNPAID',
+    icon: <PayCircleOutline />,
+  },
+  { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
+  { title: '登记工单', path: '/work-orders', icon: <SetOutline /> },
+  {
+    title: '退房结算',
+    path: '/checkouts?status=INSPECTED',
+    icon: <FileOutline />,
+  },
+];
+
+/** 快捷入口展示当前待办数量，不受经营月份筛选影响。 */
+export default function DashboardActions({
+  pendingCount,
+}: {
+  pendingCount?: number;
+}) {
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const remindersQuery = useRemindersControllerList({
+    query: { enabled: hasPermission(user, 'reminder:view') },
+  });
+  const workOrders = useWorkOrdersControllerList(undefined, {
+    query: { enabled: hasPermission(user, 'work_order:view') },
+  });
+  const reminders = (remindersQuery.data?.data ?? []).filter((item) =>
+    canOpenReminder(item, user),
+  );
+  const counts: Record<string, number> = {
+    待收款: pendingCount ?? 0,
+    抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
+    退房结算: reminders.filter((item) => item.type === 'CHECKOUT_PENDING')
+      .length,
+    登记工单: (workOrders.data?.data ?? []).filter(
+      (item) => item.status === 'REPORTED' || item.status === 'ASSIGNED',
+    ).length,
+  };
+  const visibleShortcuts = shortcuts.filter((item) => {
+    if (item.title === '新签租约')
+      return (
+        hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage')
+      );
+    if (item.title === '待收款')
+      return (
+        hasPermission(user, 'bill:view') && hasPermission(user, 'bill:manage')
+      );
+    if (item.title === '抄水电')
+      return (
+        hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
+      );
+    if (item.title === '登记工单')
+      return (
+        hasPermission(user, 'work_order:manage') &&
+        hasPermission(user, 'room:view')
+      );
+    if (item.title === '退房结算')
+      return (
+        hasPermission(user, 'lease:manage') && hasPermission(user, 'lease:view')
+      );
+    return true;
+  });
+  if (!visibleShortcuts.length) return null;
+  return (
+    <Card className="section-card dashboard-actions">
+      <div className="section-heading">
+        <div>
+          <h2>现在开始</h2>
+        </div>
+      </div>
+      <div className="quick-grid">
+        {visibleShortcuts.map((item) => (
+          <button
+            className="quick-entry"
+            key={item.title}
+            aria-label={`${item.title}${counts[item.title] ? `，${counts[item.title]} 项待办` : ''}`}
+            onClick={() => void navigate(item.path)}
+          >
+            <Badge content={counts[item.title] || null}>
+              <span className="quick-icon">{item.icon}</span>
+            </Badge>
+            <span>{item.title}</span>
+          </button>
+        ))}
+      </div>
+    </Card>
+  );
+}

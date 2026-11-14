@@ -1,0 +1,110 @@
+import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
+import MonthField from '../components/MonthField';
+import DashboardProgress from './DashboardProgress';
+import { formatMoney } from '../lib/format';
+
+/** 同一统计卡片展示所选月份指标、口径说明及经营进度。 */
+export default function DashboardStatistics({
+  month,
+  onMonthChange,
+  data,
+  monthCollected,
+  pendingAmount,
+  canViewLedger,
+  canViewBills,
+}: {
+  month: string;
+  onMonthChange: (month: string) => void;
+  data?: LedgerOverviewResponseDto;
+  monthCollected: number;
+  pendingAmount?: number;
+  canViewLedger: boolean;
+  canViewBills: boolean;
+}) {
+  return (
+    <section className="summary-hero dashboard-finance">
+      <div className="dashboard-finance-heading">
+        <div>
+          <div className="summary-hero-label">{month} · 经营毛利</div>
+          <div className="summary-hero-value">
+            {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
+          </div>
+        </div>
+        <MonthField
+          value={month}
+          onChange={onMonthChange}
+          help={
+            <section className="dashboard-period-help">
+              <h3>月份如何统计？</h3>
+              <p>
+                所选月份为自然月（每月 1
+                日至月末）。应收、应付和经营毛利按费用账期开始日所属月份统计，包含尚未出账的合同计划；跨月账期不按天拆分。
+              </p>
+              <p>
+                例如：11 月 15 日至 12 月 14 日的费用计入 11 月应收；若在 12
+                月付款，则计入 12
+                月已收。起租日决定租赁账期，约定付款日用于判断到期和逾期。
+              </p>
+              <p>
+                已收按实际收款日所属月份统计，可能包含其他账期的收款。当前待收、逾期提示、快捷入口待办角标不受月份筛选影响；出租房间数量反映当前状态。
+              </p>
+            </section>
+          }
+        />
+      </div>
+      <div className="summary-hero-grid dashboard-finance-primary">
+        <div className="metric">
+          <span className="metric-label">所选月应收</span>
+          <strong className="metric-value">
+            {canViewLedger ? formatMoney(data?.receivable) : '—'}
+          </strong>
+        </div>
+        <div className="metric">
+          <span className="metric-label">所选月已收</span>
+          <strong className="metric-value">
+            {canViewBills ? formatMoney(monthCollected) : '—'}
+          </strong>
+        </div>
+        <div className="metric">
+          <span className="metric-label">当前待收</span>
+          <strong className="metric-value">
+            {canViewBills ? formatMoney(pendingAmount) : '—'}
+          </strong>
+        </div>
+      </div>
+      <div className="dashboard-more-metrics">
+        <div className="summary-hero-grid">
+          <div className="metric">
+            <span className="metric-label">所选月应付</span>
+            <strong className="metric-value">
+              {canViewLedger ? formatMoney(data?.payable) : '—'}
+            </strong>
+          </div>
+          <div className="metric">
+            <span className="metric-label">出租房间</span>
+            <strong className="metric-value">
+              {canViewLedger
+                ? `${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`
+                : '—'}
+            </strong>
+          </div>
+          <div className="metric">
+            <span className="metric-label">空置成本</span>
+            <strong className="metric-value">
+              {canViewLedger ? formatMoney(data?.vacancyCost) : '—'}
+            </strong>
+          </div>
+          <div className="metric">
+            <span className="metric-label">水电差价</span>
+            <strong className="metric-value">
+              {canViewLedger ? formatMoney(data?.utilityDiff) : '—'}
+            </strong>
+          </div>
+        </div>
+      </div>
+      {canViewLedger && (
+        <DashboardProgress overview={data} monthCollected={monthCollected} />
+      )}
+    </section>
+  );
+}
