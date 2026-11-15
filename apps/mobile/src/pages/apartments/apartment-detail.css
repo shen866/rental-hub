@@ -1,5 +1,8 @@
 .apartment-detail-tabs {
-  --content-padding: 14px 0 0;
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  z-index: 15;
+  background: var(--page-bg);
 }
 .apartment-workbench {
   display: grid;
@@ -25,12 +28,6 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  white-space: nowrap;
-}
-.apartment-contract-heading > button {
-  flex-shrink: 0;
-  padding-inline: 0;
-  font-size: 12px;
   white-space: nowrap;
 }
 .apartment-icon-actions {
@@ -158,4 +155,56 @@
   .apartment-room-metrics {
     grid-row: 4;
   }
+}
+.apartment-expenses .section-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+}
+.apartment-expense-count {
+  grid-column: 2;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.apartment-expenses .apartment-icon-actions {
+  grid-column: 3;
+  justify-self: end;
+}
+.apartment-expense-item {
+  display: grid;
+  gap: 8px;
+}
+.apartment-expense-main {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto minmax(max-content, 1fr);
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.apartment-expense-main > strong {
+  justify-self: end;
+}
+.apartment-expense-category {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.apartment-expense-category > span,
+.apartment-expense-date {
+  color: var(--muted);
+  font-size: 12px;
+}
+.apartment-expense-payment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.apartment-expense-payment > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
 }

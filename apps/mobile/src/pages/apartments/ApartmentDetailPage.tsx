@@ -34,6 +34,7 @@ export default function ApartmentDetailPage() {
     import('@rental-hub/api-client').Apartment | undefined;
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'rooms' ? 'rooms' : 'workbench';
+  const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
   const [editing, setEditing] = useState(false);
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
@@ -82,7 +83,8 @@ export default function ApartmentDetailPage() {
                 <Tabs
                   className="mobile-tabs apartment-detail-tabs"
                   activeKey={activeTab}
-                  onChange={(tab) =>
+                  onChange={(tab) => {
+                    setVisitedTabs((current) => new Set([...current, tab]));
                     setSearchParams(
                       (current) => {
                         const next = new URLSearchParams(current);
@@ -90,10 +92,15 @@ export default function ApartmentDetailPage() {
                         return next;
                       },
                       { replace: true },
-                    )
-                  }
+                    );
+                  }}
                 >
-                  <Tabs.Tab title="公寓工作台" key="workbench">
+                  <Tabs.Tab title="公寓工作台" key="workbench" />
+                  <Tabs.Tab title="房间" key="rooms" />
+                </Tabs>
+                <div hidden={activeTab !== 'workbench'}>
+                  {(activeTab === 'workbench' ||
+                    visitedTabs.has('workbench')) && (
                     <ApartmentWorkbench
                       apartment={apartment}
                       canManage={canManage}
@@ -102,8 +109,10 @@ export default function ApartmentDetailPage() {
                       onDelete={() => void deleteApartment()}
                       deleting={remove.isPending}
                     />
-                  </Tabs.Tab>
-                  <Tabs.Tab title="房间" key="rooms">
+                  )}
+                </div>
+                <div hidden={activeTab !== 'rooms'}>
+                  {(activeTab === 'rooms' || visitedTabs.has('rooms')) && (
                     <ApartmentRooms
                       apartmentId={id}
                       mode={
@@ -117,8 +126,8 @@ export default function ApartmentDetailPage() {
                       onChanged={() => void query.refetch()}
                       canManage={canManageRooms}
                     />
-                  </Tabs.Tab>
-                </Tabs>
+                  )}
+                </div>
                 {canManage && (
                   <ApartmentEditPopup
                     apartment={apartment}
