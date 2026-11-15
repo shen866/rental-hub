@@ -4,12 +4,13 @@
 
 - 本应用是独立 workspace，不与 `apps/web` 共享页面、路由或 UI 组件；仅共享 `@rental-hub/api-client`。
 - 使用 React 19、Vite 8、react-router-dom 7、antd-mobile 5.43.0 与 TanStack Query。
-- 主框架四栏为工作台、房源、账单、合同；设置与通知从顶部 Header 进入。
+- 主框架五栏为工作台、房源、租务、账务、我的；账号、组织、设置和数据迁入集中在「我的」，业务档案与投资测算从工作台快捷入口进入。各页面根据类型自行渲染标题、返回和操作区，不使用全局统一 Header。
 - 开发端口 5179；生产构建发布到桌面站点的 `/mobile/` 子路径。API 基路径由 `VITE_API_BASE_PATH` 独立注入。
 
 ## 实现规则
 
 - 数据请求使用生成式 React Query hooks；生成层未提供 mutation hook 时，用 `useMutation` 调用生成的请求函数，不手写 URL。
+- 移动端卡片列表不使用页码、上一页/下一页分页组件；数据较多时使用滚动加载，切换筛选条件后重新加载；滚动列表通过通用 Hook 组合 TanStack Query 的 useInfiniteQuery 与生成的请求函数、缓存键。
 - 优先使用 antd-mobile 组件；禁止重造已有交互组件、使用 `.adm-*` 内部选择器或 `!important`。
 - 一个文件一个复杂组件，页面私有组件就近放置；通用组件放 `src/components`。
 - 列表、详情与操作必须遵循后端状态约束，不用前端改状态或假按钮代替业务接口。

@@ -25,6 +25,7 @@ import {
   buildLiabilityItems,
   buildTerminationResult,
   isEarlyTermination,
+  terminationLiabilityEndDate,
   resolvePenaltyAmounts,
   settlementNetAmountOf,
 } from './checkout-settlement';
@@ -77,6 +78,11 @@ export class LeaseCheckoutService {
           leaseId: context.lease.id,
           checkoutId: context.checkout.id,
           isEarly: context.isEarly,
+          signedEndDate:
+            context.lease.signedEndDate ??
+            context.lease.originalEndDate ??
+            context.lease.endDate,
+          liabilityEndDate: terminationLiabilityEndDate(context.lease),
           terminationReason: dto.terminationReason ?? null,
         };
       }
@@ -115,7 +121,10 @@ export class LeaseCheckoutService {
 
       const terminateDate =
         checkout.terminateDate ?? startOfDay(businessDateStart()).toDate();
-      const isEarly = isEarlyTermination(lease.endDate, terminateDate);
+      const isEarly = isEarlyTermination(
+        terminationLiabilityEndDate(lease),
+        terminateDate,
+      );
 
       // 结算时录入验收与终表事实（发起退租时只记录日期与发起方式）
       await manager.getRepository(Checkout).update(checkoutId, {
@@ -204,6 +213,7 @@ export class LeaseCheckoutService {
       );
     if (
       lease.status !== LeaseStatus.ACTIVE &&
+      lease.status !== LeaseStatus.RENEWING &&
       lease.status !== LeaseStatus.EXPIRED
     ) {
       throw new BadRequestException('仅生效租约可以退租');
@@ -221,7 +231,10 @@ export class LeaseCheckoutService {
     const terminateDate = dto.terminateDate
       ? startOfDay(dto.terminateDate).toDate()
       : startOfDay(businessDateStart()).toDate();
-    const isEarly = isEarlyTermination(lease.endDate, terminateDate);
+    const isEarly = isEarlyTermination(
+      terminationLiabilityEndDate(lease),
+      terminateDate,
+    );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
 
     const checkout = await manager.getRepository(Checkout).save(
@@ -348,6 +361,11 @@ export class LeaseCheckoutService {
         leaseId: context.lease.id,
         terminationReason: dto.terminationReason ?? null,
         isEarly: context.isEarly,
+        signedEndDate:
+          context.lease.signedEndDate ??
+          context.lease.originalEndDate ??
+          context.lease.endDate,
+        liabilityEndDate: terminationLiabilityEndDate(context.lease),
         tenantPenaltyAmount: amounts.tenantPenaltyAmount,
         landlordCompensationAmount: amounts.landlordCompensationAmount,
         rentSettlementMode: rentResult.rentSettlementMode,
@@ -389,7 +407,7 @@ export class LeaseCheckoutService {
     }
     await this.roomLifecycle.releaseRoom(manager, lease.roomId);
     const early = isEarlyTermination(
-      lease.endDate,
+      terminationLiabilityEndDate(lease),
       checkout.terminateDate ?? startOfDay(businessDateStart()).toDate(),
     );
     await this.leaseLifecycle.completeTermination(manager, lease.id, early);

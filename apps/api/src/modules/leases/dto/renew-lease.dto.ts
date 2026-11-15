@@ -13,8 +13,8 @@ import { RentCycle } from '../entities/lease.entity';
 
 /**
  * 续租请求（lease.renew，§5.2 续租公约）：
- * 新租约 startDate = 旧 endDate + 1 天；租金/单价/押金为独立参数，
- * 缺省预填旧租约对应值（递增/免租不自动续接）。
+ * 原房续约沿用原合同和押金；换房时才创建新合同，
+ * 未填写的计费条款沿用原合同。
  */
 export class RenewLeaseDto {
   /** 新租约结束日 */

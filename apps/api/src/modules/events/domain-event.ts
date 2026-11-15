@@ -36,8 +36,6 @@ export const DomainEventType = {
   MasterLeaseTerminated: 'master-lease.terminated',
   /** 拿房合同到期（定时任务检测到结束日已过，状态转 EXPIRED，占用与合同指针保留） */
   MasterLeaseExpired: 'master-lease.expired',
-  /** 公寓交付逾期（定时任务检测到约定交付日到期） */
-  ApartmentDeliveryOverdue: 'apartment.delivery-overdue',
 } as const;
 
 export type DomainEventType =
@@ -96,10 +94,6 @@ export type DomainEventPayloadMap = {
     | { depositId: string; masterLeaseId: string };
   [DomainEventType.MasterLeaseTerminated]: { masterLeaseId: string };
   [DomainEventType.MasterLeaseExpired]: { masterLeaseId: string };
-  [DomainEventType.ApartmentDeliveryOverdue]: {
-    apartmentId: string;
-    masterLeaseId: string;
-  };
 };
 
 export type DomainEventPayload = DomainEventPayloadMap[DomainEventType];

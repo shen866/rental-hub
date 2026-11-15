@@ -75,27 +75,6 @@ describe('SignMasterLeaseService', () => {
     service = module.get(SignMasterLeaseService);
   });
 
-  it('DRAFT 签约：只落合同，不产生押金/应付联动', async () => {
-    masterLeasesService.createMasterLeaseRecord.mockResolvedValue({
-      id: 'ml1',
-      apartmentId: 'a1',
-      status: MasterLeaseStatus.DRAFT,
-    });
-    masterLeasesService.getById.mockResolvedValue({
-      id: 'ml1',
-      status: MasterLeaseStatus.DRAFT,
-    });
-
-    const result = await service.execute(dto);
-
-    expect(masterLeasesService.assertSignable).toHaveBeenCalledWith(dto);
-    expect(apartmentsService.setCurrentMasterLease).not.toHaveBeenCalled();
-    expect(landlordDepositService.create).not.toHaveBeenCalled();
-    expect(expenseEngine.createDepositExpense).not.toHaveBeenCalled();
-    expect(expenseEngine.billExpensesUpTo).not.toHaveBeenCalled();
-    expect(result.status).toBe(MasterLeaseStatus.DRAFT);
-  });
-
   it('ACTIVE 签约：写入当前合同指针 → 建付房东押金 → 出首期应付', async () => {
     const activeLease = {
       id: 'ml1',
@@ -106,7 +85,7 @@ describe('SignMasterLeaseService', () => {
     masterLeasesService.createMasterLeaseRecord.mockResolvedValue(activeLease);
     masterLeasesService.getById.mockResolvedValue(activeLease);
 
-    await service.execute({ ...dto, status: MasterLeaseStatus.ACTIVE });
+    await service.execute(dto);
 
     expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
       'a1',
@@ -142,7 +121,7 @@ describe('SignMasterLeaseService', () => {
     });
     masterLeasesService.getById.mockResolvedValue({ id: 'ml1' });
 
-    await service.execute({ ...dto, status: MasterLeaseStatus.ACTIVE });
+    await service.execute(dto);
 
     expect(landlordDepositService.create).not.toHaveBeenCalled();
     expect(expenseEngine.createDepositExpense).not.toHaveBeenCalled();

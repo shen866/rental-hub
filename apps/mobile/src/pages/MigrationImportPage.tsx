@@ -1,3 +1,5 @@
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
 import {
   Button,
   Collapse,
@@ -24,7 +26,7 @@ import {
   useMigrationImportsControllerCreateBatch,
   useMigrationImportsControllerDeleteBatchRow,
   useMigrationImportsControllerGetBatch,
-  useMigrationImportsControllerListBatches,
+  migrationImportsControllerListBatches,
   useMigrationImportsControllerRemoveBatch,
   useMigrationImportsControllerUpdateBatchRow,
   useMigrationImportsControllerUploadBatchFile,
@@ -34,7 +36,7 @@ import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { getErrorMessage, formatDateTime } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 
@@ -280,17 +282,23 @@ export default function MigrationImportPage() {
   const [downloadPending, setDownloadPending] = useState(false);
   const [templatePending, setTemplatePending] = useState(false);
   const [exportPending, setExportPending] = useState(false);
-  const [batchPage, setBatchPage] = useState(1);
   const [batchStatus, setBatchStatus] = useState<BatchStatus | undefined>();
-  const batches = useMigrationImportsControllerListBatches(
-    { page: batchPage, pageSize: 20, status: batchStatus },
+  const batches = useCardList(
+    migrationImportsControllerListBatches,
+    getMigrationImportsControllerListBatchesQueryKey,
+    { pageSize: 20, status: batchStatus },
     { query: { enabled: canManage && !batchId } },
   );
   const batchQuery = useMigrationImportsControllerGetBatch(batchId ?? '', {
     query: { enabled: canManage && Boolean(batchId) },
   });
   const batch = batchQuery.data?.data;
-  usePageTitle(batch ? `迁入 · ${batch.fileName}` : '数据迁入', '/more');
+  const pageHeader = (
+    <PageHeader
+      title={batch ? `迁入 · ${batch.fileName}` : '数据迁入'}
+      back={'/more'}
+    />
+  );
 
   const refreshBatch = async () => {
     if (batchId) {
@@ -406,6 +414,7 @@ export default function MigrationImportPage() {
   if (!canManage) {
     return (
       <div className="page">
+        {pageHeader}
         <Section title="数据迁入">
           <p className="empty-hint">当前账号没有数据迁入权限。</p>
         </Section>
@@ -418,6 +427,7 @@ export default function MigrationImportPage() {
     const editable = batch?.status === 'PENDING';
     return (
       <div className="page">
+        {pageHeader}
         <Section title={batch ? `迁入批次 · ${batch.fileName}` : '迁入批次'}>
           <div className="inline-actions">
             <Button
@@ -736,6 +746,7 @@ export default function MigrationImportPage() {
   const items = batchResult?.items ?? [];
   return (
     <div className="page">
+      {pageHeader}
       <Section title="数据迁入">
         <p className="empty-hint">
           上传包含「公寓台账」和「租约台账」两个工作表的
@@ -811,12 +822,11 @@ export default function MigrationImportPage() {
           ]}
           onChange={(values) => {
             setBatchStatus((values[0] as BatchStatus | undefined) || undefined);
-            setBatchPage(1);
           }}
         />
         <AsyncContent
           loading={batches.isLoading}
-          error={batches.error}
+          error={batches.isFetchNextPageError ? null : batches.error}
           empty={!items.length}
           onRetry={() => void batches.refetch()}
         >
@@ -851,24 +861,7 @@ export default function MigrationImportPage() {
             ))}
           </div>
         </AsyncContent>
-        <div className="inline-actions pagination-actions">
-          <Button
-            disabled={batchPage <= 1}
-            onClick={() => setBatchPage(batchPage - 1)}
-          >
-            上一页
-          </Button>
-          <span className="metric-label">
-            第 {batchPage} /{' '}
-            {Math.max(1, Math.ceil((batchResult?.total ?? 0) / 20))} 页
-          </span>
-          <Button
-            disabled={batchPage * 20 >= (batchResult?.total ?? 0)}
-            onClick={() => setBatchPage(batchPage + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <CardListLoader query={batches} />
       </Section>
     </div>
   );

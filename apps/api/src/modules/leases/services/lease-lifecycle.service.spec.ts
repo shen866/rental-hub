@@ -337,6 +337,7 @@ describe('LeaseLifecycleService', () => {
         }),
         {
           endDate: null,
+          status: LeaseStatus.RENEWING,
           originalEndDate: new Date('2025-01-31'),
           autoRenewedAt: expect.any(Date),
         },
@@ -350,6 +351,7 @@ describe('LeaseLifecycleService', () => {
         }),
         {
           endDate: null,
+          status: LeaseStatus.RENEWING,
           originalEndDate: new Date('2025-01-15'),
           autoRenewedAt: expect.any(Date),
         },

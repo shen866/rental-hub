@@ -1,3 +1,4 @@
+import RoomStateTags from '../../components/RoomStateTags';
 import { Button } from 'antd-mobile';
 import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
@@ -9,28 +10,18 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
-import {
-  billStatusLabels,
-  leaseStatusLabels,
-  roomStatusLabels,
-} from '../../lib/labels';
+import { billStatusLabels, leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
-import RoomPreparationAction from './RoomPreparationAction';
 import RoomLedgerSummary from './RoomLedgerSummary';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
-const currentLeaseStatuses = [
-  'PENDING_PAYMENT',
-  'ACTIVE',
-  'TERMINATING',
-  'EXPIRED',
-];
+const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
 
 /** 房间详情按当前账单、租约、基础资料和历史记录排序。 */
 export default function RoomDetailPage() {
@@ -38,7 +29,6 @@ export default function RoomDetailPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const canViewRoom = hasPermission(user, 'room:view');
-  const canManageRoom = hasPermission(user, 'room:manage');
   const canViewLease = hasPermission(user, 'lease:view');
   const canManageLease = hasPermission(user, 'lease:manage');
   const canViewBills = hasPermission(user, 'bill:view');
@@ -64,14 +54,19 @@ export default function RoomDetailPage() {
     { query: { enabled: canViewBills && Boolean(current) } },
   );
   const bills = billsQuery.data?.data.items ?? [];
-  usePageTitle(
-    room ? `${room.apartment?.name ?? ''} ${room.roomNo}` : '房间详情',
-    room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments',
+  const pageHeader = (
+    <PageHeader
+      title={room ? `${room.apartment?.name ?? ''} ${room.roomNo}` : '房间详情'}
+      back={
+        room?.apartmentId ? `/apartments/${room.apartmentId}` : '/apartments'
+      }
+    />
   );
 
   if (!canViewRoom) {
     return (
       <div className="page">
+        {pageHeader}
         <Section title="房间详情">
           <p className="empty-hint">当前账号没有查看房间的权限。</p>
         </Section>
@@ -81,6 +76,7 @@ export default function RoomDetailPage() {
 
   return (
     <div className="page">
+      {pageHeader}
       <AsyncContent
         loading={roomQuery.isLoading || (canViewLease && leasesQuery.isLoading)}
         error={roomQuery.error ?? (canViewLease ? leasesQuery.error : null)}
@@ -172,15 +168,7 @@ export default function RoomDetailPage() {
                 </Button>
               </Section>
             )}
-            <Section
-              title="房间基本信息"
-              extra={
-                <StatusTag
-                  status={room.status}
-                  label={roomStatusLabels[room.status]}
-                />
-              }
-            >
+            <Section title="房间基本信息" extra={<RoomStateTags room={room} />}>
               <DescriptionList
                 items={[
                   { label: '所属公寓', value: room.apartment?.name ?? '—' },
@@ -201,15 +189,8 @@ export default function RoomDetailPage() {
               />
             </Section>
             {canViewLedger && <RoomLedgerSummary roomId={room.id} />}
-            {canManageRoom &&
-              (room.status === 'PREPARING' ||
-                room.status === 'RENOVATING' ||
-                (room.status === 'VACANT' &&
-                  room.apartment?.status === 'DELIVERED')) && (
-                <RoomPreparationAction roomId={room.id} status={room.status} />
-              )}
             {room.status === 'VACANT' &&
-              room.apartment?.status === 'DELIVERED' &&
+              room.apartment?.status === 'OPERATING' &&
               canManageLease && (
                 <Button
                   block

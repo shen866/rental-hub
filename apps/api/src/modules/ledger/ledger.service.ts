@@ -28,10 +28,7 @@ import {
 import { ExpenseEngineService } from '../expenses';
 import { LandlordDepositTransactionType } from '../master-leases/entities/landlord-deposit-transaction.entity';
 import { LandlordDeposit } from '../master-leases/entities/landlord-deposit.entity';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../master-leases/entities/master-lease.entity';
+import { MasterLease } from '../master-leases/entities/master-lease.entity';
 
 dayjs.extend(utc);
 
@@ -143,11 +140,8 @@ export class LedgerService {
         where: { apartmentId },
         order: { createdAt: 'DESC' },
       })
-    ).filter(
-      (master) =>
-        master.status !== MasterLeaseStatus.DRAFT &&
-        master.status !== MasterLeaseStatus.VOID &&
-        this.overlapsPeriod(master.startDate, master.endDate, start, end),
+    ).filter((master) =>
+      this.overlapsPeriod(master.startDate, master.endDate, start, end),
     );
     const masterLease = masterLeases[0] ?? null;
 
@@ -340,7 +334,13 @@ export class LedgerService {
     let rent = 0;
     let managementFee = 0;
     for (const lease of leases) {
-      if (![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(lease.status))
+      if (
+        ![
+          LeaseStatus.ACTIVE,
+          LeaseStatus.RENEWING,
+          LeaseStatus.EXPIRED,
+        ].includes(lease.status)
+      )
         continue;
       const months = CYCLE_MONTHS[lease.rentCycle];
       let index = Math.max(

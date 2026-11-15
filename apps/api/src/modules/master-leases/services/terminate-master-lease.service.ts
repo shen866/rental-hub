@@ -16,7 +16,6 @@ import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
-  MasterLeaseStatus,
 } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
@@ -33,7 +32,7 @@ export type TerminateMasterLeaseResult = {
 };
 
 export type TerminateMasterLeaseOptions = {
-  /** 强制清退任务重试时允许从 TERMINATING 继续（普通端点不允许） */
+  /** 强制清退任务重试时允许继续执行已锁定的合同（普通端点不允许） */
   allowTerminating?: boolean;
 };
 
@@ -65,9 +64,6 @@ export class TerminateMasterLeaseService {
     operatorId: string,
     options?: TerminateMasterLeaseOptions,
   ): Promise<TerminateMasterLeaseResult> {
-    const allowedStatuses = options?.allowTerminating
-      ? [...EFFECTIVE_MASTER_LEASE_STATUSES, MasterLeaseStatus.TERMINATING]
-      : EFFECTIVE_MASTER_LEASE_STATUSES;
     if (dto.paymentAmount && !dto.paymentMethod) {
       throw new BadRequestException('结清应付时必须指定付款方式');
     }
@@ -80,7 +76,10 @@ export class TerminateMasterLeaseService {
           lock: { mode: 'pessimistic_write' },
         });
         if (!masterLease) throw new NotFoundException('拿房合同不存在');
-        if (!allowedStatuses.includes(masterLease.status)) {
+        if (
+          !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
+          (masterLease.isTerminating && !options?.allowTerminating)
+        ) {
           throw new BadRequestException('仅生效中的拿房合同可以退房');
         }
         await this.assertNoBlockingLeases(masterLease);
@@ -203,6 +202,7 @@ export class TerminateMasterLeaseService {
     await this.apartmentsService.terminateApartment(
       masterLease.apartmentId,
       manager,
+      masterLease.id,
     );
   }
 

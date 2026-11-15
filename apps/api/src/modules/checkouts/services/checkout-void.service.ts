@@ -168,7 +168,7 @@ export class CheckoutVoidService {
         checkout.masterLeaseId!,
       );
     await this.assertMasterLeaseCashRevertible(checkout, manager);
-    await this.apartmentsService.setCurrentMasterLease(
+    await this.apartmentsService.restoreCurrentMasterLease(
       restored.apartmentId,
       checkout.masterLeaseId!,
       manager,

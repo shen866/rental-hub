@@ -121,7 +121,7 @@ describe('MasterLeaseTerminationTaskService', () => {
   it('非生效合同拒绝创建', async () => {
     masterLeaseRepo.findOne.mockResolvedValue({
       id: 'ml1',
-      status: MasterLeaseStatus.DRAFT,
+      status: MasterLeaseStatus.TERMINATED,
     });
     await expect(service.create('ml1', dto, 'u1')).rejects.toThrow(
       BadRequestException,

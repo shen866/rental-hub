@@ -104,7 +104,7 @@ describe('MigrationImporter.check', () => {
     ]);
   });
 
-  it('租约编号命中同文件公寓行时优先同文件：DB 编号命中用真实档案并跳过交付前置', async () => {
+  it('租约编号命中同文件公寓行时优先同文件：DB 编号命中用真实档案并跳过经营前置', async () => {
     const { manager, importer, historyImporter, lookups } = setup();
     await importer.check(manager, rows());
     const resolver = historyImporter.check.mock
@@ -113,7 +113,7 @@ describe('MigrationImporter.check', () => {
     const resolved = await resolver(manager, leaseRow());
     expect(resolved).toEqual({
       apartment: { id: 'apt-1', name: '别的名字', code: 'GY001' },
-      deliveredAssumed: true,
+      operatingAssumed: true,
     });
   });
 
@@ -127,7 +127,7 @@ describe('MigrationImporter.check', () => {
     const resolved = await resolver(manager, leaseRow());
     expect(resolved).toEqual({
       apartment: { id: 'apt-2', name: '阳光公寓', code: null },
-      deliveredAssumed: true,
+      operatingAssumed: true,
     });
   });
 
@@ -139,12 +139,12 @@ describe('MigrationImporter.check', () => {
     const resolved = await resolver(manager, leaseRow());
     expect(resolved).toMatchObject({
       apartment: { id: 'migration:gy001', name: '阳光公寓' },
-      deliveredAssumed: true,
+      operatingAssumed: true,
       inFilePending: true,
     });
   });
 
-  it('编号未命中同文件时查 DB：命中按原规则校验交付状态，未命中返回 null', async () => {
+  it('编号未命中同文件时查 DB：命中按原规则校验经营状态，未命中返回 null', async () => {
     const { manager, importer, historyImporter, lookups } = setup();
     await importer.check(manager, rows({ apartments: [] }));
     const resolver = historyImporter.check.mock
@@ -156,7 +156,7 @@ describe('MigrationImporter.check', () => {
     );
     expect(fromDb).toEqual({
       apartment: { id: 'apt-9', name: '存量公寓', code: 'GY999' },
-      deliveredAssumed: false,
+      operatingAssumed: false,
     });
     lookups.code = null;
     expect(
@@ -224,7 +224,7 @@ describe('MigrationImporter.execute', () => {
     const inFile = await resolver(manager, leaseRow());
     expect(inFile).toEqual({
       apartment: { id: 'apt-1', name: '阳光公寓', code: 'GY001' },
-      deliveredAssumed: true,
+      operatingAssumed: true,
     });
     expect(apartmentRepo.createQueryBuilder).not.toHaveBeenCalled();
 
@@ -245,7 +245,7 @@ describe('MigrationImporter.execute', () => {
     ]);
   });
 
-  it('仅 DB 关联的租约行落库时回查编号（deliveredAssumed=false）', async () => {
+  it('仅 DB 关联的租约行落库时回查编号（operatingAssumed=false）', async () => {
     const {
       manager,
       importer,
@@ -273,7 +273,7 @@ describe('MigrationImporter.execute', () => {
     );
     expect(resolved).toEqual({
       apartment: { id: 'apt-9', name: '存量公寓', code: 'GY999' },
-      deliveredAssumed: false,
+      operatingAssumed: false,
     });
   });
 });

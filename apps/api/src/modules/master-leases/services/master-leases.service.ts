@@ -4,13 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import {
-  Between,
-  DataSource,
-  EntityManager,
-  LessThanOrEqual,
-  Repository,
-} from 'typeorm';
+import { Between, DataSource, EntityManager, Repository } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { paginate } from '../../../common/utils/paginate';
@@ -29,7 +23,7 @@ export const MASTER_LEASE_EXPIRING_WINDOW_DAYS = 30;
 
 /**
  * 拿房合同域服务：只负责合同自身的规则——校验、状态机、公寓排他、CRUD。
- * 跨域联动（押金、首期应付）由编排服务（sign/activate/renew/terminate）负责。
+ * 跨域联动（押金、首期应付）由编排服务（sign/terminate）负责。
  */
 @Injectable()
 export class MasterLeasesService {
@@ -105,30 +99,15 @@ export class MasterLeasesService {
     return { expiringSoon, expired };
   }
 
-  /** 已到生效日但仍为草稿的合同，供每日生命周期任务自动激活。 */
-  findDueDrafts(today = businessDateStart()): Promise<MasterLease[]> {
-    return this.masterLeasesRepository.find({
-      where: {
-        status: MasterLeaseStatus.DRAFT,
-        startDate: LessThanOrEqual(startOfDay(today).toDate()),
-      },
-    });
-  }
-
-  /** 签约前置校验：公寓与房东属于本组织；直接生效时校验公寓排他 */
+  /** 录入前校验合同日期、公寓和房东；生效合同独占公寓。 */
   async assertSignable(dto: SignMasterLeaseDto): Promise<void> {
     await this.apartmentsService.getById(dto.apartmentId);
     await this.landlordsService.getById(dto.landlordId);
-    if (dto.status === MasterLeaseStatus.ACTIVE) {
-      if (
-        startOfDay(dto.startDate).isAfter(
-          startOfDay(businessDateStart()),
-          'day',
-        )
-      )
-        throw new BadRequestException('拿房合同须到生效日才能激活');
-      await this.assertApartmentAvailable(dto.apartmentId);
-    }
+    if (
+      startOfDay(dto.startDate).isAfter(startOfDay(businessDateStart()), 'day')
+    )
+      throw new BadRequestException('请在合同开始日后录入已生效的拿房合同');
+    await this.assertApartmentAvailable(dto.apartmentId);
   }
 
   /** 公寓排他校验：同一公寓最多一份生效（ACTIVE/EXPIRED）拿房合同 */
@@ -140,10 +119,13 @@ export class MasterLeasesService {
     const existing = await (manager ?? this.dataSource)
       .getRepository(MasterLease)
       .findOne({
-        where: OCCUPYING_MASTER_LEASE_STATUSES.map((status) => ({
-          apartmentId,
-          status,
-        })),
+        where: [
+          ...OCCUPYING_MASTER_LEASE_STATUSES.map((status) => ({
+            apartmentId,
+            status,
+          })),
+          { apartmentId, isTerminating: true },
+        ],
       });
     if (existing && existing.id !== excludeId) {
       throw new BadRequestException('该公寓已存在生效中的拿房合同');
@@ -157,7 +139,12 @@ export class MasterLeasesService {
   ): Promise<MasterLease> {
     if (!startOfDay(dto.endDate).isAfter(startOfDay(dto.startDate), 'day'))
       throw new BadRequestException('结束日期必须晚于起租日期');
-    const status = dto.status ?? MasterLeaseStatus.DRAFT;
+    const status = startOfDay(dto.endDate).isBefore(
+      startOfDay(businessDateStart()),
+      'day',
+    )
+      ? MasterLeaseStatus.EXPIRED
+      : MasterLeaseStatus.ACTIVE;
     return manager.getRepository(MasterLease).save(
       manager.getRepository(MasterLease).create({
         apartmentId: dto.apartmentId,
@@ -178,82 +165,9 @@ export class MasterLeasesService {
         rentStartDate: dto.rentStartDate
           ? startOfDay(dto.rentStartDate).toDate()
           : startOfDay(dto.startDate).toDate(),
-        // 约定交付日：缺省回退 startDate（即合同生效日即为约定交付日）
-        deliveryDate: dto.deliveryDate
-          ? startOfDay(dto.deliveryDate).toDate()
-          : startOfDay(dto.startDate).toDate(),
-        // 签约即交付场景，仅在合同直接生效时写入实际交付时间
-        deliveredAt:
-          status === MasterLeaseStatus.ACTIVE && dto.isDelivered
-            ? new Date()
-            : null,
         escalations: dto.escalations ?? [],
         status,
       }),
     );
-  }
-
-  /** 激活前置校验：传入事务管理器时锁定合同，并以锁后状态为准。 */
-  async assertActivatable(
-    id: string,
-    manager?: EntityManager,
-  ): Promise<{ masterLease: MasterLease }> {
-    const masterLease = await (manager ?? this.dataSource)
-      .getRepository(MasterLease)
-      .findOne({
-        where: { id },
-        ...(manager ? { lock: { mode: 'pessimistic_write' as const } } : {}),
-      });
-    if (!masterLease) throw new NotFoundException('拿房合同不存在');
-    if (masterLease.status !== MasterLeaseStatus.DRAFT)
-      throw new BadRequestException('仅草稿状态的拿房合同可以激活');
-    if (
-      startOfDay(masterLease.startDate).isAfter(
-        startOfDay(businessDateStart()),
-        'day',
-      )
-    )
-      throw new BadRequestException('拿房合同须到生效日才能激活');
-    await this.assertApartmentAvailable(
-      masterLease.apartmentId,
-      masterLease.id,
-      manager,
-    );
-    return { masterLease };
-  }
-
-  /** 仅草稿合同可作废；条件更新防止与激活并发时覆盖 ACTIVE。 */
-  async void(id: string): Promise<void> {
-    const result = await this.masterLeasesRepository.update(
-      { id, status: MasterLeaseStatus.DRAFT },
-      { status: MasterLeaseStatus.VOID },
-    );
-    if (!result.affected) {
-      const current = await this.masterLeasesRepository.findOneBy({ id });
-      if (!current) throw new NotFoundException('拿房合同不存在');
-      throw new BadRequestException('仅草稿拿房合同可以作废');
-    }
-  }
-
-  /** 在给定事务内把草稿合同原子置为 ACTIVE，并写入当前合同指针。 */
-  async activateMasterLeaseRecord(
-    manager: EntityManager,
-    masterLease: MasterLease,
-  ): Promise<MasterLease> {
-    const result = await manager
-      .getRepository(MasterLease)
-      .update(
-        { id: masterLease.id, status: MasterLeaseStatus.DRAFT },
-        { status: MasterLeaseStatus.ACTIVE },
-      );
-    if (!result.affected) {
-      throw new BadRequestException('仅草稿状态的拿房合同可以激活');
-    }
-    await this.apartmentsService.setCurrentMasterLease(
-      masterLease.apartmentId,
-      masterLease.id,
-      manager,
-    );
-    return { ...masterLease, status: MasterLeaseStatus.ACTIVE };
   }
 }

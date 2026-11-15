@@ -155,7 +155,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
         { id: 'r1', status: 'OCCUPIED' },
-        expect.objectContaining({ status: 'PREPARING' }),
+        expect.objectContaining({ status: 'VACANT' }),
       );
       expect(harness.repos.lease.update).toHaveBeenCalledWith(
         { id: 'l1', status: expect.anything() },
@@ -215,6 +215,36 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         service.terminateLease('l1', { terminateDate: '2025-03-15' }, 'u1'),
       ).rejects.toThrow('提前退租请选择退租发起方式');
       expect(harness.repos.checkout.save).not.toHaveBeenCalled();
+    });
+
+    it('即使当前显示不定期，原约内由经营方提前解约仍赔房租押金并保存日期快照', async () => {
+      harness.repos.lease.findOne.mockResolvedValue(
+        buildLease({
+          endDate: null,
+          originalEndDate: utc('2025-03-01'),
+          signedEndDate: utc('2025-06-30'),
+        }),
+      );
+      const result = await terminateFully(
+        'l1',
+        {
+          terminateDate: '2025-03-15',
+          terminationReason: TerminationReason.LANDLORD,
+          refundMethod: PaymentMethod.BANK_TRANSFER,
+        },
+        'u1',
+      );
+      expect(result).toMatchObject({
+        isEarly: true,
+        landlordCompensationAmount: 3000,
+      });
+      expect(harness.repos.settlement.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          signedEndDate: utc('2025-06-30'),
+          liabilityEndDate: utc('2025-06-30'),
+          landlordCompensationAmount: 3000,
+        }),
+      );
     });
 
     it.each([
@@ -313,6 +343,8 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         leaseId: 'l1',
         checkoutId: expect.any(String),
         isEarly: true,
+        signedEndDate: utc('2025-06-30'),
+        liabilityEndDate: utc('2025-06-30'),
         terminationReason: TerminationReason.TENANT,
       });
       // 验收单：待结算，发起方式落库供结算时计算违约金
@@ -433,7 +465,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
         { id: 'r1', status: 'OCCUPIED' },
-        expect.objectContaining({ status: 'PREPARING' }),
+        expect.objectContaining({ status: 'VACANT' }),
       );
       expect(result.settlementNetAmount).toBe(-300);
       expect(result.terminationReason).toBe(TerminationReason.MUTUAL);

@@ -4,6 +4,7 @@ import { AuthProvider, RequireAuth } from './auth/AuthContext';
 import LoginPage from './auth/LoginPage';
 import AppShell from './components/AppShell';
 import DashboardPage from './pages/DashboardPage';
+import ApartmentOperationsPage from './pages/ApartmentOperationsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
 import RoomDetailPage from './pages/rooms/RoomDetailPage';
@@ -14,7 +15,6 @@ import LeaseDetailPage from './pages/leases/LeaseDetailPage';
 import LeaseCreatePage from './pages/leases/LeaseCreatePage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
 import CheckoutsPage from './pages/CheckoutsPage';
-import SettingsPage from './pages/settings/SettingsPage';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
@@ -31,7 +31,7 @@ import MigrationImportPage from './pages/MigrationImportPage';
 import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
 import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
 import InvestmentsPage from './pages/InvestmentsPage';
-import MorePage from './pages/MorePage';
+import MyPage from './pages/MyPage';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -52,7 +52,11 @@ export default function App() {
               <Route element={<RequireAuth />}>
                 <Route element={<AppShell />}>
                   <Route index element={<DashboardPage />} />
-                  <Route path="/more" element={<MorePage />} />
+                  <Route
+                    path="/apartment-operations"
+                    element={<ApartmentOperationsPage />}
+                  />
+                  <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route
@@ -103,7 +107,10 @@ export default function App() {
                     path="/checkouts/:id"
                     element={<CheckoutDetailPage />}
                   />
-                  <Route path="/settings" element={<SettingsPage />} />
+                  <Route
+                    path="/settings"
+                    element={<Navigate to="/more" replace />}
+                  />
                   <Route path="/settings/team" element={<TeamPage />} />
                   <Route
                     path="/settings/system"

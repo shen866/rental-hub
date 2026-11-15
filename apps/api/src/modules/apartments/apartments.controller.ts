@@ -111,15 +111,4 @@ export class ApartmentsController {
   ) {
     return this.roomsService.batchCreate(id, dto.rooms);
   }
-
-  /** 确认公寓实际交付 */
-  @Post(':id/deliver')
-  @RequirePermissions(PERMISSIONS.APARTMENT_MANAGE)
-  @ApiOperation({ summary: '确认公寓实际交付' })
-  @ApiOkResponse({ type: SuccessResponseDto })
-  @ApiBadRequestResponse({ description: '当前公寓状态不允许确认交付' })
-  async deliver(@Param('id', ParseUUIDPipe) id: string) {
-    await this.apartmentsService.deliver(id);
-    return { success: true };
-  }
 }

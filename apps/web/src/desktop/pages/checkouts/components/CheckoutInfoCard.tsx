@@ -24,6 +24,8 @@ interface CheckoutInfoCardProps {
     dailyRentDays?: number;
     dailyRentStartDate?: string | null;
     terminationReason?: string | null;
+    signedEndDate?: string | null;
+    liabilityEndDate?: string | null;
   } | null;
   /** 租客侧押金情况展示文案；房东侧传 null（展示押金清算快照） */
   depositDesc: string;
@@ -64,6 +66,12 @@ export default function CheckoutInfoCard({
       </Descriptions.Item>
       {isTenantSide && (
         <>
+          <Descriptions.Item label="原始签约到期日">
+            {formatDate(settlement?.signedEndDate)}
+          </Descriptions.Item>
+          <Descriptions.Item label="责任判断到期日">
+            {formatDate(settlement?.liabilityEndDate)}
+          </Descriptions.Item>
           <Descriptions.Item label="租金结算方式">
             {isDaily ? '转日租结算' : '按完整月结算'}
           </Descriptions.Item>

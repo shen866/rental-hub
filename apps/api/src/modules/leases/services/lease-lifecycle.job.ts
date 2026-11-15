@@ -1,16 +1,17 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { LeaseLifecycleService } from './lease-lifecycle.service';
-import { ReservationTimeoutService } from './reservation-timeout.service';
 
 @Injectable()
-export class LeaseLifecycleJob {
+export class LeaseLifecycleJob implements OnApplicationBootstrap {
   private readonly logger = new Logger(LeaseLifecycleJob.name);
 
-  constructor(
-    private readonly lifecycle: LeaseLifecycleService,
-    private readonly reservationTimeout: ReservationTimeoutService,
-  ) {}
+  constructor(private readonly lifecycle: LeaseLifecycleService) {}
+
+  /** 启动时补齐停机期间的到期状态。 */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.runDaily();
+  }
 
   @Cron('0 0 * * *', { timeZone: 'Asia/Shanghai' })
   async runDaily(): Promise<void> {
@@ -22,16 +23,6 @@ export class LeaseLifecycleJob {
       );
     } catch (error) {
       this.logger.error('每日租约生命周期流转失败', error as Error);
-    }
-  }
-
-  @Cron('*/5 * * * *', { timeZone: 'Asia/Shanghai' })
-  async releaseExpiredReservations(): Promise<void> {
-    try {
-      const count = await this.reservationTimeout.releaseExpired();
-      if (count > 0) this.logger.log(`已释放 ${count} 个超时预定`);
-    } catch (error) {
-      this.logger.error('预定超时释放失败', error as Error);
     }
   }
 }

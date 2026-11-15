@@ -1,13 +1,12 @@
 export const apartmentStatusLabels: Record<string, string> = {
-  DRAFT: '评估中',
-  PENDING_DELIVERY: '筹备中',
-  DELIVERY_OVERDUE: '筹备中',
-  DELIVERED: '经营中',
-  TERMINATED: '已终止',
+  PREPARING: '筹备中',
+  OPERATING: '经营中',
+  PENDING: '待处理',
+  CLOSED: '已结束承包',
 };
 
 export const roomStatusLabels: Record<string, string> = {
-  PENDING_HANDOVER: '待收房',
+  PENDING_START: '待生效',
   VACANT: '空置',
   RESERVED: '已预定',
   OCCUPIED: '已租',
@@ -28,15 +27,10 @@ export const billStatusLabels: Record<string, string> = {
 };
 
 export const leaseStatusLabels: Record<string, string> = {
-  DRAFT: '草稿',
-  PENDING_PAYMENT: '待首款',
-  ACTIVE: '履约中',
-  TERMINATING: '退租中',
-  TERMINATED: '已退租',
-  TERMINATED_EARLY: '提前退租',
-  EXPIRED: '已到期',
-  RENEWED: '已续租',
-  VOID: '已作废',
+  ACTIVE: '已生效',
+  PENDING_CHECKOUT: '待退房',
+  TERMINATED: '已解约',
+  RENEWING: '续约中',
 };
 
 export const checkoutStatusLabels: Record<string, string> = {
@@ -58,4 +52,10 @@ export const rentCycleLabels: Record<string, string> = {
   QUARTERLY: '季付',
   SEMI_ANNUAL: '半年付',
   YEARLY: '年付',
+};
+
+export const masterLeaseStatusLabels: Record<string, string> = {
+  ACTIVE: '生效',
+  EXPIRED: '到期',
+  TERMINATED: '终止',
 };

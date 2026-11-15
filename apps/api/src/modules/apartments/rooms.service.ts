@@ -1,3 +1,6 @@
+import { presentRoom } from './services/room-presentation';
+import { RenovationQueryService } from '../work-orders';
+import { startOfDay } from '../../common/utils/date.util';
 import {
   BadRequestException,
   ConflictException,
@@ -40,24 +43,41 @@ export class RoomsService {
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly dataSource: DataSource,
+    private readonly renovations: RenovationQueryService,
   ) {}
 
+  /** 分页返回出租与维护状态，签约选房时排除租期内的施工范围。 */
   async list(query: ListRoomsQueryDto): Promise<PaginatedResult<Room>> {
+    const periodBlockedRooms = query.availableFrom
+      ? await this.renovations.blockedRoomIds(
+          startOfDay(query.availableFrom).toDate(),
+          startOfDay(query.availableTo ?? query.availableFrom).toDate(),
+        )
+      : [];
     const where: FindOptionsWhere<Room>[] = [
       { importBatchId: IsNull() },
       { managedAt: Not(IsNull()) },
     ].map((visibility) => ({
       ...visibility,
+      ...(query.availableFrom
+        ? { apartment: { status: ApartmentStatus.OPERATING } }
+        : {}),
+      ...(periodBlockedRooms.length ? { id: Not(In(periodBlockedRooms)) } : {}),
       ...(query.apartmentId ? { apartmentId: query.apartmentId } : {}),
       ...(query.status ? { status: query.status } : {}),
       ...(query.keyword ? { roomNo: ILike(`%${query.keyword}%`) } : {}),
     }));
-    return paginate(
+    const result = await paginate(
       this.roomsRepository,
       { where, relations: { apartment: true }, order: { createdAt: 'DESC' } },
       query.page,
       query.pageSize,
     );
+    const blockedIds = await this.renovations.blockedRoomIds();
+    return {
+      ...result,
+      items: result.items.map((room) => presentRoom(room, blockedIds)),
+    };
   }
 
   /** 返回签约与筛选使用的出租单元字典。 */
@@ -80,10 +100,27 @@ export class RoomsService {
       qb.andWhere('room."roomNo" ILIKE :roomNo', {
         roomNo: `%${query.keyword}%`,
       });
+    const blockedIds = await this.renovations.blockedRoomIds(
+      query.availableFrom
+        ? startOfDay(query.availableFrom).toDate()
+        : undefined,
+      query.availableTo
+        ? startOfDay(query.availableTo).toDate()
+        : query.availableFrom
+          ? startOfDay(query.availableFrom).toDate()
+          : undefined,
+    );
+    if (query.availableFrom)
+      qb.andWhere('apartment.status = :operatingStatus', {
+        operatingStatus: ApartmentStatus.OPERATING,
+      });
+    if (query.availableFrom && blockedIds.length)
+      qb.andWhere('room.id NOT IN (:...blockedIds)', { blockedIds });
     const [rooms, total] = await qb.skip(skip).take(take).getManyAndCount();
     return {
       total,
       items: rooms.map((room) => ({
+        isRenovating: blockedIds.includes(room.id),
         id: room.id,
         roomNo: room.roomNo,
         status: room.status,
@@ -96,6 +133,7 @@ export class RoomsService {
     };
   }
 
+  /** 查询房间并补齐当前出租、维护两个维度。 */
   async getById(roomId: string): Promise<Room> {
     const room = await this.roomsRepository.findOne({
       where: [
@@ -105,7 +143,7 @@ export class RoomsService {
       relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');
-    return room;
+    return presentRoom(room, await this.renovations.blockedRoomIds());
   }
 
   /** 批量创建出租单元并在同一事务内重算上游成本分摊比例。 */
@@ -133,9 +171,9 @@ export class RoomsService {
 
     return this.dataSource.transaction(async (manager) => {
       const status =
-        apartment.status === ApartmentStatus.DELIVERED
+        apartment.status === ApartmentStatus.OPERATING
           ? RoomStatus.VACANT
-          : RoomStatus.PENDING_HANDOVER;
+          : RoomStatus.PENDING_START;
       const saved = await manager.getRepository(Room).save(
         toCreate.map((room) => ({
           ...room,

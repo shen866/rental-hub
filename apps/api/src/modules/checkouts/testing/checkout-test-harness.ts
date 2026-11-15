@@ -1,3 +1,4 @@
+import { RenovationQueryService } from '../../work-orders';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
@@ -134,7 +135,7 @@ export type CheckoutTestHarness = {
     recordRefund: jest.Mock;
   };
   apartmentsService: {
-    setCurrentMasterLease: jest.Mock;
+    restoreCurrentMasterLease: jest.Mock;
     updateStatusFromMasterLease: jest.Mock;
   };
   outbox: { record: jest.Mock };
@@ -204,7 +205,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     }),
   };
   const apartmentsService = {
-    setCurrentMasterLease: jest.fn(),
+    restoreCurrentMasterLease: jest.fn(),
     updateStatusFromMasterLease: jest.fn(),
   };
   const outbox = { record: jest.fn() };
@@ -243,6 +244,13 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
 
   const module = await Test.createTestingModule({
     providers: [
+      {
+        provide: RenovationQueryService,
+        useValue: {
+          blockedRoomIds: jest.fn().mockResolvedValue([]),
+          renovatingApartmentIds: jest.fn().mockResolvedValue(new Set()),
+        },
+      },
       CheckoutService,
       CheckoutQueryService,
       LeaseCheckoutService,

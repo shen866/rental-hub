@@ -4,10 +4,22 @@ import { formatAmount } from './format';
 /** 检测是否提前退租：退租日期早于租约/合同结束日（结构类型，列表 Checkout 与详情快照通用） */
 export function isEarlyTermination(checkout: {
   terminateDate?: string | null;
-  lease?: { endDate: string | null } | null;
+  lease?: {
+    endDate: string | null;
+    originalEndDate?: string | null;
+    signedEndDate?: string | null;
+  } | null;
+  settlement?: {
+    isEarly?: boolean | null;
+    liabilityEndDate?: string | null;
+  } | null;
   masterLease?: { endDate: string } | null;
 }): boolean {
-  const end = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
+  if (checkout.settlement?.isEarly != null) return checkout.settlement.isEarly;
+  const end =
+    checkout.settlement?.liabilityEndDate ??
+    (checkout.lease ? leaseLiabilityEndDate(checkout.lease) : undefined) ??
+    checkout.masterLease?.endDate;
   if (!end || !checkout.terminateDate) return false;
   return dayjs(checkout.terminateDate).isBefore(dayjs(end), 'day');
 }
@@ -75,4 +87,17 @@ export function settlementProgress(
   if (bill.totalAmount > 0) return { label: '待补收', tone: 'amber' };
   if (bill.totalAmount < 0) return { label: '待退付', tone: 'amber' };
   return { label: '已结清', tone: 'green' };
+}
+
+/** 保留原约与续约后的固定期承诺，用最晚到期日判断解约责任。 */
+export function leaseLiabilityEndDate(lease: {
+  endDate?: string | null;
+  originalEndDate?: string | null;
+  signedEndDate?: string | null;
+}) {
+  return [lease.endDate, lease.originalEndDate, lease.signedEndDate]
+    .filter((date): date is string => date != null)
+    .map((date) => date.slice(0, 10))
+    .sort()
+    .at(-1);
 }

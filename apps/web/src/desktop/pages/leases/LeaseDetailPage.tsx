@@ -15,7 +15,6 @@ import {
   Spin,
   Switch,
   Tabs,
-  Tooltip,
   Typography,
 } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -84,8 +83,6 @@ interface RenewForm {
   paymentDay?: number;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
-  roomDepositAmount?: number;
-  keyDepositAmount?: number;
 }
 
 /** 租期展示文本：无结束日（自动续租的不定期租约）显示「不定期」 */
@@ -163,7 +160,7 @@ export default function LeaseDetailPage() {
   });
   const renewMutation = useLeasesControllerRenew({
     mutation: {
-      onSuccess: onSuccess('续租成功，已生成新租约并结转押金'),
+      onSuccess: onSuccess('原合同续约成功'),
       onError: showError,
     },
   });
@@ -188,8 +185,10 @@ export default function LeaseDetailPage() {
     lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
   const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
   const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
-  const canUpdate = status === 'ACTIVE';
-  const canRenewOrTerminate = status === 'ACTIVE' || status === 'EXPIRED';
+  const canUpdate = status === 'ACTIVE' || status === 'RENEWING';
+  const canRenewOrTerminate =
+    !lease.isTerminating &&
+    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(status);
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease.endDate === null || lease.endDate === undefined;
   const autoRenewText = lease.autoRenew
@@ -220,8 +219,6 @@ export default function LeaseDetailPage() {
       paymentDay: lease.paymentDay,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
-      roomDepositAmount: lease.depositAmount,
-      keyDepositAmount: lease.keyDepositAmount,
     });
     setActiveModal('renew');
   };
@@ -274,14 +271,6 @@ export default function LeaseDetailPage() {
       values.powerUnitPrice !== null
         ? { powerUnitPrice: values.powerUnitPrice }
         : {}),
-      ...(values.roomDepositAmount !== undefined &&
-      values.roomDepositAmount !== null
-        ? { roomDepositAmount: values.roomDepositAmount }
-        : {}),
-      ...(values.keyDepositAmount !== undefined &&
-      values.keyDepositAmount !== null
-        ? { keyDepositAmount: values.keyDepositAmount }
-        : {}),
     };
     renewMutation.mutate({ id, data: dto });
   };
@@ -295,7 +284,7 @@ export default function LeaseDetailPage() {
           <>
             <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
             {lease.hasExpired && <StatusTag tone="red">已过期</StatusTag>}
-            {isOpenEnded && <StatusTag tone="blue">自动续租中</StatusTag>}
+            {isOpenEnded && <StatusTag tone="blue">不定期</StatusTag>}
           </>
         }
         sub={
@@ -307,15 +296,7 @@ export default function LeaseDetailPage() {
         }
         actions={
           <Space wrap>
-            {status === 'PENDING_PAYMENT' && (
-              <Button
-                type="primary"
-                onClick={() => void navigate(`/bills?leaseId=${id}`)}
-              >
-                登记首期款
-              </Button>
-            )}
-            {status === 'TERMINATING' && (
+            {lease.isTerminating && (
               <Button
                 type="primary"
                 onClick={() => void navigate('/checkouts?status=INSPECTED')}
@@ -329,14 +310,9 @@ export default function LeaseDetailPage() {
               </Button>
             )}
             {canUpdate && <Button onClick={openUpdate}>变更</Button>}
-            {canRenewOrTerminate &&
-              (isOpenEnded ? (
-                <Tooltip title="自动续租中的不定期租约无结束日，请先在「变更」中补定结束日后再续租">
-                  <Button disabled>续租</Button>
-                </Tooltip>
-              ) : (
-                <Button onClick={openRenew}>续租</Button>
-              ))}
+            {canRenewOrTerminate && (
+              <Button onClick={openRenew}>原合同续约</Button>
+            )}
             {canRenewOrTerminate && (
               <TransferLeaseButton
                 lease={lease}
@@ -389,15 +365,18 @@ export default function LeaseDetailPage() {
                 <Descriptions.Item label="租客">
                   {lease.tenant?.name}（{lease.tenant?.phone}）
                 </Descriptions.Item>
+                <Descriptions.Item label="原始签约到期日">
+                  {formatDate(lease.signedEndDate)}
+                </Descriptions.Item>
                 <Descriptions.Item label="起止日期">
                   {periodText(lease.startDate, lease.endDate)}
                 </Descriptions.Item>
                 <Descriptions.Item label="到期自动续租">
                   {isOpenEnded ? (
                     <span style={{ color: 'var(--primary)' }}>
-                      自动续租中（不定期）
+                      自动续约中（不定期）
                       {lease.originalEndDate &&
-                        ` · 原结束日 ${formatDate(lease.originalEndDate)}`}
+                        ` · 上次固定期到期日 ${formatDate(lease.originalEndDate)}`}
                     </span>
                   ) : (
                     <Space>
@@ -740,8 +719,7 @@ export default function LeaseDetailPage() {
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
-          续租将生成一条 RENEWED
-          关联的新租约，原租约押金自动结转到新租约；新租约沿用当前「到期自动续租」设置，生成后可在新租约详情中调整。
+          续约沿用原合同编号、押金和历史账单。到期未提出退房时，自动进入不定期续约。
         </Typography.Paragraph>
         <Form<RenewForm>
           form={renewForm}
@@ -751,7 +729,7 @@ export default function LeaseDetailPage() {
         >
           <Form.Item
             name="endDate"
-            label="新租约结束日期"
+            label="续约后约定到期日"
             rules={[{ required: true, message: '请选择结束日期' }]}
           >
             <DatePicker style={{ width: '100%' }} />
@@ -787,14 +765,7 @@ export default function LeaseDetailPage() {
               </>
             )}
           </Space>
-          <Space size={16} wrap>
-            <Form.Item name="roomDepositAmount" label="房租押金（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-            <Form.Item name="keyDepositAmount" label="钥匙押金（元，可选）">
-              <InputNumber min={0} precision={2} style={{ width: 160 }} />
-            </Form.Item>
-          </Space>
+          <Space size={16} wrap></Space>
         </Form>
       </Modal>
     </div>

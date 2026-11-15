@@ -1,3 +1,5 @@
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
 import {
   Button,
   Collapse,
@@ -14,7 +16,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
   useInvestmentsControllerCreate,
-  useInvestmentsControllerList,
+  investmentsControllerList,
+  getInvestmentsControllerListQueryKey,
   useInvestmentsControllerRemove,
   useInvestmentsControllerUpdate,
   type CreateInvestmentScenarioDto,
@@ -121,9 +124,10 @@ export default function InvestmentPanel({
     useState<InvestmentScenarioDto | null>(null);
   const [compareVisible, setCompareVisible] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
-  const query = useInvestmentsControllerList(
-    { keyword: keyword || undefined, page, pageSize: 20 },
+  const query = useCardList(
+    investmentsControllerList,
+    getInvestmentsControllerListQueryKey,
+    { keyword: keyword || undefined, pageSize: 20 },
     { query: { enabled: canView } },
   );
   const scenarios = query.data?.data.items ?? [];
@@ -205,12 +209,11 @@ export default function InvestmentPanel({
               value={keyword}
               onChange={(value) => {
                 setKeyword(value);
-                setPage(1);
               }}
             />
             <AsyncContent
               loading={query.isLoading}
-              error={query.error}
+              error={query.isFetchNextPageError ? null : query.error}
               empty={!scenarios.length}
               onRetry={() => void query.refetch()}
             >
@@ -268,20 +271,7 @@ export default function InvestmentPanel({
                 ))}
               </div>
             </AsyncContent>
-            <div className="inline-actions pagination-actions">
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                上一页
-              </Button>
-              <span className="metric-label">
-                第 {page} / {Math.max(1, Math.ceil(total / 20))} 页
-              </span>
-              <Button
-                disabled={page * 20 >= total}
-                onClick={() => setPage(page + 1)}
-              >
-                下一页
-              </Button>
-            </div>
+            <CardListLoader query={query} />
           </>
         ) : (
           <p className="empty-hint">

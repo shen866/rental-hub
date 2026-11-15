@@ -329,7 +329,7 @@ describe('ApartmentMasterLeaseImporter.check', () => {
 });
 
 describe('ApartmentMasterLeaseImporter.execute', () => {
-  it('新建公寓与房东：写入编号、合同直接生效、游标预置到接管起点、公寓联动交付', async () => {
+  it('新建公寓与房东：写入编号、合同直接生效、游标预置到接管起点、公寓随合同启用', async () => {
     const { repos, manager, importer, apartmentsService } = setup();
     const { outcomes, warnings } = await importer.execute(
       manager,
@@ -349,7 +349,6 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       unknown
     >;
     expect(leaseSave.status).toBe(MasterLeaseStatus.ACTIVE);
-    expect(leaseSave.deliveredAt).toBeInstanceOf(Date);
     // 2024-03-01 起租月付，首个不早于 2026-09-16 的出账日是 2026-10-01
     expect(leaseSave.billingFromDate).toEqual(new Date('2026-10-01T00:00:00Z'));
     expect(leaseSave.nextBillingDate).toEqual(new Date('2026-10-01T00:00:00Z'));

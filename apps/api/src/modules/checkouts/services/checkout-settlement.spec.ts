@@ -9,6 +9,7 @@ import {
   buildLiabilityItems,
   buildTerminationResult,
   isEarlyTermination,
+  terminationLiabilityEndDate,
   resolvePenaltyAmounts,
   settlementNetAmountOf,
 } from './checkout-settlement';
@@ -19,6 +20,56 @@ import {
 } from '../testing/checkout-test-harness';
 
 describe('checkout-settlement（退租结算纯计算）', () => {
+  describe('原约日期与续约责任', () => {
+    it.each([
+      [utc('2025-03-31'), null, utc('2025-06-30'), utc('2025-06-30')],
+      [null, utc('2025-06-30'), utc('2025-06-30'), utc('2025-06-30')],
+      [utc('2025-12-31'), null, utc('2025-06-30'), utc('2025-12-31')],
+      [null, null, null, null],
+    ])(
+      '责任期限保留原约与后续固定期承诺',
+      (endDate, originalEndDate, signedEndDate, expected) => {
+        expect(
+          terminationLiabilityEndDate({
+            endDate,
+            originalEndDate,
+            signedEndDate,
+          }),
+        ).toEqual(expected);
+      },
+    );
+
+    it.each([
+      ['2025-06-29', true, 3000],
+      ['2025-06-30', false, 0],
+      ['2025-07-01', false, 0],
+    ] as const)(
+      '经营方在 %s 解约按原约期限计算额外赔偿',
+      (date, expectedEarly, amount) => {
+        const lease = {
+          endDate: null,
+          originalEndDate: utc('2025-06-30'),
+          signedEndDate: utc('2025-06-30'),
+        };
+        const isEarly = isEarlyTermination(
+          terminationLiabilityEndDate(lease),
+          utc(date),
+        );
+        expect(isEarly).toBe(expectedEarly);
+        expect(
+          resolvePenaltyAmounts({
+            depositAmount: 3000,
+            isEarly,
+            terminationReason: TerminationReason.LANDLORD,
+          }),
+        ).toEqual({
+          tenantPenaltyAmount: 0,
+          landlordCompensationAmount: amount,
+        });
+      },
+    );
+  });
+
   describe('isEarlyTermination', () => {
     it.each([
       [utc('2025-06-30'), utc('2025-03-15'), true],

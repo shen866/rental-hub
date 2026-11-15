@@ -1,3 +1,4 @@
+import { leaseLiabilityEndDate } from '../../lib/lease';
 import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -13,7 +14,7 @@ import {
 } from '@rental-hub/api-client';
 import type { Checkout, Settlement } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
@@ -96,13 +97,16 @@ export default function CheckoutDetailPage() {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  usePageTitle(
-    '退租结算',
-    checkout?.leaseId ? `/leases/${checkout.leaseId}` : '/',
+  const pageHeader = (
+    <PageHeader
+      title={'退租结算'}
+      back={checkout?.leaseId ? `/leases/${checkout.leaseId}` : '/'}
+    />
   );
 
   return (
     <div className="page">
+      {pageHeader}
       {!canView ? (
         <Section title="退租结算">
           <p className="empty-hint">当前账号没有查看验收单的权限。</p>
@@ -186,6 +190,28 @@ export default function CheckoutDetailPage() {
                             value:
                               checkoutStatusLabels[checkout.status] ??
                               checkout.status,
+                          },
+                          {
+                            label: '原始签约到期日',
+                            value: formatDate(
+                              checkout.settlement?.signedEndDate ??
+                                checkout.lease?.signedEndDate,
+                            ),
+                          },
+                          {
+                            label: '责任判断到期日',
+                            value: formatDate(
+                              checkout.settlement?.liabilityEndDate ??
+                                (checkout.lease
+                                  ? leaseLiabilityEndDate(checkout.lease)
+                                  : undefined),
+                            ),
+                          },
+                          {
+                            label: '经营方赔偿',
+                            value: formatMoney(
+                              checkout.settlement?.landlordCompensationAmount,
+                            ),
                           },
                           {
                             label: '轧差结果',

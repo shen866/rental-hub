@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { authControllerChangePassword } from '@rental-hub/api-client';
 import { useAuth } from '../../auth/AuthContext';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
 
@@ -15,7 +15,7 @@ interface PasswordForm {
 
 /** 修改当前用户密码，成功后要求重新登录。 */
 export default function ChangePasswordPage() {
-  usePageTitle('修改密码', '/settings');
+  const pageHeader = <PageHeader title={'修改密码'} back={'/more'} />;
   const navigate = useNavigate();
   const { signOut } = useAuth();
   const mutation = useMutation({
@@ -42,6 +42,7 @@ export default function ChangePasswordPage() {
   };
   return (
     <div className="page">
+      {pageHeader}
       <Section title="账号安全">
         <Form
           onFinish={submit}

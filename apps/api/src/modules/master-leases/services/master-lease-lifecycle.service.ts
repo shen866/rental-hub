@@ -22,7 +22,7 @@ import {
 export class MasterLeaseLifecycleService {
   constructor(private readonly outbox: OutboxPublisher) {}
 
-  /** 创建强制清退任务时进入 TERMINATING；仅 ACTIVE/EXPIRED 可进入。 */
+  /** 创建强制清退任务时锁定合同，合同业务状态保持不变。 */
   async startTermination(
     manager: EntityManager,
     masterLeaseId: string,
@@ -31,8 +31,9 @@ export class MasterLeaseLifecycleService {
       {
         id: masterLeaseId,
         status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
+        isTerminating: false,
       },
-      { status: MasterLeaseStatus.TERMINATING },
+      { isTerminating: true },
     );
     if (!result.affected) {
       throw new BadRequestException('仅生效中的拿房合同可以强制清退');
@@ -40,7 +41,7 @@ export class MasterLeaseLifecycleService {
   }
 
   /**
-   * 完成终止：ACTIVE/EXPIRED/TERMINATING → TERMINATED，并发布 MasterLeaseTerminated。
+   * 完成终止：ACTIVE/EXPIRED → TERMINATED，并发布 MasterLeaseTerminated。
    * 已是 TERMINATED 时幂等返回（供任务重试恢复），不重复发布事件。
    */
   async completeTermination(
@@ -50,12 +51,13 @@ export class MasterLeaseLifecycleService {
     const result = await manager.getRepository(MasterLease).update(
       {
         id: masterLeaseId,
-        status: In([
-          ...EFFECTIVE_MASTER_LEASE_STATUSES,
-          MasterLeaseStatus.TERMINATING,
-        ]),
+        status: In(EFFECTIVE_MASTER_LEASE_STATUSES),
       },
-      { status: MasterLeaseStatus.TERMINATED, terminatedAt: new Date() },
+      {
+        status: MasterLeaseStatus.TERMINATED,
+        isTerminating: false,
+        terminatedAt: new Date(),
+      },
     );
     if (!result.affected) {
       const current = await manager
@@ -76,8 +78,8 @@ export class MasterLeaseLifecycleService {
   }
 
   /**
-   * 结算作废恢复：TERMINATED/TERMINATING → ACTIVE/EXPIRED（按结束日是否已过）。
-   * 返回恢复后的完整合同供公寓重算状态；已续租及其他不可恢复状态直接冲突失败。
+   * 结算作废恢复：TERMINATED 或清退中的合同 → ACTIVE/EXPIRED（按结束日是否已过）。
+   * 返回恢复后的完整合同供公寓重算状态；其他不可恢复状态直接冲突失败。
    */
   async restoreAfterTerminationVoid(
     manager: EntityManager,
@@ -94,16 +96,11 @@ export class MasterLeaseLifecycleService {
     if (!masterLease) {
       throw new NotFoundException('拿房合同不存在，无法作废退房');
     }
-    if (masterLease.status === MasterLeaseStatus.RENEWED) {
-      throw new ConflictException('拿房合同已续租，不能作废原退房并恢复合同');
-    }
     if (
       masterLease.status !== MasterLeaseStatus.TERMINATED &&
-      masterLease.status !== MasterLeaseStatus.TERMINATING
+      !masterLease.isTerminating
     ) {
-      throw new ConflictException(
-        `拿房合同当前状态 ${masterLease.status} 不允许恢复，不能作废退房`,
-      );
+      throw new ConflictException('合同当前不允许恢复，不能作废退房');
     }
     const previousStatus = masterLease.status;
     const restoredStatus = startOfDay(masterLease.endDate).isBefore(
@@ -117,6 +114,7 @@ export class MasterLeaseLifecycleService {
       {
         status: restoredStatus,
         terminatedAt: null,
+        isTerminating: false,
       },
     );
     if (result.affected !== 1) {
@@ -129,6 +127,7 @@ export class MasterLeaseLifecycleService {
         ...masterLease,
         status: restoredStatus,
         terminatedAt: null,
+        isTerminating: false,
       },
     };
   }
@@ -159,16 +158,5 @@ export class MasterLeaseLifecycleService {
       .andWhere('"nextBillingDate" IS NULL OR "nextBillingDate" > :billingDate')
       .setParameters({ masterLeaseId, billingDate })
       .execute();
-  }
-
-  /** 确认实际交付：写入合同 deliveredAt */
-  async markDelivered(
-    manager: EntityManager,
-    masterLeaseId: string,
-    deliveredAt: Date,
-  ): Promise<void> {
-    await manager
-      .getRepository(MasterLease)
-      .update(masterLeaseId, { deliveredAt });
   }
 }

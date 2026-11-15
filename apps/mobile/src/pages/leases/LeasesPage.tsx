@@ -1,4 +1,7 @@
-import { Button, SearchBar, Selector, Tabs } from 'antd-mobile';
+import EntityPicker from '../../components/EntityPicker';
+import PageHeader from '../../components/PageHeader';
+import ModuleNav from '../../components/ModuleNav';
+import { Button, SearchBar, Tabs } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -15,8 +18,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
 import {
-  hasLeaseExpired,
-  isExpiringLease,
   leaseSegments,
   matchesLeaseSegment,
   type LeaseSegment,
@@ -99,36 +100,34 @@ export default function LeasesPage() {
 
   return (
     <div className="page">
+      <PageHeader
+        title="租务"
+        right={
+          canManage &&
+          canViewRooms && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => void navigate('/leases/new')}
+            >
+              新建租约
+            </Button>
+          )
+        }
+      />
+      <ModuleNav module="rental" />
       {!canView ? (
         <Section title="租约">
           {canManage && canViewRooms ? (
-            <>
-              <p className="empty-hint">
-                当前账号可新建租约，但没有查看现有租约的权限。
-              </p>
-              <Button
-                block
-                color="primary"
-                onClick={() => void navigate('/leases/new')}
-              >
-                新建租约
-              </Button>
-            </>
+            <p className="empty-hint">
+              当前账号可新建租约，但没有查看现有租约的权限。
+            </p>
           ) : (
             <p className="empty-hint">当前账号没有查看租约的权限。</p>
           )}
         </Section>
       ) : (
         <>
-          {canManage && canViewRooms && (
-            <Button
-              block
-              color="primary"
-              onClick={() => void navigate('/leases/new')}
-            >
-              新建租约
-            </Button>
-          )}
           {canViewBills && pendingByLease.error && (
             <Section title="待收汇总">
               <p className="empty-hint">待收数据加载失败。</p>
@@ -147,15 +146,18 @@ export default function LeasesPage() {
               value={keyword}
               onChange={setKeyword}
             />
-            <Selector
-              className="mobile-selector"
-              options={options}
-              value={apartmentId}
-              onChange={(value) => setApartmentId(value)}
-              showCheckMark={false}
-            />
-            {options.length > 0 && (
-              <div className="metric-label">点击公寓名称筛选，再次点击取消</div>
+            {canViewApartments && (
+              <EntityPicker
+                title="公寓"
+                placeholder="全部公寓"
+                clearable
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
+                options={options}
+                value={apartmentId}
+                onChange={(value) => setApartmentId(value)}
+              />
             )}
             <Tabs
               className="mobile-tabs"
@@ -190,13 +192,7 @@ export default function LeasesPage() {
                   status={
                     <StatusTag
                       status={lease.status}
-                      label={
-                        hasLeaseExpired(lease)
-                          ? '到期未退租'
-                          : isExpiringLease(lease)
-                            ? '即将到期'
-                            : leaseStatusLabels[lease.status]
-                      }
+                      label={leaseStatusLabels[lease.status]}
                     />
                   }
                   onClick={() => void navigate(`/leases/${lease.id}`)}
@@ -231,22 +227,29 @@ export default function LeasesPage() {
                     </div>
                   </div>
                   {canManageBills &&
-                    ['ACTIVE', 'EXPIRED', 'TERMINATED'].includes(
-                      lease.status,
-                    ) &&
+                    [
+                      'ACTIVE',
+                      'RENEWING',
+                      'PENDING_CHECKOUT',
+                      'TERMINATED',
+                    ].includes(lease.status) &&
                     (pendingMap.get(lease.id)?.collectible ?? 0) > 0 && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        fill="outline"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          void navigate(`/bills?leaseId=${lease.id}&collect=1`);
-                        }}
-                      >
-                        去收款 ·{' '}
-                        {formatMoney(pendingMap.get(lease.id)?.collectible)}
-                      </Button>
+                      <div className="card-actions">
+                        <Button
+                          size="small"
+                          color="primary"
+                          fill="outline"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void navigate(
+                              `/bills?leaseId=${lease.id}&collect=1`,
+                            );
+                          }}
+                        >
+                          去收款 ·{' '}
+                          {formatMoney(pendingMap.get(lease.id)?.collectible)}
+                        </Button>
+                      </div>
                     )}
                 </EntityCard>
               ))}

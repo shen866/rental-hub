@@ -750,13 +750,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DRAFT",
-                "PENDING_DELIVERY",
-                "DELIVERY_OVERDUE",
-                "DELIVERED",
-                "TERMINATED"
-              ]
+              "enum": ["PREPARING", "OPERATING", "PENDING", "CLOSED"]
             }
           }
         ],
@@ -1013,38 +1007,6 @@
         "tags": ["Apartments"]
       }
     },
-    "/api/v1/staff/apartments/{id}/deliver": {
-      "post": {
-        "operationId": "ApartmentsController_deliver",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "当前公寓状态不允许确认交付"
-          }
-        },
-        "summary": "确认公寓实际交付",
-        "tags": ["Apartments"]
-      }
-    },
     "/api/v1/staff/rooms": {
       "get": {
         "operationId": "RoomsController_list",
@@ -1088,7 +1050,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "PENDING_HANDOVER",
+                "PENDING_START",
                 "VACANT",
                 "RESERVED",
                 "OCCUPIED",
@@ -1096,6 +1058,22 @@
                 "RENOVATING",
                 "EXITED"
               ]
+            }
+          },
+          {
+            "name": "availableFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "availableTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1167,7 +1145,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "PENDING_HANDOVER",
+                "PENDING_START",
                 "VACANT",
                 "RESERVED",
                 "OCCUPIED",
@@ -1175,6 +1153,23 @@
                 "RENOVATING",
                 "EXITED"
               ]
+            }
+          },
+          {
+            "name": "availableFrom",
+            "required": false,
+            "in": "query",
+            "description": "创建租约时传入租期，排除与施工重叠的房间。",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "availableTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -1312,151 +1307,6 @@
         },
         "summary": "删除房间",
         "tags": ["Rooms"]
-      }
-    },
-    "/api/v1/staff/apartments/{apartmentId}/meters": {
-      "get": {
-        "operationId": "MetersController_list",
-        "parameters": [
-          {
-            "name": "apartmentId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "page",
-            "required": false,
-            "in": "query",
-            "description": "页码，从 1 开始",
-            "schema": {
-              "minimum": 1,
-              "default": 1,
-              "type": "number"
-            }
-          },
-          {
-            "name": "pageSize",
-            "required": false,
-            "in": "query",
-            "description": "每页条数",
-            "schema": {
-              "minimum": 1,
-              "maximum": 1000,
-              "default": 20,
-              "type": "number"
-            }
-          },
-          {
-            "name": "scope",
-            "required": false,
-            "in": "query",
-            "description": "按表计层级筛选（总表 / 房间分表）",
-            "schema": {
-              "type": "string",
-              "enum": ["ROOM", "APARTMENT"]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedMeter"
-                }
-              }
-            }
-          }
-        },
-        "summary": "公寓表计列表（总表 + 各房间分表，服务端分页）",
-        "tags": ["Meters"]
-      },
-      "post": {
-        "operationId": "MetersController_create",
-        "parameters": [
-          {
-            "name": "apartmentId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateMeterDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Meter"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "分表必须指定房间"
-          },
-          "404": {
-            "description": "公寓或房间不存在"
-          }
-        },
-        "summary": "创建表计",
-        "tags": ["Meters"]
-      }
-    },
-    "/api/v1/staff/apartments/{apartmentId}/meters/{meterId}": {
-      "delete": {
-        "operationId": "MetersController_remove",
-        "parameters": [
-          {
-            "name": "apartmentId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "meterId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SuccessResponseDto"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "表计不存在"
-          }
-        },
-        "summary": "删除表计",
-        "tags": ["Meters"]
       }
     },
     "/api/v1/staff/tenants": {
@@ -3045,17 +2895,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DRAFT",
-                "PENDING_PAYMENT",
-                "ACTIVE",
-                "TERMINATING",
-                "TERMINATED",
-                "TERMINATED_EARLY",
-                "EXPIRED",
-                "RENEWED",
-                "VOID"
-              ]
+              "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
             }
           },
           {
@@ -3074,7 +2914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedLease"
+                  "$ref": "#/components/schemas/PaginatedLeaseListItemResponseDto"
                 }
               }
             }
@@ -3110,7 +2950,7 @@
             "description": "房态、上游边界或计费规则校验失败"
           }
         },
-        "summary": "创建待首款租约并生成首期账单",
+        "summary": "录入已签租客合同并生成账单",
         "tags": ["Leases"]
       }
     },
@@ -3941,15 +3781,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "DRAFT",
-                "ACTIVE",
-                "EXPIRED",
-                "RENEWED",
-                "TERMINATING",
-                "TERMINATED",
-                "VOID"
-              ]
+              "enum": ["ACTIVE", "EXPIRED", "TERMINATED"]
             }
           },
           {
@@ -4070,108 +3902,6 @@
           }
         },
         "summary": "拿房合同详情",
-        "tags": ["MasterLeases"]
-      }
-    },
-    "/api/v1/staff/master-leases/{id}/activate": {
-      "post": {
-        "operationId": "MasterLeasesController_activate",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MasterLease"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "仅草稿状态的拿房合同可以激活"
-          },
-          "404": {
-            "description": "拿房合同不存在"
-          }
-        },
-        "summary": "激活拿房合同（masterLease.activate）",
-        "tags": ["MasterLeases"]
-      }
-    },
-    "/api/v1/staff/master-leases/{id}/void": {
-      "post": {
-        "operationId": "MasterLeasesController_void",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": ""
-          }
-        },
-        "summary": "作废草稿拿房合同",
-        "tags": ["MasterLeases"]
-      }
-    },
-    "/api/v1/staff/master-leases/{id}/renew": {
-      "post": {
-        "operationId": "MasterLeasesController_renew",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RenewMasterLeaseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MasterLease"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "仅生效中的拿房合同可以续租"
-          },
-          "404": {
-            "description": "拿房合同不存在"
-          }
-        },
-        "summary": "续租（masterLease.renew，RENEWED 接替 + 押金结转）",
         "tags": ["MasterLeases"]
       }
     },
@@ -5515,6 +5245,148 @@
         "tags": ["WorkOrders"]
       }
     },
+    "/api/v1/staff/renovations": {
+      "get": {
+        "operationId": "RenovationsController_list",
+        "parameters": [
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Renovation"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Renovations"]
+      },
+      "post": {
+        "operationId": "RenovationsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRenovationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renovation"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Renovations"]
+      }
+    },
+    "/api/v1/staff/renovations/{id}/start": {
+      "post": {
+        "operationId": "RenovationsController_start",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renovation"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Renovations"]
+      }
+    },
+    "/api/v1/staff/renovations/{id}/complete": {
+      "post": {
+        "operationId": "RenovationsController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renovation"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Renovations"]
+      }
+    },
+    "/api/v1/staff/renovations/{id}/cancel": {
+      "post": {
+        "operationId": "RenovationsController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Renovation"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Renovations"]
+      }
+    },
     "/api/v1/staff/imports/migration/template": {
       "get": {
         "operationId": "MigrationImportsController_downloadTemplate",
@@ -5919,7 +5791,7 @@
             }
           }
         },
-        "summary": "提交迁入：整批校验通过后同一事务先落公寓（接管交付）再落租约，启用经营",
+        "summary": "提交迁入：整批校验通过后同一事务先落公寓（接管经营）再落租约，启用经营",
         "tags": ["migration-imports"]
       }
     },
@@ -6726,6 +6598,14 @@
       "Room": {
         "type": "object",
         "properties": {
+          "rentalStatus": {
+            "enum": ["RENTED", "UNRENTED"],
+            "type": "string"
+          },
+          "maintenanceStatus": {
+            "enum": ["MAINTENANCE", "NONE"],
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -6757,7 +6637,7 @@
           },
           "status": {
             "enum": [
-              "PENDING_HANDOVER",
+              "PENDING_START",
               "VACANT",
               "RESERVED",
               "OCCUPIED",
@@ -6828,6 +6708,10 @@
       "Apartment": {
         "type": "object",
         "properties": {
+          "isRenovating": {
+            "type": "boolean",
+            "description": "当前日期内有已开工的装修工程，不改变经营状态。"
+          },
           "id": {
             "type": "string"
           },
@@ -6860,13 +6744,7 @@
             "nullable": true
           },
           "status": {
-            "enum": [
-              "DRAFT",
-              "PENDING_DELIVERY",
-              "DELIVERY_OVERDUE",
-              "DELIVERED",
-              "TERMINATED"
-            ],
+            "enum": ["PREPARING", "OPERATING", "PENDING", "CLOSED"],
             "type": "string"
           },
           "rooms": {
@@ -7043,6 +6921,10 @@
       "RoomOptionDto": {
         "type": "object",
         "properties": {
+          "isRenovating": {
+            "type": "boolean",
+            "description": "当前日期是否在装修期间"
+          },
           "id": {
             "type": "string",
             "description": "房间 id"
@@ -7053,7 +6935,7 @@
           },
           "status": {
             "enum": [
-              "PENDING_HANDOVER",
+              "PENDING_START",
               "VACANT",
               "RESERVED",
               "OCCUPIED",
@@ -7089,6 +6971,7 @@
           }
         },
         "required": [
+          "isRenovating",
           "id",
           "roomNo",
           "status",
@@ -7142,7 +7025,7 @@
           "status": {
             "type": "string",
             "enum": [
-              "PENDING_HANDOVER",
+              "PENDING_START",
               "VACANT",
               "RESERVED",
               "OCCUPIED",
@@ -7152,124 +7035,6 @@
             ]
           }
         }
-      },
-      "Meter": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "scope": {
-            "enum": ["ROOM", "APARTMENT"],
-            "type": "string"
-          },
-          "type": {
-            "enum": ["WATER", "POWER"],
-            "type": "string"
-          },
-          "roomId": {
-            "type": "string",
-            "nullable": true,
-            "description": "scope=ROOM 时有值"
-          },
-          "apartmentId": {
-            "type": "string",
-            "nullable": true,
-            "description": "scope=APARTMENT 时有值"
-          },
-          "code": {
-            "type": "string",
-            "description": "表号"
-          },
-          "initialValue": {
-            "type": "number",
-            "description": "初始读数"
-          },
-          "room": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Room"
-              }
-            ]
-          },
-          "apartment": {
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/Apartment"
-              }
-            ]
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "scope",
-          "type",
-          "code",
-          "initialValue",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "PaginatedMeter": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Meter"
-            }
-          },
-          "total": {
-            "type": "number"
-          }
-        },
-        "required": ["items", "total"]
-      },
-      "CreateMeterDto": {
-        "type": "object",
-        "properties": {
-          "scope": {
-            "type": "string",
-            "description": "安装范围；缺省按是否指定房间自动判定（房间=分表，否则=总表）",
-            "enum": ["ROOM", "APARTMENT"]
-          },
-          "type": {
-            "type": "string",
-            "enum": ["WATER", "POWER"]
-          },
-          "roomId": {
-            "type": "string",
-            "description": "scope=ROOM 时所属房间",
-            "format": "uuid"
-          },
-          "code": {
-            "type": "string",
-            "description": "表号（缺省自动生成）"
-          },
-          "initialValue": {
-            "type": "number",
-            "description": "初始读数，缺省 0",
-            "minimum": 0
-          }
-        },
-        "required": ["type"]
       },
       "TenantCurrentRoomDto": {
         "type": "object",
@@ -7913,6 +7678,12 @@
             "nullable": true,
             "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租后的「不定期」形态：无固定到期日，持续占用并出账，退租不构成违约。"
           },
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最初签署的固定租期到期日，续约及转不定期时永久保留。"
+          },
           "originalEndDate": {
             "format": "date-time",
             "type": "string",
@@ -7976,6 +7747,7 @@
               "DRAFT",
               "PENDING_PAYMENT",
               "ACTIVE",
+              "RENEWING",
               "TERMINATING",
               "TERMINATED",
               "TERMINATED_EARLY",
@@ -9891,6 +9663,80 @@
         },
         "required": ["roomId", "month", "waterValue", "powerValue"]
       },
+      "Meter": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["ROOM", "APARTMENT"]
+          },
+          "type": {
+            "type": "string",
+            "enum": ["WATER", "POWER"]
+          },
+          "roomId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=ROOM 时有值"
+          },
+          "apartmentId": {
+            "type": "string",
+            "nullable": true,
+            "description": "scope=APARTMENT 时有值"
+          },
+          "code": {
+            "type": "string",
+            "description": "表号"
+          },
+          "initialValue": {
+            "type": "number",
+            "description": "初始读数"
+          },
+          "room": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Room"
+              }
+            ]
+          },
+          "apartment": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Apartment"
+              }
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "type",
+          "code",
+          "initialValue",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "MeterReading": {
         "type": "object",
         "properties": {
@@ -10218,13 +10064,189 @@
         },
         "required": ["note"]
       },
-      "PaginatedLease": {
+      "LeaseListItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "importHandover": {
+            "nullable": true,
+            "description": "历史来源与收费接续范围，未确认项为 null",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportHandoverStateDto"
+              }
+            ]
+          },
+          "room": {
+            "$ref": "#/components/schemas/Room"
+          },
+          "tenant": {
+            "$ref": "#/components/schemas/Tenant"
+          },
+          "fees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFee"
+            }
+          },
+          "ref": {
+            "type": "string",
+            "description": "租约编号（ZL 序列，迁入租约与其外部编号一致）"
+          },
+          "id": {
+            "type": "string"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "tenantId": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "起租日期（UTC 零点的日期）"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。"
+          },
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最初签约的固定到期日，永久保留。"
+          },
+          "originalEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空）"
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "到期是否自动续租（true：到期未提出退租则自动转入不定期）"
+          },
+          "autoRenewedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最近一次到期自动续租（转入不定期）的时间"
+          },
+          "rentAmount": {
+            "type": "number",
+            "description": "每期租金"
+          },
+          "rentCycle": {
+            "type": "string",
+            "description": "付款周期",
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
+          },
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "paymentDay": {
+            "type": "number"
+          },
+          "managementFee": {
+            "type": "number"
+          },
+          "reservedUntil": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "depositAmount": {
+            "type": "number",
+            "description": "房租押金"
+          },
+          "keyDepositAmount": {
+            "type": "number",
+            "description": "钥匙押金"
+          },
+          "waterUnitPrice": {
+            "type": "number",
+            "description": "水费单价（元/吨）"
+          },
+          "powerUnitPrice": {
+            "type": "number",
+            "description": "电费单价（元/度）"
+          },
+          "status": {
+            "type": "string",
+            "description": "租约状态",
+            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
+          },
+          "isTerminating": {
+            "type": "boolean",
+            "description": "退租结算办理进度，不是合同状态。"
+          },
+          "terminatedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "退租时间"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true,
+            "description": "备注"
+          },
+          "hasExpired": {
+            "type": "boolean",
+            "description": "ACTIVE 且结束日早于今天（UTC）时为 true"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "room",
+          "tenant",
+          "fees",
+          "ref",
+          "id",
+          "roomId",
+          "tenantId",
+          "startDate",
+          "endDate",
+          "originalEndDate",
+          "autoRenew",
+          "rentAmount",
+          "rentCycle",
+          "masterLeaseId",
+          "paymentDay",
+          "managementFee",
+          "depositAmount",
+          "keyDepositAmount",
+          "waterUnitPrice",
+          "powerUnitPrice",
+          "status",
+          "isTerminating",
+          "hasExpired",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "PaginatedLeaseListItemResponseDto": {
         "type": "object",
         "properties": {
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/Lease"
+              "$ref": "#/components/schemas/LeaseListItemResponseDto"
             }
           },
           "total": {
@@ -10423,25 +10445,6 @@
               }
             ]
           },
-          "deposits": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Deposit"
-            }
-          },
-          "contracts": {
-            "description": "租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseContractResponseDto"
-            }
-          },
-          "amendments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/LeaseAmendment"
-            }
-          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -10477,6 +10480,12 @@
             "type": "string",
             "nullable": true,
             "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。"
+          },
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "最初签约的固定到期日，永久保留。"
           },
           "originalEndDate": {
             "format": "date-time",
@@ -10535,18 +10544,12 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": [
-              "DRAFT",
-              "PENDING_PAYMENT",
-              "ACTIVE",
-              "TERMINATING",
-              "TERMINATED",
-              "TERMINATED_EARLY",
-              "EXPIRED",
-              "RENEWED",
-              "VOID"
-            ],
+            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"],
             "type": "string"
+          },
+          "isTerminating": {
+            "type": "boolean",
+            "description": "退租结算办理进度，不是合同状态。"
           },
           "terminatedAt": {
             "format": "date-time",
@@ -10575,12 +10578,28 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "deposits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Deposit"
+            }
+          },
+          "contracts": {
+            "description": "租约合同照片（租客侧/房东侧，不含文件内容，预览走 contracts/:id/file 端点）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseContractResponseDto"
+            }
+          },
+          "amendments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseAmendment"
+            }
           }
         },
         "required": [
-          "deposits",
-          "contracts",
-          "amendments",
           "room",
           "tenant",
           "fees",
@@ -10602,14 +10621,22 @@
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
+          "isTerminating",
           "hasExpired",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "deposits",
+          "contracts",
+          "amendments"
         ]
       },
       "UpdateLeaseDto": {
         "type": "object",
         "properties": {
+          "rentCycle": {
+            "type": "string",
+            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
+          },
           "endDate": {
             "type": "string"
           },
@@ -10728,10 +10755,10 @@
         "properties": {
           "leaseId": {
             "type": "string",
-            "description": "新生效的衔接租约 id"
+            "description": "原合同续约返回原 id；换房时返回新合同 id"
           },
           "carried": {
-            "description": "逐笔押金结转明细",
+            "description": "换房时的押金结转明细；原合同续约为空",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RenewLeaseCarriedDepositDto"
@@ -11067,6 +11094,10 @@
       "MasterLease": {
         "type": "object",
         "properties": {
+          "isTerminating": {
+            "type": "boolean",
+            "description": "后台清退任务进行中；这是操作进度，不是合同状态。"
+          },
           "id": {
             "type": "string"
           },
@@ -11143,28 +11174,8 @@
             "format": "date-time",
             "type": "string"
           },
-          "deliveryDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "约定交付日（YYYY-MM-DD 的 date）"
-          },
-          "deliveredAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "实际交付时间"
-          },
           "status": {
-            "enum": [
-              "DRAFT",
-              "ACTIVE",
-              "EXPIRED",
-              "RENEWED",
-              "TERMINATING",
-              "TERMINATED",
-              "VOID"
-            ],
+            "enum": ["ACTIVE", "EXPIRED", "TERMINATED"],
             "type": "string"
           },
           "terminatedAt": {
@@ -11194,6 +11205,7 @@
           }
         },
         "required": [
+          "isTerminating",
           "id",
           "apartmentId",
           "landlordId",
@@ -11649,25 +11661,12 @@
             "type": "string",
             "description": "起收租日期（首个应付账期判定依据，YYYY-MM-DD；其前不产生应付）"
           },
-          "deliveryDate": {
-            "type": "string",
-            "description": "约定交付日（YYYY-MM-DD）；签约即生效时根据该日期决定公寓进入待交付/交付逾期/已交付）"
-          },
-          "isDelivered": {
-            "type": "boolean",
-            "description": "签约时是否已完成实际交付（true 则公寓直接进入 DELIVERED）"
-          },
           "escalations": {
             "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/EscalationStepDto"
             }
-          },
-          "status": {
-            "type": "string",
-            "description": "初始状态，缺省为 DRAFT",
-            "enum": ["DRAFT", "ACTIVE"]
           }
         },
         "required": [
@@ -11678,56 +11677,6 @@
           "rentCycle",
           "rentAmount"
         ]
-      },
-      "RenewMasterLeaseDto": {
-        "type": "object",
-        "properties": {
-          "endDate": {
-            "type": "string"
-          },
-          "rentAmount": {
-            "type": "number",
-            "description": "新合同整租租金（建议预填旧合同末期名义租金，由经办人定价）",
-            "minimum": 1
-          },
-          "rentCycle": {
-            "type": "string",
-            "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
-          },
-          "paymentDay": {
-            "type": "number",
-            "minimum": 1,
-            "maximum": 31
-          },
-          "depositAmount": {
-            "type": "number",
-            "description": "新合同付房东押金（缺省沿用旧合同押金金额）",
-            "minimum": 0
-          },
-          "utilityBillingMode": {
-            "type": "string",
-            "description": "新合同水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
-            "enum": ["METERED", "LANDLORD_BILL"]
-          },
-          "waterUnitPrice": {
-            "type": "number",
-            "description": "METERED 必填，LANDLORD_BILL 选填但须为正数",
-            "minimum": 1
-          },
-          "powerUnitPrice": {
-            "type": "number",
-            "description": "METERED 必填，LANDLORD_BILL 选填但须为正数",
-            "minimum": 1
-          },
-          "escalations": {
-            "description": "递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用）",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/EscalationStepDto"
-            }
-          }
-        },
-        "required": ["endDate", "rentAmount"]
       },
       "TerminateMasterLeaseDto": {
         "type": "object",
@@ -11827,6 +11776,18 @@
             "type": "boolean",
             "nullable": true,
             "description": "结算时是否提前退租；历史记录及拿房退房为空"
+          },
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "原始签约期限快照，后续续约不会覆盖。"
+          },
+          "liabilityEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "本次结算判断提前解约责任所依据的约定期限。"
           },
           "tenantPenaltyAmount": {
             "type": "number",
@@ -13595,6 +13556,93 @@
           }
         },
         "required": ["cost", "costBearer"]
+      },
+      "Renovation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "roomIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "startDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endDate": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "status": {
+            "enum": ["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
+            "type": "string"
+          },
+          "createdById": {
+            "type": "string"
+          },
+          "apartment": {
+            "$ref": "#/components/schemas/Apartment"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "apartmentId",
+          "roomIds",
+          "title",
+          "startDate",
+          "endDate",
+          "status",
+          "createdById",
+          "apartment",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateRenovationDto": {
+        "type": "object",
+        "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roomIds": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "title": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          }
+        },
+        "required": ["apartmentId", "roomIds", "title", "startDate", "endDate"]
       },
       "ImportBatch": {
         "type": "object",

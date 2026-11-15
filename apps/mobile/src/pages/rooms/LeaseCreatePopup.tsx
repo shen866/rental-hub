@@ -1,8 +1,8 @@
+import dayjs from 'dayjs';
 import {
   Button,
   Form,
   Input,
-  Picker,
   Popup,
   Selector,
   Switch,
@@ -14,6 +14,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   leasesControllerCreate,
   useMasterLeasesControllerList,
+  useRoomsControllerListOptions,
   useTenantsControllerCreate,
   useTenantsControllerList,
   type MasterLease,
@@ -25,6 +26,7 @@ import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import TenantPickerField from './TenantPickerField';
 
 interface LeaseForm {
   tenantId: string[];
@@ -67,7 +69,11 @@ export default function LeaseCreatePopup({
   roomId,
   visible,
   onClose,
+  initialStartDate,
+  initialEndDate,
 }: {
+  initialStartDate?: string;
+  initialEndDate?: string;
   room?: Room;
   roomId: string;
   visible: boolean;
@@ -76,6 +82,22 @@ export default function LeaseCreatePopup({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<LeaseForm>();
+  const leaseStart = Form.useWatch('startDate', form);
+  const leaseEnd = Form.useWatch('endDate', form);
+  const availability = useRoomsControllerListOptions(
+    {
+      apartmentId: room?.apartmentId,
+      status: 'VACANT',
+      pageSize: 1000,
+      availableFrom: leaseStart || today(),
+      availableTo: leaseEnd || leaseStart || today(),
+    },
+    { query: { enabled: visible && Boolean(room?.apartmentId) } },
+  );
+  const unavailable =
+    availability.isSuccess &&
+    !availability.data.data.items.some((item) => item.id === roomId);
+
   const [fees, setFees] = useState<{ name: string; amount: string }[]>([]);
   const [step, setStep] = useState(0);
   const [tenantCreateVisible, setTenantCreateVisible] = useState(false);
@@ -89,8 +111,8 @@ export default function LeaseCreatePopup({
     setCreatedTenants([]);
     form.setFieldsValue({
       tenantId: [],
-      startDate: today(),
-      endDate: '',
+      startDate: initialStartDate || today(),
+      endDate: initialEndDate || '',
       rentCycle: ['MONTHLY'],
       paymentDay: String(Number(today().slice(-2))),
       rentAmount: '',
@@ -104,7 +126,7 @@ export default function LeaseCreatePopup({
       autoRenew: true,
       note: '',
     });
-  }, [form, visible]);
+  }, [form, visible, initialStartDate, initialEndDate]);
   const { user } = useAuth();
   const canViewTenants = hasPermission(user, 'lease:view');
   const canManageTenants = hasPermission(user, 'lease:manage');
@@ -292,6 +314,14 @@ export default function LeaseCreatePopup({
               </span>
             ))}
           </div>
+          {unavailable && (
+            <p className="empty-hint">
+              该房间在所选租期内不可出租，请调整租期或更换房间。
+            </p>
+          )}
+          {availability.isError && (
+            <p className="empty-hint">房间可用性加载失败，请稍后重试。</p>
+          )}
           <Form
             form={form}
             initialValues={{
@@ -311,7 +341,12 @@ export default function LeaseCreatePopup({
                 {step > 0 && (
                   <Button
                     fill="outline"
-                    disabled={mutation.isPending}
+                    disabled={
+                      mutation.isPending ||
+                      availability.isFetching ||
+                      availability.isError ||
+                      unavailable
+                    }
                     onClick={() => setStep((current) => current - 1)}
                   >
                     上一步
@@ -321,7 +356,12 @@ export default function LeaseCreatePopup({
                   block
                   color="primary"
                   loading={mutation.isPending}
-                  disabled={mutation.isPending}
+                  disabled={
+                    mutation.isPending ||
+                    availability.isFetching ||
+                    availability.isError ||
+                    unavailable
+                  }
                   onClick={() =>
                     step === leaseStepTitles.length - 1
                       ? form.submit()
@@ -339,35 +379,25 @@ export default function LeaseCreatePopup({
                 label="租客"
                 rules={[{ required: true, message: '请选择租客' }]}
               >
-                <Picker columns={[options]}>
-                  {(items) => (
-                    <Button block fill="outline" color="default">
-                      {items[0]?.label ?? '请选择租客'}
-                    </Button>
-                  )}
-                </Picker>
+                <TenantPickerField
+                  options={options}
+                  loading={tenants.isLoading && canViewTenants}
+                  error={tenants.error}
+                  onRetry={() => void tenants.refetch()}
+                  onCreate={
+                    canManageTenants
+                      ? () => setTenantCreateVisible(true)
+                      : undefined
+                  }
+                />
               </Form.Item>
-              {canManageTenants && (
-                <Button
-                  block
-                  fill="outline"
-                  onClick={() => setTenantCreateVisible(true)}
-                >
-                  新增租客
-                </Button>
-              )}
               <Form.Item
                 name="startDate"
                 label="起租日期"
                 rules={[{ required: true }]}
               >
                 <DateField
-                  onChange={(value) => {
-                    form.setFieldValue(
-                      'paymentDay',
-                      String(Number(value.slice(-2))),
-                    );
-                  }}
+                  maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
                 />
               </Form.Item>
               <Form.Item

@@ -5,7 +5,7 @@ import useDashboardPullGesture from './useDashboardPullGesture';
 const DRAG_THRESHOLD = 48;
 const CLICK_TOLERANCE = 8;
 
-/** 顶部统计抽屉在文档流中展开，支持页面下拉及把手操作。 */
+/** 工作台页头兼经营统计抽屉，在文档流中展开并支持下拉及把手操作。 */
 export default function DashboardStatisticsDrawer({
   children,
 }: {
@@ -77,7 +77,7 @@ export default function DashboardStatisticsDrawer({
   };
 
   return (
-    <section className="dashboard-statistics-drawer" aria-label="经营统计">
+    <header className="dashboard-statistics-drawer" aria-label="经营统计">
       <div
         className={`dashboard-statistics-body${dragHeight !== null ? ' is-dragging' : ''}`}
         id={contentId}
@@ -109,6 +109,6 @@ export default function DashboardStatisticsDrawer({
         <span className="dashboard-statistics-grip" aria-hidden="true" />
         <span>{expanded ? '上推收起经营统计' : '下拉查看经营统计'}</span>
       </button>
-    </section>
+    </header>
   );
 }

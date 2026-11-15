@@ -1,3 +1,4 @@
+import { presentLease } from '../services/lease-presentation';
 import {
   Body,
   Controller,
@@ -22,12 +23,14 @@ import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
 import { CreateLeaseDto } from '../dto/create-lease.dto';
-import { LeaseDetailResponseDto } from '../dto/lease-response.dto';
+import {
+  LeaseDetailResponseDto,
+  LeaseListItemResponseDto,
+} from '../dto/lease-response.dto';
 import { ListLeasesQueryDto } from '../dto/list-leases-query.dto';
 import { RenewLeaseResultDto } from '../dto/renew-lease-result.dto';
 import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { UpdateLeaseDto } from '../dto/update-lease.dto';
-import { Lease } from '../entities/lease.entity';
 import { LeasesService } from '../services/leases.service';
 import { RenewLeaseService } from '../services/renew-lease.service';
 import { SignLeaseService } from '../services/sign-lease.service';
@@ -43,37 +46,38 @@ export class LeasesController {
 
   @Get()
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
-  @ApiOkResponse({ type: PaginatedResponse(Lease) })
-  list(@Query() query: ListLeasesQueryDto) {
-    return this.leasesService.list(query);
+  @ApiOkResponse({ type: PaginatedResponse(LeaseListItemResponseDto) })
+  async list(@Query() query: ListLeasesQueryDto) {
+    const result = await this.leasesService.list(query);
+    return { ...result, items: result.items.map(presentLease) };
   }
 
   @Post()
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
-  @ApiOperation({ summary: '创建待首款租约并生成首期账单' })
+  @ApiOperation({ summary: '录入已签租客合同并生成账单' })
   @ApiCreatedResponse({ type: LeaseDetailResponseDto })
   @ApiBadRequestResponse({ description: '房态、上游边界或计费规则校验失败' })
-  create(@Body() dto: CreateLeaseDto) {
-    return this.signLeaseService.execute(dto);
+  async create(@Body() dto: CreateLeaseDto) {
+    return presentLease(await this.signLeaseService.execute(dto));
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSIONS.LEASE_VIEW)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
   @ApiNotFoundResponse({ description: '租约不存在' })
-  getById(@Param('id', ParseUUIDPipe) id: string) {
-    return this.leasesService.getById(id);
+  async getById(@Param('id', ParseUUIDPipe) id: string) {
+    return presentLease(await this.leasesService.getById(id));
   }
 
   @Patch(':id')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOkResponse({ type: LeaseDetailResponseDto })
-  update(
+  async update(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: User,
     @Body() dto: UpdateLeaseDto,
   ) {
-    return this.leasesService.update(id, dto, user.id);
+    return presentLease(await this.leasesService.update(id, dto, user.id));
   }
 
   @Post(':id/void')

@@ -5,6 +5,8 @@ import {
   FileOutline,
   PayCircleOutline,
   SetOutline,
+  TeamOutline,
+  UnorderedListOutline,
 } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -32,6 +34,24 @@ const shortcuts = [
     title: '退房结算',
     path: '/checkouts?status=INSPECTED',
     icon: <FileOutline />,
+  },
+  {
+    title: '租客档案',
+    path: '/tenants',
+    icon: <TeamOutline />,
+    permissions: ['lease:view', 'lease:manage'],
+  },
+  {
+    title: '房东档案',
+    path: '/landlords',
+    icon: <TeamOutline />,
+    permissions: ['landlord:view', 'landlord:manage'],
+  },
+  {
+    title: '投资测算',
+    path: '/investments',
+    icon: <UnorderedListOutline />,
+    permissions: ['investment:view', 'investment:manage'],
   },
 ];
 
@@ -62,6 +82,10 @@ export default function DashboardActions({
     ).length,
   };
   const visibleShortcuts = shortcuts.filter((item) => {
+    if (item.permissions)
+      return item.permissions.some((permission) =>
+        hasPermission(user, permission),
+      );
     if (item.title === '新签租约')
       return (
         hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage')

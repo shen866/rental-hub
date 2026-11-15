@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  App,
   Button,
   Card,
   Descriptions,
@@ -16,7 +15,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getExpensesControllerListQueryKey,
   useExpensesControllerList,
-  useMasterLeasesControllerActivate,
   useMasterLeasesControllerGetById,
   useMasterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
@@ -27,13 +25,10 @@ import type {
 import { DetailHeader, EnumStatusTag, PageCard } from '../../components';
 import {
   enumLabel,
-  LEASE_STATUS,
+  MASTER_LEASE_STATUS,
   RENT_CYCLE,
-  UTILITY_BILLING_MODE,
 } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
-import { useErrorMessage } from '../../lib/http';
-import { RenewMasterLeaseModal } from './RenewMasterLeaseModal';
 import { TerminateMasterLeaseModal } from './TerminateMasterLeaseModal';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
@@ -57,8 +52,6 @@ function formatEscalations(tiers: MasterLeaseEscalation[] | undefined): string {
 export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
   const detailQuery = useMasterLeasesControllerGetById(id);
@@ -82,7 +75,6 @@ export default function MasterLeaseDetailPage() {
     ? deposit.paidAmount - deposit.deductedAmount - deposit.refundedAmount
     : 0;
 
-  const [renewOpen, setRenewOpen] = useState(false);
   const [terminateMode, setTerminateMode] = useState<
     'terminate' | 'force' | null
   >(null);
@@ -98,16 +90,6 @@ export default function MasterLeaseDetailPage() {
     });
   };
 
-  const activateMutation = useMasterLeasesControllerActivate({
-    mutation: {
-      onSuccess: () => {
-        message.success('合同已激活');
-        refetchDetail();
-      },
-      onError: showError,
-    },
-  });
-
   if (detailQuery.isLoading) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;
   }
@@ -119,8 +101,7 @@ export default function MasterLeaseDetailPage() {
     );
   }
 
-  const isDraft = lease.status === 'DRAFT';
-  const isActive = lease.status === 'ACTIVE';
+  const canTerminate = lease.status !== 'TERMINATED' && !lease.isTerminating;
   // 旧数据可能无该字段，缺省视为抄表结算
   const isMetered = lease.utilityBillingMode !== 'LANDLORD_BILL';
 
@@ -129,7 +110,7 @@ export default function MasterLeaseDetailPage() {
       <DetailHeader
         avatarText={lease.apartment?.name?.[0] ?? '房'}
         title={`${lease.apartment?.name ?? '未命名公寓'} · 房东 ${lease.landlord?.name ?? '-'}`}
-        tags={<EnumStatusTag map={LEASE_STATUS} value={lease.status} />}
+        tags={<EnumStatusTag map={MASTER_LEASE_STATUS} value={lease.status} />}
         sub={
           <>
             {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
@@ -140,25 +121,10 @@ export default function MasterLeaseDetailPage() {
         actions={
           <Space>
             <Popconfirm
-              title="确认激活该拿房合同？"
-              onConfirm={() => activateMutation.mutate({ id })}
-            >
-              <Button
-                type="primary"
-                disabled={!isDraft}
-                loading={activateMutation.isPending}
-              >
-                激活
-              </Button>
-            </Popconfirm>
-            <Button disabled={!isActive} onClick={() => setRenewOpen(true)}>
-              续租
-            </Button>
-            <Popconfirm
               title="确认终止该合同？"
               onConfirm={() => setTerminateMode('terminate')}
             >
-              <Button danger disabled={!isActive}>
+              <Button danger disabled={!canTerminate}>
                 终止
               </Button>
             </Popconfirm>
@@ -167,7 +133,7 @@ export default function MasterLeaseDetailPage() {
               onConfirm={() => setTerminateMode('force')}
             >
               <Tooltip title="租客还在住也强制终止合同，损失计入应付，慎用">
-                <Button danger disabled={!isActive}>
+                <Button danger disabled={!canTerminate}>
                   强制清退
                 </Button>
               </Tooltip>
@@ -192,7 +158,10 @@ export default function MasterLeaseDetailPage() {
                     {lease.landlord?.name ?? '-'}
                   </Descriptions.Item>
                   <Descriptions.Item label="状态">
-                    <EnumStatusTag map={LEASE_STATUS} value={lease.status} />
+                    <EnumStatusTag
+                      map={MASTER_LEASE_STATUS}
+                      value={lease.status}
+                    />
                   </Descriptions.Item>
                   <Descriptions.Item label="起止日期">
                     {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
@@ -205,9 +174,6 @@ export default function MasterLeaseDetailPage() {
                   </Descriptions.Item>
                   <Descriptions.Item label="付房东押金">
                     {formatAmount(lease.depositAmount)}
-                  </Descriptions.Item>
-                  <Descriptions.Item label="水电结算方式">
-                    {enumLabel(UTILITY_BILLING_MODE, lease.utilityBillingMode)}
                   </Descriptions.Item>
                   {isMetered && (
                     <>
@@ -269,13 +235,6 @@ export default function MasterLeaseDetailPage() {
           ]}
         />
       </PageCard>
-
-      <RenewMasterLeaseModal
-        open={renewOpen}
-        lease={lease}
-        onClose={() => setRenewOpen(false)}
-        onSaved={refetchDetail}
-      />
 
       <TerminateMasterLeaseModal
         open={terminateMode !== null}

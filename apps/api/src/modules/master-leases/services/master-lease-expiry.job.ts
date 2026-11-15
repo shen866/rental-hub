@@ -1,28 +1,22 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron } from '@nestjs/schedule';
-import { ActivateMasterLeaseService } from './activate-master-lease.service';
 import { ExpireMasterLeasesService } from './expire-master-leases.service';
-import { MasterLeasesService } from './master-leases.service';
+import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
 
 @Injectable()
-export class MasterLeaseExpiryJob {
+export class MasterLeaseExpiryJob implements OnApplicationBootstrap {
   private readonly logger = new Logger(MasterLeaseExpiryJob.name);
 
-  constructor(
-    private readonly expireMasterLeases: ExpireMasterLeasesService,
-    private readonly masterLeases: MasterLeasesService,
-    private readonly activateMasterLease: ActivateMasterLeaseService,
-  ) {}
+  constructor(private readonly expireMasterLeases: ExpireMasterLeasesService) {}
 
-  /** 先到生效日激活，再处理到期合同，确保周期出账基于有效上游合同。 */
+  /** 按业务日期将已超过合同结束日的合同标记为到期。 */
+  /** 启动时补齐停机期间的到期状态。 */
+  async onApplicationBootstrap(): Promise<void> {
+    await this.runDaily();
+  }
+
   @Cron('1 0 * * *', { timeZone: 'Asia/Shanghai' })
   async runDaily(): Promise<void> {
     try {
-      const dueDrafts = await this.masterLeases.findDueDrafts();
-      for (const draft of dueDrafts)
-        await this.activateMasterLease.execute(draft.id);
-      if (dueDrafts.length > 0)
-        this.logger.log(`已自动激活 ${dueDrafts.length} 份到生效日的拿房合同`);
       const result = await this.expireMasterLeases.expireMasterLeases();
       if (result.expiredCount > 0)
         this.logger.log(

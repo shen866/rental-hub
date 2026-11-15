@@ -1,11 +1,10 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Form, Input, Modal, Select, Space, Tooltip } from 'antd';
+import { App, Button, Form, Input, Modal, Select, Space, Tag } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerCreate,
-  useApartmentsControllerDeliver,
   useApartmentsControllerList,
   useApartmentsControllerRemove,
   useApartmentsControllerUpdate,
@@ -14,7 +13,6 @@ import {
 import type { Apartment, MasterLease } from '@rental-hub/api-client';
 import {
   ActionMenu,
-  ConfirmButton,
   EmptyState,
   EnumStatusTag,
   PageCard,
@@ -114,16 +112,6 @@ export default function ApartmentListPage() {
     },
   });
 
-  const deliverMutation = useApartmentsControllerDeliver({
-    mutation: {
-      onSuccess: () => {
-        message.success('操作成功');
-        refreshApartments();
-      },
-      onError: showError,
-    },
-  });
-
   const closeModal = () => {
     setModalOpen(false);
     setEditing(null);
@@ -153,28 +141,6 @@ export default function ApartmentListPage() {
     } else {
       createMutation.mutate({ data: values });
     }
-  };
-
-  /** 渲染「交付」操作：仅待交付/交付逾期的公寓可确认交付 */
-  const renderDeliverAction = (record: Apartment) => {
-    const canDeliver =
-      record.status === 'PENDING_DELIVERY' ||
-      record.status === 'DELIVERY_OVERDUE';
-    if (!canDeliver) {
-      return null;
-    }
-    return (
-      <Tooltip title="房东把房子交给你之后点这里">
-        <ConfirmButton
-          variant="link"
-          title="确认房东已交房？"
-          description="确认后公寓进入已交付状态，可以开始出租"
-          onConfirm={() => deliverMutation.mutate({ id: record.id })}
-        >
-          交付
-        </ConfirmButton>
-      </Tooltip>
-    );
   };
 
   /** 构建操作列「更多」菜单项：拿房合同跳转 + 删除（Modal 二次确认） */
@@ -243,8 +209,11 @@ export default function ApartmentListPage() {
       dataIndex: 'status',
       width: 120,
       minWidth: 90,
-      render: (value: string) => (
-        <EnumStatusTag map={APARTMENT_STATUS} value={value} />
+      render: (value: string, record) => (
+        <Space>
+          <EnumStatusTag map={APARTMENT_STATUS} value={value} />
+          {record.isRenovating && <Tag color="warning">装修中</Tag>}
+        </Space>
       ),
     },
     {
@@ -272,7 +241,6 @@ export default function ApartmentListPage() {
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {renderDeliverAction(record)}
           <Button
             type="link"
             size="small"

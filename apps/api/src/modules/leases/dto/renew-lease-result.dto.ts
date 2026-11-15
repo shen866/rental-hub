@@ -11,9 +11,9 @@ export class RenewLeaseCarriedDepositDto {
 
 /** 续租结果（lease.renew） */
 export class RenewLeaseResultDto {
-  /** 新生效的衔接租约 id */
+  /** 原合同续约返回原 id；换房时返回新合同 id */
   leaseId: string;
 
-  /** 逐笔押金结转明细 */
+  /** 换房时的押金结转明细；原合同续约为空 */
   carried: RenewLeaseCarriedDepositDto[];
 }

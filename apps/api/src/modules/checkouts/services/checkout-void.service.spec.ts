@@ -25,7 +25,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
 
   const mockRoomRestore = (restoredStatus = RoomStatus.OCCUPIED) => {
     harness.repos.room.findOne
-      .mockResolvedValueOnce({ id: 'r1', status: RoomStatus.PREPARING })
+      .mockResolvedValueOnce({ id: 'r1', status: RoomStatus.VACANT })
       .mockResolvedValueOnce({ id: 'r1', status: restoredStatus });
   };
 
@@ -97,9 +97,9 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         terminatedAt: null,
       },
     );
-    // 房间从退租整备回退为在租，并清空本次空置起点
+    // 房间从空置回退为在租，并清空本次空置起点
     expect(harness.repos.room.update).toHaveBeenCalledWith(
-      { id: 'r1', status: 'PREPARING' },
+      { id: 'r1', status: 'VACANT' },
       { status: 'OCCUPIED', vacantSince: null },
     );
   });
@@ -128,7 +128,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       { status: LeaseStatus.ACTIVE, terminatedAt: null },
     );
     expect(harness.repos.room.update).toHaveBeenCalledWith(
-      { id: 'r1', status: RoomStatus.PREPARING },
+      { id: 'r1', status: RoomStatus.VACANT },
       { status: RoomStatus.OCCUPIED, vacantSince: null },
     );
     expect(harness.repos.checkout.update).toHaveBeenCalledWith('c1', {
@@ -172,13 +172,13 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         endDate: utc('2099-12-31'),
       }),
     );
-    mockRoomRestore(RoomStatus.PREPARING);
+    mockRoomRestore(RoomStatus.VACANT);
     harness.repos.room.update.mockResolvedValue({ affected: 0 });
 
     await expect(
       service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS),
     ).rejects.toThrow(
-      new ConflictException('房间已离开整备状态，不能恢复历史租约'),
+      new ConflictException('房间已被重新使用，不能恢复历史租约'),
     );
 
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
@@ -188,7 +188,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('租客侧：不支持从 VACANT 抢占恢复，房间状态异常时整笔拒绝', async () => {
+  it('租客侧：不支持从 RESERVED 抢占恢复，房间状态异常时整笔拒绝', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({
       id: 'c1',
       leaseId: 'l1',
@@ -203,7 +203,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     );
     harness.repos.room.findOne.mockResolvedValue({
       id: 'r1',
-      status: RoomStatus.VACANT,
+      status: RoomStatus.RESERVED,
     });
 
     await expect(
@@ -302,7 +302,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     expect(harness.repos.lease.update).toHaveBeenCalledWith(
       { id: 'l1', status: LeaseStatus.TERMINATING },
       {
-        status: LeaseStatus.ACTIVE,
+        status: LeaseStatus.RENEWING,
         terminatedAt: null,
       },
     );
@@ -338,7 +338,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS),
     ).rejects.toThrow('本次退房已发生付款或押金清算，不能作废');
     expect(
-      harness.apartmentsService.setCurrentMasterLease,
+      harness.apartmentsService.restoreCurrentMasterLease,
     ).not.toHaveBeenCalled();
     expect(
       harness.apartmentsService.updateStatusFromMasterLease,
@@ -347,7 +347,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
   });
 
-  it('房东侧：已续租合同拒绝恢复且不产生部分 VOID', async () => {
+  it('房东侧：未终止合同拒绝恢复且不产生部分 VOID', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({
       id: 'c1',
       masterLeaseId: 'ml1',
@@ -358,19 +358,19 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     harness.repos.masterLease.findOne.mockResolvedValue({
       id: 'ml1',
       apartmentId: 'a1',
-      status: MasterLeaseStatus.RENEWED,
+      status: MasterLeaseStatus.EXPIRED,
       endDate: utc('2099-12-31'),
     });
 
     await expect(
       service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS),
-    ).rejects.toThrow('拿房合同已续租，不能作废原退房并恢复合同');
+    ).rejects.toThrow('合同当前不允许恢复，不能作废退房');
 
     expect(harness.repos.masterLease.update).not.toHaveBeenCalled();
     expect(harness.repos.settlement.update).not.toHaveBeenCalled();
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
     expect(
-      harness.apartmentsService.setCurrentMasterLease,
+      harness.apartmentsService.restoreCurrentMasterLease,
     ).not.toHaveBeenCalled();
     expect(
       harness.apartmentsService.updateStatusFromMasterLease,
@@ -391,8 +391,6 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       apartmentId: 'a1',
       status: MasterLeaseStatus.TERMINATED,
       endDate: utc('2099-12-31'),
-      deliveryDate: utc('2025-01-01'),
-      deliveredAt: utc('2025-01-02'),
     });
 
     await service.void('c1', '重算', 'u1', CHECKOUT_ALL_ACCESS);
@@ -401,11 +399,12 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
       { id: 'ml1', status: MasterLeaseStatus.TERMINATED },
       {
         status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
         terminatedAt: null,
       },
     );
     expect(
-      harness.apartmentsService.setCurrentMasterLease,
+      harness.apartmentsService.restoreCurrentMasterLease,
     ).toHaveBeenCalledWith('a1', 'ml1', expect.anything());
     expect(
       harness.apartmentsService.updateStatusFromMasterLease,
@@ -414,8 +413,8 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         id: 'ml1',
         apartmentId: 'a1',
         status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
         terminatedAt: null,
-        deliveredAt: utc('2025-01-02'),
       }),
       expect.anything(),
     );

@@ -41,7 +41,8 @@ export class TransferLeaseService {
       });
       if (
         !masterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
+        masterLease.isTerminating
       ) {
         throw new BadRequestException('目标上游拿房合同已失效，不能换房');
       }

@@ -14,13 +14,11 @@ import { LandlordDepositsController } from './controllers/landlord-deposits.cont
 import { MasterLease } from './entities/master-lease.entity';
 import { MasterLeaseTerminationTask } from './entities/master-lease-termination-task.entity';
 import { MasterLeaseTerminationTaskStep } from './entities/master-lease-termination-task-step.entity';
-import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { ExpireMasterLeasesService } from './services/expire-master-leases.service';
 import { MasterLeaseExpiryJob } from './services/master-lease-expiry.job';
 import { MasterLeaseTerminationTaskRunner } from './services/master-lease-termination-task.runner';
 import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
-import { RenewMasterLeaseService } from './services/renew-master-lease.service';
 import { SettleLandlordDepositService } from './services/settle-landlord-deposit.service';
 import { SignMasterLeaseService } from './services/sign-master-lease.service';
 import { TerminateMasterLeaseService } from './services/terminate-master-lease.service';
@@ -51,8 +49,6 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
   providers: [
     MasterLeasesService,
     SignMasterLeaseService,
-    ActivateMasterLeaseService,
-    RenewMasterLeaseService,
     TerminateMasterLeaseService,
     MasterLeaseTerminationTaskService,
     MasterLeaseTerminationTaskRunner,

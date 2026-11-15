@@ -1,3 +1,5 @@
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
 import {
   Button,
   Dialog,
@@ -17,7 +19,8 @@ import {
   useUsersControllerRemoveMember,
   useUsersControllerUpdateMember,
   useRolesControllerListRoles,
-  useUsersControllerListUsers,
+  usersControllerListUsers,
+  getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import Section from '../../components/Section';
@@ -36,10 +39,13 @@ interface MemberForm {
 /** 管理系统成员、角色分配和账号启停。 */
 export default function StaffPanel() {
   const [visible, setVisible] = useState(false);
-  const [page, setPage] = useState(1);
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
-  const users = useUsersControllerListUsers({ page, pageSize: PAGE_SIZE });
+  const users = useCardList(
+    usersControllerListUsers,
+    getUsersControllerListUsersQueryKey,
+    { pageSize: PAGE_SIZE },
+  );
   const roles = useRolesControllerListRoles({ pageSize: 1000 });
   const roleOptions = (roles.data?.data.items ?? []).map((role) => ({
     label: role.name,
@@ -84,7 +90,6 @@ export default function StaffPanel() {
   });
   const items = users.data?.data.items ?? [];
   const total = users.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
     <>
@@ -103,7 +108,7 @@ export default function StaffPanel() {
       >
         <AsyncContent
           loading={users.isLoading}
-          error={users.error}
+          error={users.isFetchNextPageError ? null : users.error}
           empty={!items.length}
           onRetry={() => void users.refetch()}
         >
@@ -170,22 +175,7 @@ export default function StaffPanel() {
             ))}
           </div>
         </AsyncContent>
-        {total > PAGE_SIZE && (
-          <div className="inline-actions pagination-actions">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span className="metric-label">
-              第 {page} / {pageCount} 页 · 共 {total} 位成员
-            </span>
-            <Button
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
+        {total > PAGE_SIZE && <CardListLoader query={users} />}
       </Section>
       <Popup
         visible={visible}

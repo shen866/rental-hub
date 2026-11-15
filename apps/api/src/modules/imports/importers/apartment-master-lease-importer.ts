@@ -447,7 +447,7 @@ export class ApartmentMasterLeaseImporter {
   }
 
   /**
-   * 拿房合同按在约接管直接生效：已交付、出账游标预置到接管出账起点，
+   * 拿房合同按在约接管直接生效：经营中、出账游标预置到接管出账起点，
    * billingFromDate 令出账引擎不补接管前应付。起收租日期缺省取合同开始日期。
    */
   private createMasterLease(
@@ -479,7 +479,6 @@ export class ApartmentMasterLeaseImporter {
       endDate: new Date(`${endKey}T00:00:00Z`),
       billingFromDate: new Date(`${anchor}T00:00:00Z`),
       nextBillingDate: new Date(`${anchor}T00:00:00Z`),
-      deliveredAt: new Date(),
       status: MasterLeaseStatus.ACTIVE,
       note: row.note ?? null,
     });

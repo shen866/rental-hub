@@ -72,7 +72,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '状态机测试公寓',
       address: '状态机测试地址',
-      status: ApartmentStatus.DELIVERED,
+      status: ApartmentStatus.OPERATING,
     });
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,
@@ -291,7 +291,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('无现金退租作废完整恢复 Lease、Room 与结算单据', async () => {
-    const fixture = await createPropertyFixture(RoomStatus.PREPARING);
+    const fixture = await createPropertyFixture(RoomStatus.VACANT);
     const lease = await createLease(fixture, LeaseStatus.TERMINATED);
     const { checkout, settlement } = await createSettledCheckout(lease.id);
 
@@ -328,7 +328,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   });
 
   it('房间已不可恢复时退租作废失败且整笔事务回滚', async () => {
-    const fixture = await createPropertyFixture(RoomStatus.VACANT);
+    const fixture = await createPropertyFixture(RoomStatus.RESERVED);
     const lease = await createLease(fixture, LeaseStatus.TERMINATED);
     const { checkout, settlement } = await createSettledCheckout(lease.id);
 
@@ -341,7 +341,9 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
           operatorId,
           CHECKOUT_ALL_ACCESS,
         ),
-    ).rejects.toThrow('房间不在退租整备状态');
+    ).rejects.toThrow(
+      '房间已被重新预定或出租，不能恢复历史租约，退租作废已回滚',
+    );
 
     expect(
       await dataSource.getRepository(Lease).findOneByOrFail({ id: lease.id }),
@@ -353,7 +355,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       await dataSource
         .getRepository(Room)
         .findOneByOrFail({ id: fixture.room.id }),
-    ).toMatchObject({ status: RoomStatus.VACANT });
+    ).toMatchObject({ status: RoomStatus.RESERVED });
     expect(
       await dataSource
         .getRepository(Checkout)

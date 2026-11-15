@@ -1,3 +1,4 @@
+import RoomStateTags from '../../components/RoomStateTags';
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   App,
@@ -17,13 +18,12 @@ import {
   useRoomsControllerUpdate,
 } from '@rental-hub/api-client';
 import type { Apartment, Room, UpdateRoomDto } from '@rental-hub/api-client';
-import { EnumStatusTag, ResizableTable } from '../../components';
+import { ResizableTable } from '../../components';
 import type { ResizableColumnType } from '../../components';
 import {
   enumOptions,
   ROOM_FURNISHING,
   ROOM_LAYOUT,
-  ROOM_STATUS,
 } from '../../constants/enums';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
@@ -86,16 +86,6 @@ export default function ApartmentRoomsTab({
         setRoomModalOpen(false);
         setEditingRoom(null);
         roomForm.resetFields();
-        onChanged();
-      },
-      onError: showError,
-    },
-  });
-
-  const updateAvailabilityMutation = useRoomsControllerUpdate({
-    mutation: {
-      onSuccess: () => {
-        message.success('房间状态已更新');
         onChanged();
       },
       onError: showError,
@@ -169,9 +159,7 @@ export default function ApartmentRoomsTab({
       dataIndex: 'status',
       width: 100,
       minWidth: 80,
-      render: (value: string) => (
-        <EnumStatusTag map={ROOM_STATUS} value={value} />
-      ),
+      render: (_, room) => <RoomStateTags room={room} />,
     },
     {
       title: '目标租金',
@@ -197,44 +185,6 @@ export default function ApartmentRoomsTab({
       fixed: 'right',
       render: (_, record) => (
         <Space>
-          {(record.status === 'PREPARING' ||
-            record.status === 'RENOVATING') && (
-            <Button
-              type="link"
-              size="small"
-              disabled={!canEdit}
-              loading={
-                updateAvailabilityMutation.isPending &&
-                updateAvailabilityMutation.variables?.id === record.id
-              }
-              onClick={() =>
-                updateAvailabilityMutation.mutate({
-                  id: record.id,
-                  data: { status: 'VACANT' },
-                })
-              }
-            >
-              {record.status === 'RENOVATING' ? '装修完成' : '完成退租整备'}
-            </Button>
-          )}
-          {record.status === 'VACANT' && (
-            <Popconfirm
-              title="将该房间标记为装修中？"
-              description="装修完成前，房间不能签约出租。"
-              okText="确认"
-              cancelText="取消"
-              onConfirm={() =>
-                updateAvailabilityMutation.mutate({
-                  id: record.id,
-                  data: { status: 'RENOVATING' },
-                })
-              }
-            >
-              <Button type="link" size="small" disabled={!canEdit}>
-                设为装修中
-              </Button>
-            </Popconfirm>
-          )}
           <Button
             type="link"
             size="small"

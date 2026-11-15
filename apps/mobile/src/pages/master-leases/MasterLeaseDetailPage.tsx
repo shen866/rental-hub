@@ -1,12 +1,10 @@
-import { Button, Collapse, Dialog, Toast } from 'antd-mobile';
+import { Button, Collapse } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useExpensesControllerList,
-  useMasterLeasesControllerActivate,
   useMasterLeasesControllerGetById,
-  useMasterLeasesControllerVoid,
 } from '@rental-hub/api-client';
 import type { MasterLease } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
@@ -14,30 +12,15 @@ import DescriptionList from '../../components/DescriptionList';
 import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import {
-  businessToday,
-  formatDate,
-  formatMoney,
-  getErrorMessage,
-} from '../../lib/format';
-import { rentCycleLabels } from '../../lib/labels';
+import { formatDate, formatMoney } from '../../lib/format';
+import { rentCycleLabels, masterLeaseStatusLabels } from '../../lib/labels';
 import LandlordDepositSummary from '../apartments/LandlordDepositSummary';
-import MasterLeaseRenewPopup from '../apartments/MasterLeaseRenewPopup';
 import MasterLeaseTerminationPopup from '../apartments/MasterLeaseTerminationPopup';
 
-const statusLabels: Record<string, string> = {
-  DRAFT: '草稿',
-  ACTIVE: '履约中',
-  EXPIRED: '已到期',
-  TERMINATING: '清退中',
-  RENEWED: '已续租',
-  TERMINATED: '已终止',
-  VOID: '已作废',
-};
-
+/** 按生效周期展示合同约定的租金递增档位。 */
 function formatEscalations(lease: MasterLease) {
   if (!lease.escalations?.length) return '无';
   return [...lease.escalations]
@@ -55,12 +38,10 @@ export default function MasterLeaseDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [renewVisible, setRenewVisible] = useState(false);
   const [terminateVisible, setTerminateVisible] = useState(false);
   const { user } = useAuth();
   const canView = hasPermission(user, 'master_lease:view');
   const canManage = hasPermission(user, 'master_lease:manage');
-  const canVoid = hasPermission(user, 'contract:void');
   const canViewExpenses = hasPermission(user, 'expense:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
   const query = useMasterLeasesControllerGetById(id, {
@@ -71,40 +52,22 @@ export default function MasterLeaseDetailPage() {
     { query: { enabled: canView && canViewExpenses } },
   );
   const lease = query.data?.data;
-  const canActivate = Boolean(
-    lease && lease.status === 'DRAFT' && lease.startDate <= businessToday(),
-  );
   const refresh = async () => {
     await queryClient.invalidateQueries();
   };
-  const activate = useMasterLeasesControllerActivate({
-    mutation: {
-      onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '合同已激活' });
-        await refresh();
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
-  const voidContract = useMasterLeasesControllerVoid({
-    mutation: {
-      onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '草稿合同已作废' });
-        await refresh();
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
-  usePageTitle(
-    lease ? `拿房合同 · ${lease.apartment?.name ?? ''}` : '拿房合同详情',
-    '/master-leases',
+  const pageHeader = (
+    <PageHeader
+      title={
+        lease ? `拿房合同 · ${lease.apartment?.name ?? ''}` : '拿房合同详情'
+      }
+      back={'/master-leases'}
+    />
   );
 
   if (!canView) {
     return (
       <div className="page">
+        {pageHeader}
         <Section title="拿房合同详情">
           <p className="empty-hint">当前账号没有查看拿房合同的权限。</p>
         </Section>
@@ -114,6 +77,7 @@ export default function MasterLeaseDetailPage() {
 
   return (
     <div className="page">
+      {pageHeader}
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -127,7 +91,7 @@ export default function MasterLeaseDetailPage() {
               extra={
                 <StatusTag
                   status={lease.status}
-                  label={statusLabels[lease.status] ?? lease.status}
+                  label={masterLeaseStatusLabels[lease.status] ?? lease.status}
                 />
               }
             >
@@ -155,13 +119,6 @@ export default function MasterLeaseDetailPage() {
                         label: '付房东押金',
                         value: formatMoney(lease.depositAmount),
                       },
-                      {
-                        label: '水电结算方式',
-                        value:
-                          lease.utilityBillingMode === 'LANDLORD_BILL'
-                            ? '按房东账单'
-                            : '按总表读数',
-                      },
                       ...(lease.utilityBillingMode === 'LANDLORD_BILL'
                         ? []
                         : [
@@ -180,21 +137,7 @@ export default function MasterLeaseDetailPage() {
                           lease.rentStartDate ?? lease.startDate,
                         ),
                       },
-                      {
-                        label: '约定交付日',
-                        value: formatDate(
-                          lease.deliveryDate ?? lease.startDate,
-                        ),
-                      },
-                      {
-                        label: '实际交付时间',
-                        value: formatDate(lease.deliveredAt),
-                      },
-                      { label: '递增档位', value: formatEscalations(lease) },
-                      {
-                        label: '终止时间',
-                        value: formatDate(lease.terminatedAt),
-                      },
+                      { label: '租金递增', value: formatEscalations(lease) },
                     ]}
                   />
                 </Collapse.Panel>
@@ -230,80 +173,9 @@ export default function MasterLeaseDetailPage() {
                 )}
               </div>
             </Section>
-            {lease.status === 'DRAFT' && (canManage || canVoid) && (
-              <Section title="草稿办理">
-                {canManage && !canActivate && (
-                  <p className="empty-hint">合同将在生效日自动激活</p>
-                )}
-                <div className="inline-actions">
-                  {canManage && canActivate && (
-                    <Button
-                      color="primary"
-                      loading={activate.isPending}
-                      disabled={activate.isPending || voidContract.isPending}
-                      onClick={() => activate.mutate({ id: lease.id })}
-                    >
-                      激活合同
-                    </Button>
-                  )}
-                  {canVoid && (
-                    <Button
-                      color="danger"
-                      fill="outline"
-                      loading={voidContract.isPending}
-                      disabled={voidContract.isPending || activate.isPending}
-                      onClick={async () => {
-                        if (
-                          await Dialog.confirm({
-                            content: '确认作废该草稿拿房合同？',
-                          })
-                        )
-                          voidContract.mutate({ id: lease.id });
-                      }}
-                    >
-                      作废草稿
-                    </Button>
-                  )}
-                </div>
-              </Section>
+            {lease.depositAmount > 0 && (
+              <LandlordDepositSummary masterLeaseId={lease.id} />
             )}
-            {canManage &&
-              ['ACTIVE', 'EXPIRED', 'TERMINATING'].includes(lease.status) && (
-                <Section title="合同办理">
-                  <div className="inline-actions">
-                    {lease.status !== 'TERMINATING' ? (
-                      <>
-                        <Button
-                          color="primary"
-                          onClick={() => setRenewVisible(true)}
-                        >
-                          续租
-                        </Button>
-                        <Button
-                          color="danger"
-                          fill="outline"
-                          onClick={() => setTerminateVisible(true)}
-                        >
-                          退房 / 强制清退
-                        </Button>
-                      </>
-                    ) : (
-                      <Button
-                        color="danger"
-                        fill="outline"
-                        onClick={() => setTerminateVisible(true)}
-                      >
-                        查看清退进度
-                      </Button>
-                    )}
-                  </div>
-                </Section>
-              )}
-            {lease.depositAmount > 0 &&
-              lease.status !== 'DRAFT' &&
-              lease.status !== 'VOID' && (
-                <LandlordDepositSummary masterLeaseId={lease.id} />
-              )}
             {canViewExpenses && (
               <Section title="最近应付记录">
                 <AsyncContent
@@ -336,23 +208,25 @@ export default function MasterLeaseDetailPage() {
               </Section>
             )}
             {canManage && ['ACTIVE', 'EXPIRED'].includes(lease.status) && (
-              <MasterLeaseRenewPopup
+              <MasterLeaseTerminationPopup
                 lease={lease}
-                visible={renewVisible}
-                onClose={() => setRenewVisible(false)}
+                visible={terminateVisible || lease.isTerminating}
+                onClose={() => setTerminateVisible(false)}
+                canView
                 onSuccess={refresh}
               />
             )}
-            {canManage &&
-              ['ACTIVE', 'EXPIRED', 'TERMINATING'].includes(lease.status) && (
-                <MasterLeaseTerminationPopup
-                  lease={lease}
-                  visible={terminateVisible || lease.status === 'TERMINATING'}
-                  onClose={() => setTerminateVisible(false)}
-                  canView
-                  onSuccess={refresh}
-                />
-              )}
+            {canManage && lease.status !== 'TERMINATED' && (
+              <Section title="合同办理">
+                <Button
+                  color="danger"
+                  fill="outline"
+                  onClick={() => setTerminateVisible(true)}
+                >
+                  {lease.isTerminating ? '查看清退进度' : '终止合同'}
+                </Button>
+              </Section>
+            )}
           </>
         )}
       </AsyncContent>

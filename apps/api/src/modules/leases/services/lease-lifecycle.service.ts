@@ -28,7 +28,7 @@ export type LeaseWithExpiredFlag<T> = T & { hasExpired: boolean };
  * 租约生命周期（到期派生标记 + 到期分流）。
  *
  * 到期分流（F-21 自动续租）：结束日已过的生效租约在每日定时任务里二选一——
- * - 开启自动续租 → 转入「不定期」：清空 endDate，原结束日落 originalEndDate 留痕，状态保持 ACTIVE；
+ * - 开启自动续租 → 转入「不定期」：清空 endDate，原结束日落 originalEndDate 留痕，状态转为 RENEWING（续约中）；
  * - 关闭自动续租 → 转为 EXPIRED（仍占用房间，出账到退租为止）。
  */
 @Injectable()
@@ -100,7 +100,11 @@ export class LeaseLifecycleService {
     const result = await manager.getRepository(Lease).update(
       {
         id: leaseId,
-        status: In([LeaseStatus.ACTIVE, LeaseStatus.EXPIRED]),
+        status: In([
+          LeaseStatus.ACTIVE,
+          LeaseStatus.RENEWING,
+          LeaseStatus.EXPIRED,
+        ]),
       },
       { status: LeaseStatus.TERMINATING },
     );
@@ -166,7 +170,9 @@ export class LeaseLifecycleService {
       lease.endDate !== null &&
       startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
         ? LeaseStatus.EXPIRED
-        : LeaseStatus.ACTIVE;
+        : lease.endDate === null
+          ? LeaseStatus.RENEWING
+          : LeaseStatus.ACTIVE;
     const result = await manager.getRepository(Lease).update(
       { id: lease.id, status: previousStatus },
       {
@@ -216,6 +222,7 @@ export class LeaseLifecycleService {
             endDate: candidate.endDate,
           },
           {
+            status: LeaseStatus.RENEWING,
             endDate: null,
             originalEndDate: candidate.endDate,
             autoRenewedAt: renewedAt,

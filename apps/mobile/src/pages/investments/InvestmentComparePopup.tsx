@@ -65,6 +65,7 @@ export default function InvestmentComparePopup({
       <div className="form-popup">
         <h2 className="popup-title">对比测算方案</h2>
         <Selector
+          className="mobile-selector"
           multiple
           columns={1}
           value={selectedIds}

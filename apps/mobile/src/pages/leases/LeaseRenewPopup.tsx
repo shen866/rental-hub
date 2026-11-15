@@ -19,11 +19,10 @@ import { getErrorMessage } from '../../lib/format';
 const rentCycles = [
   { label: '月付', value: 'MONTHLY' },
   { label: '季付', value: 'QUARTERLY' },
-  { label: '半年付', value: 'SEMI_ANNUAL' },
   { label: '年付', value: 'YEARLY' },
 ];
 
-/** 续签为新租约，并由服务端结转押金。 */
+/** 沿用原合同续约，保留押金和账单历史。 */
 export default function LeaseRenewPopup({
   lease,
   visible,
@@ -41,7 +40,7 @@ export default function LeaseRenewPopup({
   const renew = useLeasesControllerRenew({
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '续租成功，已结转押金' });
+        Toast.show({ icon: 'success', content: '原合同已续约' });
         onClose();
         await queryClient.invalidateQueries();
       },
@@ -67,8 +66,6 @@ export default function LeaseRenewPopup({
             powerUnitPrice: Number(values.powerUnitPrice),
           }
         : {}),
-      roomDepositAmount: Number(values.roomDepositAmount),
-      keyDepositAmount: Number(values.keyDepositAmount),
       autoRenew: Boolean(values.autoRenew),
     };
     void renew.mutateAsync({ id: lease.id, data: dto });
@@ -85,7 +82,9 @@ export default function LeaseRenewPopup({
     >
       <div className="form-popup">
         <h2 className="popup-title">续签合同</h2>
-        <p className="popup-subtitle">续签会生成新租约，并结转原租约押金</p>
+        <p className="popup-subtitle">
+          续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
+        </p>
         <Form
           initialValues={{
             rentCycle: [lease.rentCycle],
@@ -94,8 +93,6 @@ export default function LeaseRenewPopup({
             paymentDay: String(lease.paymentDay),
             waterUnitPrice: String(lease.waterUnitPrice),
             powerUnitPrice: String(lease.powerUnitPrice),
-            roomDepositAmount: String(lease.depositAmount),
-            keyDepositAmount: String(lease.keyDepositAmount),
             autoRenew: lease.autoRenew,
           }}
           onFinish={submit}
@@ -113,13 +110,17 @@ export default function LeaseRenewPopup({
         >
           <Form.Item
             name="endDate"
-            label="新合同结束日期"
+            label="续约后约定到期日"
             rules={[{ required: true }]}
           >
             <DateField />
           </Form.Item>
           <Form.Item name="rentCycle" label="付款周期">
-            <Selector options={rentCycles} columns={2} />
+            <Selector
+              className="mobile-selector"
+              options={rentCycles}
+              columns={2}
+            />
           </Form.Item>
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
@@ -141,12 +142,6 @@ export default function LeaseRenewPopup({
           )}
           <Form.Item name="paymentDay" label="每月付款日">
             <Input type="number" min={1} max={31} />
-          </Form.Item>
-          <Form.Item name="roomDepositAmount" label="房租押金">
-            <Input type="number" inputMode="decimal" />
-          </Form.Item>
-          <Form.Item name="keyDepositAmount" label="钥匙押金">
-            <Input type="number" inputMode="decimal" />
           </Form.Item>
           <Form.Item
             name="autoRenew"

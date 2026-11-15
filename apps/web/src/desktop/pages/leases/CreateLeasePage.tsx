@@ -82,7 +82,7 @@ function pickMasterLease(
     })[0];
 }
 
-/** 新建待首款租约：只让用户填入住事实，单价/付款日/押金按上下文预填。 */
+/** 录入已签租约：只让用户填入住事实，单价/付款日/押金按上下文预填。 */
 export default function CreateLeasePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
@@ -90,7 +90,15 @@ export default function CreateLeasePage() {
   const [form] = Form.useForm<CreateLeaseForm>();
   const [newTenantOpen, setNewTenantOpen] = useState(false);
 
+  const leaseStart = Form.useWatch('startDate', form);
+  const leaseEnd = Form.useWatch('endDate', form);
   const roomsQuery = useRoomsControllerListOptions({
+    availableFrom:
+      leaseStart?.format('YYYY-MM-DD') ?? dayjs().format('YYYY-MM-DD'),
+    availableTo:
+      leaseEnd?.format('YYYY-MM-DD') ??
+      leaseStart?.format('YYYY-MM-DD') ??
+      dayjs().format('YYYY-MM-DD'),
     pageSize: DICTIONARY_PAGE_SIZE,
   });
   const rooms = roomsQuery.data?.data?.items ?? [];
@@ -166,7 +174,7 @@ export default function CreateLeasePage() {
         const lease = resp.data as LeaseDetailResponseDto & {
           warning?: string;
         };
-        message.success('待首款租约已创建');
+        message.success('合同已生效');
         const goDetail = () => void navigate(`/leases/${lease.id}`);
         if (lease.warning) {
           modal.warning({
@@ -235,7 +243,7 @@ export default function CreateLeasePage() {
     >
       <DetailHeader
         title="新建租约"
-        sub="只需填写入住事实；单价、付款日和押金会按公寓与房间自动预填。提交后预定房间 48 小时。"
+        sub="只需填写入住事实；单价、付款日和押金会按公寓与房间自动预填。合同录入后即记为已出租，账单单独记录收款。"
         onBack={() => void navigate('/leases')}
         actions={
           <Space>
@@ -244,6 +252,9 @@ export default function CreateLeasePage() {
               type="primary"
               htmlType="submit"
               loading={createMutation.isPending}
+              disabled={
+                roomsQuery.isFetching || roomsQuery.isError || !selectedRoom
+              }
             >
               生成首期账单
             </Button>
@@ -257,7 +268,17 @@ export default function CreateLeasePage() {
             <Form.Item
               name="roomId"
               label="房间"
-              rules={[{ required: true, message: '请选择房间' }]}
+              rules={[
+                { required: true, message: '请选择房间' },
+                {
+                  validator: (_, value: string) =>
+                    !value || vacantRooms.some((room) => room.id === value)
+                      ? Promise.resolve()
+                      : Promise.reject(
+                          new Error('该房间在所选租期内不可出租，请重新选择'),
+                        ),
+                },
+              ]}
               style={{ marginBottom: 0 }}
             >
               <RoomPicker rooms={vacantRooms} loading={roomsQuery.isLoading} />
@@ -302,6 +323,9 @@ export default function CreateLeasePage() {
               <DatePicker
                 style={{ width: '100%' }}
                 onChange={(value) => fillDates(value ?? undefined)}
+                disabledDate={(date) =>
+                  date.isAfter(dayjs().add(7, 'day'), 'day')
+                }
               />
             </Form.Item>
           </Col>
@@ -530,6 +554,9 @@ export default function CreateLeasePage() {
           type="primary"
           htmlType="submit"
           loading={createMutation.isPending}
+          disabled={
+            roomsQuery.isFetching || roomsQuery.isError || !selectedRoom
+          }
         >
           生成首期账单
         </Button>

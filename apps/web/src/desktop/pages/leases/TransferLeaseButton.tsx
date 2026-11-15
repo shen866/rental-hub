@@ -1,3 +1,4 @@
+import { leaseLiabilityEndDate } from '../../lib/checkout';
 import { useState } from 'react';
 import {
   Alert,
@@ -43,7 +44,7 @@ interface TransferForm extends SettleFormValues {
   keyDepositAmount?: number;
 }
 
-/** 同一租客换房：原房现场结算与目标房待首款租约在同一请求完成。 */
+/** 同一租客换房：原房现场结算与目标房生效合同在同一请求完成。 */
 export default function TransferLeaseButton({
   lease,
   onSuccess,
@@ -57,11 +58,18 @@ export default function TransferLeaseButton({
   const [form] = Form.useForm<TransferForm>();
   const terminateDate = Form.useWatch('terminateDate', form) ?? dayjs();
   const targetRoomId = Form.useWatch('targetRoomId', form);
+  const newEndDate = Form.useWatch('newEndDate', form);
   const isEarly = Boolean(
-    lease.endDate && terminateDate.isBefore(dayjs(lease.endDate), 'day'),
+    leaseLiabilityEndDate(lease) &&
+    terminateDate.isBefore(dayjs(leaseLiabilityEndDate(lease)), 'day'),
   );
   const roomsQuery = useRoomsControllerListOptions(
-    { pageSize: DICTIONARY_PAGE_SIZE, status: 'VACANT' },
+    {
+      pageSize: DICTIONARY_PAGE_SIZE,
+      status: 'VACANT',
+      availableFrom: terminateDate.add(1, 'day').format('YYYY-MM-DD'),
+      availableTo: newEndDate?.format('YYYY-MM-DD'),
+    },
     { query: { enabled: open } },
   );
   const apartmentsQuery = useApartmentsControllerList(
@@ -80,7 +88,7 @@ export default function TransferLeaseButton({
   const transfer = useLeaseTransferControllerTransfer({
     mutation: {
       onSuccess: () => {
-        message.success('换房成功，目标房已生成待首款租约，原押金已内部结转');
+        message.success('换房成功，目标房合同已生效，原押金已内部结转');
         setOpen(false);
         onSuccess();
       },

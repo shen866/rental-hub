@@ -1,47 +1,38 @@
-import { Button, Selector, Tabs } from 'antd-mobile';
+import ModuleNav from '../../components/ModuleNav';
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
+import { masterLeaseStatusLabels } from '../../lib/labels';
+import { Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   useLandlordsControllerList,
   useMasterLeasesControllerExpiring,
-  useMasterLeasesControllerList,
+  masterLeasesControllerList,
+  getMasterLeasesControllerListQueryKey,
   type MasterLeasesControllerListStatus,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import MasterLeaseSignPopup from '../apartments/MasterLeaseSignPopup';
+import EntityPicker from '../../components/EntityPicker';
+import MasterLeaseCreateAction from './MasterLeaseCreateAction';
 
 const PAGE_SIZE = 20;
 const statusTabs = [
   { key: 'ALL', label: '全部' },
-  { key: 'DRAFT', label: '草稿' },
   { key: 'ACTIVE', label: '生效中' },
   { key: 'EXPIRED', label: '已到期' },
-  { key: 'TERMINATING', label: '清退中' },
-  { key: 'RENEWED', label: '已续租' },
   { key: 'TERMINATED', label: '已终止' },
-  { key: 'VOID', label: '已作废' },
 ];
-const statusLabels: Record<string, string> = {
-  DRAFT: '草稿',
-  ACTIVE: '履约中',
-  EXPIRED: '已到期',
-  TERMINATING: '清退中',
-  RENEWED: '已续租',
-  TERMINATED: '已终止',
-  VOID: '已作废',
-};
-
 /** 拿房合同列表及未来到期/已到期看板。 */
 export default function MasterLeasesPage() {
-  usePageTitle('拿房合同', '/');
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'master_lease:view');
@@ -51,34 +42,32 @@ export default function MasterLeasesPage() {
   const [status, setStatus] = useState('ALL');
   const [apartmentId, setApartmentId] = useState<string[]>([]);
   const [landlordId, setLandlordId] = useState<string[]>([]);
-  const [page, setPage] = useState(1);
-  const [signVisible, setSignVisible] = useState(false);
   const expiring = useMasterLeasesControllerExpiring({
     query: { enabled: canView },
   });
-  const list = useMasterLeasesControllerList(
+  const list = useCardList(
+    masterLeasesControllerList,
+    getMasterLeasesControllerListQueryKey,
     {
       ...(status === 'ALL'
         ? {}
         : { status: status as MasterLeasesControllerListStatus }),
       apartmentId: apartmentId[0],
       landlordId: landlordId[0],
-      page,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: canView } },
   );
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
-    { query: { enabled: canManage && canViewApartments } },
+    { query: { enabled: canViewApartments && (canView || canManage) } },
   );
   const landlords = useLandlordsControllerList(
     { pageSize: 1000 },
-    { query: { enabled: canManage && canViewLandlords } },
+    { query: { enabled: canViewLandlords && (canView || canManage) } },
   );
   const items = list.data?.data.items ?? [];
   const total = list.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
     label: item.name,
     value: item.id,
@@ -90,45 +79,41 @@ export default function MasterLeasesPage() {
   const expiringSoon = expiring.data?.data.expiringSoon ?? [];
   const expired = expiring.data?.data.expired ?? [];
 
+  const pageHeader = (
+    <PageHeader
+      title="拿房合同"
+      right={
+        canManage &&
+        canViewApartments &&
+        canViewLandlords && (
+          <MasterLeaseCreateAction
+            options={apartmentOptions}
+            loading={apartments.isLoading}
+            error={apartments.error}
+            onRetry={() => void apartments.refetch()}
+            onSuccess={async () => {
+              if (canView)
+                await Promise.all([list.refetch(), expiring.refetch()]);
+            }}
+          />
+        )
+      }
+    />
+  );
+
   if (!canView) {
     return (
       <div className="page">
+        {pageHeader}
+        <ModuleNav module="property" />
         <Section title="拿房合同">
-          {canManage && canViewApartments && canViewLandlords ? (
-            <>
-              <p className="empty-hint">
-                当前账号可签订拿房合同，但没有查看已有合同的权限。
-              </p>
-              <Selector
-                className="mobile-selector"
-                options={apartmentOptions}
-                value={apartmentId}
-                onChange={setApartmentId}
-                showCheckMark={false}
-              />
-              <Button
-                block
-                color="primary"
-                disabled={!apartmentId[0]}
-                onClick={() => setSignVisible(true)}
-              >
-                签订拿房合同
-              </Button>
-              <MasterLeaseSignPopup
-                apartmentId={apartmentId[0] ?? ''}
-                visible={signVisible}
-                onClose={() => setSignVisible(false)}
-                onSuccess={() => Promise.resolve(setSignVisible(false))}
-                canViewLandlords={canViewLandlords}
-              />
-            </>
-          ) : (
-            <p className="empty-hint">
-              {canManage
-                ? '签订拿房合同还需要公寓查看和房东查看权限。'
+          <p className="empty-hint">
+            {canManage && canViewApartments && canViewLandlords
+              ? '当前账号可录入拿房合同，但没有查看已有合同的权限。'
+              : canManage
+                ? '录入拿房合同还需要公寓查看和房东查看权限。'
                 : '当前账号没有查看拿房合同的权限。'}
-            </p>
-          )}
+          </p>
         </Section>
       </div>
     );
@@ -136,6 +121,8 @@ export default function MasterLeasesPage() {
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="property" />
       <Section title="到期看板">
         <AsyncContent
           loading={expiring.isLoading}
@@ -182,36 +169,43 @@ export default function MasterLeasesPage() {
         extra={<span className="metric-label">共 {total} 份</span>}
       >
         <div className="filter-panel">
-          {canViewApartments && apartmentOptions.length > 0 && (
-            <Selector
-              className="mobile-selector"
-              options={apartmentOptions}
-              value={apartmentId}
-              onChange={(value) => {
-                setApartmentId(value);
-                setPage(1);
-              }}
-              showCheckMark={false}
-            />
-          )}
-          {canViewLandlords && landlordOptions.length > 0 && (
-            <Selector
-              className="mobile-selector"
-              options={landlordOptions}
-              value={landlordId}
-              onChange={(value) => {
-                setLandlordId(value);
-                setPage(1);
-              }}
-              showCheckMark={false}
-            />
-          )}
+          <div className="filter-controls">
+            {canViewApartments && (
+              <EntityPicker
+                title="公寓"
+                placeholder="全部公寓"
+                clearable
+                options={apartmentOptions}
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
+                value={apartmentId}
+                onChange={(value) => {
+                  setApartmentId(value);
+                }}
+              />
+            )}
+            {canViewLandlords && (
+              <EntityPicker
+                title="房东"
+                placeholder="全部房东"
+                clearable
+                options={landlordOptions}
+                loading={landlords.isLoading}
+                error={landlords.error}
+                onRetry={() => void landlords.refetch()}
+                value={landlordId}
+                onChange={(value) => {
+                  setLandlordId(value);
+                }}
+              />
+            )}
+          </div>
           <Tabs
             className="mobile-tabs"
             activeKey={status}
             onChange={(value) => {
               setStatus(value);
-              setPage(1);
             }}
           >
             {statusTabs.map((tab) => (
@@ -221,7 +215,7 @@ export default function MasterLeasesPage() {
         </div>
         <AsyncContent
           loading={list.isLoading}
-          error={list.error}
+          error={list.isFetchNextPageError ? null : list.error}
           empty={!items.length}
           onRetry={() => void list.refetch()}
         >
@@ -234,7 +228,9 @@ export default function MasterLeasesPage() {
                 status={
                   <StatusTag
                     status={lease.status}
-                    label={statusLabels[lease.status] ?? lease.status}
+                    label={
+                      masterLeaseStatusLabels[lease.status] ?? lease.status
+                    }
                   />
                 }
                 ariaLabel={`查看拿房合同 ${lease.apartment?.name ?? ''} ${lease.landlord?.name ?? ''}`}
@@ -264,48 +260,7 @@ export default function MasterLeasesPage() {
             ))}
           </div>
         </AsyncContent>
-        {total > 0 && (
-          <div className="inline-actions popup-section">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span>
-              {page} / {pageCount} 页
-            </span>
-            <Button
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
-        {canManage && canViewApartments && canViewLandlords && (
-          <>
-            {apartmentOptions.length > 0 ? (
-              <Button
-                block
-                color="primary"
-                disabled={!apartmentId[0]}
-                onClick={() => setSignVisible(true)}
-              >
-                {apartmentId[0] ? '签订拿房合同' : '先选择公寓再签约'}
-              </Button>
-            ) : (
-              <p className="empty-hint">没有可选择的公寓。</p>
-            )}
-            <MasterLeaseSignPopup
-              apartmentId={apartmentId[0] ?? ''}
-              visible={signVisible}
-              onClose={() => setSignVisible(false)}
-              onSuccess={async () => {
-                await list.refetch();
-                await expiring.refetch();
-              }}
-              canViewLandlords={canViewLandlords}
-            />
-          </>
-        )}
+        {total > 0 && <CardListLoader query={list} />}
       </Section>
     </div>
   );

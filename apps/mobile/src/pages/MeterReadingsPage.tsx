@@ -1,3 +1,4 @@
+import ModuleNav from '../components/ModuleNav';
 import {
   Button,
   Checkbox,
@@ -26,7 +27,7 @@ import MonthField from '../components/MonthField';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { currentMonth, formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
@@ -65,7 +66,7 @@ const readingLabels: Record<string, string> = {
 
 /** 分表与总表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
-  usePageTitle('抄表', '/');
+  const pageHeader = <PageHeader title={'抄表'} />;
   const { user } = useAuth();
   const canViewRooms = hasPermission(user, 'bill:view');
   const canManageRooms = hasPermission(user, 'bill:manage');
@@ -131,7 +132,7 @@ export default function MeterReadingsPage() {
     } else {
       Toast.show({
         icon: 'fail',
-        content: '没有找到对应抄表任务，可能已抄齐或未配置表计',
+        content: '没有找到对应抄表任务，可能已抄齐或当前无需抄表',
       });
     }
     setFocusConsumed(true);
@@ -230,6 +231,8 @@ export default function MeterReadingsPage() {
   if (!canViewRooms && !canViewMasters) {
     return (
       <div className="page">
+        {pageHeader}
+        <ModuleNav module="rental" />
         <Section title="抄表任务">
           <p className="empty-hint">当前账号没有查看抄表任务的权限。</p>
         </Section>
@@ -239,6 +242,8 @@ export default function MeterReadingsPage() {
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="rental" />
       <Section title="抄表任务">
         <p className="empty-hint">
           分表读数用于租客水电账单；总表读数用于房东水电应付。读数录入后由服务端重算相关账单。
@@ -433,6 +438,7 @@ export default function MeterReadingsPage() {
                 <>
                   <Form.Item name="waterTransitionKind" label="水表读数衔接">
                     <Selector
+                      className="mobile-selector"
                       options={transitionOptions}
                       value={[waterTransitionKind]}
                       onChange={(value) =>
@@ -479,6 +485,7 @@ export default function MeterReadingsPage() {
                 <>
                   <Form.Item name="powerTransitionKind" label="电表读数衔接">
                     <Selector
+                      className="mobile-selector"
                       options={transitionOptions}
                       value={[powerTransitionKind]}
                       onChange={(value) =>

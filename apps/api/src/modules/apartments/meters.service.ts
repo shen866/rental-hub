@@ -1,117 +1,17 @@
-import {
-  BadRequestException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { PaginatedResult } from '../../common/dto/paginated-result.dto';
-import { paginate } from '../../common/utils/paginate';
-import { CreateMeterDto } from './dto/create-meter.dto';
-import { ListMetersQueryDto } from './dto/list-meters-query.dto';
-import { ApartmentsService } from './apartments.service';
-import { Apartment } from './entities/apartment.entity';
+import { Injectable } from '@nestjs/common';
+import { DataSource, EntityManager } from 'typeorm';
 import { Meter, MeterScope, MeterType } from './entities/meter.entity';
-import { Room } from './entities/room.entity';
 
-/**
- * 表计管理：分表（挂房间）与总表（挂公寓）统一 CRUD；
- * 同时为账单/应付引擎提供「按归属 + 类型解析或按需创建表计」的入口。
- */
 /** 自动生成表计编号中随机段的长度 */
 const AUTO_CODE_LENGTH = 6;
 
+/** 为抄表和计费自动解析、创建内部水电表记录。 */
 @Injectable()
 export class MetersService {
-  constructor(
-    @InjectRepository(Meter)
-    private readonly metersRepository: Repository<Meter>,
-    @InjectRepository(Room)
-    private readonly roomsRepository: Repository<Room>,
-    @InjectRepository(Apartment)
-    private readonly apartmentsRepository: Repository<Apartment>,
-    private readonly apartmentsService: ApartmentsService,
-    private readonly dataSource: DataSource,
-  ) {}
+  constructor(private readonly dataSource: DataSource) {}
 
   private meters(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Meter);
-  }
-
-  /** 分页列出公寓下全部表计（总表 + 各房间分表） */
-  async listByApartment(
-    apartmentId: string,
-    query: ListMetersQueryDto,
-  ): Promise<PaginatedResult<Meter>> {
-    const apartment = await this.apartmentsRepository.findOne({
-      where: { id: apartmentId },
-    });
-    if (!apartment) throw new NotFoundException('公寓不存在');
-    const scope = query.scope
-      ? { scope: query.scope }
-      : { scope: In([MeterScope.APARTMENT, MeterScope.ROOM]) };
-    return paginate(
-      this.metersRepository,
-      {
-        where: [
-          { ...scope, apartmentId },
-          { ...scope, room: { apartmentId } },
-        ],
-        relations: { room: true },
-        order: { createdAt: 'ASC' },
-      },
-      query.page,
-      query.pageSize,
-    );
-  }
-
-  /** 创建表计：指定房间即分表挂房间，否则作为总表挂公寓 */
-  async create(apartmentId: string, dto: CreateMeterDto): Promise<Meter> {
-    const apartment = await this.apartmentsRepository.findOne({
-      where: { id: apartmentId },
-    });
-    if (!apartment) throw new NotFoundException('公寓不存在');
-    await this.apartmentsService.assertApartmentEditable(apartmentId);
-    const scope =
-      dto.scope ?? (dto.roomId ? MeterScope.ROOM : MeterScope.APARTMENT);
-
-    let roomId: string | null = null;
-    if (scope === MeterScope.ROOM) {
-      if (!dto.roomId) throw new BadRequestException('分表必须指定房间');
-      const room = await this.roomsRepository.findOne({
-        where: { id: dto.roomId, apartmentId },
-      });
-      if (!room) throw new NotFoundException('房间不存在或不属于该公寓');
-      if (await this.findRoomMeter(room.id, dto.type))
-        throw new BadRequestException('该房间已存在此类型的表计');
-      roomId = room.id;
-    } else if (await this.findApartmentMeter(apartmentId, dto.type)) {
-      throw new BadRequestException('该公寓已存在此类型的表计');
-    }
-
-    return this.metersRepository.save(
-      this.metersRepository.create({
-        scope,
-        type: dto.type,
-        roomId,
-        apartmentId: scope === MeterScope.APARTMENT ? apartmentId : null,
-        code: dto.code ?? this.autoCode(scope, dto.type),
-        initialValue: dto.initialValue ?? 0,
-      }),
-    );
-  }
-
-  /** 删除表计（软删） */
-  async remove(apartmentId: string, meterId: string): Promise<void> {
-    const meter = await this.metersRepository.findOne({
-      where: [
-        { id: meterId, apartmentId },
-        { id: meterId, room: { apartmentId } },
-      ],
-    });
-    if (!meter) throw new NotFoundException('表计不存在');
-    await this.apartmentsService.assertApartmentEditable(apartmentId);
-    await this.metersRepository.softDelete(meter.id);
   }
 
   /** 按房间 + 类型查分表 */

@@ -31,16 +31,13 @@ import { ForceTerminateMasterLeaseResultDto } from './dto/force-terminate-master
 import { ForceTerminateMasterLeaseDto } from './dto/force-terminate-master-lease.dto';
 import { MasterLeaseTerminationTaskDto } from './dto/master-lease-termination-task.dto';
 import { LandlordDepositDetailDto } from './dto/landlord-deposit-detail.dto';
-import { RenewMasterLeaseDto } from './dto/renew-master-lease.dto';
 import { SignMasterLeaseDto } from './dto/sign-master-lease.dto';
 import { TerminateMasterLeaseDto } from './dto/terminate-master-lease.dto';
 import { TerminateMasterLeaseResultDto } from './dto/terminate-master-lease-result.dto';
 import { MasterLease } from './entities/master-lease.entity';
-import { ActivateMasterLeaseService } from './services/activate-master-lease.service';
 import { LandlordDepositService } from './services/landlord-deposit.service';
 import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
-import { RenewMasterLeaseService } from './services/renew-master-lease.service';
 import { SignMasterLeaseService } from './services/sign-master-lease.service';
 import { TerminateMasterLeaseService } from './services/terminate-master-lease.service';
 
@@ -51,8 +48,6 @@ export class MasterLeasesController {
   constructor(
     private readonly masterLeasesService: MasterLeasesService,
     private readonly signMasterLeaseService: SignMasterLeaseService,
-    private readonly activateMasterLeaseService: ActivateMasterLeaseService,
-    private readonly renewMasterLeaseService: RenewMasterLeaseService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
     private readonly terminationTaskService: MasterLeaseTerminationTaskService,
     private readonly landlordDepositService: LandlordDepositService,
@@ -91,37 +86,6 @@ export class MasterLeasesController {
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   getById(@Param('id', ParseUUIDPipe) id: string) {
     return this.masterLeasesService.getById(id);
-  }
-
-  @Post(':id/activate')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
-  @ApiOperation({ summary: '激活拿房合同（masterLease.activate）' })
-  @ApiNotFoundResponse({ description: '拿房合同不存在' })
-  @ApiBadRequestResponse({ description: '仅草稿状态的拿房合同可以激活' })
-  activate(@Param('id', ParseUUIDPipe) id: string) {
-    return this.activateMasterLeaseService.execute(id);
-  }
-
-  @Post(':id/void')
-  @RequirePermissions(PERMISSIONS.CONTRACT_VOID)
-  @ApiOperation({ summary: '作废草稿拿房合同' })
-  async void(@Param('id', ParseUUIDPipe) id: string) {
-    await this.masterLeasesService.void(id);
-    return { success: true };
-  }
-
-  @Post(':id/renew')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
-  @ApiOperation({
-    summary: '续租（masterLease.renew，RENEWED 接替 + 押金结转）',
-  })
-  @ApiNotFoundResponse({ description: '拿房合同不存在' })
-  @ApiBadRequestResponse({ description: '仅生效中的拿房合同可以续租' })
-  renew(
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: RenewMasterLeaseDto,
-  ) {
-    return this.renewMasterLeaseService.execute(id, dto);
   }
 
   @Post(':id/terminate')

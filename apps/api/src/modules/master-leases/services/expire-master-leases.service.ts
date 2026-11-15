@@ -1,3 +1,4 @@
+import { ApartmentsService } from '../../apartments';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, LessThan, Repository } from 'typeorm';
@@ -11,7 +12,7 @@ import {
 
 /**
  * 拿房合同到期流转：结束日已过的 ACTIVE 合同由每日定时任务置 EXPIRED。
- * 到期只改状态——保留公寓占用（currentMasterLeaseId）与合同指针，
+ * 到期同步公寓状态为已到期，保留合同指针和现有租客，
  * 不自动续租、不释放房源；后续续租/退房由经办人决定。
  */
 @Injectable()
@@ -21,6 +22,7 @@ export class ExpireMasterLeasesService {
     private readonly masterLeasesRepository: Repository<MasterLease>,
     private readonly dataSource: DataSource,
     private readonly outbox: OutboxPublisher,
+    private readonly apartments: ApartmentsService,
   ) {}
 
   /**
@@ -33,9 +35,10 @@ export class ExpireMasterLeasesService {
     const candidates = await this.masterLeasesRepository.find({
       where: {
         status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
         endDate: LessThan(startOfDay(today).toDate()),
       },
-      select: { id: true },
+      select: { id: true, apartmentId: true },
     });
     if (candidates.length === 0) {
       return { expiredCount: 0, masterLeaseIds: [] };
@@ -49,11 +52,17 @@ export class ExpireMasterLeasesService {
           {
             id: candidate.id,
             status: MasterLeaseStatus.ACTIVE,
+            isTerminating: false,
             endDate: LessThan(startOfDay(today).toDate()),
           },
           { status: MasterLeaseStatus.EXPIRED },
         );
         if (!updated.affected) continue;
+        await this.apartments.expireApartment(
+          candidate.apartmentId,
+          candidate.id,
+          manager,
+        );
         expiredIds.push(candidate.id);
         await this.outbox.record(
           {

@@ -1,44 +1,30 @@
-import {
-  Button,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  SearchBar,
-  Switch,
-  Toast,
-} from 'antd-mobile';
+import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
+import { Button, Dialog, SearchBar, Switch, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLandlordsControllerCreate,
-  useLandlordsControllerList,
+  landlordsControllerList,
+  getLandlordsControllerListQueryKey,
   useLandlordsControllerRemove,
   useLandlordsControllerUpdate,
   useTenantsControllerCreate,
-  useTenantsControllerList,
+  tenantsControllerList,
+  getTenantsControllerListQueryKey,
   useTenantsControllerRemove,
   useTenantsControllerUpdate,
   type Landlord,
   type TenantListItemDto,
 } from '@rental-hub/api-client';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import { formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
-
-type PersonFields = {
-  name: string;
-  phone: string;
-  idNumber?: string;
-  bankAccount?: string;
-  bankName?: string;
-  emergencyContact?: string;
-  note?: string;
-};
 
 /** 房东和租客档案的移动端列表与维护入口。 */
 export default function PeopleDirectoryPage({
@@ -48,7 +34,7 @@ export default function PeopleDirectoryPage({
 }) {
   const isLandlord = kind === 'landlords';
   const title = isLandlord ? '房东' : '租客';
-  usePageTitle(title, '/');
+  const pageHeader = <PageHeader title={title} back={'/'} />;
   const { user } = useAuth();
   const canView = hasPermission(
     user,
@@ -60,20 +46,22 @@ export default function PeopleDirectoryPage({
   );
   const queryClient = useQueryClient();
   const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
   const [onlyPlaceholder, setOnlyPlaceholder] = useState(false);
   const [editing, setEditing] = useState<(Landlord | TenantListItemDto) | null>(
     null,
   );
   const [visible, setVisible] = useState(false);
-  const landlords = useLandlordsControllerList(
-    { keyword: keyword || undefined, page, pageSize: 20 },
+  const landlords = useCardList(
+    landlordsControllerList,
+    getLandlordsControllerListQueryKey,
+    { keyword: keyword || undefined, pageSize: 20 },
     { query: { enabled: isLandlord && canView } },
   );
-  const tenants = useTenantsControllerList(
+  const tenants = useCardList(
+    tenantsControllerList,
+    getTenantsControllerListQueryKey,
     {
       keyword: keyword || undefined,
-      page,
       pageSize: 20,
       isPlaceholder: onlyPlaceholder || undefined,
     },
@@ -105,16 +93,18 @@ export default function PeopleDirectoryPage({
   const removeTenant = useTenantsControllerRemove({
     mutation: { onSuccess: invalidate, onError },
   });
-  const result = isLandlord ? landlords.data?.data : tenants.data?.data;
+  const active = isLandlord ? landlords : tenants;
+  const result = active.data?.data;
   const items = (result?.items ?? []) as (Landlord | TenantListItemDto)[];
   const total = result?.total ?? 0;
   const loading = isLandlord ? landlords.isLoading : tenants.isLoading;
-  const error = isLandlord ? landlords.error : tenants.error;
+  const error = active.isFetchNextPageError ? null : active.error;
   const refetch = isLandlord ? landlords.refetch : tenants.refetch;
 
   if (!canView && !canManage) {
     return (
       <div className="page">
+        {pageHeader}
         <Section title={`${title}档案`}>
           <p className="empty-hint">当前账号没有查看{title}档案的权限。</p>
         </Section>
@@ -167,6 +157,7 @@ export default function PeopleDirectoryPage({
 
   return (
     <div className="page">
+      {pageHeader}
       <Section
         title={`${title}档案`}
         extra={<span className="metric-label">共 {total} 位</span>}
@@ -177,7 +168,6 @@ export default function PeopleDirectoryPage({
             value={keyword}
             onChange={(value) => {
               setKeyword(value);
-              setPage(1);
             }}
           />
         )}
@@ -188,7 +178,6 @@ export default function PeopleDirectoryPage({
               checked={onlyPlaceholder}
               onChange={(checked) => {
                 setOnlyPlaceholder(checked);
-                setPage(1);
               }}
             />
           </div>
@@ -236,22 +225,7 @@ export default function PeopleDirectoryPage({
             </div>
           </AsyncContent>
         )}
-        {canView && (
-          <div className="inline-actions pagination-actions">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span className="metric-label">
-              第 {page} / {Math.max(1, Math.ceil(total / 20))} 页
-            </span>
-            <Button
-              disabled={page * 20 >= total}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
+        {canView && <CardListLoader query={active} />}
       </Section>
       <PersonFormPopup
         kind={kind}
@@ -275,132 +249,5 @@ export default function PeopleDirectoryPage({
         onSubmit={save}
       />
     </div>
-  );
-}
-
-function PersonFormPopup({
-  kind,
-  canManage,
-  person,
-  visible,
-  pending,
-  onClose,
-  onRemove,
-  onSubmit,
-}: {
-  kind: 'landlords' | 'tenants';
-  canManage: boolean;
-  person: (Landlord | TenantListItemDto) | null;
-  visible: boolean;
-  pending: boolean;
-  onClose: () => void;
-  onRemove?: () => void;
-  onSubmit: (fields: PersonFields) => Promise<void>;
-}) {
-  const isLandlord = kind === 'landlords';
-  const initialValues: PersonFields = {
-    name: person?.name ?? '',
-    phone: person?.phone ?? '',
-    idNumber: person?.idNumber ?? '',
-    note: person?.note ?? '',
-    ...(isLandlord
-      ? {
-          bankAccount:
-            person && 'bankAccount' in person ? (person.bankAccount ?? '') : '',
-          bankName:
-            person && 'bankName' in person ? (person.bankName ?? '') : '',
-        }
-      : {
-          emergencyContact:
-            person && 'emergencyContact' in person
-              ? (person.emergencyContact ?? '')
-              : '',
-        }),
-  };
-  return (
-    <Popup
-      visible={visible}
-      onMaskClick={onClose}
-      onClose={onClose}
-      bodyClassName="bottom-sheet-body"
-      showCloseButton
-      destroyOnClose
-    >
-      <div className="form-popup">
-        <h2 className="popup-title">
-          {person
-            ? `编辑${isLandlord ? '房东' : '租客'}`
-            : `新增${isLandlord ? '房东' : '租客'}`}
-        </h2>
-        <Form
-          key={person?.id ?? 'new'}
-          initialValues={initialValues}
-          onFinish={(values: PersonFields) =>
-            void onSubmit(values).catch(() => undefined)
-          }
-          footer={
-            <div className="inline-actions">
-              {canManage && onRemove && (
-                <Button
-                  color="danger"
-                  fill="outline"
-                  loading={pending}
-                  disabled={pending}
-                  onClick={onRemove}
-                >
-                  删除档案
-                </Button>
-              )}
-              {canManage && (
-                <Button
-                  block
-                  color="primary"
-                  type="submit"
-                  loading={pending}
-                  disabled={pending}
-                >
-                  保存
-                </Button>
-              )}
-            </div>
-          }
-        >
-          <Form.Item
-            name="name"
-            label="姓名 / 公司名"
-            rules={[{ required: canManage }]}
-          >
-            <Input readOnly={!canManage} />
-          </Form.Item>
-          <Form.Item
-            name="phone"
-            label="手机号"
-            rules={[{ required: canManage, pattern: /^1\d{10}$/ }]}
-          >
-            <Input type="tel" readOnly={!canManage} />
-          </Form.Item>
-          <Form.Item name="idNumber" label="身份证号">
-            <Input readOnly={!canManage} />
-          </Form.Item>
-          {isLandlord ? (
-            <>
-              <Form.Item name="bankName" label="开户行">
-                <Input readOnly={!canManage} />
-              </Form.Item>
-              <Form.Item name="bankAccount" label="收款账户">
-                <Input readOnly={!canManage} />
-              </Form.Item>
-            </>
-          ) : (
-            <Form.Item name="emergencyContact" label="紧急联系人">
-              <Input readOnly={!canManage} />
-            </Form.Item>
-          )}
-          <Form.Item name="note" label="备注">
-            <Input readOnly={!canManage} />
-          </Form.Item>
-        </Form>
-      </div>
-    </Popup>
   );
 }

@@ -1,18 +1,25 @@
+import { presentRoom } from './services/room-presentation';
+import { RenovationQueryService } from '../work-orders';
 import {
   BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import dayjs from 'dayjs';
-import utc from 'dayjs/plugin/utc';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, ILike, In, Not, Repository } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  ILike,
+  In,
+  IsNull,
+  Not,
+  Repository,
+} from 'typeorm';
 import { ListOptionDto } from '../../common/dto/list-option.dto';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import {
-  EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
@@ -24,7 +31,6 @@ import { CreateApartmentDto } from './dto/create-apartment.dto';
 import { ListApartmentOptionsQueryDto } from './dto/list-apartment-options-query.dto';
 import { ListApartmentsQueryDto } from './dto/list-apartments-query.dto';
 import { UpdateApartmentDto } from './dto/update-apartment.dto';
-import { MasterLeaseLifecycleService } from '../master-leases';
 import { RoomLifecycleService } from './services/room-lifecycle.service';
 import {
   Apartment,
@@ -34,32 +40,18 @@ import {
   RENTABLE_APARTMENT_STATUSES,
 } from './entities/apartment.entity';
 
-dayjs.extend(utc);
-
-/** 根据拿房合同与交付信息计算公寓应处生命周期状态 */
+/** 根据拿房合同生命周期计算公寓使用权状态。 */
 export function computeApartmentStatus(
   masterLeaseStatus: MasterLeaseStatus,
-  deliveryDate: Date | null | undefined,
-  deliveredAt: Date | null | undefined,
-  now: Date,
 ): ApartmentStatus {
-  if (masterLeaseStatus === MasterLeaseStatus.TERMINATED) {
-    return ApartmentStatus.TERMINATED;
+  switch (masterLeaseStatus) {
+    case MasterLeaseStatus.ACTIVE:
+      return ApartmentStatus.OPERATING;
+    case MasterLeaseStatus.EXPIRED:
+      return ApartmentStatus.PENDING;
+    case MasterLeaseStatus.TERMINATED:
+      return ApartmentStatus.CLOSED;
   }
-  if (masterLeaseStatus === MasterLeaseStatus.DRAFT) {
-    return ApartmentStatus.DRAFT;
-  }
-  if (deliveredAt) {
-    return ApartmentStatus.DELIVERED;
-  }
-  const today = dayjs.utc(now).format('YYYY-MM-DD');
-  const delivery = deliveryDate
-    ? dayjs.utc(deliveryDate).format('YYYY-MM-DD')
-    : null;
-  if (!delivery || delivery <= today) {
-    return ApartmentStatus.DELIVERY_OVERDUE;
-  }
-  return ApartmentStatus.PENDING_DELIVERY;
 }
 
 /** 公寓管理 */
@@ -72,7 +64,7 @@ export class ApartmentsService {
     private readonly leasesRepository: Repository<Lease>,
     private readonly dataSource: DataSource,
     private readonly roomLifecycle: RoomLifecycleService,
-    private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
+    private readonly renovations: RenovationQueryService,
   ) {}
 
   /** 分页列出公寓（含可见房间） */
@@ -93,9 +85,14 @@ export class ApartmentsService {
       query.page,
       query.pageSize,
     );
+    const renovatingIds = await this.renovations.renovatingApartmentIds();
+    const blockedRooms = await this.renovations.blockedRoomIds();
     return {
       total: result.total,
-      items: result.items.map((apartment) => this.withVisibleRooms(apartment)),
+      items: result.items.map((apartment) => ({
+        ...this.withVisibleRooms(apartment, blockedRooms),
+        isRenovating: renovatingIds.has(apartment.id),
+      })),
     };
   }
 
@@ -116,12 +113,15 @@ export class ApartmentsService {
   }
 
   /** 过滤掉未纳入管理（导入未确认）的房间 */
-  private withVisibleRooms(apartment: Apartment): Apartment {
+  private withVisibleRooms(
+    apartment: Apartment,
+    blockedRooms: string[] = [],
+  ): Apartment {
     return {
       ...apartment,
-      rooms: (apartment.rooms ?? []).filter(
-        (room) => !room.importBatchId || room.managedAt,
-      ),
+      rooms: (apartment.rooms ?? [])
+        .filter((room) => !room.importBatchId || room.managedAt)
+        .map((room) => presentRoom(room, blockedRooms)),
     };
   }
 
@@ -147,6 +147,13 @@ export class ApartmentsService {
     apartment.rooms = (apartment.rooms ?? []).filter(
       (room) => !room.importBatchId || room.managedAt,
     );
+    const blockedRooms = await this.renovations.blockedRoomIds();
+    apartment.rooms = apartment.rooms.map((room) =>
+      presentRoom(room, blockedRooms),
+    );
+    apartment.isRenovating = (
+      await this.renovations.renovatingApartmentIds()
+    ).has(apartment.id);
     return apartment;
   }
 
@@ -176,13 +183,42 @@ export class ApartmentsService {
     });
   }
 
-  /** 更新公寓合同/交付生命周期状态 */
+  /** 作废历史退房时只恢复仍未被新合同接管的公寓，防止覆盖新合同使用权。 */
+  async restoreCurrentMasterLease(
+    apartmentId: string,
+    masterLeaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const result = await this.apartmentRepo(manager).update(
+      [
+        { id: apartmentId, currentMasterLeaseId: IsNull() },
+        { id: apartmentId, currentMasterLeaseId: masterLeaseId },
+      ],
+      { currentMasterLeaseId: masterLeaseId },
+    );
+    if (!result.affected)
+      throw new ConflictException('公寓已由新合同接管，不能恢复历史合同');
+  }
+
+  /** 更新公寓合同生命周期状态 */
   async updateStatus(
     apartmentId: string,
     status: ApartmentStatus,
     manager?: EntityManager,
   ): Promise<void> {
     await this.apartmentRepo(manager).update(apartmentId, { status });
+  }
+
+  /** 合同到期时停止新增出租，保留合同指针、现有租客和房间状态。 */
+  async expireApartment(
+    apartmentId: string,
+    masterLeaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    await this.apartmentRepo(manager).update(
+      { id: apartmentId, currentMasterLeaseId: masterLeaseId },
+      { status: ApartmentStatus.PENDING },
+    );
   }
 
   /**
@@ -192,11 +228,16 @@ export class ApartmentsService {
   async terminateApartment(
     apartmentId: string,
     manager: EntityManager,
+    masterLeaseId: string,
   ): Promise<void> {
-    await this.apartmentRepo(manager).update(apartmentId, {
-      currentMasterLeaseId: null,
-      status: ApartmentStatus.TERMINATED,
-    });
+    const result = await this.apartmentRepo(manager).update(
+      { id: apartmentId, currentMasterLeaseId: masterLeaseId },
+      { currentMasterLeaseId: null, status: ApartmentStatus.CLOSED },
+    );
+    if (!result.affected)
+      throw new ConflictException(
+        '公寓已由新合同接管，不能终止历史合同并释放房间',
+      );
     await this.roomLifecycle.exitRooms(manager, apartmentId);
   }
 
@@ -205,72 +246,20 @@ export class ApartmentsService {
     masterLease: MasterLease,
     manager?: EntityManager,
   ): Promise<void> {
-    const status = computeApartmentStatus(
-      masterLease.status,
-      masterLease.deliveryDate,
-      masterLease.deliveredAt,
-      new Date(),
-    );
+    const status = computeApartmentStatus(masterLease.status);
     await this.updateStatus(masterLease.apartmentId, status, manager);
-    if (status === ApartmentStatus.DELIVERED) {
+    if (status === ApartmentStatus.OPERATING) {
       if (manager) {
-        await this.roomLifecycle.deliverRooms(manager, masterLease.apartmentId);
+        await this.roomLifecycle.activateRooms(
+          manager,
+          masterLease.apartmentId,
+        );
       } else {
         await this.dataSource.transaction((tx) =>
-          this.roomLifecycle.deliverRooms(tx, masterLease.apartmentId),
+          this.roomLifecycle.activateRooms(tx, masterLease.apartmentId),
         );
       }
     }
-  }
-
-  /** 确认实际交付：锁后重检上游合同与公寓指针，再同步合同、公寓和房间。 */
-  async deliver(apartmentId: string, manager?: EntityManager): Promise<void> {
-    const initial = await this.apartmentRepo(manager).findOne({
-      where: { id: apartmentId },
-    });
-    if (!initial) throw new NotFoundException('公寓不存在');
-    if (!initial.currentMasterLeaseId) {
-      throw new BadRequestException('公寓无生效拿房合同，无法确认交付');
-    }
-
-    const execute = async (m: EntityManager) => {
-      // 锁顺序与激活/续租一致：先拿房合同，再公寓，最后房间。
-      const masterLease = await m.getRepository(MasterLease).findOne({
-        where: { id: initial.currentMasterLeaseId! },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (
-        !masterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)
-      ) {
-        throw new BadRequestException('当前拿房合同已失效，无法确认交付');
-      }
-      const apartment = await this.apartmentRepo(m).findOne({
-        where: { id: apartmentId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!apartment) throw new NotFoundException('公寓不存在');
-      if (apartment.currentMasterLeaseId !== masterLease.id) {
-        throw new BadRequestException('公寓当前拿房合同已变化，请刷新后重试');
-      }
-      if (
-        apartment.status !== ApartmentStatus.PENDING_DELIVERY &&
-        apartment.status !== ApartmentStatus.DELIVERY_OVERDUE
-      ) {
-        throw new BadRequestException('仅待交付或交付逾期公寓可以确认交付');
-      }
-      await this.masterLeaseLifecycle.markDelivered(
-        m,
-        masterLease.id,
-        new Date(),
-      );
-      await this.apartmentRepo(m).update(apartmentId, {
-        status: ApartmentStatus.DELIVERED,
-      });
-      await this.roomLifecycle.deliverRooms(m, apartmentId);
-    };
-    if (manager) return execute(manager);
-    await this.dataSource.transaction(execute);
   }
 
   /** 校验公寓当前是否允许维护房间 */
@@ -298,7 +287,7 @@ export class ApartmentsService {
     });
     if (!apartment) throw new NotFoundException('公寓不存在');
     if (!RENTABLE_APARTMENT_STATUSES.includes(apartment.status)) {
-      throw new BadRequestException('当前公寓尚未交付，无法出租');
+      throw new BadRequestException('拿房合同尚未生效或已到期，无法新增出租');
     }
     return apartment;
   }

@@ -1,3 +1,5 @@
+import ModuleNav from '../components/ModuleNav';
+import RenovationsPanel from './work-orders/RenovationsPanel';
 import {
   Button,
   Dialog,
@@ -19,7 +21,7 @@ import {
   useWorkOrdersControllerList,
   type WorkOrder,
 } from '@rental-hub/api-client';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
@@ -39,7 +41,7 @@ const statusLabels: Record<string, string> = {
 
 /** 工单办理：登记、派单、完工费用归属和取消。 */
 export default function WorkOrdersPage() {
-  usePageTitle('维修保洁', '/');
+  const pageHeader = <PageHeader title={'工单管理'} />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'work_order:view');
@@ -124,6 +126,9 @@ export default function WorkOrdersPage() {
   if (!canView) {
     return (
       <div className="page">
+        {pageHeader}
+        <ModuleNav module="rental" />
+        <RenovationsPanel />
         <Section title="维修保洁工单">
           {canManage && canViewRooms ? (
             <>
@@ -166,10 +171,11 @@ export default function WorkOrdersPage() {
                 label="房间"
                 rules={[{ required: true }]}
               >
-                <Selector options={roomOptions} />
+                <Selector className="mobile-selector" options={roomOptions} />
               </Form.Item>
               <Form.Item name="type" label="类型">
                 <Selector
+                  className="mobile-selector"
                   options={[
                     { label: '维修', value: 'REPAIR' },
                     { label: '保洁', value: 'CLEANING' },
@@ -195,6 +201,9 @@ export default function WorkOrdersPage() {
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="rental" />
+      <RenovationsPanel />
       <Section
         title="维修保洁工单"
         extra={<span className="metric-label">{items.length} 条</span>}
@@ -321,10 +330,15 @@ export default function WorkOrdersPage() {
                   label="房间"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={roomOptions} columns={1} />
+                  <Selector
+                    className="mobile-selector"
+                    options={roomOptions}
+                    columns={1}
+                  />
                 </Form.Item>
                 <Form.Item name="type" label="类型">
                   <Selector
+                    className="mobile-selector"
                     options={[
                       { label: '维修', value: 'REPAIR' },
                       { label: '保洁', value: 'CLEANING' },
@@ -357,6 +371,7 @@ export default function WorkOrdersPage() {
                 </Form.Item>
                 <Form.Item name="costBearer" label="费用承担方">
                   <Selector
+                    className="mobile-selector"
                     options={[
                       { label: '经营方', value: 'LANDLORD' },
                       { label: '租客', value: 'TENANT' },

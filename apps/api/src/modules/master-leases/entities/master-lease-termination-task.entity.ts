@@ -18,7 +18,7 @@ export enum MasterLeaseTerminationTaskStatus {
 }
 
 /**
- * 拿房合同强制清退任务：任务创建即把合同置为 TERMINATING，
+ * 拿房合同强制清退任务：任务创建即锁定合同的经营操作，
  * 后台执行器逐租约退租后再走普通拿房终止流程。
  */
 @Entity('master_lease_termination_tasks')

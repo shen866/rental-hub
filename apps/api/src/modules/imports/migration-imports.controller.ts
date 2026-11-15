@@ -208,7 +208,7 @@ export class MigrationImportsController {
   @Post('batches/:batchId/confirm')
   @ApiOperation({
     summary:
-      '提交迁入：整批校验通过后同一事务先落公寓（接管交付）再落租约，启用经营',
+      '提交迁入：整批校验通过后同一事务先落公寓（接管经营）再落租约，启用经营',
   })
   confirmBatch(
     @Param('batchId', ParseUUIDPipe) batchId: string,

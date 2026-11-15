@@ -10,10 +10,8 @@ import {
   Input,
   InputNumber,
   Modal,
-  Radio,
   Select,
   Space,
-  Typography,
 } from 'antd';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -29,15 +27,12 @@ import type {
   MasterLease,
   MasterLeasesControllerListStatus,
   SignMasterLeaseDtoRentCycle,
-  SignMasterLeaseDtoStatus,
-  SignMasterLeaseDtoUtilityBillingMode,
 } from '@rental-hub/api-client';
 import {
   enumLabel,
   enumOptions,
-  LEASE_STATUS,
+  MASTER_LEASE_STATUS,
   RENT_CYCLE,
-  UTILITY_BILLING_MODE,
 } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
@@ -63,14 +58,9 @@ interface SignFormValues {
   rentCycle: SignMasterLeaseDtoRentCycle;
   rentAmount: number;
   depositAmount?: number;
-  utilityBillingMode: SignMasterLeaseDtoUtilityBillingMode;
-  /** METERED 时必填，LANDLORD_BILL 不提交 */
-  waterUnitPrice?: number;
-  powerUnitPrice?: number;
   /** 起收租日期（计费口径：其前不产生应付） */
   rentStartDate?: { format: (pattern: string) => string };
   escalations?: EscalationStepDto[];
-  status: SignMasterLeaseDtoStatus;
 }
 
 interface NewLandlordForm {
@@ -226,7 +216,9 @@ export default function MasterLeaseListPage() {
       key: 'status',
       width: 100,
       minWidth: 80,
-      render: (v: string) => <EnumStatusTag map={LEASE_STATUS} value={v} />,
+      render: (v: string) => (
+        <EnumStatusTag map={MASTER_LEASE_STATUS} value={v} />
+      ),
     },
     {
       title: '操作',
@@ -268,18 +260,11 @@ export default function MasterLeaseListPage() {
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
         depositAmount: values.depositAmount,
-        utilityBillingMode: values.utilityBillingMode,
-        ...(values.waterUnitPrice != null
-          ? { waterUnitPrice: values.waterUnitPrice }
-          : {}),
-        ...(values.powerUnitPrice != null
-          ? { powerUnitPrice: values.powerUnitPrice }
-          : {}),
+        utilityBillingMode: 'LANDLORD_BILL',
         ...(values.rentStartDate
           ? { rentStartDate: values.rentStartDate.format('YYYY-MM-DD') }
           : {}),
         escalations: values.escalations,
-        status: values.status,
       },
     });
   };
@@ -305,7 +290,7 @@ export default function MasterLeaseListPage() {
             placeholder="请选择状态"
             allowClear
             style={{ width: 140 }}
-            options={enumOptions(LEASE_STATUS)}
+            options={enumOptions(MASTER_LEASE_STATUS)}
             value={status}
             onChange={(value) => {
               setStatus(value);
@@ -368,7 +353,7 @@ export default function MasterLeaseListPage() {
       </PageCard>
 
       <Modal
-        title="签约拿房合同"
+        title="录入拿房合同"
         open={signOpen}
         onOk={() => void onSign()}
         confirmLoading={signMutation.isPending}
@@ -387,9 +372,7 @@ export default function MasterLeaseListPage() {
           layout="vertical"
           preserve={false}
           initialValues={{
-            status: 'DRAFT',
             rentCycle: 'MONTHLY',
-            utilityBillingMode: 'LANDLORD_BILL',
           }}
         >
           <Form.Item label="公寓" required>
@@ -483,67 +466,6 @@ export default function MasterLeaseListPage() {
                       <Select options={enumOptions(RENT_CYCLE)} />
                     </Form.Item>
                     <Form.Item
-                      name="utilityBillingMode"
-                      label="水电结算方式"
-                      rules={[
-                        { required: true, message: '请选择水电结算方式' },
-                      ]}
-                    >
-                      <Select options={enumOptions(UTILITY_BILLING_MODE)} />
-                    </Form.Item>
-                    <Form.Item noStyle shouldUpdate>
-                      {({ getFieldValue }) => {
-                        const metered =
-                          getFieldValue('utilityBillingMode') === 'METERED';
-                        return metered ? (
-                          <>
-                            <Space.Compact block>
-                              <Form.Item
-                                name="waterUnitPrice"
-                                label="水费单价"
-                                style={{ width: '50%' }}
-                                rules={[
-                                  {
-                                    required: true,
-                                    message: '按总表读数时必须填写水费单价',
-                                  },
-                                ]}
-                              >
-                                <InputNumber
-                                  min={0}
-                                  precision={2}
-                                  style={{ width: '100%' }}
-                                />
-                              </Form.Item>
-                              <Form.Item
-                                name="powerUnitPrice"
-                                label="电费单价"
-                                style={{ width: '50%' }}
-                                rules={[
-                                  {
-                                    required: true,
-                                    message: '按总表读数时必须填写电费单价',
-                                  },
-                                ]}
-                              >
-                                <InputNumber
-                                  min={0}
-                                  precision={2}
-                                  style={{ width: '100%' }}
-                                />
-                              </Form.Item>
-                            </Space.Compact>
-                            <Typography.Paragraph
-                              type="secondary"
-                              style={{ marginTop: -8 }}
-                            >
-                              仅在你需要自行抄录楼栋总表时填写。
-                            </Typography.Paragraph>
-                          </>
-                        ) : null;
-                      }}
-                    </Form.Item>
-                    <Form.Item
                       name="rentStartDate"
                       label="起收租日期（计费起点）"
                       extra="有免租期时填写；不填则从合同开始日期起算"
@@ -556,14 +478,6 @@ export default function MasterLeaseListPage() {
               },
             ]}
           />
-          <Form.Item name="status" label="初始状态">
-            <Radio.Group
-              options={[
-                { label: '草稿', value: 'DRAFT' },
-                { label: '直接生效', value: 'ACTIVE' },
-              ]}
-            />
-          </Form.Item>
         </Form>
       </Modal>
 

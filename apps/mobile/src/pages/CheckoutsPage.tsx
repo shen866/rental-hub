@@ -1,15 +1,19 @@
+import ModuleNav from '../components/ModuleNav';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
 import { Button, SearchBar, Selector, Tabs } from 'antd-mobile';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  useCheckoutsControllerList,
+  checkoutsControllerList,
+  getCheckoutsControllerListQueryKey,
   type Checkout,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { checkoutStatusLabels } from '../lib/labels';
 import { formatDate, formatMoney } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -55,7 +59,7 @@ function getSettlementLabel(net?: number | null) {
 
 /** 移动端退房验收单列表、状态筛选和卡片分页。 */
 export default function CheckoutsPage() {
-  usePageTitle('退房结算', '/');
+  const pageHeader = <PageHeader title={'退房结算'} />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView =
@@ -70,18 +74,17 @@ export default function CheckoutsPage() {
   const [status, setStatus] = useState<CheckoutStatusFilter>(initialStatus);
   const [apartmentId, setApartmentId] = useState<string[]>([]);
   const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
-  const query = useCheckoutsControllerList(
+  const query = useCardList(
+    checkoutsControllerList,
+    getCheckoutsControllerListQueryKey,
     {
       status: status === 'all' ? undefined : status,
-      page,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: canView } },
   );
   const rows = (query.data?.data.items ?? []) as CheckoutRow[];
   const total = query.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const apartmentOptions = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((checkout) => {
@@ -106,12 +109,14 @@ export default function CheckoutsPage() {
 
   const changeStatus = (next: string) => {
     setStatus(next as CheckoutStatusFilter);
-    setPage(1);
+
     setSearchParams(next === 'all' ? {} : { status: next }, { replace: true });
   };
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="rental" />
       <Section
         title="退房结算"
         extra={<span className="metric-label">共 {total} 项</span>}
@@ -134,21 +139,19 @@ export default function CheckoutsPage() {
             value={keyword}
             onChange={(value) => {
               setKeyword(value);
-              setPage(1);
             }}
             onClear={() => {
               setKeyword('');
-              setPage(1);
             }}
           />
           {apartmentOptions.length > 0 && (
             <>
               <Selector
+                className="mobile-selector"
                 options={apartmentOptions}
                 value={apartmentId}
                 onChange={(value) => {
                   setApartmentId(value);
-                  setPage(1);
                 }}
                 columns={1}
               />
@@ -158,7 +161,6 @@ export default function CheckoutsPage() {
                   fill="none"
                   onClick={() => {
                     setApartmentId([]);
-                    setPage(1);
                   }}
                 >
                   清除公寓筛选
@@ -169,7 +171,7 @@ export default function CheckoutsPage() {
         </div>
         <AsyncContent
           loading={query.isLoading}
-          error={query.error}
+          error={query.isFetchNextPageError ? null : query.error}
           empty={!filtered.length}
           onRetry={() => void query.refetch()}
         >
@@ -236,22 +238,7 @@ export default function CheckoutsPage() {
             ))}
           </div>
         </AsyncContent>
-        {total > 0 && (
-          <div className="inline-actions pagination-actions">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span className="metric-label">
-              第 {page} / {pageCount} 页 · {filtered.length} 条本页结果
-            </span>
-            <Button
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
+        {total > 0 && <CardListLoader query={query} />}
       </Section>
     </div>
   );
