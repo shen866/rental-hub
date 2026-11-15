@@ -1,147 +1,236 @@
-import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
+import { Button, Popup, TextArea, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   getMeterReadingsControllerListTasksQueryKey,
+  useMeterReadingsControllerListTasks,
   useMeterReadingsControllerRecordBatch,
-  type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
-import { formatDate, getErrorMessage } from '../../lib/format';
+import { getErrorMessage } from '../../lib/format';
+import {
+  downloadReadingTemplate,
+  IMPORT_COLUMNS,
+  matchReadingImport,
+} from './reading-import';
 
-/** 手机端为多个房间分表任务一次录入读数，并保留逐任务失败结果。 */
+const MAX_IMPORT_FILE_BYTES = 1024 * 1024;
+
+/** 导入固定格式记录，自动匹配任务，预览确认后逐项保存。 */
 export default function BatchRoomReadingsPopup({
-  tasks,
   onClose,
 }: {
-  tasks: MeterReadingTaskDto[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState('');
+  const [preview, setPreview] = useState<ReturnType<typeof matchReadingImport>>(
+    [],
+  );
   const [results, setResults] = useState<
-    Array<{ taskId: string; success: boolean; error?: string }>
-  >([]);
+    Record<string, { success: boolean; error?: string }>
+  >({});
+  const [readingFile, setReadingFile] = useState(false);
+  const tasks = useMeterReadingsControllerListTasks({
+    upcomingDays: 60,
+    pageSize: 1000,
+  });
   const mutation = useMeterReadingsControllerRecordBatch({
     mutation: {
-      onSuccess: async (response) => {
-        const nextResults = response.data.map((result, index) => ({
-          taskId: tasks[index].taskId,
-          success: result.success,
-          error: result.error,
-        }));
-        setResults(nextResults);
-        const successCount = nextResults.filter((item) => item.success).length;
-        const failureCount = nextResults.length - successCount;
-        if (successCount > 0) {
-          await queryClient.invalidateQueries({
-            queryKey: getMeterReadingsControllerListTasksQueryKey(),
-            refetchType: 'none',
-          });
-        }
-        if (failureCount === 0) {
+      onSuccess: async (response, variables) => {
+        const updates = Object.fromEntries(
+          response.data.map((result, index) => {
+            const reading = variables.data.readings[index];
+            return [`${reading.leaseId}:${reading.month}`, result];
+          }),
+        );
+        setResults((current) => ({ ...current, ...updates }));
+        await queryClient.invalidateQueries({
+          queryKey: getMeterReadingsControllerListTasksQueryKey(),
+          refetchType: 'none',
+        });
+        if (response.data.every((result) => result.success)) {
           Toast.show({
             icon: 'success',
-            content: `已录入 ${successCount} 条读数`,
+            content: `已录入 ${response.data.length} 条读数`,
           });
           onClose();
-        } else {
+        } else
           Toast.show({
-            icon: 'fail',
-            content: `成功 ${successCount} 条，失败 ${failureCount} 条；修正后可重试`,
+            content: '部分记录未保存，请查看失败原因；已成功记录不会重复提交',
           });
-        }
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  const submit = (values: Record<string, string>) => {
-    const readings = tasks.map((task) => ({
-      roomId: task.roomId,
-      leaseId: task.leaseId,
-      month: task.month,
-      waterValue: Number(values[`water-${task.taskId}`]),
-      powerValue: Number(values[`power-${task.taskId}`]),
-      ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-    }));
-    mutation.mutate({ data: { readings } });
+  const busy = mutation.isPending || readingFile;
+  const close = () => {
+    if (!busy) onClose();
   };
-  const resultByTask = new Map(
-    results.map((result) => [result.taskId, result]),
+  const changeSource = (value: string) => {
+    setSource(value);
+    setPreview([]);
+  };
+  const parse = () => {
+    try {
+      setPreview(matchReadingImport(source, tasks.data?.data.items ?? []));
+    } catch (error) {
+      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+    }
+  };
+  /** 读取用户选取的 UTF-8 CSV 或 TSV 文件，失败时保留原输入。 */
+  const importFile = async (file?: File) => {
+    if (!file) return;
+    if (file.size > MAX_IMPORT_FILE_BYTES) {
+      Toast.show({ content: '文件不能超过 1 MB' });
+      return;
+    }
+    setReadingFile(true);
+    try {
+      changeSource(await file.text());
+    } catch (error) {
+      Toast.show({ icon: 'fail', content: getErrorMessage(error) });
+    } finally {
+      setReadingFile(false);
+    }
+  };
+  const pendingRows = preview.filter(
+    (row) => row.task && !row.error && !results[row.task.taskId]?.success,
   );
-
+  const errorCount = preview.filter((row) => row.error).length;
+  /** 只提交预览中通过校验且尚未保存成功的任务。 */
+  const submit = () => {
+    if (busy || errorCount || !pendingRows.length) return;
+    mutation.mutate({
+      data: {
+        readings: pendingRows.flatMap((row) =>
+          row.task
+            ? [
+                {
+                  roomId: row.task.roomId,
+                  leaseId: row.task.leaseId,
+                  month: row.task.month,
+                  waterValue: row.waterValue,
+                  powerValue: row.powerValue,
+                },
+              ]
+            : [],
+        ),
+      },
+    });
+  };
   return (
     <Popup
       visible
-      onClose={onClose}
-      onMaskClick={onClose}
+      onClose={close}
+      onMaskClick={close}
       bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
-      showCloseButton
+      showCloseButton={!busy}
       destroyOnClose
     >
       <div className="form-popup">
-        <h2 className="popup-title">批量录入房间读数</h2>
+        <h2 className="popup-title">导入抄表记录</h2>
         <p className="popup-subtitle">
-          共 {tasks.length} 项任务，逐项独立保存；失败项修正后可再次提交。
+          上传 UTF-8 CSV / TSV
+          文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
+          天的分表任务，一次最多 100 条。
         </p>
-        <Form
-          onFinish={submit}
-          footer={
+        <div className="inline-actions popup-section">
+          <Button size="small" onClick={downloadReadingTemplate}>
+            下载模板
+          </Button>
+          <Button
+            size="small"
+            disabled={busy}
+            loading={readingFile}
+            onClick={() => fileInput.current?.click()}
+          >
+            选择文件
+          </Button>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".csv,.tsv,text/csv,text/tab-separated-values"
+            hidden
+            onChange={(event) => {
+              void importFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
+        </div>
+        <p className="record-row-description">
+          固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
+        </p>
+        <TextArea
+          aria-label="抄表导入内容"
+          placeholder="粘贴含表头的记录，列之间用逗号或制表符分隔"
+          value={source}
+          onChange={changeSource}
+          disabled={busy}
+          rows={7}
+        />
+        {tasks.error && (
+          <div className="popup-section">
+            <p role="alert">任务加载失败，请重试</p>
+            <Button size="small" onClick={() => void tasks.refetch()}>
+              重新加载
+            </Button>
+          </div>
+        )}
+        <Button
+          block
+          className="popup-section"
+          disabled={
+            busy || !source.trim() || tasks.isFetching || Boolean(tasks.error)
+          }
+          onClick={parse}
+        >
+          解析并匹配任务
+        </Button>
+        {preview.length > 0 && (
+          <>
+            <p role="status">
+              共 {preview.length} 条，可提交 {pendingRows.length}{' '}
+              条，格式或匹配异常 {errorCount} 条
+            </p>
+            <div className="record-list popup-section">
+              {preview.map((row) => {
+                const result = row.task ? results[row.task.taskId] : undefined;
+                return (
+                  <div className="record-row" key={row.line}>
+                    <strong>
+                      第 {row.line} 行 · {row.label}
+                    </strong>
+                    <span className="record-row-description">
+                      水表 {row.waterValue} · 电表 {row.powerValue}
+                    </span>
+                    <span className="record-row-description">
+                      {row.error ??
+                        (result
+                          ? result.success
+                            ? '录入成功'
+                            : `录入失败：${result.error ?? '请重试'}`
+                          : '已匹配，待提交')}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            {errorCount > 0 && (
+              <p role="alert">请修正异常记录后重新解析，再提交。</p>
+            )}
             <Button
               block
               color="primary"
-              type="submit"
               loading={mutation.isPending}
-              disabled={mutation.isPending}
+              disabled={busy || errorCount > 0 || !pendingRows.length}
+              onClick={submit}
             >
-              提交批量读数
+              确认导入 {pendingRows.length} 条读数
             </Button>
-          }
-        >
-          {tasks.map((task) => {
-            const result = resultByTask.get(task.taskId);
-            const failed = result?.success === false;
-            return (
-              <section className="popup-section" key={task.taskId}>
-                <strong>
-                  {task.apartmentName} · {task.roomNo} · {task.month}
-                </strong>
-                <p className="record-row-description">
-                  上期水表 {task.previousWaterValue ?? '未记录'} · 电表{' '}
-                  {task.previousPowerValue ?? '未记录'} · 出账{' '}
-                  {formatDate(task.billingDate)}
-                </p>
-                {result && (
-                  <p className="record-row-description">
-                    {result.success ? '录入成功' : `录入失败：${result.error}`}
-                  </p>
-                )}
-                <Form.Item
-                  name={`water-${task.taskId}`}
-                  label="本期水表读数"
-                  initialValue={
-                    failed ? undefined : (task.previousWaterValue ?? undefined)
-                  }
-                  rules={[{ required: true, message: '请填写水表读数' }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0} />
-                </Form.Item>
-                <Form.Item
-                  name={`power-${task.taskId}`}
-                  label="本期电表读数"
-                  initialValue={
-                    failed ? undefined : (task.previousPowerValue ?? undefined)
-                  }
-                  rules={[{ required: true, message: '请填写电表读数' }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0} />
-                </Form.Item>
-              </section>
-            );
-          })}
-          <Form.Item name="note" label="备注（所有任务共用）">
-            <Input placeholder="选填" />
-          </Form.Item>
-        </Form>
+          </>
+        )}
       </div>
     </Popup>
   );
