@@ -52,7 +52,6 @@ describe('RenewLeaseService', () => {
       rentCycle: RentCycle.MONTHLY,
       paymentDay: 1,
       rentAmount: 3000,
-      managementFee: 100,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       depositAmount: 3000,
@@ -89,7 +88,6 @@ describe('RenewLeaseService', () => {
       assertWithinMasterLease: jest.fn().mockResolvedValue({ id: 'master-1' }),
       resolveLeaseTerms: jest.fn(() => ({
         rentAmount: 3000,
-        managementFee: 100,
         waterUnitPrice: 4,
         powerUnitPrice: 0.8,
       })),

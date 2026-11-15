@@ -200,3 +200,56 @@ describe('LedgerService historical snapshots', () => {
     });
   });
 });
+
+/** 所有附加费使用同一计划与账期补齐规则。 */
+describe('LedgerService 附加费计划', () => {
+  const service = new LedgerService(
+    {} as DataSource,
+    {} as ExpenseEngineService,
+  );
+  const lease = Object.assign(new Lease(), {
+    id: 'fee-lease',
+    startDate: utc('2026-01-01'),
+    endDate: utc('2026-12-31'),
+    status: LeaseStatus.ACTIVE,
+    rentCycle: RentCycle.MONTHLY,
+    rentAmount: 1000,
+    fees: [
+      { name: '管理费', amount: 50 },
+      { name: '网费', amount: 30 },
+      { name: '其他费用', amount: 20 },
+    ],
+  });
+  it('未出账计划包含管理费、网费及其他附加费', () => {
+    expect(
+      service['expectedLeaseAmounts'](
+        [lease],
+        [],
+        utc('2026-05-01'),
+        utc('2026-06-01'),
+      ),
+    ).toEqual({ rent: 1000, feeIncome: 100 });
+  });
+  it('已有费用条目只补缺项，避免重复计入已出账附加费', () => {
+    const bill = Object.assign(new Bill(), {
+      leaseId: lease.id,
+      status: BillStatus.UNPAID,
+      items: [
+        {
+          name: '网费',
+          category: BillCategory.FEE,
+          amount: 30,
+          periodStart: utc('2026-05-01'),
+        },
+      ],
+    });
+    expect(
+      service['expectedLeaseAmounts'](
+        [lease],
+        [bill],
+        utc('2026-05-01'),
+        utc('2026-06-01'),
+      ),
+    ).toEqual({ rent: 1000, feeIncome: 70 });
+  });
+});

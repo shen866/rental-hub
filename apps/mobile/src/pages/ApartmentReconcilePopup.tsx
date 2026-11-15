@@ -56,8 +56,8 @@ export default function ApartmentReconcilePopup({
                 { label: '经营毛利', value: formatMoney(detail.grossProfit) },
                 { label: '水电差价', value: formatMoney(detail.utilityDiff) },
                 {
-                  label: '管理费收入',
-                  value: formatMoney(detail.managementFee),
+                  label: '附加费收入',
+                  value: formatMoney(detail.feeIncome),
                 },
                 { label: '空置成本', value: formatMoney(detail.vacancyCost) },
                 { label: '空置天数', value: `${detail.vacancyDays} 天` },

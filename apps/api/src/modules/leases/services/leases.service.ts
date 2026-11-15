@@ -36,7 +36,6 @@ export const MAX_LEASE_ADVANCE_DAYS = 7;
 
 type LeaseTermsInput = {
   rentAmount: number;
-  managementFee?: number;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
 };
@@ -45,7 +44,7 @@ type LeaseTermsInput = {
  * 同步租约附加费：按名称匹配保留原条目（含历史导入的 type/feeTypeId），
  * 只更新金额、补新增、软删移除项；名称不允许重复。
  */
-async function replaceLeaseFees(
+export async function replaceLeaseFees(
   manager: EntityManager,
   leaseId: string,
   fees: LeaseFeeInputDto[],
@@ -226,9 +225,7 @@ export class LeasesService {
 
   /** 租客收费条款由每份租约独立约定。 */
   resolveLeaseTerms(input: LeaseTermsInput): Required<LeaseTermsInput> {
-    const { managementFee, waterUnitPrice, powerUnitPrice } = input;
-    if (managementFee === undefined)
-      throw new BadRequestException('请填写租约管理费');
+    const { waterUnitPrice, powerUnitPrice } = input;
     if (
       waterUnitPrice === undefined ||
       waterUnitPrice <= 0 ||
@@ -238,7 +235,6 @@ export class LeasesService {
       throw new BadRequestException('请填写租约水电单价');
     return {
       ...input,
-      managementFee,
       waterUnitPrice,
       powerUnitPrice,
     };
@@ -270,7 +266,6 @@ export class LeasesService {
         rentCycle: dto.rentCycle,
         paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
-        managementFee: terms.managementFee,
         depositAmount:
           dto.roomDepositAmount ??
           mulMoney(dto.rentAmount, DEFAULT_DEPOSIT_MULTIPLIER),
@@ -329,7 +324,6 @@ export class LeasesService {
       });
     const terms = this.resolveLeaseTerms({
       rentAmount: dto.rentAmount ?? lease.rentAmount,
-      managementFee: dto.managementFee ?? lease.managementFee,
       waterUnitPrice: dto.waterUnitPrice ?? lease.waterUnitPrice,
       powerUnitPrice: dto.powerUnitPrice ?? lease.powerUnitPrice,
     });
@@ -386,7 +380,6 @@ export class LeasesService {
             ? { paymentDay: dto.paymentDay }
             : {}),
           rentAmount: terms.rentAmount,
-          managementFee: terms.managementFee,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
         },
@@ -407,7 +400,6 @@ export class LeasesService {
           rentCycle: lease.rentCycle,
           paymentDay: lease.paymentDay,
           rentAmount: lease.rentAmount,
-          managementFee: lease.managementFee,
           waterUnitPrice: lease.waterUnitPrice,
           powerUnitPrice: lease.powerUnitPrice,
           autoRenew: lease.autoRenew,
@@ -419,7 +411,6 @@ export class LeasesService {
           rentCycle: dto.rentCycle ?? lease.rentCycle,
           paymentDay: dto.paymentDay ?? lease.paymentDay,
           rentAmount: terms.rentAmount,
-          managementFee: terms.managementFee,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
           autoRenew: dto.autoRenew ?? lease.autoRenew,

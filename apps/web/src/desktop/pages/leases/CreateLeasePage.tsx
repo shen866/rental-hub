@@ -48,7 +48,6 @@ interface CreateLeaseForm {
   rentCycle: string;
   paymentDay: number;
   rentAmount: number;
-  managementFee?: number;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
   roomDepositAmount?: number;
@@ -63,7 +62,7 @@ function roundAmount(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-/** 录入已签租约：租客侧管理费、水电单价均按本租约填写。 */
+/** 录入已签租约：租客侧附加费、水电单价均按本租约填写。 */
 export default function CreateLeasePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
@@ -147,7 +146,6 @@ export default function CreateLeasePage() {
       rentCycle: values.rentCycle as CreateLeaseDto['rentCycle'],
       paymentDay: values.paymentDay,
       rentAmount: values.rentAmount,
-      managementFee: values.managementFee,
       waterUnitPrice: values.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice,
       roomDepositAmount: values.roomDepositAmount ?? 0,
@@ -324,7 +322,7 @@ export default function CreateLeasePage() {
           <Alert
             type="info"
             showIcon
-            message="管理费和租客水电单价按本租约约定填写。"
+            message="附加费及租客水电单价按本租约约定填写。"
           />
         )}
       </PageCard>
@@ -364,7 +362,7 @@ export default function CreateLeasePage() {
         items={[
           {
             key: 'more',
-            label: '更多设置（可选：管理费、水电单价、附加费、备注）',
+            label: '更多设置（可选：水电单价、附加费、备注）',
             forceRender: true,
             children: (
               <PageCard>
@@ -397,21 +395,7 @@ export default function CreateLeasePage() {
                       />
                     </Form.Item>
                   </Col>
-                  <Col xs={24} md={8}>
-                    <Form.Item
-                      name="managementFee"
-                      label="每期管理费（元）"
-                      rules={[
-                        { required: true, message: '请输入管理费，可填 0' },
-                      ]}
-                    >
-                      <InputNumber
-                        min={0}
-                        precision={2}
-                        style={{ width: '100%' }}
-                      />
-                    </Form.Item>
-                  </Col>
+                  <Col xs={24} md={8}></Col>
                   <Col xs={24} md={8}>
                     <Form.Item
                       name="waterUnitPrice"
@@ -447,7 +431,7 @@ export default function CreateLeasePage() {
                 >
                   <Switch />
                 </Form.Item>
-                <Form.Item label="其他固定费用（可选）">
+                <Form.Item label="附加费（可选）">
                   <LeaseFeeFields />
                 </Form.Item>
                 <Form.Item name="note" label="备注（可选）">

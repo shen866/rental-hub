@@ -14,7 +14,7 @@ import { RenewLeaseDto } from '../dto/renew-lease.dto';
 import { DepositType } from '../entities/deposit.entity';
 import { DepositTransactionType } from '../entities/deposit-transaction.entity';
 import { DepositService } from './deposit.service';
-import { LeasesService } from './leases.service';
+import { LeasesService, replaceLeaseFees } from './leases.service';
 import { allocateLeaseRef } from './lease-ref';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -91,7 +91,7 @@ export class RenewLeaseService {
         rentCycle: dto.rentCycle,
         paymentDay: dto.paymentDay,
         rentAmount: dto.rentAmount,
-        managementFee: dto.managementFee,
+        fees: dto.fees,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
         autoRenew: dto.autoRenew ?? true,
@@ -133,14 +133,12 @@ export class RenewLeaseService {
       endDate: endDate.toISOString(),
       rentCycle: dto.rentCycle ?? oldLease.rentCycle,
       rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-      managementFee: dto.managementFee ?? oldLease.managementFee,
       waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
       powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
     });
     const masterLease = signable.masterLease;
     const terms = this.leasesService.resolveLeaseTerms({
       rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-      managementFee: dto.managementFee ?? oldLease.managementFee,
       waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
       powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
     });
@@ -181,7 +179,6 @@ export class RenewLeaseService {
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
           paymentDay: dto.paymentDay ?? oldLease.paymentDay,
           rentAmount: terms.rentAmount,
-          managementFee: terms.managementFee,
           waterUnitPrice: terms.waterUnitPrice,
           powerUnitPrice: terms.powerUnitPrice,
           depositAmount: dto.roomDepositAmount ?? oldLease.depositAmount,
@@ -191,19 +188,12 @@ export class RenewLeaseService {
           autoRenew: dto.autoRenew ?? true,
         }),
       );
-      const fees = await manager
-        .getRepository(LeaseFee)
-        .find({ where: { leaseId: oldLease.id } });
-      if (fees.length)
-        await manager.getRepository(LeaseFee).save(
-          fees.map((fee) => ({
-            leaseId: successor.id,
-            feeTypeId: fee.feeTypeId,
-            type: fee.type,
-            name: fee.name,
-            amount: fee.amount,
-          })),
-        );
+      const fees =
+        dto.fees ??
+        (await manager
+          .getRepository(LeaseFee)
+          .find({ where: { leaseId: oldLease.id } }));
+      await replaceLeaseFees(manager, successor.id, fees);
       await this.roomLifecycle.reserveRoom(
         manager,
         roomId,

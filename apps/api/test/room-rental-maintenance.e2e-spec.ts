@@ -61,7 +61,6 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       endDate: key(30),
       rentAmount: 1000,
       rentCycle: 'MONTHLY',
-      managementFee: 0,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       roomDepositAmount: 1000,

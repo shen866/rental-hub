@@ -69,7 +69,6 @@ type ActionModal = 'update' | 'renew' | null;
 
 interface UpdateForm {
   rentAmount: number;
-  managementFee: number;
   paymentDay: number;
   waterUnitPrice: number;
   powerUnitPrice: number;
@@ -78,10 +77,10 @@ interface UpdateForm {
 }
 
 interface RenewForm {
+  fees?: { name?: string; amount?: number }[];
   endDate: Dayjs;
   rentCycle?: string;
   rentAmount?: number;
-  managementFee?: number;
   paymentDay?: number;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
@@ -196,7 +195,6 @@ export default function LeaseDetailPage() {
   const openUpdate = () => {
     updateForm.setFieldsValue({
       rentAmount: lease.rentAmount,
-      managementFee: lease.managementFee,
       paymentDay: lease.paymentDay,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
@@ -212,8 +210,8 @@ export default function LeaseDetailPage() {
   const openRenew = () => {
     renewForm.setFieldsValue({
       rentCycle: lease.rentCycle,
+      fees: lease.fees.map(({ name, amount }) => ({ name, amount })),
       rentAmount: lease.rentAmount,
-      managementFee: lease.managementFee,
       paymentDay: lease.paymentDay,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
@@ -225,7 +223,6 @@ export default function LeaseDetailPage() {
     const dto: UpdateLeaseDto = {
       rentAmount: values.rentAmount,
       paymentDay: values.paymentDay,
-      managementFee: values.managementFee,
       waterUnitPrice: values.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice,
       ...(values.endDate
@@ -247,10 +244,12 @@ export default function LeaseDetailPage() {
       ...(values.rentAmount !== undefined && values.rentAmount !== null
         ? { rentAmount: values.rentAmount }
         : {}),
-      managementFee: values.managementFee ?? lease.managementFee,
       ...(values.paymentDay !== undefined && values.paymentDay !== null
         ? { paymentDay: values.paymentDay }
         : {}),
+      fees: (values.fees ?? [])
+        .filter((fee) => fee.name?.trim() && fee.amount != null)
+        .map((fee) => ({ name: fee.name.trim(), amount: fee.amount })),
       waterUnitPrice: values.waterUnitPrice ?? lease.waterUnitPrice,
       powerUnitPrice: values.powerUnitPrice ?? lease.powerUnitPrice,
     };
@@ -651,13 +650,6 @@ export default function LeaseDetailPage() {
               <InputNumber min={1} precision={2} style={{ width: 140 }} />
             </Form.Item>
             <Form.Item
-              name="managementFee"
-              label="每期管理费（元）"
-              rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
-            <Form.Item
               name="paymentDay"
               label="每期付款日"
               rules={[{ required: true, message: '请输入付款日' }]}
@@ -703,7 +695,7 @@ export default function LeaseDetailPage() {
               disabledDate={(d) => d.isBefore(dayjs().startOf('day'))}
             />
           </Form.Item>
-          <Form.Item label="其他固定费用（可选）">
+          <Form.Item label="附加费（可选）">
             <LeaseFeeFields />
           </Form.Item>
         </Form>
@@ -745,13 +737,6 @@ export default function LeaseDetailPage() {
             <Form.Item name="rentAmount" label="每期租金（元，可选）">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item
-              name="managementFee"
-              label="每期管理费（元）"
-              rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
             <Form.Item name="paymentDay" label="每期付款日（可选）">
               <InputNumber
                 min={1}
@@ -775,7 +760,9 @@ export default function LeaseDetailPage() {
               <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
             </Form.Item>
           </Space>
-          <Space size={16} wrap></Space>
+          <Form.Item label="附加费">
+            <LeaseFeeFields />
+          </Form.Item>
         </Form>
       </Modal>
     </div>

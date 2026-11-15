@@ -1,3 +1,6 @@
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, ValidateNested } from 'class-validator';
+import { LeaseFeeInputDto } from './create-lease.dto';
 import {
   IsBoolean,
   IsDateString,
@@ -18,6 +21,14 @@ import { RentCycle } from '../entities/lease.entity';
  * 未填写的计费条款沿用原合同。
  */
 export class RenewLeaseDto {
+  /** 附加费与新签、变更口径一致；不传沿用原约，空数组清空。 */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ValidateNested({ each: true })
+  @Type(() => LeaseFeeInputDto)
+  fees?: LeaseFeeInputDto[];
+
   /** 新租约结束日 */
   @IsDateString()
   endDate: string;
@@ -41,11 +52,6 @@ export class RenewLeaseDto {
   @Min(1)
   @Max(31)
   paymentDay?: number;
-
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
-  managementFee?: number;
 
   /** 新租约每期租金（缺省预填旧租约租金） */
   @IsOptional()

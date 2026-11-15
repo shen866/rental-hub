@@ -48,8 +48,8 @@ export default function RoomLedgerSummary({ roomId }: { roomId: string }) {
               <strong>{formatMoney(result.utilityDiff)}</strong>
             </div>
             <div className="record-row">
-              <span>管理费</span>
-              <strong>{formatMoney(result.managementFee)}</strong>
+              <span>附加费</span>
+              <strong>{formatMoney(result.feeIncome)}</strong>
             </div>
             <div className="record-row">
               <span>空置天数</span>

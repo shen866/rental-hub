@@ -78,7 +78,7 @@ export default function OverviewBanner({
   const vacancyCost = overview?.vacancyCost;
   const vacancyDays = overview?.vacancyDays ?? 0;
   const utilityDiff = overview?.utilityDiff;
-  const managementFee = overview?.managementFee ?? 0;
+  const feeIncome = overview?.feeIncome ?? 0;
   const expectedReceivable = overview?.expectedReceivable ?? 0;
 
   const collectedRate =
@@ -125,10 +125,10 @@ export default function OverviewBanner({
             sub={`含预期 ${formatAmount(expectedReceivable)} · 覆盖 ${effectiveLeaseCount} 个生效租约`}
           />
           <HeroStat
-            label="管理费收入"
-            value={formatAmount(managementFee)}
+            label="附加费收入"
+            value={formatAmount(feeIncome)}
             sub="按成本价收水电时的固定收益"
-            gain={managementFee > 0}
+            gain={feeIncome > 0}
           />
           <HeroStat
             label="本月已收"

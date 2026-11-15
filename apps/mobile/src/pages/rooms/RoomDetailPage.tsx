@@ -147,8 +147,10 @@ export default function RoomDetailPage() {
                       value: formatMoney(current.rentAmount),
                     },
                     {
-                      label: '管理费',
-                      value: formatMoney(current.managementFee),
+                      label: '附加费（每期）',
+                      value: formatMoney(
+                        current.fees.reduce((sum, fee) => sum + fee.amount, 0),
+                      ),
                     },
                     {
                       label: '押金',
@@ -226,8 +228,10 @@ export default function RoomDetailPage() {
                         />
                       </div>
                       <div className="record-row-description">
-                        租金 {formatMoney(lease.rentAmount)} · 管理费{' '}
-                        {formatMoney(lease.managementFee)}
+                        租金 {formatMoney(lease.rentAmount)} · 附加费{' '}
+                        {formatMoney(
+                          lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
+                        )}
                       </div>
                     </button>
                   ))}

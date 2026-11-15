@@ -16,7 +16,7 @@ import {
 } from '../../lib/format';
 import LeaseChargeForm from './LeaseChargeForm';
 
-/** 租约关联的周期服务、临时收费入口。 */
+/** 展示已关联的周期服务并提供调价、停用操作。 */
 export default function LeaseChargesSection({
   leaseId,
   startDate,
@@ -30,7 +30,6 @@ export default function LeaseChargesSection({
 }) {
   const summary = useLeaseChargesControllerSummary(leaseId);
   const client = useQueryClient();
-  const [form, setForm] = useState<'recurring' | 'incidental' | null>(null);
   const [editingCharge, setEditingCharge] = useState<LeaseCharge>();
   const stop = useMutation({
     mutationFn: (id: string) =>
@@ -43,6 +42,8 @@ export default function LeaseChargesSection({
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
     },
   });
+  if (summary.isSuccess && !summary.data.data.charges.length) return null;
+
   return (
     <Section title="关联费用">
       <AsyncContent
@@ -50,20 +51,6 @@ export default function LeaseChargesSection({
         error={summary.error}
         onRetry={() => void summary.refetch()}
       >
-        {active && (
-          <div className="inline-actions">
-            {canManageBills && (
-              <>
-                <Button size="small" onClick={() => setForm('recurring')}>
-                  开通网费等服务
-                </Button>
-                <Button size="small" onClick={() => setForm('incidental')}>
-                  临时收费
-                </Button>
-              </>
-            )}
-          </div>
-        )}
         <div className="record-list">
           {summary.data?.data.charges.map((charge) => (
             <article className="record-row" key={charge.id}>
@@ -76,7 +63,6 @@ export default function LeaseChargesSection({
                     size="mini"
                     onClick={() => {
                       setEditingCharge(charge);
-                      setForm('recurring');
                     }}
                   >
                     调月费
@@ -110,14 +96,13 @@ export default function LeaseChargesSection({
           ))}
         </div>
       </AsyncContent>
-      {(form === 'recurring' || form === 'incidental') && (
+      {editingCharge && (
         <LeaseChargeForm
           leaseId={leaseId}
           startDate={startDate}
-          recurring={form === 'recurring'}
+          recurring
           charge={editingCharge}
           onClose={() => {
-            setForm(null);
             setEditingCharge(undefined);
           }}
         />

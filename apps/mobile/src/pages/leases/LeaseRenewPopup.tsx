@@ -1,3 +1,9 @@
+import LeaseFeeFields from '../../components/LeaseFeeFields';
+import {
+  toLeaseFeeInputs,
+  toLeaseFeeFormValues,
+  type LeaseFeeFormValue,
+} from '../../lib/lease-fees';
 import {
   Button,
   Form,
@@ -42,17 +48,26 @@ export default function LeaseRenewPopup({
     },
   });
 
-  const submit = (values: Record<string, string | boolean | string[]>) => {
+  const submit = (values: {
+    endDate: string;
+    rentCycle?: string[];
+    rentAmount: string;
+    paymentDay: string;
+    waterUnitPrice: string;
+    powerUnitPrice: string;
+    autoRenew: boolean;
+    fees?: LeaseFeeFormValue[];
+  }) => {
     const dto: RenewLeaseDto = {
-      endDate: values.endDate as string,
-      rentCycle: (values.rentCycle as string[] | undefined)?.[0] as
+      endDate: values.endDate,
+      rentCycle: values.rentCycle?.[0] as
         RenewLeaseDto['rentCycle'] | undefined,
       rentAmount: Number(values.rentAmount),
       paymentDay: Number(values.paymentDay),
-      managementFee: Number(values.managementFee),
       waterUnitPrice: Number(values.waterUnitPrice),
       powerUnitPrice: Number(values.powerUnitPrice),
       autoRenew: Boolean(values.autoRenew),
+      fees: toLeaseFeeInputs(values.fees),
     };
     void renew.mutateAsync({ id: lease.id, data: dto });
   };
@@ -75,11 +90,11 @@ export default function LeaseRenewPopup({
           initialValues={{
             rentCycle: [lease.rentCycle],
             rentAmount: String(lease.rentAmount),
-            managementFee: String(lease.managementFee),
             paymentDay: String(lease.paymentDay),
             waterUnitPrice: String(lease.waterUnitPrice),
             powerUnitPrice: String(lease.powerUnitPrice),
             autoRenew: lease.autoRenew,
+            fees: toLeaseFeeFormValues(lease.fees),
           }}
           onFinish={submit}
           footer={
@@ -112,13 +127,6 @@ export default function LeaseRenewPopup({
             <Input type="number" inputMode="decimal" />
           </Form.Item>
           <Form.Item
-            name="managementFee"
-            label="管理费"
-            rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-          >
-            <Input type="number" inputMode="decimal" min={0} />
-          </Form.Item>
-          <Form.Item
             name="waterUnitPrice"
             label="水费单价"
             rules={[{ required: true, message: '请输入水费单价' }]}
@@ -142,6 +150,7 @@ export default function LeaseRenewPopup({
           >
             <Switch />
           </Form.Item>
+          <LeaseFeeFields />
         </Form>
       </div>
     </Popup>
