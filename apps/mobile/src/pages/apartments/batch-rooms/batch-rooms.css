@@ -22,6 +22,10 @@
   font-size: 14px;
 }
 .batch-matrix-section {
+  --matrix-existing-background: #eef2ff;
+  --matrix-existing-color: #4338ca;
+  --matrix-new-background: #ecfdf5;
+  --matrix-new-color: #146c55;
   margin-top: 20px;
 }
 .batch-matrix-heading {
@@ -73,6 +77,24 @@
   background: var(--adm-color-fill-content);
   font-weight: 500;
 }
+.batch-matrix-table td {
+  position: relative;
+}
+.batch-matrix-existing-cell {
+  background: var(--matrix-existing-background);
+}
+.batch-matrix-new-cell {
+  background: var(--matrix-new-background);
+}
+.batch-matrix-table .batch-matrix-room-button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
 .batch-matrix-table th > button {
   position: absolute;
   inset: 0;
@@ -105,10 +127,77 @@
 }
 .batch-matrix-room {
   display: block;
-  padding: 10px 8px;
+  padding: 4px 8px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.batch-matrix-room-number {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.batch-matrix-room.is-existing {
+  color: var(--matrix-existing-color);
+}
+.batch-matrix-room.is-new {
+  color: var(--matrix-new-color);
+}
+.batch-matrix-existing-label {
+  display: block;
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 16px;
+}
+.batch-existing-rooms h4 {
+  margin: 16px 0 8px;
+  font-size: 14px;
+}
+.batch-existing-rooms > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.batch-existing-rooms > div > button {
+  padding: 8px 10px;
+  background: var(--matrix-existing-background);
+  border: 0;
+  border-radius: 6px;
+  color: var(--matrix-existing-color);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.batch-matrix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 12px 0;
+  font-size: 12px;
+}
+.batch-matrix-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.batch-matrix-legend > span::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.batch-matrix-legend .is-existing {
+  color: var(--matrix-existing-color);
+}
+.batch-matrix-legend .is-new {
+  color: var(--matrix-new-color);
+}
+.batch-room-details-actions {
+  display: flex;
+  gap: 12px;
+}
+.batch-room-details-actions > button:first-child:not(:only-child) {
+  flex-shrink: 0;
 }
 
 .batch-matrix-add-buttons {

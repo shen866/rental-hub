@@ -519,43 +519,6 @@ p {
   line-height: 18px;
 }
 
-.apartment-profile-entry {
-  width: 100%;
-  min-height: 48px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  text-align: left;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.apartment-profile-entry strong {
-  color: var(--ink);
-  font-size: 17px;
-  white-space: nowrap;
-}
-
-.apartment-profile-entry span {
-  flex: 1;
-}
-
-.apartment-profile-entry svg {
-  color: #8792a3;
-  flex-shrink: 0;
-}
-
-.room-card-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 8px;
-}
-
 .state-container {
   padding: 24px 4px;
 }
@@ -1636,4 +1599,18 @@ body {
 
 .room-selection-grid.is-expanded .room-selection-cell span {
   font-size: 12px;
+}
+
+.icon-action-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 18px;
+}
+.icon-action-button svg {
+  font-size: 18px;
 }

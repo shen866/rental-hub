@@ -1,23 +1,17 @@
-import { Button, Dialog, Toast } from 'antd-mobile';
+import { Dialog, Tabs, Toast } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
-import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
-import { apartmentStatusLabels } from '../../lib/labels';
 import ApartmentEditPopup from './ApartmentEditPopup';
-import ApartmentOverview from './ApartmentOverview';
-import ApartmentProfilePopup from './ApartmentProfilePopup';
 import ApartmentRooms from './ApartmentRooms';
-import MasterLeaseCard from './MasterLeaseCard';
-import ApartmentExpensesOverview from './ApartmentExpensesOverview';
+import ApartmentWorkbench from './ApartmentWorkbench';
+import './apartment-detail.css';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
@@ -38,11 +32,9 @@ export default function ApartmentDetailPage() {
   });
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
-  const [period, setPeriod] = useState(() =>
-    new Date().toISOString().slice(0, 7),
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'rooms' ? 'rooms' : 'workbench';
   const [editing, setEditing] = useState(false);
-  const active = apartment?.status === 'OPERATING';
   const evaluating = apartment?.status === 'PREPARING';
   const terminated = apartment?.status === 'CLOSED';
   const expired = apartment?.status === 'PENDING';
@@ -57,6 +49,17 @@ export default function ApartmentDetailPage() {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
+  /** 删除前确认，并保留后端合同与结算状态约束。 */
+  const deleteApartment = async () => {
+    if (remove.isPending) return;
+    if (
+      await Dialog.confirm({
+        content:
+          '确认删除该公寓？存在未解约的合同或尚未完成的退房结算时，不能删除。',
+      })
+    )
+      remove.mutate({ id });
+  };
   const pageHeader = (
     <PageHeader title={apartment?.name ?? '公寓详情'} back={'/apartments'} />
   );
@@ -76,72 +79,46 @@ export default function ApartmentDetailPage() {
           >
             {apartment && (
               <>
-                {active ? (
-                  <ApartmentProfilePopup
-                    apartment={apartment}
-                    canManage={canManage}
-                    onEdit={() => setEditing(true)}
-                  />
-                ) : (
-                  <Section
-                    title="公寓基本信息"
-                    extra={
-                      <div className="inline-actions">
-                        <StatusTag
-                          status={apartment.status}
-                          label={apartmentStatusLabels[apartment.status]}
-                        />
-                        {canManage && (
-                          <Button
-                            size="small"
-                            color="primary"
-                            fill="none"
-                            onClick={() => setEditing(true)}
-                          >
-                            编辑
-                          </Button>
-                        )}
-                      </div>
-                    }
-                  >
-                    <DescriptionList
-                      items={[
-                        { label: '公寓名称', value: apartment.name },
-                        { label: '地址', value: apartment.address },
-                        {
-                          label: '房间数量',
-                          value: `${apartment.rooms?.length ?? 0} 间`,
-                        },
-                      ]}
+                <Tabs
+                  className="mobile-tabs apartment-detail-tabs"
+                  activeKey={activeTab}
+                  onChange={(tab) =>
+                    setSearchParams(
+                      (current) => {
+                        const next = new URLSearchParams(current);
+                        next.set('tab', tab);
+                        return next;
+                      },
+                      { replace: true },
+                    )
+                  }
+                >
+                  <Tabs.Tab title="公寓工作台" key="workbench">
+                    <ApartmentWorkbench
+                      apartment={apartment}
+                      canManage={canManage}
+                      canViewLedger={canViewLedger}
+                      onEdit={() => setEditing(true)}
+                      onDelete={() => void deleteApartment()}
+                      deleting={remove.isPending}
                     />
-                  </Section>
-                )}
-                {active && canViewLedger && (
-                  <ApartmentOverview
-                    apartmentId={id}
-                    period={period}
-                    onPeriodChange={setPeriod}
-                  />
-                )}
-                <ApartmentExpensesOverview apartmentId={id} />
-                {(evaluating || active || expired || terminated) && (
-                  <MasterLeaseCard apartmentId={id} />
-                )}
-                {(active || evaluating || expired || terminated) && (
-                  <ApartmentRooms
-                    apartmentId={id}
-                    mode={
-                      evaluating
-                        ? 'evaluating'
-                        : expired || terminated
-                          ? 'terminated'
-                          : 'operating'
-                    }
-                    canView={canViewRooms}
-                    onChanged={() => void query.refetch()}
-                    canManage={canManageRooms}
-                  />
-                )}
+                  </Tabs.Tab>
+                  <Tabs.Tab title="房间" key="rooms">
+                    <ApartmentRooms
+                      apartmentId={id}
+                      mode={
+                        evaluating
+                          ? 'evaluating'
+                          : expired || terminated
+                            ? 'terminated'
+                            : 'operating'
+                      }
+                      canView={canViewRooms}
+                      onChanged={() => void query.refetch()}
+                      canManage={canManageRooms}
+                    />
+                  </Tabs.Tab>
+                </Tabs>
                 {canManage && (
                   <ApartmentEditPopup
                     apartment={apartment}
@@ -149,28 +126,6 @@ export default function ApartmentDetailPage() {
                     onClose={() => setEditing(false)}
                     onSaved={() => void query.refetch()}
                   />
-                )}
-                {canManage && (
-                  <Section title="公寓管理">
-                    <Button
-                      size="small"
-                      color="danger"
-                      fill="outline"
-                      loading={remove.isPending}
-                      disabled={remove.isPending}
-                      onClick={async () => {
-                        if (
-                          await Dialog.confirm({
-                            content:
-                              '确认删除该公寓？存在未解约的合同或尚未完成的退房结算时，不能删除。',
-                          })
-                        )
-                          remove.mutate({ id });
-                      }}
-                    >
-                      删除公寓
-                    </Button>
-                  </Section>
                 )}
               </>
             )}
