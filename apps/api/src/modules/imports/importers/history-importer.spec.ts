@@ -1,3 +1,4 @@
+import { RenovationQueryService } from '../../work-orders';
 import type { EntityManager, Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { RoomLifecycleService } from '../../apartments';
@@ -106,7 +107,7 @@ const setup = () => {
       ...(apartment ?? {
         id: 'apt-1',
         name: '阳光公寓',
-        status: ApartmentStatus.DELIVERED,
+        status: ApartmentStatus.OPERATING,
       }),
     };
     const builder = {
@@ -163,7 +164,12 @@ const setup = () => {
     return lease;
   };
   const importer = new HistoryImporter(
-    new RoomLifecycleService(repos.get(Room) as unknown as Repository<Room>),
+    new RoomLifecycleService(
+      repos.get(Room) as unknown as Repository<Room>,
+      {
+        blockedRoomIds: jest.fn().mockResolvedValue([]),
+      } as unknown as RenovationQueryService,
+    ),
   );
   return { repos, manager, importer, givenApartment, givenRoom, givenLease };
 };
@@ -211,14 +217,14 @@ describe('HistoryImporter.check', () => {
     givenApartment({
       id: 'apt-1',
       name: '阳光公寓',
-      status: ApartmentStatus.DRAFT,
+      status: ApartmentStatus.PREPARING,
     });
     givenRoom();
     const errors = await importer.check(manager, [row()]);
     expect(errors).toEqual([
       expect.objectContaining({
         field: 'apartmentCode',
-        message: expect.stringContaining('尚未交付'),
+        message: expect.stringContaining('合同尚未生效'),
       }),
     ]);
   });
@@ -323,23 +329,23 @@ describe('HistoryImporter.check', () => {
 });
 
 describe('HistoryImporter.check（注入公寓解析）', () => {
-  it('resolver 解析成功时不再查库，deliveredAssumed 跳过「须已交付」前置', async () => {
+  it('resolver 解析成功时不再查库，operatingAssumed 跳过「须可经营」前置', async () => {
     const { manager, repos, importer } = setup();
     const errors = await importer.check(manager, [row()], () =>
       Promise.resolve({
         apartment: {
           id: 'migration:gy001',
           name: '阳光公寓',
-          status: ApartmentStatus.DRAFT,
+          status: ApartmentStatus.PREPARING,
         } as Apartment,
-        deliveredAssumed: true,
+        operatingAssumed: true,
       }),
     );
     expect(errors).toEqual([]);
     expect(repos.get(Apartment)!.createQueryBuilder).not.toHaveBeenCalled();
   });
 
-  it('resolver 返回 DB 公寓（deliveredAssumed=false）时仍按原规则校验交付状态', async () => {
+  it('resolver 返回 DB 公寓（operatingAssumed=false）时仍按原规则校验经营状态', async () => {
     const { manager, importer, givenRoom } = setup();
     givenRoom();
     const errors = await importer.check(manager, [row()], () =>
@@ -347,15 +353,15 @@ describe('HistoryImporter.check（注入公寓解析）', () => {
         apartment: {
           id: 'apt-1',
           name: '阳光公寓',
-          status: ApartmentStatus.TERMINATED,
+          status: ApartmentStatus.CLOSED,
         } as Apartment,
-        deliveredAssumed: false,
+        operatingAssumed: false,
       }),
     );
     expect(errors).toEqual([
       expect.objectContaining({
         field: 'apartmentCode',
-        message: expect.stringContaining('尚未交付'),
+        message: expect.stringContaining('合同尚未生效'),
       }),
     ]);
   });
@@ -380,9 +386,9 @@ describe('HistoryImporter.check（注入公寓解析）', () => {
         apartment: {
           id: 'migration:gy001',
           name: '阳光公寓',
-          status: ApartmentStatus.DELIVERED,
+          status: ApartmentStatus.OPERATING,
         } as Apartment,
-        deliveredAssumed: true,
+        operatingAssumed: true,
         inFilePending: true,
       }),
     );
@@ -636,7 +642,7 @@ describe('HistoryImporter.execute', () => {
       id: 'apt-9',
       name: '同文件公寓',
       currentMasterLeaseId: 'ml-9',
-      status: ApartmentStatus.DELIVERED,
+      status: ApartmentStatus.OPERATING,
     } as Apartment;
     const { outcomes } = await importer.execute(
       manager,
@@ -644,7 +650,7 @@ describe('HistoryImporter.execute', () => {
       'batch-1',
       '台账.xlsx',
       'op-1',
-      () => Promise.resolve({ apartment: resolved, deliveredAssumed: true }),
+      () => Promise.resolve({ apartment: resolved, operatingAssumed: true }),
     );
     expect(outcomes[0]).toMatchObject({ action: 'CREATED' });
     const leaseSave = repos.get(Lease)!.save.mock.calls[0][0] as Record<

@@ -1,3 +1,5 @@
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
 import {
   Button,
   Dialog,
@@ -14,7 +16,8 @@ import {
   useRolesControllerCreateRole,
   useRolesControllerDeleteRole,
   useRolesControllerInvalidPermissions,
-  useRolesControllerListRoles,
+  rolesControllerListRoles,
+  getRolesControllerListRolesQueryKey,
   useRolesControllerPermissionCatalog,
   useRolesControllerRepairPermissions,
   useRolesControllerUpdateRole,
@@ -39,9 +42,12 @@ export default function RolePanel() {
   const [repairing, setRepairing] = useState<Role | null>(null);
   const [historyRoleId, setHistoryRoleId] = useState('');
   const [visible, setVisible] = useState(false);
-  const [page, setPage] = useState(1);
   const queryClient = useQueryClient();
-  const roles = useRolesControllerListRoles({ page, pageSize: PAGE_SIZE });
+  const roles = useCardList(
+    rolesControllerListRoles,
+    getRolesControllerListRolesQueryKey,
+    { pageSize: PAGE_SIZE },
+  );
   const catalog = useRolesControllerPermissionCatalog();
   const invalidRoles = useRolesControllerInvalidPermissions();
   const refresh = async () => {
@@ -82,7 +88,6 @@ export default function RolePanel() {
   });
   const items = roles.data?.data.items ?? [];
   const total = roles.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const invalidRoleIds = new Set(
     (invalidRoles.data?.data ?? []).map((role) => role.id),
   );
@@ -122,7 +127,7 @@ export default function RolePanel() {
         ) : null}
         <AsyncContent
           loading={roles.isLoading}
-          error={roles.error}
+          error={roles.isFetchNextPageError ? null : roles.error}
           empty={!items.length}
           onRetry={() => void roles.refetch()}
         >
@@ -196,22 +201,7 @@ export default function RolePanel() {
             ))}
           </div>
         </AsyncContent>
-        {total > PAGE_SIZE && (
-          <div className="inline-actions pagination-actions">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span className="metric-label">
-              第 {page} / {pageCount} 页 · 共 {total} 个角色
-            </span>
-            <Button
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
+        {total > PAGE_SIZE && <CardListLoader query={roles} />}
       </Section>
       <Popup
         visible={visible}

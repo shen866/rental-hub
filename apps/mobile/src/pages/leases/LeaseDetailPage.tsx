@@ -1,16 +1,14 @@
-import { Button, Collapse, Dialog, Toast } from 'antd-mobile';
+import { Button, Collapse } from 'antd-mobile';
 import { useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useBillsControllerList,
   useCheckoutsControllerList,
   useLeasesControllerGetById,
-  useLeasesControllerVoid,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import {
@@ -27,7 +25,6 @@ import LeaseTransferPopup from './LeaseTransferPopup';
 import LeaseContractsSection from './LeaseContractsSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
-import { getErrorMessage } from '../../lib/format';
 
 type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 
@@ -47,11 +44,9 @@ export default function LeaseDetailPage() {
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
-  const canVoid = hasPermission(user, 'contract:void');
   const canViewBills = hasPermission(user, 'bill:view');
   const [action, setAction] = useState<Action>(null);
   const [billId, setBillId] = useState<string | null>(null);
-  const queryClient = useQueryClient();
   const query = useLeasesControllerGetById(id, {
     query: { enabled: canView },
   });
@@ -61,33 +56,29 @@ export default function LeaseDetailPage() {
   );
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
-  const voidLease = useLeasesControllerVoid({
-    mutation: {
-      onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '租约已作废' });
-        await queryClient.invalidateQueries();
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
   const checkoutsQuery = useCheckoutsControllerList(
     { status: 'INSPECTED', pageSize: 100 },
-    { query: { enabled: canView && lease?.status === 'TERMINATING' } },
+    { query: { enabled: canView && lease?.isTerminating } },
   );
   const pendingCheckout = checkoutsQuery.data?.data.items.find(
     (checkout) => checkout.leaseId === id,
   );
   const bills = billsQuery.data?.data.items ?? [];
-  const canUpdate = lease?.status === 'ACTIVE';
+  const canUpdate = lease?.status === 'ACTIVE' || lease?.status === 'RENEWING';
   const canRenewOrTerminate =
-    lease?.status === 'ACTIVE' || lease?.status === 'EXPIRED';
-  const isOpenEnded = !lease?.endDate;
-  usePageTitle(lease ? `合同 ${lease.ref}` : '合同详情', '/leases');
+    !lease?.isTerminating &&
+    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease?.status ?? '');
+  const pageHeader = (
+    <PageHeader
+      title={lease ? `合同 ${lease.ref}` : '合同详情'}
+      back={'/leases'}
+    />
+  );
 
   if (!canView) {
     return (
       <div className="page">
+        {pageHeader}
         <Section title="合同详情">
           <p className="empty-hint">当前账号没有查看租约的权限。</p>
         </Section>
@@ -97,6 +88,7 @@ export default function LeaseDetailPage() {
 
   return (
     <div className="page">
+      {pageHeader}
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -133,6 +125,10 @@ export default function LeaseDetailPage() {
                     label: '付款周期',
                     value: rentCycleLabels[lease.rentCycle] ?? lease.rentCycle,
                   },
+                  {
+                    label: '原始签约到期日',
+                    value: formatDate(lease.signedEndDate),
+                  },
                   { label: '每期租金', value: formatMoney(lease.rentAmount) },
                   { label: '每月付款日', value: `${lease.paymentDay} 日` },
                 ]}
@@ -159,7 +155,7 @@ export default function LeaseDetailPage() {
                           ? lease.autoRenew
                             ? '开启'
                             : '关闭'
-                          : `续租中（不定期）${lease.originalEndDate ? ` · 原结束日 ${formatDate(lease.originalEndDate)}` : ''}`,
+                          : `续租中（不定期）${lease.originalEndDate ? ` · 上次固定期到期日 ${formatDate(lease.originalEndDate)}` : ''}`,
                       },
                       {
                         label: '退租时间',
@@ -226,48 +222,7 @@ export default function LeaseDetailPage() {
                 </div>
               </Section>
             )}
-            {canManage && canRenewOrTerminate && (
-              <Section title="合同办理">
-                <div className="inline-actions">
-                  {canUpdate && (
-                    <Button color="primary" onClick={() => setAction('edit')}>
-                      变更合同
-                    </Button>
-                  )}
-                  {isOpenEnded ? (
-                    <Button disabled>续租</Button>
-                  ) : (
-                    <Button
-                      color="primary"
-                      fill="outline"
-                      onClick={() => setAction('renew')}
-                    >
-                      续租
-                    </Button>
-                  )}
-                  {canViewRooms && (
-                    <Button
-                      color="primary"
-                      fill="outline"
-                      onClick={() => setAction('transfer')}
-                    >
-                      换房
-                    </Button>
-                  )}
-                  <Button
-                    color="danger"
-                    fill="outline"
-                    onClick={() => setAction('terminate')}
-                  >
-                    退租
-                  </Button>
-                </div>
-                {!canViewRooms && (
-                  <p className="empty-hint">换房办理还需要房间查看权限。</p>
-                )}
-              </Section>
-            )}
-            {canManage && lease.status === 'TERMINATING' && (
+            {canManage && lease.isTerminating && (
               <Section title="退租进度">
                 <p className="empty-hint">
                   退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
@@ -285,29 +240,6 @@ export default function LeaseDetailPage() {
                   }}
                 >
                   {pendingCheckout ? '办理退租结算' : '重新加载待结算验收单'}
-                </Button>
-              </Section>
-            )}
-            {canVoid && ['DRAFT', 'PENDING_PAYMENT'].includes(lease.status) && (
-              <Section title="合同管理">
-                <Button
-                  block
-                  color="danger"
-                  fill="outline"
-                  loading={voidLease.isPending}
-                  disabled={voidLease.isPending}
-                  onClick={async () => {
-                    if (
-                      await Dialog.confirm({
-                        title: '作废这份租约？',
-                        content: '作废后租约和首期账单将保留审计记录。',
-                      })
-                    ) {
-                      voidLease.mutate({ id: lease.id });
-                    }
-                  }}
-                >
-                  作废租约
                 </Button>
               </Section>
             )}
@@ -393,6 +325,43 @@ export default function LeaseDetailPage() {
                     </div>
                   ))}
                 </div>
+              </Section>
+            )}
+            {canManage && canRenewOrTerminate && (
+              <Section title="合同办理">
+                <div className="inline-actions">
+                  {canUpdate && (
+                    <Button color="primary" onClick={() => setAction('edit')}>
+                      变更合同
+                    </Button>
+                  )}
+                  <Button
+                    color="primary"
+                    fill="outline"
+                    onClick={() => setAction('renew')}
+                  >
+                    原合同续约
+                  </Button>
+                  {canViewRooms && (
+                    <Button
+                      color="primary"
+                      fill="outline"
+                      onClick={() => setAction('transfer')}
+                    >
+                      换房
+                    </Button>
+                  )}
+                  <Button
+                    color="danger"
+                    fill="outline"
+                    onClick={() => setAction('terminate')}
+                  >
+                    退租
+                  </Button>
+                </div>
+                {!canViewRooms && (
+                  <p className="empty-hint">换房办理还需要房间查看权限。</p>
+                )}
               </Section>
             )}
           </>

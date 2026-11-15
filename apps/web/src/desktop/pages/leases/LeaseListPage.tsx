@@ -6,15 +6,12 @@ import {
   useApartmentsControllerListOptions,
   useBillsControllerPendingByLease,
   useLeasesControllerList,
-  type Lease,
+  type LeaseListItemResponseDto as Lease,
   type Tenant,
 } from '@rental-hub/api-client';
 import { formatDate } from '../../lib/format';
 import {
-  isExpired,
   isExpiring,
-  isOpenEnded,
-  isTerminated,
   LEASE_SEGMENT_LABELS,
   type LeaseSegment,
 } from '../../lib/lease';
@@ -201,17 +198,7 @@ export default function LeaseListPage() {
             alignItems: 'center',
           }}
         >
-          {isExpiring(record) ? (
-            <StatusTag tone="amber">即将到期</StatusTag>
-          ) : isExpired(record) ? (
-            <StatusTag tone="amber">已到期</StatusTag>
-          ) : isTerminated(record) ? (
-            <StatusTag tone="red">已终止</StatusTag>
-          ) : isOpenEnded(record) ? (
-            <StatusTag tone="blue">自动续租中</StatusTag>
-          ) : (
-            <EnumStatusTag map={LEASE_STATUS} value={record.status} />
-          )}
+          <EnumStatusTag map={LEASE_STATUS} value={record.status} />
           {pendingMap.get(record.id)?.hasOverdue && (
             <StatusTag tone="red">逾期</StatusTag>
           )}
@@ -227,21 +214,17 @@ export default function LeaseListPage() {
       fixed: 'right',
       render: (_, record) => (
         <div style={{ display: 'inline-flex', gap: 6 }}>
-          {(record.status === 'ACTIVE' ||
-            record.status === 'EXPIRED' ||
-            record.status === 'TERMINATED') && (
-            <Button
-              type="primary"
-              size="small"
-              disabled={!collectibleLeaseIds.has(record.id)}
-              title="跳转账单·收款页，自动弹出该租约的一次收齐"
-              onClick={() =>
-                void navigate(`/bills?leaseId=${record.id}&collect=1`)
-              }
-            >
-              去收款
-            </Button>
-          )}
+          <Button
+            type="primary"
+            size="small"
+            disabled={!collectibleLeaseIds.has(record.id)}
+            title="跳转账单·收款页，自动弹出该租约的一次收齐"
+            onClick={() =>
+              void navigate(`/bills?leaseId=${record.id}&collect=1`)
+            }
+          >
+            去收款
+          </Button>
           {record.tenant?.isPlaceholder && (
             <Button
               size="small"

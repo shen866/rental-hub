@@ -1,9 +1,11 @@
+import { RentCycle } from '../entities/lease.entity';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsDateString,
   IsInt,
+  IsEnum,
   IsNumber,
   IsOptional,
   IsPositive,
@@ -15,6 +17,10 @@ import { Type } from 'class-transformer';
 import { LeaseFeeInputDto } from './create-lease.dto';
 
 export class UpdateLeaseDto {
+  @IsOptional()
+  @IsEnum(RentCycle)
+  rentCycle?: RentCycle;
+
   @IsOptional()
   @IsDateString()
   endDate?: string;

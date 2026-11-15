@@ -31,15 +31,8 @@ export function randomPhone(): string {
   return `13${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
 }
 
-/**
- * 把公寓推进到可出租状态（DELIVERED）。
- *
- * 公寓默认处于 DRAFT（不可签约租户租约）：先签一份生效拿房合同
- * （约定交付日已过期，公寓进入交付逾期），再调用确认交付端点，
- * 公寓置为 DELIVERED、待收房单元统一转为可出租。
- * 返回拿房合同 ID，供需要关联断言的用例使用。
- */
-export async function deliverApartment(
+/** 签订生效拿房合同，使公寓和房间自动可出租；返回拿房合同 ID。 */
+export async function activateApartment(
   app: INestApplication,
   headers: Record<string, string>,
   apartmentId: string,
@@ -48,7 +41,7 @@ export async function deliverApartment(
   const landlord = await req
     .post('/api/v1/staff/landlords')
     .set(headers)
-    .send({ name: '交付测试房东', phone: randomPhone() })
+    .send({ name: '合同测试房东', phone: randomPhone() })
     .expect(201);
   const startDate = dayjs.utc().subtract(5, 'year').format('YYYY-MM-DD');
   const res = await req
@@ -66,10 +59,6 @@ export async function deliverApartment(
       powerUnitPrice: 0.8,
       status: 'ACTIVE',
     })
-    .expect(201);
-  await req
-    .post(`/api/v1/staff/apartments/${apartmentId}/deliver`)
-    .set(headers)
     .expect(201);
   return res.body.data.id as string;
 }

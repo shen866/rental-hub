@@ -3,14 +3,12 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  getApartmentsControllerGetByIdQueryKey,
-  useApartmentsControllerDeliver,
   useApartmentsControllerGetById,
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import { usePageTitle } from '../../components/AppHeader';
+import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { apartmentStatusLabels } from '../../lib/labels';
@@ -20,12 +18,11 @@ import ApartmentProfilePopup from './ApartmentProfilePopup';
 import ApartmentRooms from './ApartmentRooms';
 import MasterLeaseCard from './MasterLeaseCard';
 import PreparationCosts from './PreparationCosts';
-import ApartmentMetersPanel from './ApartmentMetersPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
 
-/** 公寓详情按评估、筹备和经营阶段组合信息。 */
+/** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -45,29 +42,10 @@ export default function ApartmentDetailPage() {
     new Date().toISOString().slice(0, 7),
   );
   const [editing, setEditing] = useState(false);
-  const active = apartment?.status === 'DELIVERED';
-  const preparing =
-    apartment?.status === 'PENDING_DELIVERY' ||
-    apartment?.status === 'DELIVERY_OVERDUE';
-  const evaluating = apartment?.status === 'DRAFT';
-  const terminated = apartment?.status === 'TERMINATED';
-  const canEditMeters =
-    canManage &&
-    ['DRAFT', 'PENDING_DELIVERY', 'DELIVERY_OVERDUE', 'DELIVERED'].includes(
-      apartment?.status ?? '',
-    );
-  const deliver = useApartmentsControllerDeliver({
-    mutation: {
-      onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '已确认公寓交付' });
-        await queryClient.invalidateQueries({
-          queryKey: getApartmentsControllerGetByIdQueryKey(id),
-        });
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
+  const active = apartment?.status === 'OPERATING';
+  const evaluating = apartment?.status === 'PREPARING';
+  const terminated = apartment?.status === 'CLOSED';
+  const expired = apartment?.status === 'PENDING';
   const remove = useApartmentsControllerRemove({
     mutation: {
       onSuccess: async () => {
@@ -79,10 +57,13 @@ export default function ApartmentDetailPage() {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  usePageTitle(apartment?.name ?? '公寓详情', '/apartments');
+  const pageHeader = (
+    <PageHeader title={apartment?.name ?? '公寓详情'} back={'/apartments'} />
+  );
 
   return (
     <div className="page">
+      {pageHeader}
       {!canView ? (
         <p className="empty-hint">当前账号没有查看公寓的权限。</p>
       ) : (
@@ -152,44 +133,21 @@ export default function ApartmentDetailPage() {
                     onPeriodChange={setPeriod}
                   />
                 )}
-                {preparing && (
-                  <>
-                    <PreparationCosts apartmentId={id} />
-                    {canManage && (
-                      <Button
-                        block
-                        color="primary"
-                        loading={deliver.isPending}
-                        disabled={deliver.isPending}
-                        onClick={async () => {
-                          if (
-                            await Dialog.confirm({
-                              content: '确认该公寓已实际交付？',
-                            })
-                          ) {
-                            deliver.mutate({ id });
-                          }
-                        }}
-                      >
-                        确认实际交付
-                      </Button>
-                    )}
-                  </>
+                {(evaluating || active) && (
+                  <PreparationCosts apartmentId={id} />
                 )}
-                {(evaluating || preparing || active || terminated) && (
+                {(evaluating || active || expired || terminated) && (
                   <MasterLeaseCard apartmentId={id} />
                 )}
-                {(active || preparing || evaluating || terminated) && (
+                {(active || evaluating || expired || terminated) && (
                   <ApartmentRooms
                     apartmentId={id}
                     mode={
                       evaluating
                         ? 'evaluating'
-                        : preparing
-                          ? 'preparing'
-                          : terminated
-                            ? 'terminated'
-                            : 'operating'
+                        : expired || terminated
+                          ? 'terminated'
+                          : 'operating'
                     }
                     canView={canViewRooms}
                     onChanged={() => void query.refetch()}
@@ -207,7 +165,7 @@ export default function ApartmentDetailPage() {
                 {canManage && (
                   <Section title="公寓管理">
                     <Button
-                      block
+                      size="small"
                       color="danger"
                       fill="outline"
                       loading={remove.isPending}
@@ -216,7 +174,7 @@ export default function ApartmentDetailPage() {
                         if (
                           await Dialog.confirm({
                             content:
-                              '确认删除该公寓？存在待首款或生效租约时，后端会拒绝删除。',
+                              '确认删除该公寓？存在未解约的合同或尚未完成的退房结算时，不能删除。',
                           })
                         )
                           remove.mutate({ id });
@@ -226,13 +184,6 @@ export default function ApartmentDetailPage() {
                     </Button>
                   </Section>
                 )}
-                <ApartmentMetersPanel
-                  apartmentId={id}
-                  rooms={apartment.rooms ?? []}
-                  canView={canView}
-                  canManage={canManage}
-                  canCreate={canEditMeters}
-                />
               </>
             )}
           </AsyncContent>

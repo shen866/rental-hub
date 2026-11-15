@@ -4,7 +4,7 @@ import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
@@ -12,7 +12,7 @@ import { canOpenReminder } from '../lib/reminders';
 
 /** 汇总后端生成的到期、逾期及运营提醒。 */
 export default function RemindersPage() {
-  usePageTitle('提醒', '/');
+  const pageHeader = <PageHeader title={'提醒'} back={'/'} />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const allowed = hasPermission(user, 'reminder:view');
@@ -23,6 +23,7 @@ export default function RemindersPage() {
 
   return (
     <div className="page">
+      {pageHeader}
       <Section title="业务提醒">
         {!allowed ? (
           <p className="empty-hint">当前账号没有查看提醒的权限。</p>

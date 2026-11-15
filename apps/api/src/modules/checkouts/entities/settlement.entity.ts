@@ -84,6 +84,14 @@ export class Settlement {
   @Column({ type: 'boolean', nullable: true })
   isEarly: boolean | null;
 
+  /** 原始签约期限快照，后续续约不会覆盖。 */
+  @Column({ type: 'date', nullable: true })
+  signedEndDate?: Date | null;
+
+  /** 本次结算判断提前解约责任所依据的约定期限。 */
+  @Column({ type: 'date', nullable: true })
+  liabilityEndDate?: Date | null;
+
   /** 租客违约金（合同房租押金等额，已计入未结账单，不含钥匙押金） */
   @Column('decimal', {
     precision: 12,

@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -16,30 +17,26 @@ export enum PricingMode {
   UTILITY_MARGIN_AND_MANAGEMENT_FEE = 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
 }
 
-/** 公寓合同/交付生命周期状态 */
+/** 公寓使用权随拿房合同生效、到期和终止变化。 */
 export enum ApartmentStatus {
-  /** 草稿：仍在与房东协商，可维护房间评估收益，不能实际出租 */
-  DRAFT = 'DRAFT',
-  /** 待交付：拿房合同已生效，未到约定交付日 */
-  PENDING_DELIVERY = 'PENDING_DELIVERY',
-  /** 交付逾期：已到约定交付日但未完成交付 */
-  DELIVERY_OVERDUE = 'DELIVERY_OVERDUE',
-  /** 已交付：物业已完成交付，可正常出租/退租 */
-  DELIVERED = 'DELIVERED',
-  /** 已解约：拿房合同已终止并完成清算 */
-  TERMINATED = 'TERMINATED',
+  /** 尚无生效拿房合同，可维护房间评估收益。 */
+  PREPARING = 'PREPARING',
+  /** 合同期内，可正常出租。 */
+  OPERATING = 'OPERATING',
+  /** 合同已到期，保留现有租客和账务，等待续租或退房。 */
+  PENDING = 'PENDING',
+  /** 拿房合同已终止并完成清算。 */
+  CLOSED = 'CLOSED',
 }
 
-/** 允许维护房间（增删改）的公寓状态 */
+/** 允许维护房间的公寓状态。 */
 export const EDITABLE_APARTMENT_STATUSES = [
-  ApartmentStatus.DRAFT,
-  ApartmentStatus.PENDING_DELIVERY,
-  ApartmentStatus.DELIVERY_OVERDUE,
-  ApartmentStatus.DELIVERED,
+  ApartmentStatus.PREPARING,
+  ApartmentStatus.OPERATING,
 ];
 
-/** 允许出租的公寓状态 */
-export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
+/** 允许新增出租的公寓状态。 */
+export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.OPERATING];
 
 /** 公寓：组织下管理的一栋/一处物业 */
 @Entity('apartments')
@@ -49,6 +46,10 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.DELIVERED];
   where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
 })
 export class Apartment {
+  /** 当前日期内有已开工的装修工程，不改变经营状态。 */
+  @ApiPropertyOptional()
+  isRenovating?: boolean;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -79,7 +80,7 @@ export class Apartment {
   @Column({
     type: 'enum',
     enum: ApartmentStatus,
-    default: ApartmentStatus.DRAFT,
+    default: ApartmentStatus.PREPARING,
   })
   status: ApartmentStatus;
 

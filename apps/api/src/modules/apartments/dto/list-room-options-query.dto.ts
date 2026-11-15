@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { RoomStatus } from '../entities/room.entity';
 
@@ -8,6 +8,9 @@ import { RoomStatus } from '../entities/room.entity';
  * 除标识与归属外带上户型展示所需的最小字段，避免选择器再逐房间拉详情。
  */
 export class RoomOptionDto {
+  @ApiProperty({ description: '当前日期是否在装修期间' })
+  isRenovating: boolean;
+
   @ApiProperty({ description: '房间 id' })
   id: string;
 
@@ -42,6 +45,15 @@ export class ListRoomOptionsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(RoomStatus)
   status?: RoomStatus;
+
+  /** 创建租约时传入租期，排除与施工重叠的房间。 */
+  @IsOptional()
+  @IsDateString()
+  availableFrom?: string;
+
+  @IsOptional()
+  @IsDateString()
+  availableTo?: string;
 
   /** 关键词：模糊匹配房间号 */
   @IsOptional()

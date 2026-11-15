@@ -34,7 +34,7 @@ import { TerminateMasterLeaseService } from './terminate-master-lease.service';
  * - 步骤以稳定 stepKey 记录，成功步骤在重试时跳过；
  * - 应用启动时把中断的 RUNNING 任务恢复为 PENDING 继续执行；
  * - 关闭时停止领取新任务，并等待在途任务完成；
- * - 失败保留合同 TERMINATING，任务标记 FAILED 供重试。
+ * - 失败保留合同操作锁定，任务标记 FAILED 供重试。
  */
 @Injectable()
 export class MasterLeaseTerminationTaskRunner
@@ -255,6 +255,7 @@ export class MasterLeaseTerminationTaskRunner
     }
     if (
       lease.status !== LeaseStatus.ACTIVE &&
+      lease.status !== LeaseStatus.RENEWING &&
       lease.status !== LeaseStatus.EXPIRED
     ) {
       await this.steps.update(step.id, {

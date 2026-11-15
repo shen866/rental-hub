@@ -5,8 +5,15 @@ import { Tenant } from '../../tenants/entities/tenant.entity';
 import { Deposit } from '../entities/deposit.entity';
 import { LeaseFee } from '../entities/lease-fee.entity';
 import { LeaseContractResponseDto } from './lease-contract.dto';
-import { LeaseStatus, RentCycle } from '../entities/lease.entity';
+import { RentCycle } from '../entities/lease.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
+
+export enum LeaseContractStatus {
+  ACTIVE = 'ACTIVE',
+  PENDING_CHECKOUT = 'PENDING_CHECKOUT',
+  TERMINATED = 'TERMINATED',
+  RENEWING = 'RENEWING',
+}
 
 /** 租约响应基础（标量字段 + hasExpired 过期标记） */
 export class LeaseResponseDto {
@@ -33,6 +40,9 @@ export class LeaseResponseDto {
    * null = 自动续租中的「不定期」租约：无固定到期日，退租不构成违约。
    */
   endDate: Date | null;
+
+  /** 最初签约的固定到期日，永久保留。 */
+  signedEndDate?: Date | null;
 
   /** 自动续租前的原结束日（不定期租约留痕；重新设定结束日后为空） */
   originalEndDate: Date | null;
@@ -67,7 +77,10 @@ export class LeaseResponseDto {
   powerUnitPrice: number;
 
   /** 租约状态 */
-  status: LeaseStatus;
+  status: LeaseContractStatus;
+
+  /** 退租结算办理进度，不是合同状态。 */
+  isTerminating: boolean;
 
   /** 退租时间 */
   terminatedAt?: Date | null;

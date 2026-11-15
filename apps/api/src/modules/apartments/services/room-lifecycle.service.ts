@@ -1,3 +1,4 @@
+import { RenovationQueryService } from '../../work-orders';
 import {
   BadRequestException,
   ConflictException,
@@ -8,11 +9,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Repository } from 'typeorm';
 import { Room, RoomStatus } from '../entities/room.entity';
 
+/** 不定期租约需检查全部已排期装修，而非只检查起租当天。 */
+const OPEN_ENDED_AVAILABILITY_HORIZON = new Date('9999-12-31T00:00:00Z');
+
 @Injectable()
 export class RoomLifecycleService {
   constructor(
     @InjectRepository(Room)
     private readonly roomsRepository: Repository<Room>,
+    private readonly renovations: RenovationQueryService,
   ) {}
 
   private roomRepo(manager?: EntityManager): Repository<Room> {
@@ -23,13 +28,26 @@ export class RoomLifecycleService {
   async reserveRoom(
     manager: EntityManager,
     roomId: string,
-    reservedUntil: Date,
+    reservedUntil: Date | null,
+    leaseStart?: Date,
+    leaseEnd?: Date,
   ): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
+    if (
+      leaseStart &&
+      (
+        await this.renovations.blockedRoomIds(
+          leaseStart,
+          leaseEnd ?? OPEN_ENDED_AVAILABILITY_HORIZON,
+          manager,
+        )
+      ).includes(roomId)
+    )
+      throw new ConflictException('该房间在所选租期内有装修工程，不能出租');
     if (room.status !== RoomStatus.VACANT)
       throw new ConflictException('仅可出租单元可以签约');
     await this.roomRepo(manager).update(roomId, {
-      status: RoomStatus.RESERVED,
+      status: reservedUntil ? RoomStatus.RESERVED : RoomStatus.OCCUPIED,
       reservedUntil,
       vacantSince: null,
     });
@@ -65,7 +83,7 @@ export class RoomLifecycleService {
     });
   }
 
-  /** 预定超时后释放单元；租约与首期账单由调用方在同一事务内作废。 */
+  /** 作废历史待首款合同时释放旧预定；新签合同不使用此流程。 */
   async releaseExpiredReservation(
     manager: EntityManager,
     roomId: string,
@@ -118,7 +136,7 @@ export class RoomLifecycleService {
       {
         apartmentId,
         status: In([
-          RoomStatus.PENDING_HANDOVER,
+          RoomStatus.PENDING_START,
           RoomStatus.VACANT,
           RoomStatus.RESERVED,
           RoomStatus.OCCUPIED,
@@ -141,14 +159,22 @@ export class RoomLifecycleService {
     );
   }
 
-  /** 上游交付后，待收房单元统一进入可出租状态。 */
-  async deliverRooms(
+  /** 拿房合同生效后，待生效单元统一进入可出租状态。 */
+  async activateRooms(
     manager: EntityManager,
     apartmentId: string,
   ): Promise<void> {
     const now = new Date();
     await this.roomRepo(manager).update(
-      { apartmentId, status: RoomStatus.PENDING_HANDOVER },
+      {
+        apartmentId,
+        status: In([
+          RoomStatus.PENDING_START,
+          RoomStatus.EXITED,
+          RoomStatus.PREPARING,
+          RoomStatus.RENOVATING,
+        ]),
+      },
       { status: RoomStatus.VACANT, vacantSince: now },
     );
   }
@@ -208,22 +234,17 @@ export class RoomLifecycleService {
     await this.roomRepo(manager).update(roomId, { managedAt: new Date() });
   }
 
-  /** 人工可标记空置房间装修中或恢复可出租，不可绕过合同改变占用状态。 */
+  /** 人工仅可完成退租整备；装修由独立工程控制，不直接改房态。 */
   async saveManualEdit(room: Room, data: Partial<Room>): Promise<void> {
     if (data.status === undefined || data.status === room.status) {
       await this.roomsRepository.update(room.id, data);
       return;
     }
     const allowedTransition =
-      (room.status === RoomStatus.VACANT &&
-        data.status === RoomStatus.RENOVATING) ||
-      (room.status === RoomStatus.RENOVATING &&
-        data.status === RoomStatus.VACANT) ||
-      (room.status === RoomStatus.PREPARING &&
-        data.status === RoomStatus.VACANT);
+      room.status === RoomStatus.PREPARING && data.status === RoomStatus.VACANT;
     if (!allowedTransition) {
       throw new BadRequestException(
-        '房态只能通过签约、收款、退租、装修状态调整或整备完成流转',
+        '房态只能通过签约、收款、退租或整备完成流转；装修请创建工程',
       );
     }
     // 状态迁移使用数据库当前行作条件，避免与签约、退租并发时互相覆盖。
@@ -246,7 +267,7 @@ export class RoomLifecycleService {
       where: {
         apartmentId,
         status: In([
-          RoomStatus.PENDING_HANDOVER,
+          RoomStatus.PENDING_START,
           RoomStatus.VACANT,
           RoomStatus.RESERVED,
           RoomStatus.OCCUPIED,

@@ -1,4 +1,15 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { leaseLiabilityEndDate } from '../../lib/lease';
+import dayjs from 'dayjs';
+import DescriptionList from '../../components/DescriptionList';
+import {
+  Button,
+  Form,
+  Input,
+  NoticeBar,
+  Popup,
+  Selector,
+  Toast,
+} from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerTerminate } from '@rental-hub/api-client';
 import type {
@@ -25,6 +36,18 @@ export default function LeaseTerminatePopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const [form] = Form.useForm<TerminateForm>();
+  const terminateDate = Form.useWatch('terminateDate', form);
+  const reason = Form.useWatch('terminationReason', form) as
+    string[] | undefined;
+  const liabilityEndDate = leaseLiabilityEndDate(lease);
+  const early = Boolean(
+    liabilityEndDate &&
+    dayjs(terminateDate || today()).isBefore(dayjs(liabilityEndDate), 'day'),
+  );
+  const compensation =
+    early && reason?.[0] === 'LANDLORD' ? lease.depositAmount : 0;
+
   const mutation = useMutation({
     mutationFn: (values: TerminateForm) =>
       leasesControllerTerminate(lease.id, {
@@ -54,9 +77,25 @@ export default function LeaseTerminatePopup({
       <div className="form-popup">
         <h2 className="popup-title">发起退租</h2>
         <p className="popup-subtitle">
-          提交后合同进入退租中，需在验收结算后完成退租。
+          提交后合同进入待退房，需在验收结算后完成退租。
         </p>
+        <DescriptionList
+          items={[
+            { label: '原始签约到期日', value: lease.signedEndDate ?? '未记录' },
+            { label: '责任判断到期日', value: liabilityEndDate ?? '不定期' },
+          ]}
+        />
+        {compensation > 0 && (
+          <NoticeBar
+            color="alert"
+            content={`经营方提前解约：另赔偿租客 ${compensation} 元，应退押金单独结算。`}
+          />
+        )}
+        {!early && (
+          <NoticeBar content="已达到约定期限，本次不自动产生提前解约赔偿；押金按结算退还。" />
+        )}
         <Form
+          form={form}
           initialValues={{
             terminateDate: today(),
             terminationReason: ['MUTUAL'],
@@ -84,7 +123,7 @@ export default function LeaseTerminatePopup({
               options={[
                 { label: '双方协商', value: 'MUTUAL' },
                 { label: '租客提出', value: 'TENANT' },
-                { label: '房东提出', value: 'LANDLORD' },
+                { label: '经营方提出', value: 'LANDLORD' },
               ]}
             />
           </Form.Item>

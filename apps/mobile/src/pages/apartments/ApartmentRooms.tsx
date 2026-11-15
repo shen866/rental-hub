@@ -11,15 +11,13 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
-import { roomStatusLabels } from '../../lib/labels';
+import RoomStateTags from '../../components/RoomStateTags';
 import { formatMoney, formatPercent } from '../../lib/format';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
 import { getErrorMessage } from '../../lib/format';
 
-type ApartmentRoomMode =
-  'operating' | 'preparing' | 'evaluating' | 'terminated';
+type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
 /** 按公寓阶段展示房间，并区分详情跳转与硬件资料编辑。 */
 export default function ApartmentRooms({
@@ -69,7 +67,21 @@ export default function ApartmentRooms({
   };
 
   return (
-    <Section title={canView ? `房间列表 · ${rooms.length} 间` : '房间列表'}>
+    <Section
+      title={canView ? `房间列表 · ${rooms.length} 间` : '房间列表'}
+      extra={
+        editable && (
+          <Button
+            size="small"
+            color="primary"
+            fill="none"
+            onClick={() => setAddingRooms(true)}
+          >
+            批量建房间
+          </Button>
+        )
+      }
+    >
       {!canView ? (
         <p className="empty-hint">当前账号没有查看房间的权限。</p>
       ) : (
@@ -87,14 +99,7 @@ export default function ApartmentRooms({
                     key={room.id}
                     title={`${room.roomNo} · ${room.layout}`}
                     subtitle={`${room.floor ?? '—'} 层${room.area ? ` · ${room.area}㎡` : ''}`}
-                    status={
-                      !evaluating && (
-                        <StatusTag
-                          status={room.status}
-                          label={roomStatusLabels[room.status]}
-                        />
-                      )
-                    }
+                    status={<RoomStateTags room={room} />}
                     onClick={() => selectRoom(room)}
                     ariaLabel={`${evaluating ? '编辑' : '查看'}房间${room.roomNo}`}
                   >
@@ -130,7 +135,7 @@ export default function ApartmentRooms({
                           <div className="metric">
                             <span className="metric-label">当前房态</span>
                             <strong className="metric-value">
-                              {roomStatusLabels[room.status]}
+                              <RoomStateTags room={room} />
                             </strong>
                           </div>
                         </div>
@@ -158,7 +163,7 @@ export default function ApartmentRooms({
                                 if (
                                   await Dialog.confirm({
                                     content:
-                                      '确认删除该房间？存在待首款或生效租约时，后端会拒绝删除。',
+                                      '确认删除该房间？存在未解约的合同或尚未完成的退房结算时，不能删除。',
                                   })
                                 )
                                   remove.mutate({ id: room.id });
@@ -184,12 +189,12 @@ export default function ApartmentRooms({
                     aria-label={
                       evaluating
                         ? `编辑${room.roomNo}，${room.layout}`
-                        : `查看${room.roomNo}，${roomStatusLabels[room.status]}`
+                        : `查看${room.roomNo}，${room.rentalStatus === 'RENTED' ? '已出租' : '未出租'}`
                     }
                   >
                     <strong>{room.roomNo}</strong>
                     <div className="metric-label">
-                      {evaluating ? room.layout : roomStatusLabels[room.status]}
+                      <RoomStateTags room={room} />
                     </div>
                   </button>
                 ))}
@@ -198,11 +203,7 @@ export default function ApartmentRooms({
           </Tabs>
         </AsyncContent>
       )}
-      {mode !== 'terminated' && canManage && (
-        <Button block color="primary" onClick={() => setAddingRooms(true)}>
-          批量建房间
-        </Button>
-      )}
+
       {canView && (
         <RoomEditPopup
           room={editingRoom}

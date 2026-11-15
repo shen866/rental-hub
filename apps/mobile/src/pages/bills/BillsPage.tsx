@@ -1,10 +1,15 @@
+import PageHeader from '../../components/PageHeader';
+import ModuleNav from '../../components/ModuleNav';
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
 import { Button, Dialog, SearchBar, Tabs, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useBillsControllerGenerate,
-  useBillsControllerList,
+  billsControllerList,
+  getBillsControllerListQueryKey,
   useBillsControllerStatusCounts,
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
@@ -54,14 +59,14 @@ export default function BillsPage() {
     params.get('billId'),
   );
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
-  const [page, setPage] = useState(1);
   const overdue = params.get('overdue') === '1';
   const leaseIdFilter = params.get('leaseId') ?? undefined;
   const collectLeaseId = params.get('leaseId') ?? undefined;
   const autoCollect = params.get('collect') === '1';
-  const query = useBillsControllerList(
+  const query = useCardList(
+    billsControllerList,
+    getBillsControllerListQueryKey,
     {
-      page,
       pageSize: BILLS_PAGE_SIZE,
       period: overdue || leaseIdFilter ? undefined : period,
       leaseId: leaseIdFilter,
@@ -78,7 +83,6 @@ export default function BillsPage() {
   );
   const bills = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / BILLS_PAGE_SIZE));
   const pendingMeterBills = bills
     .filter((bill) => bill.status === 'PENDING')
     .map((bill) => ({
@@ -112,7 +116,7 @@ export default function BillsPage() {
   };
   const changeStatus = (key: string) => {
     setStatus(key);
-    setPage(1);
+
     setParams(
       {
         ...(key === 'ALL' ? {} : { status: key }),
@@ -131,22 +135,29 @@ export default function BillsPage() {
 
   return (
     <div className="page">
+      <PageHeader
+        title="账务"
+        right={
+          canManage && (
+            <Button
+              size="small"
+              color="primary"
+              loading={generate.isPending}
+              disabled={generate.isPending}
+              onClick={() => void generateBills()}
+            >
+              生成账单
+            </Button>
+          )
+        }
+      />
+      <ModuleNav module="finance" />
       {!canView ? (
         <Section title="账单">
           {canManage ? (
-            <>
-              <p className="empty-hint">
-                当前账号可生成到期账单，但没有查看账单的权限。
-              </p>
-              <Button
-                color="primary"
-                loading={generate.isPending}
-                disabled={generate.isPending}
-                onClick={() => void generateBills()}
-              >
-                生成到期账单
-              </Button>
-            </>
+            <p className="empty-hint">
+              当前账号可生成到期账单，但没有查看账单的权限。
+            </p>
           ) : (
             <p className="empty-hint">当前账号没有查看账单的权限。</p>
           )}
@@ -158,7 +169,6 @@ export default function BillsPage() {
             activeKey={viewMode}
             onChange={(key) => {
               setViewMode(key as 'bill' | 'lease');
-              setPage(1);
             }}
           >
             <Tabs.Tab title="按账单" key="bill" />
@@ -186,7 +196,6 @@ export default function BillsPage() {
                   <strong>全部账期的逾期账单</strong>
                   <Button
                     onClick={() => {
-                      setPage(1);
                       const next = new URLSearchParams(params);
                       next.delete('overdue');
                       if (status === 'ALL') next.delete('status');
@@ -201,28 +210,16 @@ export default function BillsPage() {
                 <MonthField
                   value={period}
                   onChange={(value) => {
-                    setPage(1);
                     setPeriod(value);
                   }}
                 />
-              )}
-              {canManage && (
-                <Button
-                  size="small"
-                  color="primary"
-                  loading={generate.isPending}
-                  disabled={generate.isPending}
-                  onClick={() => void generateBills()}
-                >
-                  生成到期账单
-                </Button>
               )}
               {canManage &&
                 viewMode === 'bill' &&
                 status === 'PENDING' &&
                 pendingMeterBills.length > 0 && (
                   <Button size="small" onClick={() => setBatchMeterOpen(true)}>
-                    批量补录本页读数
+                    批量补录已加载账单读数
                   </Button>
                 )}
             </div>
@@ -233,7 +230,6 @@ export default function BillsPage() {
               placeholder="搜索房间号或租客"
               value={keyword}
               onChange={(value) => {
-                setPage(1);
                 setKeyword(value);
               }}
             />
@@ -247,7 +243,7 @@ export default function BillsPage() {
                   loading={counts.isLoading}
                   onClick={() => {
                     setStatus('ALL');
-                    setPage(1);
+
                     const next = new URLSearchParams(params);
                     next.set('overdue', '1');
                     next.delete('status');
@@ -281,7 +277,7 @@ export default function BillsPage() {
             <>
               <AsyncContent
                 loading={query.isLoading}
-                error={query.error}
+                error={query.isFetchNextPageError ? null : query.error}
                 empty={!bills.length}
                 onRetry={() => void query.refetch()}
               >
@@ -340,25 +336,7 @@ export default function BillsPage() {
                   ))}
                 </div>
               </AsyncContent>
-              {total > 0 && (
-                <div className="inline-actions popup-section">
-                  <Button
-                    disabled={page <= 1}
-                    onClick={() => setPage(page - 1)}
-                  >
-                    上一页
-                  </Button>
-                  <span>
-                    {page} / {pageCount} 页，共 {total} 条
-                  </span>
-                  <Button
-                    disabled={page >= pageCount}
-                    onClick={() => setPage(page + 1)}
-                  >
-                    下一页
-                  </Button>
-                </div>
-              )}
+              {total > 0 && <CardListLoader query={query} />}
               <BillBillingFailures canManage={canManage} />
               <BatchMeterReadingPopup
                 bills={pendingMeterBills}

@@ -1,3 +1,6 @@
+import ModuleNav from '../components/ModuleNav';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
 import {
   Button,
   Dialog,
@@ -17,7 +20,8 @@ import {
   useExpensesControllerAdjustManual,
   useExpensesControllerGenerate,
   useExpensesControllerGetById,
-  useExpensesControllerList,
+  expensesControllerList,
+  getExpensesControllerListQueryKey,
   useExpensesControllerPay,
   useExpensesControllerRecordUtilityBill,
   useExpensesControllerRecover,
@@ -31,7 +35,7 @@ import DateField from '../components/DateField';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { formatDate, formatMoney, getErrorMessage } from '../lib/format';
 import { today } from '../lib/format';
 import { paymentMethodLabels } from '../lib/labels';
@@ -73,7 +77,7 @@ const methods = Object.entries(paymentMethodLabels)
 
 /** 应付台账：查看、登记付款、登记经营支出、生成周期应付及作废。 */
 export default function ExpensesPage() {
-  usePageTitle('应付管理', '/');
+  const pageHeader = <PageHeader title={'应付管理'} />;
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
@@ -83,7 +87,6 @@ export default function ExpensesPage() {
   const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const queryClient = useQueryClient();
   const [view, setView] = useState<ExpensesControllerListView>('TODO');
-  const [page, setPage] = useState(1);
   const [action, setAction] = useState<ExpenseAction>(null);
   const [selected, setSelected] = useState<Expense | null>(null);
   const deepLinkExpenseId = searchParams.get('expenseId');
@@ -93,10 +96,11 @@ export default function ExpensesPage() {
     return initialId ? [initialId] : [];
   });
   const paymentRequestId = useRef(crypto.randomUUID());
-  const query = useExpensesControllerList(
+  const query = useCardList(
+    expensesControllerList,
+    getExpensesControllerListQueryKey,
     {
       view,
-      page,
       pageSize: 20,
       apartmentId: apartmentId[0],
       masterLeaseId: masterLeaseId[0],
@@ -143,7 +147,7 @@ export default function ExpensesPage() {
   };
   const changeMasterLease = (value: string[]) => {
     setMasterLeaseId(value);
-    setPage(1);
+
     setSearchParams(value[0] ? { masterLeaseId: value[0] } : {}, {
       replace: true,
     });
@@ -287,6 +291,8 @@ export default function ExpensesPage() {
   if (!canView) {
     return (
       <div className="page">
+        {pageHeader}
+        <ModuleNav module="finance" />
         <Section title="应付管理">
           {canManage ? (
             <>
@@ -338,11 +344,19 @@ export default function ExpensesPage() {
                   label="归属公寓"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={apartmentOptions} columns={1} />
+                  <Selector
+                    className="mobile-selector"
+                    options={apartmentOptions}
+                    columns={1}
+                  />
                 </Form.Item>
                 {canViewMasterLeases && (
                   <Form.Item name="masterLeaseId" label="关联拿房合同">
-                    <Selector options={masterLeaseOptions} columns={1} />
+                    <Selector
+                      className="mobile-selector"
+                      options={masterLeaseOptions}
+                      columns={1}
+                    />
                   </Form.Item>
                 )}
                 <Form.Item
@@ -371,7 +385,11 @@ export default function ExpensesPage() {
                   label="付款方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector
+                    className="mobile-selector"
+                    options={methods}
+                    columns={3}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="occurredDate"
@@ -410,7 +428,11 @@ export default function ExpensesPage() {
                 <p className="popup-subtitle">不选择合同则处理全部生效合同。</p>
                 {canViewMasterLeases && (
                   <Form.Item name="masterLeaseId" label="指定拿房合同">
-                    <Selector options={masterLeaseOptions} columns={1} />
+                    <Selector
+                      className="mobile-selector"
+                      options={masterLeaseOptions}
+                      columns={1}
+                    />
                   </Form.Item>
                 )}
               </Form>
@@ -423,6 +445,8 @@ export default function ExpensesPage() {
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="finance" />
       <Section
         title="应付管理"
         extra={<span className="metric-label">{total} 条</span>}
@@ -444,7 +468,6 @@ export default function ExpensesPage() {
           activeKey={view}
           onChange={(key) => {
             setView(key as ExpensesControllerListView);
-            setPage(1);
           }}
         >
           {views.map((item) => (
@@ -455,11 +478,11 @@ export default function ExpensesPage() {
           <div className="filter-stack">
             {canViewApartments && (
               <Selector
+                className="mobile-selector"
                 options={apartmentOptions}
                 value={apartmentId}
                 onChange={(value) => {
                   setApartmentId(value);
-                  setPage(1);
                 }}
                 showCheckMark
                 columns={2}
@@ -467,6 +490,7 @@ export default function ExpensesPage() {
             )}
             {canViewMasterLeases && (
               <Selector
+                className="mobile-selector"
                 options={masterLeaseOptions}
                 value={masterLeaseId}
                 onChange={changeMasterLease}
@@ -480,7 +504,7 @@ export default function ExpensesPage() {
                 onClick={() => {
                   setApartmentId([]);
                   setMasterLeaseId([]);
-                  setPage(1);
+
                   setSearchParams({}, { replace: true });
                 }}
               >
@@ -491,7 +515,7 @@ export default function ExpensesPage() {
         )}
         <AsyncContent
           loading={query.isLoading}
-          error={query.error}
+          error={query.isFetchNextPageError ? null : query.error}
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
@@ -600,18 +624,7 @@ export default function ExpensesPage() {
             })}
           </div>
         </AsyncContent>
-        <div className="inline-actions">
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            上一页
-          </Button>
-          <span className="metric-label">第 {page} 页</span>
-          <Button
-            disabled={page * 20 >= total}
-            onClick={() => setPage(page + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <CardListLoader query={query} />
       </Section>
 
       <ExpenseSummaryCard />
@@ -673,11 +686,19 @@ export default function ExpensesPage() {
                 label="归属公寓"
                 rules={[{ required: true }]}
               >
-                <Selector options={apartmentOptions} columns={1} />
+                <Selector
+                  className="mobile-selector"
+                  options={apartmentOptions}
+                  columns={1}
+                />
               </Form.Item>
               {canViewMasterLeases && (
                 <Form.Item name="masterLeaseId" label="关联拿房合同">
-                  <Selector options={masterLeaseOptions} columns={1} />
+                  <Selector
+                    className="mobile-selector"
+                    options={masterLeaseOptions}
+                    columns={1}
+                  />
                 </Form.Item>
               )}
               <Form.Item
@@ -706,7 +727,11 @@ export default function ExpensesPage() {
                 label="付款方式"
                 rules={[{ required: true }]}
               >
-                <Selector options={methods} columns={3} />
+                <Selector
+                  className="mobile-selector"
+                  options={methods}
+                  columns={3}
+                />
               </Form.Item>
               <Form.Item
                 name="occurredDate"
@@ -756,7 +781,11 @@ export default function ExpensesPage() {
                 }
               >
                 <Form.Item name="masterLeaseId" label="指定拿房合同">
-                  <Selector options={masterLeaseOptions} columns={1} />
+                  <Selector
+                    className="mobile-selector"
+                    options={masterLeaseOptions}
+                    columns={1}
+                  />
                 </Form.Item>
               </Form>
             </>
@@ -801,7 +830,11 @@ export default function ExpensesPage() {
                   label="付款方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector
+                    className="mobile-selector"
+                    options={methods}
+                    columns={3}
+                  />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />
@@ -851,7 +884,11 @@ export default function ExpensesPage() {
                   label="追回方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector
+                    className="mobile-selector"
+                    options={methods}
+                    columns={3}
+                  />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />

@@ -4,6 +4,7 @@ import { FindOptionsRelations, Repository } from 'typeorm';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   MasterLease,
+  MasterLeaseStatus,
 } from '../entities/master-lease.entity';
 
 /**
@@ -35,6 +36,7 @@ export class MasterLeaseQueryService {
     return this.masterLeasesRepository.find({
       where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
         status,
+        isTerminating: false,
       })),
       relations,
       order: { startDate: 'DESC' },
@@ -44,10 +46,11 @@ export class MasterLeaseQueryService {
   /** 查公寓当前生效的拿房合同（排他约束下最多一份） */
   findEffectiveByApartment(apartmentId: string): Promise<MasterLease | null> {
     return this.masterLeasesRepository.findOne({
-      where: EFFECTIVE_MASTER_LEASE_STATUSES.map((status) => ({
+      where: {
         apartmentId,
-        status,
-      })),
+        status: MasterLeaseStatus.ACTIVE,
+        isTerminating: false,
+      },
     });
   }
 }

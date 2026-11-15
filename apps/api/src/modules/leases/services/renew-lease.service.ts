@@ -38,7 +38,7 @@ export class RenewLeaseService {
     private readonly roomLifecycle: RoomLifecycleService,
   ) {}
 
-  /** 续租创建衔接的待首款合同，结转旧押金并生成新合同首期账单。 */
+  /** 原房续约沿用合同、押金和历史账单；换房仍需先结清原房再创建新合同。 */
   async execute(
     leaseId: string,
     dto: RenewLeaseDto,
@@ -54,24 +54,69 @@ export class RenewLeaseService {
     if (!oldLease) throw new NotFoundException('租约不存在');
     if (!isImportedLeaseManaged(oldLease.importHandover))
       throw new BadRequestException('该租约尚未完成数据迁移');
-    const isTransfer = Boolean(dto.targetRoomId);
-    if (!isTransfer && dto.startDate)
-      throw new BadRequestException('普通续租开始日由原合同结束日自动衔接');
+    if (!dto.targetRoomId) return this.renewOriginal(oldLease, dto, operatorId);
+    return this.transfer(oldLease, dto, operatorId, transactionManager);
+  }
+
+  /** 延长同一份合同并保留变更记录，不结转押金、不重复生成首期账单。 */
+  private async renewOriginal(
+    lease: Lease,
+    dto: RenewLeaseDto,
+    operatorId: string,
+  ) {
     if (
-      !isTransfer &&
-      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED].includes(oldLease.status)
+      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED, LeaseStatus.RENEWING].includes(
+        lease.status,
+      )
     )
-      throw new BadRequestException('仅生效租约可以续租');
+      throw new BadRequestException('仅未解约的合同可以续约');
+    if (dto.startDate)
+      throw new BadRequestException('原合同续约不改变起租日期');
+    const previousEnd = lease.endDate ?? new Date();
+    if (!dayjs.utc(dto.endDate).isAfter(dayjs.utc(previousEnd), 'day'))
+      throw new BadRequestException('续约结束日必须晚于原结束日');
     if (
-      isTransfer &&
+      (dto.roomDepositAmount !== undefined &&
+        dto.roomDepositAmount !== lease.depositAmount) ||
+      (dto.keyDepositAmount !== undefined &&
+        dto.keyDepositAmount !== lease.keyDepositAmount)
+    )
+      throw new BadRequestException(
+        '原合同续约保留原押金，请通过押金业务办理差额',
+      );
+    await this.leasesService.update(
+      lease.id,
+      {
+        endDate: dto.endDate,
+        rentCycle: dto.rentCycle,
+        paymentDay: dto.paymentDay,
+        rentAmount: dto.rentAmount,
+        managementFee: dto.managementFee,
+        waterUnitPrice: dto.waterUnitPrice,
+        powerUnitPrice: dto.powerUnitPrice,
+        autoRenew: dto.autoRenew ?? true,
+      },
+      operatorId,
+      { renewal: true },
+    );
+    return { leaseId: lease.id, carried: [] };
+  }
+
+  /** 换房合同也在签约时生效；租期及装修可用性与普通新签一致。 */
+  private async transfer(
+    oldLease: Lease,
+    dto: RenewLeaseDto,
+    operatorId: string,
+    transactionManager?: EntityManager,
+  ) {
+    if (
       ![LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED].includes(
         oldLease.status,
       )
     )
       throw new BadRequestException('换租前必须先完成原单元现场结算');
-    if (oldLease.endDate === null && !(isTransfer && dto.startDate))
-      throw new BadRequestException('不定期租约请先补定结束日再续租');
-
+    if (oldLease.endDate === null && !dto.startDate)
+      throw new BadRequestException('换租必须填写新租期开始日');
     const startDate = dayjs
       .utc(dto.startDate ?? oldLease.endDate)
       .add(dto.startDate ? 0 : 1, 'day')
@@ -79,45 +124,31 @@ export class RenewLeaseService {
       .toDate();
     const endDate = dayjs.utc(dto.endDate).startOf('day').toDate();
     if (!dayjs(endDate).isAfter(startDate, 'day'))
-      throw new BadRequestException('续租结束日必须晚于衔接开始日');
-    const roomId = dto.targetRoomId ?? oldLease.roomId;
-    let masterLease: MasterLease;
-    let terms: ReturnType<LeasesService['resolveLeaseTerms']>;
-    if (isTransfer) {
-      const signable = await this.leasesService.assertSignable({
-        roomId,
-        tenantId: oldLease.tenantId,
-        startDate: startDate.toISOString(),
-        endDate: endDate.toISOString(),
-        rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+      throw new BadRequestException('结束日必须晚于起租日期');
+    const roomId = dto.targetRoomId!;
+    const signable = await this.leasesService.assertSignable({
+      roomId,
+      tenantId: oldLease.tenantId,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      rentCycle: dto.rentCycle ?? oldLease.rentCycle,
+      rentAmount: dto.rentAmount ?? oldLease.rentAmount,
+      managementFee: dto.managementFee ?? oldLease.managementFee,
+      waterUnitPrice: dto.waterUnitPrice,
+      powerUnitPrice: dto.powerUnitPrice,
+    });
+    const masterLease = signable.masterLease;
+    const terms = this.leasesService.resolveLeaseTerms(
+      signable.room,
+      masterLease,
+      {
         rentAmount: dto.rentAmount ?? oldLease.rentAmount,
         managementFee: dto.managementFee ?? oldLease.managementFee,
         waterUnitPrice: dto.waterUnitPrice,
         powerUnitPrice: dto.powerUnitPrice,
-      });
-      masterLease = signable.masterLease;
-      terms = this.leasesService.resolveLeaseTerms(signable.room, masterLease, {
-        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-        managementFee: dto.managementFee ?? oldLease.managementFee,
-        waterUnitPrice: dto.waterUnitPrice,
-        powerUnitPrice: dto.powerUnitPrice,
-      });
-    } else {
-      masterLease = await this.leasesService.assertWithinMasterLease(
-        oldLease.room,
-        startDate,
-        endDate,
-      );
-      terms = this.leasesService.resolveLeaseTerms(oldLease.room, masterLease, {
-        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-        managementFee: dto.managementFee ?? oldLease.managementFee,
-        waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
-        powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
-      });
-    }
-
+      },
+    );
     const execute = async (manager: EntityManager) => {
-      const leaseRepo = manager.getRepository(Lease);
       const currentMasterLease = await manager
         .getRepository(MasterLease)
         .findOne({
@@ -126,39 +157,31 @@ export class RenewLeaseService {
         });
       if (
         !currentMasterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
-      ) {
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status) ||
+        currentMasterLease.isTerminating
+      )
         throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
-      }
-      const currentOldLease = await leaseRepo.findOne({
-        where: { id: leaseId },
+      const repo = manager.getRepository(Lease);
+      const current = await repo.findOne({
+        where: { id: oldLease.id },
         lock: { mode: 'pessimistic_write' },
       });
-      if (!currentOldLease) throw new NotFoundException('租约不存在');
-      const allowedStatuses = isTransfer
-        ? [LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED]
-        : [LeaseStatus.ACTIVE, LeaseStatus.EXPIRED];
-      if (!allowedStatuses.includes(currentOldLease.status)) {
-        throw new BadRequestException('租约状态已变化，请刷新后重试');
-      }
-      const renewed = await leaseRepo.update(
-        { id: leaseId, status: currentOldLease.status },
-        { status: LeaseStatus.RENEWED },
-      );
-      if (!renewed.affected) {
-        throw new BadRequestException('租约状态已变化，请刷新后重试');
-      }
-      const reservedUntil = isTransfer
-        ? new Date(Date.now() + 48 * 60 * 60 * 1000)
-        : null;
-      const newLease = await leaseRepo.save(
-        leaseRepo.create({
+      if (
+        !current ||
+        ![LeaseStatus.TERMINATED_EARLY, LeaseStatus.TERMINATED].includes(
+          current.status,
+        )
+      )
+        throw new BadRequestException('原合同状态已变化，请刷新后重试');
+      const successor = await repo.save(
+        repo.create({
           ref: await allocateLeaseRef(manager),
           roomId,
-          masterLeaseId: masterLease.id,
           tenantId: oldLease.tenantId,
+          masterLeaseId: masterLease.id,
           startDate,
           endDate,
+          signedEndDate: endDate,
           rentCycle: dto.rentCycle ?? oldLease.rentCycle,
           paymentDay: dto.paymentDay ?? oldLease.paymentDay,
           rentAmount: terms.rentAmount,
@@ -167,44 +190,49 @@ export class RenewLeaseService {
           powerUnitPrice: terms.powerUnitPrice,
           depositAmount: dto.roomDepositAmount ?? oldLease.depositAmount,
           keyDepositAmount: dto.keyDepositAmount ?? oldLease.keyDepositAmount,
-          status: LeaseStatus.PENDING_PAYMENT,
-          reservedUntil,
-          autoRenew: dto.autoRenew ?? oldLease.autoRenew,
+          status: LeaseStatus.ACTIVE,
+          reservedUntil: null,
+          autoRenew: dto.autoRenew ?? true,
         }),
       );
-      const carriedFees = await manager
+      const fees = await manager
         .getRepository(LeaseFee)
-        .find({ where: { leaseId } });
-      if (carriedFees.length)
+        .find({ where: { leaseId: oldLease.id } });
+      if (fees.length)
         await manager.getRepository(LeaseFee).save(
-          carriedFees.map((fee) => ({
-            leaseId: newLease.id,
+          fees.map((fee) => ({
+            leaseId: successor.id,
             feeTypeId: fee.feeTypeId,
             type: fee.type,
             name: fee.name,
             amount: fee.amount,
           })),
         );
-      if (isTransfer)
-        await this.roomLifecycle.reserveRoom(manager, roomId, reservedUntil!);
+      await this.roomLifecycle.reserveRoom(
+        manager,
+        roomId,
+        null,
+        startDate,
+        endDate,
+      );
       const carried = await this.carryOverDeposits(
-        leaseId,
-        newLease,
+        oldLease.id,
+        successor,
         dto,
         operatorId,
         manager,
       );
-      await this.billingEngine.billUpTo(newLease.id, { manager });
+      await this.billingEngine.billUpTo(successor.id, { manager });
       await this.outbox.record(
         {
           eventType: DomainEventType.LeaseSigned,
           aggregateType: AggregateType.Lease,
-          aggregateId: newLease.id,
-          payload: { leaseId: newLease.id },
+          aggregateId: successor.id,
+          payload: { leaseId: successor.id },
         },
         manager,
       );
-      return { leaseId: newLease.id, carried };
+      return { leaseId: successor.id, carried };
     };
     return transactionManager
       ? execute(transactionManager)

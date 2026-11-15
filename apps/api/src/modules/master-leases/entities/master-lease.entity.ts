@@ -14,30 +14,21 @@ import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Landlord } from '../../landlords/entities/landlord.entity';
 import { RentCycle } from '../../leases/entities/lease.entity';
 
-/** 拿房合同状态（与租约同构，RENEWED 为续租接替终态） */
+/** 线下签署后录入，仅区分生效、到期和终止。 */
 export enum MasterLeaseStatus {
-  DRAFT = 'DRAFT',
   ACTIVE = 'ACTIVE',
   EXPIRED = 'EXPIRED',
-  RENEWED = 'RENEWED',
-  /** 终止中：强制清退任务执行期间仍占用公寓，禁止新合同 */
-  TERMINATING = 'TERMINATING',
   TERMINATED = 'TERMINATED',
-  VOID = 'VOID',
 }
 
-/** 「生效」= ACTIVE/EXPIRED：可续租、自动到期、周期出账（不含终止中） */
+/** 尚未终止的合同可补齐合同期内应付及办理结算。 */
 export const EFFECTIVE_MASTER_LEASE_STATUSES = [
   MasterLeaseStatus.ACTIVE,
   MasterLeaseStatus.EXPIRED,
 ];
 
-/** 「占用公寓」= ACTIVE/EXPIRED/TERMINATING：参与公寓排他、禁止新合同 */
-export const OCCUPYING_MASTER_LEASE_STATUSES = [
-  MasterLeaseStatus.ACTIVE,
-  MasterLeaseStatus.EXPIRED,
-  MasterLeaseStatus.TERMINATING,
-];
+/** 生效合同占用公寓；到期后允许录入新合同。 */
+export const OCCUPYING_MASTER_LEASE_STATUSES = [MasterLeaseStatus.ACTIVE];
 
 /** 房东侧水电结算方式：METERED=抄表结算，LANDLORD_BILL=房东直缴（实报实销，无需抄表） */
 export enum UtilityBillingMode {
@@ -68,9 +59,13 @@ export class MasterLeaseEscalation {
 // 公寓排他：同一公寓同一时间最多一份生效拿房合同
 @Index('IDX_master_leases_apartment_occupying', ['apartmentId'], {
   unique: true,
-  where: "status IN ('ACTIVE','EXPIRED','TERMINATING')",
+  where: 'status = \'ACTIVE\' OR "isTerminating" = true',
 })
 export class MasterLease {
+  /** 后台清退任务进行中；这是操作进度，不是合同状态。 */
+  @Column({ default: false })
+  isTerminating: boolean;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -164,18 +159,10 @@ export class MasterLease {
   @Column({ type: 'date' })
   endDate: Date;
 
-  /** 约定交付日（YYYY-MM-DD 的 date） */
-  @Column({ type: 'date', nullable: true })
-  deliveryDate?: Date | null;
-
-  /** 实际交付时间 */
-  @Column({ type: 'timestamptz', nullable: true })
-  deliveredAt?: Date | null;
-
   @Column({
     type: 'enum',
     enum: MasterLeaseStatus,
-    default: MasterLeaseStatus.DRAFT,
+    default: MasterLeaseStatus.ACTIVE,
   })
   status: MasterLeaseStatus;
 

@@ -1,13 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { Lease } from '@rental-hub/api-client';
-import {
-  isExpired,
-  isExpiring,
-  isTerminated,
-  isTerminating,
-  type LeaseSegment,
-  type LeaseWithFlag,
-} from '../lib/lease';
+import type { LeaseListItemResponseDto as Lease } from '@rental-hub/api-client';
+import { LEASE_SEGMENT_LABELS, type LeaseSegment } from '../lib/lease';
 
 /** 租约列表筛选：公寓 + 分段状态 + 关键词，客户端过滤与计数 */
 export function useLeaseFilters(leases: Lease[]) {
@@ -38,49 +31,19 @@ export function useLeaseFilters(leases: Lease[]) {
     [leases, apartmentId],
   );
 
-  const counts = useMemo(() => {
-    return {
-      ACTIVE: apartmentLeases.filter(
-        (l) =>
-          l.status === 'ACTIVE' &&
-          !isExpiring(l) &&
-          !(l as LeaseWithFlag).hasExpired,
-      ).length,
-      EXPIRING: apartmentLeases.filter(isExpiring).length,
-      DRAFT: apartmentLeases.filter((l) => l.status === 'DRAFT').length,
-      EXPIRED: apartmentLeases.filter(isExpired).length,
-      TERMINATING: apartmentLeases.filter(isTerminating).length,
-      TERMINATED: apartmentLeases.filter(isTerminated).length,
-    };
-  }, [apartmentLeases]);
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.keys(LEASE_SEGMENT_LABELS).map((status) => [
+          status,
+          apartmentLeases.filter((lease) => lease.status === status).length,
+        ]),
+      ) as Record<LeaseSegment, number>,
+    [apartmentLeases],
+  );
 
   const filtered = useMemo(() => {
-    let list = apartmentLeases;
-    switch (segment) {
-      case 'ACTIVE':
-        list = list.filter(
-          (l) =>
-            l.status === 'ACTIVE' &&
-            !isExpiring(l) &&
-            !(l as LeaseWithFlag).hasExpired,
-        );
-        break;
-      case 'EXPIRING':
-        list = list.filter(isExpiring);
-        break;
-      case 'DRAFT':
-        list = list.filter((l) => l.status === 'DRAFT');
-        break;
-      case 'EXPIRED':
-        list = list.filter(isExpired);
-        break;
-      case 'TERMINATING':
-        list = list.filter(isTerminating);
-        break;
-      case 'TERMINATED':
-        list = list.filter(isTerminated);
-        break;
-    }
+    let list = apartmentLeases.filter((lease) => lease.status === segment);
     if (keyword.trim()) {
       const kw = keyword.trim();
       list = list.filter(

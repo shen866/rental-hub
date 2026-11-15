@@ -28,11 +28,11 @@ describe('MasterLeaseLifecycleService', () => {
     );
   });
 
-  it('startTermination：ACTIVE/EXPIRED → TERMINATING', async () => {
+  it('startTermination：锁定合同，保留业务状态', async () => {
     await service.startTermination(manager, 'ml1');
     expect(repo.update).toHaveBeenCalledWith(
-      { id: 'ml1', status: expect.anything() },
-      { status: MasterLeaseStatus.TERMINATING },
+      { id: 'ml1', status: expect.anything(), isTerminating: false },
+      { isTerminating: true },
     );
     expect(outbox.record).not.toHaveBeenCalled();
   });
@@ -80,7 +80,7 @@ describe('MasterLeaseLifecycleService', () => {
     repo.update.mockResolvedValue({ affected: 0 });
     repo.findOneBy.mockResolvedValue({
       id: 'ml1',
-      status: MasterLeaseStatus.DRAFT,
+      status: 'INVALID',
     });
     await expect(service.completeTermination(manager, 'ml1')).rejects.toThrow(
       BadRequestException,
@@ -103,6 +103,7 @@ describe('MasterLeaseLifecycleService', () => {
         apartmentId: 'a1',
         status: MasterLeaseStatus.ACTIVE,
         terminatedAt: null,
+        isTerminating: false,
       }),
     });
     expect(repo.update).toHaveBeenCalledWith(
@@ -110,6 +111,7 @@ describe('MasterLeaseLifecycleService', () => {
       {
         status: MasterLeaseStatus.ACTIVE,
         terminatedAt: null,
+        isTerminating: false,
       },
     );
   });
@@ -118,22 +120,24 @@ describe('MasterLeaseLifecycleService', () => {
     repo.findOne.mockResolvedValue({
       id: 'ml1',
       apartmentId: 'a1',
-      status: MasterLeaseStatus.TERMINATING,
+      status: MasterLeaseStatus.ACTIVE,
+      isTerminating: true,
       endDate: new Date('2000-01-01T00:00:00Z'),
     });
     const result = await service.restoreAfterTerminationVoid(manager, 'ml1');
-    expect(result.previousStatus).toBe(MasterLeaseStatus.TERMINATING);
+    expect(result.previousStatus).toBe(MasterLeaseStatus.ACTIVE);
     expect(result.restoredMasterLease.status).toBe(MasterLeaseStatus.EXPIRED);
     expect(repo.update).toHaveBeenCalledWith(
-      { id: 'ml1', status: MasterLeaseStatus.TERMINATING },
+      { id: 'ml1', status: MasterLeaseStatus.ACTIVE },
       {
         status: MasterLeaseStatus.EXPIRED,
         terminatedAt: null,
+        isTerminating: false,
       },
     );
   });
 
-  it.each([MasterLeaseStatus.RENEWED, MasterLeaseStatus.ACTIVE])(
+  it.each([MasterLeaseStatus.EXPIRED, MasterLeaseStatus.ACTIVE])(
     'restoreAfterTerminationVoid：%s 不可恢复，冲突且不写入',
     async (status) => {
       repo.findOne.mockResolvedValue({

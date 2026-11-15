@@ -1,9 +1,11 @@
+import useCardList from '../../hooks/useCardList';
+import CardListLoader from '../../components/CardListLoader';
 import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
   getBillsControllerLeaseGroupsQueryKey,
-  useBillsControllerLeaseGroups,
+  billsControllerLeaseGroups,
   useLeasePaymentsControllerRecordLeasePayment,
   type LeaseBillGroupDto,
   type RecordPaymentDtoMethod,
@@ -37,25 +39,23 @@ export default function LeaseBillGroups({
   leaseId?: string;
   autoCollect: boolean;
 }) {
-  const [page, setPage] = useState(1);
   const [target, setTarget] = useState<LeaseBillGroupDto | null>(null);
   const autoCollectHandled = useRef(false);
   const client = useQueryClient();
   const requestId = useRef(crypto.randomUUID());
-  const query = useBillsControllerLeaseGroups(
+  const query = useCardList(
+    billsControllerLeaseGroups,
+    getBillsControllerLeaseGroupsQueryKey,
     {
       keyword: keyword || undefined,
       leaseId,
       overdue: overdue || undefined,
-      page,
       pageSize: PAGE_SIZE,
     },
     { query: { enabled: true } },
   );
   const groups = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  useEffect(() => setPage(1), [keyword, overdue]);
   useEffect(() => {
     if (
       !autoCollect ||
@@ -130,7 +130,7 @@ export default function LeaseBillGroups({
         )}
         <AsyncContent
           loading={query.isLoading}
-          error={query.error}
+          error={query.isFetchNextPageError ? null : query.error}
           empty={!groups.length}
           onRetry={() => void query.refetch()}
         >
@@ -213,22 +213,7 @@ export default function LeaseBillGroups({
             ))}
           </div>
         </AsyncContent>
-        {total > 0 && (
-          <div className="inline-actions popup-section">
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              上一页
-            </Button>
-            <span>
-              {page} / {pageCount} 页，共 {total} 条
-            </span>
-            <Button
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              下一页
-            </Button>
-          </div>
-        )}
+        {total > 0 && <CardListLoader query={query} />}
       </Section>
       <Popup
         visible={target !== null}

@@ -15,7 +15,7 @@ import type {
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 
 const ROOM_STATUSES: Record<string, RoomStatus> = {
-  待收房: RoomStatus.PENDING_HANDOVER,
+  待收房: RoomStatus.PENDING_START,
   可出租: RoomStatus.VACANT,
   已预定: RoomStatus.RESERVED,
   在租: RoomStatus.OCCUPIED,

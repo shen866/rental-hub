@@ -7,7 +7,6 @@ import { Tenant } from '../tenants/entities/tenant.entity';
 import { LeasesService } from './services/leases.service';
 import { SignLeaseService } from './services/sign-lease.service';
 import { RenewLeaseService } from './services/renew-lease.service';
-import { ReservationTimeoutService } from './services/reservation-timeout.service';
 import { FeeType } from './entities/fee-type.entity';
 import { LeaseFee } from './entities/lease-fee.entity';
 import { Lease } from './entities/lease.entity';
@@ -54,7 +53,6 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
     SignLeaseService,
     RenewLeaseService,
     TransferLeaseService,
-    ReservationTimeoutService,
     LeaseContractsService,
     LeaseLifecycleJob,
   ],

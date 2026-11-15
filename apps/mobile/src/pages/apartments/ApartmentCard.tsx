@@ -1,4 +1,5 @@
 import type { Apartment } from '@rental-hub/api-client';
+import { Tag } from 'antd-mobile';
 import EntityCard from '../../components/EntityCard';
 import StatusTag from '../../components/StatusTag';
 import { formatMoney } from '../../lib/format';
@@ -19,16 +20,19 @@ export default function ApartmentCard({
     (sum, room) => sum + (room.targetRent ?? 0),
     0,
   );
-  const active = apartment.status === 'DELIVERED';
+  const active = apartment.status === 'OPERATING';
   return (
     <EntityCard
       title={apartment.name}
       subtitle={apartment.address}
       status={
-        <StatusTag
-          status={apartment.status}
-          label={apartmentStatusLabels[apartment.status]}
-        />
+        <div className="inline-actions">
+          <StatusTag
+            status={apartment.status}
+            label={apartmentStatusLabels[apartment.status]}
+          />
+          {apartment.isRenovating && <Tag color="warning">装修中</Tag>}
+        </div>
       }
       onClick={onClick}
       ariaLabel={`查看公寓${apartment.name}`}

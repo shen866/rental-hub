@@ -2,7 +2,6 @@ import {
   IsArray,
   IsDateString,
   IsEnum,
-  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -15,10 +14,7 @@ import {
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import {
-  MasterLeaseStatus,
-  UtilityBillingMode,
-} from '../entities/master-lease.entity';
+import { UtilityBillingMode } from '../entities/master-lease.entity';
 import { EscalationStepDto } from './escalation-step.dto';
 
 /** 抄表结算（缺省）时水电单价必填 */
@@ -26,7 +22,7 @@ const isMeteredBilling = (dto: SignMasterLeaseDto) =>
   (dto.utilityBillingMode ?? UtilityBillingMode.METERED) ===
   UtilityBillingMode.METERED;
 
-/** 签约拿房合同请求（初始状态仅支持 DRAFT/ACTIVE） */
+/** 录入已签署的拿房合同 */
 export class SignMasterLeaseDto {
   @IsUUID()
   apartmentId: string;
@@ -88,24 +84,10 @@ export class SignMasterLeaseDto {
   @IsDateString()
   rentStartDate?: string;
 
-  /** 约定交付日（YYYY-MM-DD）；签约即生效时根据该日期决定公寓进入待交付/交付逾期/已交付） */
-  @IsOptional()
-  @IsDateString()
-  deliveryDate?: string;
-
-  /** 签约时是否已完成实际交付（true 则公寓直接进入 DELIVERED） */
-  @IsOptional()
-  isDelivered?: boolean;
-
   /** 递增档位（可多次递增；到达起始周期当期生效，按 startCycle 升序依次应用） */
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => EscalationStepDto)
   escalations?: EscalationStepDto[];
-
-  /** 初始状态，缺省为 DRAFT */
-  @IsOptional()
-  @IsIn([MasterLeaseStatus.DRAFT, MasterLeaseStatus.ACTIVE])
-  status?: MasterLeaseStatus.DRAFT | MasterLeaseStatus.ACTIVE;
 }

@@ -3,12 +3,10 @@ import {
   AppOutline,
   BillOutline,
   FileOutline,
-  MoreOutline,
+  UserOutline,
   UnorderedListOutline,
 } from 'antd-mobile-icons';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { PageHeaderProvider } from './AppHeader';
-import ModuleNav from './ModuleNav';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 
@@ -17,11 +15,16 @@ const tabs = [
   { key: '/apartments', title: '房源', icon: <UnorderedListOutline /> },
   { key: '/leases', title: '租务', icon: <FileOutline /> },
   { key: '/bills', title: '账务', icon: <BillOutline /> },
-  { key: '/more', title: '更多', icon: <MoreOutline /> },
+  { key: '/more', title: '我的', icon: <UserOutline /> },
 ];
 
 function getActiveTabKey(pathname: string) {
-  if (pathname === '/' || pathname.startsWith('/reminders')) return '/';
+  if (
+    pathname === '/' ||
+    pathname.startsWith('/reminders') ||
+    pathname === '/apartment-operations'
+  )
+    return '/';
   if (
     pathname.startsWith('/apartments') ||
     pathname.startsWith('/rooms') ||
@@ -45,7 +48,7 @@ function getActiveTabKey(pathname: string) {
   return '/more';
 }
 
-/** 主应用框架：统一 Header、业务内容和五个主导航入口。 */
+/** 主应用框架：页面内容和五个主导航入口。 */
 export default function AppShell() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -93,47 +96,40 @@ export default function AppShell() {
     !location.pathname.startsWith('/settings/');
 
   return (
-    <PageHeaderProvider>
-      <div className="app-shell">
-        <main
-          className={`app-content${showBottomNav ? ' with-bottom-nav' : ''}`}
-        >
-          {activeKey === '/apartments' && <ModuleNav module="property" />}
-          {activeKey === '/leases' && <ModuleNav module="rental" />}
-          {activeKey === '/bills' && <ModuleNav module="finance" />}
-          <Outlet />
-        </main>
-        {showBottomNav && (
-          <nav className="bottom-nav" aria-label="主导航">
-            <TabBar
-              className="bottom-nav-tabs"
-              activeKey={activeKey}
-              onChange={(key) => void navigate(key)}
-            >
-              {visibleTabs.map((tab) => (
-                <TabBar.Item
-                  key={tab.key}
-                  className="bottom-nav-item"
-                  icon={(active) => (
-                    <span
-                      className={`bottom-nav-icon${active ? ' is-active' : ''}`}
-                    >
-                      {tab.icon}
-                    </span>
-                  )}
-                  title={(active) => (
-                    <span
-                      className={`bottom-nav-title${active ? ' is-active' : ''}`}
-                    >
-                      {tab.title}
-                    </span>
-                  )}
-                />
-              ))}
-            </TabBar>
-          </nav>
-        )}
-      </div>
-    </PageHeaderProvider>
+    <div className="app-shell">
+      <main className={`app-content${showBottomNav ? ' with-bottom-nav' : ''}`}>
+        <Outlet />
+      </main>
+      {showBottomNav && (
+        <nav className="bottom-nav" aria-label="主导航">
+          <TabBar
+            className="bottom-nav-tabs"
+            activeKey={activeKey}
+            onChange={(key) => void navigate(key)}
+          >
+            {visibleTabs.map((tab) => (
+              <TabBar.Item
+                key={tab.key}
+                className="bottom-nav-item"
+                icon={(active) => (
+                  <span
+                    className={`bottom-nav-icon${active ? ' is-active' : ''}`}
+                  >
+                    {tab.icon}
+                  </span>
+                )}
+                title={(active) => (
+                  <span
+                    className={`bottom-nav-title${active ? ' is-active' : ''}`}
+                  >
+                    {tab.title}
+                  </span>
+                )}
+              />
+            ))}
+          </TabBar>
+        </nav>
+      )}
+    </div>
   );
 }

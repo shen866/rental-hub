@@ -7,7 +7,6 @@ import {
   usePaymentsControllerList,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import ApartmentLedgerRows from './ApartmentLedgerRows';
 import DashboardStatistics from './DashboardStatistics';
 import DashboardStatisticsDrawer from './DashboardStatisticsDrawer';
 import DashboardActions from './DashboardActions';
@@ -102,9 +101,6 @@ export default function DashboardPage() {
           </span>
           <RightOutline />
         </button>
-      )}
-      {canViewLedger && data?.rows && data.rows.length > 0 && (
-        <ApartmentLedgerRows rows={data.rows} period={month} />
       )}
     </div>
   );

@@ -1,3 +1,4 @@
+import { RenovationQueryService } from '../work-orders';
 import {
   BadRequestException,
   ConflictException,
@@ -51,12 +52,19 @@ describe('RoomsService', () => {
       getById: jest.fn(),
       assertApartmentEditable: jest.fn().mockResolvedValue({
         id: 'a1',
-        status: ApartmentStatus.DELIVERED,
+        status: ApartmentStatus.OPERATING,
       }),
     };
     leasesRepository = { count: jest.fn() };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        {
+          provide: RenovationQueryService,
+          useValue: {
+            blockedRoomIds: jest.fn().mockResolvedValue([]),
+            renovatingApartmentIds: jest.fn().mockResolvedValue(new Set()),
+          },
+        },
         RoomsService,
         RoomLifecycleService,
         { provide: getRepositoryToken(Room), useValue: roomsRepository },

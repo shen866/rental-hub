@@ -44,7 +44,7 @@ export default function MasterLeaseTerminationPopup({
   const [mode, setMode] = useState<'terminate' | 'force'>('terminate');
   const latestTask = useMasterLeasesControllerGetLatestTerminationTask(
     lease.id,
-    { query: { enabled: canView && lease.status === 'TERMINATING' } },
+    { query: { enabled: canView && lease.isTerminating } },
   );
   useEffect(() => {
     const latestId = latestTask.data?.data?.taskId;
@@ -159,7 +159,7 @@ export default function MasterLeaseTerminationPopup({
         <p className="popup-subtitle">
           后端会检查公寓内是否还有履约租约，并依次完成验收、应付结清和押金清算。存在履约租约时请改用强制清退流程。
         </p>
-        {lease.status !== 'TERMINATING' && (
+        {!lease.isTerminating && (
           <Form
             onFinish={submit}
             footer={
@@ -176,6 +176,7 @@ export default function MasterLeaseTerminationPopup({
           >
             <Form.Item label="办理方式">
               <Selector
+                className="mobile-selector"
                 value={[mode]}
                 onChange={(value) => {
                   if (value[0] === 'terminate' || value[0] === 'force')
@@ -203,15 +204,23 @@ export default function MasterLeaseTerminationPopup({
               <Input type="number" inputMode="decimal" min={0} />
             </Form.Item>
             <Form.Item name="paymentMethod" label="结清付款方式">
-              <Selector options={methods} columns={3} />
+              <Selector
+                className="mobile-selector"
+                options={methods}
+                columns={3}
+              />
             </Form.Item>
             <Form.Item name="recoverMethod" label="押金回收方式">
-              <Selector options={methods} columns={3} />
+              <Selector
+                className="mobile-selector"
+                options={methods}
+                columns={3}
+              />
             </Form.Item>
           </Form>
         )}
         <div className="popup-section">
-          {lease.status === 'TERMINATING' && latestTask.isLoading && (
+          {lease.isTerminating && latestTask.isLoading && (
             <p className="empty-hint">正在加载清退任务进度…</p>
           )}
           {taskResponse && (

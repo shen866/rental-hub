@@ -2,6 +2,12 @@ import { TerminationReason } from '../termination-reason.enum';
 
 /** 退租发起结果（initiateOnly）：仅终止租约并生成待结算验收单，结算在退房结算页办理 */
 export class InitiateTerminationResultDto {
+  /** 原始签约期限。 */
+  signedEndDate?: Date | null;
+
+  /** 本次解约责任所依据的约定期限。 */
+  liabilityEndDate?: Date | null;
+
   /** 已置为 TERMINATED 的租约 id */
   leaseId: string;
 

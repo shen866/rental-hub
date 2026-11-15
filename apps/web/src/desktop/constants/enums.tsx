@@ -13,7 +13,7 @@ import type {
   LandlordDepositTransactionType,
   LeaseContractResponseDtoSide,
   LeaseRentCycle,
-  LeaseStatus,
+  MasterLeaseStatus,
   MasterLeaseEscalationType,
   MasterLeaseUtilityBillingMode,
   MeterType,
@@ -38,7 +38,7 @@ function meta(label: string, color?: string): EnumMeta {
  * 中文文案与颜色属于前端呈现职责，不参与契约生成。
  */
 export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
-  PENDING_HANDOVER: meta('待收房', 'default'),
+  PENDING_START: meta('待生效', 'default'),
   VACANT: meta('可出租', 'green'),
   RESERVED: meta('已预定', 'gold'),
   OCCUPIED: meta('在租', 'blue'),
@@ -48,24 +48,24 @@ export const ROOM_STATUS: Record<RoomStatus, EnumMeta> = {
 };
 
 /** 租约 / 拿房合同共用同一组状态 */
-export const LEASE_STATUS: Record<LeaseStatus, EnumMeta> = {
-  DRAFT: meta('草稿', 'default'),
-  PENDING_PAYMENT: meta('待首款', 'gold'),
-  ACTIVE: meta('履约中', 'processing'),
-  TERMINATING: meta('退租中', 'warning'),
-  EXPIRED: meta('已到期', 'warning'),
-  RENEWED: meta('已续租', 'cyan'),
-  TERMINATED: meta('已终止', 'red'),
-  TERMINATED_EARLY: meta('提前终止', 'red'),
-  VOID: meta('已作废', 'default'),
+export const LEASE_STATUS: Record<string, EnumMeta> = {
+  ACTIVE: meta('已生效', 'success'),
+  PENDING_CHECKOUT: meta('待退房', 'warning'),
+  TERMINATED: meta('已解约', 'default'),
+  RENEWING: meta('续约中', 'processing'),
+};
+
+export const MASTER_LEASE_STATUS: Record<MasterLeaseStatus, EnumMeta> = {
+  ACTIVE: meta('生效', 'success'),
+  EXPIRED: meta('到期', 'warning'),
+  TERMINATED: meta('终止', 'default'),
 };
 
 export const APARTMENT_STATUS: Record<ApartmentStatus, EnumMeta> = {
-  DRAFT: meta('草稿', 'default'),
-  PENDING_DELIVERY: meta('待交付', 'processing'),
-  DELIVERY_OVERDUE: meta('交付逾期', 'error'),
-  DELIVERED: meta('已交付', 'success'),
-  TERMINATED: meta('已解约', 'default'),
+  PREPARING: meta('筹备中', 'default'),
+  OPERATING: meta('经营中', 'success'),
+  PENDING: meta('待处理', 'warning'),
+  CLOSED: meta('已结束承包', 'default'),
 };
 
 export const BILL_STATUS: Record<BillStatus, EnumMeta> = {

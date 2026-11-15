@@ -10,7 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import type { Settlement } from '@rental-hub/api-client';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
-import { isEarlyTermination } from '../../lib/checkout';
+import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
 import { formatAmount, formatDate } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { ManualExpenseModal } from '../expenses/ManualExpenseModal';
@@ -120,7 +120,11 @@ export default function CheckoutDetailPage() {
     checkout.status === 'SETTLED' || checkout.status === 'INSPECTED';
   const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
-  const endDate = checkout.lease?.endDate ?? checkout.masterLease?.endDate;
+  const endDate =
+    checkout.settlement?.liabilityEndDate ??
+    (checkout.lease
+      ? leaseLiabilityEndDate(checkout.lease)
+      : checkout.masterLease?.endDate);
   // 房东侧清退完成：提供预填公寓与合同的清退损失登记入口
   const canRegisterLoss =
     !isTenantSide && checkout.status === 'SETTLED' && !!checkout.masterLease;

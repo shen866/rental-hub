@@ -1,3 +1,4 @@
+import { leaseLiabilityEndDate } from '../../lib/checkout';
 import { useState } from 'react';
 import {
   Alert,
@@ -19,7 +20,7 @@ import {
   type TerminateLeaseDto,
 } from '@rental-hub/api-client';
 import { useErrorMessage } from '../../lib/http';
-import { formatAmount } from '../../lib/format';
+import { formatAmount, formatDate } from '../../lib/format';
 import {
   TERMINATION_REASON_OPTIONS,
   terminationLiabilityDescription,
@@ -72,12 +73,14 @@ export default function TerminateLeaseButton({
 
   // 自动续租中的「不定期」租约：无固定结束日，退租不构成违约
   const isOpenEnded = lease?.endDate === null || lease?.endDate === undefined;
-  const isEarly =
-    !isOpenEnded &&
+  const liabilityEndDate = lease ? leaseLiabilityEndDate(lease) : undefined;
+  const isEarly = Boolean(
+    liabilityEndDate &&
     dayjs(watchedTerminateDate ?? dayjs()).isBefore(
-      dayjs(lease?.endDate),
+      dayjs(liabilityEndDate),
       'day',
-    );
+    ),
+  );
   const liabilityDescription = terminationLiabilityDescription(
     isEarly,
     terminationReason,
@@ -140,9 +143,13 @@ export default function TerminateLeaseButton({
         ) : (
           <>
             <Typography.Paragraph type="secondary">
-              确认退租后租约进入「退租中」（停止自动出账，由退租流程接管），并生成「待结算」验收单；
+              确认退租后合同进入「待退房」（停止自动出账，由退租流程接管），并生成「待结算」验收单；
               在办理结算完成时租约终止、房间释放。定损、终表读数与押金收退请到退房结算页办理。
               未付的周期账单保持不变，退租后走正常收款。
+            </Typography.Paragraph>
+            <Typography.Paragraph>
+              原始签约到期日：{formatDate(lease.signedEndDate)}
+              ；责任判断到期日：{formatDate(liabilityEndDate)}
             </Typography.Paragraph>
             <Alert
               type={

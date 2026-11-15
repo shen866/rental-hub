@@ -1,17 +1,22 @@
+import ModuleNav from '../components/ModuleNav';
+import useCardList from '../hooks/useCardList';
+import CardListLoader from '../components/CardListLoader';
 import { Button, Dialog, Form, Input, Popup, Tabs, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  useDisbursementsControllerList,
+  disbursementsControllerList,
+  getDisbursementsControllerListQueryKey,
   useDisbursementsControllerReverse,
-  usePaymentsControllerList,
+  paymentsControllerList,
+  getPaymentsControllerListQueryKey,
   usePaymentsControllerReverse,
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
-import { usePageTitle } from '../components/AppHeader';
+import PageHeader from '../components/PageHeader';
 import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
 import { paymentMethodLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
@@ -19,7 +24,7 @@ import { hasPermission } from '../lib/permissions';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
-  usePageTitle('收支流水', '/');
+  const pageHeader = <PageHeader title={'收支流水'} />;
   const { user } = useAuth();
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');
@@ -29,19 +34,22 @@ export default function FlowsPage() {
   const [tab, setTab] = useState(
     canViewPayments ? 'payments' : 'disbursements',
   );
-  const [page, setPage] = useState(1);
   const [method, setMethod] = useState<
     import('@rental-hub/api-client').PaymentsControllerListMethod | undefined
   >();
   const [paidFrom, setPaidFrom] = useState<string>();
   const [paidTo, setPaidTo] = useState<string>();
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
-  const payments = usePaymentsControllerList(
-    { method, paidFrom, paidTo, page, pageSize: 20 },
+  const payments = useCardList(
+    paymentsControllerList,
+    getPaymentsControllerListQueryKey,
+    { method, paidFrom, paidTo, pageSize: 20 },
     { query: { enabled: canViewPayments && tab === 'payments' } },
   );
-  const disbursements = useDisbursementsControllerList(
-    { method, paidFrom, paidTo, page, pageSize: 20 },
+  const disbursements = useCardList(
+    disbursementsControllerList,
+    getDisbursementsControllerListQueryKey,
+    { method, paidFrom, paidTo, pageSize: 20 },
     { query: { enabled: canViewDisbursements && tab === 'disbursements' } },
   );
   const active = tab === 'payments' ? payments : disbursements;
@@ -82,6 +90,8 @@ export default function FlowsPage() {
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <div className="page">
+        {pageHeader}
+        <ModuleNav module="finance" />
         <Section title="收支流水">
           <p className="empty-hint">当前账号没有查看资金流水的权限。</p>
         </Section>
@@ -91,6 +101,8 @@ export default function FlowsPage() {
 
   return (
     <div className="page">
+      {pageHeader}
+      <ModuleNav module="finance" />
       <Section
         title="收支流水"
         extra={<span className="metric-label">共 {total} 笔</span>}
@@ -99,7 +111,6 @@ export default function FlowsPage() {
           activeKey={tab}
           onChange={(key) => {
             setTab(key);
-            setPage(1);
           }}
         >
           {canViewPayments && <Tabs.Tab title="收款流水" key="payments" />}
@@ -117,7 +128,6 @@ export default function FlowsPage() {
             value={method ?? ''}
             onChange={(event) => {
               setMethod((event.target.value || undefined) as typeof method);
-              setPage(1);
             }}
           >
             <option value="">全部方式</option>
@@ -138,7 +148,6 @@ export default function FlowsPage() {
                   const value = event.target.value || undefined;
                   setPaidFrom(value);
                   if (value && paidTo && paidTo < value) setPaidTo(undefined);
-                  setPage(1);
                 }}
               />
             </label>
@@ -151,7 +160,6 @@ export default function FlowsPage() {
                 min={paidFrom}
                 onChange={(event) => {
                   setPaidTo(event.target.value || undefined);
-                  setPage(1);
                 }}
               />
             </label>
@@ -164,7 +172,6 @@ export default function FlowsPage() {
                 setMethod(undefined);
                 setPaidFrom(undefined);
                 setPaidTo(undefined);
-                setPage(1);
               }}
             >
               清除筛选
@@ -173,7 +180,7 @@ export default function FlowsPage() {
         </div>
         <AsyncContent
           loading={active.isLoading}
-          error={active.error}
+          error={active.isFetchNextPageError ? null : active.error}
           empty={!items.length}
           onRetry={() => void active.refetch()}
         >
@@ -224,18 +231,7 @@ export default function FlowsPage() {
             })}
           </div>
         </AsyncContent>
-        <div className="inline-actions">
-          <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-            上一页
-          </Button>
-          <span className="metric-label">第 {page} 页</span>
-          <Button
-            disabled={page * 20 >= total}
-            onClick={() => setPage(page + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <CardListLoader query={active} />
       </Section>
       {target && (
         <Popup

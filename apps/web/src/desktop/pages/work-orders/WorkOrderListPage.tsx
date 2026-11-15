@@ -1,3 +1,4 @@
+import RenovationsPanel from './RenovationsPanel';
 import { useState } from 'react';
 import {
   App,
@@ -214,6 +215,7 @@ export default function WorkOrderListPage() {
 
   return (
     <div>
+      <RenovationsPanel />
       <PageHeader
         title="维修保洁工单"
         sub="登记 → 派单 → 完工 → 费用归属；我承担记支出，租客承担记应收。"

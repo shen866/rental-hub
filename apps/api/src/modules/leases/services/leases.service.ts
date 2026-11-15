@@ -1,3 +1,4 @@
+import { leaseStatusFilter } from './lease-presentation';
 import {
   BadRequestException,
   Injectable,
@@ -32,7 +33,7 @@ import {
 } from './lease-lifecycle.service';
 
 const DEFAULT_DEPOSIT_MULTIPLIER = 2;
-const RESERVATION_HOURS = 48;
+export const MAX_LEASE_ADVANCE_DAYS = 7;
 
 type LeaseTermsInput = {
   rentAmount: number;
@@ -91,6 +92,7 @@ export class LeasesService {
     private readonly billsService: BillsService,
   ) {}
 
+  /** 按对外合同状态查询，同时保留结算过程与历史记录的内部分类。 */
   async list(
     filters?: ListLeasesQueryDto,
   ): Promise<PaginatedResult<LeaseWithExpiredFlag<Lease>>> {
@@ -98,7 +100,9 @@ export class LeasesService {
       this.leasesRepository,
       {
         where: {
-          ...(filters?.status ? { status: filters.status } : {}),
+          ...(filters?.status
+            ? { status: leaseStatusFilter(filters.status) }
+            : {}),
           ...(filters?.roomId ? { roomId: filters.roomId } : {}),
           importHandover: Raw(
             (alias) =>
@@ -117,6 +121,7 @@ export class LeasesService {
     };
   }
 
+  /** 读取完整合同、关联账务与条款变更历史。 */
   async getById(
     id: string,
   ): Promise<LeaseWithExpiredFlag<Lease> & { amendments: LeaseAmendment[] }> {
@@ -152,6 +157,13 @@ export class LeasesService {
     dto: CreateLeaseDto,
   ): Promise<{ room: Room; masterLease: MasterLease }> {
     this.assertDateOrder(dto.startDate, dto.endDate);
+    if (
+      startOfDay(dto.startDate).isAfter(
+        startOfDay(businessDateStart()).add(MAX_LEASE_ADVANCE_DAYS, 'day'),
+        'day',
+      )
+    )
+      throw new BadRequestException('租客合同最多只能提前 7 天创建');
     const room = await this.roomsRepository.findOne({
       where: { id: dto.roomId },
       relations: { apartment: true },
@@ -200,6 +212,8 @@ export class LeasesService {
       .findOne({ where: { id: masterLeaseId } });
     if (!masterLease)
       throw new BadRequestException('当前拿房合同不存在，不能分租');
+    if (masterLease.isTerminating)
+      throw new BadRequestException('拿房合同正在清退，不能新增出租');
     if (
       startOfDay(startDate).isBefore(
         startOfDay(masterLease.startDate),
@@ -261,7 +275,7 @@ export class LeasesService {
     };
   }
 
-  /** 创建待首款租约；只有后续首期账单全额核销才能激活。 */
+  /** 签署合同即生效并生成账单，是否收款由账单独立记录。 */
   async createLeaseRecord(
     manager: EntityManager,
     dto: CreateLeaseDto,
@@ -272,9 +286,11 @@ export class LeasesService {
       relations: { apartment: true },
     });
     const terms = this.resolveLeaseTerms(room, masterLease, dto);
-    const reservedUntil = new Date(
-      Date.now() + RESERVATION_HOURS * 60 * 60 * 1000,
+    const ended = startOfDay(dto.endDate).isBefore(
+      startOfDay(businessDateStart()),
+      'day',
     );
+    const renewing = ended && dto.autoRenew !== false;
     const lease = await manager.getRepository(Lease).save(
       manager.getRepository(Lease).create({
         ref: await allocateLeaseRef(manager),
@@ -282,7 +298,10 @@ export class LeasesService {
         masterLeaseId: masterLease.id,
         tenantId: dto.tenantId,
         startDate: startOfDay(dto.startDate).toDate(),
-        endDate: startOfDay(dto.endDate).toDate(),
+        endDate: renewing ? null : startOfDay(dto.endDate).toDate(),
+        signedEndDate: startOfDay(dto.endDate).toDate(),
+        originalEndDate: renewing ? startOfDay(dto.endDate).toDate() : null,
+        autoRenewedAt: renewing ? new Date() : null,
         rentCycle: dto.rentCycle,
         paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
@@ -294,8 +313,12 @@ export class LeasesService {
         waterUnitPrice: terms.waterUnitPrice,
         powerUnitPrice: terms.powerUnitPrice,
         note: dto.note ?? null,
-        status: LeaseStatus.PENDING_PAYMENT,
-        reservedUntil,
+        status: renewing
+          ? LeaseStatus.RENEWING
+          : ended
+            ? LeaseStatus.EXPIRED
+            : LeaseStatus.ACTIVE,
+        reservedUntil: null,
         autoRenew: dto.autoRenew ?? true,
       }),
     );
@@ -308,9 +331,14 @@ export class LeasesService {
     id: string,
     dto: UpdateLeaseDto,
     operatorId: string,
+    options?: { renewal?: boolean },
   ): Promise<LeaseWithExpiredFlag<Lease>> {
     const lease = await this.getById(id);
-    if (lease.status !== LeaseStatus.ACTIVE)
+    if (
+      ![LeaseStatus.ACTIVE, LeaseStatus.RENEWING, LeaseStatus.EXPIRED].includes(
+        lease.status,
+      )
+    )
       throw new BadRequestException('仅生效租约可以变更');
     const endDate = dto.endDate ? startOfDay(dto.endDate) : null;
     if (endDate) {
@@ -320,14 +348,19 @@ export class LeasesService {
         throw new BadRequestException('结束日期不能早于今天');
       await this.assertWithinMasterLease(
         lease.room,
-        lease.startDate,
+        startOfDay(lease.startDate).isAfter(startOfDay(businessDateStart()))
+          ? lease.startDate
+          : businessDateStart(),
         endDate.toDate(),
       );
     }
     const masterLease = await this.dataSource
       .getRepository(MasterLease)
       .findOneOrFail({
-        where: { id: lease.masterLeaseId },
+        where: {
+          id:
+            lease.room?.apartment?.currentMasterLeaseId ?? lease.masterLeaseId,
+        },
       });
     const terms = this.resolveLeaseTerms(lease.room, masterLease, {
       rentAmount: dto.rentAmount ?? lease.rentAmount,
@@ -344,7 +377,8 @@ export class LeasesService {
         });
       if (
         !currentMasterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status) ||
+        currentMasterLease.isTerminating
       ) {
         throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
       }
@@ -353,20 +387,36 @@ export class LeasesService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!currentLease) throw new NotFoundException('租约不存在');
-      if (currentLease.status !== LeaseStatus.ACTIVE) {
+      if (
+        ![
+          LeaseStatus.ACTIVE,
+          LeaseStatus.RENEWING,
+          LeaseStatus.EXPIRED,
+        ].includes(currentLease.status)
+      ) {
         throw new BadRequestException('仅生效租约可以变更');
       }
+      if (
+        options?.renewal &&
+        currentLease.endDate &&
+        endDate &&
+        !endDate.isAfter(startOfDay(currentLease.endDate), 'day')
+      )
+        throw new BadRequestException('合同已被续约，请刷新后确认新的到期日');
       const updated = await manager.getRepository(Lease).update(
-        { id, status: LeaseStatus.ACTIVE },
+        { id, status: currentLease.status },
         {
           ...(endDate
             ? {
+                status: LeaseStatus.ACTIVE,
+                masterLeaseId: masterLease.id,
                 endDate: endDate.toDate(),
                 originalEndDate: null,
                 autoRenewedAt: null,
               }
             : {}),
           ...(dto.autoRenew !== undefined ? { autoRenew: dto.autoRenew } : {}),
+          ...(dto.rentCycle ? { rentCycle: dto.rentCycle } : {}),
           ...(dto.paymentDay !== undefined
             ? { paymentDay: dto.paymentDay }
             : {}),
@@ -401,7 +451,7 @@ export class LeasesService {
         after: {
           startDate: lease.startDate,
           endDate: dto.endDate ?? lease.endDate,
-          rentCycle: lease.rentCycle,
+          rentCycle: dto.rentCycle ?? lease.rentCycle,
           paymentDay: dto.paymentDay ?? lease.paymentDay,
           rentAmount: terms.rentAmount,
           managementFee: terms.managementFee,

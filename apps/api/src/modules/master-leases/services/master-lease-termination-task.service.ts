@@ -20,7 +20,7 @@ import { MasterLeaseLifecycleService } from './master-lease-lifecycle.service';
 import { MasterLeaseTerminationTaskRunner } from './master-lease-termination-task.runner';
 
 /**
- * 强制清退任务入口：创建任务（合同进入 TERMINATING）、查询进度、失败重试。
+ * 强制清退任务入口：创建任务（锁定合同以防重复操作）、查询进度、失败重试。
  * 实际清退由 MasterLeaseTerminationTaskRunner 在后台执行。
  */
 @Injectable()
@@ -35,7 +35,7 @@ export class MasterLeaseTerminationTaskService {
 
   /**
    * 受理强制清退：同一合同已有 PENDING/RUNNING 任务时直接返回该任务（重复点击幂等）；
-   * 新任务在同一事务内保存请求快照并把合同置为 TERMINATING。
+   * 新任务在同一事务内保存请求快照并锁定合同。
    */
   async create(
     masterLeaseId: string,
@@ -62,7 +62,10 @@ export class MasterLeaseTerminationTaskService {
         });
       if (active) return active;
 
-      if (!EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status)) {
+      if (
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
+        masterLease.isTerminating
+      ) {
         throw new BadRequestException('仅生效中的拿房合同可以强制清退');
       }
       await this.masterLeaseLifecycle.startTermination(manager, masterLeaseId);

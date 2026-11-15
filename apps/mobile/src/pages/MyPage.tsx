@@ -1,0 +1,48 @@
+import { Button, Dialog, List } from 'antd-mobile';
+import { UnorderedListOutline } from 'antd-mobile-icons';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/AuthContext';
+import { hasPermission } from '../lib/permissions';
+import ProfileHeader from './ProfileHeader';
+import ProfileSettings from './ProfileSettings';
+import Section from '../components/Section';
+
+/** 我的：账号与设置，以及组织的数据管理入口。 */
+export default function MyPage() {
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const logout = async () => {
+    if (await Dialog.confirm({ content: '确认退出当前账号？' })) {
+      signOut();
+      void navigate('/login', { replace: true });
+    }
+  };
+  return (
+    <div className="page my-page">
+      <ProfileHeader />
+      <ProfileSettings />
+      {hasPermission(user, 'import:manage') && (
+        <Section title="数据管理">
+          <List>
+            <List.Item
+              prefix={<UnorderedListOutline />}
+              description="导入并核对历史台账"
+              onClick={() => void navigate('/imports/migration')}
+            >
+              数据迁入
+            </List.Item>
+          </List>
+        </Section>
+      )}
+      <Button
+        className="danger-zone"
+        block
+        color="danger"
+        fill="outline"
+        onClick={() => void logout()}
+      >
+        退出登录
+      </Button>
+    </div>
+  );
+}

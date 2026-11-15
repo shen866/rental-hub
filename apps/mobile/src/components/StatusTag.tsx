@@ -5,16 +5,14 @@ const colors: Record<
   'default' | 'primary' | 'success' | 'warning' | 'danger'
 > = {
   DRAFT: 'default',
-  PENDING_DELIVERY: 'warning',
-  DELIVERY_OVERDUE: 'danger',
-  DELIVERED: 'success',
+  OPERATING: 'success',
   TERMINATED: 'default',
   VACANT: 'primary',
   OCCUPIED: 'success',
   PREPARING: 'warning',
   RENOVATING: 'warning',
   RESERVED: 'warning',
-  PENDING_HANDOVER: 'default',
+  PENDING_START: 'default',
   EXITED: 'default',
   PENDING: 'warning',
   UNVERIFIED: 'warning',

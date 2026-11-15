@@ -27,7 +27,7 @@ import type { ImportRowWarning } from '../types/history-row.type';
  * 合并迁入编排器：单 Excel 双工作表（公寓台账 + 租约台账）一个批次。
  * check 先公寓 DB 校验、再租约 DB 校验（跨表编号关联在租约校验内按
  * 「同文件公寓行优先、DB apartments.code 兜底」解析）；execute 在
- * 同一事务内先落公寓（接管、置交付）构建编号映射，再落租约。
+ * 同一事务内先落公寓（接管、启用经营）构建编号映射，再落租约。
  */
 @Injectable()
 export class MigrationImporter {
@@ -111,11 +111,11 @@ export class MigrationImporter {
         const apartment = row.apartmentCode
           ? apartmentsByCode.get(normalizeApartmentCode(row.apartmentCode))
           : undefined;
-        if (apartment) return { apartment, deliveredAssumed: true };
+        if (apartment) return { apartment, operatingAssumed: true };
         const found = row.apartmentCode
           ? await this.findApartmentByCode(m, row.apartmentCode)
           : null;
-        return found ? { apartment: found, deliveredAssumed: false } : null;
+        return found ? { apartment: found, operatingAssumed: false } : null;
       },
     );
     await this.operationImporter.execute(
@@ -138,7 +138,7 @@ export class MigrationImporter {
    * 租约行的公寓解析（check 阶段）：编号优先匹配同文件公寓台账行
    * （DB 已存在该公寓时用真实档案做房间/区间校验；未落库时返回占位档案
    * 并标记 inFilePending——占位 ID 非 uuid，不得触碰房间等数据库校验；
-   * 两者都跳过「须已交付」前置——同事务内公寓先行交付）；未命中再查 DB 编号。
+   * 两者都跳过「须可经营」前置——同事务内公寓先行启用）；未命中再查 DB 编号。
    */
   private async resolveLeaseApartment(
     manager: EntityManager,
@@ -159,19 +159,19 @@ export class MigrationImporter {
         (inFileRow.apartmentName
           ? await this.findApartmentByName(manager, inFileRow.apartmentName)
           : null);
-      if (existing) return { apartment: existing, deliveredAssumed: true };
+      if (existing) return { apartment: existing, operatingAssumed: true };
       return {
         apartment: {
           id: `migration:${normalizeApartmentCode(code)}`,
           name: inFileRow.apartmentName ?? code,
-          status: ApartmentStatus.DELIVERED,
+          status: ApartmentStatus.OPERATING,
         } as Apartment,
-        deliveredAssumed: true,
+        operatingAssumed: true,
         inFilePending: true,
       };
     }
     const found = await this.findApartmentByCode(manager, code);
-    return found ? { apartment: found, deliveredAssumed: false } : null;
+    return found ? { apartment: found, operatingAssumed: false } : null;
   }
 
   /** 公寓落地结果按编号建映射：租约行凭同文件编号直接命中本批落成的公寓 */

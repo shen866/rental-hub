@@ -68,14 +68,14 @@ const BILL_LOCKED_SUFFIX =
   '该租约已产生账单，仅支持修改租客信息与备注，其余请到租约管理中办理';
 
 /**
- * 租约行的公寓解析结果：deliveredAssumed 表示公寓来自同文件公寓台账
- * （同事务内先落公寓并交付），跳过「公寓须已交付」前置检查；
+ * 租约行的公寓解析结果：operatingAssumed 表示公寓来自同文件公寓台账
+ * （同事务内先落公寓并启用），跳过「公寓须可经营」前置检查；
  * inFilePending 表示该公寓尚未落库（占位档案，无 DB 记录），
  * 跳过房间占用/读数冲突等依赖数据库记录的校验。
  */
 export interface LeaseApartmentResolution {
   apartment: Apartment;
-  deliveredAssumed: boolean;
+  operatingAssumed: boolean;
   inFilePending?: boolean;
 }
 
@@ -203,7 +203,7 @@ export class HistoryImporter {
       .createQueryBuilder('a')
       .where('LOWER(a.code) = LOWER(:code)', { code: row.apartmentCode })
       .getOne();
-    if (apartment) return { apartment, deliveredAssumed: false };
+    if (apartment) return { apartment, operatingAssumed: false };
     errors.push(
       this.error(
         row,
@@ -440,7 +440,7 @@ export class HistoryImporter {
 
   /**
    * 新增行：迁入租约一律按在住处理（结束日期早于今天的转为不定期继续占用出账），
-   * 因此要求空置房间、可经营公寓（同文件公寓行由同事务先交付，跳过此前置），
+   * 因此要求空置房间、可经营公寓（同文件公寓行由同事务先启用，跳过此前置），
    * 且占用区间不与既有租约冲突。
    */
   private async checkCreateRow(
@@ -450,7 +450,7 @@ export class HistoryImporter {
     today: string,
     errors: ImportRowError[],
   ) {
-    const { apartment, deliveredAssumed, inFilePending } = resolution;
+    const { apartment, operatingAssumed, inFilePending } = resolution;
     if (!row.roomNo || !row.startDate) return;
     // 同文件未落库的占位公寓没有 DB 房间记录，房间占用/读数冲突校验无从谈起，落库时新建
     let room: Room | null = null;
@@ -472,12 +472,12 @@ export class HistoryImporter {
         await this.assertIntervalFree(manager, row, room, today, errors);
       }
     }
-    if (!deliveredAssumed && apartment.status !== ApartmentStatus.DELIVERED)
+    if (!operatingAssumed && apartment.status !== ApartmentStatus.OPERATING)
       errors.push(
         this.error(
           row,
           'apartmentCode',
-          `公寓「${apartment.name}」尚未交付或已停止经营，在住租约暂不能迁入`,
+          `公寓「${apartment.name}」合同尚未生效或已停止经营，在住租约暂不能迁入`,
         ),
       );
     if (room) await this.checkReadingSlots(manager, row, room, errors);
@@ -597,6 +597,7 @@ export class HistoryImporter {
       tenantId: tenant.id,
       startDate,
       endDate: toOpenEnded ? null : endDate,
+      signedEndDate: endDate,
       originalEndDate: toOpenEnded ? endDate : null,
       autoRenewedAt: toOpenEnded ? new Date() : null,
       rentAmount: row.rentAmount ?? 0,

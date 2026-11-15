@@ -32,7 +32,6 @@ import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
   EscalationType,
   MasterLease,
-  MasterLeaseStatus,
   UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import {
@@ -332,8 +331,8 @@ export class ExpenseEngineService {
    * 应付出账唯一入口（定时/手动/签约/续租/退房共用）：把合同出账推进到 horizon（缺省今天）。
    * 游标主幂等：应付与游标推进同事务提交，重复调用自然空转；
    * 存在性检查仅作废回滚窗口的兜底。上界钳 endDate（到期后不再出应付）。
-   * 日常调用最多补 12 期且不接受 TERMINATING；forTermination 仅由终止结算传入，
-   * 允许 TERMINATING 并完整推进到 horizon，避免未收敛账期随合同进入终态。
+   * 日常调用最多补 12 期且不接受清退中的合同；forTermination 仅由终止结算传入，
+   * 允许清退中的合同 并完整推进到 horizon，避免未收敛账期随合同进入终态。
    */
   async billExpensesUpTo(
     masterLeaseId: string,
@@ -402,14 +401,14 @@ export class ExpenseEngineService {
     return { expenseIds };
   }
 
-  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许 TERMINATING 并完整补账。 */
+  /** 日常仅 ACTIVE/EXPIRED 可出账；终止结算显式允许清退中的合同 并完整补账。 */
   private isExpenseBillable(
     masterLease: MasterLease,
     forTermination = false,
   ): boolean {
     return (
-      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) ||
-      (forTermination && masterLease.status === MasterLeaseStatus.TERMINATING)
+      EFFECTIVE_MASTER_LEASE_STATUSES.includes(masterLease.status) &&
+      (!masterLease.isTerminating || forTermination)
     );
   }
 
@@ -576,7 +575,7 @@ export class ExpenseEngineService {
 
   /**
    * 生成上期总表水电应付账单（水/电两条目，独立付款）。
-   * 读数齐全直接算金额置 UNPAID；房东直缴或读数不足置 PENDING 待补齐。
+   * 读数齐全直接计算金额；读数不足待补齐。手工登记水电支出的合同不自动生成水电应付。
    */
   private async createUtilityExpense(
     masterLease: MasterLease,
@@ -585,6 +584,9 @@ export class ExpenseEngineService {
     postpaid: { start: Date; end: Date },
     manager: EntityManager,
   ): Promise<string[]> {
+    if (masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL)
+      return [];
+
     const waterItem: Partial<ExpenseItem> = {
       category: ExpenseCategory.UTILITY,
       name: '水费',
@@ -600,33 +602,27 @@ export class ExpenseEngineService {
       periodEnd: postpaid.end,
     };
     let status = ExpenseStatus.UNPAID;
-    if (masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL) {
-      // 房东直缴：占位待录账，水电条目金额 0，待人工录入房东账单金额后转 UNPAID
+    const { waterMeter, powerMeter, readings } =
+      await this.findMasterUtilityReadings(masterLease, billingDate, manager);
+    if (!hasCompleteUtilityReadings(readings)) {
+      // 读数不足：仍出账但标记待抄表
       status = ExpenseStatus.PENDING;
     } else {
-      const { waterMeter, powerMeter, readings } =
-        await this.findMasterUtilityReadings(masterLease, billingDate, manager);
-      if (!hasCompleteUtilityReadings(readings)) {
-        // 读数不足：仍出账但标记待抄表
-        status = ExpenseStatus.PENDING;
-      } else {
-        try {
-          const { waterAmount, powerAmount } =
-            this.calculateMasterUtilityAmounts(
-              masterLease,
-              waterMeter,
-              powerMeter,
-              readings,
-            );
-          waterItem.amount = waterAmount;
-          powerItem.amount = powerAmount;
-        } catch (error) {
-          // 读数倒退：水电按 0 出账，待人工修正
-          this.logger.warn(
-            `拿房合同 ${masterLease.id} 后付账期 ${postpaid.start.toISOString().slice(0, 10)}~${postpaid.end.toISOString().slice(0, 10)} 总表水电读数倒退，按 0 出账待人工修正`,
-            error as Error,
-          );
-        }
+      try {
+        const { waterAmount, powerAmount } = this.calculateMasterUtilityAmounts(
+          masterLease,
+          waterMeter,
+          powerMeter,
+          readings,
+        );
+        waterItem.amount = waterAmount;
+        powerItem.amount = powerAmount;
+      } catch (error) {
+        // 读数倒退：水电按 0 出账，待人工修正
+        this.logger.warn(
+          `拿房合同 ${masterLease.id} 后付账期 ${postpaid.start.toISOString().slice(0, 10)}~${postpaid.end.toISOString().slice(0, 10)} 总表水电读数倒退，按 0 出账待人工修正`,
+          error as Error,
+        );
       }
     }
 

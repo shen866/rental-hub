@@ -3,7 +3,7 @@ import type { ImportBatchRow } from '../types/history-row.type';
 
 /**
  * 合并迁入的跨工作表关联（格式校验阶段，纯函数）。
- * 租约行的公寓编号优先匹配同文件「公寓台账」行（同事务先落公寓，跳过「须已交付」前置），
+ * 租约行的公寓编号优先匹配同文件「公寓台账」行（同事务先落公寓，跳过「须可经营」前置），
  * 未命中的编号留待数据库校验阶段兜底（须命中已迁入公寓的 apartments.code）。
  */
 
@@ -24,7 +24,7 @@ export function inFileApartmentCodeSet(
   );
 }
 
-/** 租约行编号命中同文件公寓台账的行号集合：这些行跳过 DB 编号解析与「公寓须已交付」前置 */
+/** 租约行编号命中同文件公寓台账的行号集合：这些行跳过 DB 编号解析与「公寓须可经营」前置 */
 export function leaseRowsMatchedInFile(
   apartmentRows: ApartmentImportRow[],
   leaseRows: ImportBatchRow[],

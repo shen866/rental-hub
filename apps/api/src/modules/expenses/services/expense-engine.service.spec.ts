@@ -451,7 +451,7 @@ describe('ExpenseEngineService', () => {
       );
     });
 
-    it('房东直缴（LANDLORD_BILL）：不读表，水电条目金额 0 且置 PENDING 占位', async () => {
+    it('手工登记水电支出的合同：不读总表，不生成水电占位应付', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({
           nextBillingDate: utc('2025-02-01'),
@@ -462,16 +462,17 @@ describe('ExpenseEngineService', () => {
       await service.billExpensesUpTo('ml1', { horizon: utc('2025-02-10') });
       expect(metersService.findApartmentMeter).not.toHaveBeenCalled();
       expect(meterReadingsRepo.findOne).not.toHaveBeenCalled();
-      expect(expensesRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: ExpenseStatus.PENDING }),
+      expect(expensesRepo.save).not.toHaveBeenCalledWith(
+        expect.objectContaining({ billKind: 'UTILITY' }),
       );
-      const items = savedItemsAt(1);
-      expect(items).toHaveLength(2);
-      expect(items[0]).toEqual(
-        expect.objectContaining({ name: '水费', amount: 0 }),
+      const items = expenseItemsRepo.save.mock.calls.flatMap(
+        ([saved]) => saved,
       );
-      expect(items[1]).toEqual(
-        expect.objectContaining({ name: '电费', amount: 0 }),
+      expect(items).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: '水费' })]),
+      );
+      expect(items).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ name: '电费' })]),
       );
     });
 
@@ -535,11 +536,7 @@ describe('ExpenseEngineService', () => {
     });
 
     it('DRAFT / RENEWED / TERMINATED 不出应付且不更新游标', async () => {
-      for (const status of [
-        MasterLeaseStatus.DRAFT,
-        MasterLeaseStatus.RENEWED,
-        MasterLeaseStatus.TERMINATED,
-      ]) {
+      for (const status of [MasterLeaseStatus.TERMINATED]) {
         masterLeasesRepo.findOne.mockResolvedValue(
           buildMasterLease({ status }),
         );
@@ -588,7 +585,8 @@ describe('ExpenseEngineService', () => {
     it('终止结算：允许 TERMINATING 并越过日常 12 期上限完整补账', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
         buildMasterLease({
-          status: MasterLeaseStatus.TERMINATING,
+          status: MasterLeaseStatus.ACTIVE,
+          isTerminating: true,
           startDate: utc('2025-01-01'),
           endDate: utc('2027-12-31'),
           nextBillingDate: utc('2025-01-01'),
@@ -610,7 +608,10 @@ describe('ExpenseEngineService', () => {
 
     it('日常出账：TERMINATING 仍不出应付且不更新游标', async () => {
       masterLeasesRepo.findOne.mockResolvedValue(
-        buildMasterLease({ status: MasterLeaseStatus.TERMINATING }),
+        buildMasterLease({
+          status: MasterLeaseStatus.ACTIVE,
+          isTerminating: true,
+        }),
       );
 
       await expect(

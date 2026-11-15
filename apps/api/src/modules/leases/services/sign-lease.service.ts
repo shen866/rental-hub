@@ -23,7 +23,7 @@ export class SignLeaseService {
     private readonly outbox: OutboxPublisher,
   ) {}
 
-  /** 签约只创建待首款租约、预定单元并生成首期账单，不直接生效。 */
+  /** 签约即生效，锁定房间并生成账单，收款状态独立维护。 */
   async execute(dto: CreateLeaseDto): Promise<LeaseWithExpiredFlag<Lease>> {
     if (
       dto.initialWaterReading === undefined ||
@@ -41,7 +41,8 @@ export class SignLeaseService {
         });
       if (
         !currentMasterLease ||
-        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status)
+        !EFFECTIVE_MASTER_LEASE_STATUSES.includes(currentMasterLease.status) ||
+        currentMasterLease.isTerminating
       ) {
         throw new BadRequestException('上游拿房合同状态已变化，请刷新后重试');
       }
@@ -53,7 +54,9 @@ export class SignLeaseService {
       await this.roomLifecycle.reserveRoom(
         manager,
         room.id,
-        lease.reservedUntil!,
+        null,
+        lease.startDate,
+        lease.endDate ?? undefined,
       );
       await this.billingEngine.saveInitialReadings(
         lease,

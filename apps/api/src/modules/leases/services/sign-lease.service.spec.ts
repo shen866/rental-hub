@@ -34,10 +34,12 @@ describe('SignLeaseService', () => {
     initialPowerReading: 80,
   };
 
-  it('只创建待首款租约，预定房间并生成首期账单', async () => {
+  it('签约即生效并占用房间，独立生成账单', async () => {
     const lease = {
       id: 'l1',
-      status: LeaseStatus.PENDING_PAYMENT,
+      status: LeaseStatus.ACTIVE,
+      startDate: new Date(dto.startDate),
+      endDate: new Date(dto.endDate),
       reservedUntil: new Date('2026-01-03T00:00:00Z'),
     };
     const leasesService = {
@@ -69,11 +71,13 @@ describe('SignLeaseService', () => {
 
     const result = await service.execute(dto as never);
 
-    expect(result.status).toBe(LeaseStatus.PENDING_PAYMENT);
+    expect(result.status).toBe(LeaseStatus.ACTIVE);
     expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
       manager,
       'r1',
-      lease.reservedUntil,
+      null,
+      lease.startDate,
+      lease.endDate,
     );
     expect(billing.billUpTo).toHaveBeenCalledWith('l1', { manager });
     expect(outbox.record).toHaveBeenCalled();

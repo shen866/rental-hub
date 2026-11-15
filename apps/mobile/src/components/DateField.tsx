@@ -7,10 +7,14 @@ export default function DateField({
   value,
   onChange = () => undefined,
   placeholder = '请选择日期',
+  maxDate,
+  labelledBy,
 }: {
   value?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
+  maxDate?: string;
+  labelledBy?: string;
 }) {
   const [visible, setVisible] = useState(false);
   return (
@@ -20,6 +24,7 @@ export default function DateField({
         fill="outline"
         color="default"
         className={value ? 'date-field' : 'date-field is-placeholder'}
+        aria-labelledby={labelledBy}
         aria-haspopup="dialog"
         aria-label={value ? `选择日期，当前 ${value}` : placeholder}
         onClick={() => setVisible(true)}
@@ -27,6 +32,7 @@ export default function DateField({
         {value || placeholder}
       </Button>
       <DatePicker
+        max={maxDate ? dayjs(maxDate).toDate() : undefined}
         visible={visible}
         value={value ? dayjs(value).toDate() : dayjs().toDate()}
         onClose={() => setVisible(false)}

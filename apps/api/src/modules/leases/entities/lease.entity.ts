@@ -39,6 +39,7 @@ export enum LeaseStatus {
   DRAFT = 'DRAFT',
   PENDING_PAYMENT = 'PENDING_PAYMENT',
   ACTIVE = 'ACTIVE',
+  RENEWING = 'RENEWING',
   /**
    * 退租中：发起退租后、结算完成前的过渡状态。
    * 不参与自动出账 / 抄表任务 / 房间排他，由退租流程接管；
@@ -62,6 +63,7 @@ export const isOpenEndedLease = (lease: { endDate: Date | null }): boolean =>
 /** 「生效」= ACTIVE/EXPIRED：占用房间、参与排他（§4.1） */
 export const EFFECTIVE_LEASE_STATUSES = [
   LeaseStatus.ACTIVE,
+  LeaseStatus.RENEWING,
   LeaseStatus.EXPIRED,
 ];
 
@@ -69,6 +71,7 @@ export const EFFECTIVE_LEASE_STATUSES = [
 export const OCCUPYING_LEASE_STATUSES = [
   LeaseStatus.PENDING_PAYMENT,
   LeaseStatus.ACTIVE,
+  LeaseStatus.RENEWING,
   LeaseStatus.EXPIRED,
   LeaseStatus.TERMINATING,
 ];
@@ -79,7 +82,8 @@ export const OCCUPYING_LEASE_STATUSES = [
 // 房间排他：同一房间同一时间最多一份生效租约（含到期未退仍占用者）
 @Index('uq_leases_room_active', ['roomId'], {
   unique: true,
-  where: "status IN ('PENDING_PAYMENT','ACTIVE','EXPIRED','TERMINATING')",
+  where:
+    "status IN ('PENDING_PAYMENT','ACTIVE','RENEWING','EXPIRED','TERMINATING')",
 })
 // 编号唯一：在用租约（未软删）内唯一，软删租约的编号不复用
 @Index('uq_leases_ref', ['ref'], {
@@ -118,6 +122,10 @@ export class Lease {
    */
   @Column({ type: 'date', nullable: true })
   endDate: Date | null;
+
+  /** 最初签署的固定租期到期日，续约及转不定期时永久保留。 */
+  @Column({ type: 'date', nullable: true })
+  signedEndDate?: Date | null;
 
   /** 自动续租前的原结束日（留痕；重新设定结束日时清空） */
   @Column({ type: 'date', nullable: true })

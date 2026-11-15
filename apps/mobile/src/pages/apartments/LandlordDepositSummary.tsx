@@ -30,23 +30,23 @@ export default function LandlordDepositSummary({
         {deposit && (
           <>
             <div className="record-list">
-              <div className="record-row">
+              <div className="record-row record-row-main">
                 <span>押金总额</span>
                 <strong>{formatMoney(deposit.amount)}</strong>
               </div>
-              <div className="record-row">
+              <div className="record-row record-row-main">
                 <span>已付给房东</span>
                 <strong>{formatMoney(deposit.paidAmount)}</strong>
               </div>
-              <div className="record-row">
+              <div className="record-row record-row-main">
                 <span>退房扣减</span>
                 <strong>{formatMoney(deposit.deductedAmount)}</strong>
               </div>
-              <div className="record-row">
+              <div className="record-row record-row-main">
                 <span>已回收</span>
                 <strong>{formatMoney(deposit.refundedAmount)}</strong>
               </div>
-              <div className="record-row">
+              <div className="record-row record-row-main">
                 <span>状态</span>
                 <strong>{deposit.status}</strong>
               </div>

@@ -6,21 +6,15 @@ import {
 } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag } from '../../components';
 import { APARTMENT_STATUS } from '../../constants/enums';
-import ApartmentMetersTab from './ApartmentMetersTab';
 import ApartmentOverviewTab from './ApartmentOverviewTab';
 import ApartmentRoomsTab from './ApartmentRoomsTab';
 
-/** 允许编辑房间 / 新增表计的公寓状态 */
-const ROOM_EDITABLE_STATUSES = [
-  'DRAFT',
-  'PENDING_DELIVERY',
-  'DELIVERY_OVERDUE',
-  'DELIVERED',
-];
+/** 允许编辑房间的公寓状态 */
+const ROOM_EDITABLE_STATUSES = ['PREPARING', 'OPERATING'];
 
 /**
  * 公寓详情页：负责加载公寓与拿房合同数据、渲染页头与顶层操作，
- * 三个标签页的具体内容分别由 Overview / Rooms / Meters 子视图承载。
+ * 概览与房间标签页的具体内容由各自子视图承载。
  */
 export default function ApartmentDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
@@ -103,16 +97,6 @@ export default function ApartmentDetailPage() {
                 apartment={apartment}
                 canEdit={canEditRooms}
                 onChanged={() => void refetch()}
-              />
-            ),
-          },
-          {
-            key: 'meters',
-            label: '表计',
-            children: (
-              <ApartmentMetersTab
-                apartment={apartment}
-                canEdit={canEditRooms}
               />
             ),
           },

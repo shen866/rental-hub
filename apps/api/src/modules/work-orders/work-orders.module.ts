@@ -1,3 +1,5 @@
+import { RenovationsController } from './renovations.controller';
+import { RenovationsService } from './services/renovations.service';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
@@ -15,7 +17,7 @@ import { WorkOrdersService } from './work-orders.service';
     ExpensesModule,
     TypeOrmModule.forFeature([WorkOrder, Room]),
   ],
-  controllers: [WorkOrdersController],
-  providers: [WorkOrdersService],
+  controllers: [WorkOrdersController, RenovationsController],
+  providers: [WorkOrdersService, RenovationsService],
 })
 export class WorkOrdersModule {}

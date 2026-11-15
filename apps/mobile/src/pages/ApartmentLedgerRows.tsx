@@ -11,7 +11,7 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ApartmentReconcilePopup from './ApartmentReconcilePopup';
 
-/** 工作台逐公寓账期经营卡片及对账入口。 */
+/** 逐公寓账期经营卡片及对账入口。 */
 export default function ApartmentLedgerRows({
   rows,
   period,

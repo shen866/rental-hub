@@ -168,7 +168,8 @@ describe('TerminateMasterLeaseService', () => {
   it('清退任务重试时允许从 TERMINATING 继续', async () => {
     masterLeaseRepo.findOne.mockResolvedValue({
       ...masterLease,
-      status: MasterLeaseStatus.TERMINATING,
+      status: MasterLeaseStatus.ACTIVE,
+      isTerminating: true,
     });
     await expect(service.execute('ml1', dto, 'u1')).rejects.toThrow(
       BadRequestException,
@@ -252,6 +253,7 @@ describe('TerminateMasterLeaseService', () => {
     expect(apartmentsService.terminateApartment).toHaveBeenCalledWith(
       'a1',
       expect.anything(),
+      'ml1',
     );
 
     expect(result.masterLease).toBeDefined();

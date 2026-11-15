@@ -1,3 +1,5 @@
+import { Button } from 'antd-mobile';
+import { useNavigate } from 'react-router-dom';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../components/MonthField';
 import DashboardProgress from './DashboardProgress';
@@ -21,11 +23,12 @@ export default function DashboardStatistics({
   canViewLedger: boolean;
   canViewBills: boolean;
 }) {
+  const navigate = useNavigate();
   return (
     <section className="summary-hero dashboard-finance">
       <div className="dashboard-finance-heading">
         <div>
-          <div className="summary-hero-label">{month} · 经营毛利</div>
+          <div className="summary-hero-label">经营毛利</div>
           <div className="summary-hero-value">
             {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
           </div>
@@ -102,8 +105,22 @@ export default function DashboardStatistics({
           </div>
         </div>
       </div>
+      {canViewLedger && <DashboardProgress overview={data} />}
       {canViewLedger && (
-        <DashboardProgress overview={data} monthCollected={monthCollected} />
+        <Button
+          className="dashboard-operations-entry"
+          block
+          color="primary"
+          fill="outline"
+          style={{
+            '--text-color': '#fff',
+            '--border-color': 'rgba(255, 255, 255, 0.6)',
+            '--background-color': 'rgba(255, 255, 255, 0.12)',
+          }}
+          onClick={() => void navigate(`/apartment-operations?period=${month}`)}
+        >
+          各公寓经营明细
+        </Button>
       )}
     </section>
   );

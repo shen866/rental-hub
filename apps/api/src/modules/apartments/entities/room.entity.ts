@@ -1,3 +1,4 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   Column,
   CreateDateColumn,
@@ -12,9 +13,9 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Apartment } from './apartment.entity';
 
-/** 房间状态：区分上游交付、租客占用、装修可租性与退租整备。 */
+/** 房间状态：区分合同生效、租客占用、装修可租性与退租整备。 */
 export enum RoomStatus {
-  PENDING_HANDOVER = 'PENDING_HANDOVER',
+  PENDING_START = 'PENDING_START',
   VACANT = 'VACANT',
   RESERVED = 'RESERVED',
   OCCUPIED = 'OCCUPIED',
@@ -23,10 +24,25 @@ export enum RoomStatus {
   EXITED = 'EXITED',
 }
 
+export enum RoomRentalStatus {
+  RENTED = 'RENTED',
+  UNRENTED = 'UNRENTED',
+}
+export enum RoomMaintenanceStatus {
+  MAINTENANCE = 'MAINTENANCE',
+  NONE = 'NONE',
+}
+
 /** 房间：公寓内可出租的最小单元 */
 @Entity('rooms')
 @Unique(['apartmentId', 'roomNo'])
 export class Room {
+  @ApiPropertyOptional({ enum: RoomRentalStatus })
+  rentalStatus?: RoomRentalStatus;
+
+  @ApiPropertyOptional({ enum: RoomMaintenanceStatus })
+  maintenanceStatus?: RoomMaintenanceStatus;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

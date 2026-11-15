@@ -98,6 +98,7 @@ export default function BatchMeterReadingPopup({
           一次选择同一租约的多个待抄表账期；每期独立校验，部分成功不会回滚其他账期。
         </p>
         <Selector
+          className="mobile-selector"
           options={leaseOptions}
           value={leaseId ? [leaseId] : []}
           onChange={(value) => {

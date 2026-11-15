@@ -60,7 +60,7 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     const apartment = await dataSource.getRepository(Apartment).save({
       name: '退款测试公寓',
       address: '退款测试地址',
-      status: ApartmentStatus.DELIVERED,
+      status: ApartmentStatus.OPERATING,
     });
     const masterLease = await dataSource.getRepository(MasterLease).save({
       apartmentId: apartment.id,

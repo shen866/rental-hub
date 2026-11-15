@@ -27,6 +27,7 @@ describe('RenewLeaseService', () => {
   };
   let manager: EntityManager;
   let leasesService: {
+    update: jest.Mock;
     assertSignable: jest.Mock;
     assertWithinMasterLease: jest.Mock;
     resolveLeaseTerms: jest.Mock;
@@ -80,6 +81,7 @@ describe('RenewLeaseService', () => {
       query: jest.fn().mockResolvedValue([]),
     } as unknown as EntityManager;
     leasesService = {
+      update: jest.fn().mockResolvedValue(undefined),
       assertSignable: jest.fn().mockResolvedValue({
         room: { id: 'room-2' },
         masterLease: { id: 'master-2' } as MasterLease,
@@ -156,14 +158,16 @@ describe('RenewLeaseService', () => {
         tenantId: 'tenant-1',
         startDate: utc('2025-03-16'),
         endDate: utc('2026-03-15'),
-        status: LeaseStatus.PENDING_PAYMENT,
-        reservedUntil: expect.any(Date),
+        status: LeaseStatus.ACTIVE,
+        reservedUntil: null,
       }),
     );
     expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
       manager,
       'room-2',
-      expect.any(Date),
+      null,
+      utc('2025-03-16'),
+      utc('2026-03-15'),
     );
     expect(depositService.recordTransaction).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -203,18 +207,23 @@ describe('RenewLeaseService', () => {
     });
   });
 
-  it('普通续租沿用合同结束日次日，不触发换房预定', async () => {
+  it('原房续约保持合同 id，不创建新合同或结转押金', async () => {
     oldLease.status = LeaseStatus.ACTIVE;
-
-    await service.execute('lease-1', { endDate: '2026-12-31' }, 'operator-1');
-
-    expect(leaseRepo.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        roomId: 'room-1',
-        startDate: utc('2026-01-01'),
-        reservedUntil: null,
-      }),
+    const result = await service.execute(
+      'lease-1',
+      { endDate: '2026-12-31' },
+      'operator-1',
     );
+    expect(result).toEqual({ leaseId: 'lease-1', carried: [] });
+    expect(leasesService.update).toHaveBeenCalledWith(
+      'lease-1',
+      expect.objectContaining({ endDate: '2026-12-31' }),
+      'operator-1',
+      { renewal: true },
+    );
+    expect(leaseRepo.save).not.toHaveBeenCalled();
+    expect(depositService.recordTransaction).not.toHaveBeenCalled();
+    expect(billingEngine.billUpTo).not.toHaveBeenCalled();
     expect(roomLifecycle.reserveRoom).not.toHaveBeenCalled();
   });
 
@@ -235,12 +244,11 @@ describe('RenewLeaseService', () => {
     expect(leaseRepo.save).not.toHaveBeenCalled();
   });
 
-  it('锁后发现旧租约已 RENEWED 时不重复创建 successor 或结转押金', async () => {
+  it('原合同续约失败时不生成新合同或押金流水', async () => {
     oldLease.status = LeaseStatus.ACTIVE;
-    leaseRepo.findOne
-      .mockResolvedValueOnce(oldLease)
-      .mockResolvedValueOnce({ ...oldLease, status: LeaseStatus.RENEWED });
-
+    leasesService.update.mockRejectedValue(
+      new Error('租约状态已变化，请刷新后重试'),
+    );
     await expect(
       service.execute('lease-1', { endDate: '2026-12-31' }, 'operator-1'),
     ).rejects.toThrow('租约状态已变化，请刷新后重试');

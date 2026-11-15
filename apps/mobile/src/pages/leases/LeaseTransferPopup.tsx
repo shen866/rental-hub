@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import { useState } from 'react';
 import {
   Button,
@@ -51,9 +52,18 @@ export default function LeaseTransferPopup({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<TransferForm>();
+  const transferDate = Form.useWatch('terminateDate', form);
+  const newEndDate = Form.useWatch('newEndDate', form);
   const [step, setStep] = useState<0 | 1>(0);
   const rooms = useRoomsControllerList(
-    { status: 'VACANT', pageSize: 100 },
+    {
+      status: 'VACANT',
+      pageSize: 100,
+      availableFrom: dayjs(transferDate || today())
+        .add(1, 'day')
+        .format('YYYY-MM-DD'),
+      availableTo: newEndDate || undefined,
+    },
     { query: { enabled: visible } },
   );
   const mutation = useMutation({

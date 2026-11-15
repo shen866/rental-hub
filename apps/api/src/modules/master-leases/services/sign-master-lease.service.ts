@@ -3,18 +3,15 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService } from '../../apartments';
 import { ExpenseEngineService } from '../../expenses';
 import { SignMasterLeaseDto } from '../dto/sign-master-lease.dto';
-import {
-  MasterLease,
-  MasterLeaseStatus,
-} from '../entities/master-lease.entity';
+import { MasterLease } from '../entities/master-lease.entity';
 import { LandlordDepositService } from './landlord-deposit.service';
 import { MasterLeasesService } from './master-leases.service';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 
 /**
- * 拿房签约编排服务：校验公寓排他 → 写合同（DRAFT 或直接生效）→
- * 生效时联动：写入 Apartment.currentMasterLeaseId → 付房东押金 → 首期应付。
+ * 拿房合同录入编排：校验公寓排他 → 写入生效或已到期合同 →
+ * 录入时联动：写入 Apartment.currentMasterLeaseId → 付房东押金 → 首期应付。
  */
 @Injectable()
 export class SignMasterLeaseService {
@@ -34,10 +31,6 @@ export class SignMasterLeaseService {
     const masterLeaseId = await this.dataSource.transaction(async (manager) => {
       const masterLease =
         await this.masterLeasesService.createMasterLeaseRecord(manager, dto);
-      // 草稿只落合同，不产生任何押金/应付联动
-      if (masterLease.status !== MasterLeaseStatus.ACTIVE) {
-        return masterLease.id;
-      }
       await this.apartmentsService.setCurrentMasterLease(
         masterLease.apartmentId,
         masterLease.id,
@@ -63,7 +56,7 @@ export class SignMasterLeaseService {
     return this.masterLeasesService.getById(masterLeaseId);
   }
 
-  /** 生效联动：建付房东押金台账、生成押金应付账单、出首期应付（供签约/激活复用） */
+  /** 生效联动：建付房东押金台账、生成押金应付账单、出首期应付 */
   async activateSideEffects(
     masterLease: MasterLease,
     manager: EntityManager,
