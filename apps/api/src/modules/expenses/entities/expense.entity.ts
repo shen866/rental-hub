@@ -50,7 +50,7 @@ export enum ExpenseBillKind {
 @Entity('expenses')
 @Check(
   'CHK_expense_source',
-  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND payee IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL) OR (source = 'DEPOSIT' AND "masterLeaseId" IS NOT NULL)`,
+  `(source = 'CONTRACT' AND "masterLeaseId" IS NOT NULL) OR (source = 'MANUAL' AND "apartmentId" IS NOT NULL AND "expenseCategory" IS NOT NULL AND "occurredDate" IS NOT NULL) OR (source = 'DEPOSIT' AND "masterLeaseId" IS NOT NULL)`,
 )
 @Index(['masterLeaseId', 'billingDate'])
 export class Expense {
@@ -69,6 +69,7 @@ export class Expense {
   @Column({ type: 'uuid', nullable: true }) apartmentId: string | null;
   @Column({ type: 'varchar', nullable: true }) payee: string | null;
   @Column({ type: 'varchar', nullable: true }) expenseCategory: string | null;
+  @Column({ type: 'varchar', nullable: true }) expenseType: string | null;
   @Column({ type: 'date', nullable: true }) occurredDate: Date | null;
   @Column({ type: 'varchar', nullable: true }) voucher: string | null;
   @Column({ type: 'uuid', nullable: true }) recordedById: string | null;

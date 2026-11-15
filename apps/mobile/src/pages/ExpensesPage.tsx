@@ -29,9 +29,11 @@ import {
   useMasterLeasesControllerList,
   type Expense,
   type ExpensesControllerListView,
+  type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import DateField from '../components/DateField';
+import EntityPicker from '../components/EntityPicker';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
@@ -50,7 +52,7 @@ type ExpenseAction =
 type ManualFields = {
   apartmentId: string[];
   masterLeaseId?: string[];
-  payee: string;
+  expenseType?: ManualExpenseDtoExpenseType[];
   expenseCategory: string;
   amount: string;
   method: string[];
@@ -75,6 +77,12 @@ const expenseStatusLabels: Record<string, string> = {
 const methods = Object.entries(paymentMethodLabels)
   .filter(([value]) => value !== 'DEPOSIT_DEDUCT')
   .map(([value, label]) => ({ value, label }));
+const manualExpenseTypes: ManualExpenseDtoExpenseType[] = [
+  '装修改造',
+  '卫生清洁',
+  '商务活动',
+  '其他',
+];
 
 /** 应付台账：查看、登记付款、登记经营支出、生成周期应付及作废。 */
 export default function ExpensesPage() {
@@ -86,11 +94,18 @@ export default function ExpensesPage() {
   const canViewApartments = hasPermission(user, 'apartment:view');
   const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const queryClient = useQueryClient();
-  const [view, setView] = useState<ExpensesControllerListView>('TODO');
-  const [action, setAction] = useState<ExpenseAction>(null);
+  const [view, setView] = useState<ExpensesControllerListView>(() =>
+    searchParams.has('apartmentId') ? 'ALL' : 'TODO',
+  );
+  const [action, setAction] = useState<ExpenseAction>(() =>
+    searchParams.get('action') === 'manual' && canManage ? 'manual' : null,
+  );
   const [selected, setSelected] = useState<Expense | null>(null);
   const deepLinkExpenseId = searchParams.get('expenseId');
-  const [apartmentId, setApartmentId] = useState<string[]>([]);
+  const [apartmentId, setApartmentId] = useState<string[]>(() => {
+    const initialId = searchParams.get('apartmentId');
+    return initialId ? [initialId] : [];
+  });
   const [masterLeaseId, setMasterLeaseId] = useState<string[]>(() => {
     const initialId = searchParams.get('masterLeaseId');
     return initialId ? [initialId] : [];
@@ -112,6 +127,12 @@ export default function ExpensesPage() {
     { query: { enabled: canView && Boolean(deepLinkExpenseId) } },
   );
   const linkedExpense = deepLinkExpense.data?.data || null;
+  useEffect(() => {
+    if (action !== 'manual' || searchParams.get('action') !== 'manual') return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('action');
+    setSearchParams(next, { replace: true });
+  }, [action, searchParams, setSearchParams]);
   useEffect(() => {
     if (deepLinkExpenseId && linkedExpense) setSelected(linkedExpense);
   }, [deepLinkExpenseId, linkedExpense]);
@@ -144,13 +165,6 @@ export default function ExpensesPage() {
     await queryClient.invalidateQueries();
     setAction(null);
     clearExpenseSelection();
-  };
-  const changeMasterLease = (value: string[]) => {
-    setMasterLeaseId(value);
-
-    setSearchParams(value[0] ? { masterLeaseId: value[0] } : {}, {
-      replace: true,
-    });
   };
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
@@ -186,7 +200,7 @@ export default function ExpensesPage() {
         ...(values.masterLeaseId?.[0]
           ? { masterLeaseId: values.masterLeaseId[0] }
           : {}),
-        payee: values.payee.trim(),
+        expenseType: values.expenseType?.[0] ?? '其他',
         expenseCategory: values.expenseCategory.trim(),
         amount: Number(values.amount),
         paid: values.paid?.[0] !== 'unpaid',
@@ -207,8 +221,9 @@ export default function ExpensesPage() {
         ...(values.masterLeaseId?.[0]
           ? { masterLeaseId: values.masterLeaseId[0] }
           : {}),
-        payee: values.payee.trim(),
+        ...(selected.payee ? { payee: selected.payee } : {}),
         expenseCategory: values.expenseCategory.trim(),
+        expenseType: values.expenseType?.[0] ?? '其他',
         amount: Number(values.amount),
         method: values.method[0] as NonNullable<
           import('@rental-hub/api-client').ManualExpenseDto['method']
@@ -294,7 +309,7 @@ export default function ExpensesPage() {
       <div className="page">
         {pageHeader}
         <ModuleNav module="finance" />
-        <Section title="应付管理">
+        <Section title="应付支出">
           {canManage ? (
             <>
               <p className="empty-hint">
@@ -323,10 +338,16 @@ export default function ExpensesPage() {
         >
           <div className="form-popup">
             <h2 className="popup-title">
-              {action === 'manual' ? '登记手工支出' : '生成周期应付'}
+              {action === 'manual' ? '登记支出' : '生成周期应付'}
             </h2>
             {action === 'manual' && (
               <Form
+                initialValues={{
+                  ...(apartmentId.length ? { apartmentId } : {}),
+                  expenseType: ['其他'],
+                  occurredDate: today(),
+                  paid: ['unpaid'],
+                }}
                 onFinish={submitManual}
                 footer={
                   <Button
@@ -345,34 +366,48 @@ export default function ExpensesPage() {
                   label="归属公寓"
                   rules={[{ required: true }]}
                 >
-                  <Selector
-                    className="mobile-selector"
+                  <EntityPicker
+                    title="公寓"
+                    placeholder="选择公寓"
                     options={apartmentOptions}
-                    columns={1}
+                    loading={apartments.isLoading}
+                    error={apartments.error}
+                    onRetry={() => void apartments.refetch()}
                   />
                 </Form.Item>
                 {canViewMasterLeases && (
                   <Form.Item name="masterLeaseId" label="关联拿房合同">
-                    <Selector
-                      className="mobile-selector"
+                    <EntityPicker
+                      title="拿房合同"
+                      placeholder="选择合同"
                       options={masterLeaseOptions}
-                      columns={1}
+                      loading={masterLeases.isLoading}
+                      error={masterLeases.error}
+                      onRetry={() => void masterLeases.refetch()}
                     />
                   </Form.Item>
                 )}
                 <Form.Item
-                  name="payee"
-                  label="收款方"
+                  name="expenseType"
+                  label="支出类型"
                   rules={[{ required: true }]}
+                  initialValue={['其他']}
                 >
-                  <Input placeholder="房东或服务商" />
+                  <Selector
+                    className="mobile-selector"
+                    options={manualExpenseTypes.map((value) => ({
+                      value,
+                      label: value,
+                    }))}
+                    columns={2}
+                  />
                 </Form.Item>
                 <Form.Item
                   name="expenseCategory"
-                  label="支出分类"
+                  label="支出类目"
                   rules={[{ required: true }]}
                 >
-                  <Input placeholder="房东水电、维修、赔偿等" />
+                  <Input placeholder="如：装修材料、家具、人工费、中介费" />
                 </Form.Item>
                 <Form.Item
                   name="amount"
@@ -458,12 +493,9 @@ export default function ExpensesPage() {
       {pageHeader}
       <ModuleNav module="finance" />
       <Section
-        title="应付管理"
+        title="应付支出"
         extra={<span className="metric-label">{total} 条</span>}
       >
-        <p className="empty-hint">
-          周期应付可按拿房合同生成；维修、清退等经营成本可单独登记。
-        </p>
         {canManage && (
           <div className="inline-actions">
             {canViewApartments && (
@@ -484,28 +516,19 @@ export default function ExpensesPage() {
             <Tabs.Tab title={item.title} key={item.key} />
           ))}
         </Tabs>
-        {(canViewApartments || canViewMasterLeases) && (
+        {(canViewApartments || masterLeaseId.length > 0) && (
           <div className="filter-stack">
             {canViewApartments && (
-              <Selector
-                className="mobile-selector"
+              <EntityPicker
+                title="公寓"
+                placeholder="全部公寓"
+                clearable
                 options={apartmentOptions}
                 value={apartmentId}
-                onChange={(value) => {
-                  setApartmentId(value);
-                }}
-                showCheckMark
-                columns={2}
-              />
-            )}
-            {canViewMasterLeases && (
-              <Selector
-                className="mobile-selector"
-                options={masterLeaseOptions}
-                value={masterLeaseId}
-                onChange={changeMasterLease}
-                showCheckMark
-                columns={1}
+                onChange={setApartmentId}
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
               />
             )}
             {(apartmentId.length > 0 || masterLeaseId.length > 0) && (
@@ -550,7 +573,7 @@ export default function ExpensesPage() {
                 <EntityCard
                   key={expense.id}
                   title={origin}
-                  subtitle={`${expense.items.map((item) => item.name).join('、') || expense.expenseCategory || '应付费用'} · ${formatDate(expense.periodStart)}`}
+                  subtitle={`${[expense.expenseType, expense.items.map((item) => item.name).join('、') || expense.expenseCategory || '应付费用'].filter(Boolean).join(' · ')} · ${formatDate(expense.periodStart)}`}
                   status={
                     <StatusTag
                       status={expense.status}
@@ -620,7 +643,7 @@ export default function ExpensesPage() {
         <CardListLoader query={query} />
       </Section>
 
-      <ExpenseSummaryCard />
+      <ExpenseSummaryCard apartmentId={apartmentId[0]} />
       <ExpenseBillingFailures canManage={canManage} />
 
       <Popup
@@ -636,7 +659,7 @@ export default function ExpensesPage() {
             {action === 'manual' || action === 'adjust'
               ? action === 'adjust'
                 ? '调整手工支出'
-                : '登记手工支出'
+                : '登记支出'
               : action === 'generate'
                 ? '生成周期应付'
                 : action === 'recover'
@@ -652,14 +675,21 @@ export default function ExpensesPage() {
                       ...(selected.masterLeaseId
                         ? { masterLeaseId: [selected.masterLeaseId] }
                         : {}),
-                      payee: selected.payee ?? '',
+                      expenseType: [selected.expenseType ?? '其他'],
                       expenseCategory: selected.expenseCategory ?? '',
                       amount: String(selected.totalAmount),
                       method: ['OTHER'],
                       occurredDate: selected.occurredDate,
                       note: selected.note ?? '',
                     }
-                  : undefined
+                  : action === 'manual'
+                    ? {
+                        ...(apartmentId.length ? { apartmentId } : {}),
+                        expenseType: ['其他'],
+                        occurredDate: today(),
+                        paid: ['unpaid'],
+                      }
+                    : undefined
               }
               onFinish={action === 'adjust' ? submitAdjustment : submitManual}
               footer={
@@ -679,34 +709,48 @@ export default function ExpensesPage() {
                 label="归属公寓"
                 rules={[{ required: true }]}
               >
-                <Selector
-                  className="mobile-selector"
+                <EntityPicker
+                  title="公寓"
+                  placeholder="选择公寓"
                   options={apartmentOptions}
-                  columns={1}
+                  loading={apartments.isLoading}
+                  error={apartments.error}
+                  onRetry={() => void apartments.refetch()}
                 />
               </Form.Item>
               {canViewMasterLeases && (
                 <Form.Item name="masterLeaseId" label="关联拿房合同">
-                  <Selector
-                    className="mobile-selector"
+                  <EntityPicker
+                    title="拿房合同"
+                    placeholder="选择合同"
                     options={masterLeaseOptions}
-                    columns={1}
+                    loading={masterLeases.isLoading}
+                    error={masterLeases.error}
+                    onRetry={() => void masterLeases.refetch()}
                   />
                 </Form.Item>
               )}
               <Form.Item
-                name="payee"
-                label="收款方"
+                name="expenseType"
+                label="支出类型"
                 rules={[{ required: true }]}
+                initialValue={['其他']}
               >
-                <Input placeholder="房东或服务商" />
+                <Selector
+                  className="mobile-selector"
+                  options={manualExpenseTypes.map((value) => ({
+                    value,
+                    label: value,
+                  }))}
+                  columns={2}
+                />
               </Form.Item>
               <Form.Item
                 name="expenseCategory"
-                label="支出分类"
+                label="支出类目"
                 rules={[{ required: true }]}
               >
-                <Input placeholder="房东水电、维修、赔偿等" />
+                <Input placeholder="如：装修材料、家具、人工费、中介费" />
               </Form.Item>
               <Form.Item
                 name="amount"

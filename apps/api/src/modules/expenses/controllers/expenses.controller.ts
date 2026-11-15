@@ -113,7 +113,7 @@ export class ExpensesController {
   @ApiOperation({ summary: '支出汇总（按类别，某账期 YYYY-MM）' })
   @ApiOkResponse({ type: ExpenseSummaryResponseDto })
   summary(@Query() query: ExpenseSummaryQueryDto) {
-    return this.expensesService.summary(query.period);
+    return this.expensesService.summary(query.period, query.apartmentId);
   }
 
   @Get(':id')

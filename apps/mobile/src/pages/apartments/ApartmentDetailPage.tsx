@@ -17,7 +17,7 @@ import ApartmentOverview from './ApartmentOverview';
 import ApartmentProfilePopup from './ApartmentProfilePopup';
 import ApartmentRooms from './ApartmentRooms';
 import MasterLeaseCard from './MasterLeaseCard';
-import PreparationCosts from './PreparationCosts';
+import ApartmentExpensesOverview from './ApartmentExpensesOverview';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
@@ -123,9 +123,7 @@ export default function ApartmentDetailPage() {
                     onPeriodChange={setPeriod}
                   />
                 )}
-                {(evaluating || active) && (
-                  <PreparationCosts apartmentId={id} />
-                )}
+                <ApartmentExpensesOverview apartmentId={id} />
                 {(evaluating || active || expired || terminated) && (
                   <MasterLeaseCard apartmentId={id} />
                 )}

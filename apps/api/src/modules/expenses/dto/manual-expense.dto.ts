@@ -13,11 +13,19 @@ import {
 } from 'class-validator';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
+export enum ManualExpenseType {
+  RENOVATION = '装修改造',
+  CLEANING = '卫生清洁',
+  BUSINESS = '商务活动',
+  OTHER = '其他',
+}
+
 export class ManualExpenseDto {
   @IsUUID() apartmentId: string;
   @IsOptional() @IsUUID() masterLeaseId?: string;
-  @IsString() @MinLength(1) @MaxLength(200) payee: string;
+  @IsOptional() @IsString() @MaxLength(200) payee?: string;
   @IsString() @MinLength(1) @MaxLength(100) expenseCategory: string;
+  @IsOptional() @IsEnum(ManualExpenseType) expenseType?: ManualExpenseType;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) amount: number;
   /** 是否登记时同步付款；缺省为已付款 */
   @IsOptional() @IsBoolean() paid?: boolean;

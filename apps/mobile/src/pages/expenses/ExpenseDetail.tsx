@@ -30,7 +30,9 @@ export default function ExpenseDetail({
 
   return (
     <>
-      <h2 className="popup-title">应付详情</h2>
+      <h2 className="popup-title">
+        {expense.source === 'MANUAL' ? '支出详情' : '应付详情'}
+      </h2>
       <div className="popup-section">
         <div className="record-row-main">
           <StatusTag
@@ -40,15 +42,19 @@ export default function ExpenseDetail({
         </div>
         <DescriptionList
           items={[
-            {
-              label: '收款方',
-              value:
-                expense.source === 'MANUAL'
-                  ? (expense.payee ?? '—')
-                  : (expense.apartment?.name ??
-                    expense.masterLease?.apartment?.name ??
-                    '—'),
-            },
+            ...(expense.source !== 'MANUAL' || expense.payee
+              ? [
+                  {
+                    label: '收款方',
+                    value:
+                      expense.source === 'MANUAL'
+                        ? expense.payee
+                        : (expense.apartment?.name ??
+                          expense.masterLease?.apartment?.name ??
+                          '—'),
+                  },
+                ]
+              : []),
             {
               label: '来源',
               value:
@@ -60,6 +66,9 @@ export default function ExpenseDetail({
             },
             ...(expense.source === 'MANUAL'
               ? [
+                  ...(expense.expenseType
+                    ? [{ label: '成本类型', value: expense.expenseType }]
+                    : []),
                   { label: '支出类别', value: expense.expenseCategory ?? '—' },
                   {
                     label: '发生日期',
