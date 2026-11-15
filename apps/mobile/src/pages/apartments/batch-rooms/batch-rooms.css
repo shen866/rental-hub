@@ -1,0 +1,172 @@
+.batch-rooms-sheet {
+  --sheet-height: 92dvh;
+}
+.batch-rooms-content {
+  height: 100%;
+}
+.batch-rooms-hint {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 8px 0 12px;
+  overflow-wrap: anywhere;
+}
+.batch-rooms-footer {
+  padding: 14px 0;
+}
+.batch-rooms-error {
+  padding: 12px;
+  background: var(--adm-color-fill-content);
+  color: var(--adm-color-danger);
+  border-radius: 10px;
+  font-size: 14px;
+}
+.batch-matrix-section {
+  margin-top: 20px;
+}
+.batch-matrix-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.batch-matrix-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+.batch-matrix-heading h3 span {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 400;
+  margin-left: 6px;
+}
+.batch-matrix-scroll {
+  --matrix-axis-width: 104px;
+  --matrix-cell-width: 88px;
+  --matrix-row-height: 70px;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overscroll-behavior-x: contain;
+}
+.batch-matrix-table {
+  border-spacing: 0;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.batch-matrix-table th,
+.batch-matrix-table td {
+  box-sizing: border-box;
+  height: var(--matrix-row-height);
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.batch-matrix-table th {
+  position: relative;
+  padding: 0;
+  background: var(--adm-color-fill-content);
+  font-weight: 500;
+}
+.batch-matrix-table th > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+.batch-matrix-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.batch-matrix-table tr > :last-child {
+  border-right: 0;
+}
+.batch-matrix-table tr:last-child td,
+.batch-matrix-table tbody tr:last-child th {
+  border-bottom: 0;
+}
+.batch-matrix-corner {
+  font-size: 12px;
+  color: var(--muted);
+}
+.batch-matrix-axis-label,
+.batch-matrix-swap-label {
+  display: block;
+  font-size: 12px;
+  line-height: 20px;
+}
+.batch-matrix-room {
+  display: block;
+  padding: 10px 8px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.batch-matrix-add-buttons {
+  display: flex;
+  gap: 12px;
+}
+.batch-prefix-field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.batch-prefix-field > :last-child {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.batch-add-form {
+  padding: 14px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.batch-add-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}
+.batch-number-picker + .batch-number-picker {
+  margin-top: 20px;
+}
+.batch-number-picker-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  gap: 8px;
+  font-size: 14px;
+}
+.batch-number-picker-heading span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.batch-number-picker-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.batch-number-picker-all {
+  margin-bottom: 12px;
+}
+.batch-matrix-empty {
+  color: var(--adm-color-light);
+}
