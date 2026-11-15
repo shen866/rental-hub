@@ -4728,6 +4728,16 @@
               "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
               "type": "string"
             }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "可选公寓范围；合同应付按合同归属公寓统计",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -13121,6 +13131,10 @@
             "type": "string",
             "nullable": true
           },
+          "expenseType": {
+            "type": "string",
+            "nullable": true
+          },
           "occurredDate": {
             "format": "date-time",
             "type": "string",
@@ -13222,6 +13236,7 @@
           "apartmentId",
           "payee",
           "expenseCategory",
+          "expenseType",
           "occurredDate",
           "voucher",
           "recordedById",
@@ -13268,13 +13283,16 @@
           },
           "payee": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 200
           },
           "expenseCategory": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "expenseType": {
+            "type": "string",
+            "enum": ["装修改造", "卫生清洁", "商务活动", "其他"]
           },
           "amount": {
             "type": "number",
@@ -13312,13 +13330,7 @@
             "maxLength": 2000
           }
         },
-        "required": [
-          "apartmentId",
-          "payee",
-          "expenseCategory",
-          "amount",
-          "occurredDate"
-        ]
+        "required": ["apartmentId", "expenseCategory", "amount", "occurredDate"]
       },
       "AdjustManualExpenseDto": {
         "type": "object",
@@ -13333,13 +13345,16 @@
           },
           "payee": {
             "type": "string",
-            "minLength": 1,
             "maxLength": 200
           },
           "expenseCategory": {
             "type": "string",
             "minLength": 1,
             "maxLength": 100
+          },
+          "expenseType": {
+            "enum": ["装修改造", "卫生清洁", "商务活动", "其他"],
+            "type": "string"
           },
           "amount": {
             "type": "number",
@@ -13388,7 +13403,6 @@
         },
         "required": [
           "apartmentId",
-          "payee",
           "expenseCategory",
           "amount",
           "occurredDate",

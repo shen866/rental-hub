@@ -31,8 +31,8 @@ export class ManualExpensesService {
 
   /** 公寓必填，合同可选；已终止合同也可登记实际发生的清退损失。 */
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
-    if (!input.payee.trim() || !input.expenseCategory.trim())
-      throw new BadRequestException('收款方与支出分类必填');
+    if (!input.expenseCategory.trim())
+      throw new BadRequestException('支出分类必填');
     if (
       !(await manager
         .getRepository(Apartment)
@@ -53,8 +53,9 @@ export class ManualExpensesService {
       source: ExpenseSource.MANUAL,
       apartmentId: input.apartmentId,
       masterLeaseId: input.masterLeaseId ?? null,
-      payee: input.payee.trim(),
+      payee: input.payee?.trim() || null,
       expenseCategory: input.expenseCategory.trim(),
+      expenseType: input.expenseType ?? null,
       occurredDate: new Date(input.occurredDate),
       billingDate: new Date(input.occurredDate),
       periodStart: new Date(input.occurredDate),

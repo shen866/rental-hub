@@ -131,7 +131,7 @@ export default function MasterLeaseSignPopup({
               label="合同结束日期"
               rules={[{ required: true }]}
             >
-              <DateField />
+              <DateField maxDate="9999-12-31" />
             </Form.Item>
             <Form.Item
               name="rentAmount"

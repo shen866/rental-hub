@@ -66,10 +66,12 @@ export class ExpensesService {
       .addOrderBy('expense.id', 'ASC');
     if (filters?.source)
       query.andWhere('expense.source = :source', { source: filters.source });
-    if (filters?.apartmentId)
-      query.andWhere('expense.apartmentId = :apartmentId', {
-        apartmentId: filters.apartmentId,
-      });
+    if (filters?.apartmentId) {
+      query.andWhere(
+        '("expense"."apartmentId" = :apartmentId OR "expense"."masterLeaseId" IN (SELECT "masterLease"."id" FROM "master_leases" "masterLease" WHERE "masterLease"."apartmentId" = :apartmentId))',
+        { apartmentId: filters.apartmentId },
+      );
+    }
     if (filters?.masterLeaseId)
       query.andWhere('expense.masterLeaseId = :masterLeaseId', {
         masterLeaseId: filters.masterLeaseId,
@@ -136,16 +138,24 @@ export class ExpensesService {
    *   reversedAt 非空、红冲单本身 reversalOfId 非空，均排除），按其所属应付的
    *   billKind = UTILITY / source = MANUAL 归类求和。
    */
-  async summary(period?: string): Promise<ExpenseSummaryResponseDto> {
+  async summary(
+    period?: string,
+    apartmentId?: string,
+  ): Promise<ExpenseSummaryResponseDto> {
     const resolvedPeriod = period ?? dayjs.utc().format('YYYY-MM');
     const { start, end } = this.resolvePeriod(resolvedPeriod);
 
-    const rentInPeriod = (await this.expenses().find()).filter(
+    const rentInPeriod = (
+      await this.expenses().find({
+        relations: { masterLease: true },
+      })
+    ).filter(
       (expense) =>
         expense.source === ExpenseSource.CONTRACT &&
         expense.billKind === ExpenseBillKind.RENT &&
         expense.status !== ExpenseStatus.VOID &&
-        this.inPeriod(expense.billingDate, start, end),
+        this.inPeriod(expense.billingDate, start, end) &&
+        this.belongsToApartment(expense, apartmentId),
     );
     const rentPayable = addMoney(
       ...rentInPeriod.map((expense) => expense.totalAmount),
@@ -156,13 +166,16 @@ export class ExpensesService {
 
     // 红冲语义：被红冲的原流水 reversedAt 非空、红冲单本身 reversalOfId 非空，两者都排除
     const paidInPeriod = (
-      await this.disbursements().find({ relations: { expense: true } })
+      await this.disbursements().find({
+        relations: { expense: { masterLease: true } },
+      })
     ).filter(
       (disbursement) =>
         disbursement.reversedAt === null &&
         disbursement.reversalOfId === null &&
         disbursement.paidAt >= start &&
-        disbursement.paidAt < end,
+        disbursement.paidAt < end &&
+        this.belongsToApartment(disbursement.expense, apartmentId),
     );
     const utilityPaid = addMoney(
       ...paidInPeriod
@@ -203,6 +216,14 @@ export class ExpensesService {
   private inPeriod(date: Date, start: Date, end: Date): boolean {
     const day = dayjs.utc(date);
     return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
+  }
+
+  private belongsToApartment(expense: Expense, apartmentId?: string): boolean {
+    if (!apartmentId) return true;
+    return (
+      expense.apartmentId === apartmentId ||
+      expense.masterLease?.apartmentId === apartmentId
+    );
   }
 
   /** 补录外部水电账单金额：水电条目写实报金额，PENDING→UNPAID */

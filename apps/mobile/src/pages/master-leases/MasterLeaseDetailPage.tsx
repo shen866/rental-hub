@@ -211,7 +211,11 @@ export default function MasterLeaseDetailPage() {
                   fill="outline"
                   onClick={() => setTerminateVisible(true)}
                 >
-                  {lease.isTerminating ? '查看清退进度' : '终止合同'}
+                  {lease.isTerminating
+                    ? '查看清退进度'
+                    : lease.status === 'EXPIRED'
+                      ? '结束承包'
+                      : '提前终止合同'}
                 </Button>
               </Section>
             )}
