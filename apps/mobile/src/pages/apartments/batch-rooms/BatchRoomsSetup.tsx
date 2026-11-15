@@ -1,0 +1,75 @@
+import { useState } from 'react';
+import { Button, Input } from 'antd-mobile';
+import AddFloorsForm from './AddFloorsForm';
+import AddNumbersForm from './AddNumbersForm';
+import type { RoomMatrix } from './room-drafts';
+
+/** 在矩阵上方提供追加房间入口和统一前缀。 */
+export default function BatchRoomsSetup({
+  matrix,
+  pending,
+  onChange,
+  onFormOpenChange,
+}: {
+  matrix: RoomMatrix;
+  pending: boolean;
+  onChange: (matrix: RoomMatrix) => boolean;
+  onFormOpenChange: (open: boolean) => void;
+}) {
+  const [mode, setMode] = useState<'floors' | 'numbers' | null>(null);
+  const openForm = (next: 'floors' | 'numbers' | null) => {
+    setMode(next);
+    onFormOpenChange(next !== null);
+  };
+  return (
+    <section className="batch-matrix-setup">
+      <div className="batch-matrix-add-buttons">
+        <Button
+          color="primary"
+          fill={mode === 'floors' ? 'solid' : 'outline'}
+          disabled={pending}
+          onClick={() => openForm('floors')}
+        >
+          添加层
+        </Button>
+        <Button
+          color="primary"
+          fill={mode === 'numbers' ? 'solid' : 'outline'}
+          disabled={pending || !matrix.cells.length}
+          onClick={() => openForm('numbers')}
+        >
+          添加编号
+        </Button>
+      </div>
+      <label className="batch-prefix-field">
+        前缀（选填）
+        <Input
+          aria-label="前缀"
+          placeholder="如 A-"
+          maxLength={20}
+          disabled={pending}
+          value={matrix.prefix}
+          onChange={(prefix) => {
+            onChange({ ...matrix, prefix });
+          }}
+        />
+      </label>
+      {mode === 'floors' && (
+        <AddFloorsForm
+          matrix={matrix}
+          pending={pending}
+          onChange={onChange}
+          onClose={() => openForm(null)}
+        />
+      )}
+      {mode === 'numbers' && (
+        <AddNumbersForm
+          matrix={matrix}
+          pending={pending}
+          onChange={onChange}
+          onClose={() => openForm(null)}
+        />
+      )}
+    </section>
+  );
+}

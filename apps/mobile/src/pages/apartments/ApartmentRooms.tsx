@@ -212,12 +212,15 @@ export default function ApartmentRooms({
           onSaved={handleSaved}
         />
       )}
-      <BatchRoomsPopup
-        apartmentId={apartmentId}
-        visible={addingRooms}
-        onClose={() => setAddingRooms(false)}
-        onSaved={handleSaved}
-      />
+      {addingRooms && (
+        <BatchRoomsPopup
+          apartmentId={apartmentId}
+          visible={addingRooms}
+          existingRoomNos={rooms.map((room) => room.roomNo)}
+          onClose={() => setAddingRooms(false)}
+          onSaved={handleSaved}
+        />
+      )}
     </Section>
   );
 }
