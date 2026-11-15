@@ -1,4 +1,6 @@
 import { Button } from 'antd-mobile';
+import { EyeOutline } from 'antd-mobile-icons';
+import IconActionButton from '../../components/IconActionButton';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -59,14 +61,11 @@ export default function MasterLeaseSummary({
           )}
         </div>
         {current && canView && (
-          <Button
-            size="small"
-            color="primary"
-            fill="none"
+          <IconActionButton
+            label="查看合同详情"
+            icon={<EyeOutline />}
             onClick={() => void navigate(`/master-leases/${current.id}`)}
-          >
-            查看合同详情
-          </Button>
+          />
         )}
       </div>
       {!canView ? (
