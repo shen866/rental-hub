@@ -8,7 +8,7 @@ export default function Section({
   children,
   className = '',
 }: {
-  title: string;
+  title: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
   className?: string;

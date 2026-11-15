@@ -9,15 +9,14 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import MasterLeaseSignPopup from './MasterLeaseSignPopup';
 
-/** 公寓拿房合同摘要，优先展示当前合同。 */
-export default function MasterLeaseCard({
+/** 公寓资料卡片内的拿房合同摘要，优先展示当前合同。 */
+export default function MasterLeaseSummary({
   apartmentId,
 }: {
   apartmentId: string;
@@ -48,17 +47,28 @@ export default function MasterLeaseCard({
   const current =
     contracts.find((item) => item.status === 'ACTIVE') ?? contracts[0];
   return (
-    <Section
-      title="公寓合同信息"
-      extra={
-        current && (
-          <StatusTag
-            status={current.status}
-            label={masterLeaseStatusLabels[current.status] ?? current.status}
-          />
-        )
-      }
-    >
+    <section className="apartment-contract-summary" aria-label="公寓合同信息">
+      <div className="apartment-contract-heading">
+        <div className="apartment-title-with-status">
+          <h3>合同信息</h3>
+          {current && (
+            <StatusTag
+              status={current.status}
+              label={masterLeaseStatusLabels[current.status] ?? current.status}
+            />
+          )}
+        </div>
+        {current && canView && (
+          <Button
+            size="small"
+            color="primary"
+            fill="none"
+            onClick={() => void navigate(`/master-leases/${current.id}`)}
+          >
+            查看合同详情
+          </Button>
+        )}
+      </div>
       {!canView ? (
         <p className="empty-hint">当前账号没有查看拿房合同的权限。</p>
       ) : (
@@ -95,18 +105,6 @@ export default function MasterLeaseCard({
           </Button>
         </div>
       )}
-      {current && canView && (
-        <div className="card-actions">
-          <Button
-            size="small"
-            color="primary"
-            fill="outline"
-            onClick={() => void navigate(`/master-leases/${current.id}`)}
-          >
-            查看合同详情
-          </Button>
-        </div>
-      )}
       <MasterLeaseSignPopup
         apartmentId={apartmentId}
         visible={signing}
@@ -114,6 +112,6 @@ export default function MasterLeaseCard({
         onSuccess={refresh}
         canViewLandlords={canViewLandlords}
       />
-    </Section>
+    </section>
   );
 }

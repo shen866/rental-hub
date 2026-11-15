@@ -1,5 +1,4 @@
-import { Button, Dialog, Tabs, Toast } from 'antd-mobile';
-import { EditSOutline } from 'antd-mobile-icons';
+import { Button, Card, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,18 +7,15 @@ import {
   type Room,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
-import EntityCard from '../../components/EntityCard';
-import Section from '../../components/Section';
 import RoomStateTags from '../../components/RoomStateTags';
-import { formatMoney, formatPercent } from '../../lib/format';
+import { getErrorMessage } from '../../lib/format';
+import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
-import { getErrorMessage } from '../../lib/format';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
-/** 按公寓阶段展示房间，并区分详情跳转与硬件资料编辑。 */
+/** 按公寓阶段展示紧凑房间列表或速览，并保留资料编辑与删除约束。 */
 export default function ApartmentRooms({
   apartmentId,
   mode,
@@ -34,12 +30,17 @@ export default function ApartmentRooms({
   canManage: boolean;
 }) {
   const navigate = useNavigate();
+  const [view, setView] = useState<'list' | 'matrix'>('list');
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
   const [addingRooms, setAddingRooms] = useState(false);
   const query = useRoomsControllerList(
     { apartmentId, pageSize: 1000 },
     { query: { enabled: canView } },
   );
+  const handleSaved = () => {
+    void query.refetch();
+    onChanged();
+  };
   const remove = useRoomsControllerRemove({
     mutation: {
       onSuccess: () => {
@@ -53,7 +54,6 @@ export default function ApartmentRooms({
   const rooms = query.data?.data.items ?? [];
   const evaluating = mode === 'evaluating';
   const editable = mode !== 'terminated' && canManage;
-
   const selectRoom = (room: Room) => {
     if (evaluating && canManage) {
       setEditingRoom(room);
@@ -61,27 +61,60 @@ export default function ApartmentRooms({
     }
     void navigate(`/rooms/${room.id}`);
   };
-  const handleSaved = () => {
-    void query.refetch();
-    onChanged();
+  /** 仅在确认后调用删除接口，由服务端校验合同和退房结算。 */
+  const deleteRoom = async (room: Room) => {
+    if (remove.isPending) return;
+    if (
+      await Dialog.confirm({
+        content: `确认删除房间 ${room.roomNo}？存在未解约的合同或尚未完成的退房结算时，不能删除。`,
+      })
+    )
+      remove.mutate({ id: room.id });
   };
-
   return (
-    <Section
-      title={canView ? `房间列表 · ${rooms.length} 间` : '房间列表'}
-      extra={
-        editable && (
+    <Card className="section-card apartment-rooms-section">
+      <div className="apartment-rooms-toolbar">
+        <div
+          className="apartment-room-view-switch"
+          role="group"
+          aria-label="房间显示方式"
+        >
           <Button
             size="small"
-            color="primary"
-            fill="none"
-            onClick={() => setAddingRooms(true)}
+            fill={view === 'list' ? 'solid' : 'none'}
+            color={view === 'list' ? 'primary' : 'default'}
+            aria-pressed={view === 'list'}
+            onClick={() => setView('list')}
           >
-            批量建房间
+            列表
           </Button>
-        )
-      }
-    >
+          <Button
+            size="small"
+            fill={view === 'matrix' ? 'solid' : 'none'}
+            color={view === 'matrix' ? 'primary' : 'default'}
+            aria-pressed={view === 'matrix'}
+            onClick={() => setView('matrix')}
+          >
+            速览
+          </Button>
+        </div>
+        <span className="apartment-room-count">
+          {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
+        </span>
+        <div className="apartment-room-batch-action">
+          {editable && (
+            <Button
+              size="small"
+              color="primary"
+              fill="none"
+              disabled={query.isLoading || query.isError || !canView}
+              onClick={() => setAddingRooms(true)}
+            >
+              批量建房间
+            </Button>
+          )}
+        </div>
+      </div>
       {!canView ? (
         <p className="empty-hint">当前账号没有查看房间的权限。</p>
       ) : (
@@ -91,119 +124,45 @@ export default function ApartmentRooms({
           empty={!rooms.length}
           onRetry={() => void query.refetch()}
         >
-          <Tabs className="mobile-tabs">
-            <Tabs.Tab title="列表" key="list">
-              <div>
-                {rooms.map((room) => (
-                  <EntityCard
-                    key={room.id}
-                    title={`${room.roomNo} · ${room.layout}`}
-                    subtitle={`${room.floor ?? '—'} 层${room.area ? ` · ${room.area}㎡` : ''}`}
-                    status={<RoomStateTags room={room} />}
-                    onClick={() => selectRoom(room)}
-                    ariaLabel={`${evaluating ? '编辑' : '查看'}房间${room.roomNo}`}
-                  >
-                    {evaluating ? (
-                      <DescriptionList
-                        items={[
-                          {
-                            label: '面积',
-                            value: room.area ? `${room.area}㎡` : '—',
-                          },
-                          { label: '楼层', value: room.floor ?? '—' },
-                          {
-                            label: '家具家电',
-                            value: room.furnishings?.join('、') || '—',
-                          },
-                        ]}
-                      />
-                    ) : (
-                      <>
-                        <div className="entity-metrics">
-                          <div className="metric">
-                            <span className="metric-label">目标租金</span>
-                            <strong className="metric-value">
-                              {formatMoney(room.targetRent)}
-                            </strong>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-label">分摊比例</span>
-                            <strong className="metric-value">
-                              {formatPercent(room.shareRatio)}
-                            </strong>
-                          </div>
-                          <div className="metric">
-                            <span className="metric-label">当前房态</span>
-                            <strong className="metric-value">
-                              <RoomStateTags room={room} />
-                            </strong>
-                          </div>
-                        </div>
-                        {editable && (
-                          <div className="room-card-actions">
-                            <Button
-                              size="small"
-                              color="primary"
-                              fill="none"
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                setEditingRoom(room);
-                              }}
-                            >
-                              <EditSOutline /> 编辑房间
-                            </Button>
-                            <Button
-                              size="small"
-                              color="danger"
-                              fill="none"
-                              loading={remove.isPending}
-                              disabled={remove.isPending}
-                              onClick={async (event) => {
-                                event.stopPropagation();
-                                if (
-                                  await Dialog.confirm({
-                                    content:
-                                      '确认删除该房间？存在未解约的合同或尚未完成的退房结算时，不能删除。',
-                                  })
-                                )
-                                  remove.mutate({ id: room.id });
-                              }}
-                            >
-                              删除房间
-                            </Button>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </EntityCard>
-                ))}
-              </div>
-            </Tabs.Tab>
-            <Tabs.Tab title="速览" key="matrix">
-              <div className="room-matrix">
-                {rooms.map((room) => (
-                  <button
-                    key={room.id}
-                    className={`room-cell ${evaluating ? '' : room.status}`}
-                    onClick={() => selectRoom(room)}
-                    aria-label={
-                      evaluating
-                        ? `编辑${room.roomNo}，${room.layout}`
-                        : `查看${room.roomNo}，${room.rentalStatus === 'RENTED' ? '已出租' : '未出租'}`
-                    }
-                  >
-                    <strong>{room.roomNo}</strong>
-                    <div className="metric-label">
-                      <RoomStateTags room={room} />
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </Tabs.Tab>
-          </Tabs>
+          {view === 'list' ? (
+            <div className="apartment-room-list">
+              {rooms.map((room) => (
+                <ApartmentRoomListItem
+                  key={room.id}
+                  room={room}
+                  evaluating={evaluating}
+                  editable={editable}
+                  deleting={remove.isPending}
+                  onOpen={() => selectRoom(room)}
+                  onEdit={() => setEditingRoom(room)}
+                  onDelete={() => void deleteRoom(room)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="room-matrix">
+              {rooms.map((room) => (
+                <button
+                  key={room.id}
+                  type="button"
+                  className={`room-cell ${evaluating ? '' : room.status}`}
+                  onClick={() => selectRoom(room)}
+                  aria-label={
+                    evaluating
+                      ? `编辑${room.roomNo}，${room.layout}`
+                      : `查看${room.roomNo}，${room.rentalStatus === 'RENTED' ? '已出租' : '未出租'}`
+                  }
+                >
+                  <strong>{room.roomNo}</strong>
+                  <div className="metric-label">
+                    <RoomStateTags room={room} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </AsyncContent>
       )}
-
       {canView && (
         <RoomEditPopup
           room={editingRoom}
@@ -216,11 +175,11 @@ export default function ApartmentRooms({
         <BatchRoomsPopup
           apartmentId={apartmentId}
           visible={addingRooms}
-          existingRoomNos={rooms.map((room) => room.roomNo)}
+          existingRooms={rooms}
           onClose={() => setAddingRooms(false)}
           onSaved={handleSaved}
         />
       )}
-    </Section>
+    </Card>
   );
 }

@@ -1,19 +1,41 @@
-import type { BatchRoomItemDto } from '@rental-hub/api-client';
+import type { BatchRoomItemDto, Room } from '@rental-hub/api-client';
 
 export const MAX_BATCH_ROOMS = 200;
 export const MAX_FLOOR = 999;
 export const MAX_ROOM_NUMBER = 9999;
 export const ROOM_NUMBER_WIDTH = 2;
-export type RoomCell = { floor: number; column: number };
-export type RoomMatrix = { cells: RoomCell[]; prefix: string };
-export const emptyMatrix: RoomMatrix = { cells: [], prefix: '' };
+export type RoomDetails = Pick<
+  BatchRoomItemDto,
+  'layout' | 'area' | 'targetRent'
+>;
+export type ExistingRoom = Pick<
+  Room,
+  'id' | 'roomNo' | 'floor' | 'layout' | 'area' | 'targetRent'
+>;
+export type MatrixRoomTarget =
+  { kind: 'draft'; cell: RoomCell } | { kind: 'existing'; room: ExistingRoom };
+export type RoomCell = RoomDetails & {
+  floor: number;
+  column: number;
+  existingRooms?: ExistingRoom[];
+};
+export type RoomMatrix = {
+  cells: RoomCell[];
+  prefix: string;
+  unmappedRooms: ExistingRoom[];
+};
 
 /** 从实际房间提取有序行列，保留稀疏矩阵中的空白位置。 */
 export function getMatrixAxes(matrix: RoomMatrix) {
   return {
-    floors: [...new Set(matrix.cells.map((cell) => cell.floor))].sort(
-      (a, b) => a - b,
-    ),
+    floors: [
+      ...new Set([
+        ...matrix.cells.map((cell) => cell.floor),
+        ...matrix.unmappedRooms.flatMap((room) =>
+          typeof room.floor === 'number' ? [room.floor] : [],
+        ),
+      ]),
+    ].sort((a, b) => a - b),
     columns: [...new Set(matrix.cells.map((cell) => cell.column))].sort(
       (a, b) => a - b,
     ),
@@ -29,10 +51,15 @@ export function formatRoomNumber(
 }
 
 export function toRoomDrafts(matrix: RoomMatrix): BatchRoomItemDto[] {
-  return matrix.cells.map(({ floor, column }) => ({
-    roomNo: formatRoomNumber(matrix, floor, column),
-    floor,
-  }));
+  return matrix.cells
+    .filter((cell) => !cell.existingRooms?.length)
+    .map(({ floor, column, layout, area, targetRent }) => ({
+      ...(layout !== undefined ? { layout } : {}),
+      ...(area !== undefined ? { area } : {}),
+      ...(targetRent !== undefined ? { targetRent } : {}),
+      roomNo: formatRoomNumber(matrix, floor, column),
+      floor,
+    }));
 }
 
 /** 累加选中的楼层与编号组合，保留原房间并避免重复。 */
@@ -46,12 +73,27 @@ export function addMatrixRooms(
   );
   for (const floor of floors) {
     for (const column of columns)
-      cells.set(`${floor}:${column}`, { floor, column });
+      if (!cells.has(`${floor}:${column}`))
+        cells.set(`${floor}:${column}`, { floor, column });
   }
   return {
     ...matrix,
     cells: [...cells.values()].sort(
       (a, b) => a.floor - b.floor || a.column - b.column,
+    ),
+  };
+}
+
+/** 删除指定行列中的新增房间，始终保留已有房间。 */
+export function removeMatrixDrafts(
+  matrix: RoomMatrix,
+  axis: 'floor' | 'column',
+  value: number,
+): RoomMatrix {
+  return {
+    ...matrix,
+    cells: matrix.cells.filter(
+      (cell) => cell.existingRooms?.length || cell[axis] !== value,
     ),
   };
 }
@@ -70,16 +112,17 @@ export function getUnavailableNumbers(matrix: RoomMatrix, floors: number[]) {
 
 /** 验证实际房间数量与编号边界，空白格不计入创建数量。 */
 export function getMatrixError(matrix: RoomMatrix) {
-  if (matrix.cells.length > MAX_BATCH_ROOMS)
+  const drafts = matrix.cells.filter((cell) => !cell.existingRooms?.length);
+  if (drafts.length > MAX_BATCH_ROOMS)
     return `每批最多创建 ${MAX_BATCH_ROOMS} 间房间`;
   if (
-    matrix.cells.some(
+    drafts.some(
       ({ floor }) => !Number.isInteger(floor) || Math.abs(floor) > MAX_FLOOR,
     )
   )
     return `楼层须为 -${MAX_FLOOR} 至 ${MAX_FLOOR} 的整数`;
   if (
-    matrix.cells.some(
+    drafts.some(
       ({ column }) =>
         !Number.isInteger(column) || column < 0 || column > MAX_ROOM_NUMBER,
     )

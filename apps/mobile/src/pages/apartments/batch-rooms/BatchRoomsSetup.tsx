@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Input } from 'antd-mobile';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
-import type { RoomMatrix } from './room-drafts';
+import { getMatrixAxes, type RoomMatrix } from './room-drafts';
 
 /** 在矩阵上方提供追加房间入口和统一前缀。 */
 export default function BatchRoomsSetup({
@@ -35,7 +35,7 @@ export default function BatchRoomsSetup({
         <Button
           color="primary"
           fill={mode === 'numbers' ? 'solid' : 'outline'}
-          disabled={pending || !matrix.cells.length}
+          disabled={pending || !getMatrixAxes(matrix).floors.length}
           onClick={() => openForm('numbers')}
         >
           添加编号
