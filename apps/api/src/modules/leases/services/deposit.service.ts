@@ -1,3 +1,5 @@
+import { KeyRecord } from '../entities/key-record.entity';
+import { KeyIssue } from '../entities/key-issue.entity';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, Raw } from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
@@ -174,6 +176,16 @@ export class DepositService {
       lock: { mode: 'pessimistic_write' },
     });
     for (const deposit of linkedDeposits) {
+      if (
+        deposit.type === DepositType.KEY &&
+        ((await (manager ?? this.dataSource)
+          .getRepository(KeyIssue)
+          .existsBy({ depositId: deposit.id })) ||
+          (await (manager ?? this.dataSource)
+            .getRepository(KeyRecord)
+            .existsBy({ depositId: deposit.id })))
+      )
+        throw new BadRequestException('发放钥匙的押金请通过退还钥匙办理');
       if (deposit.refundedAmount > 0 || deposit.deductedAmount > 0)
         throw new BadRequestException(
           '押金已退付、扣减或结转，请先撤销对应处置后再退款或冲正原收款',
@@ -182,7 +194,7 @@ export class DepositService {
   }
 
   /**
-   * 退租押金退付：按已收押金全额记 REFUND，并由押金归属模块发布 DepositSettled。
+   * 退租押金退付：按剩余可退押金记 REFUND，并由押金归属模块发布 DepositSettled。
    */
   async refundForCheckout(
     input: {
@@ -204,7 +216,7 @@ export class DepositService {
         method: input.method,
         operatorId: input.operatorId ?? null,
         checkoutId: input.checkoutId,
-        note: input.note ?? '退租清算：按已收押金全额退付，扣减见结算账单',
+        note: input.note ?? '退租清算：按剩余可退押金退付，扣减见结算账单',
       },
       manager,
     );

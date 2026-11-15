@@ -71,14 +71,12 @@ export default function RenovationsPanel() {
         )
       }
     >
-      <p className="empty-hint">
-        开工后仅所选房间在施工日期内不可出租；其他房间正常经营。
-      </p>
       {canView && (
         <AsyncContent
           loading={query.isLoading}
           error={query.error}
           empty={!query.data?.data.length}
+          emptyDescription="开工后仅所选房间在施工日期内不可出租；其他房间正常经营。"
           onRetry={() => void query.refetch()}
         >
           <div className="record-list">

@@ -9,6 +9,7 @@ export * from './generated/health/health';
 export * from './generated/investments/investments';
 export * from './generated/landlord-deposits/landlord-deposits';
 export * from './generated/landlords/landlords';
+export * from './generated/lease-charges/lease-charges';
 export * from './generated/lease-payments/lease-payments';
 export * from './generated/leases/leases';
 export * from './generated/ledger/ledger';

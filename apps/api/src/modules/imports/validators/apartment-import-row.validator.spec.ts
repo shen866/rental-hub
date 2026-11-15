@@ -18,7 +18,7 @@ const row = (values: Partial<ApartmentImportRow> = {}): ApartmentImportRow => ({
 describe('ApartmentImportRowValidator', () => {
   const validator = new ApartmentImportRowValidator();
 
-  it('完整行通过校验（含抄表结算与基线读数）', () => {
+  it('完整行通过校验（含可选的总表对账读数）', () => {
     expect(
       validator.validate(
         [
@@ -27,7 +27,6 @@ describe('ApartmentImportRowValidator', () => {
             rentCycle: '季付',
             rentStartDate: '2024-06-01',
             depositAmount: 5000,
-            utilityBillingMode: '抄表结算',
             waterUnitPrice: 4,
             powerUnitPrice: 0.8,
             waterBaseline: 128,
@@ -40,7 +39,7 @@ describe('ApartmentImportRowValidator', () => {
     ).toEqual([]);
   });
 
-  it('缺省结算方式为房东直缴，无需单价与读数', () => {
+  it('总表读数与单价可选，不影响公寓迁入校验', () => {
     expect(validator.validate([row()], TODAY)).toEqual([]);
   });
 
@@ -132,74 +131,20 @@ describe('ApartmentImportRowValidator', () => {
     );
   });
 
-  it('付款周期与结算方式只接受可识别取值（中文标签或枚举值）', () => {
-    const errors = validator.validate(
-      [row({ rentCycle: '半年付', utilityBillingMode: '包水电' })],
-      TODAY,
-    );
+  it('付款周期只接受可识别取值（中文标签或枚举值）', () => {
+    const errors = validator.validate([row({ rentCycle: '半年付' })], TODAY);
     expect(errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ field: 'rentCycle' }),
-        expect.objectContaining({ field: 'utilityBillingMode' }),
-      ]),
+      expect.arrayContaining([expect.objectContaining({ field: 'rentCycle' })]),
     );
-    expect(
-      validator.validate(
-        [row({ rentCycle: 'MONTHLY', utilityBillingMode: 'LANDLORD_BILL' })],
-        TODAY,
-      ),
-    ).toEqual([]);
-  });
-
-  it('抄表结算必须填写总表水电单价与总表读数', () => {
-    const errors = validator.validate(
-      [row({ utilityBillingMode: '抄表结算' })],
-      TODAY,
-    );
-    expect(errors).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          field: 'waterUnitPrice',
-          message: expect.stringContaining('水费单价'),
-        }),
-        expect.objectContaining({ field: 'powerUnitPrice' }),
-        expect.objectContaining({
-          field: 'waterBaseline',
-          message: expect.stringContaining('缺初始读数'),
-        }),
-        expect.objectContaining({ field: 'powerBaseline' }),
-      ]),
-    );
-    expect(
-      validator.validate(
-        [
-          row({
-            utilityBillingMode: '抄表结算',
-            waterUnitPrice: 4,
-            powerUnitPrice: 0.8,
-          }),
-        ],
-        TODAY,
-      ),
-    ).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ field: 'waterBaseline' }),
-        expect.objectContaining({ field: 'powerBaseline' }),
-      ]),
+    expect(validator.validate([row({ rentCycle: 'MONTHLY' })], TODAY)).toEqual(
+      [],
     );
   });
 
-  it('房东直缴不接受总表读数', () => {
-    const errors = validator.validate(
-      [row({ utilityBillingMode: '房东直缴', waterBaseline: 128 })],
-      TODAY,
+  it('不填结算方式也可录入可选总表对账读数', () => {
+    expect(validator.validate([row({ waterBaseline: 128 })], TODAY)).toEqual(
+      [],
     );
-    expect(errors).toEqual([
-      expect.objectContaining({
-        field: 'waterBaseline',
-        message: expect.stringContaining('房东直缴'),
-      }),
-    ]);
   });
 
   it('批内公寓编号去重（不区分大小写）', () => {

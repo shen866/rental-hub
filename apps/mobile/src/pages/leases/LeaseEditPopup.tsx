@@ -26,25 +26,15 @@ export default function LeaseEditPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const pricingMode =
-    lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
-  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const mutation = useMutation({
     mutationFn: (values: EditForm) =>
       leasesControllerUpdate(lease.id, {
         ...(values.endDate ? { endDate: values.endDate } : {}),
         rentAmount: Number(values.rentAmount),
         paymentDay: Number(values.paymentDay),
-        ...(hasManagementFee
-          ? { managementFee: Number(values.managementFee) }
-          : {}),
-        ...(hasUtilityRates
-          ? {
-              waterUnitPrice: Number(values.waterUnitPrice),
-              powerUnitPrice: Number(values.powerUnitPrice),
-            }
-          : {}),
+        managementFee: Number(values.managementFee),
+        waterUnitPrice: Number(values.waterUnitPrice),
+        powerUnitPrice: Number(values.powerUnitPrice),
         autoRenew: values.autoRenew,
       }),
     onSuccess: async () => {
@@ -101,21 +91,27 @@ export default function LeaseEditPopup({
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          {hasManagementFee && (
-            <Form.Item name="managementFee" label="管理费">
-              <Input type="number" inputMode="decimal" />
-            </Form.Item>
-          )}
-          {hasUtilityRates && (
-            <>
-              <Form.Item name="waterUnitPrice" label="水费单价">
-                <Input type="number" inputMode="decimal" />
-              </Form.Item>
-              <Form.Item name="powerUnitPrice" label="电费单价">
-                <Input type="number" inputMode="decimal" />
-              </Form.Item>
-            </>
-          )}
+          <Form.Item
+            name="managementFee"
+            label="管理费"
+            rules={[{ required: true, message: '请输入管理费，可填 0' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0} />
+          </Form.Item>
+          <Form.Item
+            name="waterUnitPrice"
+            label="水费单价"
+            rules={[{ required: true, message: '请输入水费单价' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0.01} />
+          </Form.Item>
+          <Form.Item
+            name="powerUnitPrice"
+            label="电费单价"
+            rules={[{ required: true, message: '请输入电费单价' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0.01} />
+          </Form.Item>
           <Form.Item name="paymentDay" label="每月付款日">
             <Input type="number" min={1} max={31} />
           </Form.Item>

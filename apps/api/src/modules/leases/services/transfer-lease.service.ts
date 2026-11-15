@@ -1,3 +1,10 @@
+import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
+import { Lease } from '../entities/lease.entity';
+import {
+  LeaseChargesService,
+  rentalMonthIndex,
+  rentMonthStart,
+} from '../../bills';
 import {
   BadRequestException,
   Injectable,
@@ -20,9 +27,10 @@ export class TransferLeaseService {
     private readonly dataSource: DataSource,
     private readonly checkout: LeaseCheckoutService,
     private readonly renew: RenewLeaseService,
+    private readonly charges: LeaseChargesService,
   ) {}
 
-  /** 原单元现场结算与换房租约创建共用事务，押金内部结转而非退付。 */
+  /** 周期末换房共用事务：房租押金结转，钥匙押金单独结算。 */
   async execute(leaseId: string, dto: TransferLeaseDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       // 统一按上游合同→旧租约加锁，避免换房与合同编辑/续租形成反向锁序。
@@ -46,6 +54,23 @@ export class TransferLeaseService {
       ) {
         throw new BadRequestException('目标上游拿房合同已失效，不能换房');
       }
+      const oldLease = await manager.getRepository(Lease).findOne({
+        where: { id: leaseId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!oldLease) throw new NotFoundException('原租约不存在');
+      const transferDate = startOfDay(dto.terminateDate ?? businessToday());
+      const month = rentalMonthIndex(oldLease.startDate, transferDate.toDate());
+      const periodEnd = rentMonthStart(oldLease.startDate, month + 1).subtract(
+        1,
+        'day',
+      );
+      if (!transferDate.isSame(periodEnd, 'day'))
+        throw new BadRequestException(
+          '仅支持在租赁周期结束日换房，新房从次日起租',
+        );
+      if (dto.rentSettlementMode === RentSettlementMode.DAILY)
+        throw new BadRequestException('周期末换房按月结算，不支持转日租');
       const checkout = await this.checkout.terminateLease(
         leaseId,
         { ...dto, deferDepositRefund: true },
@@ -65,6 +90,7 @@ export class TransferLeaseService {
         operatorId,
         manager,
       );
+      await this.charges.transfer(leaseId, renewal.leaseId, manager);
       return { checkout, renewal };
     });
   }

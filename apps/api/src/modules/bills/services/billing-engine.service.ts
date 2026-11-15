@@ -1,3 +1,4 @@
+import { LeaseChargesService } from './lease-charges.service';
 import {
   businessDateStart,
   startOfDay,
@@ -182,6 +183,7 @@ export class BillingEngineService {
     private readonly billingCursor: LeaseBillingCursorService,
     private readonly metersService: MetersService,
     private readonly outbox: OutboxPublisher,
+    private readonly leaseCharges: LeaseChargesService,
   ) {}
 
   private bills(manager?: EntityManager) {
@@ -466,8 +468,11 @@ export class BillingEngineService {
       cursor = rentMonthStart(lease.startDate, index);
       processed += 1;
     }
+    billIds.push(
+      ...(await this.leaseCharges.generate(lease, manager, horizon.toDate())),
+    );
     await this.billingCursor.advance(manager, lease.id, cursor.toDate());
-    return { billIds };
+    return { billIds: [...new Set(billIds)] };
   }
 
   /** 待首款租约只生成首期账单，生效租约生成周期账单，终止结算允许完整补账。 */

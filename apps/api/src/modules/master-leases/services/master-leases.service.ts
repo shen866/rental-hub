@@ -15,7 +15,6 @@ import {
   MasterLease,
   MasterLeaseStatus,
   OCCUPYING_MASTER_LEASE_STATUSES,
-  UtilityBillingMode,
 } from '../entities/master-lease.entity';
 
 /** 到期看板默认窗口：未来 30 天 */
@@ -155,8 +154,6 @@ export class MasterLeasesService {
         paymentDay: dto.paymentDay ?? startOfDay(dto.startDate).date(),
         rentAmount: dto.rentAmount,
         depositAmount: dto.depositAmount ?? 0,
-        utilityBillingMode:
-          dto.utilityBillingMode ?? UtilityBillingMode.METERED,
         // 房东直缴时单价可缺省（不参与应付计算），落库置 0
         waterUnitPrice: dto.waterUnitPrice ?? 0,
         powerUnitPrice: dto.powerUnitPrice ?? 0,

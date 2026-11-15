@@ -15,7 +15,6 @@ import type {
   LeaseRentCycle,
   MasterLeaseStatus,
   MasterLeaseEscalationType,
-  MasterLeaseUtilityBillingMode,
   MeterType,
   PaymentMethod,
   RoomStatus,
@@ -85,6 +84,7 @@ export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
   SETTLEMENT: meta('退租结算'),
   DEPOSIT: meta('押金'),
   WORK_ORDER: meta('工单费用'),
+  EXTRA: meta('合同外费用'),
 };
 
 export const BILL_CATEGORY: Record<BillItemCategory, EnumMeta> = {
@@ -98,7 +98,7 @@ export const BILL_CATEGORY: Record<BillItemCategory, EnumMeta> = {
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {
   UNPAID: meta('未付', 'red'),
-  PENDING: meta('待抄表', 'gold'),
+  PENDING: meta('待补录外部账单', 'gold'),
   PAID: meta('已付', 'green'),
   VOID: meta('已作废', 'default'),
   REFUND_PENDING: meta('待追回', 'orange'),
@@ -109,15 +109,6 @@ export const EXPENSE_SOURCE: Record<ExpenseSource, EnumMeta> = {
   CONTRACT: meta('合同应付', 'geekblue'),
   MANUAL: meta('手工支出', 'purple'),
   DEPOSIT: meta('押金应付', 'gold'),
-};
-
-/** 拿房合同水电结算方式 */
-export const UTILITY_BILLING_MODE: Record<
-  MasterLeaseUtilityBillingMode,
-  EnumMeta
-> = {
-  METERED: meta('按总表读数'),
-  LANDLORD_BILL: meta('按房东账单'),
 };
 
 export const EXPENSE_CATEGORY: Record<ExpenseItemCategory, EnumMeta> = {

@@ -32,7 +32,7 @@ export class MasterMeterReadingsController {
 
   @Post(':id/meter-readings')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '录入总表读数并回写应付水电（PENDING→UNPAID）' })
+  @ApiOperation({ summary: '录入总表读数' })
   @ApiCreatedResponse({ type: RecordMasterMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '拿房合同不存在' })
   record(
@@ -44,7 +44,7 @@ export class MasterMeterReadingsController {
 
   @Patch('meter-readings/:readingId/correct')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '更正总表读数、重算应付并追回多付差额' })
+  @ApiOperation({ summary: '更正总表读数' })
   @ApiOkResponse({ type: CorrectMasterMeterReadingResultDto })
   @ApiNotFoundResponse({ description: '总表读数或拿房合同不存在' })
   @ApiBadRequestResponse({ description: '读数顺序不合法或该读数不支持更正' })

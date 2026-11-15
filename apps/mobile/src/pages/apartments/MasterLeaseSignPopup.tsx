@@ -76,7 +76,6 @@ export default function MasterLeaseSignPopup({
       ...(values.depositAmount
         ? { depositAmount: Number(values.depositAmount) }
         : {}),
-      utilityBillingMode: 'LANDLORD_BILL',
       ...(values.rentStartDate ? { rentStartDate: values.rentStartDate } : {}),
       escalations,
     };

@@ -14,7 +14,6 @@ import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { BillsService } from '../../bills';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { LeaseAmendment } from '../entities/lease-amendment.entity';
-import { PricingMode } from '../../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../../apartments/entities/room.entity';
 import {
   EFFECTIVE_MASTER_LEASE_STATUSES,
@@ -137,7 +136,7 @@ export class LeasesService {
         room: { apartment: true },
         tenant: true,
         fees: true,
-        deposits: true,
+        deposits: { transactions: true },
         contracts: true,
       },
     });
@@ -189,7 +188,7 @@ export class LeasesService {
       where: { id: dto.tenantId },
     });
     if (!tenant) throw new NotFoundException('租客不存在');
-    this.resolveLeaseTerms(room, masterLease, dto);
+    this.resolveLeaseTerms(dto);
     return { room, masterLease };
   }
 
@@ -225,53 +224,23 @@ export class LeasesService {
     return masterLease;
   }
 
-  /** 根据房源收费方式保留管理费、水电单价的独立配置。 */
-  resolveLeaseTerms(
-    room: Room,
-    masterLease: MasterLease,
-    input: LeaseTermsInput,
-  ): Required<LeaseTermsInput> {
-    const managementFee = input.managementFee ?? 0;
-    if (room.apartment.pricingMode === PricingMode.MANAGEMENT_FEE) {
-      const waterUnitPrice = masterLease.waterUnitPrice;
-      const powerUnitPrice = masterLease.powerUnitPrice;
-      if (waterUnitPrice <= 0 || powerUnitPrice <= 0)
-        throw new BadRequestException('新房源须先配置上游水电结算单价');
-      if (
-        (input.waterUnitPrice !== undefined &&
-          input.waterUnitPrice !== waterUnitPrice) ||
-        (input.powerUnitPrice !== undefined &&
-          input.powerUnitPrice !== powerUnitPrice)
-      )
-        throw new BadRequestException('新签租约不得配置水电加价单价');
-      return {
-        ...input,
-        managementFee,
-        waterUnitPrice,
-        powerUnitPrice,
-      };
-    }
-    if (room.apartment.pricingMode === PricingMode.UTILITY_MARGIN) {
-      if (managementFee !== 0)
-        throw new BadRequestException(
-          '存量房源收益通过水电差价体现，不得另收管理费',
-        );
-      if (!input.waterUnitPrice || !input.powerUnitPrice)
-        throw new BadRequestException('存量房源须填写水电收取单价');
-      return {
-        ...input,
-        managementFee: 0,
-        waterUnitPrice: input.waterUnitPrice,
-        powerUnitPrice: input.powerUnitPrice,
-      };
-    }
-    if (!input.waterUnitPrice || !input.powerUnitPrice)
-      throw new BadRequestException('请填写租客合同中的水电单价');
+  /** 租客收费条款由每份租约独立约定。 */
+  resolveLeaseTerms(input: LeaseTermsInput): Required<LeaseTermsInput> {
+    const { managementFee, waterUnitPrice, powerUnitPrice } = input;
+    if (managementFee === undefined)
+      throw new BadRequestException('请填写租约管理费');
+    if (
+      waterUnitPrice === undefined ||
+      waterUnitPrice <= 0 ||
+      powerUnitPrice === undefined ||
+      powerUnitPrice <= 0
+    )
+      throw new BadRequestException('请填写租约水电单价');
     return {
       ...input,
       managementFee,
-      waterUnitPrice: input.waterUnitPrice,
-      powerUnitPrice: input.powerUnitPrice,
+      waterUnitPrice,
+      powerUnitPrice,
     };
   }
 
@@ -281,11 +250,7 @@ export class LeasesService {
     dto: CreateLeaseDto,
     masterLease: MasterLease,
   ): Promise<Lease> {
-    const room = await manager.getRepository(Room).findOneOrFail({
-      where: { id: dto.roomId },
-      relations: { apartment: true },
-    });
-    const terms = this.resolveLeaseTerms(room, masterLease, dto);
+    const terms = this.resolveLeaseTerms(dto);
     const ended = startOfDay(dto.endDate).isBefore(
       startOfDay(businessDateStart()),
       'day',
@@ -326,7 +291,7 @@ export class LeasesService {
     return lease;
   }
 
-  /** 生效租约变更仍受上游边界和计费模式约束。 */
+  /** 生效租约变更仍受拿房合同期限约束。 */
   async update(
     id: string,
     dto: UpdateLeaseDto,
@@ -362,7 +327,7 @@ export class LeasesService {
             lease.room?.apartment?.currentMasterLeaseId ?? lease.masterLeaseId,
         },
       });
-    const terms = this.resolveLeaseTerms(lease.room, masterLease, {
+    const terms = this.resolveLeaseTerms({
       rentAmount: dto.rentAmount ?? lease.rentAmount,
       managementFee: dto.managementFee ?? lease.managementFee,
       waterUnitPrice: dto.waterUnitPrice ?? lease.waterUnitPrice,

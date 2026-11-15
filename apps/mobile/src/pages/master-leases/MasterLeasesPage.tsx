@@ -79,33 +79,30 @@ export default function MasterLeasesPage() {
   const expiringSoon = expiring.data?.data.expiringSoon ?? [];
   const expired = expiring.data?.data.expired ?? [];
 
-  const pageHeader = (
-    <PageHeader
-      title="拿房合同"
-      right={
-        canManage &&
-        canViewApartments &&
-        canViewLandlords && (
-          <MasterLeaseCreateAction
-            options={apartmentOptions}
-            loading={apartments.isLoading}
-            error={apartments.error}
-            onRetry={() => void apartments.refetch()}
-            onSuccess={async () => {
-              if (canView)
-                await Promise.all([list.refetch(), expiring.refetch()]);
-            }}
-          />
-        )
-      }
+  const createAction = canManage && canViewApartments && canViewLandlords && (
+    <MasterLeaseCreateAction
+      options={apartmentOptions}
+      loading={apartments.isLoading}
+      error={apartments.error}
+      onRetry={() => void apartments.refetch()}
+      onSuccess={async () => {
+        if (canView) await Promise.all([list.refetch(), expiring.refetch()]);
+      }}
     />
+  );
+  const contractHeading = (
+    <div className="page-title">
+      <strong>拿房合同</strong>
+      {createAction}
+    </div>
   );
 
   if (!canView) {
     return (
       <div className="page">
-        {pageHeader}
+        <PageHeader title="房源" />
         <ModuleNav module="property" />
+        {contractHeading}
         <Section title="拿房合同">
           <p className="empty-hint">
             {canManage && canViewApartments && canViewLandlords
@@ -121,8 +118,9 @@ export default function MasterLeasesPage() {
 
   return (
     <div className="page">
-      {pageHeader}
+      <PageHeader title="房源" />
       <ModuleNav module="property" />
+      {contractHeading}
       <Section title="到期看板">
         <AsyncContent
           loading={expiring.isLoading}

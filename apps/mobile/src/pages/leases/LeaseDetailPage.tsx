@@ -1,3 +1,4 @@
+import LeaseChargesSection from './LeaseChargesSection';
 import { Button, Collapse } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -16,25 +17,18 @@ import {
   leaseStatusLabels,
   rentCycleLabels,
 } from '../../lib/labels';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDate, formatMoney } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseEditPopup from './LeaseEditPopup';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
 import LeaseTransferPopup from './LeaseTransferPopup';
 import LeaseContractsSection from './LeaseContractsSection';
+import LeaseDepositsSection from './LeaseDepositsSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
 type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
-
-const depositStatusLabels: Record<string, string> = {
-  UNPAID: '未收',
-  PARTIAL: '部分收付',
-  PAID: '已收付',
-  REFUNDED: '已退还',
-  DEDUCTED: '已抵扣',
-};
 
 /** 合同详情集中展示条款、账单与未完成合同的操作。 */
 export default function LeaseDetailPage() {
@@ -142,8 +136,8 @@ export default function LeaseDetailPage() {
                         value: formatMoney(lease.managementFee),
                       },
                       {
-                        label: '房租 / 钥匙押金',
-                        value: `${formatMoney(lease.depositAmount)} / ${formatMoney(lease.keyDepositAmount)}`,
+                        label: '房租押金',
+                        value: formatMoney(lease.depositAmount),
                       },
                       {
                         label: '水费 / 电费单价',
@@ -179,49 +173,21 @@ export default function LeaseDetailPage() {
                 </div>
               </Section>
             )}
-            {lease.deposits.length > 0 && (
-              <Section title="押金明细">
-                <div className="record-list">
-                  {lease.deposits.map((deposit) => (
-                    <article className="record-row" key={deposit.id}>
-                      <div className="record-row-main">
-                        <strong>
-                          {deposit.type === 'KEY' ? '钥匙押金' : '房间押金'}
-                        </strong>
-                        <StatusTag
-                          status={deposit.status}
-                          label={
-                            depositStatusLabels[deposit.status] ??
-                            deposit.status
-                          }
-                        />
-                      </div>
-                      <div className="record-row-description">
-                        应收 {formatMoney(deposit.amount)} · 已收{' '}
-                        {formatMoney(deposit.paidAmount)} · 已退{' '}
-                        {formatMoney(deposit.refundedAmount)} · 已抵{' '}
-                        {formatMoney(deposit.deductedAmount)}
-                      </div>
-                      {deposit.transactions.map((transaction) => (
-                        <div
-                          className="record-row-description"
-                          key={transaction.id}
-                        >
-                          {transaction.type === 'CHARGE'
-                            ? '收取'
-                            : transaction.type === 'REFUND'
-                              ? '退还'
-                              : '抵扣'}{' '}
-                          {formatMoney(transaction.amount)} ·{' '}
-                          {formatDateTime(transaction.createdAt)}
-                          {transaction.note ? ` · ${transaction.note}` : ''}
-                        </div>
-                      ))}
-                    </article>
-                  ))}
-                </div>
-              </Section>
+            {canViewBills && (
+              <LeaseChargesSection
+                leaseId={lease.id}
+                startDate={lease.startDate}
+                canManageBills={hasPermission(user, 'bill:manage')}
+                active={Boolean(canRenewOrTerminate)}
+              />
             )}
+            <LeaseDepositsSection
+              deposits={lease.deposits}
+              leaseId={lease.id}
+              canViewKeys={canViewBills}
+              canManageKeys={canManage && hasPermission(user, 'bill:manage')}
+              active={Boolean(canRenewOrTerminate)}
+            />
             {canManage && lease.isTerminating && (
               <Section title="退租进度">
                 <p className="empty-hint">

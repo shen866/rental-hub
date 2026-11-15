@@ -1,3 +1,5 @@
+import { LeaseChargesService } from '../../bills';
+import { Lease } from '../entities/lease.entity';
 import { Test } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
@@ -35,7 +37,9 @@ describe('TransferLeaseService', () => {
               ? { apartment: { currentMasterLeaseId: 'master-2' } }
               : entity === MasterLease
                 ? { id: 'master-2', status: MasterLeaseStatus.ACTIVE }
-                : null,
+                : entity === Lease
+                  ? { startDate: new Date('2025-02-16'), rentCycle: 'MONTHLY' }
+                  : null,
           ),
       })),
     } as unknown as EntityManager;
@@ -53,6 +57,7 @@ describe('TransferLeaseService', () => {
     const module = await Test.createTestingModule({
       providers: [
         TransferLeaseService,
+        { provide: LeaseChargesService, useValue: { transfer: jest.fn() } },
         { provide: DataSource, useValue: dataSource },
         { provide: LeaseCheckoutService, useValue: checkout },
         { provide: RenewLeaseService, useValue: renew },
@@ -100,5 +105,15 @@ describe('TransferLeaseService', () => {
       'operator-1',
       manager,
     );
+  });
+  it('周期中途换房在任何结算前拒绝', async () => {
+    await expect(
+      service.execute(
+        'lease-1',
+        { ...dto, terminateDate: '2025-03-14' },
+        'operator-1',
+      ),
+    ).rejects.toThrow('仅支持在租赁周期结束日换房');
+    expect(checkout.terminateLease).not.toHaveBeenCalled();
   });
 });

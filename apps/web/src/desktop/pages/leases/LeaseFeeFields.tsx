@@ -19,7 +19,7 @@ export function LeaseFeeFields({ disabled }: { disabled?: boolean }) {
                 style={{ marginBottom: 0 }}
               >
                 <Input
-                  placeholder="如：宽带费"
+                  placeholder="如：物业费"
                   maxLength={50}
                   style={{ width: 180 }}
                 />

@@ -16,6 +16,7 @@
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
     "@rental-hub/api-client": "workspace:*",
+    "@rental-hub/investment-model": "workspace:*",
     "@tanstack/react-query": "^5.101.4",
     "antd": "^6.6.0",
     "dayjs": "^1.11.21",

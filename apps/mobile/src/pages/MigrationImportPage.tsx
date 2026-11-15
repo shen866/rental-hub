@@ -54,7 +54,6 @@ const fields: Record<Sheet, string[]> = {
     'apartmentCode',
     'apartmentName',
     'address',
-    'pricingMode',
     'landlordName',
     'landlordPhone',
     'startDate',
@@ -66,7 +65,6 @@ const fields: Record<Sheet, string[]> = {
     'escalations',
     'depositAmount',
     'depositPaidAmount',
-    'utilityBillingMode',
     'waterUnitPrice',
     'powerUnitPrice',
     'waterBaseline',
@@ -103,7 +101,6 @@ const fieldLabels: Record<string, string> = {
   apartmentCode: '公寓编号',
   apartmentName: '公寓名称',
   address: '公寓地址',
-  pricingMode: '计费模式',
   landlordName: '房东姓名',
   landlordPhone: '房东手机号',
   startDate: '开始日期',
@@ -115,7 +112,6 @@ const fieldLabels: Record<string, string> = {
   escalations: '租金递增规则 JSON',
   depositAmount: '押金',
   depositPaidAmount: '押金实际余额',
-  utilityBillingMode: '水电结算方式',
   waterUnitPrice: '水费单价',
   powerUnitPrice: '电费单价',
   waterBaseline: '水表上期读数',
@@ -137,7 +133,6 @@ const primaryFields: Record<Sheet, string[]> = {
   apartments: [
     'apartmentCode',
     'apartmentName',
-    'pricingMode',
     'landlordName',
     'startDate',
     'endDate',
@@ -162,7 +157,6 @@ const requiredFields: Record<Sheet, string[]> = {
   apartments: [
     'apartmentCode',
     'apartmentName',
-    'pricingMode',
     'landlordName',
     'startDate',
     'endDate',
@@ -690,13 +684,9 @@ export default function MigrationImportPage() {
                           : 'text'
                     }
                     placeholder={
-                      field === 'pricingMode'
-                        ? '管理费模式 / 存量水电差价'
-                        : field === 'rentCycle'
-                          ? '月付 / 季付 / 年付'
-                          : field === 'utilityBillingMode'
-                            ? '按总表读数 / 按房东账单'
-                            : `请输入${fieldLabels[field] ?? field}`
+                      field === 'rentCycle'
+                        ? '月付 / 季付 / 年付'
+                        : `请输入${fieldLabels[field] ?? field}`
                     }
                   />
                 </Form.Item>
@@ -725,9 +715,7 @@ export default function MigrationImportPage() {
                             placeholder={
                               field === 'rentCycle'
                                 ? '月付 / 季付 / 年付'
-                                : field === 'utilityBillingMode'
-                                  ? '按总表读数 / 按房东账单'
-                                  : '选填'
+                                : '选填'
                             }
                           />
                         )}

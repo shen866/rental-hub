@@ -1,3 +1,4 @@
+import type { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
 import type { BillItem } from '../../bills/entities/bill-item.entity';
 import type { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import type { Lease } from '../../leases/entities/lease.entity';
@@ -18,6 +19,9 @@ export type TerminationContext = {
  * （SettleCheckoutDto）的共有结算字段；terminationReason 由验收单落库值提供
  */
 export type LeaseSettlementInput = {
+  extraFees?: CheckoutExtraFeeDto[];
+  returnedKeyCount?: number;
+  keyRefundAmount?: number;
   rentSettlementMode?: RentSettlementMode;
   dailyRent?: number;
   dailyRentStartDate?: string;

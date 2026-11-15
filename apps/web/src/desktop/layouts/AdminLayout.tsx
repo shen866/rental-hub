@@ -6,6 +6,7 @@ import {
   FileTextOutlined,
   HomeOutlined,
   ImportOutlined,
+  LineChartOutlined,
   MoneyCollectOutlined,
   PayCircleOutlined,
   ProfileOutlined,
@@ -14,16 +15,7 @@ import {
   ToolOutlined,
   WalletOutlined,
 } from '@ant-design/icons';
-import {
-  App,
-  Button,
-  Dropdown,
-  Form,
-  Input,
-  Layout,
-  Modal,
-  Switch,
-} from 'antd';
+import { App, Button, Dropdown, Form, Input, Layout, Modal } from 'antd';
 import type { ReactNode } from 'react';
 import { useState, useMemo, useEffect } from 'react';
 import type { MenuProps } from 'antd';
@@ -34,7 +26,6 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import { useErrorMessage } from '../lib/http';
-import { readTeamMode, writeTeamMode } from '../lib/preferences';
 
 const { Header, Content } = Layout;
 
@@ -49,6 +40,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/master-leases': '拿房合同',
   '/landlords': '房东',
   '/tenants': '租客',
+  '/investments': '投资测算',
   '/payments': '收支流水',
   '/expenses': '应付 · 付款',
   '/deposits': '押金台账',
@@ -67,6 +59,7 @@ const MENU_KEYS = [
   '/master-leases',
   '/landlords',
   '/tenants',
+  '/investments',
   '/payments',
   '/expenses',
   '/deposits',
@@ -111,8 +104,6 @@ export default function AdminLayout() {
   const showError = useErrorMessage();
 
   const [pwdOpen, setPwdOpen] = useState(false);
-  const [prefsOpen, setPrefsOpen] = useState(false);
-  const [teamMode, setTeamMode] = useState(readTeamMode);
   const [pwdForm] = Form.useForm<{
     oldPassword: string;
     newPassword: string;
@@ -222,6 +213,12 @@ export default function AdminLayout() {
             label: '租客',
             path: '/tenants',
           },
+          {
+            key: '/investments',
+            icon: <LineChartOutlined />,
+            label: '投资测算',
+            path: '/investments',
+          },
         ],
       },
       {
@@ -244,16 +241,12 @@ export default function AdminLayout() {
       {
         title: '系统与数据',
         items: [
-          ...(teamMode
-            ? [
-                {
-                  key: '/organization',
-                  icon: <SettingOutlined />,
-                  label: '团队与角色',
-                  path: '/organization',
-                },
-              ]
-            : []),
+          {
+            key: '/organization',
+            icon: <SettingOutlined />,
+            label: '团队与角色',
+            path: '/organization',
+          },
           {
             key: '/imports/migration',
             icon: <ImportOutlined />,
@@ -263,7 +256,7 @@ export default function AdminLayout() {
         ],
       },
     ],
-    [overdueCount, teamMode],
+    [overdueCount],
   );
 
   const activeKey = matchedMenuKey(location.pathname);
@@ -272,14 +265,11 @@ export default function AdminLayout() {
   /** 用户下拉菜单 */
   const userMenu: MenuProps = {
     items: [
-      { key: 'preferences', label: '偏好设置' },
       { key: 'password', label: '修改密码' },
       { key: 'logout', label: '退出登录', danger: true },
     ],
     onClick: ({ key }) => {
-      if (key === 'preferences') {
-        setPrefsOpen(true);
-      } else if (key === 'password') {
+      if (key === 'password') {
         setPwdOpen(true);
       } else if (key === 'logout') {
         signOut();
@@ -380,28 +370,6 @@ export default function AdminLayout() {
           </div>
         </Content>
       </div>
-
-      <Modal
-        title="偏好设置"
-        open={prefsOpen}
-        onCancel={() => setPrefsOpen(false)}
-        footer={null}
-        destroyOnHidden
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Switch
-            checked={teamMode}
-            onChange={(checked) => {
-              setTeamMode(checked);
-              writeTeamMode(checked);
-            }}
-          />
-          <span>团队模式</span>
-        </div>
-        <div className="ux-note" style={{ marginTop: 12 }}>
-          默认按单人使用：隐藏团队与角色入口。将来请人帮忙收租或看报表时打开即可，后端能力不变。
-        </div>
-      </Modal>
 
       <Modal
         title="修改密码"

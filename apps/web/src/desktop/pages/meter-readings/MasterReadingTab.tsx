@@ -8,7 +8,6 @@ import {
   useMasterMeterReadingTasksControllerListTasks,
   useMeterReadingsControllerList,
   type MasterLeaseReadingTaskDto,
-  type RecordMasterMeterReadingResultDto,
 } from '@rental-hub/api-client';
 import { MAX_PAGE_SIZE } from '../../constants/pagination';
 import { usePagination } from '../../hooks/usePagination';
@@ -40,7 +39,7 @@ function masterLeaseLabel(task: MasterLeaseReadingTaskDto): string {
 
 /**
  * 总表抄表 Tab（抄表任务视角）：一条 = 一个拿房合同的某一个应抄月份，只列读数未齐的任务，
- * 已抄月份与房东直缴合同不出现。深链定位（focusMasterLeaseId）：应付页 / 拿房合同详情「去抄表」跳转而来。
+ * 已抄月份不出现。深链定位（focusMasterLeaseId）用于打开指定合同的任务。
  */
 export function MasterReadingTab({
   focusMasterLeaseId,
@@ -98,15 +97,8 @@ export function MasterReadingTab({
 
   const recordMutation = useMasterMeterReadingsControllerRecord({
     mutation: {
-      onSuccess: (result) => {
-        const detail = result.data as
-          RecordMasterMeterReadingResultDto | undefined;
-        const completed = detail?.completedExpenseIds?.length ?? 0;
-        message.success(
-          completed > 0
-            ? `总表读数已录入，${completed} 笔应付水电已完成出账`
-            : '总表读数已录入',
-        );
+      onSuccess: () => {
+        message.success('总表读数已录入');
         setRecording(null);
         void queryClient.invalidateQueries({
           queryKey: getMasterMeterReadingTasksControllerListTasksQueryKey(),
@@ -222,7 +214,7 @@ export function MasterReadingTab({
         nextPowerValue={recording?.nextPowerValue}
         nextPowerMonth={recording?.nextPowerMonth}
         defaultMonth={recording ? dayjs(`${recording.month}-01`) : undefined}
-        descriptionSuffix="；录入后将自动重算待补齐的应付水电。"
+        descriptionSuffix="；读数仅用于记录和对账。"
         onCancel={() => setRecording(null)}
         onSubmit={(payload) => {
           if (!recording) return;

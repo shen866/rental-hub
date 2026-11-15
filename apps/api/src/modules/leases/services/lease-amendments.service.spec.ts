@@ -2,7 +2,6 @@ import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
-import { PricingMode } from '../../apartments/entities/apartment.entity';
 import { Room } from '../../apartments/entities/room.entity';
 import { BillsService } from '../../bills';
 import { Tenant } from '../../tenants/entities/tenant.entity';
@@ -36,7 +35,7 @@ describe('LeasesService 合同变更历史', () => {
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       autoRenew: true,
-      room: { apartment: { pricingMode: PricingMode.UTILITY_MARGIN } },
+      room: { apartment: {} },
     } as Lease;
     leaseRepo = {
       findOne: jest.fn().mockResolvedValue(lease),

@@ -35,6 +35,7 @@ export enum BillSource {
   SETTLEMENT = 'SETTLEMENT',
   DEPOSIT = 'DEPOSIT',
   WORK_ORDER = 'WORK_ORDER',
+  EXTRA = 'EXTRA',
 }
 
 /** 账单：某个账期应向租约收取的一笔款项 */

@@ -1,10 +1,7 @@
 import { Button, Space, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { useExpensesControllerList } from '@rental-hub/api-client';
-import type {
-  Expense,
-  MasterLeaseUtilityBillingMode,
-} from '@rental-hub/api-client';
+import type { Expense } from '@rental-hub/api-client';
 import { EnumStatusTag, ResizableTable } from '../../../components';
 import type { ResizableColumnType } from '../../../components';
 import {
@@ -17,13 +14,7 @@ import { usePagination } from '../../../hooks/usePagination';
 import { useStickyTable } from '../../../hooks/useStickyScroll';
 
 /** 应付记录 Tab（只读）：该拿房合同下的应付列表，付款与录入水电账单统一在「应付 · 付款」页执行 */
-export function ExpensesTab({
-  masterLeaseId,
-  utilityBillingMode,
-}: {
-  masterLeaseId: string;
-  utilityBillingMode?: MasterLeaseUtilityBillingMode;
-}) {
+export function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
   const tableSticky = useStickyTable();
   const navigate = useNavigate();
   const { page, pageSize, pagination } = usePagination();
@@ -87,10 +78,9 @@ export function ExpensesTab({
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Text type="secondary">
-          本 Tab 为只读视图：付款、录入水电账单、生成应付统一在「应付 ·
-          付款」页执行。
-          {utilityBillingMode === 'LANDLORD_BILL' &&
-            '按房东提供的水电账单录入金额，再到应付页付款。'}
+          本 Tab
+          为只读视图：合同租金按周期生成；外部水电账单登记和付款统一在「应付 ·
+          付款」页执行。总表读数用于人工对账。
         </Typography.Text>
         <Button
           type="primary"

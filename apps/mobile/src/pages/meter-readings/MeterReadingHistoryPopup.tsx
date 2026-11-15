@@ -143,7 +143,8 @@ export default function MeterReadingHistoryPopup({
             <h2 className="popup-title">更正抄表读数</h2>
             <p className="popup-subtitle">
               {correcting.meterType === 'WATER' ? '水表' : '电表'} ·{' '}
-              {formatDate(correcting.month)}。更正会留痕并重算关联账单。
+              {formatDate(correcting.month)}。更正会留痕
+              {roomScope ? '并重算关联账单。' : '，不影响房东水电账单。'}
             </p>
             <Form
               initialValues={{ value: String(correcting.value) }}

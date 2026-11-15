@@ -29,7 +29,7 @@ const statusLabels: Record<string, string> = {
 
 /** 展示租客押金和房东押金台账及各自的资金流水。 */
 export default function DepositsPage() {
-  const pageHeader = <PageHeader title={'押金台账'} />;
+  const pageHeader = <PageHeader title="账务" />;
   const { user } = useAuth();
   const canViewTenant = hasPermission(user, 'deposit:view');
   const canViewLandlord = hasPermission(user, 'master_lease:view');

@@ -82,7 +82,7 @@ export default function BillActions({
   const refundable =
     bill.refundAvailable > 0 &&
     (bill.status === 'REFUND_PENDING' ||
-      (bill.source === 'SETTLEMENT' && bill.totalAmount < 0));
+      (['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0));
   const voidable =
     bill.paidAmount === 0 &&
     (bill.status === 'UNPAID' ||
@@ -99,7 +99,7 @@ export default function BillActions({
   const adjustable =
     canManage &&
     !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status) &&
-    ['PERIODIC', 'WORK_ORDER'].includes(bill.source) &&
+    ['PERIODIC', 'WORK_ORDER', 'EXTRA'].includes(bill.source) &&
     bill.items.length > 0 &&
     bill.items.every(
       (item) =>

@@ -8,9 +8,9 @@ import { Expense } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 import { MasterMeterService } from './master-meter.service';
 
-/** 总表更正的独立并发边界：合同、表计、应付必须按固定顺序进入。 */
+/** 总表更正的独立并发边界：合同与表计必须按固定顺序进入。 */
 describe('MasterMeterService correction lock order', () => {
-  it('按 MasterLease → Meter → Expense 执行并返回重算与追回结果', async () => {
+  it('按 MasterLease → Meter 执行，更正不影响应付', async () => {
     const lockOrder: string[] = [];
     const target = {
       id: 'reading',
@@ -79,11 +79,12 @@ describe('MasterMeterService correction lock order', () => {
       'user',
     );
 
-    expect(lockOrder).toEqual(['MasterLease', 'Meter', 'Expense']);
+    expect(lockOrder).toEqual(['MasterLease', 'Meter']);
+    expect(
+      expenseEngine.recalculateMasterLeaseUtilityExpenses,
+    ).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       reading: { value: 120, correctionNote: '录高', correctedById: 'user' },
-      recalculatedExpenseIds: ['expense'],
-      recoveryRequiredExpenseIds: ['recovery'],
     });
   });
 });

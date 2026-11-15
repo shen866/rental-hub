@@ -174,7 +174,10 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-            {bill.source === BillSource.PERIODIC &&
+            {(bill.source === BillSource.PERIODIC ||
+              bill.source === BillSource.EXTRA) &&
+              bill.totalAmount > 0 &&
+              !bill.items?.some((item) => item.category === 'DEPOSIT') &&
               bill.status !== BillStatus.VOID &&
               bill.status !== BillStatus.WRITTEN_OFF &&
               bill.status !== BillStatus.UNVERIFIED && (

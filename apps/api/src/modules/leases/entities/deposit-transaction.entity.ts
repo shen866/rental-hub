@@ -21,8 +21,8 @@ export enum DepositTransactionType {
 /**
  * 收租客押金流水：押金资金事实的唯一事实源。
  * Deposit.paidAmount/refundedAmount/deductedAmount 是流水在事务内重算的冗余快照（§3.2）。
- * DEDUCT 用于续租押金结转（无现金流，method 为空）；退租不再产生抵扣流水，
- * 退租按已收全额记 REFUND（checkoutId 关联验收单，作废重算时负冲）。
+ * DEDUCT 用于续租押金结转和钥匙遗失扣除（无现金流）；
+ * 退租按剩余可退余额记 REFUND（checkoutId 关联验收单，作废重算时负冲）。
  */
 @Entity('deposit_transactions')
 @Index(['depositId', 'createdAt'])

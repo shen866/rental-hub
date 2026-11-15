@@ -2,7 +2,7 @@ import { Form, Input } from 'antd-mobile';
 import {
   investmentNumericFields,
   type InvestmentNumericField,
-} from '../../lib/investment/form-fields';
+} from '@rental-hub/investment-model';
 
 /** 显示一组带取值范围校验的投资测算数值字段。 */
 export default function InvestmentNumericFields({

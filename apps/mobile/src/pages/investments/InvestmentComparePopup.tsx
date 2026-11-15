@@ -2,12 +2,12 @@ import { Button, Collapse, Popup, Selector } from 'antd-mobile';
 import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import { useEffect, useState } from 'react';
 import Section from '../../components/Section';
-import { buildModel } from '../../lib/investment/calc';
-import { scenarioToInputs } from '../../lib/investment/scenario';
 import {
+  buildModel,
   formatInvestmentMoney,
   investmentComparisonMetrics,
-} from '../../lib/investment/summary';
+  scenarioToInputs,
+} from '@rental-hub/investment-model';
 
 /** 两个测算方案的核心指标对比。 */
 export default function InvestmentComparePopup({

@@ -17,7 +17,7 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { Disbursement } from './disbursement.entity';
 import { ExpenseItem } from './expense-item.entity';
 
-/** 应付状态：待付 / 待总表读数 / 已结清 / 已作废（与账单同构，无核销） */
+/** 应付状态：待付 / 待补录外部账单 / 已结清 / 已作废（与账单同构，无核销） */
 export enum ExpenseStatus {
   UNPAID = 'UNPAID',
   PENDING = 'PENDING',
@@ -38,8 +38,7 @@ export enum ExpenseSource {
 
 /**
  * 周期应付账单种类：租金 / 水电。
- * 租金与水电分开成账、分开付款——房东交房租与交水电往往不是一起交，
- * 且水电读数未齐时账单置 PENDING，若与租金同账会导致租金也无法支付。
+ * 租金与外部水电账单分开成账、分开付款。
  * 手工支出与押金账单无此区分（为 null）。
  */
 export enum ExpenseBillKind {

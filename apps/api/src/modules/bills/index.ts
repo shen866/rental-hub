@@ -15,3 +15,4 @@ export {
   rentalMonthIndex,
   rentMonthStart,
 } from './utils/rent-calculator';
+export { LeaseChargesService } from './services/lease-charges.service';

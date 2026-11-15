@@ -36,7 +36,6 @@ import {
   Apartment,
   ApartmentStatus,
   EDITABLE_APARTMENT_STATUSES,
-  PricingMode,
   RENTABLE_APARTMENT_STATUSES,
 } from './entities/apartment.entity';
 
@@ -129,11 +128,7 @@ export class ApartmentsService {
   async create(data: CreateApartmentDto): Promise<Apartment> {
     await this.assertNameUnique(data.name);
     return this.apartmentsRepository.save(
-      this.apartmentsRepository.create({
-        ...data,
-        pricingMode:
-          data.pricingMode ?? PricingMode.UTILITY_MARGIN_AND_MANAGEMENT_FEE,
-      } as Partial<Apartment>),
+      this.apartmentsRepository.create(data),
     );
   }
 

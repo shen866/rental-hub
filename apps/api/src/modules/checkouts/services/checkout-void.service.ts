@@ -1,3 +1,4 @@
+import { KeyDepositsService } from '../../leases';
 import {
   BadRequestException,
   ConflictException,
@@ -40,6 +41,7 @@ export class CheckoutVoidService {
     private readonly settlementBills: SettlementBillService,
     private readonly checkoutQueries: CheckoutQueryService,
     private readonly audit: AuditService,
+    private readonly keyDeposits: KeyDepositsService,
   ) {}
 
   async void(
@@ -130,6 +132,7 @@ export class CheckoutVoidService {
       manager,
     );
     await this.depositService.reverseCheckoutRefunds(checkout.id, manager);
+    await this.keyDeposits.reverseCheckout(checkout.id, manager);
   }
 
   /**

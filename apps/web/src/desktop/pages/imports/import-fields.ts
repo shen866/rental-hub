@@ -22,11 +22,18 @@ export const APARTMENT_SHEET_FIELDS: ImportFieldDef[] = [
   { field: 'rentCycle', label: '付款周期', kind: 'text' },
   { field: 'rentStartDate', label: '起收租日期', kind: 'date' },
   { field: 'depositAmount', label: '付房东押金', kind: 'number' },
-  { field: 'utilityBillingMode', label: '水电结算方式', kind: 'text' },
   { field: 'waterUnitPrice', label: '总表水费单价', kind: 'number' },
   { field: 'powerUnitPrice', label: '总表电费单价', kind: 'number' },
-  { field: 'waterBaseline', label: '总表水表读数', kind: 'number' },
-  { field: 'powerBaseline', label: '总表电表读数', kind: 'number' },
+  {
+    field: 'waterBaseline',
+    label: '总表水表读数（对账，可选）',
+    kind: 'number',
+  },
+  {
+    field: 'powerBaseline',
+    label: '总表电表读数（对账，可选）',
+    kind: 'number',
+  },
   { field: 'note', label: '备注', kind: 'text' },
 ];
 

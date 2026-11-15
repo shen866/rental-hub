@@ -61,7 +61,7 @@ export function MeterReadingTab({ masterLeaseId }: { masterLeaseId: string }) {
       <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
         <Typography.Text type="secondary">
           本 Tab 为只读视图：录入总表读数统一在「抄表」页总表 Tab
-          执行，录入后系统会按总表用量与水电单价自动回写该拿房合同的应付水电。
+          执行，读数仅用于记录和对账。
         </Typography.Text>
         <Button
           type="primary"

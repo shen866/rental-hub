@@ -7,7 +7,6 @@ import {
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import dayjs from 'dayjs';
@@ -32,17 +31,13 @@ import {
   resolveReadingTaskStatus,
 } from '../../../common/utils/reading-task-status';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import {
-  MasterLease,
-  UtilityBillingMode,
-} from '../../master-leases/entities/master-lease.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { CYCLE_MONTHS } from '../../leases/entities/lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { CorrectMasterMeterReadingResultDto } from '../dto/correct-master-meter-reading-result.dto';
 import { MasterLeaseReadingTaskDto } from '../dto/master-lease-reading-task.dto';
 import { ListMasterMeterReadingTasksQueryDto } from '../dto/list-master-meter-reading-tasks-query.dto';
-import { ExpenseCategory } from '../entities/expense-item.entity';
 import { Expense, ExpenseStatus } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
 
@@ -111,11 +106,9 @@ export type RecordMasterMeterReadingInput = {
   powerTransition?: MeterTransitionDto;
 };
 
-/** 总表抄表服务（masterMeter.record）：录入读数并回写应付水电（PENDING→UNPAID） */
+/** 总表抄表服务（masterMeter.record）：仅保存总表读数 */
 @Injectable()
 export class MasterMeterService {
-  private readonly logger = new Logger(MasterMeterService.name);
-
   constructor(
     private readonly dataSource: DataSource,
     private readonly masterLeaseQueries: MasterLeaseQueryService,
@@ -131,7 +124,7 @@ export class MasterMeterService {
     return this.dataSource.getRepository(Expense);
   }
 
-  /** 录入总表读数（归属拿房合同），并自动重试该合同水电金额为 0 的未结清应付 */
+  /** 录入归属拿房合同的总表读数 */
   async record(masterLeaseId: string, input: RecordMasterMeterReadingInput) {
     const masterLease = await this.masterLeaseQueries.findById(masterLeaseId);
     if (!masterLease) throw new NotFoundException('拿房合同不存在');
@@ -168,37 +161,10 @@ export class MasterMeterService {
       },
     );
 
-    // 重试该合同水电金额为 0 的未结清应付
-    const pendingExpenses = await this.expenses().find({
-      where: {
-        masterLeaseId: masterLease.id,
-        status: In([ExpenseStatus.UNPAID, ExpenseStatus.PENDING]),
-        items: { category: ExpenseCategory.UTILITY, amount: 0 },
-      },
-    });
-    const retried = await Promise.all(
-      pendingExpenses.map((expense) =>
-        this.expenseEngine
-          .retryExpenseBilling(expense.id)
-          .catch((error: unknown) => {
-            this.logger.warn(`重试应付 ${expense.id} 出账失败`, error as Error);
-            return null;
-          }),
-      ),
-    );
-
-    return {
-      waterReading,
-      powerReading,
-      masterLease,
-      pendingExpenseCount: pendingExpenses.length,
-      completedExpenseIds: retried
-        .filter((expense): expense is Expense => !!expense)
-        .map((expense) => expense.id),
-    };
+    return { waterReading, powerReading, masterLease };
   }
 
-  /** 更正总表读数，并按 MasterLease → Meter → Expense 锁序重算应付与追回多付差额。 */
+  /** 更正总表读数并保留审计记录。 */
   async correct(
     readingId: string,
     input: CorrectMeterReadingDto,
@@ -226,18 +192,12 @@ export class MasterMeterService {
         reason: input.reason,
         userId,
       });
-      const result =
-        await this.expenseEngine.recalculateMasterLeaseUtilityExpenses(
-          masterLease.id,
-          manager,
-          { reason: input.reason, userId },
-        );
-      return { reading, ...result };
+      return { reading };
     });
   }
 
   /**
-   * 总表抄表任务列表：房东直缴合同排除；每个应抄月份（水电合并）一条，只保留读数未齐的任务。
+   * 总表抄表任务列表：每个应抄月份（水电合并）一条，只保留读数未齐的任务。
    * 生成口径与应付出账引擎一致；并以待抄表应付反查补齐非生效合同、出账日历外的缺读数月份。
    * upcomingDays 控制是否列入未到期任务；masterLeaseId 供深链定位单合同。
    * 排序：缺初始读数 > 任务逾期 > 待抄表，同状态按出账日升序。
@@ -252,7 +212,6 @@ export class MasterMeterService {
       })
     ).filter(
       (masterLease) =>
-        masterLease.utilityBillingMode !== UtilityBillingMode.LANDLORD_BILL &&
         (!query.masterLeaseId || masterLease.id === query.masterLeaseId) &&
         (!query.apartmentId || masterLease.apartmentId === query.apartmentId),
     );
@@ -265,11 +224,7 @@ export class MasterMeterService {
       })
     ).filter((expense) => {
       const masterLease = expense.masterLease;
-      if (
-        !masterLease ||
-        masterLease.utilityBillingMode === UtilityBillingMode.LANDLORD_BILL
-      )
-        return false;
+      if (!masterLease) return false;
       if (query.masterLeaseId)
         return expense.masterLeaseId === query.masterLeaseId;
       if (query.apartmentId && masterLease.apartmentId !== query.apartmentId)

@@ -1,3 +1,4 @@
+import { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
 import {
   Column,
   CreateDateColumn,
@@ -22,6 +23,20 @@ export enum CheckoutStatus {
 /** 退租/退房验收单（双侧共用）：leaseId 与 masterLeaseId 二选一 */
 @Entity('checkouts')
 export class Checkout {
+  @Column('jsonb', { default: () => "'[]'" })
+  extraFees: CheckoutExtraFeeDto[];
+
+  @Column('int', { nullable: true })
+  returnedKeyCount: number | null;
+
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    nullable: true,
+    transformer: decimalTransformer,
+  })
+  keyRefundAmount: number | null;
+
   @PrimaryGeneratedColumn('uuid')
   id: string;
 

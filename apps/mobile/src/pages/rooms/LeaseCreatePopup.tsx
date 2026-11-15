@@ -13,11 +13,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
   leasesControllerCreate,
-  useMasterLeasesControllerList,
   useRoomsControllerListOptions,
   useTenantsControllerCreate,
   useTenantsControllerList,
-  type MasterLease,
   type Room,
   type Tenant,
 } from '@rental-hub/api-client';
@@ -39,7 +37,6 @@ interface LeaseForm {
   waterUnitPrice: string;
   powerUnitPrice: string;
   roomDepositAmount: string;
-  keyDepositAmount: string;
   initialWaterReading: string;
   initialPowerReading: string;
   autoRenew: boolean;
@@ -47,13 +44,12 @@ interface LeaseForm {
 }
 
 const leaseStepFields: Array<Array<keyof LeaseForm>> = [
-  ['tenantId', 'startDate', 'endDate'],
+  ['tenantId', 'startDate', 'endDate', 'autoRenew'],
   [
     'rentCycle',
     'paymentDay',
     'rentAmount',
     'roomDepositAmount',
-    'keyDepositAmount',
     'managementFee',
     'waterUnitPrice',
     'powerUnitPrice',
@@ -114,13 +110,12 @@ export default function LeaseCreatePopup({
       startDate: initialStartDate || today(),
       endDate: initialEndDate || '',
       rentCycle: ['MONTHLY'],
-      paymentDay: String(Number(today().slice(-2))),
+      paymentDay: String(dayjs(initialStartDate || today()).date()),
       rentAmount: '',
       managementFee: '',
       waterUnitPrice: '',
       powerUnitPrice: '',
       roomDepositAmount: '',
-      keyDepositAmount: '0',
       initialWaterReading: '',
       initialPowerReading: '',
       autoRenew: true,
@@ -130,29 +125,12 @@ export default function LeaseCreatePopup({
   const { user } = useAuth();
   const canViewTenants = hasPermission(user, 'lease:view');
   const canManageTenants = hasPermission(user, 'lease:manage');
-  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const tenants = useTenantsControllerList(
     { pageSize: 1000 },
     {
       query: { enabled: visible && canViewTenants },
     },
   );
-  const masterLeases = useMasterLeasesControllerList(
-    { pageSize: 1000 },
-    { query: { enabled: visible && canViewMasterLeases } },
-  );
-
-  const pricingMode = room?.apartment?.pricingMode;
-  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
-  const masterLease = (masterLeases.data?.data.items ?? [])
-    .filter((lease: MasterLease) => lease.apartmentId === room?.apartmentId)
-    .sort((a, b) => {
-      if (a.status === 'ACTIVE' && b.status !== 'ACTIVE') return -1;
-      if (b.status === 'ACTIVE' && a.status !== 'ACTIVE') return 1;
-      return b.createdAt.localeCompare(a.createdAt);
-    })[0];
-
   useEffect(() => {
     if (!visible || !room) return;
     const rent = room.targetRent ?? 0;
@@ -160,25 +138,7 @@ export default function LeaseCreatePopup({
       form.setFieldValue('rentAmount', String(rent));
       form.setFieldValue('roomDepositAmount', String(rent * 2));
     }
-    if (hasUtilityRates && masterLease) {
-      if (
-        !form.getFieldValue('waterUnitPrice') &&
-        masterLease.waterUnitPrice > 0
-      )
-        form.setFieldValue(
-          'waterUnitPrice',
-          String(masterLease.waterUnitPrice),
-        );
-      if (
-        !form.getFieldValue('powerUnitPrice') &&
-        masterLease.powerUnitPrice > 0
-      )
-        form.setFieldValue(
-          'powerUnitPrice',
-          String(masterLease.powerUnitPrice),
-        );
-    }
-  }, [form, hasUtilityRates, masterLease, room, visible]);
+  }, [form, room, visible]);
 
   const mutation = useMutation({
     mutationFn: (data: Parameters<typeof leasesControllerCreate>[0]) =>
@@ -227,6 +187,7 @@ export default function LeaseCreatePopup({
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
+  /** 将签约表单转换为租约请求。 */
   const submit = (values: LeaseForm) => {
     if (!values.tenantId?.[0]) {
       Toast.show('请选择租客');
@@ -245,19 +206,12 @@ export default function LeaseCreatePopup({
       rentCycle: values.rentCycle[0],
       paymentDay: Number(values.paymentDay),
       rentAmount: Number(values.rentAmount),
-      ...(hasManagementFee
-        ? { managementFee: Number(values.managementFee) }
-        : {}),
-      ...(hasUtilityRates
-        ? {
-            waterUnitPrice: Number(values.waterUnitPrice),
-            powerUnitPrice: Number(values.powerUnitPrice),
-          }
-        : {}),
+      managementFee: Number(values.managementFee),
+      waterUnitPrice: Number(values.waterUnitPrice),
+      powerUnitPrice: Number(values.powerUnitPrice),
       ...(values.roomDepositAmount
         ? { roomDepositAmount: Number(values.roomDepositAmount) }
         : {}),
-      keyDepositAmount: Number(values.keyDepositAmount || 0),
       initialWaterReading: Number(values.initialWaterReading),
       initialPowerReading: Number(values.initialPowerReading),
       autoRenew: values.autoRenew,
@@ -300,9 +254,6 @@ export default function LeaseCreatePopup({
       >
         <div className="form-popup">
           <h2 className="popup-title">立即签约</h2>
-          <p className="popup-subtitle">
-            只需填写入住事实；押金留空按两个月租金自动计算。
-          </p>
           <div className="workflow-step-indicator" aria-label="签约步骤">
             {leaseStepTitles.map((title, index) => (
               <span
@@ -327,12 +278,11 @@ export default function LeaseCreatePopup({
             initialValues={{
               startDate: today(),
               rentCycle: ['MONTHLY'],
-              paymentDay: String(Number(today().slice(-2))),
+              paymentDay: String(dayjs(initialStartDate || today()).date()),
               managementFee: '0',
-              waterUnitPrice: masterLease?.waterUnitPrice?.toString() ?? '',
-              powerUnitPrice: masterLease?.powerUnitPrice?.toString() ?? '',
+              waterUnitPrice: '',
+              powerUnitPrice: '',
               roomDepositAmount: '',
-              keyDepositAmount: '0',
               autoRenew: true,
             }}
             onFinish={submit}
@@ -398,31 +348,64 @@ export default function LeaseCreatePopup({
               >
                 <DateField
                   maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
+                  onChange={(value) => {
+                    form.setFieldValue(
+                      'paymentDay',
+                      String(dayjs(value).date()),
+                    );
+                    if (
+                      leaseEnd &&
+                      !dayjs(leaseEnd).isAfter(dayjs(value), 'day')
+                    ) {
+                      form.setFieldValue('endDate', '');
+                    }
+                  }}
                 />
               </Form.Item>
               <Form.Item
                 name="endDate"
                 label="结束日期"
-                rules={[{ required: true, message: '请选择结束日期' }]}
+                dependencies={['startDate']}
+                rules={[
+                  { required: true, message: '请选择结束日期' },
+                  {
+                    validator: (_, value: string) =>
+                      !value ||
+                      dayjs(value).isAfter(
+                        dayjs(form.getFieldValue('startDate') as string),
+                        'day',
+                      )
+                        ? Promise.resolve()
+                        : Promise.reject(new Error('结束日期必须晚于起租日期')),
+                  },
+                ]}
               >
-                <DateField />
+                <DateField
+                  minDate={dayjs(leaseStart || today())
+                    .add(1, 'day')
+                    .format('YYYY-MM-DD')}
+                />
+              </Form.Item>
+              <Form.Item
+                name="autoRenew"
+                label="到期自动续租"
+                valuePropName="checked"
+                extra="开启后，到期且双方未提出退租时自动转入不定期。"
+              >
+                <Switch />
               </Form.Item>
             </div>
             <div style={{ display: step === 1 ? 'block' : 'none' }}>
               <Form.Item name="rentCycle" label="付款周期">
                 <Selector
                   className="mobile-selector"
-                  options={[
-                    { label: '月付', value: 'MONTHLY' },
-                    { label: '季付', value: 'QUARTERLY' },
-                    { label: '年付', value: 'YEARLY' },
-                  ]}
+                  options={[{ label: '月付', value: 'MONTHLY' }]}
                 />
               </Form.Item>
               <Form.Item
                 name="paymentDay"
                 label="每期付款日"
-                extra="默认与起租日相同，可按合同约定调整"
+                extra="默认与起租日相同"
                 rules={[{ required: true, message: '请输入每期付款日' }]}
               >
                 <Input type="number" inputMode="numeric" min={1} max={31} />
@@ -440,65 +423,30 @@ export default function LeaseCreatePopup({
               >
                 <Input type="number" inputMode="decimal" />
               </Form.Item>
-              <Form.Item name="keyDepositAmount" label="钥匙押金">
+              <Form.Item
+                name="managementFee"
+                label="每期管理费（元）"
+                rules={[{ required: true, message: '请输入管理费，可填 0' }]}
+              >
                 <Input type="number" inputMode="decimal" min={0} />
               </Form.Item>
-              {hasManagementFee && (
-                <Form.Item
-                  name="managementFee"
-                  label="每期管理费（元）"
-                  rules={[{ required: true, message: '请输入管理费' }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0.01} />
-                </Form.Item>
-              )}
-              {hasUtilityRates && (
-                <>
-                  <Form.Item
-                    name="waterUnitPrice"
-                    label="水费单价（元/吨）"
-                    rules={[{ required: true, message: '请输入水费单价' }]}
-                    extra={
-                      masterLease
-                        ? `默认取拿房合同单价 ${masterLease.waterUnitPrice}`
-                        : '请填写本租约水费单价'
-                    }
-                  >
-                    <Input type="number" inputMode="decimal" />
-                  </Form.Item>
-                  <Form.Item
-                    name="powerUnitPrice"
-                    label="电费单价（元/度）"
-                    rules={[{ required: true, message: '请输入电费单价' }]}
-                    extra={
-                      masterLease
-                        ? `默认取拿房合同单价 ${masterLease.powerUnitPrice}`
-                        : '请填写本租约电费单价'
-                    }
-                  >
-                    <Input type="number" inputMode="decimal" />
-                  </Form.Item>
-                </>
-              )}
-            </div>
-            <div style={{ display: step === 2 ? 'block' : 'none' }}>
               <Form.Item
-                name="initialWaterReading"
-                label="入住当天水表底数（吨）"
-                rules={[{ required: true, message: '请填写水表底数' }]}
+                name="waterUnitPrice"
+                label="水费单价（元/吨）"
+                rules={[{ required: true, message: '请输入水费单价' }]}
               >
-                <Input type="number" inputMode="decimal" />
+                <Input type="number" inputMode="decimal" min={0.01} />
               </Form.Item>
               <Form.Item
-                name="initialPowerReading"
-                label="入住当天电表底数（度）"
-                rules={[{ required: true, message: '请填写电表底数' }]}
+                name="powerUnitPrice"
+                label="电费单价（元/度）"
+                rules={[{ required: true, message: '请输入电费单价' }]}
               >
-                <Input type="number" inputMode="decimal" />
+                <Input type="number" inputMode="decimal" min={0.01} />
               </Form.Item>
               <div style={{ marginTop: 16 }}>
                 <div className="metric-label" style={{ marginBottom: 8 }}>
-                  其他固定费用（可选）
+                  合同约定固定费用（可选）
                 </div>
                 {fees.map((fee, index) => (
                   <div
@@ -506,7 +454,7 @@ export default function LeaseCreatePopup({
                     style={{ display: 'flex', gap: 8, marginBottom: 8 }}
                   >
                     <Input
-                      placeholder="名称，如宽带费"
+                      placeholder="名称，如物业费"
                       value={fee.name}
                       onChange={(value) =>
                         setFees((prev) =>
@@ -551,13 +499,21 @@ export default function LeaseCreatePopup({
                   添加固定费用
                 </Button>
               </div>
+            </div>
+            <div style={{ display: step === 2 ? 'block' : 'none' }}>
               <Form.Item
-                name="autoRenew"
-                label="到期自动续租"
-                valuePropName="checked"
-                extra="开启后，到期且双方未提出退租时自动转入不定期。"
+                name="initialWaterReading"
+                label="入住当天水表底数（吨）"
+                rules={[{ required: true, message: '请填写水表底数' }]}
               >
-                <Switch />
+                <Input type="number" inputMode="decimal" />
+              </Form.Item>
+              <Form.Item
+                name="initialPowerReading"
+                label="入住当天电表底数（度）"
+                rules={[{ required: true, message: '请填写电表底数' }]}
+              >
+                <Input type="number" inputMode="decimal" />
               </Form.Item>
               <Form.Item name="note" label="备注（可选）">
                 <Input maxLength={200} />

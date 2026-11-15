@@ -24,7 +24,7 @@ import { hasPermission } from '../lib/permissions';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
-  const pageHeader = <PageHeader title={'收支流水'} />;
+  const pageHeader = <PageHeader title="账务" />;
   const { user } = useAuth();
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');

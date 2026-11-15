@@ -1,3 +1,7 @@
+import { LeaseChargesController } from './controllers/lease-charges.controller';
+import { LeaseChargesService } from './services/lease-charges.service';
+import { ExtraBillsService } from './services/extra-bills.service';
+import { LeaseCharge } from './entities/lease-charge.entity';
 import { BillRefund } from './entities/bill-refund.entity';
 import { BillAdjustmentsService } from './services/bill-adjustments.service';
 import { BillAudit } from './entities/bill-audit.entity';
@@ -41,6 +45,7 @@ import { PaymentsController } from './controllers/payments.controller';
     LeaseBillingCursorModule,
     LeaseLifecycleModule,
     TypeOrmModule.forFeature([
+      LeaseCharge,
       BillingAttempt,
       BillRefund,
       BillAudit,
@@ -54,12 +59,15 @@ import { PaymentsController } from './controllers/payments.controller';
     ]),
   ],
   controllers: [
+    LeaseChargesController,
     BillsController,
     MeterReadingsController,
     LeasePaymentsController,
     PaymentsController,
   ],
   providers: [
+    LeaseChargesService,
+    ExtraBillsService,
     BillAdjustmentsService,
     BillingEngineService,
     PaymentsService,
@@ -70,6 +78,7 @@ import { PaymentsController } from './controllers/payments.controller';
     BillingEventListener,
   ],
   exports: [
+    LeaseChargesService,
     BillingEngineService,
     MeterReadingsService,
     SettlementBillService,

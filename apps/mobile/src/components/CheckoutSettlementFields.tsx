@@ -1,3 +1,5 @@
+import CheckoutKeyCountField from './CheckoutKeyCountField';
+import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
 import { Form, Input, Selector, TextArea } from 'antd-mobile';
 import type { CheckoutSettlementFormValues } from '../lib/checkout-settlement';
 import { paymentMethodLabels } from '../lib/labels';
@@ -14,7 +16,15 @@ const directionOptions = [
 ];
 
 /** 退租结算与换房共用的验收、租金及现场收退字段。 */
-export default function CheckoutSettlementFields({ step }: { step: 0 | 1 }) {
+export default function CheckoutSettlementFields({
+  step,
+  allowDaily = true,
+  leaseId,
+}: {
+  step: 0 | 1;
+  allowDaily?: boolean;
+  leaseId: string;
+}) {
   return (
     <>
       <div style={{ display: step === 0 ? 'block' : 'none' }}>
@@ -27,7 +37,7 @@ export default function CheckoutSettlementFields({ step }: { step: 0 | 1 }) {
             className="mobile-selector"
             options={[
               { label: '按月结算（当月不退）', value: 'MONTHLY' },
-              { label: '转日租结算', value: 'DAILY' },
+              ...(allowDaily ? [{ label: '转日租结算', value: 'DAILY' }] : []),
             ]}
           />
         </Form.Item>
@@ -87,6 +97,8 @@ export default function CheckoutSettlementFields({ step }: { step: 0 | 1 }) {
         <Form.Item name="damageDeduction" label="损坏扣款（元）">
           <Input type="number" inputMode="decimal" min={0} step={0.01} />
         </Form.Item>
+        <CheckoutKeyCountField leaseId={leaseId} />
+        <CheckoutExtraFeeFields />
         <Form.Item name="inspectionNote" label="验收说明（可选）">
           <TextArea
             placeholder="请输入房屋验收情况"

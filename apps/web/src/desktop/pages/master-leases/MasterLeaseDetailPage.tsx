@@ -102,8 +102,6 @@ export default function MasterLeaseDetailPage() {
   }
 
   const canTerminate = lease.status !== 'TERMINATED' && !lease.isTerminating;
-  // 旧数据可能无该字段，缺省视为抄表结算
-  const isMetered = lease.utilityBillingMode !== 'LANDLORD_BILL';
 
   return (
     <Space direction="vertical" size={16} style={{ width: '100%' }}>
@@ -175,16 +173,6 @@ export default function MasterLeaseDetailPage() {
                   <Descriptions.Item label="付房东押金">
                     {formatAmount(lease.depositAmount)}
                   </Descriptions.Item>
-                  {isMetered && (
-                    <>
-                      <Descriptions.Item label="水费单价">
-                        {formatAmount(lease.waterUnitPrice)}
-                      </Descriptions.Item>
-                      <Descriptions.Item label="电费单价">
-                        {formatAmount(lease.powerUnitPrice)}
-                      </Descriptions.Item>
-                    </>
-                  )}
                   {lease.freeRentDays > 0 && (
                     <Descriptions.Item label="免租天数（历史）">
                       {lease.freeRentDays} 天
@@ -213,24 +201,15 @@ export default function MasterLeaseDetailPage() {
               label: '押金',
               children: <DepositTab masterLeaseId={id} />,
             },
-            ...(isMetered
-              ? [
-                  {
-                    key: 'meter',
-                    label: '总表抄表',
-                    children: <MeterReadingTab masterLeaseId={id} />,
-                  },
-                ]
-              : []),
+            {
+              key: 'meter',
+              label: '总表抄表',
+              children: <MeterReadingTab masterLeaseId={id} />,
+            },
             {
               key: 'expenses',
               label: '应付记录',
-              children: (
-                <ExpensesTab
-                  masterLeaseId={id}
-                  utilityBillingMode={lease.utilityBillingMode}
-                />
-              ),
+              children: <ExpensesTab masterLeaseId={id} />,
             },
           ]}
         />

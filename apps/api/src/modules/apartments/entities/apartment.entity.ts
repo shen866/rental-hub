@@ -11,12 +11,6 @@ import {
 } from 'typeorm';
 import { Room } from './room.entity';
 
-export enum PricingMode {
-  UTILITY_MARGIN = 'UTILITY_MARGIN',
-  MANAGEMENT_FEE = 'MANAGEMENT_FEE',
-  UTILITY_MARGIN_AND_MANAGEMENT_FEE = 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
-}
-
 /** 公寓使用权随拿房合同生效、到期和终止变化。 */
 export enum ApartmentStatus {
   /** 尚无生效拿房合同，可维护房间评估收益。 */
@@ -62,13 +56,6 @@ export class Apartment {
 
   @Column()
   address: string;
-
-  @Column({
-    type: 'enum',
-    enum: PricingMode,
-    default: PricingMode.UTILITY_MARGIN_AND_MANAGEMENT_FEE,
-  })
-  pricingMode: PricingMode;
 
   /** 当前生效的拿房合同（由 masterLease.activate 写入、terminate 清空） */
   @Column({ type: 'varchar', nullable: true })

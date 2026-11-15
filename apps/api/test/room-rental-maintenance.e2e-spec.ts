@@ -221,6 +221,14 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .set(headers)
       .expect(200);
     expect(room.body.data.rentalStatus).toBe('RENTED');
+    const detail = await f.req
+      .get(`/api/v1/staff/leases/${result.body.data.id}`)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data.deposits).not.toHaveLength(0);
+    for (const deposit of detail.body.data.deposits) {
+      expect(deposit.transactions).toEqual([]);
+    }
   });
 
   it('原合同续约保留 id、编号、押金与账单，记录条款变更', async () => {

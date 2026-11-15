@@ -87,6 +87,21 @@ describe('ManualExpensesService.create（登记即完成支出）', () => {
     );
   });
 
+  it('登记未付款的房东账单时不产生付款流水', async () => {
+    expenseRepo.findOne.mockResolvedValue({
+      id: 'e1',
+      status: ExpenseStatus.UNPAID,
+      paidAmount: 0,
+    });
+    const result = await service.create(
+      { ...dto, expenseCategory: '房东水电', paid: false },
+      'op1',
+    );
+
+    expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
+    expect(result.status).toBe(ExpenseStatus.UNPAID);
+  });
+
   it('期初应付把历史已付同时写入快照与 openingPaidAmount', async () => {
     await service.createOpeningPayable(
       {

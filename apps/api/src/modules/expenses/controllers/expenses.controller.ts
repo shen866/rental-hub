@@ -126,10 +126,10 @@ export class ExpensesController {
 
   @Post(':id/utility-bill')
   @RequirePermissions(PERMISSIONS.EXPENSE_MANAGE)
-  @ApiOperation({ summary: '录入房东水电账单（房东直缴合同，PENDING→UNPAID）' })
+  @ApiOperation({ summary: '补录外部水电账单金额（PENDING→UNPAID）' })
   @ApiNotFoundResponse({ description: '应付账单不存在' })
   @ApiBadRequestResponse({
-    description: '当前应付状态不允许录入水电账单，或合同为抄表结算',
+    description: '应付状态不允许补录、应付未关联拿房合同或金额不合法',
   })
   recordUtilityBill(
     @Param('id', ParseUUIDPipe) id: string,

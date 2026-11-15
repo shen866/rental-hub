@@ -16,7 +16,7 @@ export class VoidExpenseResponseDto {
   /** 应付截止日期 */
   dueDate: Date;
 
-  /** 应付状态：待付 / 待总表读数 / 已结清 / 已作废 */
+  /** 应付状态：待付 / 待补录外部账单 / 已结清 / 已作废 */
   status: ExpenseStatus;
 
   totalAmount: number;

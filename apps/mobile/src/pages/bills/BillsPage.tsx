@@ -135,23 +135,22 @@ export default function BillsPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="账务"
-        right={
-          canManage && (
-            <Button
-              size="small"
-              color="primary"
-              loading={generate.isPending}
-              disabled={generate.isPending}
-              onClick={() => void generateBills()}
-            >
-              生成账单
-            </Button>
-          )
-        }
-      />
+      <PageHeader title="账务" />
       <ModuleNav module="finance" />
+      <div className="page-title">
+        <strong>应收账单</strong>
+        {canManage && (
+          <Button
+            size="small"
+            color="primary"
+            loading={generate.isPending}
+            disabled={generate.isPending}
+            onClick={() => void generateBills()}
+          >
+            生成账单
+          </Button>
+        )}
+      </div>
       {!canView ? (
         <Section title="账单">
           {canManage ? (

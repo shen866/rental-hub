@@ -11,10 +11,4 @@ export class RecordMasterMeterReadingResultDto {
 
   /** 读数归属的拿房合同 */
   masterLease: MasterLease;
-
-  /** 触发重试的待出账应付数（水电金额为 0 的未结清应付） */
-  pendingExpenseCount: number;
-
-  /** 重试后完成出账的应付 id 列表 */
-  completedExpenseIds: string[];
 }

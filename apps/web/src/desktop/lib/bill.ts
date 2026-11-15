@@ -83,6 +83,7 @@ export function billRemaining(bill: Bill): number {
 export function isRefundDueBill(bill: Bill): boolean {
   return (
     (bill.source === BillSource.SETTLEMENT ||
+      bill.source === BillSource.EXTRA ||
       bill.status === BillStatus.REFUND_PENDING) &&
     billRemaining(bill) < 0
   );

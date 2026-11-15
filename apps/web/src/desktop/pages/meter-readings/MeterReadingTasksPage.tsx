@@ -76,7 +76,7 @@ export default function MeterReadingTasksPage({
       {!embedded && (
         <PageHeader
           title="抄表"
-          sub="分表用于生成租客水电账单，总表用于生成房东水电应付；支持批量与历史月份补录。"
+          sub="分表用于生成租客水电账单，总表读数用于记录和对账；支持历史月份补录。"
         />
       )}
       {embedded ? content : <PageCard>{content}</PageCard>}

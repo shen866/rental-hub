@@ -151,8 +151,8 @@ export default function CheckoutDetailPage() {
                         value: formatMoney(lease?.rentAmount),
                       },
                       {
-                        label: '房租 / 钥匙押金',
-                        value: `${formatMoney(lease?.depositAmount)} / ${formatMoney(lease?.keyDepositAmount)}`,
+                        label: '合同房租押金',
+                        value: formatMoney(lease?.depositAmount),
                       },
                       {
                         label: '水费 / 电费单价',

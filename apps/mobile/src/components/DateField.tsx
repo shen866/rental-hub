@@ -1,4 +1,4 @@
-import { Button, DatePicker } from 'antd-mobile';
+import { Button, DatePicker, type DatePickerProps } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 
@@ -7,12 +7,16 @@ export default function DateField({
   value,
   onChange = () => undefined,
   placeholder = '请选择日期',
+  filter,
+  minDate,
   maxDate,
   labelledBy,
 }: {
   value?: string;
   onChange?: (value: string) => void;
   placeholder?: string;
+  filter?: DatePickerProps['filter'];
+  minDate?: string;
   maxDate?: string;
   labelledBy?: string;
 }) {
@@ -32,9 +36,11 @@ export default function DateField({
         {value || placeholder}
       </Button>
       <DatePicker
+        filter={filter}
+        min={minDate ? dayjs(minDate).toDate() : undefined}
         max={maxDate ? dayjs(maxDate).toDate() : undefined}
         visible={visible}
-        value={value ? dayjs(value).toDate() : dayjs().toDate()}
+        value={dayjs(value || minDate || dayjs().format('YYYY-MM-DD')).toDate()}
         onClose={() => setVisible(false)}
         onConfirm={(date) => {
           onChange(dayjs(date).format('YYYY-MM-DD'));

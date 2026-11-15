@@ -1,0 +1,109 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
+import { User } from '../../identity/entities/user.entity';
+import { PERMISSIONS } from '../../identity/permissions.constants';
+import { KeyRecord } from '../../leases/entities/key-record.entity';
+import { LeaseCharge } from '../entities/lease-charge.entity';
+import { Bill } from '../entities/bill.entity';
+import {
+  ChangeLeaseChargePriceDto,
+  CreateLeaseChargeDto,
+  CreateIncidentalFeeDto,
+  IssueKeysDto,
+  ReturnKeysDto,
+  StopLeaseChargeDto,
+  LeaseChargesSummaryDto,
+} from '../dto/lease-charges.dto';
+import { LeaseChargesService } from '../services/lease-charges.service';
+
+@ApiTags('LeaseCharges')
+@Controller('staff/leases/:leaseId/charges')
+export class LeaseChargesController {
+  constructor(private readonly service: LeaseChargesService) {}
+
+  @Get()
+  @RequirePermissions(PERMISSIONS.LEASE_VIEW, PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '租约关联服务及钥匙交付记录' })
+  @ApiOkResponse({ type: LeaseChargesSummaryDto })
+  summary(@Param('leaseId', ParseUUIDPipe) leaseId: string) {
+    return this.service.summary(leaseId);
+  }
+
+  @Post('recurring')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: LeaseCharge })
+  create(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Body() dto: CreateLeaseChargeDto,
+  ) {
+    return this.service.create(leaseId, dto);
+  }
+
+  @Post('recurring/:id/stop')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: LeaseCharge })
+  stop(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: StopLeaseChargeDto,
+  ) {
+    return this.service.stop(leaseId, id, dto.stopDate);
+  }
+
+  @Post('recurring/:id/price')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: LeaseCharge })
+  changePrice(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ChangeLeaseChargePriceDto,
+  ) {
+    return this.service.changePrice(leaseId, id, dto.monthlyAmount);
+  }
+
+  @Post('incidental')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: Bill })
+  incidental(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Body() dto: CreateIncidentalFeeDto,
+  ) {
+    return this.service.incidental(leaseId, dto);
+  }
+
+  @Post('keys')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: KeyRecord })
+  issue(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Body() dto: IssueKeysDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.service.issue(leaseId, dto, user.id);
+  }
+
+  @Post('keys/return')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.BILL_MANAGE)
+  @ApiCreatedResponse({ type: KeyRecord })
+  returnKeys(
+    @Param('leaseId', ParseUUIDPipe) leaseId: string,
+    @Body() dto: ReturnKeysDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.service.returnKeys(leaseId, dto, user.id);
+  }
+}

@@ -260,7 +260,6 @@ export default function MasterLeaseListPage() {
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
         depositAmount: values.depositAmount,
-        utilityBillingMode: 'LANDLORD_BILL',
         ...(values.rentStartDate
           ? { rentStartDate: values.rentStartDate.format('YYYY-MM-DD') }
           : {}),

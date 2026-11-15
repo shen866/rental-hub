@@ -63,7 +63,15 @@ export default function LeaseCreatePage() {
                 labelledBy="lease-start-label"
                 maxDate={dayjs().add(7, 'day').format('YYYY-MM-DD')}
                 value={leaseStart}
-                onChange={setLeaseStart}
+                onChange={(value) => {
+                  setLeaseStart(value);
+                  if (
+                    leaseEnd &&
+                    !dayjs(leaseEnd).isAfter(dayjs(value), 'day')
+                  ) {
+                    setLeaseEnd('');
+                  }
+                }}
               />
             </div>
             <div className="date-filter-field">
@@ -72,6 +80,7 @@ export default function LeaseCreatePage() {
               </span>
               <DateField
                 labelledBy="lease-end-label"
+                minDate={dayjs(leaseStart).add(1, 'day').format('YYYY-MM-DD')}
                 value={leaseEnd}
                 onChange={setLeaseEnd}
               />

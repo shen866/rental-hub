@@ -1,0 +1,14 @@
+{
+  "name": "@rental-hub/investment-model",
+  "version": "0.0.1",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./calc": "./src/calc.ts",
+    "./form-fields": "./src/form-fields.ts",
+    "./summary": "./src/summary.ts",
+    "./scenario": "./src/scenario.ts"
+  }
+}

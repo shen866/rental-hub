@@ -8,7 +8,6 @@ import { LandlordDepositTransactionType } from '../../master-leases/entities/lan
 import {
   MasterLease,
   MasterLeaseStatus,
-  UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 
 jest.mock('../../bills', () => {
@@ -313,7 +312,6 @@ describe('ApartmentMasterLeaseImporter.check', () => {
       .mockResolvedValueOnce(null);
     const errors = await importer.check(manager, [
       row({
-        utilityBillingMode: '抄表结算',
         waterUnitPrice: 4,
         powerUnitPrice: 0.8,
         waterBaseline: 128,
@@ -355,7 +353,6 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     // 起收租日期缺省取合同开始日期
     expect(leaseSave.rentStartDate).toEqual(new Date('2024-03-01T00:00:00Z'));
     expect(leaseSave.rentCycle).toBe(RentCycle.MONTHLY);
-    expect(leaseSave.utilityBillingMode).toBe(UtilityBillingMode.LANDLORD_BILL);
 
     expect(apartmentsService.setCurrentMasterLease).toHaveBeenCalledWith(
       'saved-1',
@@ -456,14 +453,13 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
     expect(landlordDepositService.create).not.toHaveBeenCalled();
   });
 
-  it('抄表结算基线读数记在接管月并归属新合同，水电自此接续', async () => {
+  it('总表基线读数记在接管月并归属新合同，用于后续对账', async () => {
     const { manager, importer } = setup();
     await importer.execute(
       manager,
       [
         row({
           startDate: '2024-03-20',
-          utilityBillingMode: '抄表结算',
           waterUnitPrice: 4,
           powerUnitPrice: 0.8,
           waterBaseline: 128,
@@ -521,7 +517,6 @@ describe('ApartmentMasterLeaseImporter.execute', () => {
       [
         row({
           landlordPhone: undefined,
-          utilityBillingMode: '抄表结算',
           waterUnitPrice: 4,
           powerUnitPrice: 0.8,
         }),

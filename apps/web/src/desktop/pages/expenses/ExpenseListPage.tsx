@@ -1,7 +1,7 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Typography } from 'antd';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerList,
@@ -39,16 +39,14 @@ import type { ResizableColumnType } from '../../components';
 import { BillingFailuresBanner } from '../../components/BillingFailures';
 import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
-import {
-  ExpenseHistoryModal,
-  ManualExpenseAdjustModal,
-  ManualExpenseModal,
-} from './ManualExpenseModal';
+import { ManualExpenseModal } from './ManualExpenseModal';
+import { ManualExpenseAdjustModal } from './ManualExpenseAdjustModal';
+import { ExpenseHistoryModal } from './ExpenseHistoryModal';
 import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
 import { GenerateExpenseModal } from './GenerateExpenseModal';
 import { UtilityBillModal } from './UtilityBillModal';
 
-/** 应付列表视图：待办（未付+待抄表）为默认口径 */
+/** 应付列表视图：待办（未付+待补录外部账单）为默认口径 */
 const EXPENSE_VIEW_ITEMS = [
   { key: 'ALL', label: '全部' },
   { key: 'TODO', label: '待办' },
@@ -74,7 +72,6 @@ export default function ExpenseListPage() {
   const tableSticky = useStickyTable();
   const { message } = App.useApp();
   const showError = useErrorMessage();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [view, setView] = useState<ExpensesControllerListView>('TODO');
@@ -271,8 +268,7 @@ export default function ExpenseListPage() {
       minWidth: 200,
       fixed: 'right',
       render: (_, record) => {
-        const canPay =
-          record.status === 'UNPAID' || record.status === 'PENDING';
+        const canPay = record.status === 'UNPAID';
         const isZeroPaid =
           record.status === 'PAID' &&
           record.totalAmount === 0 &&
@@ -281,15 +277,11 @@ export default function ExpenseListPage() {
         const hasCashFlow =
           (record.disbursements ?? []).length > 0 || record.paidAmount !== 0;
         const canVoid = (canPay || isZeroPaid) && !hasCashFlow;
-        // 房东直缴的待录账应付，按房东账单录入水电金额
+        // 旧版待录账应付通过外部账单补录金额
         const canRecordUtilityBill =
           record.status === 'PENDING' &&
-          record.masterLease?.utilityBillingMode === 'LANDLORD_BILL';
-        // 抄表结算的待抄表应付，录入总表读数补齐水电
-        const canBackfillUtility =
-          record.status === 'PENDING' &&
-          !!record.masterLease &&
-          record.masterLease.utilityBillingMode !== 'LANDLORD_BILL';
+          !!record.masterLeaseId &&
+          !!record.masterLease;
         // 手工支出走带版本与原因的调整流程，不走普通覆盖
         const canAdjust =
           record.source === 'MANUAL' && record.status !== 'VOID';
@@ -308,20 +300,7 @@ export default function ExpenseListPage() {
                 size="small"
                 onClick={() => setUtilityBillTarget(record)}
               >
-                录入水电账单
-              </Button>
-            )}
-            {canBackfillUtility && (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => {
-                  void navigate(
-                    `/meter-readings?tab=master&masterLeaseId=${record.masterLeaseId}`,
-                  );
-                }}
-              >
-                去抄表补录
+                补录外部水电账单
               </Button>
             )}
             {canAdjust && (

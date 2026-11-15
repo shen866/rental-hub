@@ -22,7 +22,10 @@ function getActiveTabKey(pathname: string) {
   if (
     pathname === '/' ||
     pathname.startsWith('/reminders') ||
-    pathname === '/apartment-operations'
+    pathname === '/apartment-operations' ||
+    pathname.startsWith('/landlords') ||
+    pathname.startsWith('/tenants') ||
+    pathname.startsWith('/investments')
   )
     return '/';
   if (

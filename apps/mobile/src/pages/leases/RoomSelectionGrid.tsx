@@ -1,4 +1,4 @@
-import { Empty, SearchBar } from 'antd-mobile';
+import { Empty, SearchBar, Selector } from 'antd-mobile';
 import { useState } from 'react';
 import type { RoomOptionDto } from '@rental-hub/api-client';
 import { formatMoney } from '../../lib/format';
@@ -32,6 +32,7 @@ export default function RoomSelectionGrid({
   rooms: RoomOptionDto[];
   onSelect: (id: string) => void;
 }) {
+  const [view, setView] = useState<'compact' | 'expanded'>('compact');
   const [keyword, setKeyword] = useState('');
   const groups = groupAvailableRooms(rooms, keyword);
   return (
@@ -41,6 +42,18 @@ export default function RoomSelectionGrid({
         placeholder="搜索公寓或房号"
         value={keyword}
         onChange={setKeyword}
+      />
+      <Selector
+        className="room-selection-view"
+        aria-label="房间卡片视图"
+        value={[view]}
+        options={[
+          { label: '小卡片', value: 'compact' },
+          { label: '大卡片', value: 'expanded' },
+        ]}
+        onChange={(values) => {
+          if (values[0]) setView(values[0]);
+        }}
       />
       {groups.map(([id, group]) => (
         <section
@@ -52,7 +65,9 @@ export default function RoomSelectionGrid({
             <h3>{group.name}</h3>
             <span>{group.rooms.length} 间</span>
           </div>
-          <div className="room-selection-grid">
+          <div
+            className={`room-selection-grid${view === 'expanded' ? ' is-expanded' : ''}`}
+          >
             {group.rooms.map((room) => (
               <button
                 type="button"
@@ -64,6 +79,17 @@ export default function RoomSelectionGrid({
               >
                 <strong>{room.roomNo}</strong>
                 <span>{formatMoney(room.targetRent)}</span>
+                {view === 'expanded' && (
+                  <>
+                    <span>
+                      楼层：{room.floor == null ? '未填写' : `${room.floor} 层`}
+                    </span>
+                    <span>
+                      面积：{room.area == null ? '未填写' : `${room.area} ㎡`}
+                    </span>
+                    <span>{room.isRenovating ? '装修中' : '空置'}</span>
+                  </>
+                )}
               </button>
             ))}
           </div>
