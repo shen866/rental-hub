@@ -42,11 +42,6 @@ export class UpdateLeaseDto {
 
   @IsOptional()
   @IsNumber()
-  @Min(0)
-  managementFee?: number;
-
-  @IsOptional()
-  @IsNumber()
   @IsPositive()
   waterUnitPrice?: number;
 
@@ -55,7 +50,7 @@ export class UpdateLeaseDto {
   @IsPositive()
   powerUnitPrice?: number;
 
-  /** 其他固定费用；传空数组即清空，未传则保持原值 */
+  /** 附加费（管理费、网费等）；传空数组即清空，未传则保持原值 */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)

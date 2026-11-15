@@ -55,6 +55,7 @@ import { normalizeHistoryDate } from '../validators/history-row.validator';
 const cents = (value: number) => Math.round(value * 100) / 100;
 
 const FEE_FIELDS = [
+  ['managementFee', LeaseFeeCategory.MANAGEMENT, '管理费'],
   ['networkFee', LeaseFeeCategory.NETWORK, '网费'],
   ['sanitationFee', LeaseFeeCategory.SANITATION, '卫生费'],
 ] as const;
@@ -362,7 +363,7 @@ export class HistoryImporter {
         '租金与已迁入值不一致',
       );
     for (const [field, type, label] of FEE_FIELDS)
-      if (this.feeDiffers(lease, type, row[field]))
+      if (this.feeDiffers(lease, type, label, row[field]))
         this.guardBillLock(
           row,
           hasBills,
@@ -431,10 +432,13 @@ export class HistoryImporter {
   private feeDiffers(
     lease: Lease,
     type: LeaseFeeCategory,
+    name: string,
     value: number | undefined,
   ): boolean {
     if (value === undefined) return false;
-    const current = lease.fees?.find((fee) => fee.type === type)?.amount ?? 0;
+    const current =
+      lease.fees?.find((fee) => fee.name === name || fee.type === type)
+        ?.amount ?? 0;
     return cents(current) !== cents(value);
   }
 
@@ -603,7 +607,6 @@ export class HistoryImporter {
       rentAmount: row.rentAmount ?? 0,
       rentCycle: RentCycle.MONTHLY,
       paymentDay: row.paymentDay ?? startDate.getUTCDate(),
-      managementFee: row.managementFee ?? 0,
       depositAmount: row.depositAmount ?? 0,
       keyDepositAmount: row.keyDepositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
@@ -884,15 +887,6 @@ export class HistoryImporter {
           .update(lease.id, { rentAmount: row.rentAmount });
         changed = true;
       }
-      if (
-        row.managementFee !== undefined &&
-        cents(lease.managementFee) !== cents(row.managementFee)
-      ) {
-        await manager
-          .getRepository(Lease)
-          .update(lease.id, { managementFee: row.managementFee });
-        changed = true;
-      }
       const end = row.endDate ? normalizeHistoryDate(row.endDate) : null;
       if (end && (!lease.endDate || dateKeyOf(lease.endDate) !== end)) {
         await manager
@@ -902,7 +896,9 @@ export class HistoryImporter {
       }
       for (const [field, type, name] of FEE_FIELDS) {
         if (row[field] === undefined) continue;
-        const fee = lease.fees?.find((item) => item.type === type);
+        const fee = lease.fees?.find(
+          (item) => item.name === name || item.type === type,
+        );
         if (!fee) {
           await manager
             .getRepository(LeaseFee)

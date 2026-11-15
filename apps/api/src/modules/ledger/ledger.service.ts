@@ -76,7 +76,7 @@ export class LedgerService {
       payable: addMoney(...rows.map((row) => row.payable)),
       grossProfit: addMoney(...rows.map((row) => row.grossProfit)),
       utilityDiff: addMoney(...rows.map((row) => row.utilityDiff)),
-      managementFee: addMoney(...rows.map((row) => row.managementFee)),
+      feeIncome: addMoney(...rows.map((row) => row.feeIncome)),
       vacancyCost: rows.some((row) => row.vacancyCost !== null)
         ? addMoney(...rows.map((row) => row.vacancyCost ?? 0))
         : null,
@@ -123,7 +123,7 @@ export class LedgerService {
     const leases = (
       await this.dataSource.getRepository(Lease).find({
         where: { room: { apartmentId, ...(roomId ? { id: roomId } : {}) } },
-        relations: { room: true },
+        relations: { room: true, fees: true },
       })
     ).filter(
       (lease) =>
@@ -150,6 +150,7 @@ export class LedgerService {
           where: {
             source: In([
               BillSource.PERIODIC,
+              BillSource.EXTRA,
               BillSource.SETTLEMENT,
               BillSource.HISTORY,
             ]),
@@ -172,13 +173,13 @@ export class LedgerService {
       ...periodBillItems.map(({ item }) => item.amount),
     );
     const expected = this.expectedLeaseAmounts(leases, bills, start, end);
-    const expectedReceivable = expected.rent + expected.managementFee;
+    const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
     const receivable = addMoney(actualReceivable, expectedReceivable);
-    const managementFee = addMoney(
+    const feeIncome = addMoney(
       ...periodBillItems
-        .filter(({ item }) => item.name === '管理费')
+        .filter(({ item }) => item.category === BillCategory.FEE)
         .map(({ item }) => item.amount),
-      expected.managementFee,
+      expected.feeIncome,
     );
     const writeOffLoss = addMoney(
       ...periodBillItems
@@ -304,7 +305,7 @@ export class LedgerService {
       payable,
       grossProfit: subMoney(subMoney(receivable, writeOffLoss), payable),
       utilityDiff,
-      managementFee,
+      feeIncome,
       vacancyCost: vacancy.cost,
       vacancyDays: vacancy.days,
       occupancy:
@@ -324,7 +325,7 @@ export class LedgerService {
     };
   }
 
-  /** 计算租约在当前账期尚未出账的租金与管理费计划。 */
+  /** 计算租约在当前账期尚未出账的租金与附加费计划。 */
   private expectedLeaseAmounts(
     leases: Lease[],
     bills: Bill[],
@@ -332,7 +333,7 @@ export class LedgerService {
     end: Date,
   ) {
     let rent = 0;
-    let managementFee = 0;
+    let feeIncome = 0;
     for (const lease of leases) {
       if (
         ![
@@ -363,22 +364,27 @@ export class LedgerService {
             lease.id,
             '房租',
             cursor.toDate(),
-          );
-          const hasManagement = this.hasBillItem(
-            bills,
-            lease.id,
-            '管理费',
-            cursor.toDate(),
+            BillCategory.RENT,
           );
           if (!hasRent) rent = addMoney(rent, lease.rentAmount);
-          if (!hasManagement)
-            managementFee = addMoney(managementFee, lease.managementFee);
+          for (const fee of lease.fees ?? []) {
+            if (
+              !this.hasBillItem(
+                bills,
+                lease.id,
+                fee.name,
+                cursor.toDate(),
+                BillCategory.FEE,
+              )
+            )
+              feeIncome = addMoney(feeIncome, fee.amount);
+          }
         }
         index += months;
         cursor = rentMonthStart(lease.startDate, index);
       }
     }
-    return { rent, managementFee };
+    return { rent, feeIncome };
   }
 
   /** 计算上游尚未出账的租金计划，免租与递增沿用应付引擎。 */
@@ -467,6 +473,7 @@ export class LedgerService {
     leaseId: string,
     name: string,
     periodStart: Date,
+    category: BillCategory,
   ) {
     return bills.some(
       (bill) =>
@@ -475,6 +482,7 @@ export class LedgerService {
         bill.items.some(
           (item) =>
             item.name === name &&
+            item.category === category &&
             monthKeyOf(item.periodStart) === monthKeyOf(periodStart),
         ),
     );

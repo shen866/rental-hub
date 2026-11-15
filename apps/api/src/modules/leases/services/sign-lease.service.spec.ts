@@ -27,7 +27,6 @@ describe('SignLeaseService', () => {
     endDate: '2026-12-31',
     rentCycle: 'MONTHLY',
     rentAmount: 3000,
-    managementFee: 100,
     initialWaterReading: 120,
     initialPowerReading: 80,
   };
@@ -102,15 +101,13 @@ describe('SignLeaseService', () => {
 describe('LeasesService 租约收费条款', () => {
   const service = Object.create(LeasesService.prototype) as LeasesService;
 
-  it('租约按本合同单独保存管理费和水电单价', () => {
+  it('租约按本合同保存水电单价，不要求独立管理费字段', () => {
     const terms = service.resolveLeaseTerms({
       rentAmount: 3000,
-      managementFee: 100,
       waterUnitPrice: 5,
       powerUnitPrice: 1,
     });
     expect(terms).toMatchObject({
-      managementFee: 100,
       waterUnitPrice: 5,
       powerUnitPrice: 1,
     });
@@ -120,7 +117,6 @@ describe('LeasesService 租约收费条款', () => {
     expect(() =>
       service.resolveLeaseTerms({
         rentAmount: 3000,
-        managementFee: 100,
       }),
     ).toThrow('请填写租约水电单价');
   });

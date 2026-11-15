@@ -160,14 +160,6 @@ export class Lease {
   @Column({ type: 'int', default: 1 })
   paymentDay: number;
 
-  @Column('decimal', {
-    precision: 12,
-    scale: 2,
-    default: 0,
-    transformer: decimalTransformer,
-  })
-  managementFee: number;
-
   @Column({ type: 'timestamptz', nullable: true })
   reservedUntil?: Date | null;
 

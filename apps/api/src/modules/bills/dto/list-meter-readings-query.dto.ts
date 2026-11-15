@@ -4,6 +4,11 @@ import { MeterType } from '../entities/meter-reading.entity';
 
 /** 抄表记录列表查询参数 */
 export class ListMeterReadingsQueryDto extends PaginationQueryDto {
+  /** 按租约查询历史读数，包含初始读数及已更正记录。 */
+  @IsOptional()
+  @IsUUID()
+  leaseId?: string;
+
   @IsOptional()
   @IsUUID()
   roomId?: string;

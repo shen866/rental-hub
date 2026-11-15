@@ -77,9 +77,9 @@ export default function ReconcileDrawer({
               children: formatAmount(detail?.utilityDiff),
             },
             {
-              key: 'managementFee',
-              label: '管理费收入',
-              children: formatAmount(detail?.managementFee),
+              key: 'feeIncome',
+              label: '附加费收入',
+              children: formatAmount(detail?.feeIncome),
             },
             {
               key: 'vacancyCost',

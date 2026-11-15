@@ -63,6 +63,7 @@ dayjs.extend(utc);
 
 /** 抄表查询条件 */
 export type MeterReadingFilters = {
+  leaseId?: string;
   roomId?: string;
   apartmentId?: string;
   masterLeaseId?: string;
@@ -185,6 +186,7 @@ export class MeterReadingsService {
       this.meterReadings(),
       {
         where: {
+          ...(filters.leaseId ? { leaseId: filters.leaseId } : {}),
           ...(filters.masterLeaseId
             ? { masterLeaseId: filters.masterLeaseId }
             : {}),

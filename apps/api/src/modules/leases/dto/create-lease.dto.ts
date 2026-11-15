@@ -59,10 +59,6 @@ export class CreateLeaseDto {
   rentAmount: number;
 
   @IsNumber()
-  @Min(0)
-  managementFee: number;
-
-  @IsNumber()
   @IsPositive()
   waterUnitPrice: number;
 
@@ -101,7 +97,7 @@ export class CreateLeaseDto {
   @IsString()
   note?: string;
 
-  /** 其他固定费用（宽带、卫生费等），每条按同一账期随租金收取 */
+  /** 附加费（管理费、网费等），每条按同一账期随租金收取 */
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(20)

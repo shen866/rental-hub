@@ -2656,6 +2656,16 @@
             }
           },
           {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "按租约查询历史读数，包含初始读数及已更正记录。",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "roomId",
             "required": false,
             "in": "query",
@@ -8172,9 +8182,6 @@
           "paymentDay": {
             "type": "number"
           },
-          "managementFee": {
-            "type": "number"
-          },
           "reservedUntil": {
             "format": "date-time",
             "type": "string",
@@ -8273,7 +8280,6 @@
           "rentAmount",
           "rentCycle",
           "paymentDay",
-          "managementFee",
           "depositAmount",
           "keyDepositAmount",
           "waterUnitPrice",
@@ -10752,9 +10758,6 @@
           "paymentDay": {
             "type": "number"
           },
-          "managementFee": {
-            "type": "number"
-          },
           "reservedUntil": {
             "format": "date-time",
             "type": "string",
@@ -10830,7 +10833,6 @@
           "rentCycle",
           "masterLeaseId",
           "paymentDay",
-          "managementFee",
           "depositAmount",
           "keyDepositAmount",
           "waterUnitPrice",
@@ -10902,10 +10904,6 @@
             "type": "number",
             "minimum": 1
           },
-          "managementFee": {
-            "type": "number",
-            "minimum": 0
-          },
           "waterUnitPrice": {
             "type": "number",
             "minimum": 1
@@ -10940,7 +10938,7 @@
             "type": "string"
           },
           "fees": {
-            "description": "其他固定费用（宽带、卫生费等），每条按同一账期随租金收取",
+            "description": "附加费（管理费、网费等），每条按同一账期随租金收取",
             "maxItems": 20,
             "type": "array",
             "items": {
@@ -10955,7 +10953,6 @@
           "endDate",
           "rentCycle",
           "rentAmount",
-          "managementFee",
           "waterUnitPrice",
           "powerUnitPrice"
         ]
@@ -11123,9 +11120,6 @@
           "paymentDay": {
             "type": "number"
           },
-          "managementFee": {
-            "type": "number"
-          },
           "reservedUntil": {
             "format": "date-time",
             "type": "string",
@@ -11220,7 +11214,6 @@
           "rentCycle",
           "masterLeaseId",
           "paymentDay",
-          "managementFee",
           "depositAmount",
           "keyDepositAmount",
           "waterUnitPrice",
@@ -11257,10 +11250,6 @@
             "type": "number",
             "minimum": 1
           },
-          "managementFee": {
-            "type": "number",
-            "minimum": 0
-          },
           "waterUnitPrice": {
             "type": "number",
             "minimum": 1
@@ -11270,7 +11259,7 @@
             "minimum": 1
           },
           "fees": {
-            "description": "其他固定费用；传空数组即清空，未传则保持原值",
+            "description": "附加费（管理费、网费等）；传空数组即清空，未传则保持原值",
             "maxItems": 20,
             "type": "array",
             "items": {
@@ -11282,6 +11271,14 @@
       "RenewLeaseDto": {
         "type": "object",
         "properties": {
+          "fees": {
+            "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
           "endDate": {
             "type": "string",
             "description": "新租约结束日"
@@ -11303,10 +11300,6 @@
             "type": "number",
             "minimum": 1,
             "maximum": 31
-          },
-          "managementFee": {
-            "type": "number",
-            "minimum": 0
           },
           "rentAmount": {
             "type": "number",
@@ -11497,6 +11490,14 @@
             ],
             "type": "string"
           },
+          "fees": {
+            "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseFeeInputDto"
+            }
+          },
           "rentCycle": {
             "enum": ["MONTHLY", "QUARTERLY", "YEARLY"],
             "type": "string"
@@ -11505,10 +11506,6 @@
             "type": "number",
             "minimum": 1,
             "maximum": 31
-          },
-          "managementFee": {
-            "type": "number",
-            "minimum": 0
           },
           "rentAmount": {
             "type": "number",
@@ -13909,8 +13906,9 @@
           "utilityDiff": {
             "type": "number"
           },
-          "managementFee": {
-            "type": "number"
+          "feeIncome": {
+            "type": "number",
+            "description": "所有按期附加费及已出账服务费收入，按费用账期汇总。"
           },
           "vacancyCost": {
             "type": "number",
@@ -13956,7 +13954,7 @@
           "payable",
           "grossProfit",
           "utilityDiff",
-          "managementFee",
+          "feeIncome",
           "vacancyCost",
           "vacancyDays",
           "occupancy",
@@ -13999,8 +13997,9 @@
           "utilityDiff": {
             "type": "number"
           },
-          "managementFee": {
-            "type": "number"
+          "feeIncome": {
+            "type": "number",
+            "description": "所有按期附加费及已出账服务费收入，按费用账期汇总。"
           },
           "vacancyCost": {
             "type": "number",
@@ -14035,7 +14034,7 @@
           "payable",
           "grossProfit",
           "utilityDiff",
-          "managementFee",
+          "feeIncome",
           "vacancyCost",
           "vacancyDays",
           "depositNetPosition",

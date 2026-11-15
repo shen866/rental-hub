@@ -9,7 +9,8 @@ export class ApartmentPeriodResultDto {
   payable: number;
   grossProfit: number;
   utilityDiff: number;
-  managementFee: number;
+  /** 所有按期附加费及已出账服务费收入，按费用账期汇总。 */
+  feeIncome: number;
   vacancyCost: number | null;
   vacancyDays: number;
   occupancy: number | null;
@@ -32,7 +33,8 @@ export class LedgerOverviewResponseDto {
   payable: number;
   grossProfit: number;
   utilityDiff: number;
-  managementFee: number;
+  /** 所有按期附加费及已出账服务费收入，按费用账期汇总。 */
+  feeIncome: number;
   vacancyCost: number | null;
   vacancyDays: number;
   depositNetPosition: number;

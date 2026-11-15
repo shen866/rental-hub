@@ -24,6 +24,8 @@ import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import LeaseFeeFields from '../../components/LeaseFeeFields';
+import { toLeaseFeeInputs, type LeaseFeeFormValue } from '../../lib/lease-fees';
 import TenantPickerField from './TenantPickerField';
 
 interface LeaseForm {
@@ -33,7 +35,6 @@ interface LeaseForm {
   rentCycle: CreateLeaseDtoRentCycle[];
   paymentDay: string;
   rentAmount: string;
-  managementFee: string;
   waterUnitPrice: string;
   powerUnitPrice: string;
   roomDepositAmount: string;
@@ -41,6 +42,7 @@ interface LeaseForm {
   initialPowerReading: string;
   autoRenew: boolean;
   note?: string;
+  fees?: LeaseFeeFormValue[];
 }
 
 const leaseStepFields: Array<Array<keyof LeaseForm>> = [
@@ -50,7 +52,6 @@ const leaseStepFields: Array<Array<keyof LeaseForm>> = [
     'paymentDay',
     'rentAmount',
     'roomDepositAmount',
-    'managementFee',
     'waterUnitPrice',
     'powerUnitPrice',
   ],
@@ -94,14 +95,12 @@ export default function LeaseCreatePopup({
     availability.isSuccess &&
     !availability.data.data.items.some((item) => item.id === roomId);
 
-  const [fees, setFees] = useState<{ name: string; amount: string }[]>([]);
   const [step, setStep] = useState(0);
   const [tenantCreateVisible, setTenantCreateVisible] = useState(false);
   const [createdTenants, setCreatedTenants] = useState<Tenant[]>([]);
 
   useEffect(() => {
     if (!visible) return;
-    setFees([]);
     setStep(0);
     setTenantCreateVisible(false);
     setCreatedTenants([]);
@@ -112,7 +111,6 @@ export default function LeaseCreatePopup({
       rentCycle: ['MONTHLY'],
       paymentDay: String(dayjs(initialStartDate || today()).date()),
       rentAmount: '',
-      managementFee: '',
       waterUnitPrice: '',
       powerUnitPrice: '',
       roomDepositAmount: '',
@@ -120,6 +118,7 @@ export default function LeaseCreatePopup({
       initialPowerReading: '',
       autoRenew: true,
       note: '',
+      fees: [],
     });
   }, [form, visible, initialStartDate, initialEndDate]);
   const { user } = useAuth();
@@ -193,11 +192,6 @@ export default function LeaseCreatePopup({
       Toast.show('请选择租客');
       return;
     }
-    const feeRows = fees.filter((fee) => fee.name.trim() || fee.amount);
-    if (feeRows.some((fee) => !fee.name.trim() || !fee.amount)) {
-      Toast.show('请填写完整的附加费名称和金额');
-      return;
-    }
     void mutation.mutateAsync({
       roomId,
       tenantId: values.tenantId[0],
@@ -206,7 +200,6 @@ export default function LeaseCreatePopup({
       rentCycle: values.rentCycle[0],
       paymentDay: Number(values.paymentDay),
       rentAmount: Number(values.rentAmount),
-      managementFee: Number(values.managementFee),
       waterUnitPrice: Number(values.waterUnitPrice),
       powerUnitPrice: Number(values.powerUnitPrice),
       ...(values.roomDepositAmount
@@ -216,14 +209,7 @@ export default function LeaseCreatePopup({
       initialPowerReading: Number(values.initialPowerReading),
       autoRenew: values.autoRenew,
       ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-      ...(feeRows.length
-        ? {
-            fees: feeRows.map((fee) => ({
-              name: fee.name.trim(),
-              amount: Number(fee.amount),
-            })),
-          }
-        : {}),
+      fees: toLeaseFeeInputs(values.fees),
     });
   };
 
@@ -279,7 +265,6 @@ export default function LeaseCreatePopup({
               startDate: today(),
               rentCycle: ['MONTHLY'],
               paymentDay: String(dayjs(initialStartDate || today()).date()),
-              managementFee: '0',
               waterUnitPrice: '',
               powerUnitPrice: '',
               roomDepositAmount: '',
@@ -424,13 +409,6 @@ export default function LeaseCreatePopup({
                 <Input type="number" inputMode="decimal" />
               </Form.Item>
               <Form.Item
-                name="managementFee"
-                label="每期管理费（元）"
-                rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-              >
-                <Input type="number" inputMode="decimal" min={0} />
-              </Form.Item>
-              <Form.Item
                 name="waterUnitPrice"
                 label="水费单价（元/吨）"
                 rules={[{ required: true, message: '请输入水费单价' }]}
@@ -444,61 +422,7 @@ export default function LeaseCreatePopup({
               >
                 <Input type="number" inputMode="decimal" min={0.01} />
               </Form.Item>
-              <div style={{ marginTop: 16 }}>
-                <div className="metric-label" style={{ marginBottom: 8 }}>
-                  合同约定固定费用（可选）
-                </div>
-                {fees.map((fee, index) => (
-                  <div
-                    key={index}
-                    style={{ display: 'flex', gap: 8, marginBottom: 8 }}
-                  >
-                    <Input
-                      placeholder="名称，如物业费"
-                      value={fee.name}
-                      onChange={(value) =>
-                        setFees((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, name: value } : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      placeholder="每期金额"
-                      value={fee.amount}
-                      onChange={(value) =>
-                        setFees((prev) =>
-                          prev.map((item, i) =>
-                            i === index ? { ...item, amount: value } : item,
-                          ),
-                        )
-                      }
-                    />
-                    <Button
-                      size="mini"
-                      color="danger"
-                      fill="none"
-                      onClick={() =>
-                        setFees((prev) => prev.filter((_, i) => i !== index))
-                      }
-                    >
-                      删除
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  size="mini"
-                  fill="outline"
-                  onClick={() =>
-                    setFees((prev) => [...prev, { name: '', amount: '' }])
-                  }
-                >
-                  添加固定费用
-                </Button>
-              </div>
+              <LeaseFeeFields />
             </div>
             <div style={{ display: step === 2 ? 'block' : 'none' }}>
               <Form.Item

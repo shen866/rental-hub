@@ -32,7 +32,6 @@ import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { MetersService } from '../../apartments';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
 import { DepositService, LeaseBillingCursorService } from '../../leases';
-import { LeaseFeeCategory } from '../../leases/entities/lease-fee.entity';
 import {
   CYCLE_MONTHS,
   Lease,
@@ -133,7 +132,7 @@ type BillingReadings = UtilityReadings & {
   hasPowerMeter: boolean;
 };
 
-/** 预付条目：当期房租 + 租约周期费用（OTHER 类型归入其他类目） */
+/** 预付条目：当期房租 + 所有按期附加费，统一归入 FEE 类目 */
 function buildPrepaidItems(
   lease: Lease,
   periods: BillingPeriods,
@@ -146,22 +145,8 @@ function buildPrepaidItems(
       periodStart: periods.prepaid.start,
       periodEnd: periods.prepaid.end,
     },
-    ...(lease.managementFee > 0
-      ? [
-          {
-            category: BillCategory.FEE,
-            name: '管理费',
-            amount: lease.managementFee,
-            periodStart: periods.prepaid.start,
-            periodEnd: periods.prepaid.end,
-          },
-        ]
-      : []),
     ...(lease.fees ?? []).map((fee) => ({
-      category:
-        fee.type === LeaseFeeCategory.OTHER
-          ? BillCategory.OTHER
-          : BillCategory.FEE,
+      category: BillCategory.FEE,
       name: fee.name,
       amount: fee.amount,
       periodStart: periods.prepaid.start,
@@ -924,16 +909,12 @@ export class BillingEngineService {
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
       note: '期初迁入，历史已核销金额非当日现金流水',
     });
-    const category =
-      input.billType === '租金'
-        ? BillCategory.RENT
-        : input.billType === '水电费'
-          ? BillCategory.UTILITY
-          : input.billType === '管理费'
-            ? BillCategory.FEE
-            : input.billType === '维修费'
-              ? BillCategory.REPAIR
-              : BillCategory.OTHER;
+    const openingCategories: Record<string, BillCategory> = {
+      租金: BillCategory.RENT,
+      水电费: BillCategory.UTILITY,
+      维修费: BillCategory.REPAIR,
+    };
+    const category = openingCategories[input.billType] ?? BillCategory.FEE;
     await this.billItems(manager).save({
       billId: bill.id,
       category,

@@ -630,9 +630,13 @@ describe('HistoryImporter.execute', () => {
       '台账.xlsx',
       'op-1',
     );
-    expect(repos.get(Lease)!.update).toHaveBeenCalledWith('lease-1', {
-      managementFee: 80,
-    });
+    expect(repos.get(LeaseFee)!.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leaseId: 'lease-1',
+        name: '管理费',
+        amount: 80,
+      }),
+    );
   });
 
   it('注入 resolver 时按预解析公寓落地，resolver 返回 null 抛错回滚', async () => {

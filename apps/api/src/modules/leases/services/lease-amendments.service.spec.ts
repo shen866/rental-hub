@@ -31,7 +31,6 @@ describe('LeasesService 合同变更历史', () => {
       rentCycle: RentCycle.MONTHLY,
       paymentDay: 1,
       rentAmount: 3000,
-      managementFee: 0,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       autoRenew: true,

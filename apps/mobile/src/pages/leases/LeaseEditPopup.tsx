@@ -1,3 +1,9 @@
+import LeaseFeeFields from '../../components/LeaseFeeFields';
+import {
+  toLeaseFeeInputs,
+  toLeaseFeeFormValues,
+  type LeaseFeeFormValue,
+} from '../../lib/lease-fees';
 import { Button, Form, Input, Popup, Switch, Toast } from 'antd-mobile';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerUpdate } from '@rental-hub/api-client';
@@ -6,9 +12,9 @@ import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 
 interface EditForm {
+  fees?: LeaseFeeFormValue[];
   endDate: string;
   rentAmount: string;
-  managementFee: string;
   paymentDay: string;
   waterUnitPrice: string;
   powerUnitPrice: string;
@@ -32,10 +38,10 @@ export default function LeaseEditPopup({
         ...(values.endDate ? { endDate: values.endDate } : {}),
         rentAmount: Number(values.rentAmount),
         paymentDay: Number(values.paymentDay),
-        managementFee: Number(values.managementFee),
         waterUnitPrice: Number(values.waterUnitPrice),
         powerUnitPrice: Number(values.powerUnitPrice),
         autoRenew: values.autoRenew,
+        fees: toLeaseFeeInputs(values.fees),
       }),
     onSuccess: async () => {
       Toast.show({ icon: 'success', content: '合同变更已保存' });
@@ -49,11 +55,11 @@ export default function LeaseEditPopup({
   const initialValues = {
     endDate: lease.endDate ?? '',
     rentAmount: String(lease.rentAmount),
-    managementFee: String(lease.managementFee),
     paymentDay: String(lease.paymentDay),
     waterUnitPrice: String(lease.waterUnitPrice),
     powerUnitPrice: String(lease.powerUnitPrice),
     autoRenew: lease.autoRenew,
+    fees: toLeaseFeeFormValues(lease.fees),
   };
   return (
     <Popup
@@ -76,6 +82,7 @@ export default function LeaseEditPopup({
               color="primary"
               type="submit"
               loading={mutation.isPending}
+              disabled={mutation.isPending}
             >
               保存变更
             </Button>
@@ -90,13 +97,6 @@ export default function LeaseEditPopup({
           </Form.Item>
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
-          </Form.Item>
-          <Form.Item
-            name="managementFee"
-            label="管理费"
-            rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-          >
-            <Input type="number" inputMode="decimal" min={0} />
           </Form.Item>
           <Form.Item
             name="waterUnitPrice"
@@ -118,6 +118,7 @@ export default function LeaseEditPopup({
           <Form.Item name="autoRenew" label="自动续租" valuePropName="checked">
             <Switch />
           </Form.Item>
+          <LeaseFeeFields />
         </Form>
       </div>
     </Popup>

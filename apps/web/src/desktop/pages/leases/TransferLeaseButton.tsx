@@ -1,3 +1,4 @@
+import { LeaseFeeFields } from './LeaseFeeFields';
 import {
   isRentalPeriodEnd,
   nextRentalPeriodEnd,
@@ -39,7 +40,7 @@ interface TransferForm extends SettleFormValues {
   terminationReason?: TransferLeaseDto['terminationReason'];
   rentCycle?: TransferLeaseDto['rentCycle'];
   rentAmount?: number;
-  managementFee?: number;
+  fees?: TransferLeaseDto['fees'];
   paymentDay?: number;
   waterUnitPrice?: number;
   powerUnitPrice?: number;
@@ -91,7 +92,7 @@ export default function TransferLeaseButton({
       ),
       rentCycle: lease.rentCycle,
       rentAmount: lease.rentAmount,
-      managementFee: lease.managementFee,
+      fees: lease.fees.map(({ name, amount }) => ({ name, amount })),
       paymentDay: lease.paymentDay,
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
@@ -111,7 +112,7 @@ export default function TransferLeaseButton({
         terminationReason: values.terminationReason,
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
-        managementFee: values.managementFee,
+        fees: values.fees,
         paymentDay: values.paymentDay,
         waterUnitPrice: values.waterUnitPrice,
         powerUnitPrice: values.powerUnitPrice,
@@ -209,13 +210,6 @@ export default function TransferLeaseButton({
             <Form.Item name="rentAmount" label="每期租金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item
-              name="managementFee"
-              label="每期管理费"
-              rules={[{ required: true, message: '请输入管理费，可填 0' }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
-            </Form.Item>
             <Form.Item name="paymentDay" label="每期付款日">
               <InputNumber min={1} max={31} style={{ width: 140 }} />
             </Form.Item>
@@ -237,6 +231,9 @@ export default function TransferLeaseButton({
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
           </Space>
+          <Form.Item label="附加费">
+            <LeaseFeeFields />
+          </Form.Item>
           <TenantSettlementFields
             allowDaily={false}
             leaseStartDate={lease.startDate}

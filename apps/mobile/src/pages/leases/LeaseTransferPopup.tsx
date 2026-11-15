@@ -1,3 +1,9 @@
+import LeaseFeeFields from '../../components/LeaseFeeFields';
+import {
+  toLeaseFeeInputs,
+  toLeaseFeeFormValues,
+  type LeaseFeeFormValue,
+} from '../../lib/lease-fees';
 import {
   isRentalPeriodEnd,
   nextRentalPeriodEnd,
@@ -38,6 +44,7 @@ interface TransferForm extends CheckoutSettlementFormValues {
   terminateDate: string;
   terminationReason: TransferLeaseDtoTerminationReason[];
   rentAmount: string;
+  fees?: LeaseFeeFormValue[];
   finalWaterReading?: string;
   finalPowerReading?: string;
   inspectionNote?: string;
@@ -80,8 +87,8 @@ export default function LeaseTransferPopup({
         terminationReason: values.terminationReason[0],
         rentCycle: lease.rentCycle,
         rentAmount: Number(values.rentAmount),
+        fees: toLeaseFeeInputs(values.fees),
         paymentDay: lease.paymentDay,
-        managementFee: lease.managementFee,
         waterUnitPrice: lease.waterUnitPrice,
         powerUnitPrice: lease.powerUnitPrice,
         roomDepositAmount: lease.depositAmount,
@@ -155,6 +162,7 @@ export default function LeaseTransferPopup({
             newEndDate: lease.endDate ?? '',
             terminationReason: ['MUTUAL'],
             rentAmount: String(lease.rentAmount),
+            fees: toLeaseFeeFormValues(lease.fees),
           }}
           onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
           footer={
@@ -247,6 +255,7 @@ export default function LeaseTransferPopup({
             allowDaily={false}
             leaseId={lease.id}
           />
+          <LeaseFeeFields />
         </Form>
       </div>
     </Popup>

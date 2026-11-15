@@ -61,7 +61,6 @@ export class LeaseResponseDto {
 
   masterLeaseId: string;
   paymentDay: number;
-  managementFee: number;
   reservedUntil?: Date | null;
 
   /** 房租押金 */

@@ -1,36 +1,30 @@
 import LeaseChargesSection from './LeaseChargesSection';
-import { Button, Collapse } from 'antd-mobile';
+import { Button, Tabs } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  useBillsControllerList,
   useCheckoutsControllerList,
   useLeasesControllerGetById,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
-import StatusTag from '../../components/StatusTag';
-import {
-  billStatusLabels,
-  leaseStatusLabels,
-  rentCycleLabels,
-} from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
-import BillDetailPopup from '../bills/BillDetailPopup';
+import { formatDate } from '../../lib/format';
 import LeaseEditPopup from './LeaseEditPopup';
 import LeaseRenewPopup from './LeaseRenewPopup';
 import LeaseTerminatePopup from './LeaseTerminatePopup';
 import LeaseTransferPopup from './LeaseTransferPopup';
 import LeaseContractsSection from './LeaseContractsSection';
-import LeaseDepositsSection from './LeaseDepositsSection';
+import LeaseQuickActions from './LeaseQuickActions';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
+import LeaseContractInfoSection from './LeaseContractInfoSection';
+import LeaseBillsTab from './LeaseBillsTab';
+
 type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 
-/** 合同详情集中展示条款、账单与未完成合同的操作。 */
+/** 租约详情按信息与账单流水分栏，保留合同办理的状态约束。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -40,14 +34,10 @@ export default function LeaseDetailPage() {
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewBills = hasPermission(user, 'bill:view');
   const [action, setAction] = useState<Action>(null);
-  const [billId, setBillId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState('info');
   const query = useLeasesControllerGetById(id, {
     query: { enabled: canView },
   });
-  const billsQuery = useBillsControllerList(
-    { leaseId: id, page: 1, pageSize: 5 },
-    { query: { enabled: canViewBills } },
-  );
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
   const checkoutsQuery = useCheckoutsControllerList(
@@ -57,14 +47,18 @@ export default function LeaseDetailPage() {
   const pendingCheckout = checkoutsQuery.data?.data.items.find(
     (checkout) => checkout.leaseId === id,
   );
-  const bills = billsQuery.data?.data.items ?? [];
   const canUpdate = lease?.status === 'ACTIVE' || lease?.status === 'RENEWING';
   const canRenewOrTerminate =
     !lease?.isTerminating &&
     ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease?.status ?? '');
   const pageHeader = (
     <PageHeader
-      title={lease ? `合同 ${lease.ref}` : '合同详情'}
+      title={
+        lease
+          ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
+          : '租约详情'
+      }
+      sticky
       back={'/leases'}
     />
   );
@@ -91,243 +85,86 @@ export default function LeaseDetailPage() {
       >
         {lease && (
           <>
-            <Section
-              title="租约详情"
-              extra={
-                <StatusTag
-                  status={lease.status}
-                  label={leaseStatusLabels[lease.status]}
-                />
-              }
+            <Tabs
+              className="mobile-tabs"
+              activeKey={activeTab}
+              onChange={setActiveTab}
             >
-              <DescriptionList
-                items={[
-                  { label: '租约编号', value: lease.ref },
-                  {
-                    label: '租客',
-                    value: `${lease.tenant?.name ?? '—'} ${lease.tenant?.phone ?? ''}`,
-                  },
-                  {
-                    label: '房间',
-                    value: `${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`,
-                  },
-                  {
-                    label: '租期',
-                    value: `${formatDate(lease.startDate)} 至 ${lease.endDate ? formatDate(lease.endDate) : '不定期'}`,
-                  },
-                  {
-                    label: '付款周期',
-                    value: rentCycleLabels[lease.rentCycle] ?? lease.rentCycle,
-                  },
-                  {
-                    label: '原始签约到期日',
-                    value: formatDate(lease.signedEndDate),
-                  },
-                  { label: '每期租金', value: formatMoney(lease.rentAmount) },
-                  { label: '每月付款日', value: `${lease.paymentDay} 日` },
-                ]}
-              />
-              <Collapse>
-                <Collapse.Panel key="terms" title="查看完整租约条款">
-                  <DescriptionList
-                    items={[
-                      {
-                        label: '管理费',
-                        value: formatMoney(lease.managementFee),
-                      },
-                      {
-                        label: '房租押金',
-                        value: formatMoney(lease.depositAmount),
-                      },
-                      {
-                        label: '水费 / 电费单价',
-                        value: `${formatMoney(lease.waterUnitPrice)} / ${formatMoney(lease.powerUnitPrice)}`,
-                      },
-                      {
-                        label: '自动续租',
-                        value: lease.endDate
-                          ? lease.autoRenew
-                            ? '开启'
-                            : '关闭'
-                          : `续租中（不定期）${lease.originalEndDate ? ` · 上次固定期到期日 ${formatDate(lease.originalEndDate)}` : ''}`,
-                      },
-                      {
-                        label: '退租时间',
-                        value: formatDate(lease.terminatedAt),
-                      },
-                      { label: '备注', value: lease.note || '—' },
-                    ]}
+              <Tabs.Tab title="租约信息" key="info" />
+              <Tabs.Tab title="账单流水" key="bills" />
+            </Tabs>
+            {activeTab === 'info' ? (
+              <div className="page">
+                <LeaseQuickActions
+                  lease={lease}
+                  canManage={canManage}
+                  canViewRooms={canViewRooms}
+                  canManageBills={
+                    canViewBills && hasPermission(user, 'bill:manage')
+                  }
+                  active={Boolean(canRenewOrTerminate)}
+                  canUpdate={canUpdate}
+                  onAction={setAction}
+                />
+                <LeaseContractInfoSection lease={lease} />
+                {canViewBills && (
+                  <LeaseChargesSection
+                    leaseId={lease.id}
+                    startDate={lease.startDate}
+                    canManageBills={hasPermission(user, 'bill:manage')}
+                    active={Boolean(canRenewOrTerminate)}
                   />
-                </Collapse.Panel>
-              </Collapse>
-            </Section>
-            {lease.fees.length > 0 && (
-              <Section title="附加费">
-                <div className="record-list">
-                  {lease.fees.map((fee) => (
-                    <div className="record-row record-row-main" key={fee.id}>
-                      <span>{fee.name}</span>
-                      <strong>{formatMoney(fee.amount)} / 期</strong>
-                    </div>
-                  ))}
-                </div>
-              </Section>
-            )}
-            {canViewBills && (
-              <LeaseChargesSection
-                leaseId={lease.id}
-                startDate={lease.startDate}
-                canManageBills={hasPermission(user, 'bill:manage')}
-                active={Boolean(canRenewOrTerminate)}
-              />
-            )}
-            <LeaseDepositsSection
-              deposits={lease.deposits}
-              leaseId={lease.id}
-              canViewKeys={canViewBills}
-              canManageKeys={canManage && hasPermission(user, 'bill:manage')}
-              active={Boolean(canRenewOrTerminate)}
-            />
-            {canManage && lease.isTerminating && (
-              <Section title="退租进度">
-                <p className="empty-hint">
-                  退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
-                </p>
-                <Button
-                  block
-                  color="primary"
-                  loading={checkoutsQuery.isLoading}
-                  onClick={() => {
-                    if (pendingCheckout) {
-                      void navigate(`/checkouts/${pendingCheckout.id}`);
-                    } else {
-                      void checkoutsQuery.refetch();
-                    }
-                  }}
-                >
-                  {pendingCheckout ? '办理退租结算' : '重新加载待结算验收单'}
-                </Button>
-              </Section>
-            )}
-            <LeaseContractsSection
-              leaseId={lease.id}
-              contracts={lease.contracts}
-              canManage={canManage}
-            />
-            {canViewBills && (
-              <Section
-                title="租约账单"
-                extra={
-                  <span className="metric-label">
-                    {billsQuery.data?.data.total ?? 0} 期
-                  </span>
-                }
-              >
-                <AsyncContent
-                  loading={billsQuery.isLoading}
-                  error={billsQuery.error}
-                  empty={!bills.length}
-                  onRetry={() => void billsQuery.refetch()}
-                >
-                  <div className="record-list">
-                    {bills.map((bill) => (
-                      <button
-                        className="record-row record-row-main full-width"
-                        key={bill.id}
-                        onClick={() => setBillId(bill.id)}
-                      >
-                        <div>
+                )}
+                {canManage && lease.isTerminating && (
+                  <Section title="退租进度">
+                    <p className="empty-hint">
+                      退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
+                    </p>
+                    <Button
+                      block
+                      color="primary"
+                      loading={checkoutsQuery.isLoading}
+                      onClick={() => {
+                        if (pendingCheckout) {
+                          void navigate(`/checkouts/${pendingCheckout.id}`);
+                        } else {
+                          void checkoutsQuery.refetch();
+                        }
+                      }}
+                    >
+                      {pendingCheckout
+                        ? '办理退租结算'
+                        : '重新加载待结算验收单'}
+                    </Button>
+                  </Section>
+                )}
+                <LeaseContractsSection
+                  leaseId={lease.id}
+                  contracts={lease.contracts}
+                  canManage={canManage}
+                />
+                {lease.amendments.length > 0 && (
+                  <Section title="合同变更记录">
+                    <div className="record-list">
+                      {lease.amendments.map((item) => (
+                        <div className="record-row" key={item.id}>
                           <div className="record-row-title">
-                            {bill.name ?? bill.ref}
+                            {formatDate(item.createdAt)}
                           </div>
                           <div className="record-row-description">
-                            {formatDate(bill.dueDate)} ·{' '}
-                            {billStatusLabels[bill.status]}
+                            合同条款已变更，历史版本已保留。
                           </div>
                         </div>
-                        <strong>{formatMoney(bill.totalAmount)}</strong>
-                      </button>
-                    ))}
-                  </div>
-                </AsyncContent>
-                {(billsQuery.data?.data.total ?? 0) > bills.length && (
-                  <Button
-                    block
-                    fill="outline"
-                    onClick={() => void navigate(`/bills?leaseId=${lease.id}`)}
-                  >
-                    查看该租约全部账单
-                  </Button>
-                )}
-              </Section>
-            )}
-            {canViewBills && (
-              <Section title="抄表记录">
-                <p className="empty-hint">
-                  可查看该租约关联的水电抄表任务、历史读数与更正记录。
-                </p>
-                <Button
-                  block
-                  fill="outline"
-                  onClick={() =>
-                    void navigate(`/meter-readings?leaseId=${lease.id}`)
-                  }
-                >
-                  查看该租约抄表记录
-                </Button>
-              </Section>
-            )}
-            {lease.amendments.length > 0 && (
-              <Section title="合同变更记录">
-                <div className="record-list">
-                  {lease.amendments.map((item) => (
-                    <div className="record-row" key={item.id}>
-                      <div className="record-row-title">
-                        {formatDate(item.createdAt)}
-                      </div>
-                      <div className="record-row-description">
-                        合同条款已变更，历史版本已保留。
-                      </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              </Section>
-            )}
-            {canManage && canRenewOrTerminate && (
-              <Section title="合同办理">
-                <div className="inline-actions">
-                  {canUpdate && (
-                    <Button color="primary" onClick={() => setAction('edit')}>
-                      变更合同
-                    </Button>
-                  )}
-                  <Button
-                    color="primary"
-                    fill="outline"
-                    onClick={() => setAction('renew')}
-                  >
-                    原合同续约
-                  </Button>
-                  {canViewRooms && (
-                    <Button
-                      color="primary"
-                      fill="outline"
-                      onClick={() => setAction('transfer')}
-                    >
-                      换房
-                    </Button>
-                  )}
-                  <Button
-                    color="danger"
-                    fill="outline"
-                    onClick={() => setAction('terminate')}
-                  >
-                    退租
-                  </Button>
-                </div>
-                {!canViewRooms && (
-                  <p className="empty-hint">换房办理还需要房间查看权限。</p>
+                  </Section>
                 )}
+              </div>
+            ) : canViewBills ? (
+              <LeaseBillsTab leaseId={lease.id} />
+            ) : (
+              <Section title="账单流水">
+                <p className="empty-hint">当前账号没有查看账单流水的权限。</p>
               </Section>
             )}
           </>
@@ -357,7 +194,6 @@ export default function LeaseDetailPage() {
           />
         </>
       )}
-      <BillDetailPopup billId={billId} onClose={() => setBillId(null)} />
     </div>
   );
 }

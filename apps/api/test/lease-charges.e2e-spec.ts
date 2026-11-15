@@ -1,3 +1,6 @@
+import { BillCategory } from '../src/modules/bills/entities/bill-item.entity';
+import { UnifyLeaseFees1795400018000 } from '../src/database/migrations/1795400018000-UnifyLeaseFees';
+import { LeaseFee } from '../src/modules/leases/entities/lease-fee.entity';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -38,6 +41,7 @@ describe('合同外收费 (e2e)', () => {
     startDate = now.subtract(10, 'day').format('YYYY-MM-DD'),
     legacyAmount = 0,
     paymentAmount?: number,
+    fees: { name: string; amount: number }[] = [],
   ) {
     const req = request(app.getHttpServer());
     const apartment = await req
@@ -68,7 +72,7 @@ describe('合同外收费 (e2e)', () => {
         endDate: now.add(1, 'year').format('YYYY-MM-DD'),
         rentAmount: 1000,
         rentCycle: 'MONTHLY',
-        managementFee: 0,
+        fees,
         waterUnitPrice: 4,
         powerUnitPrice: 0.8,
         roomDepositAmount: 1000,
@@ -92,6 +96,107 @@ describe('合同外收费 (e2e)', () => {
       .expect(201);
     return { req, id, path: `/api/v1/staff/leases/${id}/charges` };
   }
+
+  it('管理费、网费、其他附加费统一存储及出账，变更不改写历史账单', async () => {
+    const fees = [
+      { name: '管理费', amount: 50 },
+      { name: '网费', amount: 30 },
+      { name: '其他附加费', amount: 7 },
+    ];
+    const f = await fixture(date, 0, undefined, fees);
+    const detail = await f.req
+      .get(`/api/v1/staff/leases/${f.id}`)
+      .set(headers)
+      .expect(200);
+    expect(detail.body.data).not.toHaveProperty('managementFee');
+    expect(detail.body.data.fees).toEqual(
+      expect.arrayContaining(fees.map((fee) => expect.objectContaining(fee))),
+    );
+    const bill = await db.getRepository(Bill).findOneOrFail({
+      where: { leaseId: f.id, source: BillSource.PERIODIC },
+      relations: { items: true },
+    });
+    expect(
+      bill.items.filter((item) => item.category === BillCategory.FEE),
+    ).toEqual(
+      expect.arrayContaining(fees.map((fee) => expect.objectContaining(fee))),
+    );
+    const total = bill.totalAmount;
+    await f.req
+      .patch(`/api/v1/staff/leases/${f.id}`)
+      .set(headers)
+      .send({ fees: [{ name: '网费', amount: 20 }] })
+      .expect(200);
+    expect(await db.getRepository(LeaseFee).findBy({ leaseId: f.id })).toEqual([
+      expect.objectContaining({ name: '网费', amount: 20 }),
+    ]);
+    expect(
+      (await db.getRepository(Bill).findOneByOrFail({ id: bill.id }))
+        .totalAmount,
+    ).toBe(total);
+    await f.req
+      .post(`/api/v1/staff/leases/${f.id}/renew`)
+      .set(headers)
+      .send({ endDate: now.add(2, 'year').format('YYYY-MM-DD'), fees: [] })
+      .expect(201);
+    expect(await db.getRepository(LeaseFee).findBy({ leaseId: f.id })).toEqual(
+      [],
+    );
+  });
+
+  it('旧管理费合并同名附加费且迁移重跑不重复增加金额', async () => {
+    const f = await fixture(date, 0, undefined, [
+      { name: '管理费', amount: 30 },
+    ]);
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      await runner.query(
+        'UPDATE leases SET "managementFee" = 50 WHERE id = $1',
+        [f.id],
+      );
+      const migration = new UnifyLeaseFees1795400018000();
+      await migration.up(runner);
+      await migration.up(runner);
+      const fees = await runner.manager
+        .getRepository(LeaseFee)
+        .findBy({ leaseId: f.id });
+      expect(fees).toEqual([
+        expect.objectContaining({ name: '管理费', amount: 80 }),
+      ]);
+      const leases: { managementFee: string }[] = await runner.query(
+        'SELECT "managementFee" FROM leases WHERE id = $1',
+        [f.id],
+      );
+      expect(Number(leases[0].managementFee)).toBe(0);
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('按租约查询历史抄表读数，不混入其他租约', async () => {
+    const f = await fixture(date);
+    const other = await fixture(date);
+    const result = await f.req
+      .get('/api/v1/staff/meter-readings')
+      .query({ leaseId: f.id })
+      .set(headers)
+      .expect(200);
+    expect(result.body.data.total).toBe(2);
+    expect(result.body.data.items).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ leaseId: f.id, meterType: 'WATER' }),
+        expect.objectContaining({ leaseId: f.id, meterType: 'POWER' }),
+      ]),
+    );
+    expect(
+      result.body.data.items.some(
+        (item: { leaseId: string }) => item.leaseId === other.id,
+      ),
+    ).toBe(false);
+  });
 
   it('首月按账期实际天数计费；整月续费幂等；停用不删除旧账单', async () => {
     const f = await fixture();
