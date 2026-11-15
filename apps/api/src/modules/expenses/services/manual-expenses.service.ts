@@ -66,10 +66,14 @@ export class ManualExpensesService {
   }
 
   private item(expenseId: string, input: ManualExpenseDto) {
+    const expenseCategory = input.expenseCategory.trim();
     return {
       expenseId,
-      category: ExpenseCategory.OTHER,
-      name: input.expenseCategory.trim(),
+      category:
+        expenseCategory === '房东水电'
+          ? ExpenseCategory.UTILITY
+          : ExpenseCategory.OTHER,
+      name: expenseCategory,
       amount: input.amount,
       periodStart: new Date(input.occurredDate),
       periodEnd: new Date(input.occurredDate),
@@ -143,22 +147,22 @@ export class ManualExpensesService {
   }
 
   /**
-   * 登记手工支出即完成支出：按发生日期与所选方式同事务登记一笔全额付款，
-   * 落库后即为已付，无需再到列表中点付款。
+   * 登记手工支出，可选择稍后付款或按发生日期同步登记付款。
    */
   async create(input: ManualExpenseDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
       const expense = await this.createUnpaid(input, operatorId, manager);
-      await this.expensePayments.recordExpensePayment(
-        expense.id,
-        operatorId,
-        {
-          amount: input.amount,
-          method: input.method ?? PaymentMethod.OTHER,
-          paidAt: new Date(input.occurredDate),
-        },
-        manager,
-      );
+      if (input.paid !== false)
+        await this.expensePayments.recordExpensePayment(
+          expense.id,
+          operatorId,
+          {
+            amount: input.amount,
+            method: input.method ?? PaymentMethod.OTHER,
+            paidAt: new Date(input.occurredDate),
+          },
+          manager,
+        );
       const paid = await manager
         .getRepository(Expense)
         .findOne({ where: { id: expense.id } });

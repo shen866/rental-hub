@@ -66,7 +66,7 @@ const readingLabels: Record<string, string> = {
 
 /** 分表与总表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
-  const pageHeader = <PageHeader title={'抄表'} />;
+  const pageHeader = <PageHeader title="租务" />;
   const { user } = useAuth();
   const canViewRooms = hasPermission(user, 'bill:view');
   const canManageRooms = hasPermission(user, 'bill:manage');
@@ -244,10 +244,10 @@ export default function MeterReadingsPage() {
     <div className="page">
       {pageHeader}
       <ModuleNav module="rental" />
-      <Section title="抄表任务">
-        <p className="empty-hint">
-          分表读数用于租客水电账单；总表读数用于房东水电应付。读数录入后由服务端重算相关账单。
-        </p>
+      <div className="list-content">
+        <div className="page-title">
+          <strong>抄表任务</strong>
+        </div>
         <div className="inline-actions">
           <Button
             size="small"
@@ -278,6 +278,11 @@ export default function MeterReadingsPage() {
           loading={active.isLoading}
           error={active.error}
           empty={!tasks.length}
+          emptyDescription={
+            tab === 'rooms'
+              ? '分表读数用于计算租客水电账单。'
+              : '总表读数仅用于记录和对账，房东水电费用按实际账单登记。'
+          }
           onRetry={() => void active.refetch()}
         >
           {tab === 'rooms' && canManageRooms && (
@@ -379,7 +384,7 @@ export default function MeterReadingsPage() {
             ))}
           </div>
         </AsyncContent>
-      </Section>
+      </div>
       {task && canRecord && (
         <Popup
           visible
@@ -413,7 +418,7 @@ export default function MeterReadingsPage() {
                   loading={isPending}
                   disabled={isPending}
                 >
-                  保存并重算
+                  {tab === 'rooms' ? '保存并重算' : '保存读数'}
                 </Button>
               }
             >

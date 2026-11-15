@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import {
+  addMoney,
+  depositAvailable,
+  subMoney,
+} from '../../../common/utils/money.util';
 import { SettlementBillService } from '../../bills';
 import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
@@ -13,7 +17,7 @@ import { DepositService } from '../../leases';
 import type { DepositSettlementResult } from './checkout-settlement.types';
 
 /**
- * 退租结算中的押金处理：把已收押金全额记为 REFUND 并产出结算账单负项，
+ * 退租结算中的押金处理：把剩余可退押金记为 REFUND 并产出结算账单负项，
  * 同时收敛不再收取的押金应收。押金写入统一经 DepositService，
  * 押金账单调整统一经 bills 的 SettlementBillService。
  */
@@ -25,7 +29,7 @@ export class DepositSettlementService {
   ) {}
 
   /**
-   * 押金退出：每笔已收押金全额记 REFUND 并产出结算账单负项。
+   * 押金退出：每笔可退余额记 REFUND 并产出结算账单负项。
    * 抵扣不发生在这里——定损/违约金/水电等全部在结算账单轧差中扣减；
    * 未结清的押金账单作废（退租后不再收取押金）。
    */
@@ -38,13 +42,13 @@ export class DepositSettlementService {
     manager: EntityManager,
     deferRefund = false,
   ): Promise<DepositSettlementResult> {
-    if (deferRefund) return { items: [], refundedAmount: 0 };
     // 押金实收以账单收款为准同步 CHARGE 流水（流水是唯一事实源）
     const initialDeposits = await this.depositService.findByLeaseId(
       lease.id,
       manager,
     );
     for (const deposit of initialDeposits) {
+      if (deferRefund && deposit.type === DepositType.ROOM) continue;
       if (
         [
           DepositStatus.UNPAID,
@@ -70,11 +74,17 @@ export class DepositSettlementService {
     const items: Array<Partial<BillItem>> = [];
     let refundedAmount = 0;
     for (const deposit of deposits) {
+      if (deferRefund && deposit.type === DepositType.ROOM) continue;
+      const available = depositAvailable({
+        ...deposit,
+        deductedAmount: deposit.deductedAmount ?? 0,
+        refundedAmount: deposit.refundedAmount ?? 0,
+      });
       await this.settlementBills.reconcileDepositBillForCheckout(
         deposit,
         manager,
       );
-      if (deposit.paidAmount <= 0) {
+      if (available <= 0) {
         if (deposit.status === DepositStatus.UNPAID) {
           await this.depositService.remove(deposit.id, manager);
         }
@@ -83,7 +93,7 @@ export class DepositSettlementService {
       items.push({
         category: BillCategory.DEPOSIT,
         name: `应退押金（${deposit.type === DepositType.KEY ? '钥匙押金' : '房租押金'}）`,
-        amount: -deposit.paidAmount,
+        amount: -available,
         periodStart: terminateDate,
         periodEnd: terminateDate,
       });
@@ -91,14 +101,14 @@ export class DepositSettlementService {
         {
           depositId: deposit.id,
           leaseId: lease.id,
-          amount: deposit.paidAmount,
+          amount: available,
           method: refundMethod ?? PaymentMethod.BANK_TRANSFER,
           operatorId,
           checkoutId,
         },
         manager,
       );
-      refundedAmount = addMoney(refundedAmount, deposit.paidAmount);
+      refundedAmount = addMoney(refundedAmount, available);
     }
     return { items, refundedAmount };
   }

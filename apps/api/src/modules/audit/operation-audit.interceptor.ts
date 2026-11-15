@@ -19,13 +19,14 @@ export class OperationAuditInterceptor implements NestInterceptor {
     const request = context.switchToHttp().getRequest<{
       method: string;
       path: string;
+      route?: { path?: string };
       params?: Record<string, string>;
       user?: { id?: string; sub?: string };
     }>();
     if (!WRITE_METHODS.has(request.method)) return next.handle();
 
     const entry: OperationAuditEntry = {
-      action: `${request.method} ${request.path}`,
+      action: `${request.method} ${request.route?.path ?? request.path}`,
       actorId: request.user?.id ?? request.user?.sub ?? null,
       targetType: context.getClass().name.replace('Controller', ''),
       targetId: request.params?.id ?? request.params?.leaseId,

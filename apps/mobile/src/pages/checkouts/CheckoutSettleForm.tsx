@@ -135,7 +135,7 @@ export default function CheckoutSettleForm({
           <span>2</span>收付与确认
         </span>
       </div>
-      <CheckoutSettlementFields step={step} />
+      <CheckoutSettlementFields step={step} leaseId={leaseId} />
     </Form>
   );
 }

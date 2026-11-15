@@ -8,6 +8,9 @@ import type {
 export type SettlementDirection = 'COLLECT' | 'REFUND' | 'NONE';
 
 export interface CheckoutSettlementFormValues {
+  extraFees?: { name: string; amount: string; note?: string }[];
+  returnedKeyCount?: string;
+  keyRefundAmount?: string;
   rentSettlementMode?: SettleCheckoutDtoRentSettlementMode[];
   dailyRent?: string;
   dailyRentStartDate?: string;
@@ -59,6 +62,13 @@ export function toCheckoutSettlementDto(
   const daily = values.rentSettlementMode?.[0] === 'DAILY';
   const collect = values.settlementDirection?.[0] === 'COLLECT';
   return {
+    extraFees: values.extraFees?.map((fee) => ({
+      name: fee.name.trim(),
+      amount: Number(fee.amount),
+      note: fee.note?.trim(),
+    })),
+    returnedKeyCount: toOptionalNumber(values.returnedKeyCount),
+    keyRefundAmount: toOptionalNumber(values.keyRefundAmount),
     rentSettlementMode: daily ? 'DAILY' : 'MONTHLY',
     ...(daily
       ? {

@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { businessToday } from '../../../common/utils/date.util';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import type {
   ApartmentImportRow,
   ApartmentImportRowField,
@@ -17,17 +16,6 @@ export const APARTMENT_IMPORT_RENT_CYCLES: Record<string, RentCycle> = {
   MONTHLY: RentCycle.MONTHLY,
   QUARTERLY: RentCycle.QUARTERLY,
   YEARLY: RentCycle.YEARLY,
-};
-
-/** 水电结算方式取值：中文标签与枚举值都接受（缺省房东直缴，与签约表单一致） */
-export const APARTMENT_IMPORT_UTILITY_MODES: Record<
-  string,
-  UtilityBillingMode
-> = {
-  抄表结算: UtilityBillingMode.METERED,
-  房东直缴: UtilityBillingMode.LANDLORD_BILL,
-  METERED: UtilityBillingMode.METERED,
-  LANDLORD_BILL: UtilityBillingMode.LANDLORD_BILL,
 };
 
 /** 金额上限：与录入页保持一致，防止误填导致的离谱账务 */
@@ -72,7 +60,6 @@ export class ApartmentImportRowValidator {
       this.validateDates(row, today, errors);
       this.validateAmounts(row, errors);
       this.validateEnums(row, errors);
-      this.validateUtilityPairing(row, errors);
     }
     return errors;
   }
@@ -227,7 +214,7 @@ export class ApartmentImportRowValidator {
     }
   }
 
-  /** 枚举字段：付款周期与水电结算方式须为可识别取值 */
+  /** 枚举字段：付款周期须为可识别取值 */
   private validateEnums(
     row: ApartmentImportRow,
     errors: ImportRowError[],
@@ -243,56 +230,6 @@ export class ApartmentImportRowValidator {
           `付款周期「${row.rentCycle}」无法识别，请填写 月付/季付/年付`,
         ),
       );
-    if (
-      row.utilityBillingMode !== undefined &&
-      !APARTMENT_IMPORT_UTILITY_MODES[row.utilityBillingMode]
-    )
-      errors.push(
-        this.error(
-          row.rowNumber,
-          'utilityBillingMode',
-          `水电结算方式「${row.utilityBillingMode}」无法识别，请填写 抄表结算/房东直缴`,
-        ),
-      );
-  }
-
-  /**
-   * 抄表结算必须填写总表水电单价与总表读数：读数是接管月的水电计费基线，
-   * 缺失会在抄表任务中显示「缺初始读数」；房东直缴无需抄表，不接受总表读数。
-   */
-  private validateUtilityPairing(
-    row: ApartmentImportRow,
-    errors: ImportRowError[],
-  ): void {
-    const mode = row.utilityBillingMode
-      ? APARTMENT_IMPORT_UTILITY_MODES[row.utilityBillingMode]
-      : UtilityBillingMode.LANDLORD_BILL;
-    const hasBaseline =
-      row.waterBaseline !== undefined || row.powerBaseline !== undefined;
-    if (mode === UtilityBillingMode.METERED) {
-      for (const [field, label] of [
-        ['waterUnitPrice', '水费单价'],
-        ['powerUnitPrice', '电费单价'],
-        ['waterBaseline', '水表读数'],
-        ['powerBaseline', '电表读数'],
-      ] as const)
-        if (row[field] === undefined)
-          errors.push(
-            this.error(
-              row.rowNumber,
-              field,
-              `抄表结算必须填写总表${label}，缺少读数将在抄表任务中显示缺初始读数；房东直缴则结算方式留空或填 房东直缴`,
-            ),
-          );
-    } else if (hasBaseline) {
-      errors.push(
-        this.error(
-          row.rowNumber,
-          row.waterBaseline !== undefined ? 'waterBaseline' : 'powerBaseline',
-          '房东直缴无需填写总表读数，水电按房东账单实报实销',
-        ),
-      );
-    }
   }
 
   private error(

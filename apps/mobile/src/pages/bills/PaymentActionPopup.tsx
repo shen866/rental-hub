@@ -37,7 +37,8 @@ export default function PaymentActionPopup({
   const requestId = useRef(crypto.randomUUID());
   const refund = mode === 'refund';
   const usesPaymentRefund =
-    refund && !(bill.source === 'SETTLEMENT' && bill.totalAmount < 0);
+    refund &&
+    !(['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0);
   const refundablePayments = [
     ...new Map(
       bill.payments
@@ -66,7 +67,10 @@ export default function PaymentActionPopup({
           note: values.note,
         });
       }
-      if (bill.source === 'SETTLEMENT' && bill.totalAmount < 0) {
+      if (
+        ['SETTLEMENT', 'EXTRA'].includes(bill.source) &&
+        bill.totalAmount < 0
+      ) {
         return billsControllerRecordRefund(bill.id, {
           requestId: requestId.current,
           amount: Number(values.amount),

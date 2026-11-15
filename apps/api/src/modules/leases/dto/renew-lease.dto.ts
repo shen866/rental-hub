@@ -5,6 +5,7 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
+  IsPositive,
   IsUUID,
   Max,
   Min,
@@ -55,13 +56,13 @@ export class RenewLeaseDto {
   /** 水费单价（缺省沿用旧租约） */
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @IsPositive()
   waterUnitPrice?: number;
 
   /** 电费单价（缺省沿用旧租约） */
   @IsOptional()
   @IsNumber()
-  @Min(0)
+  @IsPositive()
   powerUnitPrice?: number;
 
   /** 房租押金（缺省沿用旧租约；低于结转额时以结转额为准） */

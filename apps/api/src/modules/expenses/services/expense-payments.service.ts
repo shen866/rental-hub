@@ -57,7 +57,7 @@ type DisbursementReplayScope = {
 
 /**
  * 校验应付是否允许付款：
- * 已结清/作废/待总表读数不可付；金额必须大于 0 且不超过剩余应付
+ * 已结清/作废/待补录外部账单不可付；金额必须大于 0 且不超过剩余应付
  */
 export const assertExpensePaymentAllowed = (
   expense: {
@@ -73,7 +73,7 @@ export const assertExpensePaymentAllowed = (
   )
     throw new BadRequestException('该应付已结清或作废，不能继续付款');
   if (expense.status === ExpenseStatus.PENDING)
-    throw new BadRequestException('该应付总表水电数据待补齐，暂时不能付款');
+    throw new BadRequestException('该应付外部账单金额待补录，暂时不能付款');
   if (amount < 0) {
     if (expense.status !== ExpenseStatus.REFUND_PENDING)
       throw new BadRequestException('仅多付应付可以登记追回');
@@ -516,7 +516,7 @@ export class ExpensePaymentsService {
     const expenses = await this.expenses(manager).find({
       where: {
         masterLeaseId,
-        source: ExpenseSource.CONTRACT,
+        source: In([ExpenseSource.CONTRACT, ExpenseSource.MANUAL]),
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PENDING])),
       },
       order: { billingDate: 'ASC', id: 'ASC' },

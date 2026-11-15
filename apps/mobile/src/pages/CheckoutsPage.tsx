@@ -11,7 +11,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
-import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
 import PageHeader from '../components/PageHeader';
 import { checkoutStatusLabels } from '../lib/labels';
@@ -59,7 +58,7 @@ function getSettlementLabel(net?: number | null) {
 
 /** 移动端退房验收单列表、状态筛选和卡片分页。 */
 export default function CheckoutsPage() {
-  const pageHeader = <PageHeader title={'退房结算'} />;
+  const pageHeader = <PageHeader title="租务" />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView =
@@ -117,13 +116,11 @@ export default function CheckoutsPage() {
     <div className="page">
       {pageHeader}
       <ModuleNav module="rental" />
-      <Section
-        title="退房结算"
-        extra={<span className="metric-label">共 {total} 项</span>}
-      >
-        <p className="empty-hint">
-          查看租客退租和房东退房记录；待结算的租客验收单可进入详情办理结算。
-        </p>
+      <div className="list-content">
+        <div className="page-title">
+          <strong>退房结算</strong>
+          <span className="metric-label">共 {total} 项</span>
+        </div>
         <Tabs
           activeKey={status}
           onChange={changeStatus}
@@ -135,6 +132,7 @@ export default function CheckoutsPage() {
         </Tabs>
         <div className="filter-panel">
           <SearchBar
+            className="mobile-search"
             placeholder="搜索房间、租客或房东"
             value={keyword}
             onChange={(value) => {
@@ -173,6 +171,7 @@ export default function CheckoutsPage() {
           loading={query.isLoading}
           error={query.isFetchNextPageError ? null : query.error}
           empty={!filtered.length}
+          emptyDescription="查看租客退租和房东退房记录；待结算的租客验收单可进入详情办理结算。"
           onRetry={() => void query.refetch()}
         >
           <div className="record-list">
@@ -239,7 +238,7 @@ export default function CheckoutsPage() {
           </div>
         </AsyncContent>
         {total > 0 && <CardListLoader query={query} />}
-      </Section>
+      </div>
     </div>
   );
 }

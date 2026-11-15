@@ -36,7 +36,10 @@ export default tseslint.config(
   },
   {
     // 浏览器端（React + Vite、契约层客户端）
-    files: ['apps/{web,mobile}/**/*.{ts,tsx}', 'packages/api-client/**/*.ts'],
+    files: [
+      'apps/{web,mobile}/**/*.{ts,tsx}',
+      'packages/{api-client,investment-model}/**/*.ts',
+    ],
     languageOptions: {
       globals: globals.browser,
       sourceType: 'module',

@@ -1,6 +1,6 @@
 import { IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
-/** 录入房东水电账单请求（房东直缴合同，实报实销） */
+/** 补录外部水电账单请求（实报实销） */
 export class RecordUtilityBillDto {
   /** 房东水费账单金额 */
   @IsNumber({ maxDecimalPlaces: 2 })

@@ -100,22 +100,20 @@ export default function LeasesPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="租务"
-        right={
-          canManage &&
-          canViewRooms && (
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => void navigate('/leases/new')}
-            >
-              新建租约
-            </Button>
-          )
-        }
-      />
+      <PageHeader title="租务" />
       <ModuleNav module="rental" />
+      <div className="page-title">
+        <strong>租约</strong>
+        {canManage && canViewRooms && (
+          <Button
+            size="small"
+            color="primary"
+            onClick={() => void navigate('/leases/new')}
+          >
+            新建租约
+          </Button>
+        )}
+      </div>
       {!canView ? (
         <Section title="租约">
           {canManage && canViewRooms ? (

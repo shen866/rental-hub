@@ -8,16 +8,14 @@ export default function ProfileHeader() {
   const organization = setup.data?.data.organizationName;
   return (
     <header className="profile-header">
-      <div className="profile-heading">
-        <h1>我的</h1>
-      </div>
       <div className="profile-identity">
         <span className="avatar">{user?.username?.slice(0, 1) ?? '用'}</span>
         <div>
-          <h2>{user?.username ?? '当前用户'}</h2>
+          <div className="profile-name">
+            <h1>{user?.username ?? '当前用户'}</h1>
+            <span>{user?.role?.name ?? '未配置角色'}</span>
+          </div>
           {organization && <p>{organization}</p>}
-          {user?.phone && <p>{user.phone}</p>}
-          <span>{user?.role?.name ?? '未配置角色'}</span>
         </div>
       </div>
     </header>

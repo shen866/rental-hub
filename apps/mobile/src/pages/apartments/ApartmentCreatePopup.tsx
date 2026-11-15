@@ -1,12 +1,10 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
-import type { Apartment } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 
 type ApartmentFormValues = {
   name: string;
   address: string;
-  pricingMode?: Apartment['pricingMode'][];
 };
 
 /** 创建待评估公寓。 */
@@ -43,15 +41,11 @@ export default function ApartmentCreatePopup({
       <div className="form-popup">
         <h2 className="popup-title">新建公寓</h2>
         <Form
-          initialValues={{
-            pricingMode: ['UTILITY_MARGIN_AND_MANAGEMENT_FEE'],
-          }}
           onFinish={(values: ApartmentFormValues) =>
             mutation.mutate({
               data: {
                 name: values.name.trim(),
                 address: values.address.trim(),
-                pricingMode: values.pricingMode?.[0],
               },
             })
           }
@@ -72,19 +66,6 @@ export default function ApartmentCreatePopup({
           </Form.Item>
           <Form.Item name="address" label="地址" rules={[{ required: true }]}>
             <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item name="pricingMode" label="水电收费方式">
-            <Selector
-              className="mobile-selector"
-              options={[
-                { label: '仅收管理费', value: 'MANAGEMENT_FEE' },
-                { label: '仅收水电差价', value: 'UTILITY_MARGIN' },
-                {
-                  label: '管理费和水电差价',
-                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
-                },
-              ]}
-            />
           </Form.Item>
         </Form>
       </div>

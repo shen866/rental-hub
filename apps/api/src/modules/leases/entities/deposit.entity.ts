@@ -7,7 +7,7 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
-  Unique,
+  Index,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
@@ -29,9 +29,12 @@ export enum DepositStatus {
   DEDUCTED = 'DEDUCTED',
 }
 
-/** 租约押金：一份租约每种类型最多一笔 */
+/** 房租押金每份租约一笔；钥匙押金按每次交付分别建档。 */
 @Entity('deposits')
-@Unique(['leaseId', 'type'])
+@Index('uq_room_deposit', ['leaseId'], {
+  unique: true,
+  where: '"type" = \'ROOM\' AND "deletedAt" IS NULL',
+})
 export class Deposit {
   @PrimaryGeneratedColumn('uuid')
   id: string;

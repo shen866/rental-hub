@@ -91,7 +91,11 @@ export function useDashboardData() {
   }, [meterTasks]);
 
   // 本月已收：按收款记录的实收时间归集（含押金实收）
-  const paymentsQuery = usePaymentsControllerList({ pageSize: 1000 });
+  const paymentsQuery = usePaymentsControllerList({
+    paidFrom: month.startOf('month').format('YYYY-MM-DD'),
+    paidTo: month.endOf('month').format('YYYY-MM-DD'),
+    pageSize: 1000,
+  });
   const monthCollected = useMemo(() => {
     const start = month.startOf('month');
     const end = month.endOf('month');

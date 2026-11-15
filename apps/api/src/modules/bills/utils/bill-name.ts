@@ -41,13 +41,15 @@ const billingPeriodText = (
  */
 export function billDisplayNameOf(input: BillNamingInput): string {
   const core =
-    input.source === BillSource.SETTLEMENT
-      ? '退租结算'
-      : input.source === BillSource.HISTORY
-        ? '历史账单'
-        : input.source === BillSource.DEPOSIT
-          ? (input.depositItemName ?? '押金')
-          : `${billingPeriodText(input.billingDate, input.periodStart, input.periodEnd)} 账期`;
+    input.source === BillSource.EXTRA
+      ? '合同外费用'
+      : input.source === BillSource.SETTLEMENT
+        ? '退租结算'
+        : input.source === BillSource.HISTORY
+          ? '历史账单'
+          : input.source === BillSource.DEPOSIT
+            ? (input.depositItemName ?? '押金')
+            : `${billingPeriodText(input.billingDate, input.periodStart, input.periodEnd)} 账期`;
   const place =
     input.apartmentName && input.roomNo
       ? `${input.apartmentName} ${input.roomNo} · `

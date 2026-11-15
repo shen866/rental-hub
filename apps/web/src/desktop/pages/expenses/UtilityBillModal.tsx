@@ -12,7 +12,7 @@ interface UtilityBillFormValues {
   note?: string;
 }
 
-/** 房东直缴（LANDLORD_BILL）待录账应付：按房东账单实报录入水电金额，PENDING→待支付 */
+/** 旧版待录账应付：按外部账单实报录入水电金额，PENDING→待支付 */
 export function UtilityBillModal({
   expense,
   onClose,

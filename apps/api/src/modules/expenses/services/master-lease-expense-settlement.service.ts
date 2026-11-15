@@ -64,7 +64,7 @@ export class MasterLeaseExpenseSettlementService {
     const expenses = await manager.getRepository(Expense).find({
       where: {
         masterLeaseId,
-        source: ExpenseSource.CONTRACT,
+        source: In([ExpenseSource.CONTRACT, ExpenseSource.MANUAL]),
         status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PAID])),
       },
       relations: { items: true },
@@ -72,15 +72,19 @@ export class MasterLeaseExpenseSettlementService {
     let outstanding = 0;
     let utilityOutstanding = 0;
     for (const expense of expenses) {
-      outstanding = addMoney(
-        outstanding,
-        Math.max(0, subMoney(expense.totalAmount, expense.paidAmount)),
+      const expenseOutstanding = Math.max(
+        0,
+        subMoney(expense.totalAmount, expense.paidAmount),
       );
-      utilityOutstanding = addMoney(
-        utilityOutstanding,
+      outstanding = addMoney(outstanding, expenseOutstanding);
+      const utilityAmount = addMoney(
         ...expense.items
           .filter((item) => item.category === ExpenseCategory.UTILITY)
           .map((item) => item.amount),
+      );
+      utilityOutstanding = addMoney(
+        utilityOutstanding,
+        Math.min(utilityAmount, expenseOutstanding),
       );
     }
     return { outstanding, utilityOutstanding };

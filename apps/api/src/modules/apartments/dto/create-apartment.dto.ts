@@ -1,5 +1,4 @@
-import { IsEnum, IsNotEmpty, IsOptional, IsString } from 'class-validator';
-import { PricingMode } from '../entities/apartment.entity';
+import { IsNotEmpty, IsString } from 'class-validator';
 
 /** 创建公寓请求 */
 export class CreateApartmentDto {
@@ -10,8 +9,4 @@ export class CreateApartmentDto {
   @IsString()
   @IsNotEmpty()
   address: string;
-
-  @IsOptional()
-  @IsEnum(PricingMode)
-  pricingMode?: PricingMode;
 }

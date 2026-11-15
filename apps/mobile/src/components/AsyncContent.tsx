@@ -6,12 +6,14 @@ export default function AsyncContent({
   loading,
   error,
   empty = false,
+  emptyDescription,
   onRetry,
   children,
 }: {
   loading: boolean;
   error?: unknown;
   empty?: boolean;
+  emptyDescription?: string;
   onRetry?: () => void;
   children: ReactNode;
 }) {
@@ -48,6 +50,9 @@ export default function AsyncContent({
     return (
       <div className="state-container" role="status">
         <Empty description="暂无数据" />
+        {emptyDescription && (
+          <p className="empty-hint state-description">{emptyDescription}</p>
+        )}
       </div>
     );
   return children;

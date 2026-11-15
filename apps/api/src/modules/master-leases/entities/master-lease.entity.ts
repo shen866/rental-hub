@@ -30,12 +30,6 @@ export const EFFECTIVE_MASTER_LEASE_STATUSES = [
 /** 生效合同占用公寓；到期后允许录入新合同。 */
 export const OCCUPYING_MASTER_LEASE_STATUSES = [MasterLeaseStatus.ACTIVE];
 
-/** 房东侧水电结算方式：METERED=抄表结算，LANDLORD_BILL=房东直缴（实报实销，无需抄表） */
-export enum UtilityBillingMode {
-  METERED = 'METERED',
-  LANDLORD_BILL = 'LANDLORD_BILL',
-}
-
 /** 递增档位类型：RATE=按比例，AMOUNT=按金额（元/周期） */
 export enum EscalationType {
   RATE = 'RATE',
@@ -115,14 +109,6 @@ export class MasterLease {
     transformer: decimalTransformer,
   })
   powerUnitPrice: number;
-
-  /** 房东侧水电结算方式（房东直缴时单价仅作参考，应付按账单实报实销） */
-  @Column({
-    type: 'enum',
-    enum: UtilityBillingMode,
-    default: UtilityBillingMode.METERED,
-  })
-  utilityBillingMode: UtilityBillingMode;
 
   /**
    * 免租期天数（仅作展示/追溯，不参与计费；计费口径以 rentStartDate 为准，见 T1 决策）。

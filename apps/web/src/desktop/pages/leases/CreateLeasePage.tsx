@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   App,
@@ -19,14 +19,11 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  useApartmentsControllerList,
   useLeasesControllerCreate,
-  useMasterLeasesControllerList,
   useRoomsControllerListOptions,
   useTenantsControllerList,
   type CreateLeaseDto,
   type LeaseDetailResponseDto,
-  type MasterLease,
   type Tenant,
 } from '@rental-hub/api-client';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
@@ -55,7 +52,6 @@ interface CreateLeaseForm {
   waterUnitPrice?: number;
   powerUnitPrice?: number;
   roomDepositAmount?: number;
-  keyDepositAmount?: number;
   initialWaterReading?: number;
   initialPowerReading?: number;
   autoRenew?: boolean;
@@ -67,22 +63,7 @@ function roundAmount(value: number) {
   return Math.round(value * 100) / 100;
 }
 
-/** 从公寓现有拿房合同取默认单价：生效中的优先，其次取最近创建的。 */
-function pickMasterLease(
-  leases: MasterLease[],
-  apartmentId: string | undefined,
-): MasterLease | undefined {
-  if (!apartmentId) return undefined;
-  return leases
-    .filter((lease) => lease.apartmentId === apartmentId)
-    .sort((a, b) => {
-      if (a.status === 'ACTIVE' && b.status !== 'ACTIVE') return -1;
-      if (b.status === 'ACTIVE' && a.status !== 'ACTIVE') return 1;
-      return b.createdAt.localeCompare(a.createdAt);
-    })[0];
-}
-
-/** 录入已签租约：只让用户填入住事实，单价/付款日/押金按上下文预填。 */
+/** 录入已签租约：租客侧管理费、水电单价均按本租约填写。 */
 export default function CreateLeasePage() {
   const { message, modal } = App.useApp();
   const navigate = useNavigate();
@@ -104,16 +85,6 @@ export default function CreateLeasePage() {
   const rooms = roomsQuery.data?.data?.items ?? [];
   const vacantRooms = rooms.filter((room) => room.status === 'VACANT');
 
-  const apartmentsQuery = useApartmentsControllerList({
-    pageSize: DICTIONARY_PAGE_SIZE,
-  });
-  const apartments = apartmentsQuery.data?.data?.items ?? [];
-  const masterLeasesQuery = useMasterLeasesControllerList({ pageSize: 1000 });
-  const masterLeases = useMemo(
-    () => masterLeasesQuery.data?.data?.items ?? [],
-    [masterLeasesQuery.data],
-  );
-
   const tenantsQuery = useTenantsControllerList({ pageSize: 1000 });
   const tenants = tenantsQuery.data?.data?.items ?? [];
 
@@ -122,16 +93,6 @@ export default function CreateLeasePage() {
   const watchedDeposit = Form.useWatch('roomDepositAmount', form);
 
   const selectedRoom = rooms.find((room) => room.id === watchedRoomId);
-  const pricingMode =
-    apartments.find((apartment) => apartment.id === selectedRoom?.apartmentId)
-      ?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
-  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
-  const selectedMasterLease = pickMasterLease(
-    masterLeases,
-    selectedRoom?.apartmentId,
-  );
-
   const fillLeaseDefaults = () => {
     const targetRent = selectedRoom?.targetRent;
     if (targetRent && targetRent > 0 && !form.getFieldValue('rentAmount')) {
@@ -140,24 +101,9 @@ export default function CreateLeasePage() {
         roomDepositAmount: roundAmount(targetRent * 2),
       });
     }
-    if (hasUtilityRates && selectedMasterLease) {
-      form.setFieldsValue({
-        ...(selectedMasterLease.waterUnitPrice > 0
-          ? { waterUnitPrice: selectedMasterLease.waterUnitPrice }
-          : {}),
-        ...(selectedMasterLease.powerUnitPrice > 0
-          ? { powerUnitPrice: selectedMasterLease.powerUnitPrice }
-          : {}),
-      });
-    }
   };
 
-  useEffect(fillLeaseDefaults, [
-    selectedRoom,
-    selectedMasterLease,
-    hasUtilityRates,
-    form,
-  ]);
+  useEffect(fillLeaseDefaults, [selectedRoom, form]);
 
   const fillDates = (start: Dayjs | undefined) => {
     if (!start) return;
@@ -201,15 +147,10 @@ export default function CreateLeasePage() {
       rentCycle: values.rentCycle as CreateLeaseDto['rentCycle'],
       paymentDay: values.paymentDay,
       rentAmount: values.rentAmount,
-      ...(hasManagementFee ? { managementFee: values.managementFee } : {}),
-      ...(hasUtilityRates
-        ? {
-            waterUnitPrice: values.waterUnitPrice,
-            powerUnitPrice: values.powerUnitPrice,
-          }
-        : {}),
+      managementFee: values.managementFee,
+      waterUnitPrice: values.waterUnitPrice,
+      powerUnitPrice: values.powerUnitPrice,
       roomDepositAmount: values.roomDepositAmount ?? 0,
-      keyDepositAmount: values.keyDepositAmount ?? 0,
       initialWaterReading: values.initialWaterReading,
       initialPowerReading: values.initialPowerReading,
       autoRenew: values.autoRenew ?? true,
@@ -383,13 +324,7 @@ export default function CreateLeasePage() {
           <Alert
             type="info"
             showIcon
-            message={
-              hasManagementFee && hasUtilityRates
-                ? '本租约可同时约定管理费和水电单价。'
-                : hasManagementFee
-                  ? '本租约收取管理费；水电费用按成本计入。'
-                  : '本租约按合同水电单价计费。'
-            }
+            message="管理费和租客水电单价按本租约约定填写。"
           />
         )}
       </PageCard>
@@ -429,7 +364,7 @@ export default function CreateLeasePage() {
         items={[
           {
             key: 'more',
-            label: '更多设置（可选：管理费、水电单价、钥匙押金、附加费、备注）',
+            label: '更多设置（可选：管理费、水电单价、附加费、备注）',
             forceRender: true,
             children: (
               <PageCard>
@@ -440,7 +375,11 @@ export default function CreateLeasePage() {
                       label="付款周期"
                       rules={[{ required: true, message: '请选择付款周期' }]}
                     >
-                      <Select options={enumOptions(RENT_CYCLE)} />
+                      <Select
+                        options={enumOptions(RENT_CYCLE).filter(
+                          (option) => option.value === 'MONTHLY',
+                        )}
+                      />
                     </Form.Item>
                   </Col>
                   <Col xs={24} md={8}>
@@ -458,63 +397,42 @@ export default function CreateLeasePage() {
                       />
                     </Form.Item>
                   </Col>
-                  {hasManagementFee && (
-                    <Col xs={24} md={8}>
-                      <Form.Item
-                        name="managementFee"
-                        label="每期管理费（元）"
-                        rules={[{ required: true, message: '请输入管理费' }]}
-                      >
-                        <InputNumber
-                          min={0.01}
-                          precision={2}
-                          style={{ width: '100%' }}
-                        />
-                      </Form.Item>
-                    </Col>
-                  )}
-                  {hasUtilityRates && watchedRoomId && (
-                    <>
-                      <Col xs={24} md={8}>
-                        <Form.Item
-                          name="waterUnitPrice"
-                          label="水费单价（元/吨）"
-                          rules={[
-                            { required: true, message: '请输入水费单价' },
-                          ]}
-                        >
-                          <InputNumber
-                            min={0.01}
-                            precision={2}
-                            style={{ width: '100%' }}
-                          />
-                        </Form.Item>
-                      </Col>
-                      <Col xs={24} md={8}>
-                        <Form.Item
-                          name="powerUnitPrice"
-                          label="电费单价（元/度）"
-                          rules={[
-                            { required: true, message: '请输入电费单价' },
-                          ]}
-                        >
-                          <InputNumber
-                            min={0.01}
-                            precision={2}
-                            style={{ width: '100%' }}
-                          />
-                        </Form.Item>
-                      </Col>
-                    </>
-                  )}
                   <Col xs={24} md={8}>
                     <Form.Item
-                      name="keyDepositAmount"
-                      label="钥匙押金（元）"
-                      extra="不收可留空"
+                      name="managementFee"
+                      label="每期管理费（元）"
+                      rules={[
+                        { required: true, message: '请输入管理费，可填 0' },
+                      ]}
                     >
                       <InputNumber
                         min={0}
+                        precision={2}
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      name="waterUnitPrice"
+                      label="水费单价（元/吨）"
+                      rules={[{ required: true, message: '请输入水费单价' }]}
+                    >
+                      <InputNumber
+                        min={0.01}
+                        precision={2}
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={8}>
+                    <Form.Item
+                      name="powerUnitPrice"
+                      label="电费单价（元/度）"
+                      rules={[{ required: true, message: '请输入电费单价' }]}
+                    >
+                      <InputNumber
+                        min={0.01}
                         precision={2}
                         style={{ width: '100%' }}
                       />

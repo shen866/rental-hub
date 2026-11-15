@@ -1506,6 +1506,279 @@
         "tags": ["Tenants"]
       }
     },
+    "/api/v1/staff/leases/{leaseId}/charges": {
+      "get": {
+        "operationId": "LeaseChargesController_summary",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseChargesSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "租约关联服务及钥匙交付记录",
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/recurring": {
+      "post": {
+        "operationId": "LeaseChargesController_create",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLeaseChargeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCharge"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/recurring/{id}/stop": {
+      "post": {
+        "operationId": "LeaseChargesController_stop",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopLeaseChargeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCharge"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/recurring/{id}/price": {
+      "post": {
+        "operationId": "LeaseChargesController_changePrice",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeLeaseChargePriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCharge"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/incidental": {
+      "post": {
+        "operationId": "LeaseChargesController_incidental",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIncidentalFeeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bill"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/keys": {
+      "post": {
+        "operationId": "LeaseChargesController_issue",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueKeysDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyRecord"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
+    "/api/v1/staff/leases/{leaseId}/charges/keys/return": {
+      "post": {
+        "operationId": "LeaseChargesController_returnKeys",
+        "parameters": [
+          {
+            "name": "leaseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnKeysDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyRecord"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["LeaseCharges"]
+      }
+    },
     "/api/v1/staff/bills": {
       "get": {
         "operationId": "BillsController_list",
@@ -1621,7 +1894,8 @@
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
-                "WORK_ORDER"
+                "WORK_ORDER",
+                "EXTRA"
               ]
             }
           }
@@ -1688,7 +1962,8 @@
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
-                "WORK_ORDER"
+                "WORK_ORDER",
+                "EXTRA"
               ]
             }
           }
@@ -1787,7 +2062,8 @@
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
-                "WORK_ORDER"
+                "WORK_ORDER",
+                "EXTRA"
               ]
             }
           }
@@ -4537,13 +4813,13 @@
             }
           },
           "400": {
-            "description": "当前应付状态不允许录入水电账单，或合同为抄表结算"
+            "description": "应付状态不允许补录、应付未关联拿房合同或金额不合法"
           },
           "404": {
             "description": "应付账单不存在"
           }
         },
-        "summary": "录入房东水电账单（房东直缴合同，PENDING→UNPAID）",
+        "summary": "补录外部水电账单金额（PENDING→UNPAID）",
         "tags": ["Expenses"]
       }
     },
@@ -4704,7 +4980,7 @@
             "description": "拿房合同不存在"
           }
         },
-        "summary": "录入总表读数并回写应付水电（PENDING→UNPAID）",
+        "summary": "录入总表读数",
         "tags": ["MasterMeterReadings"]
       }
     },
@@ -4749,7 +5025,7 @@
             "description": "总表读数或拿房合同不存在"
           }
         },
-        "summary": "更正总表读数、重算应付并追回多付差额",
+        "summary": "更正总表读数",
         "tags": ["MasterMeterReadings"]
       }
     },
@@ -6726,14 +7002,6 @@
           "address": {
             "type": "string"
           },
-          "pricingMode": {
-            "enum": [
-              "UTILITY_MARGIN",
-              "MANAGEMENT_FEE",
-              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
-            ],
-            "type": "string"
-          },
           "currentMasterLeaseId": {
             "type": "string",
             "nullable": true,
@@ -6771,7 +7039,6 @@
           "id",
           "name",
           "address",
-          "pricingMode",
           "status",
           "rooms",
           "createdAt",
@@ -6830,14 +7097,6 @@
           },
           "address": {
             "type": "string"
-          },
-          "pricingMode": {
-            "type": "string",
-            "enum": [
-              "UTILITY_MARGIN",
-              "MANAGEMENT_FEE",
-              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
-            ]
           }
         },
         "required": ["name", "address"]
@@ -6850,14 +7109,6 @@
           },
           "address": {
             "type": "string"
-          },
-          "pricingMode": {
-            "type": "string",
-            "enum": [
-              "UTILITY_MARGIN",
-              "MANAGEMENT_FEE",
-              "UTILITY_MARGIN_AND_MANAGEMENT_FEE"
-            ]
           }
         }
       },
@@ -7239,6 +7490,200 @@
             "type": "string"
           }
         }
+      },
+      "LeaseCharge": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "monthlyAmount": {
+            "type": "number"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "stopDate": {
+            "type": "string",
+            "nullable": true
+          },
+          "nextMonth": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "name",
+          "monthlyAmount",
+          "startDate",
+          "stopDate",
+          "nextMonth",
+          "note",
+          "createdAt"
+        ]
+      },
+      "KeyRecordViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "action": {
+            "type": "string"
+          },
+          "depositId": {
+            "type": "string",
+            "nullable": true,
+            "description": "发放时对应的押金项目；没有资金项目的操作为空。"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversed": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action",
+          "depositId",
+          "quantity",
+          "amount",
+          "method",
+          "note",
+          "reversed",
+          "createdAt"
+        ]
+      },
+      "LeaseChargesSummaryDto": {
+        "type": "object",
+        "properties": {
+          "charges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeaseCharge"
+            }
+          },
+          "keyRecords": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KeyRecordViewDto"
+            }
+          },
+          "keyHolding": {
+            "type": "number",
+            "nullable": true
+          },
+          "keyDepositBalance": {
+            "type": "number"
+          }
+        },
+        "required": ["charges", "keyRecords", "keyHolding", "keyDepositBalance"]
+      },
+      "CreateLeaseChargeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "monthlyAmount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["name", "monthlyAmount", "startDate"]
+      },
+      "StopLeaseChargeDto": {
+        "type": "object",
+        "properties": {
+          "stopDate": {
+            "type": "string"
+          }
+        },
+        "required": ["stopDate"]
+      },
+      "ChangeLeaseChargePriceDto": {
+        "type": "object",
+        "properties": {
+          "monthlyAmount": {
+            "type": "number",
+            "minimum": 0.01
+          }
+        },
+        "required": ["monthlyAmount"]
+      },
+      "CreateIncidentalFeeDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "date": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["requestId", "name", "amount", "date"]
       },
       "ImportHandoverStateDto": {
         "type": "object",
@@ -7833,83 +8278,6 @@
           "updatedAt"
         ]
       },
-      "BillItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "billId": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
-          },
-          "name": {
-            "type": "string",
-            "description": "展示名称，如「租金」「水费」"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "confirmation": {
-            "type": "string",
-            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
-          },
-          "confirmationReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "adjustmentCheckoutId": {
-            "type": "string",
-            "nullable": true,
-            "description": "退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废"
-          },
-          "adjustsItemId": {
-            "type": "string",
-            "nullable": true,
-            "description": "被调整的原始租金明细"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属周期"
-          },
-          "periodEnd": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "bill": {
-            "$ref": "#/components/schemas/Bill"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "billId",
-          "category",
-          "name",
-          "amount",
-          "confirmation",
-          "periodStart",
-          "periodEnd",
-          "bill",
-          "createdAt"
-        ]
-      },
       "PaymentAllocation": {
         "type": "object",
         "properties": {
@@ -8146,7 +8514,8 @@
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
-              "WORK_ORDER"
+              "WORK_ORDER",
+              "EXTRA"
             ],
             "type": "string"
           },
@@ -8224,6 +8593,226 @@
           "createdAt",
           "updatedAt"
         ]
+      },
+      "BillItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "billId": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
+          },
+          "name": {
+            "type": "string",
+            "description": "展示名称，如「租金」「水费」"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "adjustmentCheckoutId": {
+            "type": "string",
+            "nullable": true,
+            "description": "退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废"
+          },
+          "adjustsItemId": {
+            "type": "string",
+            "nullable": true,
+            "description": "被调整的原始租金明细"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属周期"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "bill": {
+            "$ref": "#/components/schemas/Bill"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "billId",
+          "category",
+          "name",
+          "amount",
+          "confirmation",
+          "periodStart",
+          "periodEnd",
+          "bill",
+          "createdAt"
+        ]
+      },
+      "IssueKeysDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["requestId", "quantity", "amount"]
+      },
+      "KeyRecord": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "action": {
+            "enum": ["ISSUE", "RETURN"],
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "method": {
+            "nullable": true,
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ],
+            "type": "string"
+          },
+          "depositId": {
+            "type": "string",
+            "nullable": true
+          },
+          "billId": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkoutId": {
+            "type": "string",
+            "nullable": true
+          },
+          "operatorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "reversedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "leaseId",
+          "action",
+          "quantity",
+          "amount",
+          "method",
+          "depositId",
+          "billId",
+          "checkoutId",
+          "operatorId",
+          "note",
+          "reversedAt",
+          "createdAt"
+        ]
+      },
+      "ReturnKeysDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "WECHAT",
+              "ALIPAY",
+              "BANK_TRANSFER",
+              "OTHER",
+              "DEPOSIT_DEDUCT"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["requestId", "quantity", "amount"]
       },
       "PaginatedBill": {
         "type": "object",
@@ -8765,7 +9354,8 @@
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
-              "WORK_ORDER"
+              "WORK_ORDER",
+              "EXTRA"
             ]
           },
           "totalAmount": {
@@ -8990,7 +9580,8 @@
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
-              "WORK_ORDER"
+              "WORK_ORDER",
+              "EXTRA"
             ]
           },
           "totalAmount": {
@@ -9126,7 +9717,8 @@
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
-              "WORK_ORDER"
+              "WORK_ORDER",
+              "EXTRA"
             ]
           },
           "totalAmount": {
@@ -10318,7 +10910,7 @@
           },
           "keyDepositAmount": {
             "type": "number",
-            "description": "钥匙押金（默认 0，收进“更多”选项）",
+            "description": "历史兼容钥匙押金（默认 0）；新业务通过钥匙交付入口登记",
             "minimum": 0
           },
           "initialWaterReading": {
@@ -10352,7 +10944,10 @@
           "startDate",
           "endDate",
           "rentCycle",
-          "rentAmount"
+          "rentAmount",
+          "managementFee",
+          "waterUnitPrice",
+          "powerUnitPrice"
         ]
       },
       "LeaseContractResponseDto": {
@@ -10711,12 +11306,12 @@
           "waterUnitPrice": {
             "type": "number",
             "description": "水费单价（缺省沿用旧租约）",
-            "minimum": 0
+            "minimum": 1
           },
           "powerUnitPrice": {
             "type": "number",
             "description": "电费单价（缺省沿用旧租约）",
-            "minimum": 0
+            "minimum": 1
           },
           "roomDepositAmount": {
             "type": "number",
@@ -10782,9 +11377,46 @@
         },
         "required": ["items", "total"]
       },
+      "CheckoutExtraFeeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 50,
+            "pattern": "\\S"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["name", "amount"]
+      },
       "TransferLeaseDto": {
         "type": "object",
         "properties": {
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
+            "type": "number",
+            "description": "本次实际退还钥匙数量。",
+            "minimum": 0
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
+            "minimum": 0
+          },
           "rentSettlementMode": {
             "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
             "enum": ["MONTHLY", "DAILY"],
@@ -10876,12 +11508,12 @@
           "waterUnitPrice": {
             "type": "number",
             "description": "水费单价（缺省沿用旧租约）",
-            "minimum": 0
+            "minimum": 1
           },
           "powerUnitPrice": {
             "type": "number",
             "description": "电费单价（缺省沿用旧租约）",
-            "minimum": 0
+            "minimum": 1
           },
           "roomDepositAmount": {
             "type": "number",
@@ -11132,11 +11764,6 @@
             "type": "number",
             "description": "总表电费单价"
           },
-          "utilityBillingMode": {
-            "description": "房东侧水电结算方式（房东直缴时单价仅作参考，应付按账单实报实销）",
-            "enum": ["METERED", "LANDLORD_BILL"],
-            "type": "string"
-          },
           "freeRentDays": {
             "type": "number",
             "description": "免租期天数（仅作展示/追溯，不参与计费；计费口径以 rentStartDate 为准，见 T1 决策）。\n兼容旧数据：rentStartDate 为空时按 startDate 起算。"
@@ -11215,7 +11842,6 @@
           "depositAmount",
           "waterUnitPrice",
           "powerUnitPrice",
-          "utilityBillingMode",
           "freeRentDays",
           "escalations",
           "startDate",
@@ -11230,6 +11856,20 @@
       "Checkout": {
         "type": "object",
         "properties": {
+          "extraFees": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
+            "type": "number",
+            "nullable": true
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -11310,6 +11950,9 @@
           }
         },
         "required": [
+          "extraFees",
+          "returnedKeyCount",
+          "keyRefundAmount",
           "id",
           "status",
           "damageDeduction",
@@ -11335,6 +11978,23 @@
       "SettleCheckoutDto": {
         "type": "object",
         "properties": {
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
+            "type": "number",
+            "description": "本次实际退还钥匙数量。",
+            "minimum": 0
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
+            "minimum": 0
+          },
           "rentSettlementMode": {
             "type": "string",
             "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
@@ -11410,6 +12070,23 @@
       "TerminateLeaseDto": {
         "type": "object",
         "properties": {
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
+            "type": "number",
+            "description": "本次实际退还钥匙数量。",
+            "minimum": 0
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
+            "minimum": 0
+          },
           "initiateOnly": {
             "type": "boolean",
             "description": "只发起退租（不办理结算）：结算字段无需填写，\n后续经 POST /checkouts/:id/settle 提交结算信息完成收退结算"
@@ -11642,19 +12319,14 @@
             "description": "付房东押金",
             "minimum": 0
           },
-          "utilityBillingMode": {
-            "type": "string",
-            "description": "水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴",
-            "enum": ["METERED", "LANDLORD_BILL"]
-          },
           "waterUnitPrice": {
             "type": "number",
-            "description": "总表水费单价（付房东依据；METERED 必填，LANDLORD_BILL 选填但须为正数）",
+            "description": "水电按房东账单手工登记",
             "minimum": 1
           },
           "powerUnitPrice": {
             "type": "number",
-            "description": "总表电费单价（METERED 必填，LANDLORD_BILL 选填但须为正数）",
+            "description": "记录用电价（不参与应付计算）",
             "minimum": 1
           },
           "rentStartDate": {
@@ -12608,9 +13280,13 @@
             "type": "number",
             "minimum": 0.01
           },
+          "paid": {
+            "type": "boolean",
+            "description": "是否登记时同步付款；缺省为已付款"
+          },
           "method": {
             "type": "string",
-            "description": "支付方式：登记即完成支出，按发生日期登记一笔付款",
+            "description": "登记时付款的支付方式",
             "enum": [
               "CASH",
               "WECHAT",
@@ -12669,8 +13345,12 @@
             "type": "number",
             "minimum": 0.01
           },
+          "paid": {
+            "type": "boolean",
+            "description": "是否登记时同步付款；缺省为已付款"
+          },
           "method": {
-            "description": "支付方式：登记即完成支出，按发生日期登记一笔付款",
+            "description": "登记时付款的支付方式",
             "enum": [
               "CASH",
               "WECHAT",
@@ -12921,7 +13601,7 @@
           },
           "status": {
             "type": "string",
-            "description": "应付状态：待付 / 待总表读数 / 已结清 / 已作废",
+            "description": "应付状态：待付 / 待补录外部账单 / 已结清 / 已作废",
             "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"]
           },
           "totalAmount": {
@@ -13021,26 +13701,9 @@
                 "$ref": "#/components/schemas/MasterLease"
               }
             ]
-          },
-          "pendingExpenseCount": {
-            "type": "number",
-            "description": "触发重试的待出账应付数（水电金额为 0 的未结清应付）"
-          },
-          "completedExpenseIds": {
-            "description": "重试后完成出账的应付 id 列表",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
-        "required": [
-          "waterReading",
-          "powerReading",
-          "masterLease",
-          "pendingExpenseCount",
-          "completedExpenseIds"
-        ]
+        "required": ["waterReading", "powerReading", "masterLease"]
       },
       "CorrectMasterMeterReadingResultDto": {
         "type": "object",
@@ -13052,27 +13715,9 @@
                 "$ref": "#/components/schemas/MeterReading"
               }
             ]
-          },
-          "recalculatedExpenseIds": {
-            "description": "水电金额发生变化的应付 id",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "recoveryRequiredExpenseIds": {
-            "description": "更正后多付、需要登记实际追回的应付 id",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
-        "required": [
-          "reading",
-          "recalculatedExpenseIds",
-          "recoveryRequiredExpenseIds"
-        ]
+        "required": ["reading"]
       },
       "MasterLeaseReadingTaskDto": {
         "type": "object",

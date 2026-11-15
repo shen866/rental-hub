@@ -73,21 +73,20 @@ export default function ApartmentsPage() {
 
   return (
     <div className="page">
-      <PageHeader
-        title="房源"
-        right={
-          canManage && (
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => setCreating(true)}
-            >
-              新建公寓
-            </Button>
-          )
-        }
-      />
+      <PageHeader title="房源" />
       <ModuleNav module="property" />
+      <div className="page-title">
+        <strong>公寓与房间</strong>
+        {canManage && (
+          <Button
+            size="small"
+            color="primary"
+            onClick={() => setCreating(true)}
+          >
+            新建公寓
+          </Button>
+        )}
+      </div>
       {!canView ? (
         <p className="empty-hint">当前账号没有查看公寓的权限。</p>
       ) : (

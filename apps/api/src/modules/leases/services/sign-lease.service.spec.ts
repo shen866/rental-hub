@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { PricingMode } from '../../apartments/entities/apartment.entity';
 import { RoomStatus } from '../../apartments/entities/room.entity';
 import { MasterLeaseStatus } from '../../master-leases/entities/master-lease.entity';
 import { LeasesService } from './leases.service';
@@ -12,7 +11,6 @@ describe('SignLeaseService', () => {
     status: RoomStatus.VACANT,
     apartment: {
       id: 'a1',
-      pricingMode: PricingMode.MANAGEMENT_FEE,
       currentMasterLeaseId: 'ml1',
     },
   };
@@ -101,49 +99,29 @@ describe('SignLeaseService', () => {
   });
 });
 
-describe('LeasesService 计费规则', () => {
+describe('LeasesService 租约收费条款', () => {
   const service = Object.create(LeasesService.prototype) as LeasesService;
-  const masterLease = {
-    waterUnitPrice: 4,
-    powerUnitPrice: 0.8,
-  } as never;
 
-  it('新房源继承上游结算价并保留管理费', () => {
-    const room = {
-      apartment: { pricingMode: PricingMode.MANAGEMENT_FEE },
-    } as never;
-    const terms = service.resolveLeaseTerms(room, masterLease, {
+  it('租约按本合同单独保存管理费和水电单价', () => {
+    const terms = service.resolveLeaseTerms({
       rentAmount: 3000,
       managementFee: 100,
+      waterUnitPrice: 5,
+      powerUnitPrice: 1,
     });
     expect(terms).toMatchObject({
       managementFee: 100,
-      waterUnitPrice: 4,
-      powerUnitPrice: 0.8,
+      waterUnitPrice: 5,
+      powerUnitPrice: 1,
     });
   });
 
-  it('新房源禁止水电加价，存量房源禁止管理费', () => {
-    const newRoom = {
-      apartment: { pricingMode: PricingMode.MANAGEMENT_FEE },
-    } as never;
+  it('缺少租约水电单价时拒绝保存', () => {
     expect(() =>
-      service.resolveLeaseTerms(newRoom, masterLease, {
-        rentAmount: 3000,
-        waterUnitPrice: 5,
-      }),
-    ).toThrow('新签租约不得配置水电加价单价');
-
-    const legacyRoom = {
-      apartment: { pricingMode: PricingMode.UTILITY_MARGIN },
-    } as never;
-    expect(() =>
-      service.resolveLeaseTerms(legacyRoom, masterLease, {
+      service.resolveLeaseTerms({
         rentAmount: 3000,
         managementFee: 100,
-        waterUnitPrice: 5,
-        powerUnitPrice: 1,
       }),
-    ).toThrow('存量房源收益通过水电差价体现，不得另收管理费');
+    ).toThrow('请填写租约水电单价');
   });
 });

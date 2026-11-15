@@ -1,6 +1,9 @@
 import type { SettleCheckoutDto } from '@rental-hub/api-client';
 
 export interface SettleFormValues {
+  extraFees?: SettleCheckoutDto['extraFees'];
+  returnedKeyCount?: number;
+  keyRefundAmount?: number;
   rentSettlementMode?: SettleCheckoutDto['rentSettlementMode'];
   dailyRent?: number;
   dailyRentStartDate?: string;
@@ -15,6 +18,13 @@ export interface SettleFormValues {
 
 export function toSettlementDto(values: SettleFormValues): SettleCheckoutDto {
   return {
+    extraFees: values.extraFees?.map((fee) => ({
+      ...fee,
+      name: fee.name.trim(),
+      note: fee.note?.trim(),
+    })),
+    returnedKeyCount: values.returnedKeyCount,
+    keyRefundAmount: values.keyRefundAmount,
     rentSettlementMode: values.rentSettlementMode ?? 'MONTHLY',
     ...(values.rentSettlementMode === 'DAILY'
       ? {

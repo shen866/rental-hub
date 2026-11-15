@@ -10,7 +10,6 @@ import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
 import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
-import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   ExpenseListView,
@@ -51,7 +50,7 @@ export class ExpensesService {
   }
 
   /**
-   * 应付列表（按视图/合同过滤，含条目、付款）：待办（未付/待抄表）排前，
+   * 应付列表（按视图/合同过滤，含条目、付款）：待办（未付/待补录外部账单）排前，
    * 同组按应付日期升序；分页与关系加载分离，避免集合关系 join 分页错位。
    */
   async list(filters?: ListExpensesQueryDto, page?: number, pageSize?: number) {
@@ -98,7 +97,7 @@ export class ExpensesService {
     };
   }
 
-  /** 列表视图 → 状态集合：待办 = 未付 + 待抄表；未指定视图时兼容 status 单值过滤 */
+  /** 列表视图 → 状态集合：待办 = 未付 + 待补录外部账单 */
   private resolveListStatuses(filters?: ListExpensesQueryDto): ExpenseStatus[] {
     switch (filters?.view) {
       case ExpenseListView.TODO:
@@ -206,7 +205,7 @@ export class ExpensesService {
     return day.isBefore(end, 'day') && !day.isBefore(start, 'day');
   }
 
-  /** 录入房东水电账单（房东直缴合同）：水电条目写实报金额，PENDING→UNPAID */
+  /** 补录外部水电账单金额：水电条目写实报金额，PENDING→UNPAID */
   async recordUtilityBill(id: string, dto: RecordUtilityBillDto) {
     return this.dataSource.transaction(async (manager) => {
       await this.loadExpenseForUpdate(manager, id);
@@ -218,12 +217,10 @@ export class ExpensesService {
       if (expense.status !== ExpenseStatus.PENDING) {
         throw new BadRequestException('当前应付状态不允许录入水电账单');
       }
-      if (
-        expense.masterLease?.utilityBillingMode !==
-        UtilityBillingMode.LANDLORD_BILL
-      ) {
-        throw new BadRequestException('该合同为抄表结算，请通过抄表补齐水电');
-      }
+      if (!expense.masterLeaseId || !expense.masterLease)
+        throw new BadRequestException(
+          '该应付未关联拿房合同，不能补录外部水电账单',
+        );
 
       const utilityItem = (name: string) =>
         expense.items.find(

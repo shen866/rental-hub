@@ -19,9 +19,11 @@ export function lastRentalMonthStart(startDate: string, terminateDate: Dayjs) {
 export default function RentSettlementFields({
   startDate,
   terminateDate,
+  allowDaily = true,
 }: {
   startDate: string;
   terminateDate: Dayjs;
+  allowDaily?: boolean;
 }) {
   const form = Form.useFormInstance();
   const mode = Form.useWatch('rentSettlementMode', form) as
@@ -45,7 +47,7 @@ export default function RentSettlementFields({
           }}
         >
           <Radio.Button value="MONTHLY">按月结算</Radio.Button>
-          <Radio.Button value="DAILY">转日租结算</Radio.Button>
+          {allowDaily && <Radio.Button value="DAILY">转日租结算</Radio.Button>}
         </Radio.Group>
       </Form.Item>
       <Alert

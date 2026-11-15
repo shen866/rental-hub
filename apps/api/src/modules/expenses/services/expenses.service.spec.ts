@@ -1,7 +1,6 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { UtilityBillingMode } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
@@ -23,8 +22,9 @@ describe('ExpensesService.recordUtilityBill', () => {
 
   const landlordBillExpense = (overrides: Record<string, unknown> = {}) => ({
     id: 'e1',
+    masterLeaseId: 'ml1',
     status: ExpenseStatus.PENDING,
-    masterLease: { utilityBillingMode: UtilityBillingMode.LANDLORD_BILL },
+    masterLease: {},
     items: [
       { id: 'i1', category: ExpenseCategory.UTILITY, name: '水费', amount: 0 },
       { id: 'i2', category: ExpenseCategory.UTILITY, name: '电费', amount: 0 },
@@ -63,7 +63,7 @@ describe('ExpensesService.recordUtilityBill', () => {
     service = module.get(ExpensesService);
   });
 
-  it('房东直缴 PENDING 应付：水电条目写实报金额并置 UNPAID', async () => {
+  it('PENDING 水电应付：按外部账单金额补录并置 UNPAID', async () => {
     expensesRepo.findOne.mockResolvedValue(landlordBillExpense());
     await service.recordUtilityBill('e1', {
       waterAmount: 35.5,
@@ -99,18 +99,10 @@ describe('ExpensesService.recordUtilityBill', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('抄表结算合同提示走抄表补齐', async () => {
-    expensesRepo.findOne.mockResolvedValue(
-      landlordBillExpense({
-        masterLease: { utilityBillingMode: UtilityBillingMode.METERED },
-      }),
-    );
-    await expect(
-      service.recordUtilityBill('e1', {
-        waterAmount: 1,
-        powerAmount: 1,
-      }),
-    ).rejects.toThrow('该合同为抄表结算，请通过抄表补齐水电');
+  it('补录外部账单不依赖拿房合同结算模式', async () => {
+    expensesRepo.findOne.mockResolvedValue(landlordBillExpense());
+    await service.recordUtilityBill('e1', { waterAmount: 1, powerAmount: 1 });
+    expect(expenseItemsRepo.update).toHaveBeenCalledTimes(2);
   });
 
   it('应付不存在时抛出 404', async () => {

@@ -560,7 +560,18 @@ p {
   padding: 24px 4px;
 }
 
+.state-description {
+  margin: 12px auto 0;
+  text-align: center;
+}
+
 .filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.list-content {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1092,7 +1103,6 @@ body {
   margin-right: calc(
     0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
   );
-  margin-bottom: 16px;
   margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
   padding: 8px calc(var(--page-gutter) + env(safe-area-inset-right, 0px)) 9px
     calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
@@ -1318,8 +1328,7 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-.page-header h1,
-.profile-heading h1 {
+.page-header h1 {
   margin: 0;
   font-size: 13px;
   line-height: 20px;
@@ -1327,8 +1336,7 @@ body {
   color: var(--muted);
 }
 
-.page-header-heading,
-.profile-heading {
+.page-header-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1379,13 +1387,19 @@ body {
   overflow-wrap: anywhere;
 }
 
-.profile-identity h2 {
+.profile-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.profile-name h1 {
+  margin: 0;
   font-size: 16px;
 }
 
-.profile-identity span:not(.avatar) {
-  display: inline-block;
-  margin-top: 8px;
+.profile-name span {
   color: #176b5b;
   font-size: 12px;
 }
@@ -1393,6 +1407,23 @@ body {
 /* 操作与信息分区，紧凑按钮仍保留独立间距。 */
 .page-header-heading {
   min-height: 40px;
+}
+
+.page-header:has(+ .module-nav) {
+  margin-top: calc(-8px - env(safe-area-inset-top, 0px));
+  margin-right: calc(
+    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
+  );
+  margin-bottom: calc(0px - var(--section-gap));
+  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
+  padding: calc(4px + env(safe-area-inset-top, 0px))
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px)) 4px
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+  background: var(--surface);
+}
+
+.page-header:has(+ .module-nav) .page-header-heading {
+  min-height: 28px;
 }
 
 .page-header button,
@@ -1581,4 +1612,28 @@ body {
 .room-selection-cell span {
   font-size: 10px;
   color: var(--muted);
+}
+
+.room-selection-view {
+  justify-self: end;
+  --border-radius: 8px;
+}
+
+.room-selection-grid.is-expanded {
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
+}
+
+.room-selection-grid.is-expanded .room-selection-cell {
+  aspect-ratio: auto;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px;
+}
+
+.room-selection-grid.is-expanded .room-selection-cell strong {
+  font-size: 18px;
+}
+
+.room-selection-grid.is-expanded .room-selection-cell span {
+  font-size: 12px;
 }

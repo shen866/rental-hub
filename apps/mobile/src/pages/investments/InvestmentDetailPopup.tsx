@@ -3,12 +3,12 @@ import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
-import { buildModel } from '../../lib/investment/calc';
-import { scenarioToInputs } from '../../lib/investment/scenario';
 import {
+  buildModel,
   formatInvestmentMoney,
   investmentDetailedMetrics,
-} from '../../lib/investment/summary';
+  scenarioToInputs,
+} from '@rental-hub/investment-model';
 
 /** 投资测算结果与年度现金流明细。 */
 export default function InvestmentDetailPopup({

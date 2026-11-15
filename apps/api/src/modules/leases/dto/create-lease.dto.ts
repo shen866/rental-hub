@@ -58,27 +58,24 @@ export class CreateLeaseDto {
   @IsPositive()
   rentAmount: number;
 
-  @IsOptional()
   @IsNumber()
   @Min(0)
-  managementFee?: number;
+  managementFee: number;
 
-  @IsOptional()
   @IsNumber()
   @IsPositive()
-  waterUnitPrice?: number;
+  waterUnitPrice: number;
 
-  @IsOptional()
   @IsNumber()
   @IsPositive()
-  powerUnitPrice?: number;
+  powerUnitPrice: number;
 
   @IsOptional()
   @IsNumber()
   @Min(0)
   roomDepositAmount?: number;
 
-  /** 钥匙押金（默认 0，收进“更多”选项） */
+  /** 历史兼容钥匙押金（默认 0）；新业务通过钥匙交付入口登记 */
   @IsOptional()
   @IsNumber()
   @Min(0)

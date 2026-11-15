@@ -1,5 +1,5 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { App, Button, Form, Input, Modal, Select, Space, Tag } from 'antd';
+import { App, Button, Form, Input, Modal, Space, Tag } from 'antd';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -29,8 +29,6 @@ import { useErrorMessage } from '../../lib/http';
 interface ApartmentForm {
   name: string;
   address: string;
-  pricingMode:
-    'MANAGEMENT_FEE' | 'UTILITY_MARGIN' | 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
 }
 
 export default function ApartmentListPage() {
@@ -121,7 +119,6 @@ export default function ApartmentListPage() {
   const openCreate = () => {
     setEditing(null);
     form.resetFields();
-    form.setFieldsValue({ pricingMode: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE' });
     setModalOpen(true);
   };
 
@@ -130,7 +127,6 @@ export default function ApartmentListPage() {
     form.setFieldsValue({
       name: record.name,
       address: record.address,
-      pricingMode: record.pricingMode,
     });
     setModalOpen(true);
   };
@@ -314,25 +310,6 @@ export default function ApartmentListPage() {
             rules={[{ required: true, message: '请输入地址' }]}
           >
             <Input placeholder="请输入公寓地址" />
-          </Form.Item>
-          <Form.Item
-            name="pricingMode"
-            label="水电收费方式"
-            rules={[{ required: true, message: '请选择计费模式' }]}
-          >
-            <Select
-              options={[
-                {
-                  value: 'MANAGEMENT_FEE',
-                  label: '仅收管理费',
-                },
-                { value: 'UTILITY_MARGIN', label: '仅收水电差价' },
-                {
-                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
-                  label: '收管理费和水电差价',
-                },
-              ]}
-            />
           </Form.Item>
         </Form>
       </Modal>

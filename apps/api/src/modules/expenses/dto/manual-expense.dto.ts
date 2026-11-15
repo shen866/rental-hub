@@ -1,4 +1,5 @@
 import {
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -18,7 +19,9 @@ export class ManualExpenseDto {
   @IsString() @MinLength(1) @MaxLength(200) payee: string;
   @IsString() @MinLength(1) @MaxLength(100) expenseCategory: string;
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(0.01) amount: number;
-  /** 支付方式：登记即完成支出，按发生日期登记一笔付款 */
+  /** 是否登记时同步付款；缺省为已付款 */
+  @IsOptional() @IsBoolean() paid?: boolean;
+  /** 登记时付款的支付方式 */
   @IsOptional() @IsEnum(PaymentMethod) method?: PaymentMethod;
   @IsDateString() occurredDate: string;
   /** 截止日期；缺省与发生日期一致（单人经营不需要单独维护应付账龄） */

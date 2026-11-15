@@ -41,7 +41,7 @@ const statusLabels: Record<string, string> = {
 
 /** 工单办理：登记、派单、完工费用归属和取消。 */
 export default function WorkOrdersPage() {
-  const pageHeader = <PageHeader title={'工单管理'} />;
+  const pageHeader = <PageHeader title="租务" />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'work_order:view');
@@ -204,13 +204,11 @@ export default function WorkOrdersPage() {
       {pageHeader}
       <ModuleNav module="rental" />
       <RenovationsPanel />
-      <Section
-        title="维修保洁工单"
-        extra={<span className="metric-label">{items.length} 条</span>}
-      >
-        <p className="empty-hint">
-          登记 → 派单 → 完工 → 费用归属。费用可由经营方或租客承担。
-        </p>
+      <div className="list-content">
+        <div className="page-title">
+          <strong>维修保洁工单</strong>
+          <span className="metric-label">{items.length} 条</span>
+        </div>
         {canManage && canViewRooms && (
           <div className="inline-actions">
             <Button color="primary" onClick={() => open('create')}>
@@ -227,6 +225,7 @@ export default function WorkOrdersPage() {
           loading={query.isLoading}
           error={query.error}
           empty={!items.length}
+          emptyDescription="登记 → 派单 → 完工 → 费用归属。费用可由经营方或租客承担。"
           onRetry={() => void query.refetch()}
         >
           <div className="record-list">
@@ -283,7 +282,7 @@ export default function WorkOrdersPage() {
             ))}
           </div>
         </AsyncContent>
-      </Section>
+      </div>
       <Popup
         visible={mode !== null}
         onClose={() => open(null)}

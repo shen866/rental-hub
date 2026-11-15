@@ -8,7 +8,6 @@ interface OriginalLeaseInfoProps {
     endDate: string | null;
     rentAmount: number;
     depositAmount: number;
-    keyDepositAmount: number;
     waterUnitPrice: number;
     powerUnitPrice: number;
   } | null;
@@ -35,8 +34,7 @@ export default function OriginalLeaseInfo({ lease }: OriginalLeaseInfoProps) {
         {formatAmount(lease.powerUnitPrice)} 元/度
       </Descriptions.Item>
       <Descriptions.Item label="押金" span={3}>
-        房租押金 {formatAmount(lease.depositAmount)} 元 ＋ 钥匙押金{' '}
-        {formatAmount(lease.keyDepositAmount)} 元
+        房租押金 {formatAmount(lease.depositAmount)} 元
       </Descriptions.Item>
     </Descriptions>
   );

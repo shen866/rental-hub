@@ -1,3 +1,6 @@
+import { KeyDepositsService } from '../../leases';
+import { LeaseChargesService } from '../../bills';
+import { BillCategory } from '../../bills/entities/bill-item.entity';
 import {
   BadRequestException,
   Injectable,
@@ -55,6 +58,8 @@ export class LeaseCheckoutService {
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
+    private readonly keyDeposits: KeyDepositsService,
+    private readonly leaseCharges: LeaseChargesService,
   ) {}
 
   /**
@@ -72,6 +77,11 @@ export class LeaseCheckoutService {
     const execute = async (manager: EntityManager) => {
       const context = await this.loadTerminationContext(leaseId, dto, manager);
       if (dto.initiateOnly) {
+        await this.leaseCharges.generate(
+          context.lease,
+          manager,
+          context.terminateDate,
+        );
         // 房间保持占用（退租完成时才释放）；仅租约状态进入退租中
         await this.leaseLifecycle.startTermination(manager, context.lease.id);
         return {
@@ -128,6 +138,9 @@ export class LeaseCheckoutService {
 
       // 结算时录入验收与终表事实（发起退租时只记录日期与发起方式）
       await manager.getRepository(Checkout).update(checkoutId, {
+        extraFees: dto.extraFees ?? [],
+        returnedKeyCount: dto.returnedKeyCount ?? null,
+        keyRefundAmount: dto.keyRefundAmount ?? null,
         inspectionNote: dto.inspectionNote ?? null,
         damageDeduction: dto.damageDeduction ?? 0,
         finalWaterReading: dto.finalWaterReading ?? null,
@@ -241,6 +254,9 @@ export class LeaseCheckoutService {
       manager.getRepository(Checkout).create({
         leaseId,
         status: CheckoutStatus.INSPECTED,
+        extraFees: dto.extraFees ?? [],
+        returnedKeyCount: dto.returnedKeyCount ?? null,
+        keyRefundAmount: dto.keyRefundAmount ?? null,
         inspectionNote: dto.inspectionNote ?? null,
         damageDeduction: dto.damageDeduction ?? 0,
         terminateDate,
@@ -309,6 +325,14 @@ export class LeaseCheckoutService {
       checkout.id,
       manager,
     );
+    await this.keyDeposits.prepareCheckout(
+      lease.id,
+      dto.returnedKeyCount,
+      dto.keyRefundAmount,
+      checkout.id,
+      operatorId,
+      manager,
+    );
     const depositResult = await this.depositSettlement.settleDeposits(
       lease,
       dto.refundMethod,
@@ -319,6 +343,14 @@ export class LeaseCheckoutService {
       dto.deferDepositRefund,
     );
     const items = [
+      ...(dto.extraFees ?? []).map((fee) => ({
+        category: BillCategory.FEE,
+        name: fee.name.trim(),
+        amount: fee.amount,
+        note: fee.note?.trim(),
+        periodStart: terminateDate,
+        periodEnd: terminateDate,
+      })),
       ...rentResult.rentItems,
       ...rentResult.utilityItems,
       ...depositResult.items,
@@ -480,7 +512,7 @@ export class LeaseCheckoutService {
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId,
-        source: BillSource.PERIODIC,
+        source: In([BillSource.PERIODIC, BillSource.EXTRA]),
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },
     });

@@ -842,10 +842,15 @@ export class PaymentsService {
         .findOneBy({ billId });
 
       if (
-        !(bill.source === BillSource.SETTLEMENT && bill.totalAmount < 0) ||
+        !(
+          [BillSource.SETTLEMENT, BillSource.EXTRA].includes(bill.source) &&
+          bill.totalAmount < 0
+        ) ||
         request.method === PaymentMethod.DEPOSIT_DEDUCT
       ) {
-        throw new BadRequestException('仅退租结算账单的净退付额可登记退付');
+        throw new BadRequestException(
+          '仅结算或合同外费用的净退付账单可登记退付',
+        );
       }
       if (
         bill.status === BillStatus.VOID ||

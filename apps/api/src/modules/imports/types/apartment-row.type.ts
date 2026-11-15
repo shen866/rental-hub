@@ -9,7 +9,6 @@ export interface ApartmentImportRowFields {
   apartmentCode: string;
   apartmentName: string;
   address: string;
-  pricingMode: string;
   landlordName: string;
   landlordPhone: string;
   startDate: string;
@@ -21,7 +20,6 @@ export interface ApartmentImportRowFields {
   escalations: string;
   depositAmount: number;
   depositPaidAmount: number;
-  utilityBillingMode: string;
   waterUnitPrice: number;
   powerUnitPrice: number;
   waterBaseline: number;

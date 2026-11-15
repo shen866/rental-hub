@@ -1,3 +1,4 @@
+import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
 import { Alert, Form, Input, InputNumber, Select, Space } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { enumOptions, PAYMENT_METHOD } from '../../../constants/enums';
@@ -8,10 +9,12 @@ export default function TenantSettlementFields({
   leaseStartDate,
   terminateDate,
   refundLabel = '押金及净退付方式',
+  allowDaily = true,
 }: {
   leaseStartDate: string;
   terminateDate: Dayjs;
   refundLabel?: string;
+  allowDaily?: boolean;
 }) {
   return (
     <>
@@ -23,6 +26,7 @@ export default function TenantSettlementFields({
         style={{ marginBottom: 16 }}
       />
       <RentSettlementFields
+        allowDaily={allowDaily}
         startDate={leaseStartDate}
         terminateDate={terminateDate}
       />
@@ -37,6 +41,7 @@ export default function TenantSettlementFields({
           <InputNumber min={0} precision={2} style={{ width: 160 }} />
         </Form.Item>
       </Space>
+      <CheckoutExtraFeeFields />
       <Form.Item name="inspectionNote" label="验收说明">
         <Input.TextArea rows={2} placeholder="请输入房屋验收情况" />
       </Form.Item>

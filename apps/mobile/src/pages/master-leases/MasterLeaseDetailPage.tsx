@@ -119,18 +119,6 @@ export default function MasterLeaseDetailPage() {
                         label: '付房东押金',
                         value: formatMoney(lease.depositAmount),
                       },
-                      ...(lease.utilityBillingMode === 'LANDLORD_BILL'
-                        ? []
-                        : [
-                            {
-                              label: '总表水价',
-                              value: `${formatMoney(lease.waterUnitPrice)} / 吨`,
-                            },
-                            {
-                              label: '总表电价',
-                              value: `${formatMoney(lease.powerUnitPrice)} / 度`,
-                            },
-                          ]),
                       {
                         label: '起收租日期',
                         value: formatDate(

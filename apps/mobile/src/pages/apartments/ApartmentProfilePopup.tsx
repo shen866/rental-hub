@@ -51,16 +51,6 @@ export default function ApartmentProfilePopup({
                       label: '房间数量',
                       value: `${apartment.rooms?.length ?? 0} 间`,
                     },
-                    {
-                      label: '水电收费方式',
-                      value:
-                        apartment.pricingMode ===
-                        'UTILITY_MARGIN_AND_MANAGEMENT_FEE'
-                          ? '管理费和水电差价'
-                          : apartment.pricingMode === 'UTILITY_MARGIN'
-                            ? '仅收水电差价'
-                            : '仅收管理费',
-                    },
                   ]}
                 />
                 {canManage && (

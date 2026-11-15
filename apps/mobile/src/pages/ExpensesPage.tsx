@@ -13,7 +13,7 @@ import {
 } from 'antd-mobile';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerCreateManual,
@@ -54,6 +54,7 @@ type ManualFields = {
   expenseCategory: string;
   amount: string;
   method: string[];
+  paid?: string[];
   occurredDate: string;
   note?: string;
 };
@@ -66,7 +67,7 @@ const views: Array<{ key: ExpensesControllerListView; title: string }> = [
 ];
 const expenseStatusLabels: Record<string, string> = {
   UNPAID: '待付款',
-  PENDING: '待补录',
+  PENDING: '待补录外部账单',
   REFUND_PENDING: '待追回',
   PAID: '已付清',
   VOID: '已作废',
@@ -77,8 +78,7 @@ const methods = Object.entries(paymentMethodLabels)
 
 /** 应付台账：查看、登记付款、登记经营支出、生成周期应付及作废。 */
 export default function ExpensesPage() {
-  const pageHeader = <PageHeader title={'应付管理'} />;
-  const navigate = useNavigate();
+  const pageHeader = <PageHeader title="账务" />;
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const canView = hasPermission(user, 'expense:view');
@@ -189,7 +189,8 @@ export default function ExpensesPage() {
         payee: values.payee.trim(),
         expenseCategory: values.expenseCategory.trim(),
         amount: Number(values.amount),
-        method: values.method[0] as NonNullable<
+        paid: values.paid?.[0] !== 'unpaid',
+        method: (values.method?.[0] ?? 'OTHER') as NonNullable<
           import('@rental-hub/api-client').ManualExpenseDto['method']
         >,
         occurredDate: values.occurredDate,
@@ -272,7 +273,7 @@ export default function ExpensesPage() {
     if (!canManage) return;
     const hasOutstandingPayment = expense.paidAmount !== 0;
     const zeroPaid = expense.status === 'PAID' && expense.totalAmount === 0;
-    const payable = expense.status === 'UNPAID' || expense.status === 'PENDING';
+    const payable = expense.status === 'UNPAID';
     if (!((payable || zeroPaid) && !hasOutstandingPayment)) return;
     if (
       !(await Dialog.confirm({
@@ -371,7 +372,7 @@ export default function ExpensesPage() {
                   label="支出分类"
                   rules={[{ required: true }]}
                 >
-                  <Input placeholder="维修、赔偿、清退损失等" />
+                  <Input placeholder="房东水电、维修、赔偿等" />
                 </Form.Item>
                 <Form.Item
                   name="amount"
@@ -381,10 +382,19 @@ export default function ExpensesPage() {
                   <Input type="number" inputMode="decimal" min={0} />
                 </Form.Item>
                 <Form.Item
-                  name="method"
-                  label="付款方式"
-                  rules={[{ required: true }]}
+                  name="paid"
+                  label="付款状态"
+                  initialValue={['unpaid']}
                 >
+                  <Selector
+                    options={[
+                      { label: '待付款', value: 'unpaid' },
+                      { label: '已付款', value: 'paid' },
+                    ]}
+                    columns={2}
+                  />
+                </Form.Item>
+                <Form.Item name="method" label="付款方式（已付款时）">
                   <Selector
                     className="mobile-selector"
                     options={methods}
@@ -530,12 +540,8 @@ export default function ExpensesPage() {
                 expense.paidAmount === 0;
               const canRecordUtilityBill =
                 expense.status === 'PENDING' &&
-                expense.masterLease?.utilityBillingMode === 'LANDLORD_BILL';
-              const canRecordMasterReading =
-                expense.status === 'PENDING' &&
                 !!expense.masterLeaseId &&
-                !!expense.masterLease &&
-                expense.masterLease.utilityBillingMode !== 'LANDLORD_BILL';
+                !!expense.masterLease;
               const origin =
                 expense.source === 'MANUAL'
                   ? (expense.payee ?? '手工支出')
@@ -592,20 +598,7 @@ export default function ExpensesPage() {
                         color="primary"
                         onClick={() => openAction('utility', expense)}
                       >
-                        录入房东水电账单
-                      </Button>
-                    )}
-                    {canManage && canRecordMasterReading && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        onClick={() =>
-                          void navigate(
-                            `/meter-readings?tab=master&masterLeaseId=${expense.masterLeaseId}`,
-                          )
-                        }
-                      >
-                        去录总表读数
+                        补录外部水电账单
                       </Button>
                     )}
                     {canManage && canVoid && (
@@ -713,7 +706,7 @@ export default function ExpensesPage() {
                 label="支出分类"
                 rules={[{ required: true }]}
               >
-                <Input placeholder="维修、赔偿、清退损失等" />
+                <Input placeholder="房东水电、维修、赔偿等" />
               </Form.Item>
               <Form.Item
                 name="amount"
@@ -722,11 +715,22 @@ export default function ExpensesPage() {
               >
                 <Input type="number" inputMode="decimal" />
               </Form.Item>
-              <Form.Item
-                name="method"
-                label="付款方式"
-                rules={[{ required: true }]}
-              >
+              {action === 'manual' && (
+                <Form.Item
+                  name="paid"
+                  label="付款状态"
+                  initialValue={['unpaid']}
+                >
+                  <Selector
+                    options={[
+                      { label: '待付款', value: 'unpaid' },
+                      { label: '已付款', value: 'paid' },
+                    ]}
+                    columns={2}
+                  />
+                </Form.Item>
+              )}
+              <Form.Item name="method" label="付款方式（已付款时）">
                 <Selector
                   className="mobile-selector"
                   options={methods}
@@ -899,7 +903,7 @@ export default function ExpensesPage() {
           {action === 'utility' && selected && (
             <>
               <p className="popup-subtitle">
-                录入房东提供的水电账单金额；这会把待补录应付转为可付款状态。
+                按外部账单录入水电金额；总表读数仅用于对账，不会自动计算账单。
               </p>
               <Form
                 onFinish={submitUtilityBill}
@@ -911,7 +915,7 @@ export default function ExpensesPage() {
                     loading={recordUtilityBill.isPending}
                     disabled={recordUtilityBill.isPending}
                   >
-                    保存水电账单
+                    保存外部账单
                   </Button>
                 }
               >

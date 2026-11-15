@@ -1,3 +1,6 @@
+import { Type } from 'class-transformer';
+import { IsArray, IsInt, ValidateNested } from 'class-validator';
+import { CheckoutExtraFeeDto } from './checkout-extra-fee.dto';
 import {
   IsDateString,
   IsEnum,
@@ -16,6 +19,25 @@ import { PaymentMethod } from '../../bills/entities/payment-method.enum';
  * 退租日期与发起方式以发起退租时落库的验收单为准。
  */
 export class SettleCheckoutDto {
+  /** 卫生费等临时结算费用，与押金合并轧差。 */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CheckoutExtraFeeDto)
+  extraFees?: CheckoutExtraFeeDto[];
+
+  /** 本次实际退还钥匙数量。 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  returnedKeyCount?: number;
+
+  /** 本次实际退还的钥匙押金总额，未退填 0。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  keyRefundAmount?: number;
+
   /** 租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补 */
   @IsOptional()
   @IsEnum(RentSettlementMode)

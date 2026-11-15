@@ -5,10 +5,7 @@ import { DataSource } from 'typeorm';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
-import {
-  MasterLease,
-  UtilityBillingMode,
-} from '../../master-leases/entities/master-lease.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { MasterLeaseQueryService } from '../../master-leases';
 import { Expense } from '../entities/expense.entity';
 import { ExpenseEngineService } from './expense-engine.service';
@@ -40,7 +37,6 @@ describe('MasterMeterService listTasks', () => {
       startDate: '2025-01-01',
       endDate: '2027-01-01',
       rentCycle: 'MONTHLY',
-      utilityBillingMode: UtilityBillingMode.METERED,
       status: 'ACTIVE',
       nextBillingDate: null,
       apartment: { id: `apt-${id}`, name: `公寓${id}` },
@@ -122,18 +118,19 @@ describe('MasterMeterService listTasks', () => {
     service = moduleRef.get(MasterMeterService);
   });
 
-  it('房东直缴（无需抄表）合同不进入任务列表', async () => {
+  it('所有合同都可记录总表读数', async () => {
     masterLeaseQueries.findEffective.mockResolvedValue([
       makeMasterLease('ml1'),
-      makeMasterLease('ml2', {
-        utilityBillingMode: UtilityBillingMode.LANDLORD_BILL,
-      }),
+      makeMasterLease('ml2', {}),
     ]);
-    mockRequired({ ml1: [requiredAt(-1)] });
+    mockRequired({ ml1: [requiredAt(-1)], ml2: [requiredAt(-1)] });
 
     const result = await service.listTasks();
-    expect(result.items.map((item) => item.masterLeaseId)).toEqual(['ml1']);
-    expect(result.total).toBe(1);
+    expect(result.items.map((item) => item.masterLeaseId).sort()).toEqual([
+      'ml1',
+      'ml2',
+    ]);
+    expect(result.total).toBe(2);
   });
 
   it('每个应抄月份一条任务，已抄月份不再出现，并展示上一期读数', async () => {

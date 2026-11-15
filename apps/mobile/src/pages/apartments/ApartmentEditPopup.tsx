@@ -1,4 +1,4 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerUpdate,
   type Apartment,
@@ -8,7 +8,6 @@ import { getErrorMessage } from '../../lib/format';
 interface ApartmentFormValues {
   name: string;
   address: string;
-  pricingMode: [Apartment['pricingMode']];
 }
 
 /** 编辑评估中公寓的基础资料，成功后刷新详情并关闭弹层。 */
@@ -42,7 +41,6 @@ export default function ApartmentEditPopup({
       data: {
         name: values.name.trim(),
         address: values.address.trim(),
-        pricingMode: values.pricingMode[0],
       },
     });
   };
@@ -62,7 +60,6 @@ export default function ApartmentEditPopup({
           initialValues={{
             name: apartment.name,
             address: apartment.address,
-            pricingMode: [apartment.pricingMode],
           }}
           onFinish={submit}
           footer={
@@ -93,19 +90,6 @@ export default function ApartmentEditPopup({
             ]}
           >
             <Input maxLength={200} />
-          </Form.Item>
-          <Form.Item name="pricingMode" label="水电收费方式">
-            <Selector
-              className="mobile-selector"
-              options={[
-                { label: '仅收管理费', value: 'MANAGEMENT_FEE' },
-                { label: '仅收水电差价', value: 'UTILITY_MARGIN' },
-                {
-                  label: '管理费和水电差价',
-                  value: 'UTILITY_MARGIN_AND_MANAGEMENT_FEE',
-                },
-              ]}
-            />
           </Form.Item>
         </Form>
       </div>

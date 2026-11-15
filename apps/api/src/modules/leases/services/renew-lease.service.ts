@@ -134,20 +134,16 @@ export class RenewLeaseService {
       rentCycle: dto.rentCycle ?? oldLease.rentCycle,
       rentAmount: dto.rentAmount ?? oldLease.rentAmount,
       managementFee: dto.managementFee ?? oldLease.managementFee,
-      waterUnitPrice: dto.waterUnitPrice,
-      powerUnitPrice: dto.powerUnitPrice,
+      waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
+      powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
     });
     const masterLease = signable.masterLease;
-    const terms = this.leasesService.resolveLeaseTerms(
-      signable.room,
-      masterLease,
-      {
-        rentAmount: dto.rentAmount ?? oldLease.rentAmount,
-        managementFee: dto.managementFee ?? oldLease.managementFee,
-        waterUnitPrice: dto.waterUnitPrice,
-        powerUnitPrice: dto.powerUnitPrice,
-      },
-    );
+    const terms = this.leasesService.resolveLeaseTerms({
+      rentAmount: dto.rentAmount ?? oldLease.rentAmount,
+      managementFee: dto.managementFee ?? oldLease.managementFee,
+      waterUnitPrice: dto.waterUnitPrice ?? oldLease.waterUnitPrice,
+      powerUnitPrice: dto.powerUnitPrice ?? oldLease.powerUnitPrice,
+    });
     const execute = async (manager: EntityManager) => {
       const currentMasterLease = await manager
         .getRepository(MasterLease)

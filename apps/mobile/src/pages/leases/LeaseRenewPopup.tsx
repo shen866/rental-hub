@@ -16,11 +16,7 @@ import {
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 
-const rentCycles = [
-  { label: '月付', value: 'MONTHLY' },
-  { label: '季付', value: 'QUARTERLY' },
-  { label: '年付', value: 'YEARLY' },
-];
+const rentCycles = [{ label: '月付', value: 'MONTHLY' }];
 
 /** 沿用原合同续约，保留押金和账单历史。 */
 export default function LeaseRenewPopup({
@@ -33,10 +29,6 @@ export default function LeaseRenewPopup({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const pricingMode =
-    lease.room?.apartment?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
-  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const renew = useLeasesControllerRenew({
     mutation: {
       onSuccess: async () => {
@@ -57,15 +49,9 @@ export default function LeaseRenewPopup({
         RenewLeaseDto['rentCycle'] | undefined,
       rentAmount: Number(values.rentAmount),
       paymentDay: Number(values.paymentDay),
-      ...(hasManagementFee
-        ? { managementFee: Number(values.managementFee) }
-        : {}),
-      ...(hasUtilityRates
-        ? {
-            waterUnitPrice: Number(values.waterUnitPrice),
-            powerUnitPrice: Number(values.powerUnitPrice),
-          }
-        : {}),
+      managementFee: Number(values.managementFee),
+      waterUnitPrice: Number(values.waterUnitPrice),
+      powerUnitPrice: Number(values.powerUnitPrice),
       autoRenew: Boolean(values.autoRenew),
     };
     void renew.mutateAsync({ id: lease.id, data: dto });
@@ -125,21 +111,27 @@ export default function LeaseRenewPopup({
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />
           </Form.Item>
-          {hasManagementFee && (
-            <Form.Item name="managementFee" label="管理费">
-              <Input type="number" inputMode="decimal" />
-            </Form.Item>
-          )}
-          {hasUtilityRates && (
-            <>
-              <Form.Item name="waterUnitPrice" label="水费单价">
-                <Input type="number" inputMode="decimal" />
-              </Form.Item>
-              <Form.Item name="powerUnitPrice" label="电费单价">
-                <Input type="number" inputMode="decimal" />
-              </Form.Item>
-            </>
-          )}
+          <Form.Item
+            name="managementFee"
+            label="管理费"
+            rules={[{ required: true, message: '请输入管理费，可填 0' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0} />
+          </Form.Item>
+          <Form.Item
+            name="waterUnitPrice"
+            label="水费单价"
+            rules={[{ required: true, message: '请输入水费单价' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0.01} />
+          </Form.Item>
+          <Form.Item
+            name="powerUnitPrice"
+            label="电费单价"
+            rules={[{ required: true, message: '请输入电费单价' }]}
+          >
+            <Input type="number" inputMode="decimal" min={0.01} />
+          </Form.Item>
           <Form.Item name="paymentDay" label="每月付款日">
             <Input type="number" min={1} max={31} />
           </Form.Item>

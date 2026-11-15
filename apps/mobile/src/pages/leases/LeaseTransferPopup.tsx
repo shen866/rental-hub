@@ -1,3 +1,7 @@
+import {
+  isRentalPeriodEnd,
+  nextRentalPeriodEnd,
+} from '../../lib/rental-period';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import {
@@ -68,14 +72,6 @@ export default function LeaseTransferPopup({
   );
   const mutation = useMutation({
     mutationFn: (values: TransferForm) => {
-      const targetRoom = rooms.data?.data.items.find(
-        (room) => room.id === values.targetRoomId[0],
-      );
-      const pricingMode =
-        targetRoom?.apartment?.pricingMode ??
-        'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
-      const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-      const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
       return leaseTransferControllerTransfer(lease.id, {
         ...toCheckoutSettlementDto(values),
         targetRoomId: values.targetRoomId[0],
@@ -85,15 +81,11 @@ export default function LeaseTransferPopup({
         rentCycle: lease.rentCycle,
         rentAmount: Number(values.rentAmount),
         paymentDay: lease.paymentDay,
-        ...(hasManagementFee ? { managementFee: lease.managementFee } : {}),
-        ...(hasUtilityRates
-          ? {
-              waterUnitPrice: lease.waterUnitPrice,
-              powerUnitPrice: lease.powerUnitPrice,
-            }
-          : {}),
+        managementFee: lease.managementFee,
+        waterUnitPrice: lease.waterUnitPrice,
+        powerUnitPrice: lease.powerUnitPrice,
         roomDepositAmount: lease.depositAmount,
-        keyDepositAmount: lease.keyDepositAmount,
+        keyDepositAmount: 0,
       });
     },
     onSuccess: async ({ data }) => {
@@ -119,6 +111,7 @@ export default function LeaseTransferPopup({
     )?.[0];
     try {
       await form.validateFields([
+        'terminateDate',
         'targetRoomId',
         'newEndDate',
         'rentAmount',
@@ -158,7 +151,7 @@ export default function LeaseTransferPopup({
           form={form}
           initialValues={{
             ...createCheckoutSettlementInitialValues(),
-            terminateDate: today(),
+            terminateDate: nextRentalPeriodEnd(lease.startDate, today()),
             newEndDate: lease.endDate ?? '',
             terminationReason: ['MUTUAL'],
             rentAmount: String(lease.rentAmount),
@@ -203,8 +196,21 @@ export default function LeaseTransferPopup({
                 )}
               </Picker>
             </Form.Item>
-            <Form.Item name="terminateDate" label="原房退租日">
-              <DateField />
+            <Form.Item
+              name="terminateDate"
+              label="原房退租日（周期结束日）"
+              rules={[{ required: true }]}
+            >
+              <DateField
+                minDate={lease.startDate.slice(0, 10)}
+                filter={{
+                  day: (value, { date }) =>
+                    isRentalPeriodEnd(
+                      lease.startDate,
+                      dayjs(date).date(value).format('YYYY-MM-DD'),
+                    ),
+                }}
+              />
             </Form.Item>
             <Form.Item
               name="newEndDate"
@@ -230,9 +236,17 @@ export default function LeaseTransferPopup({
             >
               <Input type="number" inputMode="decimal" />
             </Form.Item>
-            <CheckoutSettlementFields step={0} />
+            <CheckoutSettlementFields
+              step={0}
+              allowDaily={false}
+              leaseId={lease.id}
+            />
           </div>
-          <CheckoutSettlementFields step={1} />
+          <CheckoutSettlementFields
+            step={1}
+            allowDaily={false}
+            leaseId={lease.id}
+          />
         </Form>
       </div>
     </Popup>

@@ -27,15 +27,15 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
-import { buildModel } from '../../lib/investment/calc';
-import { scenarioToInputs } from '../../lib/investment/scenario';
-import { investmentSummary } from '../../lib/investment/summary';
 import {
   advancedInvestmentFields,
+  buildModel,
   investmentNumericFields,
+  investmentSummary,
   primaryInvestmentFields,
+  scenarioToInputs,
   type InvestmentNumericField,
-} from '../../lib/investment/form-fields';
+} from '@rental-hub/investment-model';
 import InvestmentDetailPopup from '../investments/InvestmentDetailPopup';
 import InvestmentComparePopup from '../investments/InvestmentComparePopup';
 import InvestmentNumericFields from '../investments/InvestmentNumericFields';

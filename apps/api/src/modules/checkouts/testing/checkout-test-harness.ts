@@ -1,3 +1,5 @@
+import { KeyDepositsService } from '../../leases';
+import { LeaseChargesService } from '../../bills';
 import { RenovationQueryService } from '../../work-orders';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -250,6 +252,14 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
           blockedRoomIds: jest.fn().mockResolvedValue([]),
           renovatingApartmentIds: jest.fn().mockResolvedValue(new Set()),
         },
+      },
+      {
+        provide: KeyDepositsService,
+        useValue: { prepareCheckout: jest.fn(), reverseCheckout: jest.fn() },
+      },
+      {
+        provide: LeaseChargesService,
+        useValue: { generate: jest.fn().mockResolvedValue([]) },
       },
       CheckoutService,
       CheckoutQueryService,

@@ -5,10 +5,7 @@ import {
   monthKeyOf,
   monthOf,
 } from '../../../common/utils/date.util';
-import {
-  Apartment,
-  PricingMode,
-} from '../../apartments/entities/apartment.entity';
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
 import { ApartmentsService, MetersService } from '../../apartments';
 import { MeterReading } from '../../bills/entities/meter-reading.entity';
@@ -20,7 +17,6 @@ import {
   MasterLease,
   MasterLeaseStatus,
   OCCUPYING_MASTER_LEASE_STATUSES,
-  UtilityBillingMode,
 } from '../../master-leases/entities/master-lease.entity';
 import { LandlordDepositService } from '../../master-leases';
 import type {
@@ -33,10 +29,7 @@ import type {
   ImportRowWarning,
 } from '../types/history-row.type';
 import { normalizeHistoryDate } from '../validators/history-row.validator';
-import {
-  APARTMENT_IMPORT_RENT_CYCLES,
-  APARTMENT_IMPORT_UTILITY_MODES,
-} from '../validators/apartment-import-row.validator';
+import { APARTMENT_IMPORT_RENT_CYCLES } from '../validators/apartment-import-row.validator';
 
 function parseEscalations(value?: string): MasterLease['escalations'] {
   if (!value) return [];
@@ -83,14 +76,6 @@ export function predictApartmentImportWarnings(
       });
   }
   return warnings;
-}
-
-/** 行内水电结算方式（缺省房东直缴，与签约表单一致）；非法取值由格式校验拦截 */
-function resolveUtilityMode(row: ApartmentImportRow): UtilityBillingMode {
-  return row.utilityBillingMode
-    ? (APARTMENT_IMPORT_UTILITY_MODES[row.utilityBillingMode] ??
-        UtilityBillingMode.LANDLORD_BILL)
-    : UtilityBillingMode.LANDLORD_BILL;
 }
 
 /** 行内付款周期（缺省月付）；非法取值由格式校验拦截 */
@@ -348,7 +333,8 @@ export class ApartmentMasterLeaseImporter {
     today: string,
     errors: ImportRowError[],
   ): Promise<void> {
-    if (resolveUtilityMode(row) !== UtilityBillingMode.METERED) return;
+    if (row.waterBaseline === undefined && row.powerBaseline === undefined)
+      return;
     const anchor = anchorOfRow(row, today);
     if (!anchor) return;
     const baselineMonth = monthOf(anchor);
@@ -420,10 +406,6 @@ export class ApartmentMasterLeaseImporter {
       name: row.apartmentName!,
       address: row.address!,
       code: row.apartmentCode,
-      pricingMode:
-        row.pricingMode === '存量水电差价'
-          ? PricingMode.UTILITY_MARGIN
-          : PricingMode.MANAGEMENT_FEE,
     });
     return { apartment, created: true };
   }
@@ -473,7 +455,6 @@ export class ApartmentMasterLeaseImporter {
       depositAmount: row.depositAmount ?? 0,
       waterUnitPrice: row.waterUnitPrice ?? 0,
       powerUnitPrice: row.powerUnitPrice ?? 0,
-      utilityBillingMode: resolveUtilityMode(row),
       rentStartDate: new Date(`${rentStartKey}T00:00:00Z`),
       startDate: new Date(`${startKey}T00:00:00Z`),
       endDate: new Date(`${endKey}T00:00:00Z`),
@@ -518,7 +499,8 @@ export class ApartmentMasterLeaseImporter {
     masterLease: MasterLease,
     anchor: string,
   ): Promise<void> {
-    if (resolveUtilityMode(row) !== UtilityBillingMode.METERED) return;
+    if (row.waterBaseline === undefined && row.powerBaseline === undefined)
+      return;
     const baselineMonth = monthOf(anchor);
     for (const [prefix, type] of UTILITY_FIELDS) {
       const value = row[`${prefix}Baseline`];

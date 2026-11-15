@@ -1,3 +1,4 @@
+import { LeaseChargesService } from './lease-charges.service';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -267,6 +268,10 @@ describe('BillingEngineService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         BillingEngineService,
+        {
+          provide: LeaseChargesService,
+          useValue: { generate: jest.fn().mockResolvedValue([]) },
+        },
         { provide: DataSource, useValue: dataSource },
         { provide: PaymentsService, useValue: paymentsService },
         { provide: LeaseQueryService, useValue: leaseQueryService },
@@ -1366,6 +1371,9 @@ describe('BillingEngineService', () => {
           } as unknown as LeaseBillingCursorService,
           metersService as unknown as MetersService,
           { record: jest.fn() } as unknown as OutboxPublisher,
+          {
+            generate: jest.fn().mockResolvedValue([]),
+          } as unknown as LeaseChargesService,
         ),
         importedLeaseRepo,
       };

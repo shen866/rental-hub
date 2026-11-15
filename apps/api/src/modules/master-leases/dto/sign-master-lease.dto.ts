@@ -9,18 +9,11 @@ import {
   IsUUID,
   Max,
   Min,
-  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { RentCycle } from '../../leases/entities/lease.entity';
-import { UtilityBillingMode } from '../entities/master-lease.entity';
 import { EscalationStepDto } from './escalation-step.dto';
-
-/** 抄表结算（缺省）时水电单价必填 */
-const isMeteredBilling = (dto: SignMasterLeaseDto) =>
-  (dto.utilityBillingMode ?? UtilityBillingMode.METERED) ===
-  UtilityBillingMode.METERED;
 
 /** 录入已签署的拿房合同 */
 export class SignMasterLeaseDto {
@@ -56,25 +49,15 @@ export class SignMasterLeaseDto {
   @Min(0)
   depositAmount?: number;
 
-  /** 水电结算方式：METERED=抄表结算（缺省），LANDLORD_BILL=房东直缴 */
+  /** 水电按房东账单手工登记 */
+  /** 记录用水价（不参与应付计算） */
   @IsOptional()
-  @IsEnum(UtilityBillingMode)
-  utilityBillingMode?: UtilityBillingMode;
-
-  /** 总表水费单价（付房东依据；METERED 必填，LANDLORD_BILL 选填但须为正数） */
-  @ValidateIf(
-    (o: SignMasterLeaseDto) =>
-      isMeteredBilling(o) || o.waterUnitPrice !== undefined,
-  )
   @IsNumber()
   @IsPositive()
   waterUnitPrice?: number;
 
-  /** 总表电费单价（METERED 必填，LANDLORD_BILL 选填但须为正数） */
-  @ValidateIf(
-    (o: SignMasterLeaseDto) =>
-      isMeteredBilling(o) || o.powerUnitPrice !== undefined,
-  )
+  /** 记录用电价（不参与应付计算） */
+  @IsOptional()
   @IsNumber()
   @IsPositive()
   powerUnitPrice?: number;

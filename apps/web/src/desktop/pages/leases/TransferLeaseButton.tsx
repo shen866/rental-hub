@@ -1,3 +1,7 @@
+import {
+  isRentalPeriodEnd,
+  nextRentalPeriodEnd,
+} from '../../lib/rental-period';
 import { leaseLiabilityEndDate } from '../../lib/checkout';
 import { useState } from 'react';
 import {
@@ -13,7 +17,6 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  useApartmentsControllerList,
   useLeaseTransferControllerTransfer,
   useRoomsControllerListOptions,
   type LeaseDetailResponseDto,
@@ -41,7 +44,6 @@ interface TransferForm extends SettleFormValues {
   waterUnitPrice?: number;
   powerUnitPrice?: number;
   roomDepositAmount?: number;
-  keyDepositAmount?: number;
 }
 
 /** 同一租客换房：原房现场结算与目标房生效合同在同一请求完成。 */
@@ -57,7 +59,6 @@ export default function TransferLeaseButton({
   const [open, setOpen] = useState(false);
   const [form] = Form.useForm<TransferForm>();
   const terminateDate = Form.useWatch('terminateDate', form) ?? dayjs();
-  const targetRoomId = Form.useWatch('targetRoomId', form);
   const newEndDate = Form.useWatch('newEndDate', form);
   const isEarly = Boolean(
     leaseLiabilityEndDate(lease) &&
@@ -72,19 +73,6 @@ export default function TransferLeaseButton({
     },
     { query: { enabled: open } },
   );
-  const apartmentsQuery = useApartmentsControllerList(
-    { pageSize: DICTIONARY_PAGE_SIZE },
-    { query: { enabled: open } },
-  );
-  const targetRoom = roomsQuery.data?.data.items.find(
-    (room) => room.id === targetRoomId,
-  );
-  const pricingMode =
-    apartmentsQuery.data?.data.items.find(
-      (apartment) => apartment.id === targetRoom?.apartmentId,
-    )?.pricingMode ?? 'UTILITY_MARGIN_AND_MANAGEMENT_FEE';
-  const hasManagementFee = pricingMode !== 'UTILITY_MARGIN';
-  const hasUtilityRates = pricingMode !== 'MANAGEMENT_FEE';
   const transfer = useLeaseTransferControllerTransfer({
     mutation: {
       onSuccess: () => {
@@ -98,7 +86,9 @@ export default function TransferLeaseButton({
 
   const openTransfer = () => {
     form.setFieldsValue({
-      terminateDate: dayjs(),
+      terminateDate: dayjs(
+        nextRentalPeriodEnd(lease.startDate, dayjs().format('YYYY-MM-DD')),
+      ),
       rentCycle: lease.rentCycle,
       rentAmount: lease.rentAmount,
       managementFee: lease.managementFee,
@@ -106,7 +96,6 @@ export default function TransferLeaseButton({
       waterUnitPrice: lease.waterUnitPrice,
       powerUnitPrice: lease.powerUnitPrice,
       roomDepositAmount: lease.depositAmount,
-      keyDepositAmount: lease.keyDepositAmount,
     });
     setOpen(true);
   };
@@ -122,16 +111,12 @@ export default function TransferLeaseButton({
         terminationReason: values.terminationReason,
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
-        ...(hasManagementFee ? { managementFee: values.managementFee } : {}),
+        managementFee: values.managementFee,
         paymentDay: values.paymentDay,
-        ...(hasUtilityRates
-          ? {
-              waterUnitPrice: values.waterUnitPrice,
-              powerUnitPrice: values.powerUnitPrice,
-            }
-          : {}),
+        waterUnitPrice: values.waterUnitPrice,
+        powerUnitPrice: values.powerUnitPrice,
         roomDepositAmount: values.roomDepositAmount,
-        keyDepositAmount: values.keyDepositAmount,
+        keyDepositAmount: 0,
       },
     });
   };
@@ -153,7 +138,7 @@ export default function TransferLeaseButton({
           type="info"
           showIcon
           message="原房结算与新租约创建将一起成功或一起回滚"
-          description="原押金不退给租客，可用余额直接结转至目标房；新租期从退租次日开始。"
+          description="房租押金结转至目标房；钥匙分别结算。仅限租赁周期末换房，新租期从次日开始。"
           style={{ marginBottom: 16 }}
         />
         <Form<TransferForm>
@@ -184,7 +169,12 @@ export default function TransferLeaseButton({
               label="原房退租日"
               rules={[{ required: true, message: '请选择退租日期' }]}
             >
-              <DatePicker style={{ width: 180 }} />
+              <DatePicker
+                disabledDate={(date) =>
+                  !isRentalPeriodEnd(lease.startDate, date.format('YYYY-MM-DD'))
+                }
+                style={{ width: 180 }}
+              />
             </Form.Item>
             <Form.Item
               name="newEndDate"
@@ -210,50 +200,48 @@ export default function TransferLeaseButton({
           <Space size={16} wrap>
             <Form.Item name="rentCycle" label="新租约付款周期">
               <Select
-                options={enumOptions(RENT_CYCLE)}
+                options={enumOptions(RENT_CYCLE).filter(
+                  (option) => option.value === 'MONTHLY',
+                )}
                 style={{ width: 160 }}
               />
             </Form.Item>
             <Form.Item name="rentAmount" label="每期租金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            {hasManagementFee && (
-              <Form.Item name="managementFee" label="每期管理费">
-                <InputNumber min={0} precision={2} style={{ width: 140 }} />
-              </Form.Item>
-            )}
+            <Form.Item
+              name="managementFee"
+              label="每期管理费"
+              rules={[{ required: true, message: '请输入管理费，可填 0' }]}
+            >
+              <InputNumber min={0} precision={2} style={{ width: 140 }} />
+            </Form.Item>
             <Form.Item name="paymentDay" label="每期付款日">
               <InputNumber min={1} max={31} style={{ width: 140 }} />
             </Form.Item>
-            {hasUtilityRates && (
-              <>
-                <Form.Item name="waterUnitPrice" label="水费单价">
-                  <InputNumber
-                    min={0.01}
-                    precision={2}
-                    style={{ width: 140 }}
-                  />
-                </Form.Item>
-                <Form.Item name="powerUnitPrice" label="电费单价">
-                  <InputNumber
-                    min={0.01}
-                    precision={2}
-                    style={{ width: 140 }}
-                  />
-                </Form.Item>
-              </>
-            )}
-            <Form.Item name="roomDepositAmount" label="房租押金">
-              <InputNumber min={0} precision={2} style={{ width: 140 }} />
+            <Form.Item
+              name="waterUnitPrice"
+              label="水费单价"
+              rules={[{ required: true, message: '请输入水费单价' }]}
+            >
+              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
             </Form.Item>
-            <Form.Item name="keyDepositAmount" label="钥匙押金">
+            <Form.Item
+              name="powerUnitPrice"
+              label="电费单价"
+              rules={[{ required: true, message: '请输入电费单价' }]}
+            >
+              <InputNumber min={0.01} precision={2} style={{ width: 140 }} />
+            </Form.Item>
+            <Form.Item name="roomDepositAmount" label="房租押金">
               <InputNumber min={0} precision={2} style={{ width: 140 }} />
             </Form.Item>
           </Space>
           <TenantSettlementFields
+            allowDaily={false}
             leaseStartDate={lease.startDate}
             terminateDate={terminateDate}
-            refundLabel="结算净退付方式（不含押金）"
+            refundLabel="结算净退付方式（含钥匙押金，不含结转房租押金）"
           />
         </Form>
       </Modal>

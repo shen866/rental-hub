@@ -1,3 +1,6 @@
+import { Type } from 'class-transformer';
+import { IsArray, IsInt, ValidateNested } from 'class-validator';
+import { CheckoutExtraFeeDto } from './checkout-extra-fee.dto';
 import {
   IsDateString,
   IsEnum,
@@ -19,6 +22,25 @@ import { TerminationReason } from '../termination-reason.enum';
  * 所有周期账单与本次净结算均须现场结清后才能终止租约并释放房间。
  */
 export class TerminateLeaseDto {
+  /** 卫生费等临时结算费用，与押金合并轧差。 */
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CheckoutExtraFeeDto)
+  extraFees?: CheckoutExtraFeeDto[];
+
+  /** 本次实际退还钥匙数量。 */
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  returnedKeyCount?: number;
+
+  /** 本次实际退还的钥匙押金总额，未退填 0。 */
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  keyRefundAmount?: number;
+
   /**
    * 只发起退租（不办理结算）：结算字段无需填写，
    * 后续经 POST /checkouts/:id/settle 提交结算信息完成收退结算
