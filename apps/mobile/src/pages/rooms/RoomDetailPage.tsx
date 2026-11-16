@@ -2,7 +2,7 @@ import RoomStateTags from '../../components/RoomStateTags';
 import { Button } from 'antd-mobile';
 import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   formatRoomLayout,
   useBillsControllerList,
@@ -21,7 +21,6 @@ import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
-import RoomLedgerSummary from './RoomLedgerSummary';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 
@@ -30,13 +29,13 @@ const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
 /** 房间详情按当前账单、租约、基础资料和历史记录排序。 */
 export default function RoomDetailPage() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const canViewRoom = hasPermission(user, 'room:view');
   const canViewLease = hasPermission(user, 'lease:view');
   const canManageLease = hasPermission(user, 'lease:manage');
   const canViewBills = hasPermission(user, 'bill:view');
-  const canViewLedger = hasPermission(user, 'ledger:view');
   const [signing, setSigning] = useState(false);
   const [billId, setBillId] = useState<string | null>(null);
   const roomQuery = useRoomsControllerGetById(id, {
@@ -181,7 +180,6 @@ export default function RoomDetailPage() {
                 ]}
               />
             </Section>
-            {canViewLedger && <RoomLedgerSummary roomId={room.id} />}
             {room.status === 'VACANT' &&
               room.apartment?.status === 'OPERATING' &&
               canManageLease && (
@@ -240,6 +238,8 @@ export default function RoomDetailPage() {
         <LeaseCreatePopup
           room={room}
           roomId={id}
+          initialStartDate={params.get('availableFrom') ?? undefined}
+          initialEndDate={params.get('availableTo') ?? undefined}
           visible={signing}
           onClose={() => setSigning(false)}
         />

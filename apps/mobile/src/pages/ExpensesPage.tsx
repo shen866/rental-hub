@@ -50,8 +50,12 @@ type ManualFields = {
   note?: string;
 };
 
-const views: Array<{ key: ExpensesControllerListView; title: string }> = [
+const views: Array<{
+  key: ExpensesControllerListView | 'UNPAID';
+  title: string;
+}> = [
   { key: 'TODO', title: '待办' },
+  { key: 'UNPAID', title: '待付款' },
   { key: 'ALL', title: '全部' },
   { key: 'PAID', title: '已付' },
   { key: 'VOID', title: '已作废' },
@@ -75,9 +79,10 @@ export default function ExpensesPage() {
   const canViewApartments = hasPermission(user, 'apartment:view');
   const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const queryClient = useQueryClient();
-  const [view, setView] = useState<ExpensesControllerListView>(() =>
-    searchParams.has('apartmentId') ? 'ALL' : 'TODO',
-  );
+  const requestedView = searchParams.get('view');
+  const view =
+    views.find((item) => item.key === requestedView)?.key ??
+    (searchParams.has('apartmentId') ? 'ALL' : 'TODO');
   const [action, setAction] = useState<ExpenseAction>(() =>
     searchParams.get('action') === 'manual' && canManage ? 'manual' : null,
   );
@@ -96,7 +101,7 @@ export default function ExpensesPage() {
     expensesControllerList,
     getExpensesControllerListQueryKey,
     {
-      view,
+      ...(view === 'UNPAID' ? { status: 'UNPAID' as const } : { view }),
       pageSize: 20,
       apartmentId: apartmentId[0],
       masterLeaseId: masterLeaseId[0],
@@ -438,7 +443,9 @@ export default function ExpensesPage() {
           <Tabs
             activeKey={view}
             onChange={(key) => {
-              setView(key as ExpensesControllerListView);
+              const next = new URLSearchParams(searchParams);
+              next.set('view', key);
+              setSearchParams(next, { replace: true });
             }}
           >
             {views.map((item) => (
@@ -467,7 +474,7 @@ export default function ExpensesPage() {
                     setApartmentId([]);
                     setMasterLeaseId([]);
 
-                    setSearchParams({}, { replace: true });
+                    setSearchParams({ view }, { replace: true });
                   }}
                 >
                   清除筛选

@@ -14,7 +14,6 @@ import BillsPage from './pages/bills/BillsPage';
 import BillReminderRedirect from './pages/bills/BillReminderRedirect';
 import LeasesPage from './pages/leases/LeasesPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
-import LeaseCreatePage from './pages/leases/LeaseCreatePage';
 import CheckoutDetailPage from './pages/checkouts/CheckoutDetailPage';
 import CheckoutsPage from './pages/CheckoutsPage';
 import TeamPage from './pages/settings/TeamPage';
@@ -61,7 +60,10 @@ export default function App() {
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
                   <Route path="/leases" element={<LeasesPage />} />
-                  <Route path="/leases/new" element={<LeaseCreatePage />} />
+                  <Route
+                    path="/leases/new"
+                    element={<Navigate to="/rooms?status=VACANT" replace />}
+                  />
                   <Route path="/checkouts" element={<CheckoutsPage />} />
                   <Route path="/master-leases" element={<MasterLeasesPage />} />
                   <Route path="/investments" element={<InvestmentsPage />} />
