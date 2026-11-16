@@ -1,5 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  Check,
   Column,
   CreateDateColumn,
   DeleteDateColumn,
@@ -36,6 +37,10 @@ export enum RoomMaintenanceStatus {
 /** 房间：公寓内可出租的最小单元 */
 @Entity('rooms')
 @Unique(['apartmentId', 'roomNo'])
+@Check(
+  'CHK_rooms_non_negative_counts',
+  '"bedroomCount" >= 0 AND "bathroomCount" >= 0 AND "livingRoomCount" >= 0',
+)
 export class Room {
   @ApiPropertyOptional({ enum: RoomRentalStatus })
   rentalStatus?: RoomRentalStatus;
@@ -55,9 +60,17 @@ export class Room {
   @Column({ type: 'int', nullable: true })
   floor?: number | null;
 
-  /** 户型描述，如「一室一厅」 */
-  @Column()
-  layout: string;
+  @ApiProperty({ type: 'integer', nullable: true })
+  @Column({ type: 'integer', nullable: true })
+  bedroomCount: number | null;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  @Column({ type: 'integer', nullable: true })
+  bathroomCount: number | null;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  @Column({ type: 'integer', nullable: true })
+  livingRoomCount: number | null;
 
   /** 面积（平方米） */
   @Column('decimal', {

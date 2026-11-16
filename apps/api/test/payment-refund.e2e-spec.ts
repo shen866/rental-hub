@@ -80,7 +80,8 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     const room = await dataSource.getRepository(Room).save({
       apartmentId: apartment.id,
       roomNo: '101',
-      layout: '一室一厅',
+      bedroomCount: 1,
+      livingRoomCount: 1,
       status: RoomStatus.OCCUPIED,
       managedAt: new Date(),
     });

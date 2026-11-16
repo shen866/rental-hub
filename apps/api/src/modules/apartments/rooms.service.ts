@@ -179,7 +179,6 @@ export class RoomsService {
           ...room,
           apartmentId,
           status,
-          layout: room.layout?.trim() || '其他',
         })),
       );
       await this.roomLifecycle.recalculateCostShares(manager, apartmentId);

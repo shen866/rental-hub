@@ -111,6 +111,74 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     );
   }
 
+  it('房间接口以数量保存户型，区分零和未知并校验整数', async () => {
+    const f = await fixture();
+    const batchPath = `/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`;
+    await f.req
+      .post(batchPath)
+      .set(headers)
+      .send({ rooms: [{ roomNo: '103', bedroomCount: -1 }] })
+      .expect(400);
+    const { body } = await f.req
+      .post(batchPath)
+      .set(headers)
+      .send({
+        rooms: [
+          {
+            roomNo: '103',
+            bedroomCount: 2,
+            livingRoomCount: 1,
+            bathroomCount: 0,
+          },
+        ],
+      })
+      .expect(201);
+    const [room] = body.data as Room[];
+    expect(room).toMatchObject({
+      bedroomCount: 2,
+      livingRoomCount: 1,
+      bathroomCount: 0,
+    });
+    expect(room).not.toHaveProperty('layout');
+
+    const roomPath = `/api/v1/staff/rooms/${room.id}`;
+    await f.req
+      .patch(roomPath)
+      .set(headers)
+      .send({ bathroomCount: 1.5 })
+      .expect(400);
+    await f.req
+      .patch(roomPath)
+      .set(headers)
+      .send({ bathroomCount: null })
+      .expect(200);
+    const detail = await f.req.get(roomPath).set(headers).expect(200);
+    expect(detail.body.data).toMatchObject({
+      bedroomCount: 2,
+      livingRoomCount: 1,
+      bathroomCount: null,
+    });
+  });
+
+  it('房间楼层仅能在创建时设置', async () => {
+    const f = await fixture();
+    const created = await f.req
+      .post(`/api/v1/staff/apartments/${f.apartmentId}/rooms/batch`)
+      .set(headers)
+      .send({ rooms: [{ roomNo: '103', floor: 1 }] })
+      .expect(201);
+    const [room] = created.body.data as Room[];
+    expect(room.floor).toBe(1);
+
+    const roomPath = `/api/v1/staff/rooms/${room.id}`;
+    for (const floor of [2, null]) {
+      await f.req.patch(roomPath).set(headers).send({ floor }).expect(400);
+    }
+    await f.req.patch(roomPath).set(headers).send({ area: 20 }).expect(200);
+    const detail = await f.req.get(roomPath).set(headers).expect(200);
+    expect(detail.body.data).toMatchObject({ floor: 1, area: 20 });
+  });
+
   it('装修只限制所选房间与时间，完工即释放限制', async () => {
     const f = await fixture();
     const id = await createRenovation(f);

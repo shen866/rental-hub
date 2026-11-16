@@ -118,6 +118,66 @@ describe('HistoryExcelParser（合并迁入双工作表）', () => {
     );
   });
 
+  it('新版工作簿保留 0 和空白数量，旧户型列可转换为数量', () => {
+    const legacy = parser.parseMigrationWorkbook(
+      workbook(
+        { apartments: [], leases: [] },
+        {
+          [ROOMS_SHEET_NAME]: [
+            ['公寓编号', '房间号', '户型', '当前房态'],
+            ['GY001', '0101', '两室一厅１卫', '可出租'],
+            ['GY001', '0102', '单间', '可出租'],
+            ['GY001', '0103', '待补录', '可出租'],
+          ],
+        },
+      ),
+    );
+    expect(legacy.rooms).toEqual([
+      {
+        rowNumber: 2,
+        apartmentCode: 'GY001',
+        roomNo: '0101',
+        status: '可出租',
+        bedroomCount: 2,
+        livingRoomCount: 1,
+        bathroomCount: 1,
+      },
+      {
+        rowNumber: 3,
+        apartmentCode: 'GY001',
+        roomNo: '0102',
+        status: '可出租',
+        bedroomCount: 1,
+        livingRoomCount: 0,
+      },
+      {
+        rowNumber: 4,
+        apartmentCode: 'GY001',
+        roomNo: '0103',
+        status: '可出租',
+      },
+    ]);
+    const buffer = parser.buildMigrationWorkbook(legacy);
+    const sheet = parser.readWorkbook(buffer).Sheets[ROOMS_SHEET_NAME];
+    const [headers] = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1 });
+    expect(headers).toEqual(
+      expect.arrayContaining(['卧室数', '起居室数', '卫生间数']),
+    );
+    expect(headers).not.toContain('户型');
+    const reparsed = parser.parseMigrationWorkbook(buffer).rooms;
+    expect(
+      reparsed?.map(({ bedroomCount, livingRoomCount, bathroomCount }) => [
+        bedroomCount,
+        livingRoomCount,
+        bathroomCount,
+      ]),
+    ).toEqual([
+      [2, 1, 1],
+      [1, 0, undefined],
+      [undefined, undefined, undefined],
+    ]);
+  });
+
   it('所有业务表均为空时报错', () => {
     expect(() =>
       parser.parseMigrationWorkbook(workbook({ apartments: [], leases: [] })),

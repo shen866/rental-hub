@@ -211,18 +211,6 @@ export const METER_TYPE: Record<MeterType, EnumMeta> = {
   POWER: meta('电表', 'gold'),
 };
 
-/** 户型为自由文本（契约未约束枚举值），标签映射仅覆盖常用取值 */
-export const ROOM_LAYOUT: Record<string, EnumMeta> = {
-  单间: meta('单间'),
-  一室一厅: meta('一室一厅'),
-  两室一厅: meta('两室一厅'),
-  三室一厅: meta('三室一厅'),
-  一居室: meta('一居室'),
-  两居室: meta('两居室'),
-  三居室: meta('三居室'),
-  其他: meta('其他'),
-};
-
 /** 配套为自由文本（契约未约束枚举值），标签映射仅覆盖常用取值 */
 export const ROOM_FURNISHING: Record<string, EnumMeta> = {
   床: meta('床'),

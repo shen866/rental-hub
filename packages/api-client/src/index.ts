@@ -29,3 +29,4 @@ export * from './generated/users/users';
 export * from './generated/work-orders/work-orders';
 export * from './generated/models';
 export { ApiError } from './custom-instance';
+export * from './room-layout';
