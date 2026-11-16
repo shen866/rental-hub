@@ -1,4 +1,4 @@
-import { Tabs } from 'antd-mobile';
+import { Tabs } from '../../components/FieldControls';
 import PageHeader from '../../components/PageHeader';
 import StaffPanel from './StaffPanel';
 import RolePanel from './RolePanel';
@@ -25,7 +25,7 @@ export default function TeamPage() {
   return (
     <div className="page">
       {pageHeader}
-      <Tabs className="mobile-tabs">
+      <Tabs>
         {canManageUsers && (
           <Tabs.Tab title="系统成员" key="staff">
             <StaffPanel />

@@ -1,4 +1,5 @@
-import { Button, Form, Input } from 'antd-mobile';
+import { Button, Form } from 'antd-mobile';
+import { Input } from './FieldControls';
 
 /** 所有合同附加费使用同一名称、每期金额表单，支持增删。 */
 export default function LeaseFeeFields() {

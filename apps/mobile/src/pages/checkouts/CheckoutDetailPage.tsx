@@ -1,5 +1,6 @@
 import { leaseLiabilityEndDate } from '../../lib/lease';
-import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { RightOutline } from 'antd-mobile-icons';

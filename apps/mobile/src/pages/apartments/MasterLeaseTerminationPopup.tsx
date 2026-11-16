@@ -1,12 +1,5 @@
-import {
-  Button,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
 import {
   useMasterLeasesControllerForceTerminate,
@@ -176,7 +169,6 @@ export default function MasterLeaseTerminationPopup({
           >
             <Form.Item label="办理方式">
               <Selector
-                className="mobile-selector"
                 value={[mode]}
                 onChange={(value) => {
                   if (value[0] === 'terminate' || value[0] === 'force')
@@ -204,18 +196,10 @@ export default function MasterLeaseTerminationPopup({
               <Input type="number" inputMode="decimal" min={0} />
             </Form.Item>
             <Form.Item name="paymentMethod" label="结清付款方式">
-              <Selector
-                className="mobile-selector"
-                options={methods}
-                columns={3}
-              />
+              <Selector options={methods} columns={3} />
             </Form.Item>
             <Form.Item name="recoverMethod" label="押金回收方式">
-              <Selector
-                className="mobile-selector"
-                options={methods}
-                columns={3}
-              />
+              <Selector options={methods} columns={3} />
             </Form.Item>
           </Form>
         )}

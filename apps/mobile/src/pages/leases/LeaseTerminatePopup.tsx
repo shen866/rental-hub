@@ -1,15 +1,8 @@
 import { leaseLiabilityEndDate } from '../../lib/lease';
 import dayjs from 'dayjs';
 import DescriptionList from '../../components/DescriptionList';
-import {
-  Button,
-  Form,
-  Input,
-  NoticeBar,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { Button, Form, NoticeBar, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerTerminate } from '@rental-hub/api-client';
 import type {
@@ -119,7 +112,6 @@ export default function LeaseTerminatePopup({
           </Form.Item>
           <Form.Item name="terminationReason" label="退租方式">
             <Selector
-              className="mobile-selector"
               options={[
                 { label: '双方协商', value: 'MUTUAL' },
                 { label: '租客提出', value: 'TENANT' },

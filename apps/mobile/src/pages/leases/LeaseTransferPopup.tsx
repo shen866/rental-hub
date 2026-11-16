@@ -10,15 +10,8 @@ import {
 } from '../../lib/rental-period';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import {
-  Button,
-  Form,
-  Input,
-  Picker,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { Button, Form, Picker, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -30,6 +23,7 @@ import type {
   TransferLeaseDtoTerminationReason,
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
+import FieldTrigger from '../../components/FieldTrigger';
 import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
@@ -194,13 +188,17 @@ export default function LeaseTransferPopup({
             <Form.Item
               name="targetRoomId"
               label="目标房间"
+              trigger="onConfirm"
               rules={[{ required: true, message: '请选择空置房间' }]}
             >
               <Picker columns={[options]}>
-                {(items) => (
-                  <Button block fill="outline" color="default">
-                    {items[0]?.label ?? '请选择空置房间'}
-                  </Button>
+                {(items, actions) => (
+                  <FieldTrigger
+                    placeholder="请选择空置房间"
+                    onClick={actions.open}
+                  >
+                    {items[0]?.label}
+                  </FieldTrigger>
                 )}
               </Picker>
             </Form.Item>
@@ -229,7 +227,6 @@ export default function LeaseTransferPopup({
             </Form.Item>
             <Form.Item name="terminationReason" label="换房方式">
               <Selector
-                className="mobile-selector"
                 options={[
                   { label: '双方协商', value: 'MUTUAL' },
                   { label: '租客提出', value: 'TENANT' },

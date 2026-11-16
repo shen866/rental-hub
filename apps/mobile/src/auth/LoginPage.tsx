@@ -1,4 +1,5 @@
-import { Button, Form, Input, Toast } from 'antd-mobile';
+import { Button, Form, Toast } from 'antd-mobile';
+import { Input } from '../components/FieldControls';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';

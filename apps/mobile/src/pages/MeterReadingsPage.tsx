@@ -1,5 +1,6 @@
-import ModuleNav from '../components/ModuleNav';
-import { Button, Tabs, Toast } from 'antd-mobile';
+import ModuleHeader from '../components/ModuleHeader';
+import { Button, Toast } from 'antd-mobile';
+import { Tabs } from '../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -12,7 +13,6 @@ import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import PageHeader from '../components/PageHeader';
 import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
@@ -29,7 +29,6 @@ const readingLabels: Record<string, string> = {
 
 /** 分表与总表抄表任务及读数录入。 */
 export default function MeterReadingsPage() {
-  const pageHeader = <PageHeader title="租务" />;
   const { user } = useAuth();
   const canViewRooms = hasPermission(user, 'bill:view');
   const canManageRooms = hasPermission(user, 'bill:manage');
@@ -103,8 +102,7 @@ export default function MeterReadingsPage() {
   if (!canViewRooms && !canViewMasters) {
     return (
       <div className="page">
-        {pageHeader}
-        <ModuleNav module="rental" />
+        <ModuleHeader module="rental" />
         <Section title="抄表任务">
           <p className="empty-hint">当前账号没有查看抄表任务的权限。</p>
         </Section>
@@ -114,8 +112,7 @@ export default function MeterReadingsPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="rental" />
+      <ModuleHeader module="rental" />
       <div className="list-content">
         <div className="page-title">
           <strong>抄表任务</strong>

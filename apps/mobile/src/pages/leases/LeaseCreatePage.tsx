@@ -17,7 +17,7 @@ import RoomSelectionGrid from './RoomSelectionGrid';
 
 /** 选择空房后进入签约表单，补齐桌面端独立新建租约流程。 */
 export default function LeaseCreatePage() {
-  const pageHeader = <PageHeader title="新建租约" back="/leases" sticky />;
+  const pageHeader = <PageHeader title="新建租约" back="/leases" />;
   const { user } = useAuth();
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');

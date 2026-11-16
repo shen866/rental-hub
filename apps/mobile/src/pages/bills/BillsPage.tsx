@@ -1,8 +1,8 @@
-import PageHeader from '../../components/PageHeader';
-import ModuleNav from '../../components/ModuleNav';
+import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Dialog, SearchBar, Tabs, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
+import { SearchBar, Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -135,8 +135,7 @@ export default function BillsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="账务" />
-      <ModuleNav module="finance" />
+      <ModuleHeader module="finance" />
       <div className="page-title">
         <strong>应收账单</strong>
         {canManage && (
@@ -164,7 +163,6 @@ export default function BillsPage() {
       ) : (
         <>
           <Tabs
-            className="mobile-tabs"
             activeKey={viewMode}
             onChange={(key) => {
               setViewMode(key as 'bill' | 'lease');
@@ -225,7 +223,6 @@ export default function BillsPage() {
           </div>
           <div className="filter-panel">
             <SearchBar
-              className="mobile-search"
               placeholder="搜索房间号或租客"
               value={keyword}
               onChange={(value) => {
@@ -253,11 +250,7 @@ export default function BillsPage() {
                 </Button>
               )}
             {viewMode === 'bill' && (
-              <Tabs
-                className="mobile-tabs"
-                activeKey={status}
-                onChange={changeStatus}
-              >
+              <Tabs activeKey={status} onChange={changeStatus}>
                 {tabs.map((tab) => (
                   <Tabs.Tab key={tab.key} title={tab.title} />
                 ))}

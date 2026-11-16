@@ -1,4 +1,5 @@
-import { Dialog, Tabs, Toast } from 'antd-mobile';
+import { Dialog, Toast } from 'antd-mobile';
+import { Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import PageHeader from '../../components/PageHeader';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './ApartmentRooms';
 import ApartmentWorkbench from './ApartmentWorkbench';
+import RenovationsPanel from './RenovationsPanel';
 import './apartment-detail.css';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -26,6 +28,10 @@ export default function ApartmentDetailPage() {
   const canViewRooms = hasPermission(user, 'room:view');
   const canManageRooms = hasPermission(user, 'room:manage');
   const canViewLedger = hasPermission(user, 'ledger:view');
+  const canViewRenovations = hasPermission(user, 'work_order:view');
+  const canManageRenovations = hasPermission(user, 'work_order:manage');
+  const canCreateRenovations = canManageRenovations && canViewRooms;
+  const showRenovations = canViewRenovations || canCreateRenovations;
   const queryClient = useQueryClient();
   const query = useApartmentsControllerGetById(id, {
     query: { enabled: canView },
@@ -33,7 +39,12 @@ export default function ApartmentDetailPage() {
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
   const [searchParams, setSearchParams] = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'rooms' ? 'rooms' : 'workbench';
+  const requestedTab = searchParams.get('tab');
+  const activeTab =
+    requestedTab === 'rooms' ||
+    (requestedTab === 'renovations' && showRenovations)
+      ? requestedTab
+      : 'workbench';
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
   const [editing, setEditing] = useState(false);
   const evaluating = apartment?.status === 'PREPARING';
@@ -62,7 +73,7 @@ export default function ApartmentDetailPage() {
       remove.mutate({ id });
   };
   const pageHeader = (
-    <PageHeader title={apartment?.name ?? '公寓详情'} back={'/apartments'} />
+    <PageHeader title={apartment?.name ?? '公寓详情'} back="/apartments" />
   );
 
   return (
@@ -81,7 +92,7 @@ export default function ApartmentDetailPage() {
             {apartment && (
               <>
                 <Tabs
-                  className="mobile-tabs apartment-detail-tabs"
+                  className="apartment-detail-tabs"
                   activeKey={activeTab}
                   onChange={(tab) => {
                     setVisitedTabs((current) => new Set([...current, tab]));
@@ -97,6 +108,9 @@ export default function ApartmentDetailPage() {
                 >
                   <Tabs.Tab title="公寓工作台" key="workbench" />
                   <Tabs.Tab title="房间" key="rooms" />
+                  {showRenovations && (
+                    <Tabs.Tab title="装修与维护" key="renovations" />
+                  )}
                 </Tabs>
                 <div hidden={activeTab !== 'workbench'}>
                   {(activeTab === 'workbench' ||
@@ -128,6 +142,19 @@ export default function ApartmentDetailPage() {
                     />
                   )}
                 </div>
+                {showRenovations &&
+                  (activeTab === 'renovations' ||
+                    visitedTabs.has('renovations')) && (
+                    <div hidden={activeTab !== 'renovations'}>
+                      <RenovationsPanel
+                        key={apartment.id}
+                        apartmentId={apartment.id}
+                        canView={canViewRenovations}
+                        canManage={canManageRenovations}
+                        canViewRooms={canViewRooms}
+                      />
+                    </div>
+                  )}
                 {canManage && (
                   <ApartmentEditPopup
                     apartment={apartment}

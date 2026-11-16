@@ -59,19 +59,11 @@ export default function App() {
                   <Route path="/more" element={<MyPage />} />
                   <Route path="/apartments" element={<ApartmentsPage />} />
                   <Route path="/bills" element={<BillsPage />} />
-                  <Route
-                    path="/bills/:billId"
-                    element={<BillReminderRedirect />}
-                  />
                   <Route path="/leases" element={<LeasesPage />} />
                   <Route path="/leases/new" element={<LeaseCreatePage />} />
                   <Route path="/checkouts" element={<CheckoutsPage />} />
                   <Route path="/master-leases" element={<MasterLeasesPage />} />
                   <Route path="/investments" element={<InvestmentsPage />} />
-                  <Route
-                    path="/master-leases/:id"
-                    element={<MasterLeaseDetailPage />}
-                  />
                   <Route
                     path="/landlords"
                     element={<PeopleDirectoryPage kind="landlords" />}
@@ -90,12 +82,22 @@ export default function App() {
                     element={<MigrationImportPage />}
                   />
                   <Route
-                    path="/imports/migration/:batchId"
-                    element={<MigrationImportPage />}
-                  />
-                  <Route
                     path="/meter-readings"
                     element={<MeterReadingsPage />}
+                  />
+                </Route>
+                <Route element={<AppShell hideBottomNav />}>
+                  <Route
+                    path="/bills/:billId"
+                    element={<BillReminderRedirect />}
+                  />
+                  <Route
+                    path="/master-leases/:id"
+                    element={<MasterLeaseDetailPage />}
+                  />
+                  <Route
+                    path="/imports/migration/:batchId"
+                    element={<MigrationImportPage />}
                   />
                   <Route
                     path="/apartments/:id"

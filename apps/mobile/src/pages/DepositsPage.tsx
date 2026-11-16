@@ -1,5 +1,5 @@
-import ModuleNav from '../components/ModuleNav';
-import { Tabs } from 'antd-mobile';
+import ModuleHeader from '../components/ModuleHeader';
+import { Tabs } from '../components/FieldControls';
 import { useState } from 'react';
 import {
   useDepositsControllerList,
@@ -12,7 +12,6 @@ import {
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import PageHeader from '../components/PageHeader';
 import { formatDate, formatDateTime, formatMoney } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
@@ -29,7 +28,6 @@ const statusLabels: Record<string, string> = {
 
 /** 展示租客押金和房东押金台账及各自的资金流水。 */
 export default function DepositsPage() {
-  const pageHeader = <PageHeader title="账务" />;
   const { user } = useAuth();
   const canViewTenant = hasPermission(user, 'deposit:view');
   const canViewLandlord = hasPermission(user, 'master_lease:view');
@@ -51,8 +49,7 @@ export default function DepositsPage() {
   if (!canViewTenant && !canViewLandlord) {
     return (
       <div className="page">
-        {pageHeader}
-        <ModuleNav module="finance" />
+        <ModuleHeader module="finance" />
         <Section title="押金台账">
           <p className="empty-hint">当前账号没有查看押金台账的权限。</p>
         </Section>
@@ -62,8 +59,7 @@ export default function DepositsPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="finance" />
+      <ModuleHeader module="finance" />
       <Section
         title="押金台账"
         extra={<span className="metric-label">{total} 笔</span>}

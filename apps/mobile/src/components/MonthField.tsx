@@ -1,8 +1,8 @@
 import { Button, DatePicker, DatePickerView, Popup } from 'antd-mobile';
-import { CalendarOutline } from 'antd-mobile-icons';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import FieldTrigger from './FieldTrigger';
 
 /** 月份选择控件，值使用后端账期格式 YYYY-MM。 */
 export default function MonthField({
@@ -18,19 +18,18 @@ export default function MonthField({
   const [draft, setDraft] = useState(dayjs(value).toDate());
   return (
     <>
-      <Button
+      <FieldTrigger
+        calendar
         className="month-field"
-        fill="none"
-        aria-haspopup="dialog"
+        aria-expanded={visible}
         aria-label={`选择账期，当前 ${value}`}
         onClick={() => {
           setDraft(dayjs(value).toDate());
           setVisible(true);
         }}
       >
-        <CalendarOutline />
         {value}
-      </Button>
+      </FieldTrigger>
       {help ? (
         <Popup
           visible={visible}

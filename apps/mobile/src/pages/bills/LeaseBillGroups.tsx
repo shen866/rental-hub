@@ -1,6 +1,7 @@
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -269,7 +270,6 @@ export default function LeaseBillGroups({
                 rules={[{ required: true }]}
               >
                 <Selector
-                  className="mobile-selector"
                   options={Object.entries(paymentMethodLabels).map(
                     ([value, label]) => ({ value, label }),
                   )}

@@ -1,4 +1,5 @@
-import { Empty, SearchBar, Selector } from 'antd-mobile';
+import { Empty } from 'antd-mobile';
+import { SearchBar, Selector } from '../../components/FieldControls';
 import { useState } from 'react';
 import type { RoomOptionDto } from '@rental-hub/api-client';
 import { formatMoney } from '../../lib/format';
@@ -38,7 +39,6 @@ export default function RoomSelectionGrid({
   return (
     <div className="room-selection">
       <SearchBar
-        className="mobile-search"
         placeholder="搜索公寓或房号"
         value={keyword}
         onChange={setKeyword}

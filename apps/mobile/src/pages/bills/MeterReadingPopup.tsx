@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup, SpinLoading, Toast } from 'antd-mobile';
+import { Button, Form, Popup, SpinLoading, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   billsControllerApplyUtilityReading,

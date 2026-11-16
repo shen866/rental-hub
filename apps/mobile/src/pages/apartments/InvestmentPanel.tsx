@@ -5,13 +5,11 @@ import {
   Collapse,
   Dialog,
   Form,
-  Input,
   Popup,
-  SearchBar,
-  Selector,
   Switch,
   Toast,
 } from 'antd-mobile';
+import { Input, SearchBar, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import {
@@ -327,7 +325,6 @@ export default function InvestmentPanel({
                   rules={[{ required: true }]}
                 >
                   <Selector
-                    className="mobile-selector"
                     options={[
                       { label: '等额本息', value: '等额本息' },
                       { label: '先息后本', value: '先息后本' },

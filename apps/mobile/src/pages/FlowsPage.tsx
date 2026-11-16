@@ -1,7 +1,8 @@
-import ModuleNav from '../components/ModuleNav';
+import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, Form, Input, Popup, Tabs, Toast } from 'antd-mobile';
+import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Tabs } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,7 +17,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
-import PageHeader from '../components/PageHeader';
 import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
 import { paymentMethodLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
@@ -24,7 +24,6 @@ import { hasPermission } from '../lib/permissions';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
-  const pageHeader = <PageHeader title="账务" />;
   const { user } = useAuth();
   const canViewPayments = hasPermission(user, 'bill:view');
   const canViewDisbursements = hasPermission(user, 'expense:view');
@@ -90,8 +89,7 @@ export default function FlowsPage() {
   if (!canViewPayments && !canViewDisbursements) {
     return (
       <div className="page">
-        {pageHeader}
-        <ModuleNav module="finance" />
+        <ModuleHeader module="finance" />
         <Section title="收支流水">
           <p className="empty-hint">当前账号没有查看资金流水的权限。</p>
         </Section>
@@ -101,8 +99,7 @@ export default function FlowsPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="finance" />
+      <ModuleHeader module="finance" />
       <Section
         title="收支流水"
         extra={<span className="metric-label">共 {total} 笔</span>}

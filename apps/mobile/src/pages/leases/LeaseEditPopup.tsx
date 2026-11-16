@@ -4,7 +4,8 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lib/lease-fees';
-import { Button, Form, Input, Popup, Switch, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Switch, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerUpdate } from '@rental-hub/api-client';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';

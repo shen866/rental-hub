@@ -1,5 +1,6 @@
 import LeaseChargesSection from './LeaseChargesSection';
-import { Button, Tabs } from 'antd-mobile';
+import { Button } from 'antd-mobile';
+import { Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -58,7 +59,6 @@ export default function LeaseDetailPage() {
           ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
           : '租约详情'
       }
-      sticky
       back={'/leases'}
     />
   );
@@ -85,11 +85,7 @@ export default function LeaseDetailPage() {
       >
         {lease && (
           <>
-            <Tabs
-              className="mobile-tabs"
-              activeKey={activeTab}
-              onChange={setActiveTab}
-            >
+            <Tabs activeKey={activeTab} onChange={setActiveTab}>
               <Tabs.Tab title="租约信息" key="info" />
               <Tabs.Tab title="账单流水" key="bills" />
             </Tabs>

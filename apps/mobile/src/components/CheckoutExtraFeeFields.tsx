@@ -1,4 +1,5 @@
-import { Button, Form, Input } from 'antd-mobile';
+import { Button, Form } from 'antd-mobile';
+import { Input } from './FieldControls';
 
 /** 退租时的卫生费等独立费用逐项保留名称、金额和说明。 */
 export default function CheckoutExtraFeeFields() {

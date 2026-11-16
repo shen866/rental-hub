@@ -213,11 +213,6 @@
   color: var(--muted);
   font-size: 14px;
 }
-.batch-prefix-field > :last-child {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 8px 12px;
-}
 .batch-add-form {
   padding: 14px 12px;
   border: 1px solid var(--line);

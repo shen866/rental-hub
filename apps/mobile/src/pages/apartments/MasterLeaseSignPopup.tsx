@@ -1,12 +1,5 @@
-import {
-  Button,
-  Collapse,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { Button, Collapse, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
 import {
   useMasterLeasesControllerSign,
@@ -146,11 +139,7 @@ export default function MasterLeaseSignPopup({
               initialValue={['MONTHLY']}
               rules={[{ required: true }]}
             >
-              <Selector
-                className="mobile-selector"
-                options={rentCycles}
-                columns={3}
-              />
+              <Selector options={rentCycles} columns={3} />
             </Form.Item>
             <Form.Item
               name="paymentDay"

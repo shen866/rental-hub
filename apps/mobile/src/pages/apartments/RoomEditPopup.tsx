@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 
@@ -117,11 +118,7 @@ export default function RoomEditPopup({
               <Input type="number" inputMode="numeric" />
             </Form.Item>
             <Form.Item name="furnishings" label="家具家电">
-              <Selector
-                className="mobile-selector"
-                multiple
-                options={furnishingOptions}
-              />
+              <Selector multiple options={furnishingOptions} />
             </Form.Item>
             {!hardwareOnly && (
               <Form.Item name="targetRent" label="目标租金（元/月）">

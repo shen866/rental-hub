@@ -4,6 +4,7 @@ import type { Root } from 'react-dom/client';
 import { unstableSetRender } from 'antd-mobile';
 import App from './App';
 import './styles.css';
+import './components/field-controls.css';
 
 // antd-mobile v5 的函数式组件（Toast.show 等）默认通过 react-dom 的 legacy
 // render/unmountComponentAtNode 挂载，React 19 已移除这些 API，需按官方指南

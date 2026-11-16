@@ -51,8 +51,12 @@ function getActiveTabKey(pathname: string) {
   return '/more';
 }
 
-/** 主应用框架：页面内容和五个主导航入口。 */
-export default function AppShell() {
+/** 主应用框架，根据路由布局显示底部主导航。 */
+export default function AppShell({
+  hideBottomNav = false,
+}: {
+  hideBottomNav?: boolean;
+}) {
   const navigate = useNavigate();
   const location = useLocation();
   const { user } = useAuth();
@@ -93,10 +97,7 @@ export default function AppShell() {
     return true;
   });
   const activeKey = getActiveTabKey(location.pathname);
-  const showBottomNav =
-    visibleTabs.length > 1 &&
-    location.pathname !== '/settings' &&
-    !location.pathname.startsWith('/settings/');
+  const showBottomNav = !hideBottomNav && visibleTabs.length > 1;
 
   return (
     <div className="app-shell">

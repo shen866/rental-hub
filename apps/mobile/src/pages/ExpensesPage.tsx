@@ -1,16 +1,8 @@
-import ModuleNav from '../components/ModuleNav';
+import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import {
-  Button,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Tabs,
-  Toast,
-} from 'antd-mobile';
+import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector, Tabs } from '../components/FieldControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -37,10 +29,9 @@ import EntityPicker from '../components/EntityPicker';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
-import PageHeader from '../components/PageHeader';
 import { formatDate, formatMoney, getErrorMessage } from '../lib/format';
 import { today } from '../lib/format';
-import { paymentMethodLabels } from '../lib/labels';
+import { expenseStatusLabels, paymentMethodLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
@@ -67,13 +58,6 @@ const views: Array<{ key: ExpensesControllerListView; title: string }> = [
   { key: 'PAID', title: '已付' },
   { key: 'VOID', title: '已作废' },
 ];
-const expenseStatusLabels: Record<string, string> = {
-  UNPAID: '待付款',
-  PENDING: '待补录外部账单',
-  REFUND_PENDING: '待追回',
-  PAID: '已付清',
-  VOID: '已作废',
-};
 const methods = Object.entries(paymentMethodLabels)
   .filter(([value]) => value !== 'DEPOSIT_DEDUCT')
   .map(([value, label]) => ({ value, label }));
@@ -86,7 +70,6 @@ const manualExpenseTypes: ManualExpenseDtoExpenseType[] = [
 
 /** 应付台账：查看、登记付款、登记经营支出、生成周期应付及作废。 */
 export default function ExpensesPage() {
-  const pageHeader = <PageHeader title="账务" />;
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const canView = hasPermission(user, 'expense:view');
@@ -307,8 +290,7 @@ export default function ExpensesPage() {
   if (!canView) {
     return (
       <div className="page">
-        {pageHeader}
-        <ModuleNav module="finance" />
+        <ModuleHeader module="finance" />
         <Section title="应付支出">
           {canManage ? (
             <>
@@ -394,7 +376,6 @@ export default function ExpensesPage() {
                   initialValue={['其他']}
                 >
                   <Selector
-                    className="mobile-selector"
                     options={manualExpenseTypes.map((value) => ({
                       value,
                       label: value,
@@ -430,11 +411,7 @@ export default function ExpensesPage() {
                   />
                 </Form.Item>
                 <Form.Item name="method" label="付款方式（已付款时）">
-                  <Selector
-                    className="mobile-selector"
-                    options={methods}
-                    columns={3}
-                  />
+                  <Selector options={methods} columns={3} />
                 </Form.Item>
                 <Form.Item
                   name="occurredDate"
@@ -473,11 +450,7 @@ export default function ExpensesPage() {
                 <p className="popup-subtitle">不选择合同则处理全部生效合同。</p>
                 {canViewMasterLeases && (
                   <Form.Item name="masterLeaseId" label="指定拿房合同">
-                    <Selector
-                      className="mobile-selector"
-                      options={masterLeaseOptions}
-                      columns={1}
-                    />
+                    <Selector options={masterLeaseOptions} columns={1} />
                   </Form.Item>
                 )}
               </Form>
@@ -490,8 +463,7 @@ export default function ExpensesPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="finance" />
+      <ModuleHeader module="finance" />
       <Section
         title="应付支出"
         extra={<span className="metric-label">{total} 条</span>}
@@ -737,7 +709,6 @@ export default function ExpensesPage() {
                 initialValue={['其他']}
               >
                 <Selector
-                  className="mobile-selector"
                   options={manualExpenseTypes.map((value) => ({
                     value,
                     label: value,
@@ -775,11 +746,7 @@ export default function ExpensesPage() {
                 </Form.Item>
               )}
               <Form.Item name="method" label="付款方式（已付款时）">
-                <Selector
-                  className="mobile-selector"
-                  options={methods}
-                  columns={3}
-                />
+                <Selector options={methods} columns={3} />
               </Form.Item>
               <Form.Item
                 name="occurredDate"
@@ -829,11 +796,7 @@ export default function ExpensesPage() {
                 }
               >
                 <Form.Item name="masterLeaseId" label="指定拿房合同">
-                  <Selector
-                    className="mobile-selector"
-                    options={masterLeaseOptions}
-                    columns={1}
-                  />
+                  <Selector options={masterLeaseOptions} columns={1} />
                 </Form.Item>
               </Form>
             </>
@@ -878,11 +841,7 @@ export default function ExpensesPage() {
                   label="付款方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector
-                    className="mobile-selector"
-                    options={methods}
-                    columns={3}
-                  />
+                  <Selector options={methods} columns={3} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />
@@ -932,11 +891,7 @@ export default function ExpensesPage() {
                   label="追回方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector
-                    className="mobile-selector"
-                    options={methods}
-                    columns={3}
-                  />
+                  <Selector options={methods} columns={3} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />

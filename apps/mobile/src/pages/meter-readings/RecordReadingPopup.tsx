@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -170,7 +171,6 @@ export default function RecordReadingPopup({
             <>
               <Form.Item name="waterTransitionKind" label="水表读数衔接">
                 <Selector
-                  className="mobile-selector"
                   options={transitionOptions}
                   value={[waterTransitionKind]}
                   onChange={(value) =>
@@ -217,7 +217,6 @@ export default function RecordReadingPopup({
             <>
               <Form.Item name="powerTransitionKind" label="电表读数衔接">
                 <Selector
-                  className="mobile-selector"
                   options={transitionOptions}
                   value={[powerTransitionKind]}
                   onChange={(value) =>
