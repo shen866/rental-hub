@@ -3,9 +3,7 @@ import type { Room } from '@rental-hub/api-client';
 
 /** 房间经营事实与维护限制分别展示。 */
 export default function RoomStateTags({ room }: { room: Room }) {
-  const rented =
-    room.rentalStatus === 'RENTED' ||
-    ['OCCUPIED', 'RESERVED'].includes(room.status);
+  const rented = room.rentalStatus === 'RENTED' || room.status === 'OCCUPIED';
   const maintaining = room.maintenanceStatus === 'MAINTENANCE';
   return (
     <Space>

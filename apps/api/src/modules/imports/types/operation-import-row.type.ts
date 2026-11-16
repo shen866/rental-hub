@@ -3,9 +3,25 @@ import {
   type RoomCounts,
 } from '../../../shared/room-layout';
 import type { ImportColumnDescriptor } from './history-row.type';
+import { RoomStatus } from '../../apartments/entities/room.entity';
 
 export const ROOMS_SHEET_NAME = '出租单元';
 export const OPENING_BILLS_SHEET_NAME = '期初未结账单';
+
+const CURRENT_ROOM_STATUSES = [
+  ['待生效', RoomStatus.PENDING_START],
+  ['空置', RoomStatus.VACANT],
+  ['已租', RoomStatus.OCCUPIED],
+  ['已退出', RoomStatus.EXITED],
+] as const;
+
+export const ROOM_IMPORT_STATUSES = new Map<string, RoomStatus>([
+  ...CURRENT_ROOM_STATUSES,
+  ['待收房', RoomStatus.PENDING_START],
+  ['可出租', RoomStatus.VACANT],
+  ['在租', RoomStatus.OCCUPIED],
+]);
+export const ROOM_IMPORT_STATUS_HINT = `当前房态须为${CURRENT_ROOM_STATUSES.map(([label]) => label).join('、')}`;
 
 export interface RoomImportRow extends RoomCounts {
   rowNumber: number;
@@ -35,7 +51,12 @@ export const ROOM_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '卧室数', field: 'bedroomCount', numeric: true },
   { header: '卫生间数', field: 'bathroomCount', numeric: true },
   { header: '起居室数', field: 'livingRoomCount', numeric: true },
-  { header: '当前房态', field: 'status', required: true },
+  {
+    header: '当前房态',
+    field: 'status',
+    required: true,
+    note: ROOM_IMPORT_STATUS_HINT,
+  },
   { header: '本次空置开始日', field: 'vacantSince', date: true },
 ];
 

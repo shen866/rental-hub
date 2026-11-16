@@ -1049,15 +1049,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "PENDING_START",
-                "VACANT",
-                "RESERVED",
-                "OCCUPIED",
-                "PREPARING",
-                "RENOVATING",
-                "EXITED"
-              ]
+              "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
             }
           },
           {
@@ -1144,15 +1136,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "PENDING_START",
-                "VACANT",
-                "RESERVED",
-                "OCCUPIED",
-                "PREPARING",
-                "RENOVATING",
-                "EXITED"
-              ]
+              "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
             }
           },
           {
@@ -1263,7 +1247,7 @@
             }
           },
           "400": {
-            "description": "已租房间不能直接改为空置，请先办理退租"
+            "description": "房态由业务流程更新，不能手动修改"
           },
           "404": {
             "description": "房间不存在"
@@ -3156,6 +3140,104 @@
         },
         "summary": "收款流水冲正（整笔红冲负向流水，原流水留痕并重算账单状态）",
         "tags": ["Payments"]
+      }
+    },
+    "/api/v1/staff/bookings": {
+      "get": {
+        "operationId": "BookingsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedBooking"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
+      },
+      "post": {
+        "operationId": "BookingsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBookingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Booking"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
+      }
+    },
+    "/api/v1/staff/bookings/{id}/close": {
+      "patch": {
+        "operationId": "BookingsController_close",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Bookings"]
       }
     },
     "/api/v1/staff/leases": {
@@ -6960,23 +7042,10 @@
             }
           },
           "status": {
-            "enum": [
-              "PENDING_START",
-              "VACANT",
-              "RESERVED",
-              "OCCUPIED",
-              "PREPARING",
-              "RENOVATING",
-              "EXITED"
-            ],
+            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"],
             "type": "string"
           },
           "vacantSince": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          },
-          "reservedUntil": {
             "format": "date-time",
             "type": "string",
             "nullable": true
@@ -7249,15 +7318,7 @@
             "description": "房间号"
           },
           "status": {
-            "enum": [
-              "PENDING_START",
-              "VACANT",
-              "RESERVED",
-              "OCCUPIED",
-              "PREPARING",
-              "RENOVATING",
-              "EXITED"
-            ],
+            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"],
             "type": "string",
             "description": "房间状态"
           },
@@ -7351,15 +7412,7 @@
           },
           "status": {
             "type": "string",
-            "enum": [
-              "PENDING_START",
-              "VACANT",
-              "RESERVED",
-              "OCCUPIED",
-              "PREPARING",
-              "RENOVATING",
-              "EXITED"
-            ]
+            "enum": ["PENDING_START", "VACANT", "OCCUPIED", "EXITED"]
           }
         }
       },
@@ -10727,6 +10780,76 @@
           }
         },
         "required": ["note"]
+      },
+      "Booking": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "contactName",
+          "phone",
+          "note",
+          "closedAt",
+          "id",
+          "createdAt"
+        ]
+      },
+      "PaginatedBooking": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Booking"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
+      "CreateBookingDto": {
+        "type": "object",
+        "properties": {
+          "contactName": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": ["contactName"]
       },
       "LeaseListItemResponseDto": {
         "type": "object",

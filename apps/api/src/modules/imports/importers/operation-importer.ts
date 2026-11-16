@@ -12,19 +12,12 @@ import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
 import {
   normalizeRoomImportRow,
   ROOM_IMPORT_COLUMNS,
+  ROOM_IMPORT_STATUS_HINT,
+  ROOM_IMPORT_STATUSES,
   type OpeningBillImportRow,
   type RoomImportRow,
 } from '../types/operation-import-row.type';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
-
-const ROOM_STATUSES: Record<string, RoomStatus> = {
-  待收房: RoomStatus.PENDING_START,
-  可出租: RoomStatus.VACANT,
-  已预定: RoomStatus.RESERVED,
-  在租: RoomStatus.OCCUPIED,
-  退租整备中: RoomStatus.PREPARING,
-  已退出: RoomStatus.EXITED,
-};
 
 @Injectable()
 export class OperationImporter {
@@ -40,11 +33,18 @@ export class OperationImporter {
   ): ImportRowError[] {
     const errors: ImportRowError[] = [];
     for (const row of rows) {
-      if (!row.apartmentCode || !row.roomNo || !ROOM_STATUSES[row.status ?? ''])
+      if (!row.apartmentCode || !row.roomNo)
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'rooms',
-          message: '公寓编号、房间号和有效房态必填',
+          message: '公寓编号和房间号必填',
+        });
+      if (!ROOM_IMPORT_STATUSES.has(row.status ?? ''))
+        errors.push({
+          rowNumber: row.rowNumber,
+          sheet: 'rooms',
+          field: 'status',
+          message: ROOM_IMPORT_STATUS_HINT,
         });
       this.checkRoomCounts(row, errors);
     }
@@ -109,7 +109,8 @@ export class OperationImporter {
     for (const row of rooms) {
       const apartment = await this.apartmentByCode(manager, row.apartmentCode!);
       apartmentIds.add(apartment.id);
-      const status = ROOM_STATUSES[row.status!];
+      const status = ROOM_IMPORT_STATUSES.get(row.status ?? '');
+      if (!status) throw new BadRequestException(ROOM_IMPORT_STATUS_HINT);
       const { bedroomCount, bathroomCount, livingRoomCount } =
         normalizeRoomImportRow(row);
       await this.roomLifecycle.saveImportedRoom(manager, {

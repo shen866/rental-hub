@@ -446,15 +446,7 @@ export class LedgerService {
     let days = 0;
     let cost = 0;
     for (const room of rooms) {
-      if (
-        !room.vacantSince ||
-        ![
-          RoomStatus.VACANT,
-          RoomStatus.PREPARING,
-          RoomStatus.RENOVATING,
-        ].includes(room.status)
-      )
-        continue;
+      if (!room.vacantSince || room.status !== RoomStatus.VACANT) continue;
       const vacantSince = dayjs.utc(room.vacantSince);
       const from = vacantSince.isAfter(start, 'day')
         ? vacantSince

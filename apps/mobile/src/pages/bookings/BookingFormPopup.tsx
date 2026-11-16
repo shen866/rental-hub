@@ -1,0 +1,60 @@
+import { Button, Form, Popup } from 'antd-mobile';
+import type { CreateBookingDto } from '@rental-hub/api-client';
+import { Input, TextArea } from '../../components/FieldControls';
+
+/** 录入预订联系人和意向信息。 */
+export default function BookingFormPopup({
+  pending,
+  onClose,
+  onSubmit,
+}: {
+  pending: boolean;
+  onClose: () => void;
+  onSubmit: (data: CreateBookingDto) => void;
+}) {
+  return (
+    <Popup
+      visible
+      onMaskClick={pending ? undefined : onClose}
+      onClose={pending ? undefined : onClose}
+      showCloseButton={!pending}
+      bodyClassName="bottom-sheet-body"
+    >
+      <div className="form-popup">
+        <h2 className="popup-title">新增预订</h2>
+        <Form
+          onFinish={onSubmit}
+          footer={
+            <Button
+              block
+              color="primary"
+              type="submit"
+              loading={pending}
+              disabled={pending}
+            >
+              保存
+            </Button>
+          }
+        >
+          <Form.Item
+            name="contactName"
+            label="联系人"
+            rules={[{ required: true, whitespace: true }]}
+          >
+            <Input maxLength={100} />
+          </Form.Item>
+          <Form.Item name="phone" label="联系电话">
+            <Input type="tel" maxLength={40} />
+          </Form.Item>
+          <Form.Item name="note" label="备注">
+            <TextArea
+              rows={3}
+              maxLength={500}
+              placeholder="可填写意向公寓、房型或入住时间"
+            />
+          </Form.Item>
+        </Form>
+      </div>
+    </Popup>
+  );
+}

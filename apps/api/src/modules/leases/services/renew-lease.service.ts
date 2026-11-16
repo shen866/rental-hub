@@ -194,10 +194,9 @@ export class RenewLeaseService {
           .getRepository(LeaseFee)
           .find({ where: { leaseId: oldLease.id } }));
       await replaceLeaseFees(manager, successor.id, fees);
-      await this.roomLifecycle.reserveRoom(
+      await this.roomLifecycle.occupyRoomForLease(
         manager,
         roomId,
-        null,
         startDate,
         endDate,
       );

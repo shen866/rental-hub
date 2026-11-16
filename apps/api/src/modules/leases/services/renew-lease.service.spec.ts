@@ -37,7 +37,7 @@ describe('RenewLeaseService', () => {
     recordTransaction: jest.Mock;
     create: jest.Mock;
   };
-  let roomLifecycle: { reserveRoom: jest.Mock };
+  let roomLifecycle: { occupyRoomForLease: jest.Mock };
   let billingEngine: { billUpTo: jest.Mock };
   let oldLease: Lease;
 
@@ -116,7 +116,9 @@ describe('RenewLeaseService', () => {
         }),
       ),
     };
-    roomLifecycle = { reserveRoom: jest.fn().mockResolvedValue(undefined) };
+    roomLifecycle = {
+      occupyRoomForLease: jest.fn().mockResolvedValue(undefined),
+    };
     billingEngine = { billUpTo: jest.fn().mockResolvedValue([]) };
     const dataSource = {
       manager: { getRepository: jest.fn(() => leaseRepo) },
@@ -160,10 +162,9 @@ describe('RenewLeaseService', () => {
         reservedUntil: null,
       }),
     );
-    expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
+    expect(roomLifecycle.occupyRoomForLease).toHaveBeenCalledWith(
       manager,
       'room-2',
-      null,
       utc('2025-03-16'),
       utc('2026-03-15'),
     );
@@ -222,7 +223,7 @@ describe('RenewLeaseService', () => {
     expect(leaseRepo.save).not.toHaveBeenCalled();
     expect(depositService.recordTransaction).not.toHaveBeenCalled();
     expect(billingEngine.billUpTo).not.toHaveBeenCalled();
-    expect(roomLifecycle.reserveRoom).not.toHaveBeenCalled();
+    expect(roomLifecycle.occupyRoomForLease).not.toHaveBeenCalled();
   });
 
   it('原单元尚未完成现场结算时拒绝换租', async () => {

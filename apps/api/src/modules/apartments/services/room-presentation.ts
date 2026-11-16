@@ -9,11 +9,10 @@ import {
 export function presentRoom(room: Room, renovatingRoomIds: string[] = []) {
   return {
     ...room,
-    rentalStatus: [RoomStatus.OCCUPIED, RoomStatus.RESERVED].includes(
-      room.status,
-    )
-      ? RoomRentalStatus.RENTED
-      : RoomRentalStatus.UNRENTED,
+    rentalStatus:
+      room.status === RoomStatus.OCCUPIED
+        ? RoomRentalStatus.RENTED
+        : RoomRentalStatus.UNRENTED,
     maintenanceStatus: renovatingRoomIds.includes(room.id)
       ? RoomMaintenanceStatus.MAINTENANCE
       : RoomMaintenanceStatus.NONE,

@@ -113,18 +113,23 @@ export class HistoryExcelParser {
     columns: ImportColumnDescriptor[],
     rows: object[],
   ): void {
-    XLSX.utils.book_append_sheet(
-      book,
-      XLSX.utils.aoa_to_sheet([
-        columns.map((column) => column.header),
-        ...rows.map((row) =>
-          columns.map(
-            (column) => (row as Record<string, unknown>)[column.field] ?? '',
-          ),
+    const sheet = XLSX.utils.aoa_to_sheet([
+      columns.map((column) => column.header),
+      ...rows.map((row) =>
+        columns.map(
+          (column) => (row as Record<string, unknown>)[column.field] ?? '',
         ),
-      ]),
-      sheetName,
-    );
+      ),
+    ]);
+    columns.forEach(({ note }, column) => {
+      if (note) {
+        const header = sheet[
+          XLSX.utils.encode_cell({ r: 0, c: column })
+        ] as XLSX.CellObject;
+        header.c = [{ a: '数据迁入', t: note }];
+      }
+    });
+    XLSX.utils.book_append_sheet(book, sheet, sheetName);
   }
 
   /** 字段在两个工作表的列定义中查表头（问题表按列名字展示） */

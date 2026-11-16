@@ -113,6 +113,10 @@ describe('HistoryExcelParser（合并迁入双工作表）', () => {
       LEASE_SHEET_NAME,
       OPENING_BILLS_SHEET_NAME,
     ]);
+    const statusHeader = book.Sheets[ROOMS_SHEET_NAME].F1 as XLSX.CellObject;
+    expect(statusHeader.c?.[0].t).toBe(
+      '当前房态须为待生效、空置、已租、已退出',
+    );
     expect(() => parser.parseMigrationWorkbook(template)).toThrow(
       '没有可迁入的数据',
     );

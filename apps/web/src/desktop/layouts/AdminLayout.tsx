@@ -1,5 +1,6 @@
 import {
   AccountBookOutlined,
+  CalendarOutlined,
   ContactsOutlined,
   DashboardOutlined,
   ExportOutlined,
@@ -36,6 +37,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/checkouts': '退房结算',
   '/work-orders': '维修保洁',
   '/leases': '租约管理',
+  '/bookings': '预订记录',
   '/apartments': '公寓房间',
   '/master-leases': '拿房合同',
   '/landlords': '房东',
@@ -55,6 +57,7 @@ const MENU_KEYS = [
   '/checkouts',
   '/work-orders',
   '/leases',
+  '/bookings',
   '/apartments',
   '/master-leases',
   '/landlords',
@@ -188,6 +191,12 @@ export default function AdminLayout() {
             icon: <ProfileOutlined />,
             label: '租约管理',
             path: '/leases',
+          },
+          {
+            key: '/bookings',
+            icon: <CalendarOutlined />,
+            label: '预订记录',
+            path: '/bookings',
           },
           {
             key: '/apartments',

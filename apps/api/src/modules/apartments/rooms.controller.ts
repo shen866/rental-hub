@@ -69,7 +69,7 @@ export class RoomsController {
   @ApiNotFoundResponse({ description: '房间不存在' })
   @ApiConflictResponse({ description: '房间号已存在' })
   @ApiBadRequestResponse({
-    description: '已租房间不能直接改为空置，请先办理退租',
+    description: '房态由业务流程更新，不能手动修改',
   })
   async update(
     @Param('id', ParseUUIDPipe) id: string,

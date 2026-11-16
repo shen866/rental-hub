@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
-import { Room } from '../src/modules/apartments/entities/room.entity';
+import { RetireLegacyRoomStatuses1795400020000 } from '../src/database/migrations/1795400020000-RetireLegacyRoomStatuses';
+import {
+  Room,
+  RoomStatus,
+} from '../src/modules/apartments/entities/room.entity';
+import { SeparateRoomBookings1795400021000 } from '../src/database/migrations/1795400021000-SeparateRoomBookings';
+import { Booking } from '../src/modules/bookings/entities/booking.entity';
 import { Bill } from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
@@ -400,6 +406,20 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       signedEndDate: key(30),
       liabilityEndDate: key(30),
     });
+    const checkoutId = started.body.data.checkoutId as string;
+    const checkout = await f.req
+      .get(`/api/v1/staff/checkouts/${checkoutId}`)
+      .set(headers)
+      .expect(200);
+    expect(checkout.body.data).toMatchObject({
+      leaseId: id,
+      status: 'INSPECTED',
+    });
+    const room = await f.req
+      .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
+      .set(headers)
+      .expect(200);
+    expect(room.body.data.status).toBe('OCCUPIED');
     const detail = await f.req
       .get(`/api/v1/staff/leases/${id}`)
       .set(headers)
@@ -409,5 +429,120 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       signedEndDate: key(30),
       isTerminating: true,
     });
+  });
+
+  it('旧房态回填保留租约占用与空置起算日', async () => {
+    const f = await fixture();
+    await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+    const vacantSince = today.subtract(20, 'day').toDate();
+    const runner = dataSource.createQueryRunner();
+    try {
+      await runner.query(
+        "UPDATE rooms SET status = 'RENOVATING' WHERE id = $1",
+        [f.rooms[0].id],
+      );
+      await runner.query(
+        `UPDATE rooms SET status = 'PREPARING', "vacantSince" = $2 WHERE id = $1`,
+        [f.rooms[1].id, vacantSince],
+      );
+      await new RetireLegacyRoomStatuses1795400020000().up(runner);
+
+      const rooms = await runner.manager.getRepository(Room).find({
+        where: { apartmentId: f.apartmentId },
+        order: { roomNo: 'ASC' },
+      });
+      expect(rooms).toMatchObject([
+        { status: RoomStatus.OCCUPIED, vacantSince: null },
+        { status: RoomStatus.VACANT, vacantSince },
+      ]);
+    } finally {
+      await runner.release();
+    }
+  });
+  it('新增和结束独立预订不会占用房间或阻止签约', async () => {
+    const f = await fixture();
+    const created = await f.req
+      .post('/api/v1/staff/bookings')
+      .set(headers)
+      .send({ contactName: '看房租客', phone: '18800001111', note: '意向 101' })
+      .expect(201);
+    const id = created.body.data.id as string;
+    expect(created.body.data).toMatchObject({
+      contactName: '看房租客',
+      closedAt: null,
+    });
+    const list = await f.req
+      .get('/api/v1/staff/bookings')
+      .set(headers)
+      .expect(200);
+    expect(list.body.data.items).toContainEqual(
+      expect.objectContaining({ id }),
+    );
+    await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+
+    await f.req
+      .patch(`/api/v1/staff/bookings/${id}/close`)
+      .set(headers)
+      .expect(200);
+    const closed = await dataSource
+      .getRepository(Booking)
+      .findOneByOrFail({ id });
+    expect(closed.closedAt).toBeInstanceOf(Date);
+    await f.req
+      .patch(`/api/v1/staff/bookings/${id}/close`)
+      .set(headers)
+      .expect(200);
+    expect(
+      await dataSource.getRepository(Booking).findOneByOrFail({ id }),
+    ).toMatchObject({ closedAt: closed.closedAt });
+    expect(
+      await dataSource
+        .getRepository(Room)
+        .findOneByOrFail({ id: f.rooms[0].id }),
+    ).toMatchObject({ status: RoomStatus.OCCUPIED });
+  });
+
+  it('迁移旧预订时释放无租约房间并保留独立记录', async () => {
+    const f = await fixture();
+    await f.req
+      .post('/api/v1/staff/leases')
+      .set(headers)
+      .send(f.lease)
+      .expect(201);
+    const runner = dataSource.createQueryRunner();
+    try {
+      await runner.query(
+        "UPDATE rooms SET status = 'RESERVED' WHERE id IN ($1, $2)",
+        [f.rooms[0].id, f.rooms[1].id],
+      );
+      const bookings = runner.manager.getRepository(Booking);
+      const count = await bookings.count();
+      await new SeparateRoomBookings1795400021000().up(runner);
+      expect(await bookings.count()).toBe(count + 1);
+      expect(await bookings.find()).toContainEqual(
+        expect.objectContaining({
+          note: expect.stringContaining(' · 102'),
+          contactName: null,
+        }),
+      );
+      const rooms = await runner.manager.getRepository(Room).find({
+        where: { apartmentId: f.apartmentId },
+        order: { roomNo: 'ASC' },
+      });
+      expect(rooms).toMatchObject([
+        { status: RoomStatus.OCCUPIED },
+        { status: RoomStatus.VACANT },
+      ]);
+    } finally {
+      await runner.release();
+    }
   });
 });
