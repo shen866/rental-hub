@@ -1,6 +1,9 @@
 .apartment-detail-tabs {
   position: sticky;
-  top: env(safe-area-inset-top, 0px);
+  top: calc(
+    var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
+      env(safe-area-inset-top, 0px)
+  );
   z-index: 15;
   background: var(--page-bg);
 }

@@ -1,6 +1,8 @@
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import PageHeader from './PageHeader';
 
 const modules = {
   property: [
@@ -103,8 +105,8 @@ const modulePermissions: Record<
   },
 };
 
-/** Keeps related tasks one tap apart while preserving each workflow's route. */
-export default function ModuleNav({
+/** 业务页签随内容滚动，离开标题栏下方后在标题栏显示当前页签。 */
+export default function ModuleHeader({
   module,
 }: {
   module: keyof typeof modules;
@@ -112,27 +114,79 @@ export default function ModuleNav({
   const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [navAboveHeader, setNavAboveHeader] = useState(false);
   const links = modules[module].filter((item) =>
     canOpenModule(modulePermissions[module][item.path], user),
   );
+  const active = links.find(
+    ({ path }) =>
+      location.pathname === path || location.pathname.startsWith(`${path}/`),
+  );
+
+  /** 以吸顶标题栏底缘作为可见区域上界，包含设备安全区。 */
+  useEffect(() => {
+    const header = headerRef.current;
+    const nav = navRef.current;
+    if (!header || !nav) return;
+
+    let observer: IntersectionObserver | undefined;
+    const resize = new ResizeObserver(() => {
+      observer?.disconnect();
+      const height = header.getBoundingClientRect().height;
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          setNavAboveHeader(
+            !entry.isIntersecting &&
+              entry.boundingClientRect.bottom <=
+                (entry.rootBounds?.top ?? height),
+          );
+        },
+        { rootMargin: `-${height}px 0px 0px 0px` },
+      );
+      observer.observe(nav);
+    });
+    resize.observe(header, { box: 'border-box' });
+    return () => {
+      resize.disconnect();
+      observer?.disconnect();
+    };
+  }, []);
 
   return (
-    <nav className="module-nav" aria-label={`${moduleLabels[module]}业务导航`}>
-      {links.map((item) => {
-        const active =
-          location.pathname === item.path ||
-          location.pathname.startsWith(`${item.path}/`);
-        return (
+    <>
+      <PageHeader
+        ref={headerRef}
+        title={moduleLabels[module]}
+        center={
+          active && (
+            <span
+              className="module-header-current"
+              data-visible={navAboveHeader}
+              aria-hidden={!navAboveHeader}
+            >
+              {active.label}
+            </span>
+          )
+        }
+      />
+      <nav
+        ref={navRef}
+        className="module-nav"
+        aria-label={`${moduleLabels[module]}业务导航`}
+      >
+        {links.map((item) => (
           <button
-            className={`module-nav-item${active ? ' is-active' : ''}`}
+            className={`module-nav-item${item === active ? ' is-active' : ''}`}
             key={item.path}
-            aria-current={active ? 'page' : undefined}
+            aria-current={item === active ? 'page' : undefined}
             onClick={() => void navigate(item.path)}
           >
             {item.label}
           </button>
-        );
-      })}
-    </nav>
+        ))}
+      </nav>
+    </>
   );
 }

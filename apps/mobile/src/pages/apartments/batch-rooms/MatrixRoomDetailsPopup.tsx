@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input } from '../../../components/FieldControls';
 import { useRoomsControllerUpdate } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../../lib/format';
 import {

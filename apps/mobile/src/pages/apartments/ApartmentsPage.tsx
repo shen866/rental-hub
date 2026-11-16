@@ -1,8 +1,8 @@
-import PageHeader from '../../components/PageHeader';
-import ModuleNav from '../../components/ModuleNav';
+import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, SearchBar, Tabs } from 'antd-mobile';
+import { Button } from 'antd-mobile';
+import { SearchBar, Tabs } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -73,8 +73,7 @@ export default function ApartmentsPage() {
 
   return (
     <div className="page">
-      <PageHeader title="房源" />
-      <ModuleNav module="property" />
+      <ModuleHeader module="property" />
       <div className="page-title">
         <strong>公寓与房间</strong>
         {canManage && (
@@ -93,7 +92,6 @@ export default function ApartmentsPage() {
         <>
           <div className="filter-panel">
             <SearchBar
-              className="mobile-search"
               placeholder="搜索公寓名称或地址"
               value={keyword}
               onChange={(value) => {
@@ -103,11 +101,7 @@ export default function ApartmentsPage() {
                 setKeyword('');
               }}
             />
-            <Tabs
-              className="mobile-tabs"
-              activeKey={status}
-              onChange={changeStatus}
-            >
+            <Tabs activeKey={status} onChange={changeStatus}>
               {statusTabs.map((tab) => (
                 <Tabs.Tab key={tab.key} title={tab.title} />
               ))}

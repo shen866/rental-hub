@@ -1,7 +1,8 @@
-import { Button, CheckList, Popup, SearchBar } from 'antd-mobile';
-import { DownOutline } from 'antd-mobile-icons';
+import { CheckList, Popup } from 'antd-mobile';
+import { SearchBar } from './FieldControls';
 import { useId, useState } from 'react';
 import AsyncContent from './AsyncContent';
+import FieldTrigger from './FieldTrigger';
 
 type EntityOption = { label: string; value: string };
 
@@ -38,20 +39,17 @@ export default function EntityPicker({
   );
   return (
     <>
-      <Button
-        className={`entity-picker-trigger${selected ? ' is-selected' : ''}`}
-        size="small"
+      <FieldTrigger
+        placeholder={placeholder}
         aria-label={`${title}：${selected?.label ?? placeholder}`}
-        aria-haspopup="dialog"
         aria-expanded={visible}
         onClick={() => {
           setKeyword('');
           setVisible(true);
         }}
       >
-        <span>{selected?.label ?? placeholder}</span>
-        <DownOutline />
-      </Button>
+        {selected?.label}
+      </FieldTrigger>
       <Popup
         visible={visible}
         onMaskClick={() => setVisible(false)}
@@ -70,7 +68,6 @@ export default function EntityPicker({
             {title}
           </h2>
           <SearchBar
-            className="mobile-search"
             placeholder={`搜索${title}`}
             value={keyword}
             onChange={setKeyword}

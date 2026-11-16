@@ -1,14 +1,7 @@
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import {
-  Button,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -243,11 +236,7 @@ export default function RolePanel() {
               <Input />
             </Form.Item>
             <Form.Item name="permissions" label="权限配置">
-              <Selector
-                className="mobile-selector"
-                multiple
-                options={options}
-              />
+              <Selector multiple options={options} />
             </Form.Item>
           </Form>
         </div>
@@ -296,11 +285,7 @@ export default function RolePanel() {
               }
             >
               <Form.Item name="permissions" label="有效权限">
-                <Selector
-                  className="mobile-selector"
-                  multiple
-                  options={options}
-                />
+                <Selector multiple options={options} />
               </Form.Item>
               <Form.Item
                 name="reason"

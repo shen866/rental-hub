@@ -1,13 +1,6 @@
 import dayjs from 'dayjs';
-import {
-  Button,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Switch,
-  Toast,
-} from 'antd-mobile';
+import { Button, Form, Popup, Switch, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -382,10 +375,7 @@ export default function LeaseCreatePopup({
             </div>
             <div style={{ display: step === 1 ? 'block' : 'none' }}>
               <Form.Item name="rentCycle" label="付款周期">
-                <Selector
-                  className="mobile-selector"
-                  options={[{ label: '月付', value: 'MONTHLY' }]}
-                />
+                <Selector options={[{ label: '月付', value: 'MONTHLY' }]} />
               </Form.Item>
               <Form.Item
                 name="paymentDay"

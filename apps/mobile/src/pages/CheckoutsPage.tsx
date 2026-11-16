@@ -1,7 +1,8 @@
-import ModuleNav from '../components/ModuleNav';
+import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, SearchBar, Selector, Tabs } from 'antd-mobile';
+import { Button } from 'antd-mobile';
+import { SearchBar, Selector, Tabs } from '../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -12,7 +13,6 @@ import {
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import StatusTag from '../components/StatusTag';
-import PageHeader from '../components/PageHeader';
 import { checkoutStatusLabels } from '../lib/labels';
 import { formatDate, formatMoney } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -58,7 +58,6 @@ function getSettlementLabel(net?: number | null) {
 
 /** 移动端退房验收单列表、状态筛选和卡片分页。 */
 export default function CheckoutsPage() {
-  const pageHeader = <PageHeader title="租务" />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView =
@@ -114,25 +113,19 @@ export default function CheckoutsPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="rental" />
+      <ModuleHeader module="rental" />
       <div className="list-content">
         <div className="page-title">
           <strong>退房结算</strong>
           <span className="metric-label">共 {total} 项</span>
         </div>
-        <Tabs
-          activeKey={status}
-          onChange={changeStatus}
-          className="mobile-tabs"
-        >
+        <Tabs activeKey={status} onChange={changeStatus}>
           {STATUS_TABS.map((item) => (
             <Tabs.Tab key={item.key} title={item.title} />
           ))}
         </Tabs>
         <div className="filter-panel">
           <SearchBar
-            className="mobile-search"
             placeholder="搜索房间、租客或房东"
             value={keyword}
             onChange={(value) => {
@@ -145,7 +138,6 @@ export default function CheckoutsPage() {
           {apartmentOptions.length > 0 && (
             <>
               <Selector
-                className="mobile-selector"
                 options={apartmentOptions}
                 value={apartmentId}
                 onChange={(value) => {

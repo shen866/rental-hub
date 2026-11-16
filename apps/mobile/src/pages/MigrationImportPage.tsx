@@ -1,17 +1,7 @@
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import {
-  Button,
-  Collapse,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  TextArea,
-  Tabs,
-  Toast,
-} from 'antd-mobile';
+import { Button, Collapse, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector, TextArea, Tabs } from '../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -800,7 +790,6 @@ export default function MigrationImportPage() {
       </Section>
       <Section title="迁移批次">
         <Selector
-          className="mobile-selector"
           value={batchStatus ? [batchStatus] : []}
           options={[
             { label: '全部状态', value: '' },

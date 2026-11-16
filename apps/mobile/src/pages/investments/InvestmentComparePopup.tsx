@@ -1,4 +1,5 @@
-import { Button, Collapse, Popup, Selector } from 'antd-mobile';
+import { Button, Collapse, Popup } from 'antd-mobile';
+import { Selector } from '../../components/FieldControls';
 import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import { useEffect, useState } from 'react';
 import Section from '../../components/Section';
@@ -65,7 +66,6 @@ export default function InvestmentComparePopup({
       <div className="form-popup">
         <h2 className="popup-title">对比测算方案</h2>
         <Selector
-          className="mobile-selector"
           multiple
           columns={1}
           value={selectedIds}

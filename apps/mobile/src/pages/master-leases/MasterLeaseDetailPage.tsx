@@ -1,23 +1,27 @@
-import { Button, Collapse } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   useExpensesControllerList,
   useMasterLeasesControllerGetById,
+  useMasterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
 import type { MasterLease } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
-import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import PageHeader from '../../components/PageHeader';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { formatDate, formatMoney } from '../../lib/format';
-import { rentCycleLabels, masterLeaseStatusLabels } from '../../lib/labels';
-import LandlordDepositSummary from '../apartments/LandlordDepositSummary';
+import {
+  expenseStatusLabels,
+  landlordDepositStatusLabels,
+  masterLeaseStatusLabels,
+  rentCycleLabels,
+} from '../../lib/labels';
 import MasterLeaseTerminationPopup from '../apartments/MasterLeaseTerminationPopup';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
@@ -51,7 +55,13 @@ export default function MasterLeaseDetailPage() {
     { masterLeaseId: id, page: 1, pageSize: 5 },
     { query: { enabled: canView && canViewExpenses } },
   );
-  const lease = query.data?.data;
+  const lease = query.data?.data || undefined;
+  const hasDeposit = (lease?.depositAmount ?? 0) > 0;
+  const depositQuery = useMasterLeasesControllerGetDeposit(id, {
+    query: { enabled: canView && hasDeposit },
+  });
+  const deposit = depositQuery.data?.data || undefined;
+  const depositStatus = deposit?.status;
   const refresh = async () => {
     await queryClient.invalidateQueries();
   };
@@ -109,27 +119,31 @@ export default function MasterLeaseDetailPage() {
                   },
                   { label: '每期租金', value: formatMoney(lease.rentAmount) },
                   { label: '每月付款日', value: `${lease.paymentDay} 日` },
+                  {
+                    label: '付房东押金',
+                    value: (
+                      <span className="inline-actions">
+                        {formatMoney(lease.depositAmount)}
+                        {hasDeposit && (
+                          <StatusTag
+                            status={depositStatus ?? ''}
+                            label={
+                              (depositStatus &&
+                                landlordDepositStatusLabels[depositStatus]) ||
+                              (depositQuery.isPending ? '读取中' : '状态未知')
+                            }
+                          />
+                        )}
+                      </span>
+                    ),
+                  },
+                  {
+                    label: '起收租日期',
+                    value: formatDate(lease.rentStartDate ?? lease.startDate),
+                  },
+                  { label: '租金递增', value: formatEscalations(lease) },
                 ]}
               />
-              <Collapse>
-                <Collapse.Panel key="terms" title="查看完整合同条款">
-                  <DescriptionList
-                    items={[
-                      {
-                        label: '付房东押金',
-                        value: formatMoney(lease.depositAmount),
-                      },
-                      {
-                        label: '起收租日期',
-                        value: formatDate(
-                          lease.rentStartDate ?? lease.startDate,
-                        ),
-                      },
-                      { label: '租金递增', value: formatEscalations(lease) },
-                    ]}
-                  />
-                </Collapse.Panel>
-              </Collapse>
               <div className="inline-actions popup-section">
                 {canViewApartments && (
                   <Button
@@ -161,9 +175,6 @@ export default function MasterLeaseDetailPage() {
                 )}
               </div>
             </Section>
-            {lease.depositAmount > 0 && (
-              <LandlordDepositSummary masterLeaseId={lease.id} />
-            )}
             {canViewExpenses && (
               <Section title="最近应付记录">
                 <AsyncContent
@@ -174,22 +185,32 @@ export default function MasterLeaseDetailPage() {
                 >
                   <div className="record-list">
                     {(expenseQuery.data?.data.items ?? []).map((expense) => (
-                      <EntityCard
-                        key={expense.id}
-                        title={
-                          expense.expenseCategory ?? expense.payee ?? '应付费用'
-                        }
-                        subtitle={`${formatDate(expense.dueDate)} · ${expense.status}`}
-                        ariaLabel={`应付 ${expense.expenseCategory ?? expense.payee ?? ''}`}
-                        onClick={() =>
-                          void navigate(`/expenses?masterLeaseId=${lease.id}`)
-                        }
-                      >
-                        <div className="record-row-description">
+                      <div className="record-row" key={expense.id}>
+                        <div className="record-row-main">
+                          <div className="inline-actions">
+                            <strong className="record-row-title">
+                              {expense.expenseCategory ??
+                                expense.payee ??
+                                '应付费用'}
+                            </strong>
+                            <small>
+                              <time dateTime={expense.dueDate}>
+                                {formatDate(expense.dueDate)}
+                              </time>
+                            </small>
+                          </div>
+                          <StatusTag
+                            status={expense.status}
+                            label={
+                              expenseStatusLabels[expense.status] ?? '状态未知'
+                            }
+                          />
+                        </div>
+                        <p className="record-row-description">
                           应付 {formatMoney(expense.totalAmount)} · 已付{' '}
                           {formatMoney(expense.paidAmount)}
-                        </div>
-                      </EntityCard>
+                        </p>
+                      </div>
                     ))}
                   </div>
                 </AsyncContent>
@@ -205,19 +226,18 @@ export default function MasterLeaseDetailPage() {
               />
             )}
             {canManage && lease.status !== 'TERMINATED' && (
-              <Section title="合同办理">
-                <Button
-                  color="danger"
-                  fill="outline"
-                  onClick={() => setTerminateVisible(true)}
-                >
-                  {lease.isTerminating
-                    ? '查看清退进度'
-                    : lease.status === 'EXPIRED'
-                      ? '结束承包'
-                      : '提前终止合同'}
-                </Button>
-              </Section>
+              <Button
+                block
+                color="danger"
+                fill="outline"
+                onClick={() => setTerminateVisible(true)}
+              >
+                {lease.isTerminating
+                  ? '查看清退进度'
+                  : lease.status === 'EXPIRED'
+                    ? '结束承包'
+                    : '提前终止合同'}
+              </Button>
             )}
           </>
         )}

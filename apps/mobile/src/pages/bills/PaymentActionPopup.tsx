@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup, Selector, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import {
@@ -133,7 +134,6 @@ export default function PaymentActionPopup({
             <p className="field-label">选择原收款</p>
             {refundablePayments.length ? (
               <Selector
-                className="mobile-selector"
                 value={selectedPayment ? [selectedPayment.id] : []}
                 onChange={(values) => setSelectedPaymentId(values[0] ?? '')}
                 options={refundablePayments.map((payment) => ({
@@ -183,7 +183,7 @@ export default function PaymentActionPopup({
             />
           </Form.Item>
           <Form.Item name="method" label="支付方式">
-            <Selector className="mobile-selector" options={options} />
+            <Selector options={options} />
           </Form.Item>
           {!refund && (
             <Form.Item name="note" label="备注">

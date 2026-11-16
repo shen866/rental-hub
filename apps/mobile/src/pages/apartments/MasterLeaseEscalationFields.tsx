@@ -1,4 +1,5 @@
-import { Button, Input, Selector } from 'antd-mobile';
+import { Button } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import type { EscalationStepDto } from '@rental-hub/api-client';
 
 const escalationTypes = [
@@ -41,7 +42,6 @@ export default function MasterLeaseEscalationFields({
             />
           </div>
           <Selector
-            className="mobile-selector"
             columns={2}
             value={[step.type]}
             options={escalationTypes}

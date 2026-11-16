@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Checkbox, Selector, Toast } from 'antd-mobile';
+import { Button, Checkbox, Toast } from 'antd-mobile';
+import { Selector } from '../../../components/FieldControls';
 import {
   MAX_BATCH_ROOMS,
   MAX_ROOM_NUMBER,

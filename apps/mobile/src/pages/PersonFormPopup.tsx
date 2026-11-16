@@ -1,4 +1,5 @@
-import { Button, Form, Input, Popup } from 'antd-mobile';
+import { Button, Form, Popup } from 'antd-mobile';
+import { Input } from '../components/FieldControls';
 import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
 
 export type PersonFields = {

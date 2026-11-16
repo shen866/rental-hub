@@ -1,6 +1,7 @@
-import { Button, DatePicker, type DatePickerProps } from 'antd-mobile';
+import { DatePicker, type DatePickerProps } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import FieldTrigger from './FieldTrigger';
 
 /** 表单日期字段，确认后才回写 YYYY-MM-DD。 */
 export default function DateField({
@@ -23,18 +24,16 @@ export default function DateField({
   const [visible, setVisible] = useState(false);
   return (
     <>
-      <Button
-        block
-        fill="outline"
-        color="default"
-        className={value ? 'date-field' : 'date-field is-placeholder'}
+      <FieldTrigger
+        calendar
+        placeholder={placeholder}
         aria-labelledby={labelledBy}
-        aria-haspopup="dialog"
+        aria-expanded={visible}
         aria-label={value ? `选择日期，当前 ${value}` : placeholder}
         onClick={() => setVisible(true)}
       >
-        {value || placeholder}
-      </Button>
+        {value || undefined}
+      </FieldTrigger>
       <DatePicker
         filter={filter}
         min={minDate ? dayjs(minDate).toDate() : undefined}

@@ -1,3 +1,8 @@
+import type {
+  ExpenseStatus,
+  LandlordDepositDetailDtoStatus,
+} from '@rental-hub/api-client';
+
 export const apartmentStatusLabels: Record<string, string> = {
   PREPARING: '筹备中',
   OPERATING: '经营中',
@@ -58,4 +63,23 @@ export const masterLeaseStatusLabels: Record<string, string> = {
   ACTIVE: '生效',
   EXPIRED: '到期',
   TERMINATED: '终止',
+};
+
+export const expenseStatusLabels: Record<ExpenseStatus, string> = {
+  UNPAID: '待付款',
+  PENDING: '待补录外部账单',
+  REFUND_PENDING: '待追回',
+  PAID: '已付清',
+  VOID: '已作废',
+};
+
+export const landlordDepositStatusLabels: Record<
+  LandlordDepositDetailDtoStatus,
+  string
+> = {
+  UNPAID: '待付款',
+  PARTIAL: '部分已付',
+  PAID: '已付清',
+  REFUNDED: '已回收',
+  DEDUCTED: '已扣减',
 };

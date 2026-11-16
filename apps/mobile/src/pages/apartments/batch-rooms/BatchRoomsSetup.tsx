@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Button, Input } from 'antd-mobile';
+import { Button } from 'antd-mobile';
+import { Input } from '../../../components/FieldControls';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
 import { getMatrixAxes, type RoomMatrix } from './room-drafts';

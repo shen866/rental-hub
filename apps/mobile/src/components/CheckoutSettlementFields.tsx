@@ -1,6 +1,7 @@
 import CheckoutKeyCountField from './CheckoutKeyCountField';
 import CheckoutExtraFeeFields from './CheckoutExtraFeeFields';
-import { Form, Input, Selector, TextArea } from 'antd-mobile';
+import { Form } from 'antd-mobile';
+import { Input, Selector, TextArea } from './FieldControls';
 import type { CheckoutSettlementFormValues } from '../lib/checkout-settlement';
 import { paymentMethodLabels } from '../lib/labels';
 import DateField from './DateField';
@@ -34,7 +35,6 @@ export default function CheckoutSettlementFields({
           rules={[{ required: true, message: '请选择租金结算方式' }]}
         >
           <Selector
-            className="mobile-selector"
             options={[
               { label: '按月结算（当月不退）', value: 'MONTHLY' },
               ...(allowDaily ? [{ label: '转日租结算', value: 'DAILY' }] : []),
@@ -113,7 +113,7 @@ export default function CheckoutSettlementFields({
           rules={[{ required: true, message: '请选择净补收、净退付或两清' }]}
           extra="最终净额由后端计算并复核；历史周期欠款须先结清"
         >
-          <Selector className="mobile-selector" options={directionOptions} />
+          <Selector options={directionOptions} />
         </Form.Item>
         <Form.Subscribe to={['settlementDirection']}>
           {(_, form) => {
@@ -153,10 +153,7 @@ export default function CheckoutSettlementFields({
                     { required: collect, message: '净补收时必须选择收款方式' },
                   ]}
                 >
-                  <Selector
-                    className="mobile-selector"
-                    options={paymentOptions}
-                  />
+                  <Selector options={paymentOptions} />
                 </Form.Item>
                 <Form.Item
                   name="refundMethod"
@@ -165,10 +162,7 @@ export default function CheckoutSettlementFields({
                     { required: refund, message: '净退付时必须选择退付方式' },
                   ]}
                 >
-                  <Selector
-                    className="mobile-selector"
-                    options={paymentOptions}
-                  />
+                  <Selector options={paymentOptions} />
                 </Form.Item>
               </>
             );

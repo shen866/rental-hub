@@ -1,14 +1,6 @@
-import ModuleNav from '../components/ModuleNav';
-import RenovationsPanel from './work-orders/RenovationsPanel';
-import {
-  Button,
-  Dialog,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Toast,
-} from 'antd-mobile';
+import ModuleHeader from '../components/ModuleHeader';
+import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input, Selector } from '../components/FieldControls';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -21,7 +13,6 @@ import {
   useWorkOrdersControllerList,
   type WorkOrder,
 } from '@rental-hub/api-client';
-import PageHeader from '../components/PageHeader';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
@@ -41,7 +32,6 @@ const statusLabels: Record<string, string> = {
 
 /** 工单办理：登记、派单、完工费用归属和取消。 */
 export default function WorkOrdersPage() {
-  const pageHeader = <PageHeader title="租务" />;
   const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'work_order:view');
@@ -126,9 +116,7 @@ export default function WorkOrdersPage() {
   if (!canView) {
     return (
       <div className="page">
-        {pageHeader}
-        <ModuleNav module="rental" />
-        <RenovationsPanel />
+        <ModuleHeader module="rental" />
         <Section title="维修保洁工单">
           {canManage && canViewRooms ? (
             <>
@@ -171,11 +159,10 @@ export default function WorkOrdersPage() {
                 label="房间"
                 rules={[{ required: true }]}
               >
-                <Selector className="mobile-selector" options={roomOptions} />
+                <Selector options={roomOptions} />
               </Form.Item>
               <Form.Item name="type" label="类型">
                 <Selector
-                  className="mobile-selector"
                   options={[
                     { label: '维修', value: 'REPAIR' },
                     { label: '保洁', value: 'CLEANING' },
@@ -201,9 +188,7 @@ export default function WorkOrdersPage() {
 
   return (
     <div className="page">
-      {pageHeader}
-      <ModuleNav module="rental" />
-      <RenovationsPanel />
+      <ModuleHeader module="rental" />
       <div className="list-content">
         <div className="page-title">
           <strong>维修保洁工单</strong>
@@ -329,15 +314,10 @@ export default function WorkOrdersPage() {
                   label="房间"
                   rules={[{ required: true }]}
                 >
-                  <Selector
-                    className="mobile-selector"
-                    options={roomOptions}
-                    columns={1}
-                  />
+                  <Selector options={roomOptions} columns={1} />
                 </Form.Item>
                 <Form.Item name="type" label="类型">
                   <Selector
-                    className="mobile-selector"
                     options={[
                       { label: '维修', value: 'REPAIR' },
                       { label: '保洁', value: 'CLEANING' },
@@ -370,7 +350,6 @@ export default function WorkOrdersPage() {
                 </Form.Item>
                 <Form.Item name="costBearer" label="费用承担方">
                   <Selector
-                    className="mobile-selector"
                     options={[
                       { label: '经营方', value: 'LANDLORD' },
                       { label: '租客', value: 'TENANT' },

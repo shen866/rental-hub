@@ -1,4 +1,5 @@
-import { Popup, Tabs } from 'antd-mobile';
+import { Popup } from 'antd-mobile';
+import { Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import {
   useBillsControllerGetById,
@@ -47,7 +48,7 @@ export default function BillDetailPopup({
       visible={Boolean(billId)}
       onMaskClick={close}
       onClose={close}
-      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      bodyClassName="bottom-sheet-body bottom-sheet-body-detail bill-detail-popup"
       showCloseButton
       destroyOnClose
     >
@@ -95,7 +96,7 @@ export default function BillDetailPopup({
                   void history.refetch();
                 }}
               />
-              <Tabs className="mobile-tabs">
+              <Tabs>
                 <Tabs.Tab title="账单明细" key="detail">
                   <div className="record-list popup-section">
                     {bill.items.map((item) => (

@@ -1,7 +1,8 @@
 import PersonFormPopup, { type PersonFields } from './PersonFormPopup';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, SearchBar, Switch, Toast } from 'antd-mobile';
+import { Button, Dialog, Switch, Toast } from 'antd-mobile';
+import { SearchBar } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {

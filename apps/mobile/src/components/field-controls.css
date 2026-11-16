@@ -1,0 +1,114 @@
+:root {
+  --field-height: 44px;
+  --field-radius: 12px;
+  --field-padding: 12px;
+  --field-font-size: 16px;
+  --field-surface: var(--surface);
+  --field-border: #8997a5;
+  --field-placeholder: var(--adm-color-weak);
+  --field-focus: var(--adm-color-primary);
+}
+
+:root
+  :is(
+    .field-input,
+    .field-textarea,
+    .field-trigger,
+    .mobile-select,
+    .mobile-date-input
+  ) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--field-height);
+  padding: 8px var(--field-padding);
+  border: 1px solid var(--field-border);
+  border-radius: var(--field-radius);
+  background-color: var(--field-surface);
+  color: var(--ink);
+  font-size: var(--field-font-size);
+}
+
+:root :is(.field-input, .field-textarea) {
+  --font-size: var(--field-font-size);
+  --placeholder-color: var(--field-placeholder);
+}
+
+:root .field-textarea:has(textarea:disabled),
+:root :is(.mobile-select, .mobile-date-input):disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+:root .field-search {
+  --height: var(--field-height);
+  --padding-left: var(--field-padding);
+  --background: var(--field-surface);
+  --border-radius: var(--field-radius);
+  --placeholder-color: var(--field-placeholder);
+  --adm-font-size-7: var(--field-font-size);
+  min-width: 0;
+  outline: 1px solid var(--field-border);
+  outline-offset: -1px;
+  border-radius: var(--field-radius);
+}
+
+:root :is(.field-input, .field-textarea, .field-search):focus-within,
+:root :is(.field-trigger, .mobile-select, .mobile-date-input):focus-visible {
+  outline: 2px solid var(--field-focus);
+  outline-offset: 1px;
+}
+
+:root .field-trigger {
+  text-align: start;
+}
+
+:root .field-trigger.is-placeholder {
+  color: var(--field-placeholder);
+}
+
+.field-trigger-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-trigger-value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.field-trigger-content svg {
+  flex-shrink: 0;
+  color: var(--field-placeholder);
+}
+
+:root .month-field {
+  width: auto;
+}
+
+.dashboard-finance .month-field {
+  --field-surface: transparent;
+  --field-border: rgba(255, 255, 255, 0.55);
+  --field-placeholder: #fff;
+  --field-focus: #fff;
+  --ink: #fff;
+  --field-font-size: 14px;
+}
+
+:root .field-selector {
+  --color: var(--field-surface);
+  --checked-color: var(--adm-color-wathet);
+  --border: 1px solid var(--field-border);
+  --checked-border: 1px solid var(--field-focus);
+  --border-radius: var(--field-radius);
+  --padding: 10px var(--field-padding);
+  --gap: 8px;
+  font-size: 14px;
+}
+
+:root .field-tabs {
+  --title-font-size: 14px;
+  --content-padding: 16px 0 0;
+}

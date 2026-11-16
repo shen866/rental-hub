@@ -4,15 +4,8 @@ import {
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lib/lease-fees';
-import {
-  Button,
-  Form,
-  Input,
-  Popup,
-  Selector,
-  Switch,
-  Toast,
-} from 'antd-mobile';
+import { Button, Form, Popup, Switch, Toast } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useLeasesControllerRenew,
@@ -117,11 +110,7 @@ export default function LeaseRenewPopup({
             <DateField />
           </Form.Item>
           <Form.Item name="rentCycle" label="付款周期">
-            <Selector
-              className="mobile-selector"
-              options={rentCycles}
-              columns={2}
-            />
+            <Selector options={rentCycles} columns={2} />
           </Form.Item>
           <Form.Item name="rentAmount" label="每期租金">
             <Input type="number" inputMode="decimal" />

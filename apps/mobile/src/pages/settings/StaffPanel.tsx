@@ -4,13 +4,13 @@ import {
   Button,
   Dialog,
   Form,
-  Input,
   Picker,
   Popup,
-  Selector,
   Switch,
   Toast,
 } from 'antd-mobile';
+import { Input, Selector } from '../../components/FieldControls';
+import FieldTrigger from '../../components/FieldTrigger';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -138,7 +138,6 @@ export default function StaffPanel() {
                 {member.id !== currentUser?.id && (
                   <>
                     <Selector
-                      className="mobile-selector"
                       options={roleOptions}
                       value={member.roleId ? [member.roleId] : []}
                       disabled={update.isPending}
@@ -227,12 +226,17 @@ export default function StaffPanel() {
             >
               <Input type="password" />
             </Form.Item>
-            <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
+            <Form.Item
+              name="roleId"
+              label="角色"
+              trigger="onConfirm"
+              rules={[{ required: true }]}
+            >
               <Picker columns={[roleOptions]}>
-                {(selected) => (
-                  <Button block fill="outline" color="default">
-                    {selected[0]?.label ?? '请选择角色'}
-                  </Button>
+                {(selected, actions) => (
+                  <FieldTrigger placeholder="请选择角色" onClick={actions.open}>
+                    {selected[0]?.label}
+                  </FieldTrigger>
                 )}
               </Picker>
             </Form.Item>

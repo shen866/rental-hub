@@ -1,6 +1,6 @@
 import { useExpensesControllerSummary } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Input } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
 import Section from '../../components/Section';
 import { formatMoney, today } from '../../lib/format';

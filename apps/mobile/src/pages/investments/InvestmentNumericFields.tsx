@@ -1,4 +1,5 @@
-import { Form, Input } from 'antd-mobile';
+import { Form } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import {
   investmentNumericFields,
   type InvestmentNumericField,

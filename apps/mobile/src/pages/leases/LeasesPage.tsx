@@ -1,7 +1,7 @@
 import EntityPicker from '../../components/EntityPicker';
-import PageHeader from '../../components/PageHeader';
-import ModuleNav from '../../components/ModuleNav';
-import { Button, SearchBar, Tabs } from 'antd-mobile';
+import ModuleHeader from '../../components/ModuleHeader';
+import { Button } from 'antd-mobile';
+import { SearchBar, Tabs } from '../../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -100,8 +100,7 @@ export default function LeasesPage() {
 
   return (
     <div className="page">
-      <PageHeader title="租务" />
-      <ModuleNav module="rental" />
+      <ModuleHeader module="rental" />
       <div className="page-title">
         <strong>租约</strong>
         {canManage && canViewRooms && (
@@ -139,7 +138,6 @@ export default function LeasesPage() {
           )}
           <div className="filter-panel">
             <SearchBar
-              className="mobile-search"
               placeholder="搜索房间号、公寓或租客"
               value={keyword}
               onChange={setKeyword}
@@ -158,7 +156,6 @@ export default function LeasesPage() {
               />
             )}
             <Tabs
-              className="mobile-tabs"
               activeKey={segment}
               onChange={(key) => {
                 setSegment(key as LeaseSegment);

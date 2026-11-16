@@ -8,8 +8,6 @@ import {
   useRenovationsControllerCancel,
   useRoomsControllerListOptions,
 } from '@rental-hub/api-client';
-import { useAuth } from '../../auth/AuthContext';
-import { hasPermission } from '../../lib/permissions';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
 import Section from '../../components/Section';
@@ -23,21 +21,29 @@ const labels: Record<string, string> = {
   CANCELLED: '已取消',
 };
 
-/** 装修工单独立管理；按时间范围影响选定房间的出租。 */
-export default function RenovationsPanel() {
-  const { user } = useAuth();
-  const canView = hasPermission(user, 'work_order:view');
-  const canManage = hasPermission(user, 'work_order:manage');
-  const canViewRooms = hasPermission(user, 'room:view');
-  const canCreate =
-    canManage && canViewRooms && hasPermission(user, 'apartment:view');
+/** 管理当前公寓的装修与维护工程，按施工日期限制所选房间出租。 */
+export default function RenovationsPanel({
+  apartmentId,
+  canView,
+  canManage,
+  canViewRooms,
+}: {
+  apartmentId: string;
+  canView: boolean;
+  canManage: boolean;
+  canViewRooms: boolean;
+}) {
+  const canCreate = canManage && canViewRooms;
   const [creating, setCreating] = useState(false);
   const queryClient = useQueryClient();
-  const query = useRenovationsControllerList(undefined, {
-    query: { enabled: canView },
-  });
+  const query = useRenovationsControllerList(
+    { apartmentId },
+    {
+      query: { enabled: canView },
+    },
+  );
   const rooms = useRoomsControllerListOptions(
-    { pageSize: 1000 },
+    { apartmentId, pageSize: 1000 },
     { query: { enabled: canViewRooms && canView } },
   );
   const refresh = async () => {
@@ -58,7 +64,7 @@ export default function RenovationsPanel() {
   const pending = start.isPending || complete.isPending || cancel.isPending;
   return (
     <Section
-      title="装修工程"
+      title="装修与维护工程"
       extra={
         canCreate && (
           <Button
@@ -91,7 +97,6 @@ export default function RenovationsPanel() {
                   />
                 }
               >
-                <p>{order.apartment?.name}</p>
                 <p>
                   {formatDate(order.startDate)} 至 {formatDate(order.endDate)}
                 </p>
@@ -114,7 +119,7 @@ export default function RenovationsPanel() {
                         disabled={pending}
                         onClick={() => start.mutate({ id: order.id })}
                       >
-                        开始装修
+                        开工
                       </Button>
                     )}
                     {order.status === 'IN_PROGRESS' && (
@@ -124,7 +129,7 @@ export default function RenovationsPanel() {
                         disabled={pending}
                         onClick={() => complete.mutate({ id: order.id })}
                       >
-                        装修完工
+                        登记完工
                       </Button>
                     )}
                     {(order.status === 'PLANNED' ||
@@ -137,7 +142,7 @@ export default function RenovationsPanel() {
                         onClick={async () => {
                           if (
                             await Dialog.confirm({
-                              content: '确认取消装修工程？',
+                              content: '确认取消该工程？',
                             })
                           )
                             cancel.mutate({ id: order.id });
@@ -153,8 +158,14 @@ export default function RenovationsPanel() {
           </div>
         </AsyncContent>
       )}
+      {!canView && (
+        <p className="empty-hint">
+          当前账号可创建工程，但没有查看已有工程的权限。
+        </p>
+      )}
       {canCreate && (
         <RenovationCreatePopup
+          apartmentId={apartmentId}
           visible={creating}
           onClose={() => setCreating(false)}
         />
