@@ -691,7 +691,6 @@ export class HistoryImporter {
       room = await this.roomLifecycle.createImportedRoom(manager, {
         apartmentId: apartment.id,
         roomNo: row.roomNo!,
-        layout: '待补录',
         importBatchId: batchId,
       });
     await repo.findOne({

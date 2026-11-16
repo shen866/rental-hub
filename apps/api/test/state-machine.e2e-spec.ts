@@ -99,7 +99,8 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     const room = await dataSource.getRepository(Room).save({
       apartmentId: apartment.id,
       roomNo: '101',
-      layout: '一室一厅',
+      bedroomCount: 1,
+      livingRoomCount: 1,
       status: roomStatus,
       managedAt: new Date(),
     });

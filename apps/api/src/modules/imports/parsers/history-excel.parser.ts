@@ -5,6 +5,7 @@ import { IMPORT_COLUMNS } from '../history-columns';
 import {
   OPENING_BILL_IMPORT_COLUMNS,
   OPENING_BILLS_SHEET_NAME,
+  normalizeRoomImportRow,
   ROOM_IMPORT_COLUMNS,
   ROOMS_SHEET_NAME,
   type OpeningBillImportRow,
@@ -77,7 +78,7 @@ export class HistoryExcelParser {
       book,
       ROOMS_SHEET_NAME,
       ROOM_IMPORT_COLUMNS,
-      rows.rooms ?? [],
+      (rows.rooms ?? []).map(normalizeRoomImportRow),
     );
     this.appendSheet(book, LEASE_SHEET_NAME, IMPORT_COLUMNS, rows.leases);
     this.appendSheet(
@@ -181,9 +182,9 @@ export class HistoryExcelParser {
       rooms: roomsKey
         ? this.parseSheet<RoomImportRow>(
             workbook.Sheets[roomsKey],
-            ROOM_IMPORT_COLUMNS,
+            [...ROOM_IMPORT_COLUMNS, { header: '户型', field: 'layout' }],
             ROOMS_SHEET_NAME,
-          )
+          ).map(normalizeRoomImportRow)
         : [],
       leases: this.parseSheet<ImportBatchRow>(
         workbook.Sheets[leasesKey],

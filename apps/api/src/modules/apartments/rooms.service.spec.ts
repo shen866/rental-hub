@@ -130,10 +130,10 @@ describe('RoomsService', () => {
 
   describe('batchCreate', () => {
     const rooms = [
-      { roomNo: '101', layout: '一室一厅' },
-      { roomNo: '101', layout: '两室一厅' },
+      { roomNo: '101', bedroomCount: 1, livingRoomCount: 1 },
+      { roomNo: '101', bedroomCount: 2, livingRoomCount: 1 },
       { roomNo: '102' },
-      { roomNo: '103', layout: '单间' },
+      { roomNo: '103', bedroomCount: 1, livingRoomCount: 0 },
     ];
 
     it('输入去重并跳过已存在的房间号', async () => {
@@ -144,8 +144,12 @@ describe('RoomsService', () => {
         where: { apartmentId: 'a1', roomNo: In(['101', '102', '103']) },
       });
       expect(roomsRepository.save).toHaveBeenCalledWith([
-        expect.objectContaining({ roomNo: '101', layout: '一室一厅' }),
-        expect.objectContaining({ roomNo: '102', layout: '其他' }),
+        expect.objectContaining({
+          roomNo: '101',
+          bedroomCount: 1,
+          livingRoomCount: 1,
+        }),
+        expect.objectContaining({ roomNo: '102' }),
       ]);
       expect(created).toHaveLength(2);
     });
@@ -167,9 +171,10 @@ describe('RoomsService', () => {
         roomNo: '101',
         status: RoomStatus.VACANT,
       });
-      await service.update('r1', { layout: '两室一厅' });
+      await service.update('r1', { bedroomCount: 2, livingRoomCount: 1 });
       expect(roomsRepository.update).toHaveBeenCalledWith('r1', {
-        layout: '两室一厅',
+        bedroomCount: 2,
+        livingRoomCount: 1,
       });
     });
 

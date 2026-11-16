@@ -4,9 +4,9 @@ import { ActionSheet, Button } from 'antd-mobile';
 import {
   getMatrixAxes,
   ROOM_NUMBER_WIDTH,
+  removeMatrixDraft,
   removeMatrixDrafts,
   type RoomMatrix,
-  type MatrixRoomTarget,
 } from './room-drafts';
 
 /** 将行列操作应用到整张矩阵，始终按楼层和编号对齐。 */
@@ -14,12 +14,10 @@ export default function RoomMatrixEditor({
   matrix,
   pending,
   onChange,
-  onEdit,
 }: {
   matrix: RoomMatrix;
   pending: boolean;
   onChange: (matrix: RoomMatrix) => boolean;
-  onEdit: (target: MatrixRoomTarget) => void;
 }) {
   const [transposed, setTransposed] = useState(false);
   const axes = getMatrixAxes(matrix);
@@ -110,7 +108,7 @@ export default function RoomMatrixEditor({
         cell={cell}
         matrix={matrix}
         pending={pending}
-        onEdit={onEdit}
+        onRemove={() => onChange(removeMatrixDraft(matrix, cell))}
       />
     ) : (
       <span className="batch-matrix-empty" aria-label="未添加房间">
@@ -127,13 +125,25 @@ export default function RoomMatrixEditor({
             已有 {existingCount} 间 · 新增 {newCount} 间
           </span>
         </h3>
+        <Button
+          size="mini"
+          fill="none"
+          color="primary"
+          style={{ fontSize: 11 }}
+          disabled={pending}
+          aria-label="交换行列"
+          aria-pressed={transposed}
+          onClick={() => setTransposed((value) => !value)}
+        >
+          ⇄ 换行列
+        </Button>
       </div>
       <div className="batch-matrix-legend">
         <span className="is-existing">已有房间</span>
         <span className="is-new">本次新增</span>
       </div>
       <p className="batch-rooms-hint">
-        点击房间编辑资料；点击楼层或编号移除新增房间。已有房间不可删除。
+        点击新增房间、楼层或编号可移除本次新增的房间。
       </p>
       <div
         className="batch-matrix-scroll"
@@ -155,23 +165,7 @@ export default function RoomMatrixEditor({
           </colgroup>
           <thead>
             <tr>
-              <th scope="col" className="batch-matrix-corner">
-                <Button
-                  block
-                  size="mini"
-                  fill="none"
-                  color="primary"
-                  disabled={pending}
-                  aria-label="交换行列"
-                  aria-pressed={transposed}
-                  onClick={() => setTransposed((value) => !value)}
-                >
-                  <span className="batch-matrix-axis-label">
-                    {transposed ? '编号 / 楼层' : '楼层 / 编号'}
-                  </span>
-                  <span className="batch-matrix-swap-label">⇄ 交换行列</span>
-                </Button>
-              </th>
+              <th aria-hidden="true" />
               {columns.map((column) => (
                 <th scope="col" key={column}>
                   {renderHeader(column, transposed)}
@@ -217,16 +211,10 @@ export default function RoomMatrixEditor({
           </p>
           <div>
             {matrix.unmappedRooms.map((room) => (
-              <Button
-                key={room.id}
-                fill="none"
-                disabled={pending}
-                onClick={() => onEdit({ kind: 'existing', room })}
-                aria-label={`编辑已有房间 ${room.roomNo}`}
-              >
+              <span key={room.id}>
                 {room.roomNo} · {room.floor ?? '楼层未设置'}
                 {typeof room.floor === 'number' ? ' 层' : ''}
-              </Button>
+              </span>
             ))}
           </div>
         </section>

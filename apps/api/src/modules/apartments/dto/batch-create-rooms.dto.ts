@@ -9,17 +9,13 @@ import {
   IsString,
   ValidateNested,
 } from 'class-validator';
+import { RoomCountsDto } from './room-counts.dto';
 
 /** 单个房间的批量创建项 */
-export class BatchRoomItemDto {
+export class BatchRoomItemDto extends RoomCountsDto {
   @IsString()
   @IsNotEmpty()
   roomNo: string;
-
-  /** 户型；未填写时按“其他”建档 */
-  @IsOptional()
-  @IsString()
-  layout?: string;
 
   @IsOptional()
   @IsNumber()

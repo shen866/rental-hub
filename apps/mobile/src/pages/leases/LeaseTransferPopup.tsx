@@ -15,6 +15,7 @@ import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import {
+  formatRoomLayout,
   leaseTransferControllerTransfer,
   useRoomsControllerList,
 } from '@rental-hub/api-client';
@@ -102,7 +103,7 @@ export default function LeaseTransferPopup({
   const options = (rooms.data?.data.items ?? [])
     .filter((room) => room.id !== lease.roomId)
     .map((room) => ({
-      label: `${room.apartment?.name ?? ''} ${room.roomNo} · ${room.layout}`,
+      label: `${room.apartment?.name ?? ''} ${room.roomNo} · ${formatRoomLayout(room)}`,
       value: room.id,
     }));
   const continueToSettlement = async () => {

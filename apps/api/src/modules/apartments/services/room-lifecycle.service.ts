@@ -1,3 +1,4 @@
+import type { RoomCounts } from '../../../shared/room-layout';
 import { RenovationQueryService } from '../../work-orders';
 import {
   BadRequestException,
@@ -184,7 +185,6 @@ export class RoomLifecycleService {
     data: {
       apartmentId: string;
       roomNo: string;
-      layout: string;
       importBatchId: string;
     },
   ): Promise<Room> {
@@ -204,11 +204,10 @@ export class RoomLifecycleService {
     data: {
       apartmentId: string;
       roomNo: string;
-      layout: string;
       status: RoomStatus;
       vacantSince: Date | null;
       importBatchId: string;
-    },
+    } & RoomCounts,
   ): Promise<void> {
     const repo = this.roomRepo(manager);
     const existing = await repo.findOneBy({
@@ -216,7 +215,9 @@ export class RoomLifecycleService {
       roomNo: data.roomNo,
     });
     const values = {
-      layout: data.layout,
+      bedroomCount: data.bedroomCount,
+      bathroomCount: data.bathroomCount,
+      livingRoomCount: data.livingRoomCount,
       status: data.status,
       vacantSince: data.vacantSince,
       importBatchId: data.importBatchId,

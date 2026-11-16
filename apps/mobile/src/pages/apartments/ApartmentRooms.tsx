@@ -9,6 +9,7 @@ import {
 import AsyncContent from '../../components/AsyncContent';
 import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
+import { compareRoomsByFloorAndNumber } from '../../lib/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import ApartmentRoomOverview from './ApartmentRoomOverview';
 import RoomEditPopup from './RoomEditPopup';
@@ -52,7 +53,9 @@ export default function ApartmentRooms({
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  const rooms = query.data?.data.items ?? [];
+  const rooms = [...(query.data?.data.items ?? [])].sort(
+    compareRoomsByFloorAndNumber,
+  );
   const evaluating = mode === 'evaluating';
   const editable = mode !== 'terminated' && canManage;
   const selectRoom = (room: Room) => {
@@ -96,7 +99,7 @@ export default function ApartmentRooms({
               disabled={query.isLoading || query.isError || !canView}
               onClick={() => setAddingRooms(true)}
             >
-              批量建房间
+              批量添加
             </Button>
           )}
         </div>
@@ -137,9 +140,6 @@ export default function ApartmentRooms({
       {canView && (
         <RoomEditPopup
           room={editingRoom}
-          floors={rooms.flatMap((room) =>
-            room.floor == null ? [] : [room.floor],
-          )}
           hardwareOnly={evaluating}
           onClose={() => setEditingRoom(null)}
           onSaved={handleSaved}

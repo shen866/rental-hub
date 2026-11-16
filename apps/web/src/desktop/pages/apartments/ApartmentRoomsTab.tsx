@@ -13,29 +13,31 @@ import {
 } from 'antd';
 import { useState } from 'react';
 import {
+  formatRoomLayout,
+  MAX_ROOM_COUNT,
+  roomCountFields,
   useApartmentsControllerBatchCreateRooms,
   useRoomsControllerRemove,
   useRoomsControllerUpdate,
 } from '@rental-hub/api-client';
-import type { Apartment, Room, UpdateRoomDto } from '@rental-hub/api-client';
+import type {
+  Apartment,
+  Room,
+  RoomCountField,
+  UpdateRoomDto,
+} from '@rental-hub/api-client';
 import { ResizableTable } from '../../components';
 import type { ResizableColumnType } from '../../components';
-import {
-  enumOptions,
-  ROOM_FURNISHING,
-  ROOM_LAYOUT,
-} from '../../constants/enums';
+import { enumOptions, ROOM_FURNISHING } from '../../constants/enums';
 import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import BatchRoomsForm from './BatchRoomsForm';
 import type { BatchRoomsFormValues } from './BatchRoomsForm';
 
-interface RoomFormValues {
+interface RoomFormValues extends Pick<UpdateRoomDto, RoomCountField> {
   roomNo: string;
-  layout: string;
   area?: number;
-  floor?: number;
   furnishings?: string[];
   targetRent?: number;
 }
@@ -106,9 +108,10 @@ export default function ApartmentRoomsTab({
     setEditingRoom(record);
     roomForm.setFieldsValue({
       roomNo: record.roomNo,
-      layout: record.layout,
+      bedroomCount: record.bedroomCount,
+      livingRoomCount: record.livingRoomCount,
+      bathroomCount: record.bathroomCount,
       area: record.area ?? undefined,
-      floor: record.floor ?? undefined,
       furnishings: record.furnishings ?? [],
       targetRent: record.targetRent ?? undefined,
     });
@@ -121,9 +124,10 @@ export default function ApartmentRoomsTab({
     }
     const data: UpdateRoomDto = {
       roomNo: values.roomNo,
-      layout: values.layout,
+      bedroomCount: values.bedroomCount,
+      livingRoomCount: values.livingRoomCount,
+      bathroomCount: values.bathroomCount,
       area: values.area,
-      floor: values.floor,
       furnishings: values.furnishings,
       targetRent: values.targetRent,
     };
@@ -139,7 +143,13 @@ export default function ApartmentRoomsTab({
 
   const roomColumns: ResizableColumnType<Room>[] = [
     { title: '房号', dataIndex: 'roomNo', width: 90, minWidth: 80 },
-    { title: '户型', dataIndex: 'layout', width: 110, minWidth: 90 },
+    {
+      title: '户型',
+      key: 'layout',
+      width: 130,
+      minWidth: 90,
+      render: (_, room) => formatRoomLayout(room),
+    },
     {
       title: '面积(㎡)',
       dataIndex: 'area',
@@ -277,18 +287,26 @@ export default function ApartmentRoomsTab({
           >
             <Input />
           </Form.Item>
-          <Form.Item name="layout" label="户型（可选）">
-            <Select
-              placeholder="请选择户型"
-              options={enumOptions(ROOM_LAYOUT)}
-            />
-          </Form.Item>
+          <Space style={{ display: 'flex' }} size={16}>
+            {roomCountFields.map(({ name, label }) => (
+              <Form.Item key={name} name={name} label={label}>
+                <InputNumber
+                  min={0}
+                  max={MAX_ROOM_COUNT}
+                  precision={0}
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+            ))}
+          </Space>
           <Space style={{ display: 'flex' }} size={16}>
             <Form.Item name="area" label="面积(㎡)">
               <InputNumber min={0} precision={2} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="floor" label="楼层">
-              <InputNumber precision={0} style={{ width: '100%' }} />
+            <Form.Item label="楼层">
+              {editingRoom?.floor == null
+                ? '未填写'
+                : `${editingRoom.floor} 层`}
             </Form.Item>
           </Space>
           <Form.Item name="targetRent" label="目标租金(元)">

@@ -6922,6 +6922,18 @@
             "enum": ["MAINTENANCE", "NONE"],
             "type": "string"
           },
+          "bedroomCount": {
+            "type": "integer",
+            "nullable": true
+          },
+          "bathroomCount": {
+            "type": "integer",
+            "nullable": true
+          },
+          "livingRoomCount": {
+            "type": "integer",
+            "nullable": true
+          },
           "id": {
             "type": "string"
           },
@@ -6934,10 +6946,6 @@
           "floor": {
             "type": "number",
             "nullable": true
-          },
-          "layout": {
-            "type": "string",
-            "description": "户型描述，如「一室一厅」"
           },
           "area": {
             "type": "number",
@@ -7009,10 +7017,12 @@
           }
         },
         "required": [
+          "bedroomCount",
+          "bathroomCount",
+          "livingRoomCount",
           "id",
           "apartmentId",
           "roomNo",
-          "layout",
           "furnishings",
           "status",
           "shareRatio",
@@ -7155,12 +7165,26 @@
       "BatchRoomItemDto": {
         "type": "object",
         "properties": {
+          "bedroomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "bathroomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "livingRoomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
           "roomNo": {
             "type": "string"
-          },
-          "layout": {
-            "type": "string",
-            "description": "户型；未填写时按“其他”建档"
           },
           "area": {
             "type": "number"
@@ -7291,16 +7315,28 @@
       "UpdateRoomDto": {
         "type": "object",
         "properties": {
+          "bedroomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "bathroomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "livingRoomCount": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 2147483647
+          },
           "roomNo": {
             "type": "string"
           },
-          "layout": {
-            "type": "string"
-          },
           "area": {
-            "type": "number"
-          },
-          "floor": {
             "type": "number"
           },
           "furnishings": {

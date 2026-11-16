@@ -4,6 +4,7 @@ import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
+  formatRoomLayout,
   useBillsControllerList,
   useLeasesControllerList,
   useRoomsControllerGetById,
@@ -165,7 +166,7 @@ export default function RoomDetailPage() {
                 items={[
                   { label: '所属公寓', value: room.apartment?.name ?? '—' },
                   { label: '房间号', value: room.roomNo },
-                  { label: '户型', value: room.layout },
+                  { label: '户型', value: formatRoomLayout(room) },
                   { label: '面积', value: room.area ? `${room.area}㎡` : '—' },
                   { label: '楼层', value: room.floor ?? '—' },
                   { label: '目标租金', value: formatMoney(room.targetRent) },

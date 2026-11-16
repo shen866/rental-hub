@@ -52,7 +52,7 @@ describe('拿房合同三状态与公寓使用权 (e2e)', () => {
     await req
       .post(`/api/v1/staff/apartments/${apartmentId}/rooms/batch`)
       .set(headers)
-      .send({ rooms: [{ roomNo: '101', layout: '单间' }] })
+      .send({ rooms: [{ roomNo: '101', bedroomCount: 1, livingRoomCount: 0 }] })
       .expect(201);
     const payload = {
       apartmentId,

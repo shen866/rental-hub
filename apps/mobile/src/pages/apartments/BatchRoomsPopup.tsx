@@ -10,10 +10,7 @@ import {
   toRoomDrafts,
   type RoomMatrix,
   type ExistingRoom,
-  type MatrixRoomTarget,
-  type RoomDetails,
 } from './batch-rooms/room-drafts';
-import MatrixRoomDetailsPopup from './batch-rooms/MatrixRoomDetailsPopup';
 import { createRoomMatrix } from './batch-rooms/existing-room-matrix';
 import './batch-rooms/batch-rooms.css';
 
@@ -33,7 +30,6 @@ export default function BatchRoomsPopup({
 }) {
   const [matrix, setMatrix] = useState(() => createRoomMatrix(existingRooms));
   const [adding, setAdding] = useState(false);
-  const [editing, setEditing] = useState<MatrixRoomTarget | null>(null);
   const mutation = useApartmentsControllerBatchCreateRooms({
     mutation: {
       onSuccess: () => {
@@ -62,55 +58,13 @@ export default function BatchRoomsPopup({
     setMatrix(next);
     return true;
   };
-  /** 将新增资料写入草稿，或同步已通过接口保存的已有房间资料。 */
-  const saveDetails = (details: RoomDetails) => {
-    if (!editing) return;
-    if (editing.kind === 'draft') {
-      setMatrix((current) => ({
-        ...current,
-        cells: current.cells.map((cell) =>
-          cell.floor === editing.cell.floor &&
-          cell.column === editing.cell.column
-            ? { ...cell, ...details }
-            : cell,
-        ),
-      }));
-    } else {
-      const update = (room: ExistingRoom) =>
-        room.id === editing.room.id ? { ...room, ...details } : room;
-      setMatrix((current) => ({
-        ...current,
-        cells: current.cells.map((cell) => ({
-          ...cell,
-          existingRooms: cell.existingRooms?.map(update),
-        })),
-        unmappedRooms: current.unmappedRooms.map(update),
-      }));
-      onSaved();
-    }
-    setEditing(null);
-  };
-  /** 单间删除仅作用于本次新增草稿，已有房间始终保留。 */
-  const deleteDraft = () => {
-    if (editing?.kind !== 'draft') return;
-    setMatrix((current) => ({
-      ...current,
-      cells: current.cells.filter(
-        (cell) =>
-          cell.existingRooms?.length ||
-          cell.floor !== editing.cell.floor ||
-          cell.column !== editing.cell.column,
-      ),
-    }));
-    setEditing(null);
-  };
   /** 提交期间禁止退出，有矩阵时确认放弃草稿。 */
   const close = async () => {
     if (mutation.isPending) return;
     if (
       (!rooms.length && !adding) ||
       (await Dialog.confirm({
-        title: '退出批量建房？',
+        title: '退出批量添加？',
         content: '本次未创建的房间将不会保存。',
         confirmText: '退出',
         cancelText: '继续编辑',
@@ -119,8 +73,7 @@ export default function BatchRoomsPopup({
       onClose();
   };
   const submit = () => {
-    if (!rooms.length || error || mutation.isPending || adding || editing)
-      return;
+    if (!rooms.length || error || mutation.isPending || adding) return;
     mutation.mutate({ id: apartmentId, data: { rooms } });
   };
   return (
@@ -133,18 +86,17 @@ export default function BatchRoomsPopup({
       destroyOnClose
     >
       <div className="form-popup batch-rooms-content">
-        <h2 className="popup-title">批量建房间</h2>
+        <h2 className="popup-title">批量添加</h2>
         <BatchRoomsSetup
           matrix={matrix}
-          pending={mutation.isPending || !!editing}
+          pending={mutation.isPending}
           onChange={changeMatrix}
           onFormOpenChange={setAdding}
         />
         <RoomMatrixEditor
           matrix={matrix}
-          pending={mutation.isPending || adding || !!editing}
+          pending={mutation.isPending || adding}
           onChange={changeMatrix}
-          onEdit={setEditing}
         />
         {error && (
           <p className="batch-rooms-error" role="alert">
@@ -156,28 +108,13 @@ export default function BatchRoomsPopup({
             block
             color="primary"
             loading={mutation.isPending}
-            disabled={
-              mutation.isPending ||
-              adding ||
-              !!editing ||
-              !rooms.length ||
-              !!error
-            }
+            disabled={mutation.isPending || adding || !rooms.length || !!error}
             onClick={submit}
           >
             创建 {rooms.length} 间房间
           </Button>
         </div>
       </div>
-      {editing && (
-        <MatrixRoomDetailsPopup
-          target={editing}
-          matrix={matrix}
-          onSave={saveDetails}
-          onDelete={deleteDraft}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </Popup>
   );
 }

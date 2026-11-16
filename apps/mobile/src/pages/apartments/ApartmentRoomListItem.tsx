@@ -1,6 +1,6 @@
 import { Card } from 'antd-mobile';
 import { DeleteOutline, EditSOutline, RightOutline } from 'antd-mobile-icons';
-import type { Room } from '@rental-hub/api-client';
+import { formatRoomLayout, type Room } from '@rental-hub/api-client';
 import IconActionButton from '../../components/IconActionButton';
 import RoomStateTags from '../../components/RoomStateTags';
 import { formatMoney, formatPercent } from '../../lib/format';
@@ -38,7 +38,7 @@ export default function ApartmentRoomListItem({
           <div className="apartment-room-heading">
             <h3>{room.roomNo}</h3>
             <span>
-              {room.layout} · {room.floor ?? '—'} 层
+              {formatRoomLayout(room)} · {room.floor ?? '—'} 层
               {room.area != null && ` · ${room.area} ㎡`}
             </span>
           </div>

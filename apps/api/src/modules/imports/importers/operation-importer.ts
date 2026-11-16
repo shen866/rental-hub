@@ -8,9 +8,12 @@ import { ManualExpensesService } from '../../expenses';
 import { Lease } from '../../leases/entities/lease.entity';
 import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import type { ImportRowError } from '../types/history-row.type';
-import type {
-  OpeningBillImportRow,
-  RoomImportRow,
+import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
+import {
+  normalizeRoomImportRow,
+  ROOM_IMPORT_COLUMNS,
+  type OpeningBillImportRow,
+  type RoomImportRow,
 } from '../types/operation-import-row.type';
 import { normalizeApartmentCode } from '../validators/migration-cross-sheet.validator';
 
@@ -37,17 +40,13 @@ export class OperationImporter {
   ): ImportRowError[] {
     const errors: ImportRowError[] = [];
     for (const row of rows) {
-      if (
-        !row.apartmentCode ||
-        !row.roomNo ||
-        !row.layout ||
-        !ROOM_STATUSES[row.status ?? '']
-      )
+      if (!row.apartmentCode || !row.roomNo || !ROOM_STATUSES[row.status ?? ''])
         errors.push({
           rowNumber: row.rowNumber,
           sheet: 'rooms',
-          message: '公寓编号、房间号、户型和有效房态必填',
+          message: '公寓编号、房间号和有效房态必填',
         });
+      this.checkRoomCounts(row, errors);
     }
     for (const row of openingBills) {
       if (!['应收', '应付'].includes(row.direction ?? '') || !row.billType)
@@ -75,6 +74,29 @@ export class OperationImporter {
     return errors;
   }
 
+  /** 空白表示未提供资料，已填写的数量必须符合数据库整数范围。 */
+  private checkRoomCounts(row: RoomImportRow, errors: ImportRowError[]) {
+    for (const { field, header } of ROOM_IMPORT_COLUMNS.filter(
+      (column) => column.numeric,
+    )) {
+      const value = row[field as keyof RoomImportRow];
+      if (
+        value == null ||
+        (typeof value === 'number' &&
+          Number.isInteger(value) &&
+          value >= 0 &&
+          value <= MAX_ROOM_COUNT)
+      )
+        continue;
+      errors.push({
+        rowNumber: row.rowNumber,
+        sheet: 'rooms',
+        field,
+        message: `${header}必须是 0 至 ${MAX_ROOM_COUNT} 的整数`,
+      });
+    }
+  }
+
   /** 先落出租单元，再落期初账单；调用方保证与公寓、租约处于同一事务。 */
   async execute(
     manager: EntityManager,
@@ -88,10 +110,14 @@ export class OperationImporter {
       const apartment = await this.apartmentByCode(manager, row.apartmentCode!);
       apartmentIds.add(apartment.id);
       const status = ROOM_STATUSES[row.status!];
+      const { bedroomCount, bathroomCount, livingRoomCount } =
+        normalizeRoomImportRow(row);
       await this.roomLifecycle.saveImportedRoom(manager, {
         apartmentId: apartment.id,
         roomNo: row.roomNo!,
-        layout: row.layout!,
+        bedroomCount,
+        bathroomCount,
+        livingRoomCount,
         status: status === RoomStatus.OCCUPIED ? RoomStatus.VACANT : status,
         vacantSince: row.vacantSince
           ? new Date(`${row.vacantSince}T00:00:00Z`)

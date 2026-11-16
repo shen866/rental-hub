@@ -13,7 +13,7 @@ interface BatchRoomsFormProps {
   onFinish: (values: BatchRoomsFormValues) => void;
 }
 
-/** 批量建房表单：只收房号与目标租金，户型/面积/配置留空后按需补录。 */
+/** 批量建房时录入房号、楼层和目标租金。 */
 export default function BatchRoomsForm({
   form,
   onFinish,
@@ -40,6 +40,13 @@ export default function BatchRoomsForm({
                   rules={[{ required: true, message: '请输入房号' }]}
                 >
                   <Input placeholder="房号" style={{ width: 140 }} />
+                </Form.Item>
+                <Form.Item name={[field.name, 'floor']}>
+                  <InputNumber
+                    aria-label="楼层"
+                    precision={0}
+                    placeholder="楼层"
+                  />
                 </Form.Item>
                 <Form.Item name={[field.name, 'targetRent']}>
                   <InputNumber

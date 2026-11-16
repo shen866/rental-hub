@@ -4,17 +4,8 @@ export const MAX_BATCH_ROOMS = 200;
 export const MAX_FLOOR = 999;
 export const MAX_ROOM_NUMBER = 9999;
 export const ROOM_NUMBER_WIDTH = 2;
-export type RoomDetails = Pick<
-  BatchRoomItemDto,
-  'layout' | 'area' | 'targetRent'
->;
-export type ExistingRoom = Pick<
-  Room,
-  'id' | 'roomNo' | 'floor' | 'layout' | 'area' | 'targetRent'
->;
-export type MatrixRoomTarget =
-  { kind: 'draft'; cell: RoomCell } | { kind: 'existing'; room: ExistingRoom };
-export type RoomCell = RoomDetails & {
+export type ExistingRoom = Pick<Room, 'id' | 'roomNo' | 'floor'>;
+export type RoomCell = {
   floor: number;
   column: number;
   existingRooms?: ExistingRoom[];
@@ -53,10 +44,7 @@ export function formatRoomNumber(
 export function toRoomDrafts(matrix: RoomMatrix): BatchRoomItemDto[] {
   return matrix.cells
     .filter((cell) => !cell.existingRooms?.length)
-    .map(({ floor, column, layout, area, targetRent }) => ({
-      ...(layout !== undefined ? { layout } : {}),
-      ...(area !== undefined ? { area } : {}),
-      ...(targetRent !== undefined ? { targetRent } : {}),
+    .map(({ floor, column }) => ({
       roomNo: formatRoomNumber(matrix, floor, column),
       floor,
     }));
@@ -80,6 +68,18 @@ export function addMatrixRooms(
     ...matrix,
     cells: [...cells.values()].sort(
       (a, b) => a.floor - b.floor || a.column - b.column,
+    ),
+  };
+}
+
+export function removeMatrixDraft(matrix: RoomMatrix, target: RoomCell) {
+  return {
+    ...matrix,
+    cells: matrix.cells.filter(
+      (cell) =>
+        cell.existingRooms?.length ||
+        cell.floor !== target.floor ||
+        cell.column !== target.column,
     ),
   };
 }

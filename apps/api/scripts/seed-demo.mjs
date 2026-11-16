@@ -99,10 +99,10 @@ async function main() {
   );
 
   // ---------- 公寓与房间 ----------
-  const mkRooms = (prefix, count, layout, area, floor, rent) =>
+  const mkRooms = (prefix, count, bedroomCount, area, floor, rent) =>
     Array.from({ length: count }, (_, i) => ({
       roomNo: `${prefix}${String(i + 1).padStart(2, '0')}`,
-      layout,
+      bedroomCount,
       area,
       floor,
       targetRent: rent,
@@ -119,8 +119,8 @@ async function main() {
   const roomsSunshine = await step('阳光花园批量建房（8 间）', () =>
     api(`/apartments/${aptSunshine.id}/rooms/batch`, 'POST', {
       rooms: [
-        ...mkRooms('1', 4, '一室户', 35, 1, 3800),
-        ...mkRooms('2', 4, '两室户', 55, 2, 5200),
+        ...mkRooms('1', 4, 1, 35, 1, 3800),
+        ...mkRooms('2', 4, 2, 55, 2, 5200),
       ],
     }),
   );
@@ -134,7 +134,7 @@ async function main() {
   );
   const roomsKangqiao = await step('康桥丽景批量建房（5 间）', () =>
     api(`/apartments/${aptKangqiao.id}/rooms/batch`, 'POST', {
-      rooms: mkRooms('1', 5, '一室户', 30, 1, 2900),
+      rooms: mkRooms('1', 5, 1, 30, 1, 2900),
     }),
   );
 
@@ -147,7 +147,7 @@ async function main() {
   );
   await step('青枫雅苑批量建房（3 间）', () =>
     api(`/apartments/${aptQingfeng.id}/rooms/batch`, 'POST', {
-      rooms: mkRooms('1', 3, '一室户', 32, 1, 2600),
+      rooms: mkRooms('1', 3, 1, 32, 1, 2600),
     }),
   );
 
