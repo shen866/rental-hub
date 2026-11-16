@@ -1,0 +1,73 @@
+.flow-record {
+  --adm-card-body-padding-block: 8px;
+  position: relative;
+}
+
+.flow-record-details {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flow-record-details:focus-visible {
+  outline: 2px solid var(--adm-color-primary);
+}
+
+.flow-record-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 8px;
+}
+
+.flow-record-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 22px;
+}
+
+.flow-record-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.flow-record-heading h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.flow-record-amount {
+  flex-shrink: 0;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-record-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.flow-record-meta .status-tag {
+  flex-shrink: 0;
+}
+
+.flow-record-layout .icon-action-button {
+  position: relative;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+}

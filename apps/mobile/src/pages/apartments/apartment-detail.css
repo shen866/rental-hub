@@ -45,19 +45,6 @@
   gap: 6px;
   margin-bottom: 12px;
 }
-.apartment-room-view-switch {
-  display: flex;
-  justify-self: start;
-  background: var(--adm-color-fill-content);
-  border-radius: 8px;
-  padding: 2px;
-}
-.apartment-room-view-switch > button {
-  font-size: 12px;
-  padding: 6px 8px;
-  min-height: 34px;
-  white-space: nowrap;
-}
 .apartment-room-count {
   font-size: 13px;
   color: var(--muted);
@@ -70,94 +57,6 @@
   padding: 8px 0;
   font-size: 12px;
   white-space: nowrap;
-}
-.apartment-room-list {
-  display: grid;
-}
-.apartment-room-list-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-.apartment-room-list-item:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.apartment-room-open {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 8px;
-  align-content: center;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  color: var(--ink);
-}
-.apartment-room-title {
-  grid-column: 1;
-  grid-row: 1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.apartment-room-title strong {
-  font-size: 16px;
-  line-height: 24px;
-}
-.apartment-room-title > span {
-  font-size: 13px;
-  color: var(--muted);
-}
-.apartment-room-status {
-  grid-column: 2;
-  grid-row: 1;
-  align-self: center;
-}
-.apartment-room-status .inline-actions {
-  gap: 4px;
-  flex-wrap: wrap;
-}
-.apartment-room-location {
-  grid-column: 1/-1;
-  grid-row: 2;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--muted);
-}
-.apartment-room-metrics {
-  grid-column: 1/-1;
-  grid-row: 3;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-.apartment-room-item-actions {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-}
-@media (max-width: 400px) {
-  .apartment-room-open {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .apartment-room-status {
-    grid-column: 1;
-    grid-row: 3;
-  }
-  .apartment-room-metrics {
-    grid-row: 4;
-  }
 }
 .apartment-expenses .section-heading {
   display: grid;
@@ -172,42 +71,66 @@
   grid-column: 3;
   justify-self: end;
 }
-.apartment-expense-item {
+
+.room-matrix {
   display: grid;
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
 }
-.apartment-expense-main {
+
+.room-cell {
   display: grid;
-  grid-template-columns: minmax(0, max-content) auto minmax(max-content, 1fr);
-  align-items: baseline;
-  gap: 8px;
-  font-size: 14px;
-  line-height: 22px;
-  white-space: nowrap;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
 }
-.apartment-expense-main > strong {
-  justify-self: end;
-}
-.apartment-expense-category {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.apartment-expense-category > span,
-.apartment-expense-date {
-  color: var(--muted);
-  font-size: 12px;
-}
-.apartment-expense-payment {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+
+.room-cell-heading {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 18px;
 }
-.apartment-expense-payment > span {
+
+.room-cell-heading strong {
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--muted);
+  text-overflow: ellipsis;
+}
+
+.room-cell-heading svg {
+  flex-shrink: 0;
+  color: var(--adm-color-warning);
   font-size: 12px;
-  line-height: 20px;
+}
+
+.room-cell-status {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.room-cell[data-rented='true'] {
+  border-color: #b9dfc8;
+  background: #edf9f1;
+}
+
+.room-cell[data-rented='true'] .room-cell-status {
+  color: var(--adm-color-success);
+}
+
+.room-cell[data-maintaining='true'] {
+  border-color: #f2d49a;
 }

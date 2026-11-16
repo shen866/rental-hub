@@ -1,9 +1,14 @@
-import { IsDateString, IsEnum, IsOptional } from 'class-validator';
+import { IsDateString, IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { PaymentMethod } from '../entities/payment-method.enum';
 
 /** 收款记录列表查询参数 */
 export class ListPaymentsQueryDto extends PaginationQueryDto {
+  /** 所属公寓 ID */
+  @IsOptional()
+  @IsUUID()
+  apartmentId?: string;
+
   @IsOptional()
   @IsEnum(PaymentMethod)
   method?: PaymentMethod;

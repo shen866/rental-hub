@@ -2,7 +2,7 @@ import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button } from 'antd-mobile';
-import { SearchBar, Selector, Tabs } from '../components/FieldControls';
+import { SearchBar, Tabs } from '../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -11,6 +11,7 @@ import {
   type Checkout,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
+import EntityPicker from '../components/EntityPicker';
 import EntityCard from '../components/EntityCard';
 import StatusTag from '../components/StatusTag';
 import { checkoutStatusLabels } from '../lib/labels';
@@ -119,11 +120,6 @@ export default function CheckoutsPage() {
           <strong>退房结算</strong>
           <span className="metric-label">共 {total} 项</span>
         </div>
-        <Tabs activeKey={status} onChange={changeStatus}>
-          {STATUS_TABS.map((item) => (
-            <Tabs.Tab key={item.key} title={item.title} />
-          ))}
-        </Tabs>
         <div className="filter-panel">
           <SearchBar
             placeholder="搜索房间、租客或房东"
@@ -135,29 +131,21 @@ export default function CheckoutsPage() {
               setKeyword('');
             }}
           />
-          {apartmentOptions.length > 0 && (
-            <>
-              <Selector
-                options={apartmentOptions}
-                value={apartmentId}
-                onChange={(value) => {
-                  setApartmentId(value);
-                }}
-                columns={1}
-              />
-              {apartmentId.length > 0 && (
-                <Button
-                  size="small"
-                  fill="none"
-                  onClick={() => {
-                    setApartmentId([]);
-                  }}
-                >
-                  清除公寓筛选
-                </Button>
-              )}
-            </>
+          {(apartmentOptions.length > 0 || apartmentId.length > 0) && (
+            <EntityPicker
+              title="公寓"
+              placeholder="全部公寓"
+              clearable
+              options={apartmentOptions}
+              value={apartmentId}
+              onChange={setApartmentId}
+            />
           )}
+          <Tabs activeKey={status} onChange={changeStatus}>
+            {STATUS_TABS.map((item) => (
+              <Tabs.Tab key={item.key} title={item.title} />
+            ))}
+          </Tabs>
         </div>
         <AsyncContent
           loading={query.isLoading}
@@ -166,7 +154,7 @@ export default function CheckoutsPage() {
           emptyDescription="查看租客退租和房东退房记录；待结算的租客验收单可进入详情办理结算。"
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {filtered.map((checkout) => (
               <EntityCard
                 key={checkout.id}

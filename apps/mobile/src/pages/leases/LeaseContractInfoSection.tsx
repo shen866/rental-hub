@@ -1,27 +1,23 @@
 import { Space } from 'antd-mobile';
-import type {
-  DepositStatus,
-  LeaseDetailResponseDto,
-} from '@rental-hub/api-client';
+import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
+import ContractDepositRecords from '../../components/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
-import { leaseStatusLabels, rentCycleLabels } from '../../lib/labels';
+import {
+  leaseStatusLabels,
+  rentCycleLabels,
+  tenantDepositStatusLabels,
+} from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
 
-const depositStatusLabels: Record<DepositStatus, string> = {
-  UNPAID: '未收',
-  PARTIAL: '部分收付',
-  PAID: '已收付',
-  REFUNDED: '已退还',
-  DEDUCTED: '已抵扣',
-};
-
-/** 合同资料、完整条款与附加费集中展示，房租押金仅附收付状态。 */
+/** 展示合同条款、房租押金状态和附加费，并提供押金记录入口。 */
 export default function LeaseContractInfoSection({
   lease,
+  canViewDeposits,
 }: {
   lease: LeaseDetailResponseDto;
+  canViewDeposits: boolean;
 }) {
   const roomDeposit = lease.deposits.find((deposit) => deposit.type === 'ROOM');
   const signedEndDate =
@@ -67,7 +63,7 @@ export default function LeaseContractInfoSection({
                   status={roomDeposit?.status ?? 'UNVERIFIED'}
                   label={
                     roomDeposit
-                      ? depositStatusLabels[roomDeposit.status]
+                      ? tenantDepositStatusLabels[roomDeposit.status]
                       : '未记录'
                   }
                 />
@@ -95,6 +91,11 @@ export default function LeaseContractInfoSection({
           { label: '备注', value: lease.note || '—' },
         ]}
       />
+      {canViewDeposits && lease.deposits.length > 0 && (
+        <div className="inline-actions popup-section">
+          <ContractDepositRecords deposits={lease.deposits} />
+        </div>
+      )}
       {lease.fees.length > 0 && (
         <div>
           <h3>附加费</h3>

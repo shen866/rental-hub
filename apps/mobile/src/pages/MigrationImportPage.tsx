@@ -788,26 +788,33 @@ export default function MigrationImportPage() {
           }}
         />
       </Section>
-      <Section title="迁移批次">
-        <Selector
-          value={batchStatus ? [batchStatus] : []}
-          options={[
-            { label: '全部状态', value: '' },
-            { label: '待确认', value: 'PENDING' },
-            { label: '已完成', value: 'COMPLETED' },
-            { label: '失败', value: 'FAILED' },
-          ]}
-          onChange={(values) => {
-            setBatchStatus((values[0] as BatchStatus | undefined) || undefined);
-          }}
-        />
+      <div className="list-content">
+        <div className="page-title">
+          <strong>迁移批次</strong>
+        </div>
+        <div className="filter-panel">
+          <Selector
+            value={batchStatus ? [batchStatus] : []}
+            options={[
+              { label: '全部状态', value: '' },
+              { label: '待确认', value: 'PENDING' },
+              { label: '已完成', value: 'COMPLETED' },
+              { label: '失败', value: 'FAILED' },
+            ]}
+            onChange={(values) => {
+              setBatchStatus(
+                (values[0] as BatchStatus | undefined) || undefined,
+              );
+            }}
+          />
+        </div>
         <AsyncContent
           loading={batches.isLoading}
           error={batches.isFetchNextPageError ? null : batches.error}
           empty={!items.length}
           onRetry={() => void batches.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {items.map((item: ImportBatch) => (
               <EntityCard
                 key={item.id}
@@ -839,7 +846,7 @@ export default function MigrationImportPage() {
           </div>
         </AsyncContent>
         <CardListLoader query={batches} />
-      </Section>
+      </div>
     </div>
   );
 }

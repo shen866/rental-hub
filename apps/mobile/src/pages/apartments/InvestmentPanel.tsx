@@ -22,8 +22,8 @@ import {
   type InvestmentScenarioDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import DescriptionList from '../../components/DescriptionList';
-import Section from '../../components/Section';
+import EntityMetrics from '../../components/EntityMetrics';
+import EntityCard from '../../components/EntityCard';
 import { getErrorMessage } from '../../lib/format';
 import {
   advancedInvestmentFields,
@@ -175,9 +175,9 @@ export default function InvestmentPanel({
 
   return (
     <>
-      <Section
-        title="投资测算"
-        extra={
+      <div className="list-content">
+        <div className="page-title">
+          <strong>投资测算</strong>
           <div className="inline-actions">
             {canView && <span className="metric-label">共 {total} 个方案</span>}
             {canManage && (
@@ -198,8 +198,7 @@ export default function InvestmentPanel({
               </Button>
             )}
           </div>
-        }
-      >
+        </div>
         {canView ? (
           <>
             <SearchBar
@@ -215,57 +214,53 @@ export default function InvestmentPanel({
               empty={!scenarios.length}
               onRetry={() => void query.refetch()}
             >
-              <div className="record-list">
+              <div className="entity-list">
                 {scenarios.map((item) => (
-                  <article className="record-row" key={item.id}>
-                    <div className="record-row-main">
-                      <strong>{item.name}</strong>
-                      <span className="metric-label">
-                        持有 {item.holdingYears} 年
-                      </span>
-                    </div>
-                    <DescriptionList
+                  <EntityCard
+                    key={item.id}
+                    title={item.name}
+                    subtitle={`持有 ${item.holdingYears} 年`}
+                    ariaLabel={`查看测算结果 ${item.name}`}
+                    opensDialog
+                    onClick={() => setDetailScenario(item)}
+                    actions={
+                      canManage && (
+                        <>
+                          <Button
+                            size="small"
+                            onClick={() => {
+                              setEditing(item);
+                              setVisible(true);
+                            }}
+                          >
+                            编辑
+                          </Button>
+                          <Button
+                            size="small"
+                            color="danger"
+                            onClick={async () => {
+                              if (
+                                await Dialog.confirm({
+                                  content: `删除测算方案“${item.name}”？`,
+                                })
+                              ) {
+                                remove.mutate({ id: item.id });
+                              }
+                            }}
+                          >
+                            删除
+                          </Button>
+                        </>
+                      )
+                    }
+                  >
+                    <EntityMetrics
                       items={investmentSummary(
                         models.get(item.id) ??
                           buildModel(scenarioToInputs(item)),
                       ).slice(2)}
                     />
-                    <Button
-                      size="small"
-                      fill="outline"
-                      onClick={() => setDetailScenario(item)}
-                    >
-                      查看测算结果
-                    </Button>
-                    {canManage && (
-                      <div className="inline-actions">
-                        <Button
-                          size="small"
-                          onClick={() => {
-                            setEditing(item);
-                            setVisible(true);
-                          }}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          size="small"
-                          color="danger"
-                          onClick={async () => {
-                            if (
-                              await Dialog.confirm({
-                                content: `删除测算方案“${item.name}”？`,
-                              })
-                            ) {
-                              remove.mutate({ id: item.id });
-                            }
-                          }}
-                        >
-                          删除
-                        </Button>
-                      </div>
-                    )}
-                  </article>
+                  </EntityCard>
                 ))}
               </div>
             </AsyncContent>
@@ -276,7 +271,7 @@ export default function InvestmentPanel({
             当前账号可创建测算方案，但没有查看已有方案的权限。
           </p>
         )}
-      </Section>
+      </div>
       <Popup
         visible={visible}
         onClose={() => setVisible(false)}

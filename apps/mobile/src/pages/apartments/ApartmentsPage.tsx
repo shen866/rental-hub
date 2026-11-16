@@ -113,7 +113,7 @@ export default function ApartmentsPage() {
             empty={!items.length}
             onRetry={() => void query.refetch()}
           >
-            <div>
+            <div className="entity-list">
               {items.map((apartment) => (
                 <ApartmentCard
                   key={apartment.id}

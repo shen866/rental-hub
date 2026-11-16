@@ -38,13 +38,7 @@ export class PaymentsController {
   @ApiOperation({ summary: '收款记录列表（可按收款方式与收款时间范围筛选）' })
   @ApiOkResponse({ type: PaginatedResponse(Payment) })
   list(@Query() query: ListPaymentsQueryDto) {
-    return this.paymentsService.list(
-      query.method,
-      query.paidFrom,
-      query.paidTo,
-      query.page,
-      query.pageSize,
-    );
+    return this.paymentsService.list(query);
   }
 
   @Post(':id/refunds')

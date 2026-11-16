@@ -7,9 +7,10 @@ import {
   type Room,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import RoomStateTags from '../../components/RoomStateTags';
+import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
+import ApartmentRoomOverview from './ApartmentRoomOverview';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
 
@@ -74,30 +75,15 @@ export default function ApartmentRooms({
   return (
     <Card className="section-card apartment-rooms-section">
       <div className="apartment-rooms-toolbar">
-        <div
-          className="apartment-room-view-switch"
-          role="group"
-          aria-label="房间显示方式"
-        >
-          <Button
-            size="small"
-            fill={view === 'list' ? 'solid' : 'none'}
-            color={view === 'list' ? 'primary' : 'default'}
-            aria-pressed={view === 'list'}
-            onClick={() => setView('list')}
-          >
-            列表
-          </Button>
-          <Button
-            size="small"
-            fill={view === 'matrix' ? 'solid' : 'none'}
-            color={view === 'matrix' ? 'primary' : 'default'}
-            aria-pressed={view === 'matrix'}
-            onClick={() => setView('matrix')}
-          >
-            速览
-          </Button>
-        </div>
+        <ViewSwitch<typeof view>
+          label="房间显示方式"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'list', label: '列表' },
+            { value: 'matrix', label: '速览' },
+          ]}
+        />
         <span className="apartment-room-count">
           {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
         </span>
@@ -125,7 +111,7 @@ export default function ApartmentRooms({
           onRetry={() => void query.refetch()}
         >
           {view === 'list' ? (
-            <div className="apartment-room-list">
+            <div className="entity-list">
               {rooms.map((room) => (
                 <ApartmentRoomListItem
                   key={room.id}
@@ -140,32 +126,20 @@ export default function ApartmentRooms({
               ))}
             </div>
           ) : (
-            <div className="room-matrix">
-              {rooms.map((room) => (
-                <button
-                  key={room.id}
-                  type="button"
-                  className={`room-cell ${evaluating ? '' : room.status}`}
-                  onClick={() => selectRoom(room)}
-                  aria-label={
-                    evaluating
-                      ? `编辑${room.roomNo}，${room.layout}`
-                      : `查看${room.roomNo}，${room.rentalStatus === 'RENTED' ? '已出租' : '未出租'}`
-                  }
-                >
-                  <strong>{room.roomNo}</strong>
-                  <div className="metric-label">
-                    <RoomStateTags room={room} />
-                  </div>
-                </button>
-              ))}
-            </div>
+            <ApartmentRoomOverview
+              rooms={rooms}
+              opensEditor={evaluating && editable}
+              onOpen={selectRoom}
+            />
           )}
         </AsyncContent>
       )}
       {canView && (
         <RoomEditPopup
           room={editingRoom}
+          floors={rooms.flatMap((room) =>
+            room.floor == null ? [] : [room.floor],
+          )}
           hardwareOnly={evaluating}
           onClose={() => setEditingRoom(null)}
           onSaved={handleSaved}

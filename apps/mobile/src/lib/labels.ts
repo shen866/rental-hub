@@ -1,4 +1,5 @@
 import type {
+  DepositStatus,
   ExpenseStatus,
   LandlordDepositDetailDtoStatus,
 } from '@rental-hub/api-client';
@@ -82,4 +83,12 @@ export const landlordDepositStatusLabels: Record<
   PAID: '已付清',
   REFUNDED: '已回收',
   DEDUCTED: '已扣减',
+};
+
+export const tenantDepositStatusLabels: Record<DepositStatus, string> = {
+  UNPAID: '未收',
+  PARTIAL: '部分已收',
+  PAID: '已收',
+  REFUNDED: '已退还',
+  DEDUCTED: '已抵扣',
 };

@@ -1,4 +1,5 @@
 import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -41,9 +42,7 @@ export default function BillActions({
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '已重新出账' });
         onChanged();
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
+        await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
@@ -54,9 +53,7 @@ export default function BillActions({
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '账单已作废' });
         onChanged();
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
+        await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
@@ -68,9 +65,7 @@ export default function BillActions({
         Toast.show({ icon: 'success', content: '账单尾款已核销' });
         setWritingOff(false);
         onChanged();
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
+        await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

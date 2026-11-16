@@ -140,7 +140,7 @@ export default function MasterLeasesPage() {
             empty={!items.length}
             onRetry={() => void list.refetch()}
           >
-            <div>
+            <div className="entity-list">
               {items.map((lease) => (
                 <MasterLeaseCard
                   key={lease.id}

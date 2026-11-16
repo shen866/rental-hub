@@ -7,6 +7,7 @@ import {
   useCheckoutsControllerList,
   useLeasesControllerGetById,
 } from '@rental-hub/api-client';
+import EntityCard from '../../components/EntityCard';
 import AsyncContent from '../../components/AsyncContent';
 import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
@@ -34,6 +35,7 @@ export default function LeaseDetailPage() {
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewBills = hasPermission(user, 'bill:view');
+  const canViewDeposits = hasPermission(user, 'deposit:view');
   const [action, setAction] = useState<Action>(null);
   const [activeTab, setActiveTab] = useState('info');
   const query = useLeasesControllerGetById(id, {
@@ -102,7 +104,10 @@ export default function LeaseDetailPage() {
                   canUpdate={canUpdate}
                   onAction={setAction}
                 />
-                <LeaseContractInfoSection lease={lease} />
+                <LeaseContractInfoSection
+                  lease={lease}
+                  canViewDeposits={canViewDeposits}
+                />
                 {canViewBills && (
                   <LeaseChargesSection
                     leaseId={lease.id}
@@ -141,16 +146,13 @@ export default function LeaseDetailPage() {
                 />
                 {lease.amendments.length > 0 && (
                   <Section title="合同变更记录">
-                    <div className="record-list">
+                    <div className="entity-list">
                       {lease.amendments.map((item) => (
-                        <div className="record-row" key={item.id}>
-                          <div className="record-row-title">
-                            {formatDate(item.createdAt)}
-                          </div>
-                          <div className="record-row-description">
-                            合同条款已变更，历史版本已保留。
-                          </div>
-                        </div>
+                        <EntityCard
+                          key={item.id}
+                          title={formatDate(item.createdAt)}
+                          subtitle="合同条款已变更，历史版本已保留。"
+                        />
                       ))}
                     </div>
                   </Section>

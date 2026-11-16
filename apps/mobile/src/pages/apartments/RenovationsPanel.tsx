@@ -1,4 +1,4 @@
-import { Button, Card, Dialog, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import { formatDate, getErrorMessage } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
+import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import RenovationCreatePopup from './RenovationCreatePopup';
@@ -85,55 +86,42 @@ export default function RenovationsPanel({
           emptyDescription="开工后仅所选房间在施工日期内不可出租；其他房间正常经营。"
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {(query.data?.data ?? []).map((order) => (
-              <Card
+              <EntityCard
                 key={order.id}
                 title={order.title}
-                extra={
+                subtitle={`${formatDate(order.startDate)} 至 ${formatDate(order.endDate)}`}
+                status={
                   <StatusTag
                     status={order.status}
                     label={labels[order.status]}
                   />
                 }
-              >
-                <p>
-                  {formatDate(order.startDate)} 至 {formatDate(order.endDate)}
-                </p>
-                <p>
-                  影响房间：
-                  {order.roomIds
-                    .map(
-                      (id) =>
-                        rooms.data?.data.items.find((room) => room.id === id)
-                          ?.roomNo ?? '房间',
-                    )
-                    .join('、')}
-                </p>
-                {canManage && (
-                  <div className="inline-actions">
-                    {order.status === 'PLANNED' && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        disabled={pending}
-                        onClick={() => start.mutate({ id: order.id })}
-                      >
-                        开工
-                      </Button>
-                    )}
-                    {order.status === 'IN_PROGRESS' && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        disabled={pending}
-                        onClick={() => complete.mutate({ id: order.id })}
-                      >
-                        登记完工
-                      </Button>
-                    )}
-                    {(order.status === 'PLANNED' ||
-                      order.status === 'IN_PROGRESS') && (
+                actions={
+                  canManage &&
+                  ['PLANNED', 'IN_PROGRESS'].includes(order.status) && (
+                    <>
+                      {order.status === 'PLANNED' && (
+                        <Button
+                          size="small"
+                          color="primary"
+                          disabled={pending}
+                          onClick={() => start.mutate({ id: order.id })}
+                        >
+                          开工
+                        </Button>
+                      )}
+                      {order.status === 'IN_PROGRESS' && (
+                        <Button
+                          size="small"
+                          color="primary"
+                          disabled={pending}
+                          onClick={() => complete.mutate({ id: order.id })}
+                        >
+                          登记完工
+                        </Button>
+                      )}
                       <Button
                         size="small"
                         color="danger"
@@ -150,10 +138,21 @@ export default function RenovationsPanel({
                       >
                         取消工程
                       </Button>
-                    )}
-                  </div>
-                )}
-              </Card>
+                    </>
+                  )
+                }
+              >
+                <p className="record-row-description">
+                  影响房间：
+                  {order.roomIds
+                    .map(
+                      (id) =>
+                        rooms.data?.data.items.find((room) => room.id === id)
+                          ?.roomNo ?? '房间',
+                    )
+                    .join('、')}
+                </p>
+              </EntityCard>
             ))}
           </div>
         </AsyncContent>

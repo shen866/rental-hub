@@ -1,26 +1,23 @@
 import ModuleHeader from '../components/ModuleHeader';
-import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Tabs } from '../components/FieldControls';
+import { Input, Selector } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  disbursementsControllerList,
-  getDisbursementsControllerListQueryKey,
   useDisbursementsControllerReverse,
-  paymentsControllerList,
-  getPaymentsControllerListQueryKey,
   usePaymentsControllerReverse,
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import Section from '../components/Section';
-import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
-import { paymentMethodLabels } from '../lib/labels';
+import { getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import FlowFilterPanel, { type FlowFilters } from './flows/FlowFilterPanel';
+import FlowRecord from './flows/FlowRecord';
+import useFlowList, { type FlowKind } from './flows/useFlowList';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
@@ -30,32 +27,19 @@ export default function FlowsPage() {
   const canReversePayments = hasPermission(user, 'bill:manage');
   const canReverseDisbursements = hasPermission(user, 'expense:manage');
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState(
-    canViewPayments ? 'payments' : 'disbursements',
-  );
-  const [method, setMethod] = useState<
-    import('@rental-hub/api-client').PaymentsControllerListMethod | undefined
-  >();
-  const [paidFrom, setPaidFrom] = useState<string>();
-  const [paidTo, setPaidTo] = useState<string>();
+  const [kind, setKind] = useState<FlowKind>();
+  const [filters, setFilters] = useState<FlowFilters>({});
   const [target, setTarget] = useState<Payment | Disbursement | null>(null);
-  const payments = useCardList(
-    paymentsControllerList,
-    getPaymentsControllerListQueryKey,
-    { method, paidFrom, paidTo, pageSize: 20 },
-    { query: { enabled: canViewPayments && tab === 'payments' } },
+  const list = useFlowList(
+    filters,
+    kind,
+    canViewPayments,
+    canViewDisbursements,
   );
-  const disbursements = useCardList(
-    disbursementsControllerList,
-    getDisbursementsControllerListQueryKey,
-    { method, paidFrom, paidTo, pageSize: 20 },
-    { query: { enabled: canViewDisbursements && tab === 'disbursements' } },
-  );
-  const active = tab === 'payments' ? payments : disbursements;
   const reversePayment = usePaymentsControllerReverse({
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '收款流水已冲正' });
+        Toast.show({ icon: 'success', content: '收款记录已撤销' });
         setTarget(null);
         await queryClient.invalidateQueries();
       },
@@ -66,7 +50,7 @@ export default function FlowsPage() {
   const reverseDisbursement = useDisbursementsControllerReverse({
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '付款流水已冲正' });
+        Toast.show({ icon: 'success', content: '付款记录已撤销' });
         setTarget(null);
         await queryClient.invalidateQueries();
       },
@@ -74,11 +58,9 @@ export default function FlowsPage() {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
   });
-  const items = (active.data?.data.items ?? []) as (Payment | Disbursement)[];
-  const total = active.data?.data.total ?? 0;
   const submit = (values: { note: string }) => {
     if (!target) return;
-    if (tab === 'payments') {
+    if ('lease' in target) {
       reversePayment.mutate({ id: target.id, data: values });
     } else {
       reverseDisbursement.mutate({ id: target.id, data: values });
@@ -100,136 +82,47 @@ export default function FlowsPage() {
   return (
     <div className="page">
       <ModuleHeader module="finance" />
-      <Section
-        title="收支流水"
-        extra={<span className="metric-label">共 {total} 笔</span>}
-      >
-        <Tabs
-          activeKey={tab}
-          onChange={(key) => {
-            setTab(key);
-          }}
-        >
-          {canViewPayments && <Tabs.Tab title="收款流水" key="payments" />}
-          {canViewDisbursements && (
-            <Tabs.Tab title="付款流水" key="disbursements" />
-          )}
-        </Tabs>
-        <div className="record-list">
-          <label className="form-field-label" htmlFor="flow-method">
-            付款方式
-          </label>
-          <select
-            id="flow-method"
-            className="mobile-select"
-            value={method ?? ''}
-            onChange={(event) => {
-              setMethod((event.target.value || undefined) as typeof method);
-            }}
-          >
-            <option value="">全部方式</option>
-            {Object.entries(paymentMethodLabels).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+      <div className="list-content">
+        <div className="page-title">
+          <span className="metric-label">共 {list.total} 笔</span>
           <div className="inline-actions">
-            <label className="date-filter-field">
-              <span className="form-field-label">开始日期</span>
-              <input
-                className="mobile-date-input"
-                type="date"
-                value={paidFrom ?? ''}
-                onChange={(event) => {
-                  const value = event.target.value || undefined;
-                  setPaidFrom(value);
-                  if (value && paidTo && paidTo < value) setPaidTo(undefined);
-                }}
-              />
-            </label>
-            <label className="date-filter-field">
-              <span className="form-field-label">结束日期</span>
-              <input
-                className="mobile-date-input"
-                type="date"
-                value={paidTo ?? ''}
-                min={paidFrom}
-                onChange={(event) => {
-                  setPaidTo(event.target.value || undefined);
-                }}
-              />
-            </label>
+            <Selector<FlowKind>
+              options={[
+                ...(canViewPayments
+                  ? [{ label: '只看收款', value: 'payments' as const }]
+                  : []),
+                ...(canViewDisbursements
+                  ? [{ label: '只看付款', value: 'disbursements' as const }]
+                  : []),
+              ]}
+              value={kind ? [kind] : []}
+              onChange={([value]) => setKind(value)}
+              showCheckMark={false}
+            />
+            <FlowFilterPanel filters={filters} onApply={setFilters} />
           </div>
-          {(method || paidFrom || paidTo) && (
-            <Button
-              size="small"
-              fill="none"
-              onClick={() => {
-                setMethod(undefined);
-                setPaidFrom(undefined);
-                setPaidTo(undefined);
-              }}
-            >
-              清除筛选
-            </Button>
-          )}
         </div>
         <AsyncContent
-          loading={active.isLoading}
-          error={active.isFetchNextPageError ? null : active.error}
-          empty={!items.length}
-          onRetry={() => void active.refetch()}
+          loading={list.loading}
+          error={list.error}
+          empty={!list.items.length}
+          onRetry={() => void list.refetch()}
         >
-          <div className="record-list">
-            {items.map((item) => {
-              const isPayment = 'lease' in item;
-              const subject = isPayment
-                ? `${item.lease.room?.apartment?.name ?? ''} ${item.lease.room?.roomNo ?? ''} · ${item.lease.tenant?.name ?? ''}`
-                : `${item.expense.masterLease?.apartment?.name ?? ''} · ${item.expense.expenseCategory ?? item.expense.payee ?? '应付费用'}`;
-              return (
-                <article className="record-row" key={item.id}>
-                  <div className="record-row-main">
-                    <div>
-                      <div className="record-row-title">{subject}</div>
-                      <div className="record-row-description">
-                        {isPayment ? '收款' : '付款'} ·{' '}
-                        {formatDateTime(item.paidAt)}
-                      </div>
-                    </div>
-                    <strong className="record-row-amount">
-                      {formatMoney(item.amount)}
-                    </strong>
-                  </div>
-                  <div className="record-row-description">
-                    {paymentMethodLabels[item.method] ?? item.method}
-                    {item.note ? ` · ${item.note}` : ''}
-                    {item.reversedAt
-                      ? ` · 已于 ${formatDateTime(item.reversedAt)} 冲正`
-                      : ''}
-                  </div>
-                  {!item.reversedAt &&
-                    !item.reversalOfId &&
-                    item.amount > 0 &&
-                    (isPayment
-                      ? canReversePayments
-                      : canReverseDisbursements) && (
-                      <Button
-                        size="small"
-                        color="danger"
-                        fill="outline"
-                        onClick={() => setTarget(item)}
-                      >
-                        冲正流水
-                      </Button>
-                    )}
-                </article>
-              );
-            })}
+          <div className="entity-list">
+            {list.items.map((item) => (
+              <FlowRecord
+                key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
+                item={item}
+                canReverse={
+                  'lease' in item ? canReversePayments : canReverseDisbursements
+                }
+                onReverse={() => setTarget(item)}
+              />
+            ))}
           </div>
         </AsyncContent>
-        <CardListLoader query={active} />
-      </Section>
+        {!list.loading && !list.error && <CardListLoader query={list.loader} />}
+      </div>
       {target && (
         <Popup
           visible
@@ -240,14 +133,15 @@ export default function FlowsPage() {
           destroyOnClose
         >
           <div className="form-popup">
-            <h2 className="popup-title">冲正流水</h2>
+            <h2 className="popup-title">撤销记录</h2>
             <p className="popup-subtitle">
-              将创建等额负向流水并保留原流水记录，请填写原因。
+              系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
             </p>
             <Form
               onFinish={(values: { note: string }) => {
                 void Dialog.confirm({
-                  content: '确认对该笔流水执行整笔冲正？',
+                  content: '确定撤销整笔记录？',
+                  confirmText: '撤销记录',
                 }).then((confirmed) => {
                   if (confirmed) submit(values);
                 });
@@ -260,13 +154,13 @@ export default function FlowsPage() {
                   loading={pending}
                   disabled={pending}
                 >
-                  确认冲正
+                  确认撤销
                 </Button>
               }
             >
               <Form.Item
                 name="note"
-                label="冲正原因"
+                label="撤销原因"
                 rules={[{ required: true }, { max: 200 }]}
               >
                 <Input placeholder="请填写原因" />

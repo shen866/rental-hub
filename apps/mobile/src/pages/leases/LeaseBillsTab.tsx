@@ -9,8 +9,7 @@ import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import Section from '../../components/Section';
 import useCardList from '../../hooks/useCardList';
-import { billStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
+import LeaseBillCard from './LeaseBillCard';
 import BillDetailPopup from '../bills/BillDetailPopup';
 
 /** 按租约滚动加载所有账单，点击查看明细、收款核销与变更历史。 */
@@ -39,23 +38,13 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           empty={!bills.length}
           onRetry={() => void billsQuery.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {bills.map((bill) => (
-              <button
-                className="record-row record-row-main full-width"
+              <LeaseBillCard
                 key={bill.id}
+                bill={bill}
                 onClick={() => setBillId(bill.id)}
-              >
-                <div>
-                  <div className="record-row-title">
-                    {bill.name ?? bill.ref}
-                  </div>
-                  <div className="record-row-description">
-                    {formatDate(bill.dueDate)} · {billStatusLabels[bill.status]}
-                  </div>
-                </div>
-                <strong>{formatMoney(bill.totalAmount)}</strong>
-              </button>
+              />
             ))}
           </div>
         </AsyncContent>

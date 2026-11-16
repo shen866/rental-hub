@@ -3,6 +3,8 @@ import {
   getMeterReadingsControllerListQueryKey,
   meterReadingsControllerList,
 } from '@rental-hub/api-client';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import useCardList from '../../hooks/useCardList';
@@ -40,23 +42,21 @@ export default function LeaseReadingHistoryPopup({
           emptyDescription="该租约暂无历史抄表记录"
           onRetry={() => void history.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {readings.map((reading) => (
-              <article className="record-row" key={reading.id}>
-                <div className="record-row-main">
-                  <strong>
-                    {formatDate(reading.month).slice(0, 7)} ·{' '}
-                    {reading.meterType === 'WATER' ? '水表' : '电表'}
-                  </strong>
-                  <strong>
-                    {reading.value}{' '}
-                    {reading.meterType === 'WATER' ? '吨' : '度'}
-                  </strong>
-                </div>
-                <div className="record-row-description">
-                  表号 {reading.meterCode} · 记录于{' '}
-                  {formatDateTime(reading.createdAt)}
-                </div>
+              <EntityCard
+                key={reading.id}
+                title={`${formatDate(reading.month).slice(0, 7)} · ${reading.meterType === 'WATER' ? '水表' : '电表'}`}
+                subtitle={`表号 ${reading.meterCode} · 记录于 ${formatDateTime(reading.createdAt)}`}
+              >
+                <EntityMetrics
+                  items={[
+                    {
+                      label: '读数',
+                      value: `${reading.value} ${reading.meterType === 'WATER' ? '吨' : '度'}`,
+                    },
+                  ]}
+                />
                 {reading.note && (
                   <div className="record-row-description">{reading.note}</div>
                 )}
@@ -68,7 +68,7 @@ export default function LeaseReadingHistoryPopup({
                       : ''}
                   </div>
                 )}
-              </article>
+              </EntityCard>
             ))}
           </div>
         </AsyncContent>

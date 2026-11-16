@@ -18,7 +18,6 @@ const modules = {
   finance: [
     { path: '/bills', label: '应收账单' },
     { path: '/expenses', label: '应付支出' },
-    { path: '/deposits', label: '押金' },
     { path: '/payments', label: '收支流水' },
   ],
 };
@@ -58,12 +57,6 @@ function canOpenModule(
       hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
     );
   }
-  if (permission === 'deposits:view') {
-    return (
-      hasPermission(user, 'deposit:view') ||
-      hasPermission(user, 'master_lease:view')
-    );
-  }
   const [resource] = permission.split(':');
   if (resource === 'lease') {
     return (
@@ -100,7 +93,6 @@ const modulePermissions: Record<
   finance: {
     '/bills': 'bill:view',
     '/expenses': 'expense:view',
-    '/deposits': 'deposits:view',
     '/payments': 'payments:view',
   },
 };

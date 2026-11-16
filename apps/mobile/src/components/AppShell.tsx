@@ -44,7 +44,6 @@ function getActiveTabKey(pathname: string) {
   if (
     pathname.startsWith('/bills') ||
     pathname.startsWith('/expenses') ||
-    pathname.startsWith('/deposits') ||
     pathname.startsWith('/payments')
   )
     return '/bills';
@@ -89,10 +88,7 @@ export default function AppShell({
         hasPermission(user, 'bill:view') ||
         hasPermission(user, 'bill:manage') ||
         hasPermission(user, 'expense:view') ||
-        hasPermission(user, 'expense:manage') ||
-        hasPermission(user, 'deposit:view') ||
-        hasPermission(user, 'deposit:manage') ||
-        hasPermission(user, 'master_lease:view')
+        hasPermission(user, 'expense:manage')
       );
     return true;
   });

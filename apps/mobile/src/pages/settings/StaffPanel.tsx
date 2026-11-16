@@ -23,7 +23,7 @@ import {
   getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
+import EntityCard from '../../components/EntityCard';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 
@@ -93,9 +93,9 @@ export default function StaffPanel() {
 
   return (
     <>
-      <Section
-        title="系统成员"
-        extra={
+      <div className="list-content">
+        <div className="page-title">
+          <strong>系统成员</strong>
           <Button
             size="small"
             fill="none"
@@ -104,23 +104,21 @@ export default function StaffPanel() {
           >
             <AddOutline /> 添加
           </Button>
-        }
-      >
+        </div>
         <AsyncContent
           loading={users.isLoading}
           error={users.isFetchNextPageError ? null : users.error}
           empty={!items.length}
           onRetry={() => void users.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {items.map((member) => (
-              <div className="record-row" key={member.id}>
-                <div className="record-row-main">
-                  <div>
-                    <div className="record-row-title">{member.username}</div>
-                    <div className="record-row-description">{member.phone}</div>
-                  </div>
-                  {member.id === currentUser?.id ? (
+              <EntityCard
+                key={member.id}
+                title={member.username}
+                subtitle={member.phone}
+                status={
+                  member.id === currentUser?.id ? (
                     <span className="metric-label">当前用户</span>
                   ) : (
                     <Switch
@@ -133,8 +131,9 @@ export default function StaffPanel() {
                         })
                       }
                     />
-                  )}
-                </div>
+                  )
+                }
+              >
                 {member.id !== currentUser?.id && (
                   <>
                     <Selector
@@ -170,12 +169,12 @@ export default function StaffPanel() {
                     </Button>
                   </>
                 )}
-              </div>
+              </EntityCard>
             ))}
           </div>
         </AsyncContent>
         {total > PAGE_SIZE && <CardListLoader query={users} />}
-      </Section>
+      </div>
       <Popup
         visible={visible}
         onMaskClick={() => setVisible(false)}

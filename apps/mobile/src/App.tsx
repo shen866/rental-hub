@@ -22,7 +22,6 @@ import PeopleDirectoryPage from './pages/PeopleDirectoryPage';
 import SetupGate from './auth/SetupGate';
 import SetupPage from './auth/SetupPage';
 import WorkOrdersPage from './pages/WorkOrdersPage';
-import DepositsPage from './pages/DepositsPage';
 import FlowsPage from './pages/FlowsPage';
 import ExpensesPage from './pages/ExpensesPage';
 import MeterReadingsPage from './pages/MeterReadingsPage';
@@ -73,7 +72,10 @@ export default function App() {
                     element={<PeopleDirectoryPage kind="tenants" />}
                   />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
-                  <Route path="/deposits" element={<DepositsPage />} />
+                  <Route
+                    path="/deposits"
+                    element={<Navigate to="/bills" replace />}
+                  />
                   <Route path="/payments" element={<FlowsPage />} />
                   <Route path="/expenses" element={<ExpensesPage />} />
                   <Route path="/reminders" element={<RemindersPage />} />

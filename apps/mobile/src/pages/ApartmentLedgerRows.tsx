@@ -42,7 +42,7 @@ export default function ApartmentLedgerRows({
   return (
     <>
       <Section title="各公寓经营明细" extra={<span>{period} 账期</span>}>
-        <div className="record-list">
+        <div className="entity-list">
           {rows.map((row) => {
             const name = apartmentNames.get(row.apartmentId) ?? row.apartmentId;
             return (

@@ -70,7 +70,7 @@ export default function ApartmentExpensesOverview({
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {expenses.map((expense) => (
               <ApartmentExpenseListItem key={expense.id} expense={expense} />
             ))}

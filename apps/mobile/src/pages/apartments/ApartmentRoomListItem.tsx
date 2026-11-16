@@ -1,8 +1,10 @@
-import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
+import { Card } from 'antd-mobile';
+import { DeleteOutline, EditSOutline, RightOutline } from 'antd-mobile-icons';
 import type { Room } from '@rental-hub/api-client';
 import IconActionButton from '../../components/IconActionButton';
 import RoomStateTags from '../../components/RoomStateTags';
 import { formatMoney, formatPercent } from '../../lib/format';
+import './apartment-room-card.css';
 
 /** 紧凑呈现房间资料与单份房态，操作按钮独立于查看入口。 */
 export default function ApartmentRoomListItem({
@@ -23,51 +25,55 @@ export default function ApartmentRoomListItem({
   onDelete: () => void;
 }) {
   return (
-    <article className="apartment-room-list-item">
+    <Card className="entity-card apartment-room-card">
       <button
-        type="button"
         className="apartment-room-open"
+        type="button"
         onClick={onOpen}
+        aria-haspopup={evaluating && editable ? 'dialog' : undefined}
         aria-label={`${evaluating && editable ? '编辑' : '查看'}房间 ${room.roomNo}`}
-      >
-        <div className="apartment-room-title">
-          <strong>{room.roomNo}</strong>
-          <span>{room.layout}</span>
+      />
+      <div className="apartment-room-layout">
+        <div className="apartment-room-summary">
+          <div className="apartment-room-heading">
+            <h3>{room.roomNo}</h3>
+            <span>
+              {room.layout} · {room.floor ?? '—'} 层
+              {room.area != null && ` · ${room.area} ㎡`}
+            </span>
+          </div>
+          <div className="apartment-room-meta">
+            <RoomStateTags room={room} />
+            {evaluating ? (
+              <span>{room.furnishings?.join('、') || '家具家电待补充'}</span>
+            ) : (
+              <div className="apartment-room-metrics">
+                <span>目标月租 {formatMoney(room.targetRent)}</span>
+                <span>分摊 {formatPercent(room.shareRatio)}</span>
+              </div>
+            )}
+          </div>
         </div>
-        <p className="apartment-room-location">
-          {room.floor ?? '—'} 层{room.area != null ? ` · ${room.area} ㎡` : ''}
-        </p>
-        <div className="apartment-room-status">
-          <RoomStateTags room={room} />
-        </div>
-        <p className="apartment-room-metrics">
-          {evaluating ? (
-            room.furnishings?.join('、') || '家具家电待补充'
-          ) : (
-            <>
-              <span>目标 {formatMoney(room.targetRent)}/月</span>
-              <span>分摊 {formatPercent(room.shareRatio)}</span>
-            </>
-          )}
-        </p>
-      </button>
-      {editable && (
-        <div className="apartment-room-item-actions">
-          <IconActionButton
-            label={`编辑房间 ${room.roomNo}`}
-            icon={<EditSOutline />}
-            onClick={onEdit}
-            disabled={deleting}
-          />
-          <IconActionButton
-            label={`删除房间 ${room.roomNo}`}
-            icon={<DeleteOutline />}
-            onClick={onDelete}
-            color="danger"
-            loading={deleting}
-          />
-        </div>
-      )}
-    </article>
+        {editable ? (
+          <div className="apartment-room-actions">
+            <IconActionButton
+              label={`编辑房间 ${room.roomNo}`}
+              icon={<EditSOutline />}
+              onClick={onEdit}
+              disabled={deleting}
+            />
+            <IconActionButton
+              label={`删除房间 ${room.roomNo}`}
+              icon={<DeleteOutline />}
+              onClick={onDelete}
+              color="danger"
+              loading={deleting}
+            />
+          </div>
+        ) : (
+          <RightOutline className="apartment-room-chevron" aria-hidden="true" />
+        )}
+      </div>
+    </Card>
   );
 }

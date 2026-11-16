@@ -8,7 +8,10 @@ import {
   useMasterLeasesControllerGetDeposit,
 } from '@rental-hub/api-client';
 import type { MasterLease } from '@rental-hub/api-client';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
+import ContractDepositRecords from '../../components/ContractDepositRecords';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
@@ -145,6 +148,14 @@ export default function MasterLeaseDetailPage() {
                 ]}
               />
               <div className="inline-actions popup-section">
+                {hasDeposit && (
+                  <ContractDepositRecords
+                    deposits={deposit ? [deposit] : []}
+                    loading={depositQuery.isLoading}
+                    error={depositQuery.error}
+                    onRetry={() => void depositQuery.refetch()}
+                  />
+                )}
                 {canViewApartments && (
                   <Button
                     color="primary"
@@ -183,34 +194,36 @@ export default function MasterLeaseDetailPage() {
                   empty={!expenseQuery.data?.data.items.length}
                   onRetry={() => void expenseQuery.refetch()}
                 >
-                  <div className="record-list">
+                  <div className="entity-list">
                     {(expenseQuery.data?.data.items ?? []).map((expense) => (
-                      <div className="record-row" key={expense.id}>
-                        <div className="record-row-main">
-                          <div className="inline-actions">
-                            <strong className="record-row-title">
-                              {expense.expenseCategory ??
-                                expense.payee ??
-                                '应付费用'}
-                            </strong>
-                            <small>
-                              <time dateTime={expense.dueDate}>
-                                {formatDate(expense.dueDate)}
-                              </time>
-                            </small>
-                          </div>
+                      <EntityCard
+                        key={expense.id}
+                        title={
+                          expense.expenseCategory ?? expense.payee ?? '应付费用'
+                        }
+                        subtitle={`截止 ${formatDate(expense.dueDate)}`}
+                        status={
                           <StatusTag
                             status={expense.status}
                             label={
                               expenseStatusLabels[expense.status] ?? '状态未知'
                             }
                           />
-                        </div>
-                        <p className="record-row-description">
-                          应付 {formatMoney(expense.totalAmount)} · 已付{' '}
-                          {formatMoney(expense.paidAmount)}
-                        </p>
-                      </div>
+                        }
+                      >
+                        <EntityMetrics
+                          items={[
+                            {
+                              label: '应付',
+                              value: formatMoney(expense.totalAmount),
+                            },
+                            {
+                              label: '已付',
+                              value: formatMoney(expense.paidAmount),
+                            },
+                          ]}
+                        />
+                      </EntityCard>
                     ))}
                   </div>
                 </AsyncContent>

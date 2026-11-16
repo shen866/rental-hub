@@ -2,6 +2,7 @@ import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../../components/FieldControls';
 import { useRoomsControllerUpdate } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../../lib/format';
+import { DEFAULT_ROOM_LAYOUT } from '../../../lib/room';
 import {
   formatRoomNumber,
   type MatrixRoomTarget,
@@ -82,7 +83,7 @@ export default function MatrixRoomDetailsPopup({
         </p>
         <Form
           initialValues={{
-            layout: room.layout ?? '单间',
+            layout: room.layout?.trim() || DEFAULT_ROOM_LAYOUT,
             area: room.area?.toString(),
             targetRent: room.targetRent?.toString(),
           }}

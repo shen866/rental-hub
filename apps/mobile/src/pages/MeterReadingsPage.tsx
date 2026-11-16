@@ -157,29 +157,33 @@ export default function MeterReadingsPage() {
           }
           onRetry={() => void active.refetch()}
         >
-          <div className="record-list">
-            {tasks.map((item) => (
-              <EntityCard
-                key={item.taskId}
-                title={taskName(item)}
-                subtitle={`截止日期 ${formatDate(item.billingDate)}`}
-                status={
-                  <StatusTag
-                    status={item.readingStatus}
-                    label={
-                      readingLabels[item.readingStatus] ?? item.readingStatus
-                    }
-                  />
-                }
-                ariaLabel={`${taskName(item)} ${item.month} 抄表任务`}
-                opensDialog
-                onClick={() => {
-                  if (!('roomNo' in item ? canManageRooms : canManageMasters))
-                    return;
-                  setTask(item);
-                }}
-              />
-            ))}
+          <div className="entity-list">
+            {tasks.map((item) => {
+              const canRecord =
+                'roomNo' in item ? canManageRooms : canManageMasters;
+              return (
+                <EntityCard
+                  key={item.taskId}
+                  title={taskName(item)}
+                  subtitle={`截止日期 ${formatDate(item.billingDate)}`}
+                  status={
+                    <StatusTag
+                      status={item.readingStatus}
+                      label={
+                        readingLabels[item.readingStatus] ?? item.readingStatus
+                      }
+                    />
+                  }
+                  {...(canRecord
+                    ? {
+                        ariaLabel: `${taskName(item)} ${item.month} 抄表任务`,
+                        opensDialog: true,
+                        onClick: () => setTask(item),
+                      }
+                    : { onClick: undefined })}
+                />
+              );
+            })}
           </div>
         </AsyncContent>
       </div>

@@ -7,6 +7,8 @@ import {
   type LeaseCharge,
 } from '@rental-hub/api-client';
 import Section from '../../components/Section';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import {
   formatDate,
@@ -51,48 +53,54 @@ export default function LeaseChargesSection({
         error={summary.error}
         onRetry={() => void summary.refetch()}
       >
-        <div className="record-list">
+        <div className="entity-list">
           {summary.data?.data.charges.map((charge) => (
-            <article className="record-row" key={charge.id}>
-              <div className="record-row-main">
-                <strong>
-                  {charge.name} · {formatMoney(charge.monthlyAmount)} / 月
-                </strong>
-                {active && canManageBills && !charge.stopDate && (
-                  <Button
-                    size="mini"
-                    onClick={() => {
-                      setEditingCharge(charge);
-                    }}
-                  >
-                    调月费
-                  </Button>
-                )}
-                {active && canManageBills && !charge.stopDate && (
-                  <Button
-                    size="mini"
-                    loading={stop.isPending}
-                    disabled={stop.isPending}
-                    onClick={async () => {
-                      if (
-                        await Dialog.confirm({
-                          content:
-                            '今天停用，本月仍收整月，已收费用不退。确认停用？',
-                        })
-                      )
-                        stop.mutate(charge.id);
-                    }}
-                  >
-                    停用
-                  </Button>
-                )}
-              </div>
-              <div className="record-row-description">
-                {formatDate(charge.startDate)} 开通
-                {charge.stopDate ? `，${formatDate(charge.stopDate)} 停用` : ''}
-                {charge.note ? ` · ${charge.note}` : ''}
-              </div>
-            </article>
+            <EntityCard
+              key={charge.id}
+              title={charge.name}
+              subtitle={`${formatDate(charge.startDate)} 开通${charge.stopDate ? ` · ${formatDate(charge.stopDate)} 停用` : ''}`}
+              actions={
+                active &&
+                canManageBills &&
+                !charge.stopDate && (
+                  <>
+                    <Button
+                      size="mini"
+                      onClick={() => {
+                        setEditingCharge(charge);
+                      }}
+                    >
+                      调月费
+                    </Button>
+                    <Button
+                      size="mini"
+                      loading={stop.isPending}
+                      disabled={stop.isPending}
+                      onClick={async () => {
+                        if (
+                          await Dialog.confirm({
+                            content:
+                              '今天停用，本月仍收整月，已收费用不退。确认停用？',
+                          })
+                        )
+                          stop.mutate(charge.id);
+                      }}
+                    >
+                      停用
+                    </Button>
+                  </>
+                )
+              }
+            >
+              {charge.note && (
+                <p className="record-row-description">{charge.note}</p>
+              )}
+              <EntityMetrics
+                items={[
+                  { label: '月费', value: formatMoney(charge.monthlyAmount) },
+                ]}
+              />
+            </EntityCard>
           ))}
         </div>
       </AsyncContent>

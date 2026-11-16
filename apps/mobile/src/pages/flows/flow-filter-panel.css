@@ -1,0 +1,43 @@
+.flow-filter-panel {
+  width: min(86vw, 360px);
+  height: 100dvh;
+}
+
+.flow-filter-form {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: env(safe-area-inset-top, 0px)
+    calc(16px + env(safe-area-inset-right, 0px))
+    calc(16px + env(safe-area-inset-bottom, 0px)) 16px;
+}
+
+.flow-filter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 16px 12px;
+}
+
+.flow-filter-heading h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.flow-filter-fields {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px;
+  margin-inline: -4px;
+}
+
+.flow-filter-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 12px;
+}

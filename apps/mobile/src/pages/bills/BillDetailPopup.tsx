@@ -5,6 +5,8 @@ import {
   useBillsControllerGetById,
   useBillsControllerHistory,
 } from '@rental-hub/api-client';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import StatusTag from '../../components/StatusTag';
@@ -124,16 +126,17 @@ export default function BillDetailPopup({
                     empty={!history.data?.data.length}
                     onRetry={() => void history.refetch()}
                   >
-                    <div className="record-list popup-section">
+                    <div className="entity-list popup-section">
                       {(history.data?.data ?? []).map((item) => (
-                        <div className="record-row" key={item.id}>
-                          <div className="record-row-title">{item.action}</div>
-                          <div className="record-row-description">
+                        <EntityCard
+                          key={item.id}
+                          title={item.action}
+                          subtitle={formatDateTime(item.createdAt)}
+                        >
+                          <p className="record-row-description">
                             {item.reason}
-                            <br />
-                            {formatDateTime(item.createdAt)}
-                          </div>
-                        </div>
+                          </p>
+                        </EntityCard>
                       ))}
                     </div>
                   </AsyncContent>
@@ -143,26 +146,35 @@ export default function BillDetailPopup({
                     loading={detail.isLoading}
                     empty={!bill.payments.length}
                   >
-                    <div className="record-list popup-section">
+                    <div className="entity-list popup-section">
                       {bill.payments.map((payment) => (
-                        <div className="record-row" key={payment.id}>
-                          <div className="record-row-main">
-                            <strong>{formatMoney(payment.amount)}</strong>
-                            <span className="metric-label">
-                              {paymentMethodLabels[payment.method] ??
-                                payment.method}
-                            </span>
-                          </div>
-                          <div className="record-row-description">
-                            {formatDateTime(payment.paidAt)} · 核销{' '}
-                            {formatMoney(
-                              payment.allocations?.reduce(
-                                (sum, allocation) => sum + allocation.amount,
-                                0,
-                              ),
-                            )}
-                          </div>
-                        </div>
+                        <EntityCard
+                          key={payment.id}
+                          title={
+                            paymentMethodLabels[payment.method] ??
+                            payment.method
+                          }
+                          subtitle={formatDateTime(payment.paidAt)}
+                        >
+                          <EntityMetrics
+                            items={[
+                              {
+                                label: '收款金额',
+                                value: formatMoney(payment.amount),
+                              },
+                              {
+                                label: '核销金额',
+                                value: formatMoney(
+                                  payment.allocations?.reduce(
+                                    (sum, allocation) =>
+                                      sum + allocation.amount,
+                                    0,
+                                  ),
+                                ),
+                              },
+                            ]}
+                          />
+                        </EntityCard>
                       ))}
                     </div>
                   </AsyncContent>

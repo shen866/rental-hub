@@ -1,4 +1,6 @@
 import type { Expense } from '@rental-hub/api-client';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 
@@ -10,7 +12,7 @@ const expenseStatusLabels: Record<string, string> = {
   VOID: '已作废',
 };
 
-/** 用两行展示费用类目、日期、金额和付款状态。 */
+/** 展示费用类目、日期、金额和付款状态。 */
 export default function ApartmentExpenseListItem({
   expense,
 }: {
@@ -26,30 +28,27 @@ export default function ApartmentExpenseListItem({
       : expense.source === 'DEPOSIT'
         ? '押金应付'
         : '周期应付';
-  const title = `${category} · ${source}`;
-  const paid = `已付 ${formatMoney(expense.paidAmount)}`;
-  const outstanding = `待付 ${formatMoney(expense.totalAmount - expense.paidAmount)}`;
-
   return (
-    <div className="record-row apartment-expense-item">
-      <div className="apartment-expense-main">
-        <div className="apartment-expense-category" title={title}>
-          <strong>{category}</strong>
-          <span> · {source}</span>
-        </div>
-        <time className="apartment-expense-date">
-          {formatDate(expense.occurredDate ?? expense.billingDate)}
-        </time>
-        <strong>{formatMoney(expense.totalAmount)}</strong>
-      </div>
-      <div className="apartment-expense-payment">
+    <EntityCard
+      title={category}
+      subtitle={`${source} · ${formatDate(expense.occurredDate ?? expense.billingDate)}`}
+      status={
         <StatusTag
           status={expense.status}
           label={expenseStatusLabels[expense.status] ?? expense.status}
         />
-        <span title={paid}>{paid}</span>
-        <span title={outstanding}>{outstanding}</span>
-      </div>
-    </div>
+      }
+    >
+      <EntityMetrics
+        items={[
+          { label: '应付', value: formatMoney(expense.totalAmount) },
+          { label: '已付', value: formatMoney(expense.paidAmount) },
+          {
+            label: '待付',
+            value: formatMoney(expense.totalAmount - expense.paidAmount),
+          },
+        ]}
+      />
+    </EntityCard>
   );
 }

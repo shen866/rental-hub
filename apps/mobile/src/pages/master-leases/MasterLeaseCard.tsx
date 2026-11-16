@@ -1,5 +1,6 @@
 import type { MasterLease } from '@rental-hub/api-client';
 import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 import { masterLeaseStatusLabels } from '../../lib/labels';
@@ -25,24 +26,13 @@ export default function MasterLeaseCard({
       ariaLabel={`查看拿房合同 ${lease.apartment?.name ?? ''} ${lease.landlord?.name ?? ''}`}
       onClick={onClick}
     >
-      <div className="entity-metrics">
-        <div className="metric">
-          <span className="metric-label">每期租金</span>
-          <strong className="metric-value">
-            {formatMoney(lease.rentAmount)}
-          </strong>
-        </div>
-        <div className="metric">
-          <span className="metric-label">付款日</span>
-          <strong className="metric-value">每月 {lease.paymentDay} 日</strong>
-        </div>
-        <div className="metric">
-          <span className="metric-label">押金</span>
-          <strong className="metric-value">
-            {formatMoney(lease.depositAmount)}
-          </strong>
-        </div>
-      </div>
+      <EntityMetrics
+        items={[
+          { label: '每期租金', value: formatMoney(lease.rentAmount) },
+          { label: '付款日', value: `每月 ${lease.paymentDay} 日` },
+          { label: '押金', value: formatMoney(lease.depositAmount) },
+        ]}
+      />
     </EntityCard>
   );
 }

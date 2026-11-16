@@ -1,0 +1,31 @@
+.finance-summary-card {
+  --adm-card-body-padding-block: 10px;
+}
+
+.finance-summary-card .section-heading {
+  margin-bottom: 6px;
+}
+
+.finance-summary-card .month-field {
+  --field-font-size: 13px;
+}
+
+.finance-summary-card .description-grid {
+  grid-template-columns: repeat(4, minmax(max-content, 1fr));
+  column-gap: 8px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.finance-summary-card .description-item dt {
+  margin-bottom: 0;
+}
+
+.finance-summary-card .description-item dd {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.finance-summary-card .state-container {
+  padding: 4px 0;
+}
