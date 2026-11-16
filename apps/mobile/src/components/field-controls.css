@@ -1,8 +1,8 @@
 :root {
-  --field-height: 44px;
-  --field-radius: 12px;
-  --field-padding: 12px;
-  --field-font-size: 16px;
+  --field-height: 36px;
+  --field-radius: 10px;
+  --field-padding: 10px;
+  --field-font-size: 14px;
   --field-surface: var(--surface);
   --field-border: #8997a5;
   --field-placeholder: var(--adm-color-weak);
@@ -20,7 +20,7 @@
   width: 100%;
   min-width: 0;
   min-height: var(--field-height);
-  padding: 8px var(--field-padding);
+  padding: 6px var(--field-padding);
   border: 1px solid var(--field-border);
   border-radius: var(--field-radius);
   background-color: var(--field-surface);
@@ -94,7 +94,6 @@
   --field-placeholder: #fff;
   --field-focus: #fff;
   --ink: #fff;
-  --field-font-size: 14px;
 }
 
 :root .field-selector {
@@ -103,9 +102,9 @@
   --border: 1px solid var(--field-border);
   --checked-border: 1px solid var(--field-focus);
   --border-radius: var(--field-radius);
-  --padding: 10px var(--field-padding);
+  --padding: 7px var(--field-padding);
   --gap: 8px;
-  font-size: 14px;
+  font-size: var(--field-font-size);
 }
 
 :root .field-tabs {

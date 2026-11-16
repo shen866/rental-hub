@@ -11,6 +11,7 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -178,7 +179,7 @@ export default function LeasesPage() {
             empty={!leases.length}
             onRetry={() => void query.refetch()}
           >
-            <div>
+            <div className="entity-list">
               {leases.map((lease) => (
                 <EntityCard
                   key={lease.id}
@@ -201,26 +202,21 @@ export default function LeasesPage() {
                         : ''}
                     </div>
                   )}
-                  <div className="entity-metrics">
-                    <div className="metric">
-                      <span className="metric-label">每期租金</span>
-                      <strong className="metric-value">
-                        {formatMoney(lease.rentAmount)}
-                      </strong>
-                    </div>
-                    <div className="metric">
-                      <span className="metric-label">起租日期</span>
-                      <strong className="metric-value">
-                        {formatDate(lease.startDate)}
-                      </strong>
-                    </div>
-                    <div className="metric">
-                      <span className="metric-label">到期日期</span>
-                      <strong className="metric-value">
-                        {lease.endDate ? formatDate(lease.endDate) : '不定期'}
-                      </strong>
-                    </div>
-                  </div>
+                  <EntityMetrics
+                    items={[
+                      {
+                        label: '每期租金',
+                        value: formatMoney(lease.rentAmount),
+                      },
+                      { label: '起租日期', value: formatDate(lease.startDate) },
+                      {
+                        label: '到期日期',
+                        value: lease.endDate
+                          ? formatDate(lease.endDate)
+                          : '不定期',
+                      },
+                    ]}
+                  />
                   {canManageBills &&
                     [
                       'ACTIVE',

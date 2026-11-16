@@ -1,0 +1,14 @@
+.view-switch {
+  display: inline-flex;
+  justify-self: start;
+  background: var(--adm-color-fill-content);
+  border-radius: 8px;
+  padding: 2px;
+}
+
+.view-switch > button[aria-pressed] {
+  font-size: 12px;
+  padding: 6px 8px;
+  min-height: 34px;
+  white-space: nowrap;
+}

@@ -3008,6 +3008,16 @@
             }
           },
           {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "所属公寓 ID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "method",
             "required": false,
             "in": "query",
@@ -5151,6 +5161,16 @@
             }
           },
           {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "所属公寓 ID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "method",
             "required": false,
             "in": "query",
@@ -7140,7 +7160,7 @@
           },
           "layout": {
             "type": "string",
-            "description": "户型；缺省按“单间”建档，后续可在房间编辑中补充"
+            "description": "户型；未填写时按“其他”建档"
           },
           "area": {
             "type": "number"

@@ -1,4 +1,5 @@
 import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,9 +26,7 @@ export default function BillAdjustmentPopup({
         Toast.show({ icon: 'success', content: '账单金额调整已保存' });
         onClose();
         onChanged();
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
+        await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

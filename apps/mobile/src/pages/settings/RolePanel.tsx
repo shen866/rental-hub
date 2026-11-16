@@ -17,7 +17,7 @@ import {
 } from '@rental-hub/api-client';
 import type { Role } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
+import EntityCard from '../../components/EntityCard';
 import { getErrorMessage } from '../../lib/format';
 import RolePermissionHistoryPopup from './RolePermissionHistoryPopup';
 
@@ -99,9 +99,9 @@ export default function RolePanel() {
 
   return (
     <>
-      <Section
-        title="角色权限"
-        extra={
+      <div className="list-content">
+        <div className="page-title">
+          <strong>角色权限</strong>
           <Button
             size="small"
             fill="none"
@@ -110,8 +110,7 @@ export default function RolePanel() {
           >
             <AddOutline /> 新建
           </Button>
-        }
-      >
+        </div>
         {invalidRoles.data?.data.length ? (
           <p className="empty-hint">
             检测到 {invalidRoles.data.data.length}{' '}
@@ -124,18 +123,17 @@ export default function RolePanel() {
           empty={!items.length}
           onRetry={() => void roles.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {items.map((role) => (
-              <div className="record-row" key={role.id}>
-                <div className="record-row-main">
-                  <div>
-                    <div className="record-row-title">{role.name}</div>
-                    <div className="record-row-description">
-                      {role.description ??
-                        (role.system ? '系统预置角色' : '自定义角色')}
-                    </div>
-                  </div>
-                  <div className="inline-actions">
+              <EntityCard
+                key={role.id}
+                title={role.name}
+                subtitle={
+                  role.description ??
+                  (role.system ? '系统预置角色' : '自定义角色')
+                }
+                actions={
+                  <>
                     {invalidRoleIds.has(role.id) && (
                       <Button
                         size="small"
@@ -183,19 +181,20 @@ export default function RolePanel() {
                         </Button>
                       </>
                     )}
-                  </div>
-                </div>
+                  </>
+                }
+              >
                 <div className="record-row-description">
                   {role.permissions.includes('*')
                     ? '全部权限'
                     : `${role.permissions.length} 项权限`}
                 </div>
-              </div>
+              </EntityCard>
             ))}
           </div>
         </AsyncContent>
         {total > PAGE_SIZE && <CardListLoader query={roles} />}
-      </Section>
+      </div>
       <Popup
         visible={visible}
         onMaskClick={() => setVisible(false)}

@@ -1,16 +1,18 @@
 import { useExpensesControllerSummary } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { Input } from '../../components/FieldControls';
 import AsyncContent from '../../components/AsyncContent';
+import DescriptionList from '../../components/DescriptionList';
+import MonthField from '../../components/MonthField';
 import Section from '../../components/Section';
-import { formatMoney, today } from '../../lib/format';
+import { currentMonth, formatMoney } from '../../lib/format';
+import '../../components/finance-summary-card.css';
 
 export default function ExpenseSummaryCard({
   apartmentId,
 }: {
   apartmentId?: string;
 }) {
-  const [period, setPeriod] = useState(today().slice(0, 7));
+  const [period, setPeriod] = useState(currentMonth);
   const query = useExpensesControllerSummary({
     period,
     ...(apartmentId ? { apartmentId } : {}),
@@ -18,8 +20,11 @@ export default function ExpenseSummaryCard({
   const summary = query.data?.data;
 
   return (
-    <Section title={`${period} 支出汇总`}>
-      <Input type="month" value={period} onChange={setPeriod} />
+    <Section
+      title="支出汇总"
+      className="finance-summary-card"
+      extra={<MonthField value={period} onChange={setPeriod} />}
+    >
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -27,24 +32,26 @@ export default function ExpenseSummaryCard({
         onRetry={() => void query.refetch()}
       >
         {summary && (
-          <div className="record-list">
-            <div className="record-row">
-              <span>房租 · 本期应付</span>
-              <strong>{formatMoney(Number(summary.rent.payable))}</strong>
-            </div>
-            <div className="record-row">
-              <span>房租 · 本期已付</span>
-              <strong>{formatMoney(Number(summary.rent.paid))}</strong>
-            </div>
-            <div className="record-row">
-              <span>水电 · 实际支付</span>
-              <strong>{formatMoney(Number(summary.utility.paid))}</strong>
-            </div>
-            <div className="record-row">
-              <span>手工支出 · 实际支付</span>
-              <strong>{formatMoney(Number(summary.other.paid))}</strong>
-            </div>
-          </div>
+          <DescriptionList
+            items={[
+              {
+                label: '房租应付',
+                value: formatMoney(Number(summary.rent.payable)),
+              },
+              {
+                label: '房租已付',
+                value: formatMoney(Number(summary.rent.paid)),
+              },
+              {
+                label: '水电实付',
+                value: formatMoney(Number(summary.utility.paid)),
+              },
+              {
+                label: '手工支出实付',
+                value: formatMoney(Number(summary.other.paid)),
+              },
+            ]}
+          />
         )}
       </AsyncContent>
     </Section>

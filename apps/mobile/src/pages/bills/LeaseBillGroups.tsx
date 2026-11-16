@@ -13,7 +13,8 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
-import Section from '../../components/Section';
+import EntityMetrics from '../../components/EntityMetrics';
+import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
 import { buildBillShareText } from '../../lib/bill-share';
@@ -120,7 +121,10 @@ export default function LeaseBillGroups({
 
   return (
     <>
-      <Section title="按租约汇总">
+      <div className="list-content">
+        <div className="page-title">
+          <strong>按租约汇总</strong>
+        </div>
         <p className="empty-hint">
           汇总所有未结账单；待抄表账单暂不计入可收金额，收款按账期从早到晚自动分摊。
         </p>
@@ -135,87 +139,102 @@ export default function LeaseBillGroups({
           empty={!groups.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
-            {groups.map((group) => (
-              <EntityCard
-                key={group.leaseId}
-                title={`${group.apartmentName} · ${group.roomNo}`}
-                subtitle={`${group.tenantName} · ${group.unsettled.length} 笔未结账单`}
-                ariaLabel={`${group.apartmentName} ${group.roomNo} ${group.tenantName} 待收汇总`}
-                status={
-                  group.hasOverdue
-                    ? `逾期 ${group.maxOverdueDays} 天`
-                    : undefined
-                }
-                onClick={() => {
-                  if (
-                    !mutation.isPending &&
-                    canManage &&
-                    !overdue &&
-                    group.collectibleRemaining > 0
-                  ) {
-                    requestId.current = crypto.randomUUID();
-                    setTarget(group);
+          <div className="entity-list">
+            {groups.map((group) => {
+              const canCollect =
+                canManage && !overdue && group.collectibleRemaining > 0;
+              const openCollection = () => {
+                requestId.current = crypto.randomUUID();
+                setTarget(group);
+              };
+              return (
+                <EntityCard
+                  key={group.leaseId}
+                  title={`${group.apartmentName} · ${group.roomNo}`}
+                  subtitle={`${group.tenantName} · ${group.unsettled.length} 笔未结账单`}
+                  status={
+                    group.hasOverdue && (
+                      <StatusTag
+                        status="EXPIRED"
+                        label={`逾期 ${group.maxOverdueDays} 天`}
+                      />
+                    )
                   }
-                }}
-              >
-                <div className="record-row-description">
-                  待收 {formatMoney(group.totalRemaining)} · 可收{' '}
-                  {formatMoney(group.collectibleRemaining)}
-                  {group.pendingCount > 0
-                    ? ` · ${group.pendingCount} 笔待抄表`
-                    : ''}
-                </div>
-                {group.earliestDueDate && (
-                  <div className="record-row-description">
-                    最早截止 {formatDate(group.earliestDueDate)}
-                  </div>
-                )}
-                {canManage && (
-                  <Button
-                    size="small"
-                    disabled={
-                      group.pendingCount > 0 || group.collectibleRemaining <= 0
-                    }
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void shareBill(group);
-                    }}
-                  >
-                    转发账单
-                  </Button>
-                )}
-                <div className="record-list">
-                  {group.unsettled.map((bill) => (
-                    <div className="record-row-description" key={bill.id}>
-                      {bill.name ?? bill.ref} ·{' '}
-                      {billStatusLabels[bill.status] ?? bill.status} ·{' '}
-                      {formatMoney(bill.confirmedAmount - bill.paidAmount)}
+                  {...(canCollect && !mutation.isPending
+                    ? {
+                        ariaLabel: `合并收款 ${group.apartmentName} ${group.roomNo} ${group.tenantName}`,
+                        opensDialog: true,
+                        onClick: openCollection,
+                      }
+                    : { onClick: undefined })}
+                  actions={
+                    canManage && (
+                      <>
+                        <Button
+                          size="small"
+                          disabled={
+                            group.pendingCount > 0 ||
+                            group.collectibleRemaining <= 0
+                          }
+                          onClick={() => void shareBill(group)}
+                        >
+                          转发账单
+                        </Button>
+                        {canCollect && (
+                          <Button
+                            size="small"
+                            color="primary"
+                            loading={
+                              mutation.isPending &&
+                              target?.leaseId === group.leaseId
+                            }
+                            disabled={mutation.isPending}
+                            onClick={openCollection}
+                          >
+                            合并收款
+                          </Button>
+                        )}
+                      </>
+                    )
+                  }
+                >
+                  <EntityMetrics
+                    items={[
+                      {
+                        label: '待收',
+                        value: formatMoney(group.totalRemaining),
+                      },
+                      {
+                        label: '可收',
+                        value: formatMoney(group.collectibleRemaining),
+                      },
+                      {
+                        label: '最早截止',
+                        value: formatDate(group.earliestDueDate),
+                      },
+                    ]}
+                  />
+                  {group.pendingCount > 0 && (
+                    <div className="record-row-description">
+                      {group.pendingCount} 笔待抄表
                     </div>
-                  ))}
-                </div>
-                {canManage && !overdue && group.collectibleRemaining > 0 && (
-                  <Button
-                    size="small"
-                    color="primary"
-                    loading={
-                      mutation.isPending && target?.leaseId === group.leaseId
-                    }
-                    disabled={mutation.isPending}
-                    onClick={() => {
-                      requestId.current = crypto.randomUUID();
-                      setTarget(group);
-                    }}
-                  >
-                    合并收款
-                  </Button>
-                )}
-              </EntityCard>
-            ))}
+                  )}
+                  <div className="record-list">
+                    {group.unsettled.map((bill) => (
+                      <div className="record-row-description" key={bill.id}>
+                        {bill.name ?? bill.ref} ·{' '}
+                        {billStatusLabels[bill.status] ?? bill.status} ·{' '}
+                        {formatMoney(bill.confirmedAmount - bill.paidAmount)}
+                      </div>
+                    ))}
+                  </div>
+                </EntityCard>
+              );
+            })}
           </div>
         </AsyncContent>
         {total > 0 && <CardListLoader query={query} />}
-      </Section>
+      </div>
       <Popup
         visible={target !== null}
         onClose={() => setTarget(null)}

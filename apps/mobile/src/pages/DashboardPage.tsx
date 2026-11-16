@@ -11,6 +11,7 @@ import DashboardStatistics from './DashboardStatistics';
 import DashboardStatisticsDrawer from './DashboardStatisticsDrawer';
 import DashboardActions from './DashboardActions';
 import DashboardReminders from './DashboardReminders';
+import DashboardBillingFailures from './DashboardBillingFailures';
 import { currentMonth, formatMoney } from '../lib/format';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
@@ -86,6 +87,7 @@ export default function DashboardPage() {
           />
         </AsyncContent>
       </DashboardStatisticsDrawer>
+      <DashboardBillingFailures />
       <DashboardActions pendingCount={pendingData?.pendingCount} />
       <DashboardReminders />
       {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (

@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
-import Section from '../components/Section';
 import PageHeader from '../components/PageHeader';
 import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -24,7 +23,10 @@ export default function RemindersPage() {
   return (
     <div className="page">
       {pageHeader}
-      <Section title="业务提醒">
+      <div className="list-content">
+        <div className="page-title">
+          <strong>业务提醒</strong>
+        </div>
         {!allowed ? (
           <p className="empty-hint">当前账号没有查看提醒的权限。</p>
         ) : (
@@ -34,7 +36,7 @@ export default function RemindersPage() {
             empty={!reminders.length}
             onRetry={() => void query.refetch()}
           >
-            <div className="record-list">
+            <div className="entity-list">
               {reminders.map((reminder) => (
                 <EntityCard
                   key={reminder.id}
@@ -48,21 +50,23 @@ export default function RemindersPage() {
                       ? `截止 ${formatDate(reminder.dueDate)}`
                       : '无截止日期'}
                   </div>
-                  <Button
-                    size="small"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void navigate(reminder.path);
-                    }}
-                  >
-                    前往处理
-                  </Button>
+                  <div className="card-actions">
+                    <Button
+                      size="small"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void navigate(reminder.path);
+                      }}
+                    >
+                      前往处理
+                    </Button>
+                  </div>
                 </EntityCard>
               ))}
             </div>
           </AsyncContent>
         )}
-      </Section>
+      </div>
     </div>
   );
 }

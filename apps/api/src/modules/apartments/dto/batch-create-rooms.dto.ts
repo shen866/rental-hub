@@ -16,7 +16,7 @@ export class BatchRoomItemDto {
   @IsNotEmpty()
   roomNo: string;
 
-  /** 户型；缺省按“单间”建档，后续可在房间编辑中补充 */
+  /** 户型；未填写时按“其他”建档 */
   @IsOptional()
   @IsString()
   layout?: string;

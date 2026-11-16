@@ -41,7 +41,7 @@ export default function DashboardReminders() {
         empty={!reminders.length}
         onRetry={() => void query.refetch()}
       >
-        <div className="record-list">
+        <div className="entity-list">
           {reminders.slice(0, REMINDER_LIMIT).map((reminder) => {
             const conflicts = Array.isArray(reminder.metadata?.conflicts)
               ? reminder.metadata.conflicts.length

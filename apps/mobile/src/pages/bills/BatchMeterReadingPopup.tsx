@@ -1,4 +1,5 @@
 import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -42,9 +43,7 @@ export default function BatchMeterReadingPopup({
     mutation: {
       onSuccess: async (response) => {
         setResults(response.data);
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
+        await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

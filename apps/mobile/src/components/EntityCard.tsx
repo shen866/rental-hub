@@ -2,24 +2,56 @@ import { Card } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 
-/** 可进入详情的实体卡片，整卡提供明确的查看语义。 */
+type EntityCardProps = {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  status?: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+} & (
+  | { onClick: () => void; ariaLabel: string; opensDialog?: boolean }
+  | { onClick?: undefined; ariaLabel?: never; opensDialog?: never }
+);
+
+/** 统一列表记录的标题、状态和正文，可按需进入详情。 */
 export default function EntityCard({
   title,
   subtitle,
   status,
   children,
+  actions,
   onClick,
   ariaLabel,
   opensDialog = false,
-}: {
-  title: ReactNode;
-  subtitle?: ReactNode;
-  status?: ReactNode;
-  children?: ReactNode;
-  onClick: () => void;
-  ariaLabel: string;
-  opensDialog?: boolean;
-}) {
+}: EntityCardProps) {
+  const card = (
+    <Card className="entity-card">
+      <div className="entity-card-header">
+        <div>
+          <h3>{title}</h3>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {(status || onClick) && (
+          <div className="entity-card-side">
+            {status}
+            {onClick && <RightOutline />}
+          </div>
+        )}
+      </div>
+      {children}
+      {actions && (
+        <div
+          className="card-actions"
+          onClick={onClick ? (event) => event.stopPropagation() : undefined}
+        >
+          {actions}
+        </div>
+      )}
+    </Card>
+  );
+
+  if (!onClick) return card;
+
   return (
     <div
       className="entity-card-link"
@@ -37,19 +69,7 @@ export default function EntityCard({
         }
       }}
     >
-      <Card className="entity-card">
-        <div className="entity-card-header">
-          <div>
-            <h3>{title}</h3>
-            {subtitle && <p>{subtitle}</p>}
-          </div>
-          <div className="entity-card-side">
-            {status}
-            <RightOutline />
-          </div>
-        </div>
-        {children}
-      </Card>
+      {card}
     </div>
   );
 }

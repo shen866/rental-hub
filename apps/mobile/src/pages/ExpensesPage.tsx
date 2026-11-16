@@ -10,7 +10,6 @@ import {
   useApartmentsControllerListOptions,
   useExpensesControllerCreateManual,
   useExpensesControllerAdjustManual,
-  useExpensesControllerGenerate,
   useExpensesControllerGetById,
   expensesControllerList,
   getExpensesControllerListQueryKey,
@@ -26,6 +25,7 @@ import {
 import AsyncContent from '../components/AsyncContent';
 import DateField from '../components/DateField';
 import EntityPicker from '../components/EntityPicker';
+import EntityMetrics from '../components/EntityMetrics';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
@@ -35,11 +35,9 @@ import { expenseStatusLabels, paymentMethodLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
-import ExpenseBillingFailures from './expenses/ExpenseBillingFailures';
 import ExpenseDetail from './expenses/ExpenseDetail';
 
-type ExpenseAction =
-  'manual' | 'adjust' | 'generate' | 'pay' | 'recover' | 'utility' | null;
+type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
 type ManualFields = {
   apartmentId: string[];
   masterLeaseId?: string[];
@@ -68,7 +66,7 @@ const manualExpenseTypes: ManualExpenseDtoExpenseType[] = [
   '其他',
 ];
 
-/** 应付台账：查看、登记付款、登记经营支出、生成周期应付及作废。 */
+/** 应付台账：查看、登记付款、登记经营支出及作废。 */
 export default function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
@@ -153,9 +151,6 @@ export default function ExpensesPage() {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
   const manual = useExpensesControllerCreateManual({
-    mutation: { onSuccess: refresh, onError },
-  });
-  const generate = useExpensesControllerGenerate({
     mutation: { onSuccess: refresh, onError },
   });
   const pay = useExpensesControllerPay({
@@ -292,26 +287,19 @@ export default function ExpensesPage() {
       <div className="page">
         <ModuleHeader module="finance" />
         <Section title="应付支出">
-          {canManage ? (
+          {canManage && canViewApartments ? (
             <>
               <p className="empty-hint">
-                当前账号可登记支出或生成周期应付，但没有查看已有应付记录的权限。
+                当前账号可登记支出，但没有查看已有应付记录的权限。
               </p>
-              <div className="inline-actions">
-                {canViewApartments && (
-                  <Button onClick={() => openAction('manual')}>登记支出</Button>
-                )}
-                <Button color="primary" onClick={() => openAction('generate')}>
-                  生成应付
-                </Button>
-              </div>
+              <Button onClick={() => openAction('manual')}>登记支出</Button>
             </>
           ) : (
             <p className="empty-hint">当前账号没有查看应付记录的权限。</p>
           )}
         </Section>
         <Popup
-          visible={action !== null}
+          visible={action === 'manual'}
           onClose={() => openAction(null)}
           onMaskClick={() => openAction(null)}
           bodyClassName="bottom-sheet-body"
@@ -319,9 +307,7 @@ export default function ExpensesPage() {
           destroyOnClose
         >
           <div className="form-popup">
-            <h2 className="popup-title">
-              {action === 'manual' ? '登记支出' : '生成周期应付'}
-            </h2>
+            <h2 className="popup-title">登记支出</h2>
             {action === 'manual' && (
               <Form
                 initialValues={{
@@ -426,35 +412,6 @@ export default function ExpensesPage() {
                 </Form.Item>
               </Form>
             )}
-            {action === 'generate' && (
-              <Form
-                onFinish={(values: { masterLeaseId?: string[] }) => {
-                  generate.mutate({
-                    data: values.masterLeaseId?.[0]
-                      ? { masterLeaseId: values.masterLeaseId[0] }
-                      : {},
-                  });
-                }}
-                footer={
-                  <Button
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={generate.isPending}
-                    disabled={generate.isPending}
-                  >
-                    生成应付
-                  </Button>
-                }
-              >
-                <p className="popup-subtitle">不选择合同则处理全部生效合同。</p>
-                {canViewMasterLeases && (
-                  <Form.Item name="masterLeaseId" label="指定拿房合同">
-                    <Selector options={masterLeaseOptions} columns={1} />
-                  </Form.Item>
-                )}
-              </Form>
-            )}
           </div>
         </Popup>
       </div>
@@ -464,67 +421,68 @@ export default function ExpensesPage() {
   return (
     <div className="page">
       <ModuleHeader module="finance" />
-      <Section
-        title="应付支出"
-        extra={<span className="metric-label">{total} 条</span>}
-      >
-        {canManage && (
+      <ExpenseSummaryCard apartmentId={apartmentId[0]} />
+      <div className="list-content">
+        <div className="page-title">
+          <strong>应付支出</strong>
           <div className="inline-actions">
-            {canViewApartments && (
-              <Button onClick={() => openAction('manual')}>登记支出</Button>
-            )}
-            <Button color="primary" onClick={() => openAction('generate')}>
-              生成应付
-            </Button>
-          </div>
-        )}
-        <Tabs
-          activeKey={view}
-          onChange={(key) => {
-            setView(key as ExpensesControllerListView);
-          }}
-        >
-          {views.map((item) => (
-            <Tabs.Tab title={item.title} key={item.key} />
-          ))}
-        </Tabs>
-        {(canViewApartments || masterLeaseId.length > 0) && (
-          <div className="filter-stack">
-            {canViewApartments && (
-              <EntityPicker
-                title="公寓"
-                placeholder="全部公寓"
-                clearable
-                options={apartmentOptions}
-                value={apartmentId}
-                onChange={setApartmentId}
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
-              />
-            )}
-            {(apartmentId.length > 0 || masterLeaseId.length > 0) && (
-              <Button
-                size="small"
-                onClick={() => {
-                  setApartmentId([]);
-                  setMasterLeaseId([]);
-
-                  setSearchParams({}, { replace: true });
-                }}
-              >
-                清除筛选
+            <span className="metric-label">{total} 条</span>
+            {canManage && canViewApartments && (
+              <Button size="small" onClick={() => openAction('manual')}>
+                登记支出
               </Button>
             )}
           </div>
-        )}
+        </div>
+        <div className="filter-panel">
+          <Tabs
+            activeKey={view}
+            onChange={(key) => {
+              setView(key as ExpensesControllerListView);
+            }}
+          >
+            {views.map((item) => (
+              <Tabs.Tab title={item.title} key={item.key} />
+            ))}
+          </Tabs>
+          {(canViewApartments || masterLeaseId.length > 0) && (
+            <div className="filter-controls">
+              {canViewApartments && (
+                <EntityPicker
+                  title="公寓"
+                  placeholder="全部公寓"
+                  clearable
+                  options={apartmentOptions}
+                  value={apartmentId}
+                  onChange={setApartmentId}
+                  loading={apartments.isLoading}
+                  error={apartments.error}
+                  onRetry={() => void apartments.refetch()}
+                />
+              )}
+              {(apartmentId.length > 0 || masterLeaseId.length > 0) && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    setApartmentId([]);
+                    setMasterLeaseId([]);
+
+                    setSearchParams({}, { replace: true });
+                  }}
+                >
+                  清除筛选
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
         <AsyncContent
           loading={query.isLoading}
           error={query.isFetchNextPageError ? null : query.error}
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {expenses.map((expense) => {
               const canPay = expense.status === 'UNPAID';
               const canVoidStatus =
@@ -557,66 +515,74 @@ export default function ExpensesPage() {
                   ariaLabel={`应付 ${origin} ${formatMoney(expense.totalAmount)}`}
                   opensDialog
                   onClick={() => setSelected(expense)}
+                  actions={
+                    canManage &&
+                    (canPay ||
+                      expense.status === 'REFUND_PENDING' ||
+                      canRecordUtilityBill ||
+                      canVoid) && (
+                      <>
+                        {canPay && (
+                          <Button
+                            size="small"
+                            color="primary"
+                            onClick={() => openAction('pay', expense)}
+                          >
+                            付款
+                          </Button>
+                        )}
+                        {expense.status === 'REFUND_PENDING' && (
+                          <Button
+                            size="small"
+                            color="primary"
+                            onClick={() => openAction('recover', expense)}
+                          >
+                            登记追回
+                          </Button>
+                        )}
+                        {canRecordUtilityBill && (
+                          <Button
+                            size="small"
+                            color="primary"
+                            onClick={() => openAction('utility', expense)}
+                          >
+                            补录外部水电账单
+                          </Button>
+                        )}
+                        {canVoid && (
+                          <Button
+                            size="small"
+                            color="danger"
+                            fill="outline"
+                            onClick={() => void confirmVoid(expense)}
+                          >
+                            作废
+                          </Button>
+                        )}
+                      </>
+                    )
+                  }
                 >
-                  <div className="record-row-main">
-                    <span className="record-row-description">
-                      应付 {formatDate(expense.dueDate)} · 已付{' '}
-                      {formatMoney(expense.paidAmount)}
-                    </span>
-                    <strong>{formatMoney(expense.totalAmount)}</strong>
-                  </div>
-                  <div className="inline-actions">
-                    <Button size="small" onClick={() => setSelected(expense)}>
-                      详情
-                    </Button>
-                    {canManage && canPay && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        onClick={() => openAction('pay', expense)}
-                      >
-                        付款
-                      </Button>
-                    )}
-                    {canManage && expense.status === 'REFUND_PENDING' && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        onClick={() => openAction('recover', expense)}
-                      >
-                        登记追回
-                      </Button>
-                    )}
-                    {canManage && canRecordUtilityBill && (
-                      <Button
-                        size="small"
-                        color="primary"
-                        onClick={() => openAction('utility', expense)}
-                      >
-                        补录外部水电账单
-                      </Button>
-                    )}
-                    {canManage && canVoid && (
-                      <Button
-                        size="small"
-                        color="danger"
-                        fill="outline"
-                        onClick={() => void confirmVoid(expense)}
-                      >
-                        作废
-                      </Button>
-                    )}
-                  </div>
+                  <EntityMetrics
+                    items={[
+                      {
+                        label: '应付金额',
+                        value: formatMoney(expense.totalAmount),
+                      },
+                      {
+                        label: '已付金额',
+                        value: formatMoney(expense.paidAmount),
+                      },
+                      { label: '应付日期', value: formatDate(expense.dueDate) },
+                    ]}
+                  />
                 </EntityCard>
               );
             })}
           </div>
         </AsyncContent>
         <CardListLoader query={query} />
-      </Section>
-
-      <ExpenseSummaryCard apartmentId={apartmentId[0]} />
-      <ExpenseBillingFailures canManage={canManage} />
+      </div>
 
       <Popup
         visible={action !== null}
@@ -632,11 +598,9 @@ export default function ExpensesPage() {
               ? action === 'adjust'
                 ? '调整手工支出'
                 : '登记支出'
-              : action === 'generate'
-                ? '生成周期应付'
-                : action === 'recover'
-                  ? '登记超额追回'
-                  : '登记付款'}
+              : action === 'recover'
+                ? '登记超额追回'
+                : '登记付款'}
           </h2>
           {(action === 'manual' || action === 'adjust') && (
             <Form
@@ -769,37 +733,6 @@ export default function ExpensesPage() {
                 </Form.Item>
               )}
             </Form>
-          )}
-          {action === 'generate' && (
-            <>
-              <p className="popup-subtitle">
-                按生效拿房合同生成到期应付；不选择合同则处理全部合同，可重复执行。
-              </p>
-              <Form
-                onFinish={(values: { masterLeaseId?: string[] }) => {
-                  generate.mutate({
-                    data: values.masterLeaseId?.[0]
-                      ? { masterLeaseId: values.masterLeaseId[0] }
-                      : {},
-                  });
-                }}
-                footer={
-                  <Button
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={generate.isPending}
-                    disabled={generate.isPending}
-                  >
-                    生成应付
-                  </Button>
-                }
-              >
-                <Form.Item name="masterLeaseId" label="指定拿房合同">
-                  <Selector options={masterLeaseOptions} columns={1} />
-                </Form.Item>
-              </Form>
-            </>
           )}
           {action === 'pay' && selected && (
             <>

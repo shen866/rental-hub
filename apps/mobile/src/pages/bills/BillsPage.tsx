@@ -1,13 +1,11 @@
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Dialog, Toast } from 'antd-mobile';
+import { Button } from 'antd-mobile';
 import { SearchBar, Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useQueryClient } from '@tanstack/react-query';
 import {
-  useBillsControllerGenerate,
   billsControllerList,
   getBillsControllerListQueryKey,
   useBillsControllerStatusCounts,
@@ -17,24 +15,22 @@ import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import MonthField from '../../components/MonthField';
 import StatusTag from '../../components/StatusTag';
+import ViewSwitch from '../../components/ViewSwitch';
 import { billStatusLabels } from '../../lib/labels';
 import { currentMonth, formatDate, formatMoney } from '../../lib/format';
 import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
-import { getErrorMessage } from '../../lib/format';
-import BillBillingFailures from './BillBillingFailures';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
+import BillReceivablesCard from './BillReceivablesCard';
 
 const tabs = [
-  { key: 'ALL', title: '全部' },
+  { key: 'ALL', title: '未结应收' },
   { key: 'PENDING', title: '待抄表' },
-  { key: 'UNVERIFIED', title: '待确认' },
   { key: 'UNPAID', title: '待收款' },
   { key: 'PARTIAL', title: '部分收款' },
-  { key: 'PAID', title: '已结清' },
   { key: 'REFUND_PENDING', title: '待退款' },
 ];
 const BILLS_PAGE_SIZE = 20;
@@ -44,7 +40,6 @@ export default function BillsPage() {
   const { user } = useAuth();
   const canView = hasPermission(user, 'bill:view');
   const canManage = hasPermission(user, 'bill:manage');
-  const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const initial = params.get('status') ?? 'ALL';
   const [status, setStatus] = useState(
@@ -72,6 +67,7 @@ export default function BillsPage() {
       leaseId: leaseIdFilter,
       status:
         status === 'ALL' ? undefined : (status as BillsControllerListStatus),
+      unsettled: status === 'REFUND_PENDING' ? undefined : true,
       keyword: keyword || undefined,
       overdue: overdue || undefined,
     },
@@ -91,29 +87,6 @@ export default function BillsPage() {
       name: bill.name ?? bill.ref,
       periodStart: bill.periodStart,
     }));
-  const generate = useBillsControllerGenerate({
-    mutation: {
-      onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '到期账单生成完成' });
-        await queryClient.invalidateQueries({
-          queryKey: ['/api/v1/staff/bills'],
-        });
-      },
-      onError: (error) =>
-        Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
-    },
-  });
-  const generateBills = async () => {
-    if (
-      await Dialog.confirm({
-        content: '按各租约的出账日期补出所有到期账单；重复执行不会重复出账。',
-        confirmText: '生成账单',
-        cancelText: '取消',
-      })
-    ) {
-      generate.mutate({ data: {} });
-    }
-  };
   const changeStatus = (key: string) => {
     setStatus(key);
 
@@ -136,48 +109,32 @@ export default function BillsPage() {
   return (
     <div className="page">
       <ModuleHeader module="finance" />
+      {canView && <BillReceivablesCard />}
       <div className="page-title">
         <strong>应收账单</strong>
-        {canManage && (
-          <Button
-            size="small"
-            color="primary"
-            loading={generate.isPending}
-            disabled={generate.isPending}
-            onClick={() => void generateBills()}
-          >
-            生成账单
-          </Button>
-        )}
       </div>
       {!canView ? (
         <Section title="账单">
-          {canManage ? (
-            <p className="empty-hint">
-              当前账号可生成到期账单，但没有查看账单的权限。
-            </p>
-          ) : (
-            <p className="empty-hint">当前账号没有查看账单的权限。</p>
-          )}
+          <p className="empty-hint">当前账号没有查看账单的权限。</p>
         </Section>
       ) : (
         <>
-          <Tabs
-            activeKey={viewMode}
-            onChange={(key) => {
-              setViewMode(key as 'bill' | 'lease');
-            }}
-          >
-            <Tabs.Tab title="按账单" key="bill" />
-            <Tabs.Tab title="按租约汇总" key="lease" />
-          </Tabs>
           <div className="page-title">
+            <ViewSwitch<typeof viewMode>
+              label="账单显示方式"
+              value={viewMode}
+              onChange={setViewMode}
+              options={[
+                { value: 'bill', label: '账单列表' },
+                { value: 'lease', label: '按租约汇总' },
+              ]}
+            />
             <div className="inline-actions">
               {viewMode === 'lease' ? (
                 <strong>{overdue ? '逾期租约' : '所有未结租约'}</strong>
               ) : leaseIdFilter ? (
                 <>
-                  <strong>该租约全部账期</strong>
+                  <strong>该租约未结账单</strong>
                   <Button
                     onClick={() => {
                       const next = new URLSearchParams(params);
@@ -211,17 +168,17 @@ export default function BillsPage() {
                   }}
                 />
               )}
-              {canManage &&
-                viewMode === 'bill' &&
-                status === 'PENDING' &&
-                pendingMeterBills.length > 0 && (
-                  <Button size="small" onClick={() => setBatchMeterOpen(true)}>
-                    批量补录已加载账单读数
-                  </Button>
-                )}
             </div>
           </div>
           <div className="filter-panel">
+            {canManage &&
+              viewMode === 'bill' &&
+              status === 'PENDING' &&
+              pendingMeterBills.length > 0 && (
+                <Button size="small" onClick={() => setBatchMeterOpen(true)}>
+                  批量补录已加载账单读数
+                </Button>
+              )}
             <SearchBar
               placeholder="搜索房间号或租客"
               value={keyword}
@@ -273,7 +230,7 @@ export default function BillsPage() {
                 empty={!bills.length}
                 onRetry={() => void query.refetch()}
               >
-                <div>
+                <div className="entity-list">
                   {bills.map((bill) => (
                     <EntityCard
                       key={bill.id}
@@ -285,12 +242,9 @@ export default function BillsPage() {
                           label={billStatusLabels[bill.status]}
                         />
                       }
-                      onClick={() => {
-                        if (bill.status !== 'UNVERIFIED')
-                          setSelectedId(bill.id);
-                      }}
+                      onClick={() => setSelectedId(bill.id)}
                       ariaLabel={`查看账单${bill.name ?? bill.ref}`}
-                      opensDialog={bill.status !== 'UNVERIFIED'}
+                      opensDialog
                     >
                       <div className="entity-metrics">
                         <div className="metric">
@@ -329,7 +283,6 @@ export default function BillsPage() {
                 </div>
               </AsyncContent>
               {total > 0 && <CardListLoader query={query} />}
-              <BillBillingFailures canManage={canManage} />
               <BatchMeterReadingPopup
                 bills={pendingMeterBills}
                 visible={batchMeterOpen}

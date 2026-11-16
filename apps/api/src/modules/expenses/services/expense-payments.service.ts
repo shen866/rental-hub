@@ -15,7 +15,9 @@ import {
   LessThan,
   MoreThanOrEqual,
   Not,
+  type FindOptionsWhere,
 } from 'typeorm';
+import type { ListDisbursementsQueryDto } from '../dto/list-disbursements-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { dayRangeOf } from '../../../common/utils/date.util';
 import {
@@ -236,34 +238,44 @@ export class ExpensePaymentsService {
     return (error as { code?: string } | null)?.code === '23505';
   }
 
-  /** 付款记录列表（分页，按付款时间倒序，可按方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
-  async list(
-    method?: PaymentMethod,
-    paidFrom?: string,
-    paidTo?: string,
-    page?: number,
-    pageSize?: number,
-  ): Promise<PaginatedResult<Disbursement>> {
+  /** 付款记录列表（分页，按付款时间倒序，可按公寓、方式与付款时间范围筛选；含应付/拿房合同/公寓/房东与操作人；操作人敏感字段不下发） */
+  async list({
+    apartmentId,
+    method,
+    paidFrom,
+    paidTo,
+    page,
+    pageSize,
+  }: ListDisbursementsQueryDto): Promise<PaginatedResult<Disbursement>> {
     const paidAtRange = dayRangeOf(paidFrom, paidTo);
+    const where: FindOptionsWhere<Disbursement> = {
+      ...(method ? { method } : {}),
+      ...(paidAtRange
+        ? {
+            paidAt: And(
+              MoreThanOrEqual(paidAtRange.from),
+              LessThan(paidAtRange.to),
+            ),
+          }
+        : {}),
+    };
     const result = await paginate(
       this.disbursements(),
       {
-        where: {
-          ...(method ? { method } : {}),
-          ...(paidAtRange
-            ? {
-                paidAt: And(
-                  MoreThanOrEqual(paidAtRange.from),
-                  LessThan(paidAtRange.to),
-                ),
-              }
-            : {}),
-        },
+        where: apartmentId
+          ? [
+              { ...where, expense: { apartmentId } },
+              { ...where, expense: { masterLease: { apartmentId } } },
+            ]
+          : where,
         relations: {
-          expense: { masterLease: { apartment: true, landlord: true } },
+          expense: {
+            apartment: true,
+            masterLease: { apartment: true, landlord: true },
+          },
           paidBy: true,
         },
-        order: { paidAt: 'DESC' },
+        order: { paidAt: 'DESC', id: 'DESC' },
       },
       page,
       pageSize,

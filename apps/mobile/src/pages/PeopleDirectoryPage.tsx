@@ -159,41 +159,45 @@ export default function PeopleDirectoryPage({
   return (
     <div className="page">
       {pageHeader}
-      <Section
-        title={`${title}档案`}
-        extra={<span className="metric-label">共 {total} 位</span>}
-      >
-        {canView && (
-          <SearchBar
-            placeholder={`搜索${title}姓名或手机号`}
-            value={keyword}
-            onChange={(value) => {
-              setKeyword(value);
-            }}
-          />
-        )}
-        {canView && !isLandlord && (
+      <div className="list-content">
+        <div className="page-title">
+          <strong>{`${title}档案`}</strong>
           <div className="inline-actions">
-            <span>仅看待补录</span>
-            <Switch
-              checked={onlyPlaceholder}
-              onChange={(checked) => {
-                setOnlyPlaceholder(checked);
+            {canView && <span className="metric-label">共 {total} 位</span>}
+            {canManage && (
+              <Button
+                size="small"
+                color="primary"
+                onClick={() => {
+                  setEditing(null);
+                  setVisible(true);
+                }}
+              >
+                新增{title}
+              </Button>
+            )}
+          </div>
+        </div>
+        {canView && (
+          <div className="filter-panel">
+            <SearchBar
+              placeholder={`搜索${title}姓名或手机号`}
+              value={keyword}
+              onChange={(value) => {
+                setKeyword(value);
               }}
             />
-          </div>
-        )}
-        {canManage && (
-          <div className="inline-actions">
-            <Button
-              color="primary"
-              onClick={() => {
-                setEditing(null);
-                setVisible(true);
-              }}
-            >
-              新增{title}
-            </Button>
+            {!isLandlord && (
+              <div className="inline-actions">
+                <span>仅看待补录</span>
+                <Switch
+                  checked={onlyPlaceholder}
+                  onChange={(checked) => {
+                    setOnlyPlaceholder(checked);
+                  }}
+                />
+              </div>
+            )}
           </div>
         )}
         {canView && (
@@ -203,7 +207,7 @@ export default function PeopleDirectoryPage({
             empty={!items.length}
             onRetry={() => void refetch()}
           >
-            <div className="record-list">
+            <div className="entity-list">
               {items.map((person) => (
                 <EntityCard
                   key={person.id}
@@ -227,7 +231,7 @@ export default function PeopleDirectoryPage({
           </AsyncContent>
         )}
         {canView && <CardListLoader query={active} />}
-      </Section>
+      </div>
       <PersonFormPopup
         kind={kind}
         canManage={canManage}

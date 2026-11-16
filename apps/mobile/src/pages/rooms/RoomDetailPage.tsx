@@ -8,12 +8,15 @@ import {
   useLeasesControllerList,
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
+import LeaseBillCard from '../leases/LeaseBillCard';
+import EntityCard from '../../components/EntityCard';
+import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
-import { billStatusLabels, leaseStatusLabels } from '../../lib/labels';
+import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
@@ -99,26 +102,13 @@ export default function RoomDetailPage() {
                   empty={!bills.length}
                   onRetry={() => void billsQuery.refetch()}
                 >
-                  <div className="record-list">
+                  <div className="entity-list">
                     {bills.map((bill) => (
-                      <button
-                        className="record-row record-row-main full-width"
+                      <LeaseBillCard
                         key={bill.id}
+                        bill={bill}
                         onClick={() => setBillId(bill.id)}
-                      >
-                        <div>
-                          <div className="record-row-title">
-                            {bill.name ?? bill.ref}
-                          </div>
-                          <div className="record-row-description">
-                            截止 {formatDate(bill.dueDate)} ·{' '}
-                            {billStatusLabels[bill.status]}
-                          </div>
-                        </div>
-                        <div className="record-row-amount">
-                          {formatMoney(bill.totalAmount)} <RightOutline />
-                        </div>
-                      </button>
+                      />
                     ))}
                   </div>
                 </AsyncContent>
@@ -205,35 +195,39 @@ export default function RoomDetailPage() {
               )}
             {canViewLease && history.length > 0 && (
               <Section title="历史租约记录">
-                <div className="record-list">
+                <div className="entity-list">
                   {history.map((lease) => (
-                    <button
-                      className="record-row full-width"
+                    <EntityCard
                       key={lease.id}
-                      onClick={() => void navigate(`/leases/${lease.id}`)}
-                    >
-                      <div className="record-row-main">
-                        <div>
-                          <div className="record-row-title">
-                            {lease.tenant?.name ?? lease.ref}
-                          </div>
-                          <div className="record-row-description">
-                            {formatDate(lease.startDate)} 至{' '}
-                            {formatDate(lease.endDate)}
-                          </div>
-                        </div>
+                      title={lease.tenant?.name ?? lease.ref}
+                      subtitle={`${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`}
+                      status={
                         <StatusTag
                           status={lease.status}
                           label={leaseStatusLabels[lease.status]}
                         />
-                      </div>
-                      <div className="record-row-description">
-                        租金 {formatMoney(lease.rentAmount)} · 附加费{' '}
-                        {formatMoney(
-                          lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
-                        )}
-                      </div>
-                    </button>
+                      }
+                      onClick={() => void navigate(`/leases/${lease.id}`)}
+                      ariaLabel={`查看合同 ${lease.ref}`}
+                    >
+                      <EntityMetrics
+                        items={[
+                          {
+                            label: '每期租金',
+                            value: formatMoney(lease.rentAmount),
+                          },
+                          {
+                            label: '附加费',
+                            value: formatMoney(
+                              lease.fees.reduce(
+                                (sum, fee) => sum + fee.amount,
+                                0,
+                              ),
+                            ),
+                          },
+                        ]}
+                      />
+                    </EntityCard>
                   ))}
                 </div>
               </Section>

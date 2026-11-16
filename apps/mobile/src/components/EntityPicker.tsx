@@ -1,6 +1,6 @@
 import { CheckList, Popup } from 'antd-mobile';
 import { SearchBar } from './FieldControls';
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import AsyncContent from './AsyncContent';
 import FieldTrigger from './FieldTrigger';
 
@@ -13,6 +13,10 @@ export default function EntityPicker({
   value = [],
   onChange,
   placeholder = '请选择',
+  searchPlaceholder = `搜索${title}`,
+  onSearch,
+  selectedOption,
+  listFooter,
   clearable = false,
   loading = false,
   error,
@@ -23,6 +27,10 @@ export default function EntityPicker({
   value?: string[];
   onChange?: (value: string[]) => void;
   placeholder?: string;
+  searchPlaceholder?: string;
+  onSearch?: (keyword: string) => void;
+  selectedOption?: EntityOption;
+  listFooter?: ReactNode;
   clearable?: boolean;
   loading?: boolean;
   error?: unknown;
@@ -31,12 +39,22 @@ export default function EntityPicker({
   const [visible, setVisible] = useState(false);
   const [keyword, setKeyword] = useState('');
   const titleId = useId();
-  const selected = options.find((option) => option.value === value[0]);
-  const filtered = options.filter((option) =>
-    option.label
-      .toLocaleLowerCase()
-      .includes(keyword.trim().toLocaleLowerCase()),
-  );
+  const optionsRef = useRef<HTMLDivElement>(null);
+  const selected =
+    options.find((option) => option.value === value[0]) ??
+    (selectedOption?.value === value[0] ? selectedOption : undefined);
+  const filtered = onSearch
+    ? options
+    : options.filter((option) =>
+        option.label
+          .toLocaleLowerCase()
+          .includes(keyword.trim().toLocaleLowerCase()),
+      );
+  const search = (next: string) => {
+    setKeyword(next);
+    if (optionsRef.current) optionsRef.current.scrollTop = 0;
+    onSearch?.(next.trim());
+  };
   return (
     <>
       <FieldTrigger
@@ -44,7 +62,7 @@ export default function EntityPicker({
         aria-label={`${title}：${selected?.label ?? placeholder}`}
         aria-expanded={visible}
         onClick={() => {
-          setKeyword('');
+          search('');
           setVisible(true);
         }}
       >
@@ -68,11 +86,11 @@ export default function EntityPicker({
             {title}
           </h2>
           <SearchBar
-            placeholder={`搜索${title}`}
+            placeholder={searchPlaceholder}
             value={keyword}
-            onChange={setKeyword}
+            onChange={search}
           />
-          <div className="entity-picker-options">
+          <div ref={optionsRef} className="entity-picker-options">
             <AsyncContent loading={loading} error={error} onRetry={onRetry}>
               <CheckList
                 value={clearable && !value.length ? [''] : value}
@@ -96,6 +114,7 @@ export default function EntityPicker({
                 </p>
               )}
             </AsyncContent>
+            {listFooter}
           </div>
         </div>
       </Popup>

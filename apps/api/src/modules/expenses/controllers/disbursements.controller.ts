@@ -36,13 +36,7 @@ export class DisbursementsController {
   @ApiOkResponse({ type: PaginatedResponse(Disbursement) })
   @ApiOperation({ summary: '付款记录列表（可按付款方式与付款时间范围筛选）' })
   list(@Query() query: ListDisbursementsQueryDto) {
-    return this.expensePayments.list(
-      query.method,
-      query.paidFrom,
-      query.paidTo,
-      query.page,
-      query.pageSize,
-    );
+    return this.expensePayments.list(query);
   }
 
   @Post(':id/reverse')

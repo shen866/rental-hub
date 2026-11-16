@@ -1,7 +1,7 @@
 import { Popup } from 'antd-mobile';
 import { useRolesControllerPermissionHistory } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
+import EntityCard from '../../components/EntityCard';
 import { formatDateTime } from '../../lib/format';
 
 export default function RolePermissionHistoryPopup({
@@ -35,11 +35,12 @@ export default function RolePermissionHistoryPopup({
           empty={!history.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {history.map((entry) => (
-              <Section
+              <EntityCard
                 key={entry.id}
-                title={`${entry.reason} · ${formatDateTime(entry.createdAt)}`}
+                title={entry.reason}
+                subtitle={formatDateTime(entry.createdAt)}
               >
                 <p className="record-row-description">
                   变更前：{entry.before.join('、') || '无权限'}
@@ -47,7 +48,7 @@ export default function RolePermissionHistoryPopup({
                 <p className="record-row-description">
                   变更后：{entry.after.join('、') || '无权限'}
                 </p>
-              </Section>
+              </EntityCard>
             ))}
           </div>
         </AsyncContent>

@@ -132,7 +132,7 @@ describe('RoomsService', () => {
     const rooms = [
       { roomNo: '101', layout: '一室一厅' },
       { roomNo: '101', layout: '两室一厅' },
-      { roomNo: '102', layout: '一室一厅' },
+      { roomNo: '102' },
       { roomNo: '103', layout: '单间' },
     ];
 
@@ -145,7 +145,7 @@ describe('RoomsService', () => {
       });
       expect(roomsRepository.save).toHaveBeenCalledWith([
         expect.objectContaining({ roomNo: '101', layout: '一室一厅' }),
-        expect.objectContaining({ roomNo: '102' }),
+        expect.objectContaining({ roomNo: '102', layout: '其他' }),
       ]);
       expect(created).toHaveLength(2);
     });

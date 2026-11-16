@@ -5,7 +5,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  useRoomsControllerListOptions,
   useWorkOrdersControllerAssign,
   useWorkOrdersControllerCancel,
   useWorkOrdersControllerComplete,
@@ -20,6 +19,7 @@ import StatusTag from '../components/StatusTag';
 import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import WorkOrderRoomField from './work-orders/WorkOrderRoomField';
 
 type EditorMode = 'create' | 'assign' | 'complete' | null;
 
@@ -45,10 +45,6 @@ export default function WorkOrdersPage() {
   const query = useWorkOrdersControllerList(undefined, {
     query: { enabled: canView },
   });
-  const rooms = useRoomsControllerListOptions(
-    { pageSize: 1000 },
-    { query: { enabled: canManage && canViewRooms } },
-  );
   const refresh = async () => {
     await queryClient.invalidateQueries();
     setMode(null);
@@ -70,10 +66,6 @@ export default function WorkOrdersPage() {
     mutation: { onSuccess: refresh, onError },
   });
   const items = query.data?.data ?? [];
-  const roomOptions = (rooms.data?.data.items ?? []).map((room) => ({
-    label: `${room.apartmentName} ${room.roomNo}`,
-    value: room.id,
-  }));
   const open = (next: EditorMode, order?: WorkOrder) => {
     setSelected(order ?? null);
     setMode(next);
@@ -159,7 +151,7 @@ export default function WorkOrdersPage() {
                 label="房间"
                 rules={[{ required: true }]}
               >
-                <Selector options={roomOptions} />
+                <WorkOrderRoomField />
               </Form.Item>
               <Form.Item name="type" label="类型">
                 <Selector
@@ -192,15 +184,19 @@ export default function WorkOrdersPage() {
       <div className="list-content">
         <div className="page-title">
           <strong>维修保洁工单</strong>
-          <span className="metric-label">{items.length} 条</span>
-        </div>
-        {canManage && canViewRooms && (
           <div className="inline-actions">
-            <Button color="primary" onClick={() => open('create')}>
-              登记工单
-            </Button>
+            <span className="metric-label">{items.length} 条</span>
+            {canManage && canViewRooms && (
+              <Button
+                size="small"
+                color="primary"
+                onClick={() => open('create')}
+              >
+                登记工单
+              </Button>
+            )}
           </div>
-        )}
+        </div>
         {canManage && !canViewRooms && (
           <p className="empty-hint">
             登记工单还需要房间查看权限，当前账号仍可处理已有工单。
@@ -213,7 +209,7 @@ export default function WorkOrdersPage() {
           emptyDescription="登记 → 派单 → 完工 → 费用归属。费用可由经营方或租客承担。"
           onRetry={() => void query.refetch()}
         >
-          <div className="record-list">
+          <div className="entity-list">
             {items.map((order) => (
               <EntityCard
                 key={order.id}
@@ -228,6 +224,37 @@ export default function WorkOrdersPage() {
                 ariaLabel={`工单 ${order.description}`}
                 opensDialog
                 onClick={() => setSelected(order)}
+                actions={
+                  (Boolean(order.billId && canViewBills) ||
+                    Boolean(order.expenseId && canViewExpenses)) && (
+                    <>
+                      {order.billId && canViewBills && (
+                        <Button
+                          size="small"
+                          fill="outline"
+                          onClick={() =>
+                            void navigate(`/bills?billId=${order.billId}`)
+                          }
+                        >
+                          查看关联应收账单
+                        </Button>
+                      )}
+                      {order.expenseId && canViewExpenses && (
+                        <Button
+                          size="small"
+                          fill="outline"
+                          onClick={() =>
+                            void navigate(
+                              `/expenses?expenseId=${order.expenseId}`,
+                            )
+                          }
+                        >
+                          查看关联应付费用
+                        </Button>
+                      )}
+                    </>
+                  )
+                }
               >
                 <div className="record-row-description">
                   {order.assignee ? `执行人：${order.assignee} · ` : ''}
@@ -238,30 +265,6 @@ export default function WorkOrdersPage() {
                     费用 {formatMoney(order.cost)} · 承担方{' '}
                     {order.costBearer === 'TENANT' ? '租客' : '经营方'}
                   </div>
-                )}
-                {order.billId && canViewBills && (
-                  <Button
-                    size="small"
-                    fill="outline"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void navigate(`/bills?billId=${order.billId}`);
-                    }}
-                  >
-                    查看关联应收账单
-                  </Button>
-                )}
-                {order.expenseId && canViewExpenses && (
-                  <Button
-                    size="small"
-                    fill="outline"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void navigate(`/expenses?expenseId=${order.expenseId}`);
-                    }}
-                  >
-                    查看关联应付费用
-                  </Button>
                 )}
               </EntityCard>
             ))}
@@ -314,7 +317,7 @@ export default function WorkOrdersPage() {
                   label="房间"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={roomOptions} columns={1} />
+                  <WorkOrderRoomField />
                 </Form.Item>
                 <Form.Item name="type" label="类型">
                   <Selector

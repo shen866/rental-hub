@@ -1,5 +1,6 @@
 import { BadRequestException, INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { DataSource } from 'typeorm';
 import {
   Apartment,
@@ -10,6 +11,7 @@ import {
   RoomStatus,
 } from '../src/modules/apartments/entities/room.entity';
 import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
+import { Payment } from '../src/modules/bills/entities/payment.entity';
 import {
   Checkout,
   CheckoutStatus,
@@ -20,8 +22,10 @@ import {
 } from '../src/modules/checkouts/entities/settlement.entity';
 import { CHECKOUT_ALL_ACCESS } from '../src/modules/checkouts/services/checkout-access';
 import { CheckoutVoidService } from '../src/modules/checkouts/services/checkout-void.service';
+import { Disbursement } from '../src/modules/expenses/entities/disbursement.entity';
 import {
   Expense,
+  ExpenseSource,
   ExpenseStatus,
 } from '../src/modules/expenses/entities/expense.entity';
 import { ExpensePaymentsService } from '../src/modules/expenses/services/expense-payments.service';
@@ -52,11 +56,14 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let operatorId: string;
+  let headers: Record<string, string>;
 
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    operatorId = (await createUserAndOrg(app)).userId;
+    const account = await createUserAndOrg(app);
+    operatorId = account.userId;
+    headers = account.headers;
   });
 
   afterAll(async () => {
@@ -146,6 +153,104 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     });
     return { checkout, settlement };
   }
+
+  it('按公寓筛选收付款流水，并在筛选后统计总数和分页', async () => {
+    const fixture = await createPropertyFixture();
+    const other = await createPropertyFixture();
+    const paidAt = date('2026-11-16');
+    const method = PaymentMethod.BANK_TRANSFER;
+    const expenseRepository = dataSource.getRepository(Expense);
+    for (const property of [fixture, other]) {
+      const lease = await createLease(property, LeaseStatus.ACTIVE);
+      await dataSource.getRepository(Payment).save({
+        leaseId: lease.id,
+        recordedById: operatorId,
+        amount: 100,
+        method,
+        paidAt,
+      });
+      const expenses = await expenseRepository.save(
+        expenseRepository.create([
+          {
+            source: ExpenseSource.CONTRACT,
+            masterLeaseId: property.masterLease.id,
+            billingDate: paidAt,
+            periodStart: paidAt,
+            dueDate: paidAt,
+          },
+          {
+            source: ExpenseSource.MANUAL,
+            apartmentId: property.apartment.id,
+            expenseCategory: '维修',
+            occurredDate: paidAt,
+            billingDate: paidAt,
+            periodStart: paidAt,
+            dueDate: paidAt,
+          },
+        ]),
+      );
+      await dataSource.getRepository(Disbursement).save(
+        expenses.map((expense) => ({
+          expenseId: expense.id,
+          paidById: operatorId,
+          amount: 100,
+          method,
+          paidAt,
+        })),
+      );
+    }
+
+    const client = request(app.getHttpServer());
+    const query = {
+      apartmentId: fixture.apartment.id,
+      method,
+      paidFrom: '2026-11-16',
+      paidTo: '2026-11-16',
+      pageSize: 1,
+    };
+    const disbursementCases = [
+      { filters: {}, total: 4 },
+      { filters: { apartmentId: query.apartmentId }, total: 2 },
+      { filters: { method }, total: 4 },
+      { filters: { paidFrom: query.paidFrom, paidTo: query.paidTo }, total: 4 },
+    ];
+    for (const { filters, total } of disbursementCases) {
+      const response = await client
+        .get('/api/v1/staff/disbursements')
+        .set(headers)
+        .query(filters)
+        .expect(200);
+      expect(response.body.data.total).toBe(total);
+    }
+    const payments = await client
+      .get('/api/v1/staff/payments')
+      .set(headers)
+      .query(query)
+      .expect(200);
+    expect(payments.body.data).toMatchObject({
+      total: 1,
+      items: [{ lease: { room: { apartmentId: fixture.apartment.id } } }],
+    });
+    const sources: ExpenseSource[] = [];
+    for (const page of [1, 2]) {
+      const disbursements = await client
+        .get('/api/v1/staff/disbursements')
+        .set(headers)
+        .query({ ...query, page })
+        .expect(200);
+      expect(disbursements.body.data.total).toBe(2);
+      expect(disbursements.body.data.items).toHaveLength(1);
+      const { expense } = disbursements.body.data.items[0] as Disbursement;
+      expect(expense.apartment?.id ?? expense.masterLease?.apartmentId).toBe(
+        fixture.apartment.id,
+      );
+      sources.push(expense.source);
+    }
+    expect(sources.sort()).toEqual([
+      ExpenseSource.CONTRACT,
+      ExpenseSource.MANUAL,
+    ]);
+  });
 
   it('期初部分已付在继续付款和刷新后保留，最终金额与 PAID 正确', async () => {
     const fixture = await createPropertyFixture();

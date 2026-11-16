@@ -18,6 +18,7 @@ import {
   LessThan,
   MoreThanOrEqual,
 } from 'typeorm';
+import type { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { paginate } from '../../../common/utils/paginate';
 import { dayRangeOf } from '../../../common/utils/date.util';
@@ -270,14 +271,15 @@ export class PaymentsService {
     return (error as { code?: string } | null)?.code === '23505';
   }
 
-  /** 收款记录列表（按收款时间倒序，可按方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
-  async list(
-    method?: PaymentMethod,
-    paidFrom?: string,
-    paidTo?: string,
-    page?: number,
-    pageSize?: number,
-  ): Promise<PaginatedResult<Payment>> {
+  /** 收款记录列表（按收款时间倒序，可按公寓、方式与收款时间范围筛选；含账单/租约/房间/租客与操作人；操作人敏感字段不下发） */
+  async list({
+    apartmentId,
+    method,
+    paidFrom,
+    paidTo,
+    page,
+    pageSize,
+  }: ListPaymentsQueryDto): Promise<PaginatedResult<Payment>> {
     const paidAtRange = dayRangeOf(paidFrom, paidTo);
     const result = await paginate(
       this.payments(),
@@ -293,6 +295,7 @@ export class PaymentsService {
               }
             : {}),
           lease: {
+            ...(apartmentId ? { room: { apartmentId } } : {}),
             importHandover: Raw(
               (alias) =>
                 `(${alias} IS NULL OR ${alias} @> '{"managementStatus":"MANAGED"}'::jsonb)`,
@@ -304,7 +307,7 @@ export class PaymentsService {
           lease: { room: { apartment: true }, tenant: true },
           recordedBy: true,
         },
-        order: { paidAt: 'DESC' },
+        order: { paidAt: 'DESC', id: 'DESC' },
       },
       page,
       pageSize,
