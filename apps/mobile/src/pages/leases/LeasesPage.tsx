@@ -108,9 +108,9 @@ export default function LeasesPage() {
           <Button
             size="small"
             color="primary"
-            onClick={() => void navigate('/leases/new')}
+            onClick={() => void navigate('/rooms?status=VACANT')}
           >
-            新建租约
+            房间速览
           </Button>
         )}
       </div>

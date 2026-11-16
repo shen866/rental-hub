@@ -1,10 +1,10 @@
 import { Badge, Card } from 'antd-mobile';
 import {
-  AddOutline,
   AppstoreOutline,
   BillOutline,
   CalendarOutline,
   FileOutline,
+  HandPayCircleOutline,
   PayCircleOutline,
   SetOutline,
   TeamOutline,
@@ -12,6 +12,7 @@ import {
 } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
+  useExpensesControllerList,
   useRemindersControllerList,
   useWorkOrdersControllerList,
 } from '@rental-hub/api-client';
@@ -21,14 +22,14 @@ import { canOpenReminder } from '../lib/reminders';
 
 const shortcuts = [
   {
-    title: '新签租约',
-    path: '/leases/new',
-    icon: <AddOutline />,
-  },
-  {
     title: '待收款',
     path: '/bills?status=UNPAID',
     icon: <PayCircleOutline />,
+  },
+  {
+    title: '待付款',
+    path: '/expenses?view=UNPAID',
+    icon: <HandPayCircleOutline />,
   },
   { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
   { title: '登记工单', path: '/work-orders', icon: <SetOutline /> },
@@ -36,6 +37,18 @@ const shortcuts = [
     title: '退房结算',
     path: '/checkouts?status=INSPECTED',
     icon: <FileOutline />,
+  },
+  {
+    title: '房间速览',
+    path: '/rooms',
+    icon: <AppstoreOutline />,
+    permissions: ['room:view'],
+  },
+  {
+    title: '预订记录',
+    path: '/bookings',
+    icon: <CalendarOutline />,
+    permissions: ['lease:view', 'lease:manage'],
   },
   {
     title: '租客档案',
@@ -55,18 +68,6 @@ const shortcuts = [
     icon: <UnorderedListOutline />,
     permissions: ['investment:view', 'investment:manage'],
   },
-  {
-    title: '房间速览',
-    path: '/rooms',
-    icon: <AppstoreOutline />,
-    permissions: ['room:view'],
-  },
-  {
-    title: '预订记录',
-    path: '/bookings',
-    icon: <CalendarOutline />,
-    permissions: ['lease:view', 'lease:manage'],
-  },
 ];
 
 /** 快捷入口展示当前待办数量，不受经营月份筛选影响。 */
@@ -77,6 +78,13 @@ export default function DashboardActions({
 }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const canPay =
+    hasPermission(user, 'expense:view') &&
+    hasPermission(user, 'expense:manage');
+  const unpaidExpenses = useExpensesControllerList(
+    { status: 'UNPAID', pageSize: 1 },
+    { query: { enabled: canPay, select: ({ data }) => data.total } },
+  );
   const remindersQuery = useRemindersControllerList({
     query: { enabled: hasPermission(user, 'reminder:view') },
   });
@@ -88,6 +96,7 @@ export default function DashboardActions({
   );
   const counts: Record<string, number> = {
     待收款: pendingCount ?? 0,
+    待付款: unpaidExpenses.data ?? 0,
     抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
     退房结算: reminders.filter((item) => item.type === 'CHECKOUT_PENDING')
       .length,
@@ -100,14 +109,11 @@ export default function DashboardActions({
       return item.permissions.some((permission) =>
         hasPermission(user, permission),
       );
-    if (item.title === '新签租约')
-      return (
-        hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage')
-      );
     if (item.title === '待收款')
       return (
         hasPermission(user, 'bill:view') && hasPermission(user, 'bill:manage')
       );
+    if (item.title === '待付款') return canPay;
     if (item.title === '抄水电')
       return (
         hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
