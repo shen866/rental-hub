@@ -51,10 +51,9 @@ export class SignLeaseService {
         dto,
         masterLease,
       );
-      await this.roomLifecycle.reserveRoom(
+      await this.roomLifecycle.occupyRoomForLease(
         manager,
         room.id,
-        null,
         lease.startDate,
         lease.endDate ?? undefined,
       );

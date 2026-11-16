@@ -108,7 +108,7 @@ export class LeaseQueryService {
     return this.findByApartmentStatuses(apartmentId, EFFECTIVE_LEASE_STATUSES);
   }
 
-  /** 上游退出使用占用口径，包含待首款预定与退租中的租约。 */
+  /** 上游退出使用占用口径，包含待首款与退租中的租约。 */
   findOccupyingByApartment(apartmentId: string): Promise<Lease[]> {
     return this.findByApartmentStatuses(apartmentId, OCCUPYING_LEASE_STATUSES);
   }

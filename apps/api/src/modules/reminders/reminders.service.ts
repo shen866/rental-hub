@@ -59,7 +59,7 @@ export class RemindersService {
         }),
         this.dataSource.getRepository(Room).find({
           where: {
-            status: In([RoomStatus.VACANT, RoomStatus.PREPARING]),
+            status: RoomStatus.VACANT,
             vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
           },
           relations: { apartment: true },

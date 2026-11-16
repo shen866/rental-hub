@@ -15,6 +15,7 @@ export interface ImportColumnDescriptor {
   numeric?: boolean;
   date?: boolean;
   required?: boolean;
+  note?: string;
 }
 
 /** 行字段取值类型：字符串字段 / 数字字段，解析后统一为这两种 */

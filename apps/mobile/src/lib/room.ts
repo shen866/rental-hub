@@ -21,9 +21,5 @@ export function compareRoomsByFloorAndNumber(
 
 /** 兼容只提供房间状态的旧记录。 */
 export function isRoomRented(room: Room) {
-  return (
-    room.rentalStatus === 'RENTED' ||
-    room.status === 'OCCUPIED' ||
-    room.status === 'RESERVED'
-  );
+  return room.rentalStatus === 'RENTED' || room.status === 'OCCUPIED';
 }

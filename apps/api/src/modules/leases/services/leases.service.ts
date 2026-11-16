@@ -428,7 +428,7 @@ export class LeasesService {
     return this.getById(id);
   }
 
-  /** 管理员只能作废草稿或待首款租约，账单与预定在同一事务内回滚。 */
+  /** 管理员只能作废草稿或待首款租约，账单与房间占用在同一事务内回滚。 */
   async void(id: string): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       // 与收款共用租约→账单锁序，并以锁后状态作为唯一迁移依据。
@@ -472,7 +472,8 @@ export class LeasesService {
       if (!updated.affected) {
         throw new BadRequestException('租约状态已变化，请刷新后重试');
       }
-      await this.roomLifecycle.releaseExpiredReservation(manager, lease.roomId);
+      if (lease.status === LeaseStatus.PENDING_PAYMENT)
+        await this.roomLifecycle.releaseRoom(manager, lease.roomId);
     });
   }
 }

@@ -1,0 +1,76 @@
+.room-matrix {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
+  gap: 6px;
+}
+
+.room-cell {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: 48px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.room-cell-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  max-width: 100%;
+  font-size: 14px;
+  line-height: 18px;
+}
+
+.room-cell-heading strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.room-cell-heading svg {
+  flex-shrink: 0;
+  color: var(--adm-color-warning);
+  font-size: 12px;
+}
+
+.room-cell-status {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.room-cell[data-rented='true'] {
+  border-color: #b9dfc8;
+  background: #edf9f1;
+}
+
+.room-cell[data-rented='true'] .room-cell-status {
+  color: var(--adm-color-success);
+}
+
+.room-cell[data-maintaining='true'] {
+  border-color: #f2d49a;
+}
+
+.room-matrix[data-listing-info='true'] {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: 80px;
+}
+
+.room-cell-rent {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 15px;
+  overflow-wrap: anywhere;
+}

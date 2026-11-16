@@ -8,6 +8,8 @@ import ApartmentOperationsPage from './pages/ApartmentOperationsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
 import RoomDetailPage from './pages/rooms/RoomDetailPage';
+import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
+import BookingsPage from './pages/bookings/BookingsPage';
 import BillsPage from './pages/bills/BillsPage';
 import BillReminderRedirect from './pages/bills/BillReminderRedirect';
 import LeasesPage from './pages/leases/LeasesPage';
@@ -105,6 +107,8 @@ export default function App() {
                     path="/apartments/:id"
                     element={<ApartmentDetailPage />}
                   />
+                  <Route path="/rooms" element={<RoomOverviewPage />} />
+                  <Route path="/bookings" element={<BookingsPage />} />
                   <Route path="/rooms/:id" element={<RoomDetailPage />} />
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
                   <Route

@@ -188,7 +188,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     ).not.toHaveBeenCalled();
   });
 
-  it('租客侧：不支持从 RESERVED 抢占恢复，房间状态异常时整笔拒绝', async () => {
+  it('租客侧：不支持从 OCCUPIED 抢占恢复，房间状态异常时整笔拒绝', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({
       id: 'c1',
       leaseId: 'l1',
@@ -203,7 +203,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     );
     harness.repos.room.findOne.mockResolvedValue({
       id: 'r1',
-      status: RoomStatus.RESERVED,
+      status: RoomStatus.OCCUPIED,
     });
 
     await expect(

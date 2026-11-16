@@ -13,6 +13,7 @@ import { ApartmentsModule } from './modules/apartments/apartments.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { BillsModule } from './modules/bills/bills.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
 import { CheckoutsModule } from './modules/checkouts/checkouts.module';
 import { ExpensesModule } from './modules/expenses/expenses.module';
 import { LandlordsModule } from './modules/landlords/landlords.module';
@@ -50,6 +51,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     ApartmentsModule,
     TenantsModule,
     BillsModule,
+    BookingsModule,
     LeasesModule,
     CheckoutsModule,
     LandlordsModule,

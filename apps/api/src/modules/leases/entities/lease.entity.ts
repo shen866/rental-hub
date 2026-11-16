@@ -67,7 +67,7 @@ export const EFFECTIVE_LEASE_STATUSES = [
   LeaseStatus.EXPIRED,
 ];
 
-/** 占用房间的租约：待首款预定与退租中同样不得被上游退出流程遗漏。 */
+/** 占用房间的租约：待首款与退租中同样不得被上游退出流程遗漏。 */
 export const OCCUPYING_LEASE_STATUSES = [
   LeaseStatus.PENDING_PAYMENT,
   LeaseStatus.ACTIVE,

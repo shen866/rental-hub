@@ -1,7 +1,9 @@
 import { Badge, Card } from 'antd-mobile';
 import {
   AddOutline,
+  AppstoreOutline,
   BillOutline,
+  CalendarOutline,
   FileOutline,
   PayCircleOutline,
   SetOutline,
@@ -52,6 +54,18 @@ const shortcuts = [
     path: '/investments',
     icon: <UnorderedListOutline />,
     permissions: ['investment:view', 'investment:manage'],
+  },
+  {
+    title: '房间速览',
+    path: '/rooms',
+    icon: <AppstoreOutline />,
+    permissions: ['room:view'],
+  },
+  {
+    title: '预订记录',
+    path: '/bookings',
+    icon: <CalendarOutline />,
+    permissions: ['lease:view', 'lease:manage'],
   },
 ];
 

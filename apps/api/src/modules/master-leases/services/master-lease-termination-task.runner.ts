@@ -247,7 +247,7 @@ export class MasterLeaseTerminationTaskRunner
     }
     if (lease.status === LeaseStatus.PENDING_PAYMENT) {
       throw new BadRequestException(
-        '存在待首款租约，请先作废其预定后再重试清退',
+        '存在待首款租约，请先处理待首款租约后再重试清退',
       );
     }
     if (lease.status === LeaseStatus.TERMINATING) {

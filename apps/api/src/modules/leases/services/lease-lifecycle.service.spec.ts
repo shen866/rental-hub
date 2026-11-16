@@ -39,7 +39,7 @@ describe('LeaseLifecycleService', () => {
         { provide: OutboxPublisher, useValue: outbox },
         {
           provide: RoomLifecycleService,
-          useValue: { occupyReservedRoom: jest.fn() },
+          useValue: { assertOccupied: jest.fn() },
         },
       ],
     }).compile();

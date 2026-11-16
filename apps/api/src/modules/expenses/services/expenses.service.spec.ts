@@ -339,7 +339,9 @@ describe('ExpensesService.summary', () => {
 
     expect(result.period).toBe('2026-08');
     expect(result.rent).toEqual({ payable: '3000.00', paid: '2400.00' });
-    expect(expensesRepo.find).toHaveBeenCalledWith();
+    expect(expensesRepo.find).toHaveBeenCalledWith({
+      relations: { masterLease: true },
+    });
   });
 
   it('水电与其他支出按实际支付归集：按所属应付的 billKind / source 分类求和', async () => {
@@ -362,8 +364,29 @@ describe('ExpensesService.summary', () => {
     expect(result.utility).toEqual({ paid: '135.50' });
     expect(result.other).toEqual({ paid: '70.00' });
     expect(disbursementsRepo.find).toHaveBeenCalledWith({
-      relations: { expense: true },
+      relations: { expense: { masterLease: true } },
     });
+  });
+
+  it('按公寓汇总时，通过拿房合同归集未直接关联公寓的应付和付款', async () => {
+    const contractExpense = {
+      apartmentId: null,
+      masterLease: { apartmentId: 'a1' },
+    };
+    const otherApartment = { masterLease: { apartmentId: 'a2' } };
+    expensesRepo.find.mockResolvedValue([
+      rentExpense({ ...contractExpense, paidAmount: 400 }),
+      rentExpense(otherApartment),
+    ]);
+    disbursementsRepo.find.mockResolvedValue([
+      disbursement(contractExpense, { amount: 60 }),
+      disbursement(otherApartment, { amount: 90 }),
+    ]);
+
+    const result = await service.summary('2026-08', 'a1');
+
+    expect(result.rent).toEqual({ payable: '1000.00', paid: '400.00' });
+    expect(result.utility).toEqual({ paid: '60.00' });
   });
 
   it('红冲流水不计入实际支付：被红冲原流水与红冲单都排除', async () => {

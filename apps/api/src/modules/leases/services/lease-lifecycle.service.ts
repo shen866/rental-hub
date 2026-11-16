@@ -17,8 +17,8 @@ import {
 import { startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
 import { RoomLifecycleService } from '../../apartments';
+import { Lease, LeaseStatus } from '../entities/lease.entity';
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
@@ -51,7 +51,7 @@ export class LeaseLifecycleService {
       lock: { mode: 'pessimistic_write' },
     });
     if (!lease) return;
-    await this.roomLifecycle.occupyReservedRoom(manager, lease.roomId);
+    await this.roomLifecycle.assertOccupied(manager, lease.roomId);
     await manager.getRepository(Lease).update(leaseId, {
       status: LeaseStatus.ACTIVE,
       reservedUntil: null,

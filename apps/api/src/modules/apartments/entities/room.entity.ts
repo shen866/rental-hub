@@ -14,14 +14,11 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Apartment } from './apartment.entity';
 
-/** 房间状态：区分合同生效、租客占用、装修可租性与退租整备。 */
+/** 房间状态：记录是否进入经营、是否占用，以及是否退出经营。 */
 export enum RoomStatus {
   PENDING_START = 'PENDING_START',
   VACANT = 'VACANT',
-  RESERVED = 'RESERVED',
   OCCUPIED = 'OCCUPIED',
-  PREPARING = 'PREPARING',
-  RENOVATING = 'RENOVATING',
   EXITED = 'EXITED',
 }
 
@@ -90,9 +87,6 @@ export class Room {
 
   @Column({ type: 'timestamptz', nullable: true })
   vacantSince?: Date | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  reservedUntil?: Date | null;
 
   @Column('decimal', {
     precision: 10,

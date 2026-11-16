@@ -44,7 +44,7 @@ describe('SignLeaseService', () => {
       createLeaseRecord: jest.fn().mockResolvedValue(lease),
       getById: jest.fn().mockResolvedValue(lease),
     };
-    const roomLifecycle = { reserveRoom: jest.fn() };
+    const roomLifecycle = { occupyRoomForLease: jest.fn() };
     const billing = {
       saveInitialReadings: jest.fn(),
       billUpTo: jest.fn(),
@@ -69,10 +69,9 @@ describe('SignLeaseService', () => {
     const result = await service.execute(dto as never);
 
     expect(result.status).toBe(LeaseStatus.ACTIVE);
-    expect(roomLifecycle.reserveRoom).toHaveBeenCalledWith(
+    expect(roomLifecycle.occupyRoomForLease).toHaveBeenCalledWith(
       manager,
       'r1',
-      null,
       lease.startDate,
       lease.endDate,
     );

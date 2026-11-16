@@ -7,11 +7,11 @@ import {
   type Room,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
+import RoomMatrix from '../../components/RoomMatrix';
 import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
 import { compareRoomsByFloorAndNumber } from '../../lib/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
-import ApartmentRoomOverview from './ApartmentRoomOverview';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
 
@@ -129,7 +129,7 @@ export default function ApartmentRooms({
               ))}
             </div>
           ) : (
-            <ApartmentRoomOverview
+            <RoomMatrix
               rooms={rooms}
               opensEditor={evaluating && editable}
               onOpen={selectRoom}

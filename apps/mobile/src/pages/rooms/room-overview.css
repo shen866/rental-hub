@@ -1,0 +1,41 @@
+.room-overview-groups,
+.room-overview-group {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.room-overview-group + .room-overview-group {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.room-overview-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+
+.room-overview-group-heading > * {
+  min-width: 0;
+}
+
+.room-overview-group-heading h2 {
+  font-size: 16px;
+}
+
+.room-overview-group-heading p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.room-overview-floors {
+  display: grid;
+  grid-template-columns: max-content;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px;
+}

@@ -106,7 +106,7 @@ export class LeaseCheckoutService {
   /**
    * 办理退租结算（退房结算页提交）：录入定损/终表读数/租金结算方式/押金退付方式，
    * 生成轧差结算账单与结算单快照，验收单推进为已结算；
-   * 结算完成时终止租约、释放房间（发起退租时租约保持生效）。
+   * 待结算任务期间房间保持在租，结算完成时在同一事务内终止租约并释放房间。
    */
   async settleCheckout(
     checkoutId: string,
@@ -231,7 +231,7 @@ export class LeaseCheckoutService {
     ) {
       throw new BadRequestException('仅生效租约可以退租');
     }
-    // 防重复发起：已有待结算验收单时先完成或作废结算（两阶段流程下租约仍生效，靠此守卫拦截）
+    // 同一租约已有待结算任务时，须先完成或作废现有任务。
     const pendingCheckout = await manager.getRepository(Checkout).findOne({
       where: { leaseId, status: CheckoutStatus.INSPECTED },
     });

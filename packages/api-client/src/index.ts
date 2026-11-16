@@ -1,6 +1,7 @@
 export * from './generated/apartments/apartments';
 export * from './generated/auth/auth';
 export * from './generated/bills/bills';
+export * from './generated/bookings/bookings';
 export * from './generated/checkouts/checkouts';
 export * from './generated/deposits/deposits';
 export * from './generated/disbursements/disbursements';
