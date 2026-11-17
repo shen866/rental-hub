@@ -1,12 +1,15 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { ManualExpenseDto } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import { ExpenseItem } from '../entities/expense-item.entity';
-import { Expense, ExpenseStatus } from '../entities/expense.entity';
+import {
+  Expense,
+  ExpenseSource,
+  ExpenseStatus,
+} from '../entities/expense.entity';
 import { ExpensePaymentsService } from './expense-payments.service';
 import { ManualExpensesService } from './manual-expenses.service';
 
@@ -20,7 +23,7 @@ const dto: ManualExpenseDto = {
   dueDate: '2026-01-05',
 };
 
-describe('ManualExpensesService.create（登记即完成支出）', () => {
+describe('ManualExpensesService', () => {
   let service: ManualExpensesService;
   let expensePayments: { recordExpensePayment: jest.Mock };
   let manager: { getRepository: (entity: unknown) => unknown };
@@ -37,9 +40,15 @@ describe('ManualExpensesService.create（登记即完成支出）', () => {
     };
     const repoMap = new Map<unknown, unknown>([
       [Apartment, { existsBy: jest.fn().mockResolvedValue(true) }],
-      [MasterLease, { existsBy: jest.fn().mockResolvedValue(true) }],
       [Expense, expenseRepo],
-      [ExpenseItem, { save: jest.fn((data: object) => data) }],
+      [
+        ExpenseItem,
+        {
+          findBy: jest.fn().mockResolvedValue([]),
+          softDelete: jest.fn(),
+          save: jest.fn((data: object) => data),
+        },
+      ],
       [ExpenseAudit, { save: jest.fn((data: object) => data) }],
     ]);
     manager = { getRepository: (entity) => repoMap.get(entity) };
@@ -99,8 +108,40 @@ describe('ManualExpensesService.create（登记即完成支出）', () => {
     );
 
     expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
+    expect(expenseRepo.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apartmentId: dto.apartmentId,
+        masterLeaseId: null,
+      }),
+    );
     expect(result.status).toBe(ExpenseStatus.UNPAID);
   });
+
+  it.each([
+    { apartmentId: dto.apartmentId, masterLeaseId: 'ml1' },
+    { apartmentId: 'apt2', masterLeaseId: null },
+  ])(
+    '调整历史支出至 $apartmentId 时正确处理原合同关联',
+    async ({ apartmentId, masterLeaseId }) => {
+      expenseRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        source: ExpenseSource.MANUAL,
+        apartmentId: dto.apartmentId,
+        masterLeaseId: 'ml1',
+        revision: 0,
+        paidAmount: 0,
+        status: ExpenseStatus.UNPAID,
+      });
+
+      const result = await service.adjust(
+        'e1',
+        { ...dto, apartmentId, revision: 0, reason: '更正记账' },
+        'op1',
+      );
+
+      expect(result).toMatchObject({ apartmentId, masterLeaseId, revision: 1 });
+    },
+  );
 
   it('期初应付把历史已付同时写入快照与 openingPaidAmount', async () => {
     await service.createOpeningPayable(

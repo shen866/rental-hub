@@ -6,7 +6,6 @@ import {
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
-import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
@@ -29,7 +28,7 @@ export class ManualExpensesService {
     private readonly expensePayments: ExpensePaymentsService,
   ) {}
 
-  /** 公寓必填，合同可选；已终止合同也可登记实际发生的清退损失。 */
+  /** 手工支出按公寓归集。 */
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
     if (!input.expenseCategory.trim())
       throw new BadRequestException('支出分类必填');
@@ -39,20 +38,12 @@ export class ManualExpensesService {
         .existsBy({ id: input.apartmentId }))
     )
       throw new BadRequestException('公寓不存在');
-    if (
-      input.masterLeaseId &&
-      !(await manager
-        .getRepository(MasterLease)
-        .existsBy({ id: input.masterLeaseId, apartmentId: input.apartmentId }))
-    )
-      throw new BadRequestException('拿房合同不属于所选公寓');
   }
 
   private values(input: ManualExpenseDto) {
     return {
       source: ExpenseSource.MANUAL,
       apartmentId: input.apartmentId,
-      masterLeaseId: input.masterLeaseId ?? null,
       payee: input.payee?.trim() || null,
       expenseCategory: input.expenseCategory.trim(),
       expenseType: input.expenseType ?? null,
@@ -90,6 +81,7 @@ export class ManualExpensesService {
     await this.validate(manager, input);
     const expense = await manager.getRepository(Expense).save({
       ...this.values(input),
+      masterLeaseId: null,
       status: ExpenseStatus.UNPAID,
       paidAmount: 0,
       recordedById: operatorId,
@@ -208,6 +200,11 @@ export class ManualExpensesService {
       const after = {
         ...expense,
         ...this.values(input),
+        // 历史关联用于合同结算；支出改归其他公寓时解除原关联。
+        masterLeaseId:
+          expense.apartmentId === input.apartmentId
+            ? expense.masterLeaseId
+            : null,
         revision: expense.revision + 1,
         status:
           input.amount === expense.paidAmount

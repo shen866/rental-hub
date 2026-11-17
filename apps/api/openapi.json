@@ -13523,10 +13523,6 @@
             "type": "string",
             "format": "uuid"
           },
-          "masterLeaseId": {
-            "type": "string",
-            "format": "uuid"
-          },
           "payee": {
             "type": "string",
             "maxLength": 200
@@ -13582,10 +13578,6 @@
         "type": "object",
         "properties": {
           "apartmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "masterLeaseId": {
             "type": "string",
             "format": "uuid"
           },

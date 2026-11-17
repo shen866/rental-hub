@@ -22,7 +22,6 @@ export enum ManualExpenseType {
 
 export class ManualExpenseDto {
   @IsUUID() apartmentId: string;
-  @IsOptional() @IsUUID() masterLeaseId?: string;
   @IsOptional() @IsString() @MaxLength(200) payee?: string;
   @IsString() @MinLength(1) @MaxLength(100) expenseCategory: string;
   @IsOptional() @IsEnum(ManualExpenseType) expenseType?: ManualExpenseType;

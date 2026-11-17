@@ -4,7 +4,6 @@ import type { ManualExpenseDto } from '@rental-hub/api-client';
 /** 手工支出表单值（日期字段为表单载体，提交时转 YYYY-MM-DD） */
 export interface ManualExpenseFormValues {
   apartmentId: string;
-  masterLeaseId?: string;
   payee: string;
   expenseCategory: string;
   amount: number;
@@ -15,10 +14,9 @@ export interface ManualExpenseFormValues {
   note?: string;
 }
 
-/** 预填已知信息（如清退损失入口预填公寓、合同与分类） */
+/** 预填已知信息（如清退损失入口预填公寓与分类） */
 export interface ManualExpenseInitial {
   apartmentId?: string;
-  masterLeaseId?: string;
   payee?: string;
   expenseCategory?: string;
   amount?: number;
@@ -37,7 +35,6 @@ export const EXPENSE_CATEGORY_SUGGESTIONS = [
 export function toDto(values: ManualExpenseFormValues): ManualExpenseDto {
   return {
     apartmentId: values.apartmentId,
-    ...(values.masterLeaseId ? { masterLeaseId: values.masterLeaseId } : {}),
     payee: values.payee,
     expenseCategory: values.expenseCategory,
     amount: values.amount,
