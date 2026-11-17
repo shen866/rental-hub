@@ -2763,6 +2763,16 @@
             }
           },
           {
+            "name": "meterScope",
+            "required": false,
+            "in": "query",
+            "description": "按表计范围过滤；仅有 expense:view 时由服务端强制为 APARTMENT",
+            "schema": {
+              "type": "string",
+              "enum": ["ROOM", "APARTMENT"]
+            }
+          },
+          {
             "name": "startMonth",
             "required": false,
             "in": "query",
@@ -2793,7 +2803,7 @@
             }
           }
         },
-        "summary": "抄表记录列表",
+        "summary": "抄表记录列表（bill:view 可查全部，expense:view 仅查公寓总表）",
         "tags": ["MeterReadings"]
       },
       "post": {

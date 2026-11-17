@@ -38,8 +38,6 @@ export function MeterReadingTab({ masterLeaseId }: { masterLeaseId: string }) {
   const tableSticky = useStickyTable();
   const navigate = useNavigate();
 
-  // 列表接口的 apartmentId 过滤只匹配分表（meter.room.apartmentId），
-  // 总表读数挂在公寓级表计上，只能全量拉取后按 masterLeaseId 过滤
   const readingsQuery = useMeterReadingsControllerList({ pageSize: 1000 });
   const masterReadings = useMemo(
     () =>

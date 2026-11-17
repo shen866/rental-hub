@@ -16,6 +16,7 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
 import DetailListSection from '../../components/DetailListSection';
+import ReadingHistoryPopup from '../../components/ReadingHistoryPopup';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -43,6 +44,7 @@ export default function RoomDetailPage() {
   const canViewLedger = hasPermission(user, 'ledger:view');
   const [signing, setSigning] = useState(false);
   const [billId, setBillId] = useState<string | null>(null);
+  const [readingsVisible, setReadingsVisible] = useState(false);
   const roomQuery = useRoomsControllerGetById(id, {
     query: { enabled: canViewRoom },
   });
@@ -174,6 +176,17 @@ export default function RoomDetailPage() {
                   },
                 ]}
               />
+              {canViewBills && (
+                <div className={layoutStyles.cardActions}>
+                  <Button
+                    size="small"
+                    fill="outline"
+                    onClick={() => setReadingsVisible(true)}
+                  >
+                    查看水电记录
+                  </Button>
+                </div>
+              )}
             </Section>
             {canViewBills && current && (
               <DetailListSection
@@ -256,6 +269,14 @@ export default function RoomDetailPage() {
         />
       )}
       <BillDetailPopup billId={billId} onClose={() => setBillId(null)} />
+      {readingsVisible && room && (
+        <ReadingHistoryPopup
+          title="水电记录"
+          emptyDescription="该房间暂无水电记录"
+          filters={{ roomId: room.id }}
+          onClose={() => setReadingsVisible(false)}
+        />
+      )}
     </div>
   );
 }
