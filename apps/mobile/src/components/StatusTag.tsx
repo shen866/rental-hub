@@ -33,6 +33,11 @@ const colors: Record<
   EXPIRED: 'warning',
   INSPECTED: 'warning',
   SETTLED: 'success',
+  REPORTED: 'warning',
+  ASSIGNED: 'primary',
+  PLANNED: 'warning',
+  IN_PROGRESS: 'primary',
+  COMPLETED: 'success',
 };
 
 export default function StatusTag({

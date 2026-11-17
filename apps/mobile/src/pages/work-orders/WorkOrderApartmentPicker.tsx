@@ -11,13 +11,13 @@ import useCardList from '../../hooks/useCardList';
 const PAGE_SIZE = 30;
 
 /** 按名称搜索公寓，并保留从旧页面带入的公寓名称。 */
-export default function RenovationApartmentPicker({
-  value,
+export default function WorkOrderApartmentPicker({
+  value = '',
   onChange,
   clearable = false,
 }: {
-  value: string;
-  onChange: (id: string) => void;
+  value?: string;
+  onChange?: (id: string) => void;
   clearable?: boolean;
 }) {
   const [keyword, setKeyword] = useState('');
@@ -48,7 +48,7 @@ export default function RenovationApartmentPicker({
           ? { value, label: apartment ? apartment.name : '已选公寓' }
           : undefined
       }
-      onChange={([id]) => onChange(id ?? '')}
+      onChange={([id]) => onChange?.(id ?? '')}
       onSearch={setKeyword}
       loading={list.isLoading}
       error={list.isFetchNextPageError ? null : list.error}

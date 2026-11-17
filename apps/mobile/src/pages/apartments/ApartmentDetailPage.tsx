@@ -100,7 +100,7 @@ export default function ApartmentDetailPage() {
   if (legacyRenovationsTab) {
     return (
       <Navigate
-        to={`/renovations?apartmentId=${encodeURIComponent(id)}`}
+        to={`/work-orders?type=RENOVATION&apartmentId=${encodeURIComponent(id)}`}
         replace
       />
     );

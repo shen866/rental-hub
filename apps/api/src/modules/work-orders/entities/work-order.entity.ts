@@ -3,21 +3,27 @@ import {
   CreateDateColumn,
   Entity,
   JoinColumn,
+  JoinTable,
+  ManyToMany,
   ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
+import { Apartment } from '../../apartments/entities/apartment.entity';
 import { Room } from '../../apartments/entities/room.entity';
 
 export enum WorkOrderType {
   REPAIR = 'REPAIR',
   CLEANING = 'CLEANING',
+  RENOVATION = 'RENOVATION',
 }
 
 export enum WorkOrderStatus {
   REPORTED = 'REPORTED',
   ASSIGNED = 'ASSIGNED',
+  PLANNED = 'PLANNED',
+  IN_PROGRESS = 'IN_PROGRESS',
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
 }
@@ -27,13 +33,13 @@ export enum CostBearer {
   TENANT = 'TENANT',
 }
 
-@Entity('work_orders')
+@Entity('maintenance_work_orders')
 export class WorkOrder {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  roomId: string;
+  @Column({ type: 'uuid' })
+  apartmentId: string;
 
   @Column({ type: 'enum', enum: WorkOrderType })
   type: WorkOrderType;
@@ -59,7 +65,12 @@ export class WorkOrder {
   })
   cost: number;
 
-  @Column({ type: 'enum', enum: CostBearer, nullable: true })
+  @Column({
+    type: 'enum',
+    enum: CostBearer,
+    enumName: 'work_orders_costbearer_enum',
+    nullable: true,
+  })
   costBearer?: CostBearer | null;
 
   @Column({ type: 'uuid', nullable: true })
@@ -74,9 +85,23 @@ export class WorkOrder {
   @Column({ type: 'timestamptz', nullable: true })
   completedAt?: Date | null;
 
-  @ManyToOne(() => Room)
-  @JoinColumn({ name: 'roomId' })
-  room: Room;
+  @Column({ type: 'date', nullable: true })
+  startDate: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  endDate: string | null;
+
+  @ManyToOne(() => Apartment, { nullable: false })
+  @JoinColumn({ name: 'apartmentId' })
+  apartment: Apartment;
+
+  @ManyToMany(() => Room)
+  @JoinTable({
+    name: 'work_order_rooms',
+    joinColumn: { name: 'workOrderId' },
+    inverseJoinColumn: { name: 'roomId' },
+  })
+  rooms: Room[];
 
   @CreateDateColumn()
   createdAt: Date;

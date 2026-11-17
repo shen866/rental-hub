@@ -35,7 +35,7 @@ const CRUMB_MAP: Record<string, string> = {
   '/': '工作台',
   '/bills': '账单 · 收款',
   '/checkouts': '退房结算',
-  '/work-orders': '维修保洁',
+  '/work-orders': '工单',
   '/leases': '租约管理',
   '/bookings': '预订记录',
   '/apartments': '公寓房间',
@@ -172,7 +172,7 @@ export default function AdminLayout() {
           {
             key: '/work-orders',
             icon: <ToolOutlined />,
-            label: '维修保洁',
+            label: '工单',
             path: '/work-orders',
           },
           {

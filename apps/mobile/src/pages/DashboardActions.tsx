@@ -90,9 +90,15 @@ export default function DashboardActions({
   const remindersQuery = useRemindersControllerList({
     query: { enabled: hasPermission(user, 'reminder:view') },
   });
-  const workOrders = useWorkOrdersControllerList(undefined, {
-    query: { enabled: hasPermission(user, 'work_order:view') },
-  });
+  const workOrders = useWorkOrdersControllerList(
+    { scope: 'OPEN', pageSize: 1 },
+    {
+      query: {
+        enabled: hasPermission(user, 'work_order:view'),
+        select: ({ data }) => data.total,
+      },
+    },
+  );
   const reminders = (remindersQuery.data?.data ?? []).filter((item) =>
     canOpenReminder(item, user),
   );
@@ -101,9 +107,7 @@ export default function DashboardActions({
     待付款: unpaidExpenses.data ?? 0,
     抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
     待退房: reminders.filter((item) => item.type === 'CHECKOUT_PENDING').length,
-    登记工单: (workOrders.data?.data ?? []).filter(
-      (item) => item.status === 'REPORTED' || item.status === 'ASSIGNED',
-    ).length,
+    登记工单: workOrders.data ?? 0,
   };
   const visibleShortcuts = shortcuts.filter((item) => {
     if (item.permissions)

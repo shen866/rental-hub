@@ -11,7 +11,6 @@ const modules = {
     { path: '/leases', label: '租约' },
     { path: '/meter-readings', label: '抄表任务' },
     { path: '/work-orders', label: '工单' },
-    { path: '/renovations', label: '装修维护' },
   ],
   finance: [
     { path: '/bills', label: '应收账单' },
@@ -28,14 +27,6 @@ function canOpenModule(
     return (
       hasPermission(user, 'work_order:view') ||
       (hasPermission(user, 'work_order:manage') &&
-        hasPermission(user, 'room:view'))
-    );
-  }
-  if (permission === 'renovations:view') {
-    return (
-      hasPermission(user, 'work_order:view') ||
-      (hasPermission(user, 'work_order:manage') &&
-        hasPermission(user, 'apartment:view') &&
         hasPermission(user, 'room:view'))
     );
   }
@@ -75,7 +66,6 @@ const modulePermissions: Record<
     '/leases': 'lease:view',
     '/meter-readings': 'meter_readings:view',
     '/work-orders': 'work_order:view',
-    '/renovations': 'renovations:view',
   },
   finance: {
     '/bills': 'bill:view',

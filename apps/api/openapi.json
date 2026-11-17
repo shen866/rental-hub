@@ -5544,11 +5544,60 @@
         "operationId": "WorkOrdersController_list",
         "parameters": [
           {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["OPEN", "CLOSED"]
+            }
+          },
+          {
             "name": "status",
             "required": false,
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "REPORTED",
+                "ASSIGNED",
+                "PLANNED",
+                "IN_PROGRESS",
+                "COMPLETED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["REPAIR", "CLEANING", "RENOVATION"]
             }
           },
           {
@@ -5556,6 +5605,16 @@
             "required": false,
             "in": "query",
             "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -5566,10 +5625,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/WorkOrder"
-                  }
+                  "$ref": "#/components/schemas/PaginatedWorkOrderDto"
                 }
               }
             }
@@ -5596,7 +5652,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkOrderDto"
                 }
               }
             }
@@ -5634,7 +5690,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkOrderDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["WorkOrders"]
+      }
+    },
+    "/api/v1/staff/work-orders/{id}/start": {
+      "post": {
+        "operationId": "WorkOrdersController_start",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderDto"
                 }
               }
             }
@@ -5672,7 +5756,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkOrderDto"
                 }
               }
             }
@@ -5700,155 +5784,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/WorkOrderDto"
                 }
               }
             }
           }
         },
         "tags": ["WorkOrders"]
-      }
-    },
-    "/api/v1/staff/renovations": {
-      "get": {
-        "operationId": "RenovationsController_list",
-        "parameters": [
-          {
-            "name": "apartmentId",
-            "required": false,
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Renovation"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Renovations"]
-      },
-      "post": {
-        "operationId": "RenovationsController_create",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateRenovationDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Renovation"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Renovations"]
-      }
-    },
-    "/api/v1/staff/renovations/{id}/start": {
-      "post": {
-        "operationId": "RenovationsController_start",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Renovation"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Renovations"]
-      }
-    },
-    "/api/v1/staff/renovations/{id}/complete": {
-      "post": {
-        "operationId": "RenovationsController_complete",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Renovation"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Renovations"]
-      }
-    },
-    "/api/v1/staff/renovations/{id}/cancel": {
-      "post": {
-        "operationId": "RenovationsController_cancel",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Renovation"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["Renovations"]
       }
     },
     "/api/v1/staff/imports/migration/template": {
@@ -14380,37 +14322,41 @@
           "metadata"
         ]
       },
-      "WorkOrder": {
+      "WorkOrderApartmentDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string"
           },
-          "roomId": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "name"]
+      },
+      "WorkOrderRoomDto": {
+        "type": "object",
+        "properties": {
+          "id": {
             "type": "string"
           },
-          "type": {
-            "type": "string",
-            "enum": ["REPAIR", "CLEANING"]
-          },
-          "description": {
+          "roomNo": {
             "type": "string"
-          },
+          }
+        },
+        "required": ["id", "roomNo"]
+      },
+      "WorkOrderDto": {
+        "type": "object",
+        "properties": {
           "assignee": {
             "type": "string",
             "nullable": true
           },
-          "status": {
-            "type": "string",
-            "enum": ["REPORTED", "ASSIGNED", "COMPLETED", "CANCELLED"]
-          },
-          "cost": {
-            "type": "number"
-          },
           "costBearer": {
-            "type": "string",
             "nullable": true,
-            "enum": ["LANDLORD", "TENANT"]
+            "enum": ["LANDLORD", "TENANT"],
+            "type": "string"
           },
           "expenseId": {
             "type": "string",
@@ -14420,16 +14366,59 @@
             "type": "string",
             "nullable": true
           },
-          "createdById": {
-            "type": "string"
+          "startDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "nullable": true,
+            "format": "date"
           },
           "completedAt": {
-            "format": "date-time",
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "format": "date-time"
           },
-          "room": {
-            "$ref": "#/components/schemas/Room"
+          "id": {
+            "type": "string"
+          },
+          "apartmentId": {
+            "type": "string"
+          },
+          "apartment": {
+            "$ref": "#/components/schemas/WorkOrderApartmentDto"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderRoomDto"
+            }
+          },
+          "type": {
+            "enum": ["REPAIR", "CLEANING", "RENOVATION"],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "REPORTED",
+              "ASSIGNED",
+              "PLANNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "createdById": {
+            "type": "string"
           },
           "createdAt": {
             "format": "date-time",
@@ -14441,37 +14430,70 @@
           }
         },
         "required": [
+          "startDate",
+          "endDate",
           "id",
-          "roomId",
+          "apartmentId",
+          "apartment",
+          "rooms",
           "type",
           "description",
           "status",
           "cost",
           "createdById",
-          "room",
           "createdAt",
           "updatedAt"
         ]
       },
+      "PaginatedWorkOrderDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkOrderDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "CreateWorkOrderDto": {
         "type": "object",
         "properties": {
-          "roomId": {
-            "type": "string",
-            "format": "uuid"
+          "roomIds": {
+            "minItems": 1,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
           "type": {
             "type": "string",
-            "enum": ["REPAIR", "CLEANING"]
+            "enum": ["REPAIR", "CLEANING", "RENOVATION"]
           },
           "description": {
             "type": "string"
           },
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "assignee": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
             "type": "string"
           }
         },
-        "required": ["roomId", "type", "description"]
+        "required": ["roomIds", "type", "description"]
       },
       "AssignWorkOrderDto": {
         "type": "object",
@@ -14493,95 +14515,7 @@
             "type": "string",
             "enum": ["LANDLORD", "TENANT"]
           }
-        },
-        "required": ["cost", "costBearer"]
-      },
-      "Renovation": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "apartmentId": {
-            "type": "string"
-          },
-          "roomIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "title": {
-            "type": "string"
-          },
-          "startDate": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "endDate": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "status": {
-            "enum": ["PLANNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"],
-            "type": "string"
-          },
-          "createdById": {
-            "type": "string"
-          },
-          "apartment": {
-            "$ref": "#/components/schemas/Apartment"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "apartmentId",
-          "roomIds",
-          "title",
-          "startDate",
-          "endDate",
-          "status",
-          "createdById",
-          "apartment",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "CreateRenovationDto": {
-        "type": "object",
-        "properties": {
-          "apartmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "roomIds": {
-            "minItems": 1,
-            "uniqueItems": true,
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            }
-          },
-          "title": {
-            "type": "string"
-          },
-          "startDate": {
-            "type": "string"
-          },
-          "endDate": {
-            "type": "string"
-          }
-        },
-        "required": ["apartmentId", "roomIds", "title", "startDate", "endDate"]
+        }
       },
       "ImportBatch": {
         "type": "object",

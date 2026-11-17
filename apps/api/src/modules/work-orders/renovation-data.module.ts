@@ -1,10 +1,10 @@
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Renovation } from './entities/renovation.entity';
+import { WorkOrder } from './entities/work-order.entity';
 import { Module } from '@nestjs/common';
 import { RenovationQueryService } from './services/renovation-query.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Renovation])],
+  imports: [TypeOrmModule.forFeature([WorkOrder])],
   providers: [RenovationQueryService],
   exports: [RenovationQueryService],
 })
