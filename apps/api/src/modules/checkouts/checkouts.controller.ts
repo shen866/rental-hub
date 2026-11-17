@@ -41,12 +41,7 @@ export class CheckoutsController {
   @ApiOperation({ summary: '验收单列表（按权限过滤双侧数据）' })
   @ApiOkResponse({ type: PaginatedResponse(Checkout) })
   list(@CurrentUser() user: User, @Query() query: ListCheckoutsQueryDto) {
-    return this.checkoutService.list(
-      user,
-      query.status,
-      query.page,
-      query.pageSize,
-    );
+    return this.checkoutService.list(user, query);
   }
 
   @Get(':id')

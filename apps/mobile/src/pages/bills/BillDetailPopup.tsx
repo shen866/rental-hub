@@ -1,3 +1,8 @@
+import {
+  receivableClassification,
+  receivableName,
+  receivableSourceLabels,
+} from '@rental-hub/api-client';
 import { Popup } from 'antd-mobile';
 import { Tabs } from '../../components/FieldControls';
 import { useRef, useState } from 'react';
@@ -78,7 +83,7 @@ export default function BillDetailPopup({
         className={`${popupStyles.formPopup} ${popupStyles.detailLists} ${styles.billDetail}`}
       >
         <header ref={headerRef} className={styles.billHeader}>
-          <h2>{bill?.name ?? '账单详情'}</h2>
+          <h2>{bill ? receivableName(bill) : '账单详情'}</h2>
           {tabsAboveHeader && (
             <span className={layoutStyles.currentDetailTab}>{currentTab}</span>
           )}
@@ -120,6 +125,14 @@ export default function BillDetailPopup({
                 <DescriptionList
                   items={[
                     { label: '账单编号', value: bill.ref },
+                    {
+                      label: '费用分类',
+                      value: receivableClassification(bill),
+                    },
+                    {
+                      label: '账单来源',
+                      value: receivableSourceLabels[bill.source],
+                    },
                     { label: '费用账期', value: formatDate(bill.periodStart) },
                     { label: '出账日期', value: formatDate(bill.billingDate) },
                     { label: '应收截止', value: formatDate(bill.dueDate) },

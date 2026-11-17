@@ -33,3 +33,4 @@ export * from './generated/models';
 export { ApiError } from './custom-instance';
 export * from './room-layout';
 export * from './expense-labels';
+export * from './receipt-labels';

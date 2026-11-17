@@ -303,7 +303,8 @@ export class PaymentsService {
           },
         },
         relations: {
-          bill: true,
+          bill: { items: true },
+          allocations: { bill: { items: true } },
           lease: { room: { apartment: true }, tenant: true },
           recordedBy: true,
         },

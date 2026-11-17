@@ -91,7 +91,7 @@ describe('WorkOrdersService', () => {
       'l1',
       'wo1',
       200,
-      '维修水管',
+      { name: '维修费', description: '维修水管' },
       expect.anything(),
     );
     expect(expenses.createUnpaid).not.toHaveBeenCalled();

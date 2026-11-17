@@ -105,6 +105,7 @@ export class WorkOrdersService {
       const room = await manager.getRepository(Room).findOneOrFail({
         where: { id: order.roomId },
       });
+      const feeName = order.type === WorkOrderType.REPAIR ? '维修费' : '保洁费';
       let expenseId: string | null = null;
       let billId: string | null = null;
       if (dto.cost > 0 && dto.costBearer === CostBearer.LANDLORD) {
@@ -113,8 +114,7 @@ export class WorkOrdersService {
           {
             apartmentId: room.apartmentId,
             payee: order.assignee ?? '维修保洁人员',
-            expenseCategory:
-              order.type === WorkOrderType.REPAIR ? '维修费' : '保洁费',
+            expenseCategory: feeName,
             expenseType:
               order.type === WorkOrderType.REPAIR
                 ? ManualExpenseType.MAINTENANCE
@@ -139,7 +139,7 @@ export class WorkOrdersService {
           lease.id,
           order.id,
           dto.cost,
-          order.description,
+          { name: feeName, description: order.description },
           manager,
         );
         billId = bill.id;

@@ -1,16 +1,19 @@
 import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
+  type Room,
 } from '@rental-hub/api-client';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import PageHeader from '../../components/PageHeader';
 import useCardList from '../../hooks/useCardList';
+import { today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
+import LeaseCreatePopup from './LeaseCreatePopup';
 import RoomOverviewFilterDrawer, {
-  roomOverviewStatuses,
   type RoomOverviewFilters,
 } from './RoomOverviewFilterDrawer';
 import RoomOverviewGroups from './RoomOverviewGroups';
@@ -18,18 +21,15 @@ import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
-/** 跨公寓查看房态和挂牌资料，返回列表时保留筛选条件。 */
+/** 按计划租期选择可出租房间，直接打开签约表单。 */
 export default function RoomOverviewPage() {
   const { user } = useAuth();
-  const canView = hasPermission(user, 'room:view');
+  const canCreateLease =
+    hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const navigate = useNavigate();
+  const [selectedRoom, setSelectedRoom] = useState<Room>();
   const [params, setParams] = useSearchParams();
-  const status = roomOverviewStatuses.find(
-    (value) => value === params.get('status'),
-  );
-  const availableFrom =
-    status === 'VACANT' ? params.get('availableFrom') || undefined : undefined;
+  const availableFrom = params.get('availableFrom') || undefined;
   const availableTo = availableFrom
     ? params.get('availableTo') || undefined
     : undefined;
@@ -38,15 +38,19 @@ export default function RoomOverviewPage() {
     apartmentId: canViewApartments
       ? params.get('apartmentId') || undefined
       : undefined,
-    status,
     availableFrom,
     availableTo,
   };
   const rooms = useCardList(
     roomsControllerList,
     getRoomsControllerListQueryKey,
-    { ...filters, pageSize: PAGE_SIZE },
-    { query: { enabled: canView } },
+    {
+      ...filters,
+      status: 'VACANT',
+      availableFrom: availableFrom ?? today(),
+      pageSize: PAGE_SIZE,
+    },
+    { query: { enabled: canCreateLease } },
   );
   const items = rooms.data?.data.items ?? [];
 
@@ -58,17 +62,14 @@ export default function RoomOverviewPage() {
     setParams(next, { replace: true });
   };
 
-  const leasePeriod = new URLSearchParams();
-  if (availableFrom) leasePeriod.set('availableFrom', availableFrom);
-  if (availableTo) leasePeriod.set('availableTo', availableTo);
-
   return (
     <div className={layoutStyles.page}>
-      <PageHeader title="房间速览" back="/" />
-      {!canView ? (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
+      <PageHeader title="创建租约" back="/" />
+      {!canCreateLease ? (
+        <p className={layoutStyles.emptyHint}>当前账号没有创建租约的权限。</p>
       ) : (
         <>
+          <p className={layoutStyles.emptyHint}>请选择要签约的房间</p>
           <RoomOverviewFilterDrawer
             filters={filters}
             onApply={applyFilters}
@@ -79,20 +80,22 @@ export default function RoomOverviewPage() {
             loading={rooms.isLoading}
             error={rooms.data ? undefined : rooms.error}
             empty={!items.length}
-            emptyDescription="没有符合当前筛选条件的房间"
+            emptyDescription="没有符合当前筛选条件的可出租房间"
             onRetry={() => void rooms.refetch()}
           >
-            <RoomOverviewGroups
-              rooms={items}
-              onOpen={(room) =>
-                void navigate({
-                  pathname: `/rooms/${room.id}`,
-                  search: leasePeriod.toString(),
-                })
-              }
-            />
+            <RoomOverviewGroups rooms={items} onOpen={setSelectedRoom} />
           </AsyncContent>
           <CardListLoader query={rooms} />
+          {selectedRoom && (
+            <LeaseCreatePopup
+              room={selectedRoom}
+              roomId={selectedRoom.id}
+              initialStartDate={availableFrom}
+              initialEndDate={availableTo}
+              visible
+              onClose={() => setSelectedRoom(undefined)}
+            />
+          )}
         </>
       )}
     </div>

@@ -1,20 +1,28 @@
 .entityCard {
   composes: card from '../styles/card.module.css';
+  overflow: hidden;
+  border-color: rgba(23, 37, 54, 0.06);
+  border-radius: 16px;
+  box-shadow: 0 5px 18px rgba(28, 47, 57, 0.055);
   overflow-wrap: anywhere;
   transition:
-    border-color 160ms ease,
-    background-color 160ms ease;
+    transform 160ms ease,
+    box-shadow 160ms ease;
 }
 
 .entityCardLink {
   display: block;
-  border-radius: var(--radius-card);
+  border-radius: 16px;
   cursor: pointer;
 }
 
 .entityCardLink:active .entityCard {
-  background: #fafcff;
-  border-color: rgba(18, 104, 216, 0.18);
+  box-shadow: 0 2px 8px rgba(28, 47, 57, 0.06);
+  transform: scale(0.995);
+}
+
+.entityCardBody {
+  padding: 0;
 }
 
 .entityCardHeader {
@@ -22,44 +30,60 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+  padding: 12px 16px 8px;
+}
+
+.entityCardIdentity {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.entityCardMark {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(18, 104, 216, 0.08);
+  color: var(--adm-color-primary);
+  font-size: 18px;
+}
+
+.entityCardHeading {
+  min-width: 0;
 }
 
 .entityCardHeader h3 {
   font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: -0.1px;
-}
-
-.entityCardTitle {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
+  font-weight: 650;
+  line-height: 23px;
+  letter-spacing: -0.15px;
 }
 
 .entityCardIcon {
-  flex: none;
-  align-self: flex-start;
-  margin-block-start: 0.25em;
-  color: var(--adm-color-primary);
+  display: block;
+  color: inherit;
 }
 
 .entityCardHeader p {
+  margin-top: 3px;
   color: var(--muted);
-  font-size: 13px;
-  margin-top: 4px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 18px;
 }
 
 .entityCardSide {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #8792a3;
   flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: #8792a3;
 }
 
-.entityCardHeader > .inlineSubtitle {
+.inlineSubtitle {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -70,8 +94,47 @@
   margin-top: 0;
 }
 
-.entityCardHeader > div:first-child {
-  min-width: 0;
+.entityCardBody > :not(.entityCardHeader) {
+  margin-inline: 16px;
+}
+
+.entityCardBody > :last-child {
+  margin-bottom: 12px;
+}
+
+.entityCardHeader + :not(.entityCardHeader) {
+  margin-top: 0;
+}
+
+@media (max-width: 380px) {
+  .entityCardHeader {
+    padding-inline: 14px;
+  }
+
+  .entityCardBody > :not(.entityCardHeader) {
+    margin-inline: 14px;
+  }
+}
+
+.compact {
+  --adm-card-padding-inline: 0px;
+  --adm-card-body-padding-block: 0px;
+}
+
+.compact .entityCardHeader {
+  padding: 8px 12px;
+}
+
+.compact .entityCardBody > :not(.entityCardHeader) {
+  margin-inline: 12px;
+}
+
+.compact .entityCardBody > :last-child {
+  margin-bottom: 8px;
+}
+
+.compact .entityCardBody > .entityCardHeader:last-child {
+  margin-bottom: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

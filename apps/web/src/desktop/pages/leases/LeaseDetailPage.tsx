@@ -23,7 +23,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  BillItemCategory,
+  receivableClassification,
+  receivableName,
+  receivableSourceLabels,
   getLeasesControllerListQueryKey,
   useBillsControllerList,
   useLeasesControllerGetById,
@@ -52,10 +54,7 @@ import { usePagination } from '../../hooks/usePagination';
 import { useStickyTable } from '../../hooks/useStickyScroll';
 import { useErrorMessage } from '../../lib/http';
 import { formatAmount, formatDate } from '../../lib/format';
-import { depositBillName } from '../../lib/bill';
 import {
-  BILL_CATEGORY,
-  BILL_SOURCE,
   BILL_STATUS,
   DEPOSIT_STATUS,
   DEPOSIT_TYPE,
@@ -571,28 +570,26 @@ export default function LeaseDetailPage() {
                       `${formatDate(record.billingDate)} ~ ${formatDate(record.dueDate)}`,
                   },
                   {
-                    title: '类别',
-                    key: 'category',
+                    title: '账单名称',
+                    key: 'name',
                     width: 180,
                     minWidth: 140,
-                    render: (_, record) => {
-                      const categories = Array.from(
-                        new Set(
-                          (record.items ?? []).map((item) => item.category),
-                        ),
-                      );
-                      if (categories.length === 0) {
-                        return enumLabel(BILL_SOURCE, record.source);
-                      }
-                      return categories
-                        .map((c) =>
-                          c === BillItemCategory.DEPOSIT
-                            ? (depositBillName(record) ??
-                              enumLabel(BILL_CATEGORY, c))
-                            : enumLabel(BILL_CATEGORY, c),
-                        )
-                        .join('、');
-                    },
+                    render: (_, record) => receivableName(record),
+                  },
+                  {
+                    title: '费用分类',
+                    key: 'category',
+                    width: 140,
+                    minWidth: 100,
+                    render: (_, record) => receivableClassification(record),
+                  },
+                  {
+                    title: '账单来源',
+                    key: 'source',
+                    width: 120,
+                    minWidth: 100,
+                    render: (_, record) =>
+                      receivableSourceLabels[record.source],
                   },
                   {
                     title: '金额',

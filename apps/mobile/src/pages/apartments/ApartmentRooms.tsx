@@ -136,7 +136,7 @@ export default function ApartmentRooms({
             <RoomMatrixFloors
               className={layoutStyles.entityList}
               rooms={rooms}
-              opensEditor={evaluating && editable}
+              action={evaluating && editable ? 'edit' : 'view'}
               onOpen={selectRoom}
             />
           )}

@@ -156,6 +156,7 @@ export default function MeterReadingsPage() {
               return (
                 <EntityCard
                   key={item.taskId}
+                  compact
                   title={taskName(item)}
                   subtitle={`截止日期 ${formatDate(item.billingDate)}`}
                   status={

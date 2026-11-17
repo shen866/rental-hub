@@ -12,6 +12,7 @@ import {
 import type { Dayjs } from 'dayjs';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
+  receiptLabels,
   usePaymentsControllerList,
   usePaymentsControllerReverse,
   type Payment,
@@ -97,9 +98,7 @@ export default function PaymentFlowsTab() {
   const totalDiscount = payments.reduce((sum, p) => sum + p.discountAmount, 0);
   const reverseSubject = reverseTarget
     ? joinSubject(
-        reverseTarget.billId
-          ? `账单 ${reverseTarget.billId.slice(0, 8)}`
-          : '预收款',
+        receiptLabels(reverseTarget).name,
         reverseTarget.lease?.room?.apartment?.name,
         reverseTarget.lease?.room?.roomNo,
         reverseTarget.lease?.tenant?.name,
@@ -122,12 +121,24 @@ export default function PaymentFlowsTab() {
       minWidth: 140,
       render: (_, record) =>
         joinSubject(
-          record.billId ? `账单 ${record.billId.slice(0, 8)}` : '预收款',
           record.lease?.room?.apartment?.name,
           record.lease?.room?.roomNo,
           record.lease?.tenant?.name,
         ),
     },
+    ...(
+      [
+        ['name', '收款名称', 200],
+        ['classification', '费用分类', 130],
+        ['source', '账单来源', 130],
+      ] as const
+    ).map(([key, title, width]) => ({
+      title,
+      key,
+      width,
+      minWidth: 100,
+      render: (_: unknown, record: Payment) => receiptLabels(record)[key],
+    })),
     {
       title: '账单出账日',
       key: 'billingDate',

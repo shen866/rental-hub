@@ -37,15 +37,14 @@ const shortcuts = [
   { title: '抄水电', path: '/meter-readings', icon: <BillOutline /> },
   { title: '登记工单', path: '/work-orders', icon: <SetOutline /> },
   {
-    title: '退房结算',
-    path: '/checkouts?status=INSPECTED',
+    title: '待退房',
+    path: '/leases?status=PENDING_CHECKOUT',
     icon: <FileOutline />,
   },
   {
-    title: '房间速览',
+    title: '创建租约',
     path: '/rooms',
     icon: <AppstoreOutline />,
-    permissions: ['room:view'],
   },
   {
     title: '预订记录',
@@ -101,8 +100,7 @@ export default function DashboardActions({
     待收款: pendingCount ?? 0,
     待付款: unpaidExpenses.data ?? 0,
     抄水电: reminders.filter((item) => item.type === 'METER_READING').length,
-    退房结算: reminders.filter((item) => item.type === 'CHECKOUT_PENDING')
-      .length,
+    待退房: reminders.filter((item) => item.type === 'CHECKOUT_PENDING').length,
     登记工单: (workOrders.data?.data ?? []).filter(
       (item) => item.status === 'REPORTED' || item.status === 'ASSIGNED',
     ).length,
@@ -117,6 +115,10 @@ export default function DashboardActions({
         hasPermission(user, 'bill:view') && hasPermission(user, 'bill:manage')
       );
     if (item.title === '待付款') return canPay;
+    if (item.title === '创建租约')
+      return (
+        hasPermission(user, 'lease:manage') && hasPermission(user, 'room:view')
+      );
     if (item.title === '抄水电')
       return (
         hasPermission(user, 'bill:view') || hasPermission(user, 'expense:view')
@@ -126,7 +128,7 @@ export default function DashboardActions({
         hasPermission(user, 'work_order:manage') &&
         hasPermission(user, 'room:view')
       );
-    if (item.title === '退房结算')
+    if (item.title === '待退房')
       return (
         hasPermission(user, 'lease:manage') && hasPermission(user, 'lease:view')
       );

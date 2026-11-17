@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import { BillStatus, type LeaseBillGroupDto } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from './format';
 
@@ -9,7 +10,7 @@ export function buildBillShareText(group: LeaseBillGroupDto): string {
       bill.confirmedAmount - bill.paidAmount > 0,
   );
   const details = bills.flatMap((bill) => [
-    `【${bill.name ?? bill.ref}】`,
+    `【${receivableName(bill)}】`,
     ...(bill.items ?? []).map(
       (item) => `  ${item.name}：${formatMoney(item.amount)}`,
     ),

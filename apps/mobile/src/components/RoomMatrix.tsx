@@ -8,15 +8,16 @@ import roomMatrixStyles from './RoomMatrix.module.css';
 /** 用紧凑网格展示房号、出租状态和需要关注的维护状态。 */
 export default function RoomMatrix({
   rooms,
-  opensEditor = false,
+  action = 'view',
   showListingInfo = false,
   onOpen,
 }: {
   rooms: Room[];
-  opensEditor?: boolean;
+  action?: 'view' | 'edit' | 'select';
   showListingInfo?: boolean;
   onOpen: (room: Room) => void;
 }) {
+  const actionLabel = { view: '查看', edit: '编辑', select: '选择' }[action];
   return (
     <div
       className={roomMatrixStyles.roomMatrix}
@@ -40,8 +41,8 @@ export default function RoomMatrix({
             className={roomMatrixStyles.roomCell}
             data-rented={rented}
             data-maintaining={maintaining}
-            aria-haspopup={opensEditor ? 'dialog' : undefined}
-            aria-label={`${opensEditor ? '编辑' : '查看'}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`}
+            aria-haspopup={action === 'view' ? undefined : 'dialog'}
+            aria-label={`${actionLabel}房间 ${room.roomNo}，${statusLabel}${maintaining ? '，维护中' : ''}${rent ? `，目标月租 ${rent}` : ''}`}
             title={maintaining ? '维护中' : undefined}
             onClick={() => onOpen(room)}
           >

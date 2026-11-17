@@ -2,7 +2,6 @@ import ModuleHeader from '../components/ModuleHeader';
 import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../components/FieldControls';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useWorkOrdersControllerAssign,
@@ -13,30 +12,20 @@ import {
   type WorkOrder,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
-import StatusTag from '../components/StatusTag';
-import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
+import { getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import WorkOrderCard from './work-orders/WorkOrderCard';
 import WorkOrderRoomField from './work-orders/WorkOrderRoomField';
 import layoutStyles from '../styles/layout.module.css';
 import metricStyles from '../styles/metric.module.css';
 import popupStyles from '../styles/popup.module.css';
-import recordStyles from '../styles/record.module.css';
 
 type EditorMode = 'create' | 'assign' | 'complete' | null;
 
-const statusLabels: Record<string, string> = {
-  REPORTED: '待派单',
-  ASSIGNED: '待完工',
-  COMPLETED: '已完工',
-  CANCELLED: '已取消',
-};
-
 /** 工单办理：登记、派单、完工费用归属和取消。 */
 export default function WorkOrdersPage() {
-  const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'work_order:view');
   const canManage = hasPermission(user, 'work_order:manage');
@@ -208,62 +197,13 @@ export default function WorkOrdersPage() {
         >
           <div className={layoutStyles.entityList}>
             {items.map((order) => (
-              <EntityCard
+              <WorkOrderCard
                 key={order.id}
-                title={`${order.room.apartment?.name ?? ''} · ${order.room.roomNo}`}
-                subtitle={`${order.type === 'REPAIR' ? '维修' : '保洁'} · ${order.description}`}
-                status={
-                  <StatusTag
-                    status={order.status}
-                    label={statusLabels[order.status] ?? order.status}
-                  />
-                }
-                ariaLabel={`工单 ${order.description}`}
-                opensDialog
-                onClick={() => setSelected(order)}
-                actions={
-                  (Boolean(order.billId && canViewBills) ||
-                    Boolean(order.expenseId && canViewExpenses)) && (
-                    <>
-                      {order.billId && canViewBills && (
-                        <Button
-                          size="small"
-                          fill="outline"
-                          onClick={() =>
-                            void navigate(`/bills?billId=${order.billId}`)
-                          }
-                        >
-                          查看关联应收账单
-                        </Button>
-                      )}
-                      {order.expenseId && canViewExpenses && (
-                        <Button
-                          size="small"
-                          fill="outline"
-                          onClick={() =>
-                            void navigate(
-                              `/expenses?expenseId=${order.expenseId}`,
-                            )
-                          }
-                        >
-                          查看关联应付费用
-                        </Button>
-                      )}
-                    </>
-                  )
-                }
-              >
-                <div className={recordStyles.recordRowDescription}>
-                  {order.assignee ? `执行人：${order.assignee} · ` : ''}
-                  {formatDateTime(order.createdAt)}
-                </div>
-                {order.status === 'COMPLETED' && (
-                  <div className={recordStyles.recordRowDescription}>
-                    费用 {formatMoney(order.cost)} · 承担方{' '}
-                    {order.costBearer === 'TENANT' ? '租客' : '经营方'}
-                  </div>
-                )}
-              </EntityCard>
+                order={order}
+                canViewBills={canViewBills}
+                canViewExpenses={canViewExpenses}
+                onOpen={() => setSelected(order)}
+              />
             ))}
           </div>
         </AsyncContent>

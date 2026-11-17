@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import type { Bill } from '@rental-hub/api-client';
 import EntityCard from '../../components/EntityCard';
 import EntityMetrics from '../../components/EntityMetrics';
@@ -16,12 +17,12 @@ export default function LeaseBillCard({
   return (
     <EntityCard
       entityType="bill"
-      title={bill.name ?? bill.ref}
+      title={receivableName(bill)}
       subtitle={`截止 ${formatDate(bill.dueDate)}`}
       status={
         <StatusTag status={bill.status} label={billStatusLabels[bill.status]} />
       }
-      ariaLabel={`查看账单 ${bill.name ?? bill.ref}`}
+      ariaLabel={`查看账单 ${receivableName(bill)}`}
       opensDialog
       onClick={onClick}
     >

@@ -6,26 +6,21 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
-  useBillsControllerPendingByLease,
   useLeasesControllerList,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusTag from '../../components/StatusTag';
 import StatusFilter from '../../components/StatusFilter';
-import { leaseStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
 import layoutStyles from '../../styles/layout.module.css';
-import recordStyles from '../../styles/record.module.css';
 import {
   leaseSegments,
   matchesLeaseSegment,
   type LeaseSegment,
 } from '../../lib/lease';
+import LeaseListCard from './LeaseListCard';
+import styles from './LeasesPage.module.css';
 
 /** 合同列表支持按公寓和履约状态组合筛选。 */
 export default function LeasesPage() {
@@ -35,9 +30,7 @@ export default function LeasesPage() {
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
   const canFilterByApartment = canView && canViewApartments;
-  const canOpenRoomOverview = canManage && canViewRooms;
-  const canViewBills = hasPermission(user, 'bill:view');
-  const canManageBills = hasPermission(user, 'bill:manage');
+  const canCreateLease = canManage && canViewRooms;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const initial = params.get('status') ?? 'ALL';
@@ -55,16 +48,6 @@ export default function LeasesPage() {
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
-  );
-  const pendingByLease = useBillsControllerPendingByLease({
-    query: { enabled: canViewBills },
-  });
-  const pendingMap = useMemo(
-    () =>
-      new Map(
-        (pendingByLease.data?.data ?? []).map((item) => [item.leaseId, item]),
-      ),
-    [pendingByLease.data],
   );
   const apartmentLeases = useMemo(
     () =>
@@ -107,7 +90,7 @@ export default function LeasesPage() {
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      {(canFilterByApartment || canOpenRoomOverview) && (
+      {(canFilterByApartment || canCreateLease) && (
         <div className={layoutStyles.pageActions}>
           {canFilterByApartment && (
             <EntityPicker
@@ -123,20 +106,20 @@ export default function LeasesPage() {
               onChange={setApartmentId}
             />
           )}
-          {canOpenRoomOverview && (
+          {canCreateLease && (
             <Button
               size="small"
               color="primary"
-              onClick={() => void navigate('/rooms?status=VACANT')}
+              onClick={() => void navigate('/rooms')}
             >
-              房间速览
+              创建租约
             </Button>
           )}
         </div>
       )}
       {!canView ? (
         <Section>
-          {canOpenRoomOverview ? (
+          {canCreateLease ? (
             <p className={layoutStyles.emptyHint}>
               当前账号可新建租约，但没有查看现有租约的权限。
             </p>
@@ -148,17 +131,6 @@ export default function LeasesPage() {
         </Section>
       ) : (
         <>
-          {canViewBills && pendingByLease.error && (
-            <Section title="待收汇总">
-              <p className={layoutStyles.emptyHint}>待收数据加载失败。</p>
-              <Button
-                size="small"
-                onClick={() => void pendingByLease.refetch()}
-              >
-                重试
-              </Button>
-            </Section>
-          )}
           <div className={layoutStyles.filterPanel}>
             <SearchBar
               placeholder="搜索房间号、公寓或租客"
@@ -185,71 +157,9 @@ export default function LeasesPage() {
             empty={!leases.length}
             onRetry={() => void query.refetch()}
           >
-            <div className={layoutStyles.entityList}>
+            <div className={styles.grid}>
               {leases.map((lease) => (
-                <EntityCard
-                  key={lease.id}
-                  entityType="lease"
-                  title={`${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`}
-                  subtitle={`${lease.tenant?.name ?? '未知租客'} · ${lease.ref}`}
-                  status={
-                    <StatusTag
-                      status={lease.status}
-                      label={leaseStatusLabels[lease.status]}
-                    />
-                  }
-                  onClick={() => void navigate(`/leases/${lease.id}`)}
-                  ariaLabel={`查看合同${lease.ref}`}
-                >
-                  {canViewBills && pendingMap.get(lease.id) && (
-                    <div className={recordStyles.recordRowDescription}>
-                      待收 {formatMoney(pendingMap.get(lease.id)?.pending)}
-                      {pendingMap.get(lease.id)?.hasOverdue
-                        ? ` · 已逾期 ${pendingMap.get(lease.id)?.overdueDays ?? 0} 天`
-                        : ''}
-                    </div>
-                  )}
-                  <EntityMetrics
-                    items={[
-                      {
-                        label: '每期租金',
-                        value: formatMoney(lease.rentAmount),
-                      },
-                      { label: '起租日期', value: formatDate(lease.startDate) },
-                      {
-                        label: '到期日期',
-                        value: lease.endDate
-                          ? formatDate(lease.endDate)
-                          : '不定期',
-                      },
-                    ]}
-                  />
-                  {canManageBills &&
-                    [
-                      'ACTIVE',
-                      'RENEWING',
-                      'PENDING_CHECKOUT',
-                      'TERMINATED',
-                    ].includes(lease.status) &&
-                    (pendingMap.get(lease.id)?.collectible ?? 0) > 0 && (
-                      <div className={layoutStyles.cardActions}>
-                        <Button
-                          size="small"
-                          color="primary"
-                          fill="outline"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void navigate(
-                              `/bills?leaseId=${lease.id}&collect=1`,
-                            );
-                          }}
-                        >
-                          去收款 ·{' '}
-                          {formatMoney(pendingMap.get(lease.id)?.collectible)}
-                        </Button>
-                      </div>
-                    )}
-                </EntityCard>
+                <LeaseListCard key={lease.id} lease={lease} />
               ))}
             </div>
           </AsyncContent>

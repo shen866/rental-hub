@@ -1,10 +1,10 @@
 import {
   expenseItemCategoryLabels,
   expenseSourceLabels,
+  receivableSourceLabels,
 } from '@rental-hub/api-client';
 import type {
   ApartmentStatus,
-  BillItemCategory,
   BillSource,
   BillStatus,
   CheckoutStatus,
@@ -80,21 +80,12 @@ export const BILL_STATUS: Record<BillStatus, EnumMeta> = {
 };
 
 export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
-  HISTORY: meta('历史账单'),
-  PERIODIC: meta('周期账单'),
-  SETTLEMENT: meta('退租结算'),
-  DEPOSIT: meta('押金'),
-  WORK_ORDER: meta('工单费用'),
-  EXTRA: meta('合同外费用'),
-};
-
-export const BILL_CATEGORY: Record<BillItemCategory, EnumMeta> = {
-  RENT: meta('租金', 'blue'),
-  UTILITY: meta('水电', 'cyan'),
-  FEE: meta('固定费用', 'geekblue'),
-  REPAIR: meta('维修费', 'orange'),
-  DEPOSIT: meta('押金', 'gold'),
-  OTHER: meta('其他'),
+  HISTORY: meta(receivableSourceLabels.HISTORY),
+  PERIODIC: meta(receivableSourceLabels.PERIODIC),
+  SETTLEMENT: meta(receivableSourceLabels.SETTLEMENT),
+  DEPOSIT: meta(receivableSourceLabels.DEPOSIT),
+  WORK_ORDER: meta(receivableSourceLabels.WORK_ORDER),
+  EXTRA: meta(receivableSourceLabels.EXTRA),
 };
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {

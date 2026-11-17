@@ -4,10 +4,11 @@ import {
   BillItemConfirmation,
   BillSource,
   BillStatus,
+  receivableItemClassification,
   type Bill,
 } from '@rental-hub/api-client';
 import { createElement, type ReactNode } from 'react';
-import { BILL_CATEGORY, BILL_SOURCE, enumLabel } from '../constants/enums';
+import { BILL_SOURCE, enumLabel } from '../constants/enums';
 import { formatAmount } from './format';
 
 /** 账单是否未结清（UNPAID / PENDING 待抄表）；UNVERIFIED 待核实账单不计入待收 */
@@ -95,30 +96,7 @@ export function overdueDays(bill: Bill): number {
   return dayjs().diff(dayjs(bill.dueDate), 'day');
 }
 
-/** 押金账单的押金条目名称（房间押金 / 钥匙押金）；非押金账单返回 undefined */
-export function depositBillName(bill: Pick<Bill, 'items'>): string | undefined {
-  return (bill.items ?? []).find(
-    (item) => item.category === BillItemCategory.DEPOSIT,
-  )?.name;
-}
-
-/**
- * 账单名称：优先取服务端 name 字段（数据模型层按来源语义命名）；
- * 存量数据 name 为空时按来源兜底——押金账单取押金条目名，退租结算注明
- * 「退租结算（YYYY-MM）」，其余按账期月份展示。
- */
-export function billName(
-  bill: Pick<Bill, 'source' | 'billingDate' | 'items'> & {
-    name?: string | null;
-  },
-): string {
-  if (bill.name) return bill.name;
-  if (bill.source === BillSource.DEPOSIT)
-    return depositBillName(bill) ?? enumLabel(BILL_SOURCE, bill.source);
-  if (bill.source === BillSource.SETTLEMENT)
-    return `退租结算（${dayjs(bill.billingDate).format('YYYY-MM')}）`;
-  return `${dayjs(bill.billingDate).format('YYYY-MM')} 账期`;
-}
+export { receivableName as billName } from '@rental-hub/api-client';
 
 /**
  * 周期账单的费用账期文案：取租金条目的费用区间（跨月显示「YYYY-MM~YYYY-MM」），
@@ -144,15 +122,17 @@ export function billPeriodLabel(
 export function renderBillContent(bill: Bill): ReactNode {
   const items = bill.items ?? [];
   if (!items.length) return enumLabel(BILL_SOURCE, bill.source);
-  const byCat = new Map<string, number>();
-  for (const item of items) {
-    byCat.set(item.category, (byCat.get(item.category) ?? 0) + item.amount);
+  const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'REPAIR', 'OTHER'];
+  const sorted = [...items].sort(
+    (a, b) => order.indexOf(a.category) - order.indexOf(b.category),
+  );
+  const totals = new Map<string, number>();
+  for (const item of sorted) {
+    const label = receivableItemClassification(item, bill.source);
+    totals.set(label, (totals.get(label) ?? 0) + item.amount);
   }
-  const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'OTHER'];
-  const parts = [...byCat.entries()]
-    .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
-    .map(
-      ([cat, amt]) => `${enumLabel(BILL_CATEGORY, cat)} ${formatAmount(amt)}`,
-    );
+  const parts = [...totals].map(
+    ([label, amount]) => `${label} ${formatAmount(amount)}`,
+  );
   return createElement('span', null, parts.join(' ＋ '));
 }

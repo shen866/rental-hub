@@ -1,0 +1,12 @@
+.costLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+}
+
+.costLink {
+  color: var(--adm-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
 import { Button, Form, Popup, Toast } from 'antd-mobile';
@@ -229,7 +230,7 @@ export default function LeaseBillGroups({
                         className={recordStyles.recordRowDescription}
                         key={bill.id}
                       >
-                        {bill.name ?? bill.ref} ·{' '}
+                        {receivableName(bill)} ·{' '}
                         {billStatusLabels[bill.status] ?? bill.status} ·{' '}
                         {formatMoney(bill.confirmedAmount - bill.paidAmount)}
                       </div>

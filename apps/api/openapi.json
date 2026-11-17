@@ -3795,6 +3795,24 @@
               "type": "string",
               "enum": ["INSPECTED", "SETTLED", "VOID"]
             }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "masterLeaseId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CheckoutStatus } from './entities/checkout.entity';
+import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { TerminateLeaseDto } from './dto/terminate-lease.dto';
 import { SettleCheckoutDto } from './dto/settle-checkout.dto';
 import { CheckoutQueryService } from './services/checkout-query.service';
@@ -21,13 +21,8 @@ export class CheckoutService {
   ) {}
 
   /** 验收单列表（按当前用户权限过滤双侧数据） */
-  list(user: User, status?: CheckoutStatus, page?: number, pageSize?: number) {
-    return this.checkoutQueries.list(
-      status,
-      page,
-      pageSize,
-      checkoutAccessOf(user),
-    );
+  list(user: User, query: ListCheckoutsQueryDto) {
+    return this.checkoutQueries.list(query, checkoutAccessOf(user));
   }
 
   /** 验收单详情（含结算单快照与双侧关联） */

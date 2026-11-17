@@ -428,7 +428,7 @@ export default function BillListPage() {
       },
     },
     {
-      title: '类型',
+      title: '账单来源',
       key: 'source',
       width: 90,
       minWidth: 90,

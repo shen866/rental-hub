@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import { Button, Form, Popup, SpinLoading, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
@@ -83,7 +84,7 @@ export default function MeterReadingPopup({
     >
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
-        <p className={popupStyles.popupSubtitle}>{bill.name ?? bill.ref}</p>
+        <p className={popupStyles.popupSubtitle}>{receivableName(bill)}</p>
         <div className={popupStyles.popupSection}>
           {contextQuery.isLoading ? (
             <SpinLoading />
