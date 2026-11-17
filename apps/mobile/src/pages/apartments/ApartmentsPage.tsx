@@ -1,139 +1,172 @@
-import ModuleHeader from '../../components/ModuleHeader';
-import useCardList from '../../hooks/useCardList';
-import CardListLoader from '../../components/CardListLoader';
 import { Button } from 'antd-mobile';
-import { SearchBar, Tabs } from '../../components/FieldControls';
-import { useEffect, useState } from 'react';
+import { AddOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   apartmentsControllerList,
   getApartmentsControllerListQueryKey,
+  useMasterLeasesControllerList,
+  type ApartmentsControllerListStatus,
+  type Apartment,
 } from '@rental-hub/api-client';
-import type { ApartmentsControllerListStatus } from '@rental-hub/api-client';
-import AsyncContent from '../../components/AsyncContent';
-import ApartmentCard from './ApartmentCard';
-import ApartmentCreatePopup from './ApartmentCreatePopup';
 import { useAuth } from '../../auth/AuthContext';
+import AsyncContent from '../../components/AsyncContent';
+import CardListLoader from '../../components/CardListLoader';
+import { SearchBar } from '../../components/FieldControls';
+import PageHeader from '../../components/PageHeader';
+import StatusFilter from '../../components/StatusFilter';
+import useCardList from '../../hooks/useCardList';
+import useListStatusCounts from '../../hooks/useListStatusCounts';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
+import ApartmentCard from './ApartmentCard';
+import ApartmentCreatePopup from './ApartmentCreatePopup';
+import styles from './apartments-page.module.css';
 
-const statusTabs = [
-  { key: 'OPERATING', title: '经营中' },
-  { key: 'PREPARING', title: '筹备中' },
-  { key: 'PENDING', title: '待处理' },
-  { key: 'CLOSED', title: '已结束承包' },
-];
-const oldStatusAliases: Record<string, string> = {
+const statusOptions = [
+  { value: 'ALL', label: '全部' },
+  { value: 'OPERATING', label: '经营中' },
+  { value: 'PREPARING', label: '筹备中' },
+  { value: 'PENDING', label: '待处理' },
+  { value: 'CLOSED', label: '已结束' },
+] satisfies { value: ApartmentsControllerListStatus | 'ALL'; label: string }[];
+type ApartmentStatusFilter = (typeof statusOptions)[number]['value'];
+const oldStatusAliases: Record<string, ApartmentStatusFilter> = {
   DRAFT: 'PREPARING',
   DELIVERED: 'OPERATING',
   EXPIRED: 'PENDING',
   TERMINATED: 'CLOSED',
 };
 const PAGE_SIZE = 20;
+const MASTER_LEASES_PAGE_SIZE = 1000;
 
-/** 按经营状态展示公寓，并提供名称和地址搜索。 */
+/** 统一展示公寓，并按经营阶段、名称或地址筛选。 */
 export default function ApartmentsPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const canView = hasPermission(user, 'apartment:view');
   const canManage = hasPermission(user, 'apartment:manage');
+  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const [params, setParams] = useSearchParams();
-  const rawStatus = params.get('status') ?? 'OPERATING';
-  const initialStatus = oldStatusAliases[rawStatus] ?? rawStatus;
-  const [status, setStatus] = useState(
-    statusTabs.some((tab) => tab.key === initialStatus)
-      ? initialStatus
-      : 'OPERATING',
-  );
-  useEffect(() => {
-    const statusAlias = oldStatusAliases[rawStatus];
-    if (statusAlias) {
-      setStatus(statusAlias);
-      setParams({ status: statusAlias }, { replace: true });
-    }
-  }, [rawStatus, setParams]);
+  const rawStatus = params.get('status') ?? 'ALL';
+  const status =
+    oldStatusAliases[rawStatus] ??
+    statusOptions.find(({ value }) => value === rawStatus)?.value ??
+    'ALL';
   const [keyword, setKeyword] = useState('');
   const [creating, setCreating] = useState(false);
-  const filters = {
-    status: status as ApartmentsControllerListStatus,
-    keyword: keyword || undefined,
-    pageSize: PAGE_SIZE,
-  };
-  const query = useCardList(
+  const list = useCardList(
     apartmentsControllerList,
     getApartmentsControllerListQueryKey,
-    filters,
+    {
+      status: status === 'ALL' ? undefined : status,
+      keyword: keyword.trim() || undefined,
+      pageSize: PAGE_SIZE,
+    },
     { query: { enabled: canView } },
   );
-  const items = query.data?.data.items ?? [];
-
-  const changeStatus = (key: string) => {
-    setStatus(key);
-    setParams(key === 'OPERATING' ? {} : { status: key }, { replace: true });
+  const items = list.data?.data.items ?? [];
+  const masterLeases = useMasterLeasesControllerList(
+    { pageSize: MASTER_LEASES_PAGE_SIZE },
+    { query: { enabled: canView && canViewMasterLeases } },
+  );
+  const findMasterLease = (apartment: Apartment) => {
+    const leases = masterLeases.data?.data.items ?? [];
+    return (
+      leases.find((lease) => lease.id === apartment.currentMasterLeaseId) ??
+      leases.find((lease) => lease.apartmentId === apartment.id) ??
+      null
+    );
+  };
+  const statusCounts = useListStatusCounts(
+    statusOptions.map((option) => option.value),
+    (value) => ({
+      status: value === 'ALL' ? undefined : value,
+      keyword: keyword.trim() || undefined,
+    }),
+    apartmentsControllerList,
+    getApartmentsControllerListQueryKey,
+    canView,
+  );
+  const changeStatus = (next: ApartmentStatusFilter) => {
+    setParams(next === 'ALL' ? {} : { status: next }, { replace: true });
   };
 
   return (
-    <div className={layoutStyles.page}>
-      <ModuleHeader module="property" />
-      {canManage && (
-        <div className={layoutStyles.pageActions}>
-          <Button
-            size="small"
-            color="primary"
-            onClick={() => setCreating(true)}
-          >
-            新建公寓
-          </Button>
-        </div>
-      )}
-      {!canView ? (
-        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
-      ) : (
+    <div className={`${layoutStyles.page} ${styles.propertyPage}`}>
+      <PageHeader
+        title="房源"
+        right={
+          canManage && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => setCreating(true)}
+            >
+              <AddOutline /> 新建公寓
+            </Button>
+          )
+        }
+      />
+      {canView ? (
         <>
           <div className={layoutStyles.filterPanel}>
             <SearchBar
               placeholder="搜索公寓名称或地址"
               value={keyword}
-              onChange={(value) => {
-                setKeyword(value);
-              }}
-              onClear={() => {
-                setKeyword('');
-              }}
+              onChange={setKeyword}
             />
-            <Tabs activeKey={status} onChange={changeStatus}>
-              {statusTabs.map((tab) => (
-                <Tabs.Tab key={tab.key} title={tab.title} />
-              ))}
-            </Tabs>
+            <StatusFilter
+              options={statusOptions.map((option) => ({
+                ...option,
+                label: `${option.label} ${statusCounts.get(option.value) ?? 0}`,
+              }))}
+              value={status}
+              onChange={changeStatus}
+            />
           </div>
           <AsyncContent
-            loading={query.isLoading}
-            error={query.isFetchNextPageError ? null : query.error}
+            loading={list.isLoading}
+            error={list.isFetchNextPageError ? null : list.error}
             empty={!items.length}
-            onRetry={() => void query.refetch()}
+            emptyDescription="当前筛选条件下没有公寓。"
+            onRetry={() => void list.refetch()}
           >
-            <div className={layoutStyles.entityList}>
+            <section className={layoutStyles.entityList} aria-label="公寓列表">
               {items.map((apartment) => (
                 <ApartmentCard
                   key={apartment.id}
                   apartment={apartment}
+                  masterLease={
+                    masterLeases.isSuccess
+                      ? findMasterLease(apartment)
+                      : undefined
+                  }
                   onClick={() => void navigate(`/apartments/${apartment.id}`)}
                 />
               ))}
-            </div>
+            </section>
           </AsyncContent>
-          {items.length > 0 && <CardListLoader query={query} />}
+          <CardListLoader query={list} />
         </>
+      ) : (
+        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       )}
-      <ApartmentCreatePopup
-        visible={creating}
-        onClose={() => setCreating(false)}
-        onSaved={() => {
-          setStatus('PREPARING');
-          setParams({ status: 'PREPARING' }, { replace: true });
-        }}
-      />
+      {canManage && (
+        <ApartmentCreatePopup
+          visible={creating}
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setKeyword('');
+            changeStatus('PREPARING');
+            void queryClient.invalidateQueries({
+              queryKey: getApartmentsControllerListQueryKey(),
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,0 +1,10 @@
+.propertyPage {
+  --page-header-background: var(--surface);
+}
+
+.propertyPage h1 {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 28px;
+}

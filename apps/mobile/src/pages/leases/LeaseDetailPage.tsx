@@ -1,6 +1,5 @@
 import LeaseChargesSection from './LeaseChargesSection';
 import { Button } from 'antd-mobile';
-import { Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -9,7 +8,8 @@ import {
 } from '@rental-hub/api-client';
 import EntityCard from '../../components/EntityCard';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
+import DetailListSection from '../../components/DetailListSection';
 import Section from '../../components/Section';
 import { formatDate } from '../../lib/format';
 import LeaseEditPopup from './LeaseEditPopup';
@@ -24,6 +24,11 @@ import { hasPermission } from '../../lib/permissions';
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseBillsTab from './LeaseBillsTab';
 import layoutStyles from '../../styles/layout.module.css';
+
+const tabs = [
+  { key: 'info', title: '租约信息' },
+  { key: 'bills', title: '账单流水' },
+];
 
 type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 
@@ -55,31 +60,30 @@ export default function LeaseDetailPage() {
   const canRenewOrTerminate =
     !lease?.isTerminating &&
     ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease?.status ?? '');
-  const pageHeader = (
-    <PageHeader
-      title={
-        lease
-          ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
-          : '租约详情'
-      }
-      back={'/leases'}
-    />
-  );
+  const title = lease
+    ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
+    : '租约详情';
 
   if (!canView) {
     return (
-      <div className={layoutStyles.page}>
-        {pageHeader}
+      <DetailPageLayout title={title} back="/leases">
         <Section title="合同详情">
           <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
         </Section>
-      </div>
+      </DetailPageLayout>
     );
   }
 
   return (
-    <div className={layoutStyles.page}>
-      {pageHeader}
+    <DetailPageLayout
+      title={title}
+      back="/leases"
+      tabs={
+        lease && !query.isLoading && !query.isError
+          ? { items: tabs, activeKey: activeTab, onChange: setActiveTab }
+          : undefined
+      }
+    >
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
@@ -88,10 +92,6 @@ export default function LeaseDetailPage() {
       >
         {lease && (
           <>
-            <Tabs activeKey={activeTab} onChange={setActiveTab}>
-              <Tabs.Tab title="租约信息" key="info" />
-              <Tabs.Tab title="账单流水" key="bills" />
-            </Tabs>
             {activeTab === 'info' ? (
               <div className={layoutStyles.page}>
                 <LeaseQuickActions
@@ -109,14 +109,6 @@ export default function LeaseDetailPage() {
                   lease={lease}
                   canViewDeposits={canViewDeposits}
                 />
-                {canViewBills && (
-                  <LeaseChargesSection
-                    leaseId={lease.id}
-                    startDate={lease.startDate}
-                    canManageBills={hasPermission(user, 'bill:manage')}
-                    active={Boolean(canRenewOrTerminate)}
-                  />
-                )}
                 {canManage && lease.isTerminating && (
                   <Section title="退租进度">
                     <p className={layoutStyles.emptyHint}>
@@ -145,8 +137,16 @@ export default function LeaseDetailPage() {
                   contracts={lease.contracts}
                   canManage={canManage}
                 />
+                {canViewBills && (
+                  <LeaseChargesSection
+                    leaseId={lease.id}
+                    startDate={lease.startDate}
+                    canManageBills={hasPermission(user, 'bill:manage')}
+                    active={Boolean(canRenewOrTerminate)}
+                  />
+                )}
                 {lease.amendments.length > 0 && (
-                  <Section title="合同变更记录">
+                  <DetailListSection title="合同变更记录">
                     <div className={layoutStyles.entityList}>
                       {lease.amendments.map((item) => (
                         <EntityCard
@@ -156,7 +156,7 @@ export default function LeaseDetailPage() {
                         />
                       ))}
                     </div>
-                  </Section>
+                  </DetailListSection>
                 )}
               </div>
             ) : canViewBills ? (
@@ -195,6 +195,6 @@ export default function LeaseDetailPage() {
           />
         </>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

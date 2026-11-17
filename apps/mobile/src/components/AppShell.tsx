@@ -29,17 +29,14 @@ function getActiveTabKey(pathname: string) {
     pathname.startsWith('/investments')
   )
     return '/';
-  if (
-    pathname.startsWith('/apartments') ||
-    pathname.startsWith('/rooms') ||
-    pathname.startsWith('/master-leases')
-  )
+  if (pathname.startsWith('/apartments') || pathname.startsWith('/rooms'))
     return '/apartments';
   if (
     pathname.startsWith('/leases') ||
     pathname.startsWith('/checkouts') ||
     pathname.startsWith('/meter-readings') ||
-    pathname.startsWith('/work-orders')
+    pathname.startsWith('/work-orders') ||
+    pathname.startsWith('/renovations')
   )
     return '/leases';
   if (
@@ -66,11 +63,7 @@ export default function AppShell({
     if (tab.key === '/apartments')
       return (
         hasPermission(user, 'apartment:view') ||
-        hasPermission(user, 'apartment:manage') ||
-        hasPermission(user, 'master_lease:view') ||
-        (hasPermission(user, 'master_lease:manage') &&
-          hasPermission(user, 'apartment:view') &&
-          hasPermission(user, 'landlord:view'))
+        hasPermission(user, 'apartment:manage')
       );
     if (tab.key === '/leases')
       return (

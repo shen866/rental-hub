@@ -2,7 +2,7 @@ import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
 import IconActionButton from '../../components/IconActionButton';
 import apartmentStyles from './apartment-detail.module.css';
 
-/** 将公寓管理操作集中在资料卡片中。 */
+/** 公寓资料的编辑与删除操作。 */
 export default function ApartmentActions({
   onEdit,
   onDelete,

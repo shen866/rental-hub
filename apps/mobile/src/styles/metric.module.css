@@ -75,11 +75,11 @@
 }
 
 @media (max-width: 360px) {
-  .entityMetrics {
+  .entityMetrics:not(.compactMetrics) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .entityMetrics > :last-child:nth-child(odd) {
+  .entityMetrics:not(.compactMetrics) > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
   }
 

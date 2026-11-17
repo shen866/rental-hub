@@ -1,7 +1,7 @@
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button, Collapse, Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector, TextArea, Tabs } from '../components/FieldControls';
+import { Input, Selector, TextArea } from '../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -27,6 +27,8 @@ import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import PageHeader from '../components/PageHeader';
+import DetailPageLayout from '../components/DetailPageLayout';
+import DetailListSection from '../components/DetailListSection';
 import { getErrorMessage, formatDateTime } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 import layoutStyles from '../styles/layout.module.css';
@@ -413,9 +415,24 @@ export default function MigrationImportPage() {
   if (batchId) {
     const completed = batch?.status === 'COMPLETED';
     const editable = batch?.status === 'PENDING';
+    const batchReady = !batchQuery.isLoading && !batchQuery.isError;
     return (
-      <div className={layoutStyles.page}>
-        {pageHeader}
+      <DetailPageLayout
+        title={batch ? `迁入 · ${batch.fileName}` : '数据迁入'}
+        back="/more"
+        tabs={
+          batch && editable && batchReady
+            ? {
+                items: SHEETS.map((item) => ({
+                  key: item.key,
+                  title: `${item.title}（${getSheetRows(batch.rows, item.key).length}）`,
+                })),
+                activeKey: sheet,
+                onChange: (key) => setSheet(key as Sheet),
+              }
+            : undefined
+        }
+      >
         <Section title={batch ? `迁入批次 · ${batch.fileName}` : '迁入批次'}>
           <div className={layoutStyles.inlineActions}>
             <Button
@@ -467,154 +484,139 @@ export default function MigrationImportPage() {
                   · {batch.totalRows} 行 · {batch.failedRows} 行校验失败 ·
                   更新于 {formatDateTime(batch.updatedAt)}
                 </p>
-                {editable && (
-                  <Tabs
-                    activeKey={sheet}
-                    onChange={(key) => setSheet(key as Sheet)}
-                  >
-                    {SHEETS.map((item) => (
-                      <Tabs.Tab
-                        key={item.key}
-                        title={`${item.title}（${getSheetRows(batch.rows, item.key).length}）`}
-                      />
-                    ))}
-                  </Tabs>
-                )}
-                {completed ? (
-                  <Section title="迁入结果">
-                    <pre className={recordStyles.recordRowDescription}>
-                      {JSON.stringify(batch.result, null, 2)}
-                    </pre>
-                  </Section>
-                ) : editable ? (
-                  <>
-                    {(batch.errors?.length ?? 0) > 0 && (
-                      <p className={layoutStyles.emptyHint}>
-                        批次有校验错误，请编辑对应行后再提交。
-                      </p>
-                    )}
-                    <div className={recordStyles.recordList}>
-                      {rows.map((row) => {
-                        const values = rowValues(row);
-                        const errors = rowMessages(
-                          batch.errors,
-                          sheet,
-                          row.rowNumber,
-                        );
-                        const warnings = rowMessages(
-                          batch.warnings,
-                          sheet,
-                          row.rowNumber,
-                        );
-                        return (
-                          <article
-                            className={recordStyles.recordRow}
-                            key={row.rowNumber}
-                          >
-                            <div className={recordStyles.recordRowMain}>
-                              <strong>第 {row.rowNumber} 行</strong>
-                              <span>
-                                {displayValue(
-                                  values.apartmentName ??
-                                    values.leaseRef ??
-                                    values.roomNo,
-                                )}
-                              </span>
-                            </div>
-                            <div className={recordStyles.recordRowDescription}>
-                              {fields[sheet]
-                                .slice(0, 6)
-                                .map(
-                                  (field) =>
-                                    `${fieldLabels[field] ?? field}：${displayValue(values[field])}`,
-                                )
-                                .join(' · ')}
-                            </div>
-                            {errors.map((message) => (
-                              <div
-                                className={recordStyles.recordRowDescription}
-                                key={`error-${message}`}
-                                style={{ color: 'var(--adm-color-danger)' }}
-                              >
-                                {message}
-                              </div>
-                            ))}
-                            {warnings.map((message) => (
-                              <div
-                                className={recordStyles.recordRowDescription}
-                                key={`warning-${message}`}
-                              >
-                                {message}
-                              </div>
-                            ))}
-                            <div className={layoutStyles.inlineActions}>
-                              <Button
-                                size="small"
-                                onClick={() => setEditing(row)}
-                              >
-                                编辑
-                              </Button>
-                              <Button
-                                size="small"
-                                color="danger"
-                                loading={deleteRow.isPending}
-                                onClick={async () => {
-                                  if (
-                                    await Dialog.confirm({
-                                      content: `删除第 ${row.rowNumber} 行？`,
-                                    })
-                                  )
-                                    deleteRow.mutate({
-                                      batchId,
-                                      sheet,
-                                      rowNumber: row.rowNumber,
-                                    });
-                                }}
-                              >
-                                删除
-                              </Button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                    <div className={layoutStyles.inlineActions}>
-                      <Button onClick={() => setAdding(true)}>新增一行</Button>
-                      <Button
-                        color="primary"
-                        disabled={batch.totalRows === 0 || batch.failedRows > 0}
-                        loading={confirmBatch.isPending}
-                        onClick={() => void confirm()}
-                      >
-                        确认迁入
-                      </Button>
-                      <Button
-                        color="danger"
-                        fill="outline"
-                        loading={removeBatch.isPending}
-                        onClick={async () => {
-                          if (
-                            await Dialog.confirm({
-                              content: '删除整个待提交批次？',
-                            })
-                          )
-                            removeBatch.mutate({ batchId });
-                        }}
-                      >
-                        删除批次
-                      </Button>
-                    </div>
-                  </>
-                ) : (
+                {!completed && !editable ? (
                   <p className={layoutStyles.emptyHint}>
                     当前批次状态为“{batch.status}
                     ”，只支持查看和下载，不能继续修改或提交。
                   </p>
-                )}
+                ) : editable && (batch.errors?.length ?? 0) > 0 ? (
+                  <p className={layoutStyles.emptyHint}>
+                    批次有校验错误，请编辑对应行后再提交。
+                  </p>
+                ) : null}
               </>
             )}
           </AsyncContent>
         </Section>
+        {batch && completed && batchReady && (
+          <Section title="迁入结果">
+            <pre className={recordStyles.recordRowDescription}>
+              {JSON.stringify(batch.result, null, 2)}
+            </pre>
+          </Section>
+        )}
+        {batch && editable && batchReady && (
+          <DetailListSection
+            title="台账记录"
+            extra={
+              <div className={layoutStyles.inlineActions}>
+                <Button onClick={() => setAdding(true)}>新增一行</Button>
+                <Button
+                  color="primary"
+                  disabled={batch.totalRows === 0 || batch.failedRows > 0}
+                  loading={confirmBatch.isPending}
+                  onClick={() => void confirm()}
+                >
+                  确认迁入
+                </Button>
+                <Button
+                  color="danger"
+                  fill="outline"
+                  loading={removeBatch.isPending}
+                  onClick={async () => {
+                    if (
+                      await Dialog.confirm({
+                        content: '删除整个待提交批次？',
+                      })
+                    )
+                      removeBatch.mutate({ batchId });
+                  }}
+                >
+                  删除批次
+                </Button>
+              </div>
+            }
+          >
+            <div className={recordStyles.recordList}>
+              {rows.map((row) => {
+                const values = rowValues(row);
+                const errors = rowMessages(batch.errors, sheet, row.rowNumber);
+                const warnings = rowMessages(
+                  batch.warnings,
+                  sheet,
+                  row.rowNumber,
+                );
+                return (
+                  <article
+                    className={recordStyles.recordRow}
+                    key={row.rowNumber}
+                  >
+                    <div className={recordStyles.recordRowMain}>
+                      <strong>第 {row.rowNumber} 行</strong>
+                      <span>
+                        {displayValue(
+                          values.apartmentName ??
+                            values.leaseRef ??
+                            values.roomNo,
+                        )}
+                      </span>
+                    </div>
+                    <div className={recordStyles.recordRowDescription}>
+                      {fields[sheet]
+                        .slice(0, 6)
+                        .map(
+                          (field) =>
+                            `${fieldLabels[field] ?? field}：${displayValue(values[field])}`,
+                        )
+                        .join(' · ')}
+                    </div>
+                    {errors.map((message) => (
+                      <div
+                        className={recordStyles.recordRowDescription}
+                        key={`error-${message}`}
+                        style={{ color: 'var(--adm-color-danger)' }}
+                      >
+                        {message}
+                      </div>
+                    ))}
+                    {warnings.map((message) => (
+                      <div
+                        className={recordStyles.recordRowDescription}
+                        key={`warning-${message}`}
+                      >
+                        {message}
+                      </div>
+                    ))}
+                    <div className={layoutStyles.inlineActions}>
+                      <Button size="small" onClick={() => setEditing(row)}>
+                        编辑
+                      </Button>
+                      <Button
+                        size="small"
+                        color="danger"
+                        loading={deleteRow.isPending}
+                        onClick={async () => {
+                          if (
+                            await Dialog.confirm({
+                              content: `删除第 ${row.rowNumber} 行？`,
+                            })
+                          )
+                            deleteRow.mutate({
+                              batchId,
+                              sheet,
+                              rowNumber: row.rowNumber,
+                            });
+                        }}
+                      >
+                        删除
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </DetailListSection>
+        )}
         <input
           ref={inputRef}
           hidden
@@ -723,7 +725,7 @@ export default function MigrationImportPage() {
             </Form>
           </div>
         </Popup>
-      </div>
+      </DetailPageLayout>
     );
   }
 

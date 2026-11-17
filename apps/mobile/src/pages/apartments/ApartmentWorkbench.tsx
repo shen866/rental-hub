@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import type { Apartment } from '@rental-hub/api-client';
-import ApartmentProfileCard from './ApartmentProfileCard';
+import Section from '../../components/Section';
+import ApartmentProfile from './ApartmentProfile';
+import ApartmentActions from './ApartmentActions';
 import ApartmentOverview from './ApartmentOverview';
 import ApartmentExpensesOverview from './ApartmentExpensesOverview';
 import apartmentStyles from './apartment-detail.module.css';
 
-/** 汇总公寓资料、经营、费用与合同信息。 */
+/** 汇总公寓资料、经营和费用信息。 */
 export default function ApartmentWorkbench({
   apartment,
   canManage,
@@ -27,20 +29,27 @@ export default function ApartmentWorkbench({
   const active = apartment.status === 'OPERATING';
   return (
     <div className={apartmentStyles.apartmentWorkbench}>
-      {active && canViewLedger && (
-        <ApartmentOverview
-          apartmentId={apartment.id}
-          period={period}
-          onPeriodChange={setPeriod}
+      <Section>
+        <ApartmentProfile
+          apartment={apartment}
+          actions={
+            canManage && (
+              <ApartmentActions
+                onEdit={onEdit}
+                onDelete={onDelete}
+                deleting={deleting}
+              />
+            )
+          }
         />
-      )}
-      <ApartmentProfileCard
-        apartment={apartment}
-        canManage={canManage}
-        onEdit={onEdit}
-        onDelete={onDelete}
-        deleting={deleting}
-      />
+        {active && canViewLedger && (
+          <ApartmentOverview
+            apartmentId={apartment.id}
+            period={period}
+            onPeriodChange={setPeriod}
+          />
+        )}
+      </Section>
       <ApartmentExpensesOverview key={apartment.id} apartment={apartment} />
     </div>
   );

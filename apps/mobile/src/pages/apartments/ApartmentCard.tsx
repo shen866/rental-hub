@@ -1,82 +1,68 @@
-import type { Apartment } from '@rental-hub/api-client';
-import { Tag } from 'antd-mobile';
-import EntityCard from '../../components/EntityCard';
+import type { Apartment, MasterLease } from '@rental-hub/api-client';
+import { Card, Tag } from 'antd-mobile';
+import { LocationOutline, RightOutline } from 'antd-mobile-icons';
 import StatusTag from '../../components/StatusTag';
-import { formatMoney } from '../../lib/format';
 import { apartmentStatusLabels } from '../../lib/labels';
-import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
+import ApartmentContractSummary from './ApartmentContractSummary';
+import ApartmentRoomSummary from './ApartmentRoomSummary';
+import styles from './apartment-card.module.css';
 
-/** 公寓列表卡片，按经营阶段展示房间或投资指标。 */
+/** 公寓专属卡片：身份区、经营主指标和底部合同信息带。 */
 export default function ApartmentCard({
   apartment,
+  masterLease,
   onClick,
 }: {
   apartment: Apartment;
+  masterLease?: MasterLease | null;
   onClick: () => void;
 }) {
-  const rooms = apartment.rooms ?? [];
-  const occupied = rooms.filter((room) => room.status === 'OCCUPIED').length;
-  const vacant = rooms.filter((room) => room.status === 'VACANT').length;
-  const targetRent = rooms.reduce(
-    (sum, room) => sum + (room.targetRent ?? 0),
-    0,
-  );
-  const active = apartment.status === 'OPERATING';
   return (
-    <EntityCard
-      entityType="apartment"
-      title={apartment.name}
-      subtitle={apartment.address}
-      status={
-        <div className={layoutStyles.inlineActions}>
-          <StatusTag
-            status={apartment.status}
-            label={apartmentStatusLabels[apartment.status]}
-          />
-          {apartment.isRenovating && <Tag color="warning">装修中</Tag>}
-        </div>
-      }
+    <div
+      className={styles.cardLink}
+      role="link"
+      tabIndex={0}
+      aria-label={`查看公寓 ${apartment.name}`}
       onClick={onClick}
-      ariaLabel={`查看公寓${apartment.name}`}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onClick();
+        }
+      }}
     >
-      <div className={metricStyles.entityMetrics}>
-        <div className={metricStyles.metric}>
-          <span className={metricStyles.metricLabel}>房间总数</span>
-          <strong className={metricStyles.metricValue}>
-            {rooms.length} 间
-          </strong>
+      <Card className={styles.apartmentCard} bodyClassName={styles.cardBody}>
+        <div className={styles.cardMain}>
+          <header className={styles.cardHeader}>
+            <div className={styles.apartmentIdentity}>
+              <span className={styles.apartmentMark}>
+                <LocationOutline />
+              </span>
+              <div className={styles.apartmentHeading}>
+                <h3>{apartment.name}</h3>
+                <p>{apartment.address}</p>
+              </div>
+            </div>
+            <div className={styles.headerSide}>
+              <div className={styles.cardStatus}>
+                <StatusTag
+                  status={apartment.status}
+                  label={apartmentStatusLabels[apartment.status]}
+                />
+                {apartment.isRenovating && (
+                  <Tag color="warning" fill="outline">
+                    装修中
+                  </Tag>
+                )}
+              </div>
+              <RightOutline className={styles.navigationIcon} />
+            </div>
+          </header>
+          <ApartmentRoomSummary apartment={apartment} />
         </div>
-        {active ? (
-          <>
-            <div className={metricStyles.metric}>
-              <span className={metricStyles.metricLabel}>已租 / 空置</span>
-              <strong className={metricStyles.metricValue}>
-                {occupied} / {vacant}
-              </strong>
-            </div>
-            <div className={metricStyles.metric}>
-              <span className={metricStyles.metricLabel}>当前状态</span>
-              <strong className={metricStyles.metricValue}>经营中</strong>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className={metricStyles.metric}>
-              <span className={metricStyles.metricLabel}>目标月租</span>
-              <strong className={metricStyles.metricValue}>
-                {formatMoney(targetRent)}
-              </strong>
-            </div>
-            <div className={metricStyles.metric}>
-              <span className={metricStyles.metricLabel}>房间</span>
-              <strong className={metricStyles.metricValue}>
-                {apartment.rooms?.length ?? 0} 间
-              </strong>
-            </div>
-          </>
-        )}
-      </div>
-    </EntityCard>
+        <ApartmentContractSummary masterLease={masterLease} />
+      </Card>
+    </div>
   );
 }

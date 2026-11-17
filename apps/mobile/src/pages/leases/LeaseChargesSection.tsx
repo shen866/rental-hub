@@ -6,7 +6,7 @@ import {
   useLeaseChargesControllerSummary,
   type LeaseCharge,
 } from '@rental-hub/api-client';
-import Section from '../../components/Section';
+import DetailListSection from '../../components/DetailListSection';
 import EntityCard from '../../components/EntityCard';
 import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
@@ -49,7 +49,7 @@ export default function LeaseChargesSection({
   if (summary.isSuccess && !summary.data.data.charges.length) return null;
 
   return (
-    <Section title="关联费用">
+    <DetailListSection title="关联费用">
       <AsyncContent
         loading={summary.isLoading}
         error={summary.error}
@@ -119,6 +119,6 @@ export default function LeaseChargesSection({
           }}
         />
       )}
-    </Section>
+    </DetailListSection>
   );
 }

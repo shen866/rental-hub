@@ -40,6 +40,7 @@ export default function ApartmentExpenseListItem({
       }
     >
       <EntityMetrics
+        compact
         items={[
           { label: '应付', value: formatMoney(expense.totalAmount) },
           { label: '已付', value: formatMoney(expense.paidAmount) },

@@ -6,6 +6,7 @@ import pageHeaderStyles from './PageHeader.module.css';
 /** 页面自主选择标题、返回入口及右侧操作，不占用全局布局。 */
 export default function PageHeader({
   title,
+  titleAlign = 'center',
   back,
   center,
   right,
@@ -13,6 +14,7 @@ export default function PageHeader({
   withModuleNav = false,
 }: {
   title: string;
+  titleAlign?: 'left' | 'center';
   back?: string;
   center?: ReactNode;
   right?: ReactNode;
@@ -21,6 +23,8 @@ export default function PageHeader({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const titleOnLeft = titleAlign === 'left';
+  const heading = <h1>{title}</h1>;
   return (
     <header
       className={`${pageHeaderStyles.pageHeader}${withModuleNav ? ` ${pageHeaderStyles.withModuleNav}` : ''}`}
@@ -28,18 +32,23 @@ export default function PageHeader({
     >
       {back ? (
         <NavBar
-          className={pageHeaderStyles.pageHeaderNav}
+          className={`${pageHeaderStyles.pageHeaderNav} ${titleOnLeft ? pageHeaderStyles.titleOnLeft : ''}`}
+          left={titleOnLeft ? heading : undefined}
           right={right}
           onBack={() => {
-            if (location.key === 'default') void navigate(back);
-            else void navigate(-1);
+            const entry = window.history.state as { idx?: number } | null;
+            if (location.key === 'default' || entry?.idx === 0) {
+              void navigate(back);
+              return;
+            }
+            void navigate(-1);
           }}
         >
-          <h1>{title}</h1>
+          {titleOnLeft ? center : heading}
         </NavBar>
       ) : (
         <div className={pageHeaderStyles.pageHeaderHeading}>
-          <h1>{title}</h1>
+          {heading}
           {center}
           {right}
         </div>

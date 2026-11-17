@@ -7,7 +7,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import Section from '../../components/Section';
+import DetailListSection from '../../components/DetailListSection';
 import IconActionButton from '../../components/IconActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -39,35 +39,36 @@ export default function ApartmentExpensesOverview({
   if (!canView && !canManage) return null;
 
   return (
-    <Section
-      title="费用记录"
-      headingClassName={apartmentStyles.apartmentExpensesHeading}
-      extra={
-        <>
-          {canView && (
-            <strong className={apartmentStyles.apartmentExpenseCount}>
-              {query.isLoading || query.isError ? '—' : `${total} 笔`}
-            </strong>
+    <DetailListSection
+      title={
+        <span className={apartmentStyles.apartmentExpensesTitle}>
+          费用记录
+          {canView && query.isSuccess && (
+            <span className={apartmentStyles.apartmentExpenseCount}>
+              {total} 笔
+            </span>
           )}
-          <div className={apartmentStyles.apartmentIconActions}>
-            {canView && (
-              <IconActionButton
-                label="查看全部费用记录"
-                icon={<UnorderedListOutline />}
-                onClick={() =>
-                  void navigate(`/expenses?apartmentId=${apartmentId}`)
-                }
-              />
-            )}
-            {canManage && (
-              <IconActionButton
-                label="登记支出"
-                icon={<AddOutline />}
-                onClick={() => setManualOpen(true)}
-              />
-            )}
-          </div>
-        </>
+        </span>
+      }
+      extra={
+        <div className={apartmentStyles.apartmentIconActions}>
+          {canView && (
+            <IconActionButton
+              label="查看全部费用记录"
+              icon={<UnorderedListOutline />}
+              onClick={() =>
+                void navigate(`/expenses?apartmentId=${apartmentId}`)
+              }
+            />
+          )}
+          {canManage && (
+            <IconActionButton
+              label="登记支出"
+              icon={<AddOutline />}
+              onClick={() => setManualOpen(true)}
+            />
+          )}
+        </div>
       }
     >
       {canView && (
@@ -95,6 +96,6 @@ export default function ApartmentExpensesOverview({
           }}
         />
       )}
-    </Section>
+    </DetailListSection>
   );
 }

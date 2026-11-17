@@ -6,7 +6,7 @@ import {
 import DescriptionList from '../../components/DescriptionList';
 import EntityCard from '../../components/EntityCard';
 import EntityMetrics from '../../components/EntityMetrics';
-import Section from '../../components/Section';
+import DetailListSection from '../../components/DetailListSection';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
@@ -104,57 +104,59 @@ export default function ExpenseDetail({
             调整手工支出
           </Button>
         )}
-      {history.data?.data.length ? (
-        <Section title="调整历史">
-          <div className={layoutStyles.entityList}>
-            {history.data.data.map((item) => (
-              <EntityCard
-                key={item.id}
-                title={item.action}
-                subtitle={formatDate(item.createdAt)}
-              >
-                <p className={recordStyles.recordRowDescription}>
-                  {item.reason}
-                </p>
-              </EntityCard>
-            ))}
-          </div>
-        </Section>
-      ) : null}
-      <Section title="费用明细">
-        <div className={recordStyles.recordList}>
-          {expense.items.map((item) => (
-            <div className={recordStyles.recordRow} key={item.id}>
-              <span>{item.name}</span>
-              <strong>{formatMoney(item.amount)}</strong>
-            </div>
-          ))}
-        </div>
-      </Section>
-      {expense.disbursements.length > 0 && (
-        <Section title="付款记录">
-          <div className={layoutStyles.entityList}>
-            {expense.disbursements.map((item) => (
-              <EntityCard
-                key={item.id}
-                title={paymentMethodLabels[item.method] ?? item.method}
-                subtitle={formatDate(item.paidAt)}
-              >
-                {item.note && (
+      <div className={popupStyles.detailLists}>
+        {history.data?.data.length ? (
+          <DetailListSection title="调整历史">
+            <div className={layoutStyles.entityList}>
+              {history.data.data.map((item) => (
+                <EntityCard
+                  key={item.id}
+                  title={item.action}
+                  subtitle={formatDate(item.createdAt)}
+                >
                   <p className={recordStyles.recordRowDescription}>
-                    {item.note}
+                    {item.reason}
                   </p>
-                )}
-                <EntityMetrics
-                  items={[
-                    { label: '付款金额', value: formatMoney(item.amount) },
-                  ]}
-                />
-              </EntityCard>
+                </EntityCard>
+              ))}
+            </div>
+          </DetailListSection>
+        ) : null}
+        <DetailListSection title="费用明细">
+          <div className={recordStyles.recordList}>
+            {expense.items.map((item) => (
+              <div className={recordStyles.recordRow} key={item.id}>
+                <span>{item.name}</span>
+                <strong>{formatMoney(item.amount)}</strong>
+              </div>
             ))}
           </div>
-        </Section>
-      )}
+        </DetailListSection>
+        {expense.disbursements.length > 0 && (
+          <DetailListSection title="付款记录">
+            <div className={layoutStyles.entityList}>
+              {expense.disbursements.map((item) => (
+                <EntityCard
+                  key={item.id}
+                  title={paymentMethodLabels[item.method] ?? item.method}
+                  subtitle={formatDate(item.paidAt)}
+                >
+                  {item.note && (
+                    <p className={recordStyles.recordRowDescription}>
+                      {item.note}
+                    </p>
+                  )}
+                  <EntityMetrics
+                    items={[
+                      { label: '付款金额', value: formatMoney(item.amount) },
+                    ]}
+                  />
+                </EntityCard>
+              ))}
+            </div>
+          </DetailListSection>
+        )}
+      </div>
     </>
   );
 }

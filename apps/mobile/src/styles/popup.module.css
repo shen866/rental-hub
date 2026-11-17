@@ -17,11 +17,21 @@
 }
 
 .formPopup {
+  --form-popup-gutter: 16px;
   max-height: inherit;
-  padding: 0 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--form-popup-gutter)
+    calc(24px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+
+.detailLists {
+  --detail-list-sticky-top: 60px;
+  --detail-list-inset-left: var(--form-popup-gutter);
+  --detail-list-inset-right: var(--form-popup-gutter);
+  --detail-list-z-index: 1;
+  --detail-list-background: var(--detail-popup-background, var(--surface));
 }
 
 .bottomSheetBodyList .formPopup,
@@ -39,6 +49,12 @@
   font-weight: 600;
   line-height: 28px;
   letter-spacing: -0.25px;
+}
+
+.singleLineTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .popupSubtitle {

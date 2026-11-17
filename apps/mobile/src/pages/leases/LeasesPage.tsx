@@ -1,7 +1,7 @@
 import EntityPicker from '../../components/EntityPicker';
 import ModuleHeader from '../../components/ModuleHeader';
 import { Button } from 'antd-mobile';
-import { SearchBar, Tabs } from '../../components/FieldControls';
+import { SearchBar } from '../../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -13,6 +13,7 @@ import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
+import StatusFilter from '../../components/StatusFilter';
 import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
@@ -164,22 +165,19 @@ export default function LeasesPage() {
               value={keyword}
               onChange={setKeyword}
             />
-            <Tabs
-              activeKey={segment}
-              onChange={(key) => {
-                setSegment(key as LeaseSegment);
-                setParams(key === 'ALL' ? {} : { status: key }, {
+            <StatusFilter
+              options={leaseSegments.map((tab) => ({
+                value: tab.key,
+                label: `${tab.label} ${segmentCounts.get(tab.key) ?? 0}`,
+              }))}
+              value={segment}
+              onChange={(next) => {
+                setSegment(next);
+                setParams(next === 'ALL' ? {} : { status: next }, {
                   replace: true,
                 });
               }}
-            >
-              {leaseSegments.map((tab) => (
-                <Tabs.Tab
-                  key={tab.key}
-                  title={`${tab.label} ${segmentCounts.get(tab.key) ?? 0}`}
-                />
-              ))}
-            </Tabs>
+            />
           </div>
           <AsyncContent
             loading={query.isLoading}

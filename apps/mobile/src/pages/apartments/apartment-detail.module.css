@@ -1,60 +1,80 @@
-.apartmentDetailTabs {
-  position: sticky;
-  width: 100%;
-  top: calc(
-    var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
-      env(safe-area-inset-top, 0px)
-  );
-  z-index: 15;
-  margin-top: calc(0px - var(--section-gap));
-  background: var(--page-bg);
-}
-
 .apartmentWorkbench {
   display: grid;
   gap: var(--section-gap);
 }
 
-.apartmentContractSummary {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-}
-
-.apartmentContractHeading {
+.apartmentProfile {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.apartmentContractHeading h3 {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.apartmentTitleWithStatus {
-  display: inline-flex;
-  align-items: center;
   gap: 8px;
-  white-space: nowrap;
+}
+
+.apartmentProfileInfo {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.apartmentAddress {
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.apartmentProfileMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.apartmentOperations {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.apartmentOperationsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.apartmentOperationsHeading h2 {
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.apartmentOperationsMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 8px;
+}
+
+:root .contractTerms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.contractTerms > :first-child,
+.contractTerms > :last-child {
+  grid-column: 1 / -1;
 }
 
 .apartmentIconActions {
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  grid-column: 3;
-  justify-self: end;
 }
 
 .apartmentRoomsToolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
 }
 
 .apartmentRoomCount {
@@ -73,13 +93,15 @@
   white-space: nowrap;
 }
 
-.apartmentExpensesHeading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+.apartmentExpensesTitle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .apartmentExpenseCount {
-  grid-column: 2;
-  font-size: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
 }

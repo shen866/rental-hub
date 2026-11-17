@@ -23,13 +23,13 @@ import PeopleDirectoryPage from './pages/PeopleDirectoryPage';
 import SetupGate from './auth/SetupGate';
 import SetupPage from './auth/SetupPage';
 import WorkOrdersPage from './pages/WorkOrdersPage';
+import RenovationsPage from './pages/renovations/RenovationsPage';
 import FlowsPage from './pages/FlowsPage';
 import ExpensesPage from './pages/ExpensesPage';
 import MeterReadingsPage from './pages/MeterReadingsPage';
 import RemindersPage from './pages/RemindersPage';
 import MigrationImportPage from './pages/MigrationImportPage';
-import MasterLeasesPage from './pages/master-leases/MasterLeasesPage';
-import MasterLeaseDetailPage from './pages/master-leases/MasterLeaseDetailPage';
+import MasterLeaseRedirect from './pages/apartments/MasterLeaseRedirect';
 import InvestmentsPage from './pages/InvestmentsPage';
 import MyPage from './pages/MyPage';
 
@@ -65,7 +65,10 @@ export default function App() {
                     element={<Navigate to="/rooms?status=VACANT" replace />}
                   />
                   <Route path="/checkouts" element={<CheckoutsPage />} />
-                  <Route path="/master-leases" element={<MasterLeasesPage />} />
+                  <Route
+                    path="/master-leases"
+                    element={<Navigate to="/apartments" replace />}
+                  />
                   <Route path="/investments" element={<InvestmentsPage />} />
                   <Route
                     path="/landlords"
@@ -76,6 +79,7 @@ export default function App() {
                     element={<PeopleDirectoryPage kind="tenants" />}
                   />
                   <Route path="/work-orders" element={<WorkOrdersPage />} />
+                  <Route path="/renovations" element={<RenovationsPage />} />
                   <Route
                     path="/deposits"
                     element={<Navigate to="/bills" replace />}
@@ -99,7 +103,7 @@ export default function App() {
                   />
                   <Route
                     path="/master-leases/:id"
-                    element={<MasterLeaseDetailPage />}
+                    element={<MasterLeaseRedirect />}
                   />
                   <Route
                     path="/imports/migration/:batchId"
