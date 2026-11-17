@@ -6,6 +6,8 @@ import { hasPermission } from '../lib/permissions';
 import ProfileHeader from './ProfileHeader';
 import ProfileSettings from './ProfileSettings';
 import Section from '../components/Section';
+import layoutStyles from '../styles/layout.module.css';
+import myPageStyles from './MyPage.module.css';
 
 /** 我的：账号与设置，以及组织的数据管理入口。 */
 export default function MyPage() {
@@ -18,7 +20,7 @@ export default function MyPage() {
     }
   };
   return (
-    <div className="page my-page">
+    <div className={`${layoutStyles.page} my-page`}>
       <ProfileHeader />
       <ProfileSettings />
       {hasPermission(user, 'import:manage') && (
@@ -35,7 +37,7 @@ export default function MyPage() {
         </Section>
       )}
       <Button
-        className="danger-zone"
+        className={myPageStyles.dangerZone}
         block
         color="danger"
         fill="outline"

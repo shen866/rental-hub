@@ -14,6 +14,7 @@ import {
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 const rentCycles = [{ label: '月付', value: 'MONTHLY' }];
 
@@ -70,13 +71,13 @@ export default function LeaseRenewPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">续签合同</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>续签合同</h2>
+        <p className={popupStyles.popupSubtitle}>
           续约沿用原合同、押金和历史账单；未约定退房时到期自动转为不定期租约
         </p>
         <Form

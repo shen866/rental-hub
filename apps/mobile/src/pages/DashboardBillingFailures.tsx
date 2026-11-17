@@ -8,6 +8,8 @@ import { useAuth } from '../auth/AuthContext';
 import Section from '../components/Section';
 import { hasPermission } from '../lib/permissions';
 import BillingFailureItem from './BillingFailureItem';
+import dashboardBillingStyles from './DashboardBillingFailures.module.css';
+import recordStyles from '../styles/record.module.css';
 
 /** 在工作台显示当前账号可查看的未处理出账失败。 */
 export default function DashboardBillingFailures() {
@@ -57,7 +59,10 @@ export default function DashboardBillingFailures() {
   if (!groups.length) return null;
 
   return (
-    <Section title="出账失败" className="dashboard-billing-failures">
+    <Section
+      title="出账失败"
+      className={dashboardBillingStyles.dashboardBillingFailures}
+    >
       <Collapse accordion>
         {groups.map(
           ({ title, target, kind, records, canManage, onRetried }) => (
@@ -65,7 +70,7 @@ export default function DashboardBillingFailures() {
               key={title}
               title={`${title} · ${records.length} 笔`}
             >
-              <div className="record-list">
+              <div className={recordStyles.recordList}>
                 {records.map((record) => (
                   <BillingFailureItem
                     key={record.id}

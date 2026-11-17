@@ -1,5 +1,6 @@
 import { Button } from 'antd-mobile';
 import type { ReactNode } from 'react';
+import iconActionStyles from './IconActionButton.module.css';
 
 /** 提供可访问名称的纯图标操作按钮。 */
 export default function IconActionButton({
@@ -9,6 +10,7 @@ export default function IconActionButton({
   color = 'primary',
   disabled = false,
   loading = false,
+  className = '',
 }: {
   label: string;
   icon: ReactNode;
@@ -16,10 +18,11 @@ export default function IconActionButton({
   color?: 'primary' | 'danger';
   disabled?: boolean;
   loading?: boolean;
+  className?: string;
 }) {
   return (
     <Button
-      className="icon-action-button"
+      className={`${iconActionStyles.iconActionButton} ${className}`}
       type="button"
       size="small"
       fill="none"

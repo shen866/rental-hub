@@ -10,6 +10,9 @@ import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const statusLabels: Record<string, string> = {
   UNPAID: '待付款',
@@ -32,11 +35,11 @@ export default function ExpenseDetail({
 
   return (
     <>
-      <h2 className="popup-title">
+      <h2 className={popupStyles.popupTitle}>
         {expense.source === 'MANUAL' ? '支出详情' : '应付详情'}
       </h2>
-      <div className="popup-section">
-        <div className="record-row-main">
+      <div className={popupStyles.popupSection}>
+        <div className={recordStyles.recordRowMain}>
           <StatusTag
             status={expense.status}
             label={statusLabels[expense.status] ?? expense.status}
@@ -103,23 +106,25 @@ export default function ExpenseDetail({
         )}
       {history.data?.data.length ? (
         <Section title="调整历史">
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {history.data.data.map((item) => (
               <EntityCard
                 key={item.id}
                 title={item.action}
                 subtitle={formatDate(item.createdAt)}
               >
-                <p className="record-row-description">{item.reason}</p>
+                <p className={recordStyles.recordRowDescription}>
+                  {item.reason}
+                </p>
               </EntityCard>
             ))}
           </div>
         </Section>
       ) : null}
       <Section title="费用明细">
-        <div className="record-list">
+        <div className={recordStyles.recordList}>
           {expense.items.map((item) => (
-            <div className="record-row" key={item.id}>
+            <div className={recordStyles.recordRow} key={item.id}>
               <span>{item.name}</span>
               <strong>{formatMoney(item.amount)}</strong>
             </div>
@@ -128,7 +133,7 @@ export default function ExpenseDetail({
       </Section>
       {expense.disbursements.length > 0 && (
         <Section title="付款记录">
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {expense.disbursements.map((item) => (
               <EntityCard
                 key={item.id}
@@ -136,7 +141,9 @@ export default function ExpenseDetail({
                 subtitle={formatDate(item.paidAt)}
               >
                 {item.note && (
-                  <p className="record-row-description">{item.note}</p>
+                  <p className={recordStyles.recordRowDescription}>
+                    {item.note}
+                  </p>
                 )}
                 <EntityMetrics
                   items={[

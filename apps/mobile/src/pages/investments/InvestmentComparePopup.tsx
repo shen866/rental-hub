@@ -3,6 +3,9 @@ import { Selector } from '../../components/FieldControls';
 import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import { useEffect, useState } from 'react';
 import Section from '../../components/Section';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 import {
   buildModel,
   formatInvestmentMoney,
@@ -59,12 +62,12 @@ export default function InvestmentComparePopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">对比测算方案</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>对比测算方案</h2>
         <Selector
           multiple
           columns={1}
@@ -78,18 +81,18 @@ export default function InvestmentComparePopup({
           onChange={(ids) => setSelectedIds(ids.slice(-2))}
         />
         {selectedIds.length !== 2 ? (
-          <p className="empty-hint">选择两个方案进行对比。</p>
+          <p className={layoutStyles.emptyHint}>选择两个方案进行对比。</p>
         ) : (
           <>
             <Section title="指标对比">
-              <div className="record-list">
+              <div className={recordStyles.recordList}>
                 {rows.map((row) => (
-                  <article className="record-row" key={row.label}>
+                  <article className={recordStyles.recordRow} key={row.label}>
                     <strong>{row.label}</strong>
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       {scenarioA?.name}：{row.valueA}
                     </div>
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       {scenarioB?.name}：{row.valueB}
                     </div>
                   </article>
@@ -98,17 +101,17 @@ export default function InvestmentComparePopup({
             </Section>
             <Collapse>
               <Collapse.Panel key="cashflow" title="年度累计现金流对比">
-                <div className="record-list">
+                <div className={recordStyles.recordList}>
                   {cashflowRows.map((row) => (
-                    <article className="record-row" key={row.year}>
+                    <article className={recordStyles.recordRow} key={row.year}>
                       <strong>第 {row.year} 年</strong>
-                      <div className="record-row-description">
+                      <div className={recordStyles.recordRowDescription}>
                         {scenarioA?.name}：
                         {row.cumulativeA === undefined
                           ? '—'
                           : formatInvestmentMoney(row.cumulativeA)}
                       </div>
-                      <div className="record-row-description">
+                      <div className={recordStyles.recordRowDescription}>
                         {scenarioB?.name}：
                         {row.cumulativeB === undefined
                           ? '—'

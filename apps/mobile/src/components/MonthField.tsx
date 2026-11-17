@@ -3,16 +3,21 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import FieldTrigger from './FieldTrigger';
+import monthFieldStyles from './MonthField.module.css';
 
 /** 月份选择控件，值使用后端账期格式 YYYY-MM。 */
 export default function MonthField({
   value,
   onChange,
   help,
+  className = '',
+  variant,
 }: {
   help?: ReactNode;
   value: string;
   onChange: (value: string) => void;
+  className?: string;
+  variant?: 'inverse';
 }) {
   const [visible, setVisible] = useState(false);
   const [draft, setDraft] = useState(dayjs(value).toDate());
@@ -20,7 +25,7 @@ export default function MonthField({
     <>
       <FieldTrigger
         calendar
-        className="month-field"
+        className={`${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''} ${className}`}
         aria-expanded={visible}
         aria-label={`选择账期，当前 ${value}`}
         onClick={() => {
@@ -40,8 +45,8 @@ export default function MonthField({
             overflowY: 'auto',
           }}
         >
-          <div className="month-picker-panel">
-            <div className="month-picker-heading">
+          <div className={monthFieldStyles.monthPickerPanel}>
+            <div className={monthFieldStyles.monthPickerHeading}>
               <Button fill="none" onClick={() => setVisible(false)}>
                 取消
               </Button>

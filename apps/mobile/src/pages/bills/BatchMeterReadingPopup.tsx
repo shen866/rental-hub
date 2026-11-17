@@ -8,6 +8,8 @@ import {
 } from '@rental-hub/api-client';
 import { useState } from 'react';
 import { formatDate, getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 type PendingBill = {
   id: string;
@@ -88,13 +90,13 @@ export default function BatchMeterReadingPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">批量补录水电读数</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>批量补录水电读数</h2>
+        <p className={popupStyles.popupSubtitle}>
           一次选择同一租约的多个待抄表账期；每期独立校验，部分成功不会回滚其他账期。
         </p>
         <Selector
@@ -107,9 +109,11 @@ export default function BatchMeterReadingPopup({
           columns={1}
         />
         {results.length > 0 && (
-          <div className="record-list popup-section">
+          <div
+            className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
+          >
             {results.map((result) => (
-              <div className="record-row" key={result.billId}>
+              <div className={recordStyles.recordRow} key={result.billId}>
                 <strong>
                   {formatDate(
                     leaseBills.find((bill) => bill.id === result.billId)
@@ -118,7 +122,9 @@ export default function BatchMeterReadingPopup({
                   · {result.success ? '补录成功' : '补录失败'}
                 </strong>
                 {result.error && (
-                  <span className="record-row-description">{result.error}</span>
+                  <span className={recordStyles.recordRowDescription}>
+                    {result.error}
+                  </span>
                 )}
               </div>
             ))}
@@ -141,7 +147,7 @@ export default function BatchMeterReadingPopup({
             }
           >
             {leaseBills.map((bill) => (
-              <div className="popup-section" key={bill.id}>
+              <div className={popupStyles.popupSection} key={bill.id}>
                 <strong>
                   {formatDate(bill.periodStart)} · {bill.name}
                 </strong>

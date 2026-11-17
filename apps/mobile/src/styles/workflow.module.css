@@ -1,0 +1,51 @@
+.workflowStepIndicator {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 20px;
+}
+
+.workflowStep {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8a96a1;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.workflowStep > span {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #d8e0e4;
+  border-radius: 50%;
+  background: #fff;
+  color: #75838f;
+  font-size: 11px;
+}
+
+.workflowStep.isCurrent {
+  color: #176b5b;
+  font-weight: 650;
+}
+
+.workflowStep.isCurrent > span,
+.workflowStep.isComplete > span {
+  border-color: #176b5b;
+  background: #176b5b;
+  color: #fff;
+}
+
+.workflowFooter {
+  display: flex;
+  gap: 10px;
+}
+
+.workflowFooter > button:first-child:not(:only-child) {
+  width: 112px;
+  flex-shrink: 0;
+}

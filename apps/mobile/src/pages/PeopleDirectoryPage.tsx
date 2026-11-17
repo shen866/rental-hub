@@ -26,6 +26,9 @@ import Section from '../components/Section';
 import { formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
+import recordStyles from '../styles/record.module.css';
 
 /** 房东和租客档案的移动端列表与维护入口。 */
 export default function PeopleDirectoryPage({
@@ -104,10 +107,12 @@ export default function PeopleDirectoryPage({
 
   if (!canView && !canManage) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title={`${title}档案`}>
-          <p className="empty-hint">当前账号没有查看{title}档案的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看{title}档案的权限。
+          </p>
         </Section>
       </div>
     );
@@ -157,13 +162,15 @@ export default function PeopleDirectoryPage({
   };
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
-      <div className="list-content">
-        <div className="page-title">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
           <strong>{`${title}档案`}</strong>
-          <div className="inline-actions">
-            {canView && <span className="metric-label">共 {total} 位</span>}
+          <div className={layoutStyles.inlineActions}>
+            {canView && (
+              <span className={metricStyles.metricLabel}>共 {total} 位</span>
+            )}
             {canManage && (
               <Button
                 size="small"
@@ -179,7 +186,7 @@ export default function PeopleDirectoryPage({
           </div>
         </div>
         {canView && (
-          <div className="filter-panel">
+          <div className={layoutStyles.filterPanel}>
             <SearchBar
               placeholder={`搜索${title}姓名或手机号`}
               value={keyword}
@@ -188,7 +195,7 @@ export default function PeopleDirectoryPage({
               }}
             />
             {!isLandlord && (
-              <div className="inline-actions">
+              <div className={layoutStyles.inlineActions}>
                 <span>仅看待补录</span>
                 <Switch
                   checked={onlyPlaceholder}
@@ -207,7 +214,7 @@ export default function PeopleDirectoryPage({
             empty={!items.length}
             onRetry={() => void refetch()}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {items.map((person) => (
                 <EntityCard
                   key={person.id}
@@ -217,12 +224,12 @@ export default function PeopleDirectoryPage({
                   opensDialog
                   onClick={() => openEdit(person)}
                 >
-                  <p className="record-row-description">
+                  <p className={recordStyles.recordRowDescription}>
                     {isLandlord
                       ? `收款账户：${'bankName' in person ? person.bankName || person.bankAccount || '未填写' : '未填写'}`
                       : `当前房间：${'currentRooms' in person ? person.currentRooms.map((room) => `${room.apartmentName} ${room.roomNo}`).join('、') || '暂无在租房间' : '暂无在租房间'}`}
                   </p>
-                  <p className="record-row-description">
+                  <p className={recordStyles.recordRowDescription}>
                     建档时间：{formatDate(person.createdAt)}
                   </p>
                 </EntityCard>

@@ -19,6 +19,7 @@ import { hasPermission } from '../lib/permissions';
 import BatchRoomReadingsPopup from './meter-readings/BatchRoomReadingsPopup';
 import RecordReadingPopup from './meter-readings/RecordReadingPopup';
 import ReadingTaskFilter from './meter-readings/ReadingTaskFilter';
+import layoutStyles from '../styles/layout.module.css';
 
 type ReadingTask = MeterReadingTaskDto | MasterLeaseReadingTaskDto;
 const readingLabels: Record<string, string> = {
@@ -106,21 +107,23 @@ export default function MeterReadingsPage() {
       : item.apartmentName;
   if (!canViewRooms && !canViewMasters) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         <ModuleHeader module="rental" />
         <Section>
-          <p className="empty-hint">当前账号没有查看抄表任务的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看抄表任务的权限。
+          </p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      <div className="list-content">
+      <div className={layoutStyles.listContent}>
         {tab === 'rooms' && canManageRooms && (
-          <div className="page-actions">
+          <div className={layoutStyles.pageActions}>
             <Button
               size="small"
               color="primary"
@@ -146,7 +149,7 @@ export default function MeterReadingsPage() {
           }
           onRetry={() => void active.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {tasks.map((item) => {
               const canRecord =
                 'roomNo' in item ? canManageRooms : canManageMasters;

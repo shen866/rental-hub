@@ -16,6 +16,7 @@ import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
 import BookingFormPopup from './BookingFormPopup';
+import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
@@ -54,7 +55,7 @@ export default function BookingsPage() {
   });
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <PageHeader
         title="预订记录"
         back="/"
@@ -71,7 +72,7 @@ export default function BookingsPage() {
         }
       />
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看预订的权限。</p>
+        <p className={layoutStyles.emptyHint}>当前账号没有查看预订的权限。</p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -80,7 +81,7 @@ export default function BookingsPage() {
           emptyDescription="暂无预订记录"
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {items.map((booking) => (
               <EntityCard
                 key={booking.id}
@@ -113,7 +114,9 @@ export default function BookingsPage() {
                   )
                 }
               >
-                {booking.note && <p className="empty-hint">{booking.note}</p>}
+                {booking.note && (
+                  <p className={layoutStyles.emptyHint}>{booking.note}</p>
+                )}
               </EntityCard>
             ))}
           </div>

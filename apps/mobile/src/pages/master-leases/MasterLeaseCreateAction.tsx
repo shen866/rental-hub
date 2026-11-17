@@ -2,6 +2,8 @@ import { Button, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import EntityPicker from '../../components/EntityPicker';
 import MasterLeaseSignPopup from '../apartments/MasterLeaseSignPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 录入合同前独立选择公寓，不改变合同列表的筛选条件。 */
 export default function MasterLeaseCreateAction({
@@ -30,12 +32,12 @@ export default function MasterLeaseCreateAction({
         onMaskClick={() => setChoosing(false)}
         onClose={() => setChoosing(false)}
         showCloseButton
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">选择签约公寓</h2>
-          <div className="filter-panel">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>选择签约公寓</h2>
+          <div className={layoutStyles.filterPanel}>
             <EntityPicker
               title="公寓"
               placeholder="选择公寓"

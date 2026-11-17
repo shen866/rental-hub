@@ -9,7 +9,7 @@ export default function SetupGate({ children }: { children: ReactNode }) {
   const status = useSetupControllerGetStatus();
   if (status.isLoading) {
     return (
-      <div className="async-state">
+      <div>
         <SpinLoading />
       </div>
     );

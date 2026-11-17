@@ -4,6 +4,8 @@ import EntityCard from '../../components/EntityCard';
 import StatusTag from '../../components/StatusTag';
 import { formatMoney } from '../../lib/format';
 import { apartmentStatusLabels } from '../../lib/labels';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
 
 /** 公寓列表卡片，按经营阶段展示房间或投资指标。 */
 export default function ApartmentCard({
@@ -27,7 +29,7 @@ export default function ApartmentCard({
       title={apartment.name}
       subtitle={apartment.address}
       status={
-        <div className="inline-actions">
+        <div className={layoutStyles.inlineActions}>
           <StatusTag
             status={apartment.status}
             label={apartmentStatusLabels[apartment.status]}
@@ -38,35 +40,37 @@ export default function ApartmentCard({
       onClick={onClick}
       ariaLabel={`查看公寓${apartment.name}`}
     >
-      <div className="entity-metrics">
-        <div className="metric">
-          <span className="metric-label">房间总数</span>
-          <strong className="metric-value">{rooms.length} 间</strong>
+      <div className={metricStyles.entityMetrics}>
+        <div className={metricStyles.metric}>
+          <span className={metricStyles.metricLabel}>房间总数</span>
+          <strong className={metricStyles.metricValue}>
+            {rooms.length} 间
+          </strong>
         </div>
         {active ? (
           <>
-            <div className="metric">
-              <span className="metric-label">已租 / 空置</span>
-              <strong className="metric-value">
+            <div className={metricStyles.metric}>
+              <span className={metricStyles.metricLabel}>已租 / 空置</span>
+              <strong className={metricStyles.metricValue}>
                 {occupied} / {vacant}
               </strong>
             </div>
-            <div className="metric">
-              <span className="metric-label">当前状态</span>
-              <strong className="metric-value">经营中</strong>
+            <div className={metricStyles.metric}>
+              <span className={metricStyles.metricLabel}>当前状态</span>
+              <strong className={metricStyles.metricValue}>经营中</strong>
             </div>
           </>
         ) : (
           <>
-            <div className="metric">
-              <span className="metric-label">目标月租</span>
-              <strong className="metric-value">
+            <div className={metricStyles.metric}>
+              <span className={metricStyles.metricLabel}>目标月租</span>
+              <strong className={metricStyles.metricValue}>
                 {formatMoney(targetRent)}
               </strong>
             </div>
-            <div className="metric">
-              <span className="metric-label">房间</span>
-              <strong className="metric-value">
+            <div className={metricStyles.metric}>
+              <span className={metricStyles.metricLabel}>房间</span>
+              <strong className={metricStyles.metricValue}>
                 {apartment.rooms?.length ?? 0} 间
               </strong>
             </div>

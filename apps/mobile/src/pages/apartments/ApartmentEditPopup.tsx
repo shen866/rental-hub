@@ -5,6 +5,7 @@ import {
   type Apartment,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 interface ApartmentFormValues {
   name: string;
@@ -51,12 +52,12 @@ export default function ApartmentEditPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">编辑公寓基本信息</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>编辑公寓基本信息</h2>
         <Form
           initialValues={{
             name: apartment.name,

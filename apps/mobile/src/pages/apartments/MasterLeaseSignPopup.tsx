@@ -10,6 +10,8 @@ import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
 import MasterLeaseLandlordField from './MasterLeaseLandlordField';
 import MasterLeaseEscalationFields from './MasterLeaseEscalationFields';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 const rentCycles = [
   { label: '月付', value: 'MONTHLY' },
@@ -80,14 +82,14 @@ export default function MasterLeaseSignPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">录入拿房合同</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>录入拿房合同</h2>
         {!canViewLandlords ? (
-          <p className="empty-hint">
+          <p className={layoutStyles.emptyHint}>
             当前账号没有查看房东档案的权限，无法选择签约房东。
           </p>
         ) : (

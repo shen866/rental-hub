@@ -1,0 +1,53 @@
+.loginPage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: auto;
+  padding: calc(12vh + env(safe-area-inset-top, 0px)) 24px
+    calc(40px + env(safe-area-inset-bottom, 0px));
+  background: var(--surface);
+}
+
+.loginBrand {
+  margin-bottom: 40px;
+}
+
+.brandMark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 17px;
+  color: #fff;
+  background: linear-gradient(145deg, #1268d8, #5a48d7);
+  font-size: 28px;
+  font-weight: 800;
+  margin-bottom: 20px;
+}
+
+.loginBrand h1 {
+  font-size: 30px;
+  line-height: 38px;
+  letter-spacing: -1px;
+}
+
+.loginBrand p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 22px;
+  margin-top: 8px;
+}
+
+.loginForm {
+  margin: 0 -12px;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .loginPage {
+    padding-top: calc(32px + env(safe-area-inset-top, 0px));
+  }
+
+  .loginBrand {
+    margin-bottom: 24px;
+  }
+}

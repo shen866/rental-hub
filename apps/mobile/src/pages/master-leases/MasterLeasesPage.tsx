@@ -17,6 +17,7 @@ import { hasPermission } from '../../lib/permissions';
 import EntityPicker from '../../components/EntityPicker';
 import MasterLeaseCard from './MasterLeaseCard';
 import MasterLeaseCreateAction from './MasterLeaseCreateAction';
+import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 20;
 const statusTabs = [
@@ -81,11 +82,13 @@ export default function MasterLeasesPage() {
   );
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="property" />
-      {createAction && <div className="page-actions">{createAction}</div>}
+      {createAction && (
+        <div className={layoutStyles.pageActions}>{createAction}</div>
+      )}
       {!canView ? (
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           {canCreate
             ? '当前账号可录入拿房合同，但没有查看已有合同的权限。'
             : canManage
@@ -94,9 +97,9 @@ export default function MasterLeasesPage() {
         </p>
       ) : (
         <>
-          <div className="filter-panel">
+          <div className={layoutStyles.filterPanel}>
             {(canViewApartments || canViewLandlords) && (
-              <div className="filter-controls">
+              <div className={layoutStyles.filterControls}>
                 {canViewApartments && (
                   <EntityPicker
                     title="公寓"
@@ -137,7 +140,7 @@ export default function MasterLeasesPage() {
             empty={!items.length}
             onRetry={() => void list.refetch()}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {items.map((lease) => (
                 <MasterLeaseCard
                   key={lease.id}

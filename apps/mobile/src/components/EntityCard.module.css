@@ -1,0 +1,70 @@
+.entityCard {
+  composes: card from '../styles/card.module.css';
+  overflow-wrap: anywhere;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.entityCardLink {
+  display: block;
+  border-radius: var(--radius-card);
+  cursor: pointer;
+}
+
+.entityCardLink:active .entityCard {
+  background: #fafcff;
+  border-color: rgba(18, 104, 216, 0.18);
+}
+
+.entityCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.entityCardHeader h3 {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.1px;
+}
+
+.entityCardTitle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.entityCardIcon {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: 0.25em;
+  color: var(--adm-color-primary);
+}
+
+.entityCardHeader p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 4px;
+  line-height: 20px;
+}
+
+.entityCardSide {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #8792a3;
+  flex-shrink: 0;
+}
+
+.entityCardHeader > div:first-child {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entityCard {
+    transition: none;
+  }
+}

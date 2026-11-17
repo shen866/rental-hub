@@ -14,6 +14,9 @@ import {
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const methods = Object.entries(paymentMethodLabels).map(([value, label]) => ({
   value,
@@ -143,13 +146,13 @@ export default function MasterLeaseTerminationPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">拿房合同退房</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>拿房合同退房</h2>
+        <p className={popupStyles.popupSubtitle}>
           后端会检查公寓内是否还有履约租约，并依次完成验收、应付结清和押金清算。存在履约租约时请改用强制清退流程。
         </p>
         {!lease.isTerminating && (
@@ -182,7 +185,7 @@ export default function MasterLeaseTerminationPopup({
               />
             </Form.Item>
             {mode === 'force' && (
-              <p className="popup-subtitle">
+              <p className={popupStyles.popupSubtitle}>
                 后台将逐项办理公寓内的租约退租。清退损失请在退房结算页另行登记。
               </p>
             )}
@@ -203,28 +206,30 @@ export default function MasterLeaseTerminationPopup({
             </Form.Item>
           </Form>
         )}
-        <div className="popup-section">
+        <div className={popupStyles.popupSection}>
           {lease.isTerminating && latestTask.isLoading && (
-            <p className="empty-hint">正在加载清退任务进度…</p>
+            <p className={layoutStyles.emptyHint}>正在加载清退任务进度…</p>
           )}
           {taskResponse && (
-            <div className="record-list">
+            <div className={recordStyles.recordList}>
               <strong>任务状态：{taskResponse.status}</strong>
               {taskResponse.currentStep && (
                 <span>{taskResponse.currentStep}</span>
               )}
               {taskResponse.error && (
-                <span className="record-row-description">
+                <span className={recordStyles.recordRowDescription}>
                   {taskResponse.error}
                 </span>
               )}
               {taskResponse.steps.map((step) => (
-                <div className="record-row" key={step.stepKey}>
+                <div className={recordStyles.recordRow} key={step.stepKey}>
                   <span>
                     {step.roomNo ?? '房东合同'} · {step.status}
                   </span>
                   {step.error && (
-                    <span className="record-row-description">{step.error}</span>
+                    <span className={recordStyles.recordRowDescription}>
+                      {step.error}
+                    </span>
                   )}
                 </div>
               ))}

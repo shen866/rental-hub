@@ -1,0 +1,65 @@
+.pageHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-width: 0;
+  margin-top: calc(
+    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
+  );
+  margin-right: calc(
+    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
+  );
+  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
+  padding: calc(
+      var(--page-header-block-padding) + env(safe-area-inset-top, 0px)
+    )
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+    var(--page-header-block-padding)
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+  background: var(--page-bg);
+}
+
+.pageHeader h1 {
+  margin: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pageHeaderHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--page-header-nav-height);
+}
+
+.pageHeaderNav {
+  --height: var(--page-header-nav-height);
+}
+
+.pageHeader.withModuleNav {
+  margin-bottom: calc(0px - var(--section-gap));
+  padding-top: calc(
+    var(--module-header-block-padding) + env(safe-area-inset-top, 0px)
+  );
+  padding-bottom: var(--module-header-block-padding);
+  background: var(--surface);
+}
+
+.pageHeader.withModuleNav .pageHeaderHeading {
+  position: relative;
+  min-height: calc(
+    var(--module-header-height) - 2 * var(--module-header-block-padding)
+  );
+}
+
+.pageHeader button {
+  flex-shrink: 0;
+  font-size: 13px;
+  min-height: 32px;
+}

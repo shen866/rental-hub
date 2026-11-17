@@ -1,0 +1,99 @@
+.entityMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 8px;
+  padding-top: 16px;
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.metric {
+  min-width: 0;
+}
+
+.metricLabel {
+  display: block;
+  color: var(--metric-label-color, var(--muted));
+  font-size: 13px;
+  line-height: 19px;
+  margin-bottom: 4px;
+  margin-inline-end: var(--metric-label-margin-inline-end, 0);
+}
+
+.metricValue {
+  display: block;
+  color: var(--metric-value-color, inherit);
+  font-weight: 650;
+  font-size: var(--metric-value-font-size, 15px);
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.metricValue.large {
+  font-size: 24px;
+  line-height: 30px;
+}
+
+.metricValue.income {
+  color: var(--adm-color-primary);
+}
+
+.metricValue.danger {
+  color: var(--adm-color-danger);
+}
+
+.summaryHero {
+  color: #fff;
+  border-radius: 20px;
+  padding: 24px 20px;
+  background: linear-gradient(135deg, #176fd1, #5545b8);
+  box-shadow: 0 12px 28px rgba(38, 84, 160, 0.18);
+}
+
+.summaryHeroLabel {
+  color: var(--summary-label-color, #f8faff);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.summaryHeroValue {
+  font-size: var(--summary-value-font-size, 32px);
+  line-height: var(--summary-value-line-height, 40px);
+  font-weight: 700;
+  margin: var(--summary-value-margin, 8px 0 20px);
+  letter-spacing: var(--summary-value-letter-spacing, -0.5px);
+  overflow-wrap: anywhere;
+}
+
+.summaryHeroGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  --metric-label-color: #f8faff;
+  --metric-value-font-size: 14px;
+}
+
+@media (max-width: 360px) {
+  .entityMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .entityMetrics > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .summaryHeroGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summaryHeroGrid > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 380px) {
+  .summaryHeroGrid {
+    gap: 8px;
+  }
+}

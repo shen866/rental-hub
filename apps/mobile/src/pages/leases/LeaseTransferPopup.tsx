@@ -32,6 +32,8 @@ import {
   type CheckoutSettlementFormValues,
 } from '../../lib/checkout-settlement';
 import { getErrorMessage, today } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
+import workflowStyles from '../../styles/workflow.module.css';
 
 interface TransferForm extends CheckoutSettlementFormValues {
   targetRoomId: string[];
@@ -130,22 +132,27 @@ export default function LeaseTransferPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">同租客换房</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>同租客换房</h2>
+        <p className={popupStyles.popupSubtitle}>
           将结算当前房间，并在目标空房创建新租约。
         </p>
-        <div className="workflow-step-indicator" aria-label="换房步骤">
+        <div
+          className={workflowStyles.workflowStepIndicator}
+          aria-label="换房步骤"
+        >
           <span
-            className={`workflow-step${step === 0 ? ' is-current' : ' is-complete'}`}
+            className={`${workflowStyles.workflowStep}${step === 0 ? ` ${workflowStyles.isCurrent}` : ` ${workflowStyles.isComplete}`}`}
           >
             <span>1</span>新房与验收
           </span>
-          <span className={`workflow-step${step === 1 ? ' is-current' : ''}`}>
+          <span
+            className={`${workflowStyles.workflowStep}${step === 1 ? ` ${workflowStyles.isCurrent}` : ''}`}
+          >
             <span>2</span>收付与确认
           </span>
         </div>
@@ -161,7 +168,7 @@ export default function LeaseTransferPopup({
           }}
           onFinish={(values: TransferForm) => void mutation.mutateAsync(values)}
           footer={
-            <div className="workflow-footer">
+            <div className={workflowStyles.workflowFooter}>
               {step === 1 && (
                 <Button
                   fill="outline"

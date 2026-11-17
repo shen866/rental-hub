@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import descriptionStyles from './DescriptionList.module.css';
 
 export interface DescriptionItem {
   label: string;
@@ -8,13 +9,15 @@ export interface DescriptionItem {
 /** 详情字段双列展示，空值统一由调用方格式化。 */
 export default function DescriptionList({
   items,
+  className = '',
 }: {
   items: DescriptionItem[];
+  className?: string;
 }) {
   return (
-    <dl className="description-grid">
+    <dl className={`${descriptionStyles.descriptionGrid} ${className}`}>
       {items.map((item) => (
-        <div className="description-item" key={item.label}>
+        <div className={descriptionStyles.descriptionItem} key={item.label}>
           <dt>{item.label}</dt>
           <dd>{item.value}</dd>
         </div>

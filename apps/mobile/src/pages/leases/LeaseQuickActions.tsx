@@ -16,6 +16,8 @@ import {
 } from '@rental-hub/api-client';
 import KeyDepositForm from './KeyDepositForm';
 import LeaseChargeForm from './LeaseChargeForm';
+import quickActionStyles from '../../styles/quick-actions.module.css';
+import sectionStyles from '../../components/Section.module.css';
 
 /** 复用工作台快捷入口样式，按权限和租约状态展示合同、收费和钥匙操作。 */
 export default function LeaseQuickActions({
@@ -103,22 +105,22 @@ export default function LeaseQuickActions({
   if (!actions.length) return null;
   return (
     <>
-      <Card className="section-card">
+      <Card className={sectionStyles.sectionCard}>
         <div
-          className="quick-grid"
+          className={quickActionStyles.quickGrid}
           style={{ gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}
           aria-label="租约快捷操作"
         >
           {actions.map((action) => (
             <button
               type="button"
-              className="quick-entry"
+              className={quickActionStyles.quickEntry}
               key={action.title}
               onClick={action.onClick}
               disabled={action.disabled}
               style={action.disabled ? { opacity: 0.45 } : undefined}
             >
-              <span className="quick-icon">{action.icon}</span>
+              <span className={quickActionStyles.quickIcon}>{action.icon}</span>
               <span>{action.title}</span>
             </button>
           ))}

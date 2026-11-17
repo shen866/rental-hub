@@ -3,6 +3,7 @@ import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import DescriptionList from '../components/DescriptionList';
 import { formatMoney, formatPercent } from '../lib/format';
+import popupStyles from '../styles/popup.module.css';
 
 /** 移动端公寓账期对账明细。 */
 export default function ApartmentReconcilePopup({
@@ -28,13 +29,13 @@ export default function ApartmentReconcilePopup({
       visible={Boolean(apartmentId)}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">公寓账期对账</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>公寓账期对账</h2>
+        <p className={popupStyles.popupSubtitle}>
           {apartmentName} · {period}
         </p>
         <AsyncContent

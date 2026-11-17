@@ -1,3 +1,4 @@
+import entityCardStyles from './EntityCard.module.css';
 import {
   BillOutline,
   CalendarOutline,
@@ -20,5 +21,7 @@ export type EntityCardType = keyof typeof entityIcons;
 
 export default function EntityCardIcon({ type }: { type: EntityCardType }) {
   const Icon = entityIcons[type];
-  return <Icon className="entity-card-icon" aria-hidden="true" />;
+  return (
+    <Icon className={entityCardStyles.entityCardIcon} aria-hidden="true" />
+  );
 }

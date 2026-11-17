@@ -7,6 +7,7 @@ import {
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 export default function BillAdjustmentPopup({
   bill,
@@ -51,13 +52,13 @@ export default function BillAdjustmentPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">调整账单金额</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>调整账单金额</h2>
+        <p className={popupStyles.popupSubtitle}>
           调整会保留历史记录；若已收金额超过调整后应收，后端会按规则生成待退义务。
         </p>
         <Form

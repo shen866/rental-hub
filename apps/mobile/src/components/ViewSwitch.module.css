@@ -1,4 +1,4 @@
-.view-switch {
+.viewSwitch {
   display: inline-flex;
   justify-self: start;
   background: var(--adm-color-fill-content);
@@ -6,7 +6,7 @@
   padding: 2px;
 }
 
-.view-switch > button[aria-pressed] {
+.viewSwitch > button[aria-pressed] {
   font-size: 12px;
   padding: 6px 8px;
   min-height: 34px;

@@ -11,6 +11,8 @@ import Section from '../../components/Section';
 import useCardList from '../../hooks/useCardList';
 import LeaseBillCard from './LeaseBillCard';
 import BillDetailPopup from '../bills/BillDetailPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
 
 /** 按租约滚动加载所有账单，点击查看明细、收款核销与变更历史。 */
 export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
@@ -23,11 +25,11 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
   );
   const bills = billsQuery.data?.data.items ?? [];
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <Section
         title="租约账单"
         extra={
-          <span className="metric-label">
+          <span className={metricStyles.metricLabel}>
             {billsQuery.data?.data.total ?? 0} 期
           </span>
         }
@@ -38,7 +40,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           empty={!bills.length}
           onRetry={() => void billsQuery.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {bills.map((bill) => (
               <LeaseBillCard
                 key={bill.id}
@@ -51,7 +53,9 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
         <CardListLoader query={billsQuery} />
       </Section>
       <Section title="抄表记录">
-        <p className="empty-hint">查看该租约的历史水电读数与更正信息。</p>
+        <p className={layoutStyles.emptyHint}>
+          查看该租约的历史水电读数与更正信息。
+        </p>
         <Button block fill="outline" onClick={() => setHistoryVisible(true)}>
           查看该租约抄表记录
         </Button>

@@ -1,0 +1,108 @@
+.appShell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: 640px;
+  margin: 0 auto;
+  background: var(--page-bg);
+}
+
+.appContent {
+  padding: calc(
+      env(safe-area-inset-top, 0px) + var(--page-header-block-padding)
+    )
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+    calc(env(safe-area-inset-bottom, 0px) + 24px)
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+}
+
+.appContent.dashboardContent {
+  padding-top: 0;
+}
+
+.appContent.withBottomNav {
+  padding-bottom: calc(var(--nav-total-height) + 24px);
+}
+
+/* 背景延伸至屏幕边缘，交互内容避开 Home 指示条、圆角和横屏侧边安全区。 */
+.bottomNav {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 640px;
+  padding: var(--nav-vertical-padding)
+    calc(12px + env(safe-area-inset-right, 0px)) var(--nav-safe-area-bottom)
+    calc(12px + env(safe-area-inset-left, 0px));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid rgba(23, 37, 54, 0.06);
+  border-radius: 22px 22px 0 0;
+  box-shadow: 0 -8px 28px rgba(24, 43, 51, 0.06);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+body:has([data-mobile-popup='bill-detail']) .bottomNav {
+  display: none;
+}
+
+.bottomNavItem {
+  min-height: var(--nav-height);
+  padding: 6px 4px;
+  border-radius: 16px;
+  color: var(--muted);
+}
+
+.bottomNavIcon {
+  width: 42px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #69778a;
+  font-size: 22px;
+  line-height: 1;
+  transition:
+    color 160ms ease,
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.bottomNavIcon.active {
+  color: #176b5b;
+  background: #e8f3f0;
+  transform: translateY(-1px);
+}
+
+.bottomNavItem:active .bottomNavIcon {
+  transform: scale(0.94);
+}
+
+.bottomNavTitle {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 16px;
+  transition: color 160ms ease;
+}
+
+.bottomNavTitle.active {
+  color: #176b5b;
+  font-weight: 600;
+}
+
+@media (min-width: 641px) {
+  .appShell {
+    box-shadow: 0 0 40px rgba(20, 35, 60, 0.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottomNavIcon,
+  .bottomNavTitle {
+    transition: none;
+  }
+}

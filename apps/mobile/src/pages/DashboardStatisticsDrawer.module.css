@@ -1,0 +1,78 @@
+.dashboardStatisticsDrawer {
+  --dashboard-header-height: 64px;
+  --dashboard-safe-area-top: env(safe-area-inset-top, 0px);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding-top: var(--dashboard-safe-area-top);
+  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
+  margin-right: calc(
+    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
+  );
+  border-radius: 0 0 24px 24px;
+  background: linear-gradient(145deg, #196ed3, #5146b9);
+  color: #fff;
+  overflow: hidden;
+}
+
+.dashboardStatisticsBody {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  transition: height 560ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* 底部对齐使整块内容随抽屉下移，而不是从顶部逐行揭开。 */
+.dashboardStatisticsContent {
+  flex-shrink: 0;
+  max-height: calc(
+    80dvh - var(--dashboard-header-height) - var(--dashboard-safe-area-top)
+  );
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.dashboardStatisticsContent::-webkit-scrollbar {
+  display: none;
+}
+
+.dashboardStatisticsBody.isDragging {
+  transition: none;
+}
+
+.dashboardStatisticsHandle {
+  display: flex;
+  width: 100%;
+  min-height: var(--dashboard-header-height);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.dashboardStatisticsHandle:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -4px;
+}
+
+.dashboardStatisticsGrip {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboardStatisticsBody {
+    transition: none;
+  }
+}

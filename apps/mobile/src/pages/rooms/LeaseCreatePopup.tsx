@@ -20,6 +20,9 @@ import { hasPermission } from '../../lib/permissions';
 import LeaseFeeFields from '../../components/LeaseFeeFields';
 import { toLeaseFeeInputs, type LeaseFeeFormValue } from '../../lib/lease-fees';
 import TenantPickerField from './TenantPickerField';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import workflowStyles from '../../styles/workflow.module.css';
 
 interface LeaseForm {
   tenantId: string[];
@@ -227,16 +230,19 @@ export default function LeaseCreatePopup({
           setTenantCreateVisible(false);
           onClose();
         }}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">立即签约</h2>
-          <div className="workflow-step-indicator" aria-label="签约步骤">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>立即签约</h2>
+          <div
+            className={workflowStyles.workflowStepIndicator}
+            aria-label="签约步骤"
+          >
             {leaseStepTitles.map((title, index) => (
               <span
-                className={`workflow-step${index === step ? ' is-current' : ''}${index < step ? ' is-complete' : ''}`}
+                className={`${workflowStyles.workflowStep}${index === step ? ` ${workflowStyles.isCurrent}` : ''}${index < step ? ` ${workflowStyles.isComplete}` : ''}`}
                 key={title}
               >
                 <span>{index + 1}</span>
@@ -245,12 +251,14 @@ export default function LeaseCreatePopup({
             ))}
           </div>
           {unavailable && (
-            <p className="empty-hint">
+            <p className={layoutStyles.emptyHint}>
               该房间在所选租期内不可出租，请调整租期或更换房间。
             </p>
           )}
           {availability.isError && (
-            <p className="empty-hint">房间可用性加载失败，请稍后重试。</p>
+            <p className={layoutStyles.emptyHint}>
+              房间可用性加载失败，请稍后重试。
+            </p>
           )}
           <Form
             form={form}
@@ -265,7 +273,7 @@ export default function LeaseCreatePopup({
             }}
             onFinish={submit}
             footer={
-              <div className="workflow-footer">
+              <div className={workflowStyles.workflowFooter}>
                 {step > 0 && (
                   <Button
                     fill="outline"
@@ -440,12 +448,12 @@ export default function LeaseCreatePopup({
         visible={tenantCreateVisible}
         onClose={() => setTenantCreateVisible(false)}
         onMaskClick={() => setTenantCreateVisible(false)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">新增租客</h2>
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>新增租客</h2>
           <Form
             onFinish={(values: { name: string; phone: string }) =>
               createTenant.mutate({ data: values })

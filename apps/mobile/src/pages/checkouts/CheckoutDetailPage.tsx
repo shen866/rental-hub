@@ -25,6 +25,8 @@ import CheckoutSettleForm from './CheckoutSettleForm';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BillDetailPopup from '../bills/BillDetailPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 type CheckoutDetail = Checkout & { settlement?: Settlement | null };
 
@@ -106,11 +108,13 @@ export default function CheckoutDetailPage() {
   );
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       {!canView ? (
         <Section title="退租结算">
-          <p className="empty-hint">当前账号没有查看验收单的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看验收单的权限。
+          </p>
         </Section>
       ) : (
         <>
@@ -168,7 +172,7 @@ export default function CheckoutDetailPage() {
                 </Section>
                 {canSettle && checkout.leaseId ? (
                   <Section title="办理退租结算">
-                    <p className="popup-subtitle">
+                    <p className={popupStyles.popupSubtitle}>
                       请先结清历史周期账单，再录入验收事实和本次轧差收付。提交后合同终止、房间释放，并生成结算账单。
                     </p>
                     <CheckoutSettleForm
@@ -180,7 +184,7 @@ export default function CheckoutDetailPage() {
                 ) : (
                   <Section title="结算结果">
                     {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
-                      <p className="empty-hint">
+                      <p className={layoutStyles.emptyHint}>
                         房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
                       </p>
                     ) : (
@@ -274,13 +278,13 @@ export default function CheckoutDetailPage() {
         visible={voidVisible}
         onMaskClick={() => setVoidVisible(false)}
         onClose={() => setVoidVisible(false)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">作废结算</h2>
-          <p className="popup-subtitle">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>作废结算</h2>
+          <p className={popupStyles.popupSubtitle}>
             作废原因会留存在结算记录中，并允许重新办理。
           </p>
           <Form

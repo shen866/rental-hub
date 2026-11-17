@@ -1,0 +1,25 @@
+.dashboardPage {
+  gap: 20px;
+  overflow-anchor: none;
+}
+
+.noticeCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 14px 16px;
+  border: 1px solid rgba(166, 99, 19, 0.1);
+  border-radius: 18px;
+  color: #83500b;
+  background: #fff6e5;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.noticeCard span {
+  flex: 1;
+}

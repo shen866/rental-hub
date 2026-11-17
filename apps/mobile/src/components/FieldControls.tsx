@@ -11,13 +11,18 @@ import {
   type TextAreaRef,
 } from 'antd-mobile';
 import { forwardRef, type ComponentProps } from 'react';
+import fieldStyles from './FieldControls.module.css';
 
 export const Input = forwardRef<InputRef, InputProps>(function Input(
   { className = '', ...props },
   ref,
 ) {
   return (
-    <AntInput {...props} ref={ref} className={`field-input ${className}`} />
+    <AntInput
+      {...props}
+      ref={ref}
+      className={`${fieldStyles.fieldInput} ${className}`}
+    />
   );
 });
 
@@ -27,7 +32,7 @@ export const TextArea = forwardRef<TextAreaRef, TextAreaProps>(
       <AntTextArea
         {...props}
         ref={ref}
-        className={`field-textarea ${className}`}
+        className={`${fieldStyles.fieldTextarea} ${className}`}
       />
     );
   },
@@ -37,19 +42,29 @@ export function SearchBar({
   className = '',
   ...props
 }: ComponentProps<typeof AntSearchBar>) {
-  return <AntSearchBar {...props} className={`field-search ${className}`} />;
+  return (
+    <AntSearchBar
+      {...props}
+      className={`${fieldStyles.fieldSearch} ${className}`}
+    />
+  );
 }
 
 export function Selector<Value extends string | number>({
   className = '',
   ...props
 }: SelectorProps<Value>) {
-  return <AntSelector {...props} className={`field-selector ${className}`} />;
+  return (
+    <AntSelector
+      {...props}
+      className={`${fieldStyles.fieldSelector} ${className}`}
+    />
+  );
 }
 
 export const Tabs = Object.assign(
   ({ className = '', ...props }: ComponentProps<typeof AntTabs>) => (
-    <AntTabs {...props} className={`field-tabs ${className}`} />
+    <AntTabs {...props} className={`${fieldStyles.fieldTabs} ${className}`} />
   ),
   { Tab: AntTabs.Tab },
 );

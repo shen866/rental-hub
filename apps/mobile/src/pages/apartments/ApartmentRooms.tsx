@@ -14,6 +14,9 @@ import { compareRoomsByFloorAndNumber } from '../../lib/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
+import apartmentStyles from './apartment-detail.module.css';
+import layoutStyles from '../../styles/layout.module.css';
+import sectionStyles from '../../components/Section.module.css';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
@@ -76,8 +79,8 @@ export default function ApartmentRooms({
       remove.mutate({ id: room.id });
   };
   return (
-    <Card className="section-card apartment-rooms-section">
-      <div className="apartment-rooms-toolbar">
+    <Card className={`${sectionStyles.sectionCard} apartment-rooms-section`}>
+      <div className={apartmentStyles.apartmentRoomsToolbar}>
         <ViewSwitch<typeof view>
           label="房间显示方式"
           value={view}
@@ -87,10 +90,10 @@ export default function ApartmentRooms({
             { value: 'matrix', label: '速览' },
           ]}
         />
-        <span className="apartment-room-count">
+        <span className={apartmentStyles.apartmentRoomCount}>
           {canView ? `共 ${query.data?.data.total ?? rooms.length} 间` : '房间'}
         </span>
-        <div className="apartment-room-batch-action">
+        <div className={apartmentStyles.apartmentRoomBatchAction}>
           {editable && (
             <Button
               size="small"
@@ -105,7 +108,7 @@ export default function ApartmentRooms({
         </div>
       </div>
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看房间的权限。</p>
+        <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -114,7 +117,7 @@ export default function ApartmentRooms({
           onRetry={() => void query.refetch()}
         >
           {view === 'list' ? (
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {rooms.map((room) => (
                 <ApartmentRoomListItem
                   key={room.id}

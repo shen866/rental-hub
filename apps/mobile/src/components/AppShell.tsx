@@ -9,6 +9,7 @@ import {
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import appShellStyles from './AppShell.module.css';
 
 const tabs = [
   { key: '/', title: '工作台', icon: <AppOutline /> },
@@ -94,33 +95,36 @@ export default function AppShell({
   });
   const activeKey = getActiveTabKey(location.pathname);
   const showBottomNav = !hideBottomNav && visibleTabs.length > 1;
+  const contentClassName = [
+    appShellStyles.appContent,
+    showBottomNav && appShellStyles.withBottomNav,
+    location.pathname === '/' && appShellStyles.dashboardContent,
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="app-shell">
-      <main className={`app-content${showBottomNav ? ' with-bottom-nav' : ''}`}>
+    <div className={appShellStyles.appShell}>
+      <main className={contentClassName}>
         <Outlet />
       </main>
       {showBottomNav && (
-        <nav className="bottom-nav" aria-label="主导航">
-          <TabBar
-            className="bottom-nav-tabs"
-            activeKey={activeKey}
-            onChange={(key) => void navigate(key)}
-          >
+        <nav className={appShellStyles.bottomNav} aria-label="主导航">
+          <TabBar activeKey={activeKey} onChange={(key) => void navigate(key)}>
             {visibleTabs.map((tab) => (
               <TabBar.Item
                 key={tab.key}
-                className="bottom-nav-item"
+                className={appShellStyles.bottomNavItem}
                 icon={(active) => (
                   <span
-                    className={`bottom-nav-icon${active ? ' is-active' : ''}`}
+                    className={`${appShellStyles.bottomNavIcon}${active ? ` ${appShellStyles.active}` : ''}`}
                   >
                     {tab.icon}
                   </span>
                 )}
                 title={(active) => (
                   <span
-                    className={`bottom-nav-title${active ? ' is-active' : ''}`}
+                    className={`${appShellStyles.bottomNavTitle}${active ? ` ${appShellStyles.active}` : ''}`}
                   >
                     {tab.title}
                   </span>

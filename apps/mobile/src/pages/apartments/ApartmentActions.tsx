@@ -1,5 +1,6 @@
 import { DeleteOutline, EditSOutline } from 'antd-mobile-icons';
 import IconActionButton from '../../components/IconActionButton';
+import apartmentStyles from './apartment-detail.module.css';
 
 /** 将公寓管理操作集中在资料卡片中。 */
 export default function ApartmentActions({
@@ -12,7 +13,7 @@ export default function ApartmentActions({
   deleting: boolean;
 }) {
   return (
-    <div className="apartment-icon-actions">
+    <div className={apartmentStyles.apartmentIconActions}>
       <IconActionButton
         label="编辑公寓资料"
         icon={<EditSOutline />}

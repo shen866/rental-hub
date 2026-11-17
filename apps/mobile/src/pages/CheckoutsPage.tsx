@@ -18,6 +18,8 @@ import { checkoutStatusLabels } from '../lib/labels';
 import { formatDate, formatMoney } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
 
 type CheckoutStatusFilter = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 type CheckoutRow = Checkout & {
@@ -113,11 +115,11 @@ export default function CheckoutsPage() {
   };
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      <div className="list-content">
-        <span className="metric-label">共 {total} 项</span>
-        <div className="filter-panel">
+      <div className={layoutStyles.listContent}>
+        <span className={metricStyles.metricLabel}>共 {total} 项</span>
+        <div className={layoutStyles.filterPanel}>
           <SearchBar
             placeholder="搜索房间、租客或房东"
             value={keyword}
@@ -151,7 +153,7 @@ export default function CheckoutsPage() {
           emptyDescription="查看租客退租和房东退房记录；待结算的租客验收单可进入详情办理结算。"
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {filtered.map((checkout) => (
               <EntityCard
                 key={checkout.id}
@@ -168,23 +170,23 @@ export default function CheckoutsPage() {
                 ariaLabel={`退房结算 ${checkoutTitle(checkout)}`}
                 onClick={() => void navigate(`/checkouts/${checkout.id}`)}
               >
-                <div className="entity-metrics">
-                  <div className="metric">
-                    <span className="metric-label">结算净额</span>
-                    <strong className="metric-value">
+                <div className={metricStyles.entityMetrics}>
+                  <div className={metricStyles.metric}>
+                    <span className={metricStyles.metricLabel}>结算净额</span>
+                    <strong className={metricStyles.metricValue}>
                       {getSettlementLabel(
                         checkout.settlement?.settlementNetAmount,
                       )}
                     </strong>
                   </div>
-                  <div className="metric">
-                    <span className="metric-label">损坏扣款</span>
-                    <strong className="metric-value">
+                  <div className={metricStyles.metric}>
+                    <span className={metricStyles.metricLabel}>损坏扣款</span>
+                    <strong className={metricStyles.metricValue}>
                       {formatMoney(checkout.damageDeduction)}
                     </strong>
                   </div>
                 </div>
-                <div className="inline-actions">
+                <div className={layoutStyles.inlineActions}>
                   {checkout.status === 'INSPECTED' &&
                     checkout.leaseId &&
                     canManageLease && (

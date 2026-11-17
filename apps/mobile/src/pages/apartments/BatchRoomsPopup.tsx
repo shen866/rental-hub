@@ -12,7 +12,8 @@ import {
   type ExistingRoom,
 } from './batch-rooms/room-drafts';
 import { createRoomMatrix } from './batch-rooms/existing-room-matrix';
-import './batch-rooms/batch-rooms.css';
+import batchRoomsStyles from './batch-rooms/batch-rooms.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 在同一弹层内生成、调整并提交房间矩阵。 */
 export default function BatchRoomsPopup({
@@ -81,12 +82,14 @@ export default function BatchRoomsPopup({
       visible={visible}
       onClose={() => void close()}
       onMaskClick={() => void close()}
-      bodyClassName="bottom-sheet-body batch-rooms-sheet"
+      bodyClassName={`${popupStyles.bottomSheetBody} ${batchRoomsStyles.batchRoomsSheet}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup batch-rooms-content">
-        <h2 className="popup-title">批量添加</h2>
+      <div
+        className={`${popupStyles.formPopup} ${batchRoomsStyles.batchRoomsContent}`}
+      >
+        <h2 className={popupStyles.popupTitle}>批量添加</h2>
         <BatchRoomsSetup
           matrix={matrix}
           pending={mutation.isPending}
@@ -99,11 +102,11 @@ export default function BatchRoomsPopup({
           onChange={changeMatrix}
         />
         {error && (
-          <p className="batch-rooms-error" role="alert">
+          <p className={batchRoomsStyles.batchRoomsError} role="alert">
             {error}
           </p>
         )}
-        <div className="batch-rooms-footer">
+        <div className={batchRoomsStyles.batchRoomsFooter}>
           <Button
             block
             color="primary"

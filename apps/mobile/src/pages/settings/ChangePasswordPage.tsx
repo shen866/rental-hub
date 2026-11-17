@@ -7,6 +7,7 @@ import { useAuth } from '../../auth/AuthContext';
 import PageHeader from '../../components/PageHeader';
 import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
 
 interface PasswordForm {
   oldPassword: string;
@@ -42,7 +43,7 @@ export default function ChangePasswordPage() {
     });
   };
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <Section title="账号安全">
         <Form

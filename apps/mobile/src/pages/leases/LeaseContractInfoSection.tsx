@@ -10,6 +10,9 @@ import {
   tenantDepositStatusLabels,
 } from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 /** 展示合同条款、房租押金状态和附加费，并提供押金记录入口。 */
 export default function LeaseContractInfoSection({
@@ -92,16 +95,21 @@ export default function LeaseContractInfoSection({
         ]}
       />
       {canViewDeposits && lease.deposits.length > 0 && (
-        <div className="inline-actions popup-section">
+        <div
+          className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
+        >
           <ContractDepositRecords deposits={lease.deposits} />
         </div>
       )}
       {lease.fees.length > 0 && (
         <div>
           <h3>附加费</h3>
-          <div className="record-list">
+          <div className={recordStyles.recordList}>
             {lease.fees.map((fee) => (
-              <div className="record-row record-row-main" key={fee.id}>
+              <div
+                className={`${recordStyles.recordRow} ${recordStyles.recordRowMain}`}
+                key={fee.id}
+              >
                 <span>{fee.name}</span>
                 <strong>{formatMoney(fee.amount)} / 期</strong>
               </div>

@@ -3,6 +3,9 @@ import { useRolesControllerPermissionHistory } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import { formatDateTime } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 export default function RolePermissionHistoryPopup({
   roleId,
@@ -23,29 +26,29 @@ export default function RolePermissionHistoryPopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">权限变更历史</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>权限变更历史</h2>
         <AsyncContent
           loading={query.isLoading}
           error={query.error}
           empty={!history.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {history.map((entry) => (
               <EntityCard
                 key={entry.id}
                 title={entry.reason}
                 subtitle={formatDateTime(entry.createdAt)}
               >
-                <p className="record-row-description">
+                <p className={recordStyles.recordRowDescription}>
                   变更前：{entry.before.join('、') || '无权限'}
                 </p>
-                <p className="record-row-description">
+                <p className={recordStyles.recordRowDescription}>
                   变更后：{entry.after.join('、') || '无权限'}
                 </p>
               </EntityCard>

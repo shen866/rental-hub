@@ -8,6 +8,9 @@ import {
   useMeterReadingsControllerRecordBatch,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 import {
   downloadReadingTemplate,
   IMPORT_COLUMNS,
@@ -126,18 +129,20 @@ export default function BatchRoomReadingsPopup({
       visible
       onClose={close}
       onMaskClick={close}
-      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
       showCloseButton={!busy}
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">导入抄表记录</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>导入抄表记录</h2>
+        <p className={popupStyles.popupSubtitle}>
           上传 UTF-8 CSV / TSV
           文件，或粘贴表格内容。按公寓、房间、月份自动匹配已到期及未来 60
           天的分表任务，一次最多 100 条。
         </p>
-        <div className="inline-actions popup-section">
+        <div
+          className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
+        >
           <Button size="small" onClick={downloadReadingTemplate}>
             下载模板
           </Button>
@@ -160,7 +165,7 @@ export default function BatchRoomReadingsPopup({
             }}
           />
         </div>
-        <p className="record-row-description">
+        <p className={recordStyles.recordRowDescription}>
           固定表头：{IMPORT_COLUMNS.join('、')}。房间号需保留前导零。
         </p>
         <TextArea
@@ -172,7 +177,7 @@ export default function BatchRoomReadingsPopup({
           rows={7}
         />
         {tasks.error && (
-          <div className="popup-section">
+          <div className={popupStyles.popupSection}>
             <p role="alert">任务加载失败，请重试</p>
             <Button size="small" onClick={() => void tasks.refetch()}>
               重新加载
@@ -181,7 +186,7 @@ export default function BatchRoomReadingsPopup({
         )}
         <Button
           block
-          className="popup-section"
+          className={popupStyles.popupSection}
           disabled={
             busy || !source.trim() || tasks.isFetching || Boolean(tasks.error)
           }
@@ -195,18 +200,20 @@ export default function BatchRoomReadingsPopup({
               共 {preview.length} 条，可提交 {pendingRows.length}{' '}
               条，格式或匹配异常 {errorCount} 条
             </p>
-            <div className="record-list popup-section">
+            <div
+              className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
+            >
               {preview.map((row) => {
                 const result = row.task ? results[row.task.taskId] : undefined;
                 return (
-                  <div className="record-row" key={row.line}>
+                  <div className={recordStyles.recordRow} key={row.line}>
                     <strong>
                       第 {row.line} 行 · {row.label}
                     </strong>
-                    <span className="record-row-description">
+                    <span className={recordStyles.recordRowDescription}>
                       水表 {row.waterValue} · 电表 {row.powerValue}
                     </span>
-                    <span className="record-row-description">
+                    <span className={recordStyles.recordRowDescription}>
                       {row.error ??
                         (result
                           ? result.success

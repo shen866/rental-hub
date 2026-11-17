@@ -18,6 +18,9 @@ import AsyncContent from './AsyncContent';
 import EntityCard from './EntityCard';
 import EntityMetrics from './EntityMetrics';
 import StatusTag from './StatusTag';
+import layoutStyles from '../styles/layout.module.css';
+import popupStyles from '../styles/popup.module.css';
+import recordStyles from '../styles/record.module.css';
 
 const transactionLabels: Record<
   DepositTransactionType | LandlordDepositTransactionType,
@@ -62,16 +65,16 @@ export default function ContractDepositRecords({
         onClose={close}
         onMaskClick={close}
         showCloseButton
-        bodyClassName="bottom-sheet-body bottom-sheet-body-list"
+        bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
         destroyOnClose
       >
         <div
-          className="form-popup"
+          className={popupStyles.formPopup}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
         >
-          <h2 className="popup-title" id={titleId}>
+          <h2 className={popupStyles.popupTitle} id={titleId}>
             押金记录
           </h2>
           <AsyncContent
@@ -80,7 +83,7 @@ export default function ContractDepositRecords({
             empty={!deposits.length}
             onRetry={onRetry}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {deposits.map((deposit) => {
                 const tenantDeposit = 'type' in deposit;
                 const title = tenantDeposit
@@ -122,17 +125,22 @@ export default function ContractDepositRecords({
                         },
                       ]}
                     />
-                    <div className="popup-section record-list">
+                    <div
+                      className={`${popupStyles.popupSection} ${recordStyles.recordList}`}
+                    >
                       {transactions.length ? (
                         transactions.map((transaction) => (
-                          <div className="record-row" key={transaction.id}>
-                            <div className="record-row-main">
+                          <div
+                            className={recordStyles.recordRow}
+                            key={transaction.id}
+                          >
+                            <div className={recordStyles.recordRowMain}>
                               <span>{transactionLabels[transaction.type]}</span>
-                              <strong className="record-row-amount">
+                              <strong className={recordStyles.recordRowAmount}>
                                 {formatMoney(transaction.amount)}
                               </strong>
                             </div>
-                            <p className="record-row-description">
+                            <p className={recordStyles.recordRowDescription}>
                               {formatDateTime(
                                 'paidAt' in transaction
                                   ? transaction.paidAt
@@ -146,7 +154,7 @@ export default function ContractDepositRecords({
                           </div>
                         ))
                       ) : (
-                        <p className="empty-hint">暂无收付记录</p>
+                        <p className={layoutStyles.emptyHint}>暂无收付记录</p>
                       )}
                     </div>
                   </EntityCard>

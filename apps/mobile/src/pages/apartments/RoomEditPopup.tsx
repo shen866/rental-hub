@@ -2,6 +2,7 @@ import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useRoomsControllerUpdate, type Room } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 import RoomCountFields, {
   getRoomCountInputs,
   toRoomCounts,
@@ -72,12 +73,12 @@ export default function RoomEditPopup({
       visible={Boolean(room)}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">编辑房间 {room?.roomNo}</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>编辑房间 {room?.roomNo}</h2>
         {room && (
           <Form
             initialValues={{

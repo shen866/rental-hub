@@ -23,6 +23,7 @@ import { hasPermission } from '../../lib/permissions';
 
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseBillsTab from './LeaseBillsTab';
+import layoutStyles from '../../styles/layout.module.css';
 
 type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 
@@ -67,17 +68,17 @@ export default function LeaseDetailPage() {
 
   if (!canView) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="合同详情">
-          <p className="empty-hint">当前账号没有查看租约的权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有查看租约的权限。</p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <AsyncContent
         loading={query.isLoading}
@@ -92,7 +93,7 @@ export default function LeaseDetailPage() {
               <Tabs.Tab title="账单流水" key="bills" />
             </Tabs>
             {activeTab === 'info' ? (
-              <div className="page">
+              <div className={layoutStyles.page}>
                 <LeaseQuickActions
                   lease={lease}
                   canManage={canManage}
@@ -118,7 +119,7 @@ export default function LeaseDetailPage() {
                 )}
                 {canManage && lease.isTerminating && (
                   <Section title="退租进度">
-                    <p className="empty-hint">
+                    <p className={layoutStyles.emptyHint}>
                       退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
                     </p>
                     <Button
@@ -146,7 +147,7 @@ export default function LeaseDetailPage() {
                 />
                 {lease.amendments.length > 0 && (
                   <Section title="合同变更记录">
-                    <div className="entity-list">
+                    <div className={layoutStyles.entityList}>
                       {lease.amendments.map((item) => (
                         <EntityCard
                           key={item.id}
@@ -162,7 +163,9 @@ export default function LeaseDetailPage() {
               <LeaseBillsTab leaseId={lease.id} />
             ) : (
               <Section>
-                <p className="empty-hint">当前账号没有查看账单流水的权限。</p>
+                <p className={layoutStyles.emptyHint}>
+                  当前账号没有查看账单流水的权限。
+                </p>
               </Section>
             )}
           </>

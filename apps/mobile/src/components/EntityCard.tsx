@@ -2,6 +2,8 @@ import { Card } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
 import EntityCardIcon, { type EntityCardType } from './EntityCardIcon';
+import entityCardStyles from './EntityCard.module.css';
+import layoutStyles from '../styles/layout.module.css';
 
 type EntityCardProps = {
   title: ReactNode;
@@ -28,17 +30,21 @@ export default function EntityCard({
   opensDialog = false,
 }: EntityCardProps) {
   const card = (
-    <Card className="entity-card">
-      <div className="entity-card-header">
+    <Card className={entityCardStyles.entityCard}>
+      <div className={entityCardStyles.entityCardHeader}>
         <div>
-          <h3 className={entityType ? 'entity-card-title' : undefined}>
+          <h3
+            className={
+              entityType ? `${entityCardStyles.entityCardTitle}` : undefined
+            }
+          >
             {entityType && <EntityCardIcon type={entityType} />}
             {title}
           </h3>
           {subtitle && <p>{subtitle}</p>}
         </div>
         {(status || onClick) && (
-          <div className="entity-card-side">
+          <div className={entityCardStyles.entityCardSide}>
             {status}
             {onClick && <RightOutline />}
           </div>
@@ -47,7 +53,7 @@ export default function EntityCard({
       {children}
       {actions && (
         <div
-          className="card-actions"
+          className={layoutStyles.cardActions}
           onClick={onClick ? (event) => event.stopPropagation() : undefined}
         >
           {actions}
@@ -60,7 +66,7 @@ export default function EntityCard({
 
   return (
     <div
-      className="entity-card-link"
+      className={entityCardStyles.entityCardLink}
       role={opensDialog ? 'button' : 'link'}
       aria-label={ariaLabel}
       aria-haspopup={opensDialog ? 'dialog' : undefined}

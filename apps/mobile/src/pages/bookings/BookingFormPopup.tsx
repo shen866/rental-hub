@@ -1,6 +1,7 @@
 import { Button, Form, Popup } from 'antd-mobile';
 import type { CreateBookingDto } from '@rental-hub/api-client';
 import { Input, TextArea } from '../../components/FieldControls';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 录入预订联系人和意向信息。 */
 export default function BookingFormPopup({
@@ -18,10 +19,10 @@ export default function BookingFormPopup({
       onMaskClick={pending ? undefined : onClose}
       onClose={pending ? undefined : onClose}
       showCloseButton={!pending}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className="form-popup">
-        <h2 className="popup-title">新增预订</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>新增预订</h2>
         <Form
           onFinish={onSubmit}
           footer={

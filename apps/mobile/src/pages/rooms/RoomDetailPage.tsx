@@ -23,6 +23,8 @@ import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
 
 const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
 
@@ -68,17 +70,17 @@ export default function RoomDetailPage() {
 
   if (!canViewRoom) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="房间详情">
-          <p className="empty-hint">当前账号没有查看房间的权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <AsyncContent
         loading={roomQuery.isLoading || (canViewLease && leasesQuery.isLoading)}
@@ -94,7 +96,11 @@ export default function RoomDetailPage() {
             {canViewBills && current && (
               <Section
                 title="当前租约账单"
-                extra={<span className="metric-label">{bills.length} 期</span>}
+                extra={
+                  <span className={metricStyles.metricLabel}>
+                    {bills.length} 期
+                  </span>
+                }
               >
                 <AsyncContent
                   loading={billsQuery.isLoading}
@@ -102,7 +108,7 @@ export default function RoomDetailPage() {
                   empty={!bills.length}
                   onRetry={() => void billsQuery.refetch()}
                 >
-                  <div className="entity-list">
+                  <div className={layoutStyles.entityList}>
                     {bills.map((bill) => (
                       <LeaseBillCard
                         key={bill.id}
@@ -194,7 +200,7 @@ export default function RoomDetailPage() {
               )}
             {canViewLease && history.length > 0 && (
               <Section title="历史租约记录">
-                <div className="entity-list">
+                <div className={layoutStyles.entityList}>
                   {history.map((lease) => (
                     <EntityCard
                       key={lease.id}

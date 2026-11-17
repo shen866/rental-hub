@@ -19,6 +19,9 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import { canOpenReminder } from '../lib/reminders';
+import dashboardActionsStyles from './DashboardActions.module.css';
+import quickActionStyles from '../styles/quick-actions.module.css';
+import sectionStyles from '../components/Section.module.css';
 
 const shortcuts = [
   {
@@ -131,22 +134,24 @@ export default function DashboardActions({
   });
   if (!visibleShortcuts.length) return null;
   return (
-    <Card className="section-card dashboard-actions">
-      <div className="section-heading">
+    <Card className={dashboardActionsStyles.dashboardActions}>
+      <div
+        className={`${sectionStyles.sectionHeading} ${dashboardActionsStyles.sectionHeading}`}
+      >
         <div>
           <h2>现在开始</h2>
         </div>
       </div>
-      <div className="quick-grid">
+      <div className={quickActionStyles.quickGrid}>
         {visibleShortcuts.map((item) => (
           <button
-            className="quick-entry"
+            className={quickActionStyles.quickEntry}
             key={item.title}
             aria-label={`${item.title}${counts[item.title] ? `，${counts[item.title]} 项待办` : ''}`}
             onClick={() => void navigate(item.path)}
           >
             <Badge content={counts[item.title] || null}>
-              <span className="quick-icon">{item.icon}</span>
+              <span className={quickActionStyles.quickIcon}>{item.icon}</span>
             </Badge>
             <span>{item.title}</span>
           </button>

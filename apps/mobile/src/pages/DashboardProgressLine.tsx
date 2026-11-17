@@ -1,4 +1,6 @@
 import { ProgressBar } from 'antd-mobile';
+import dashboardProgressLineStyles from './DashboardProgressLine.module.css';
+import metricStyles from '../styles/metric.module.css';
 
 const PERCENT_BASE = 100;
 const ROUNDING_FACTOR = 10;
@@ -14,10 +16,10 @@ export default function DashboardProgressLine({
   ratio: number | null;
 }) {
   return (
-    <div className="dashboard-progress-line">
-      <div className="inline-actions">
+    <div className={dashboardProgressLineStyles.dashboardProgressLine}>
+      <div className={dashboardProgressLineStyles.actions}>
         <span>{label}</span>
-        <span className="metric-label">{text}</span>
+        <span className={metricStyles.metricLabel}>{text}</span>
       </div>
       {ratio !== null && (
         <ProgressBar

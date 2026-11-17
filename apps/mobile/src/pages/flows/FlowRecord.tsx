@@ -5,7 +5,9 @@ import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import IconActionButton from '../../components/IconActionButton';
 import StatusTag from '../../components/StatusTag';
-import './flow-record.css';
+import entityCardStyles from '../../components/EntityCard.module.css';
+import flowRecordStyles from './flow-record.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 展示流水金额和状态，并提供详情与撤销入口。 */
 export default function FlowRecord({
@@ -35,7 +37,7 @@ export default function FlowRecord({
       title: subject,
       confirmText: '关闭',
       content: (
-        <div className="list-content">
+        <div className={layoutStyles.listContent}>
           <strong>{amount}</strong>
           <p>{[status, subtitle, item.note].filter(Boolean).join(' · ')}</p>
           {item.reversedAt && <p>撤销时间 {formatDateTime(item.reversedAt)}</p>}
@@ -44,27 +46,38 @@ export default function FlowRecord({
     });
 
   return (
-    <Card className="entity-card flow-record">
+    <Card
+      className={`${entityCardStyles.entityCard} ${flowRecordStyles.flowRecord}`}
+    >
       <button
         type="button"
-        className="flow-record-details"
+        className={flowRecordStyles.flowRecordDetails}
         aria-label={`查看流水详情 ${subject}`}
         aria-haspopup="dialog"
         onClick={showDetails}
       />
-      <div className="flow-record-layout">
-        <div className="flow-record-description">
-          <div className="flow-record-heading">
-            <strong className="flow-record-amount">{amount}</strong>
-            <h3 className="flow-record-text">{subject}</h3>
+      <div className={flowRecordStyles.flowRecordLayout}>
+        <div>
+          <div className={flowRecordStyles.flowRecordHeading}>
+            <strong className={flowRecordStyles.flowRecordAmount}>
+              {amount}
+            </strong>
+            <h3 className={flowRecordStyles.flowRecordText}>{subject}</h3>
           </div>
-          <div className="flow-record-meta">
-            <p className="flow-record-text">{subtitle}</p>
-            {status && <StatusTag status="REVERSED" label={status} />}
+          <div className={flowRecordStyles.flowRecordMeta}>
+            <p className={flowRecordStyles.flowRecordText}>{subtitle}</p>
+            {status && (
+              <StatusTag
+                className={flowRecordStyles.statusTag}
+                status="REVERSED"
+                label={status}
+              />
+            )}
           </div>
         </div>
         {canReverse && !status && item.amount > 0 && (
           <IconActionButton
+            className={flowRecordStyles.iconActionButton}
             label="撤销记录"
             icon={<UndoOutline aria-hidden="true" />}
             color="danger"

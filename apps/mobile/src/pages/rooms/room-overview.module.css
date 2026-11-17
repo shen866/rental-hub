@@ -1,4 +1,4 @@
-.room-overview-filter-summary {
+.roomOverviewFilterSummary {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -8,7 +8,7 @@
   font-size: 13px;
 }
 
-.room-overview-filter-summary ul {
+.roomOverviewFilterSummary ul {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -18,23 +18,23 @@
   list-style: none;
 }
 
-.room-overview-filter-summary li {
+.roomOverviewFilterSummary li {
   padding: 3px 8px;
   border-radius: 6px;
   background: var(--surface);
   overflow-wrap: anywhere;
 }
 
-.room-overview-filter-button {
+.roomOverviewFilterButton {
   flex-shrink: 0;
 }
 
-.room-overview-filter-drawer {
+.roomOverviewFilterDrawer {
   width: min(86vw, 360px);
   height: 100dvh;
 }
 
-.room-overview-filter-form {
+.roomOverviewFilterForm {
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -44,11 +44,11 @@
     calc(16px + env(safe-area-inset-bottom, 0px)) 16px;
 }
 
-.room-overview-filter-form h2 {
+.roomOverviewFilterForm h2 {
   font-size: 18px;
 }
 
-.room-overview-filter-fields {
+.roomOverviewFilterFields {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -56,29 +56,29 @@
   margin-inline: -4px;
 }
 
-.room-overview-filter-fields .date-filter-field {
+.roomOverviewFilterFields > * {
   flex: none;
 }
 
-.room-overview-filter-actions {
+.roomOverviewFilterActions {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
-.room-overview-groups,
-.room-overview-group {
+.roomOverviewGroups,
+.roomOverviewGroup {
   display: grid;
   gap: 12px;
   min-width: 0;
 }
 
-.room-overview-group + .room-overview-group {
+.roomOverviewGroup + .roomOverviewGroup {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
 
-.room-overview-group-heading {
+.roomOverviewGroupHeading {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -86,20 +86,20 @@
   overflow-wrap: anywhere;
 }
 
-.room-overview-group-heading > * {
+.roomOverviewGroupHeading > * {
   min-width: 0;
 }
 
-.room-overview-group-heading h2 {
+.roomOverviewGroupHeading h2 {
   font-size: 16px;
 }
 
-.room-overview-group-heading p {
+.roomOverviewGroupHeading p {
   color: var(--muted);
   font-size: 13px;
 }
 
-.room-overview-floors {
+.roomOverviewFloors {
   display: grid;
   grid-template-columns: max-content;
   gap: 6px;

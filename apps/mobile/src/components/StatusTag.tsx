@@ -1,4 +1,11 @@
 import { Tag } from 'antd-mobile';
+import statusStyles from './StatusTag.module.css';
+
+type StatusTagProps = {
+  status: string;
+  label: string;
+  className?: string;
+};
 
 const colors: Record<
   string,
@@ -31,13 +38,11 @@ const colors: Record<
 export default function StatusTag({
   status,
   label,
-}: {
-  status: string;
-  label: string;
-}) {
+  className = '',
+}: StatusTagProps) {
   return (
     <Tag
-      className="status-tag"
+      className={`${statusStyles.statusTag} ${className}`}
       color={colors[status] ?? 'default'}
       fill="outline"
     >

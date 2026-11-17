@@ -18,6 +18,9 @@ import { hasPermission } from '../lib/permissions';
 import FlowFilterPanel, { type FlowFilters } from './flows/FlowFilterPanel';
 import FlowRecord from './flows/FlowRecord';
 import useFlowList, { type FlowKind } from './flows/useFlowList';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
+import popupStyles from '../styles/popup.module.css';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
@@ -70,22 +73,24 @@ export default function FlowsPage() {
 
   if (!canViewPayments && !canViewDisbursements) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
         <Section>
-          <p className="empty-hint">当前账号没有查看资金流水的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看资金流水的权限。
+          </p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
-      <div className="list-content">
-        <div className="page-title">
-          <span className="metric-label">共 {list.total} 笔</span>
-          <div className="inline-actions">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
+          <span className={metricStyles.metricLabel}>共 {list.total} 笔</span>
+          <div className={layoutStyles.inlineActions}>
             <Selector<FlowKind>
               options={[
                 ...(canViewPayments
@@ -108,7 +113,7 @@ export default function FlowsPage() {
           empty={!list.items.length}
           onRetry={() => void list.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {list.items.map((item) => (
               <FlowRecord
                 key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}
@@ -129,12 +134,12 @@ export default function FlowsPage() {
           onClose={() => setTarget(null)}
           onMaskClick={() => setTarget(null)}
           showCloseButton
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">撤销记录</h2>
-            <p className="popup-subtitle">
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>撤销记录</h2>
+            <p className={popupStyles.popupSubtitle}>
               系统会保留原记录，并新增一笔同金额的负数记录来抵消它。
             </p>
             <Form

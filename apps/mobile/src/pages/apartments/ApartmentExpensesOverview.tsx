@@ -7,6 +7,8 @@ import IconActionButton from '../../components/IconActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ApartmentExpenseListItem from './ApartmentExpenseListItem';
+import apartmentStyles from './apartment-detail.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 展示公寓费用记录，完整记录统一在账务的应付支出中管理。 */
 export default function ApartmentExpensesOverview({
@@ -30,15 +32,15 @@ export default function ApartmentExpensesOverview({
   return (
     <Section
       title="费用记录"
-      className="apartment-expenses"
+      headingClassName={apartmentStyles.apartmentExpensesHeading}
       extra={
         <>
           {canView && (
-            <strong className="apartment-expense-count">
+            <strong className={apartmentStyles.apartmentExpenseCount}>
               {query.isLoading || query.isError ? '—' : `${total} 笔`}
             </strong>
           )}
-          <div className="apartment-icon-actions">
+          <div className={apartmentStyles.apartmentIconActions}>
             {canView && (
               <IconActionButton
                 label="查看全部费用记录"
@@ -70,7 +72,7 @@ export default function ApartmentExpensesOverview({
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {expenses.map((expense) => (
               <ApartmentExpenseListItem key={expense.id} expense={expense} />
             ))}

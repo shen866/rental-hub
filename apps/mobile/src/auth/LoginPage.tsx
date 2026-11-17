@@ -5,6 +5,7 @@ import { useAuthControllerLogin } from '@rental-hub/api-client';
 import type { AuthResponseDto } from '@rental-hub/api-client';
 import { useAuth } from './AuthContext';
 import { getErrorMessage } from '../lib/format';
+import loginStyles from './LoginPage.module.css';
 
 /** 移动端登录页。 */
 export default function LoginPage() {
@@ -26,14 +27,14 @@ export default function LoginPage() {
   });
 
   return (
-    <main className="login-page">
-      <section className="login-brand">
-        <div className="brand-mark">R</div>
+    <main className={loginStyles.loginPage}>
+      <section className={loginStyles.loginBrand}>
+        <div className={loginStyles.brandMark}>R</div>
         <h1>rental-hub</h1>
         <p>把公寓经营装进口袋</p>
       </section>
       <Form
-        className="login-form"
+        className={loginStyles.loginForm}
         onFinish={(values: { phone: string; password: string }) =>
           login.mutate({ data: values })
         }

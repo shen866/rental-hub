@@ -29,6 +29,10 @@ import Section from '../components/Section';
 import PageHeader from '../components/PageHeader';
 import { getErrorMessage, formatDateTime } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
+import popupStyles from '../styles/popup.module.css';
+import recordStyles from '../styles/record.module.css';
 
 type Sheet = 'apartments' | 'leases';
 type BatchStatus = 'PENDING' | 'COMPLETED' | 'FAILED';
@@ -397,10 +401,10 @@ export default function MigrationImportPage() {
 
   if (!canManage) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="数据迁入">
-          <p className="empty-hint">当前账号没有数据迁入权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有数据迁入权限。</p>
         </Section>
       </div>
     );
@@ -410,10 +414,10 @@ export default function MigrationImportPage() {
     const completed = batch?.status === 'COMPLETED';
     const editable = batch?.status === 'PENDING';
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title={batch ? `迁入批次 · ${batch.fileName}` : '迁入批次'}>
-          <div className="inline-actions">
+          <div className={layoutStyles.inlineActions}>
             <Button
               size="small"
               onClick={() => void navigate('/imports/migration')}
@@ -454,7 +458,7 @@ export default function MigrationImportPage() {
           >
             {batch && (
               <>
-                <p className="record-row-description">
+                <p className={recordStyles.recordRowDescription}>
                   {batch.status === 'COMPLETED'
                     ? '已完成'
                     : batch.status === 'FAILED'
@@ -478,18 +482,18 @@ export default function MigrationImportPage() {
                 )}
                 {completed ? (
                   <Section title="迁入结果">
-                    <pre className="record-row-description">
+                    <pre className={recordStyles.recordRowDescription}>
                       {JSON.stringify(batch.result, null, 2)}
                     </pre>
                   </Section>
                 ) : editable ? (
                   <>
                     {(batch.errors?.length ?? 0) > 0 && (
-                      <p className="empty-hint">
+                      <p className={layoutStyles.emptyHint}>
                         批次有校验错误，请编辑对应行后再提交。
                       </p>
                     )}
-                    <div className="record-list">
+                    <div className={recordStyles.recordList}>
                       {rows.map((row) => {
                         const values = rowValues(row);
                         const errors = rowMessages(
@@ -503,8 +507,11 @@ export default function MigrationImportPage() {
                           row.rowNumber,
                         );
                         return (
-                          <article className="record-row" key={row.rowNumber}>
-                            <div className="record-row-main">
+                          <article
+                            className={recordStyles.recordRow}
+                            key={row.rowNumber}
+                          >
+                            <div className={recordStyles.recordRowMain}>
                               <strong>第 {row.rowNumber} 行</strong>
                               <span>
                                 {displayValue(
@@ -514,7 +521,7 @@ export default function MigrationImportPage() {
                                 )}
                               </span>
                             </div>
-                            <div className="record-row-description">
+                            <div className={recordStyles.recordRowDescription}>
                               {fields[sheet]
                                 .slice(0, 6)
                                 .map(
@@ -525,7 +532,7 @@ export default function MigrationImportPage() {
                             </div>
                             {errors.map((message) => (
                               <div
-                                className="record-row-description"
+                                className={recordStyles.recordRowDescription}
                                 key={`error-${message}`}
                                 style={{ color: 'var(--adm-color-danger)' }}
                               >
@@ -534,13 +541,13 @@ export default function MigrationImportPage() {
                             ))}
                             {warnings.map((message) => (
                               <div
-                                className="record-row-description"
+                                className={recordStyles.recordRowDescription}
                                 key={`warning-${message}`}
                               >
                                 {message}
                               </div>
                             ))}
-                            <div className="inline-actions">
+                            <div className={layoutStyles.inlineActions}>
                               <Button
                                 size="small"
                                 onClick={() => setEditing(row)}
@@ -571,7 +578,7 @@ export default function MigrationImportPage() {
                         );
                       })}
                     </div>
-                    <div className="inline-actions">
+                    <div className={layoutStyles.inlineActions}>
                       <Button onClick={() => setAdding(true)}>新增一行</Button>
                       <Button
                         color="primary"
@@ -599,7 +606,7 @@ export default function MigrationImportPage() {
                     </div>
                   </>
                 ) : (
-                  <p className="empty-hint">
+                  <p className={layoutStyles.emptyHint}>
                     当前批次状态为“{batch.status}
                     ”，只支持查看和下载，不能继续修改或提交。
                   </p>
@@ -628,12 +635,12 @@ export default function MigrationImportPage() {
             setAdding(false);
             setEditing(null);
           }}
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           showCloseButton
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>
               {editing ? `编辑第 ${editing.rowNumber} 行` : '新增台账行'}
             </h2>
             <Form
@@ -723,14 +730,14 @@ export default function MigrationImportPage() {
   const batchResult = batches.data?.data;
   const items = batchResult?.items ?? [];
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <Section title="数据迁入">
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           上传包含「公寓台账」和「租约台账」两个工作表的
           Excel。服务端校验通过后，确认迁入会创建或更新存量公寓和租约。
         </p>
-        <div className="inline-actions">
+        <div className={layoutStyles.inlineActions}>
           <Button
             loading={templatePending}
             onClick={async () => {
@@ -788,11 +795,11 @@ export default function MigrationImportPage() {
           }}
         />
       </Section>
-      <div className="list-content">
-        <div className="page-title">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
           <strong>迁移批次</strong>
         </div>
-        <div className="filter-panel">
+        <div className={layoutStyles.filterPanel}>
           <Selector
             value={batchStatus ? [batchStatus] : []}
             options={[
@@ -814,14 +821,14 @@ export default function MigrationImportPage() {
           empty={!items.length}
           onRetry={() => void batches.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {items.map((item: ImportBatch) => (
               <EntityCard
                 key={item.id}
                 title={item.fileName}
                 subtitle={`${item.totalRows} 行 · ${item.failedRows} 行校验失败 · ${formatDateTime(item.createdAt)}`}
                 status={
-                  <span className="metric-label">
+                  <span className={metricStyles.metricLabel}>
                     {item.status === 'COMPLETED'
                       ? '已完成'
                       : item.status === 'FAILED'
