@@ -1,7 +1,6 @@
-import { receivableName } from '@rental-hub/api-client';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { ActionSheet, Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -13,15 +12,12 @@ import {
   type RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
-import StatusTag from '../../components/StatusTag';
-import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
-import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
+import LeaseBillGroupCard from './LeaseBillGroupCard';
+import { formatMoney, getErrorMessage } from '../../lib/format';
+import { paymentMethodLabels } from '../../lib/labels';
 import { buildBillShareText } from '../../lib/bill-share';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
 
 interface PaymentForm {
   amount: string;
@@ -123,6 +119,34 @@ export default function LeaseBillGroups({
     }
   };
 
+  const openGroupActions = (group: LeaseBillGroupDto) => {
+    const canCollect = !overdue && group.collectibleRemaining > 0;
+    let nextAction: (() => void) | undefined;
+    ActionSheet.show({
+      extra: `${group.apartmentName} ${group.roomNo} · ${group.tenantName}`,
+      cancelText: '取消',
+      closeOnAction: true,
+      actions: [
+        {
+          key: 'share',
+          text: '转发账单',
+          disabled: group.pendingCount > 0 || group.collectibleRemaining <= 0,
+        },
+        ...(canCollect ? [{ key: 'collect', text: '合并收款' }] : []),
+      ],
+      onAction: ({ key }) => {
+        nextAction =
+          key === 'collect'
+            ? () => {
+                requestId.current = crypto.randomUUID();
+                setTarget(group);
+              }
+            : () => void shareBill(group);
+      },
+      afterClose: () => nextAction?.(),
+    });
+  };
+
   return (
     <>
       <div className={layoutStyles.listContent}>
@@ -144,101 +168,17 @@ export default function LeaseBillGroups({
           onRetry={() => void query.refetch()}
         >
           <div className={layoutStyles.entityList}>
-            {groups.map((group) => {
-              const canCollect =
-                canManage && !overdue && group.collectibleRemaining > 0;
-              const openCollection = () => {
-                requestId.current = crypto.randomUUID();
-                setTarget(group);
-              };
-              return (
-                <EntityCard
-                  key={group.leaseId}
-                  entityType="bill"
-                  title={`${group.apartmentName} · ${group.roomNo}`}
-                  subtitle={`${group.tenantName} · ${group.unsettled.length} 笔未结账单`}
-                  status={
-                    group.hasOverdue && (
-                      <StatusTag
-                        status="EXPIRED"
-                        label={`逾期 ${group.maxOverdueDays} 天`}
-                      />
-                    )
-                  }
-                  {...(canCollect && !mutation.isPending
-                    ? {
-                        ariaLabel: `合并收款 ${group.apartmentName} ${group.roomNo} ${group.tenantName}`,
-                        opensDialog: true,
-                        onClick: openCollection,
-                      }
-                    : { onClick: undefined })}
-                  actions={
-                    canManage && (
-                      <>
-                        <Button
-                          size="small"
-                          disabled={
-                            group.pendingCount > 0 ||
-                            group.collectibleRemaining <= 0
-                          }
-                          onClick={() => void shareBill(group)}
-                        >
-                          转发账单
-                        </Button>
-                        {canCollect && (
-                          <Button
-                            size="small"
-                            color="primary"
-                            loading={
-                              mutation.isPending &&
-                              target?.leaseId === group.leaseId
-                            }
-                            disabled={mutation.isPending}
-                            onClick={openCollection}
-                          >
-                            合并收款
-                          </Button>
-                        )}
-                      </>
-                    )
-                  }
-                >
-                  <EntityMetrics
-                    items={[
-                      {
-                        label: '待收',
-                        value: formatMoney(group.totalRemaining),
-                      },
-                      {
-                        label: '可收',
-                        value: formatMoney(group.collectibleRemaining),
-                      },
-                      {
-                        label: '最早截止',
-                        value: formatDate(group.earliestDueDate),
-                      },
-                    ]}
-                  />
-                  {group.pendingCount > 0 && (
-                    <div className={recordStyles.recordRowDescription}>
-                      {group.pendingCount} 笔待抄表
-                    </div>
-                  )}
-                  <div className={recordStyles.recordList}>
-                    {group.unsettled.map((bill) => (
-                      <div
-                        className={recordStyles.recordRowDescription}
-                        key={bill.id}
-                      >
-                        {receivableName(bill)} ·{' '}
-                        {billStatusLabels[bill.status] ?? bill.status} ·{' '}
-                        {formatMoney(bill.confirmedAmount - bill.paidAmount)}
-                      </div>
-                    ))}
-                  </div>
-                </EntityCard>
-              );
-            })}
+            {groups.map((group) => (
+              <LeaseBillGroupCard
+                key={group.leaseId}
+                group={group}
+                onOpen={
+                  canManage && !mutation.isPending
+                    ? () => openGroupActions(group)
+                    : undefined
+                }
+              />
+            ))}
           </div>
         </AsyncContent>
         {total > 0 && <CardListLoader query={query} />}

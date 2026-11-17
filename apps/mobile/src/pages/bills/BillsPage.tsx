@@ -14,13 +14,11 @@ import {
 } from '@rental-hub/api-client';
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
+import BillCard from './BillCard';
 import MonthField from '../../components/MonthField';
-import StatusTag from '../../components/StatusTag';
 import StatusFilter from '../../components/StatusFilter';
 import ViewSwitch from '../../components/ViewSwitch';
-import { billStatusLabels } from '../../lib/labels';
-import { currentMonth, formatDate, formatMoney } from '../../lib/format';
+import { currentMonth } from '../../lib/format';
 import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -29,7 +27,6 @@ import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import BillReceivablesCard from './BillReceivablesCard';
 import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
 
 const tabs = [
   { key: 'ALL', title: '未结应收' },
@@ -252,60 +249,11 @@ export default function BillsPage() {
               >
                 <div className={layoutStyles.entityList}>
                   {bills.map((bill) => (
-                    <EntityCard
+                    <BillCard
                       key={bill.id}
-                      entityType="bill"
-                      title={receivableName(bill)}
-                      subtitle={`${bill.lease?.tenant?.name ?? '未知租客'} · 截止 ${formatDate(bill.dueDate)}`}
-                      status={
-                        <StatusTag
-                          status={bill.status}
-                          label={billStatusLabels[bill.status]}
-                        />
-                      }
+                      bill={bill}
                       onClick={() => setSelectedId(bill.id)}
-                      ariaLabel={`查看账单${receivableName(bill)}`}
-                      opensDialog
-                    >
-                      <div className={metricStyles.entityMetrics}>
-                        <div className={metricStyles.metric}>
-                          <span className={metricStyles.metricLabel}>
-                            账单金额
-                          </span>
-                          <strong className={metricStyles.metricValue}>
-                            {formatMoney(bill.totalAmount)}
-                          </strong>
-                        </div>
-                        <div className={metricStyles.metric}>
-                          <span className={metricStyles.metricLabel}>
-                            已收金额
-                          </span>
-                          <strong className={metricStyles.metricValue}>
-                            {formatMoney(bill.paidAmount)}
-                          </strong>
-                        </div>
-                        <div className={metricStyles.metric}>
-                          <span className={metricStyles.metricLabel}>
-                            {bill.totalAmount < 0 ? '待退金额' : '待收余额'}
-                          </span>
-                          <strong
-                            className={`${metricStyles.metricValue} ${metricStyles.income}`}
-                          >
-                            {formatMoney(
-                              bill.totalAmount < 0
-                                ? Math.max(
-                                    0,
-                                    bill.paidAmount - bill.totalAmount,
-                                  )
-                                : Math.max(
-                                    0,
-                                    bill.confirmedAmount - bill.paidAmount,
-                                  ),
-                            )}
-                          </strong>
-                        </div>
-                      </div>
-                    </EntityCard>
+                    />
                   ))}
                 </div>
               </AsyncContent>

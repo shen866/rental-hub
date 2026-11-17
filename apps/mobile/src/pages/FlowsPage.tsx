@@ -21,6 +21,7 @@ import useFlowList, { type FlowKind } from './flows/useFlowList';
 import layoutStyles from '../styles/layout.module.css';
 import metricStyles from '../styles/metric.module.css';
 import popupStyles from '../styles/popup.module.css';
+import recordStyles from '../styles/record.module.css';
 
 /** 查询收支流水并对允许的流水执行整笔冲正。 */
 export default function FlowsPage() {
@@ -113,7 +114,7 @@ export default function FlowsPage() {
           empty={!list.items.length}
           onRetry={() => void list.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {list.items.map((item) => (
               <FlowRecord
                 key={`${'lease' in item ? 'payments' : 'disbursements'}:${item.id}`}

@@ -10,8 +10,6 @@ import {
   useApartmentsControllerListOptions,
   useExpensesControllerGetById,
   expensesControllerList,
-  expenseName,
-  expenseSourceLabels,
   getExpensesControllerListQueryKey,
   useExpensesControllerPay,
   useExpensesControllerRecordUtilityBill,
@@ -22,14 +20,11 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityPicker from '../components/EntityPicker';
-import EntityMetrics from '../components/EntityMetrics';
-import EntityCard from '../components/EntityCard';
+import ExpenseCard from './expenses/ExpenseCard';
 import Section from '../components/Section';
-import StatusTag from '../components/StatusTag';
 import StatusFilter from '../components/StatusFilter';
 import useListStatusCounts from '../hooks/useListStatusCounts';
-import { formatDate, formatMoney, getErrorMessage } from '../lib/format';
-import { expenseStatusLabels } from '../lib/labels';
+import { formatMoney, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
@@ -313,103 +308,13 @@ export default function ExpensesPage() {
           onRetry={() => void query.refetch()}
         >
           <div className={layoutStyles.entityList}>
-            {expenses.map((expense) => {
-              const canPay = expense.status === 'UNPAID';
-              const canVoidStatus =
-                expense.status === 'UNPAID' || expense.status === 'PENDING';
-              const canVoid =
-                (canVoidStatus ||
-                  (expense.status === 'PAID' && expense.totalAmount === 0)) &&
-                expense.paidAmount === 0;
-              const canRecordUtilityBill =
-                expense.status === 'PENDING' &&
-                !!expense.masterLeaseId &&
-                !!expense.masterLease;
-              const origin =
-                expense.source === 'MANUAL'
-                  ? (expense.payee ?? expenseSourceLabels.MANUAL)
-                  : `${expense.masterLease?.apartment?.name ?? expense.apartment?.name ?? '公寓'} · ${expense.masterLease?.landlord?.name ?? '拿房合同'}`;
-              const name = expenseName(expense);
-              return (
-                <EntityCard
-                  key={expense.id}
-                  title={name}
-                  subtitle={`${origin} · ${formatDate(expense.occurredDate ?? expense.billingDate)}`}
-                  status={
-                    <StatusTag
-                      status={expense.status}
-                      label={
-                        expenseStatusLabels[expense.status] ?? expense.status
-                      }
-                    />
-                  }
-                  ariaLabel={`应付 ${name} ${origin} ${formatMoney(expense.totalAmount)}`}
-                  opensDialog
-                  onClick={() => setSelected(expense)}
-                  actions={
-                    canManage &&
-                    (canPay ||
-                      expense.status === 'REFUND_PENDING' ||
-                      canRecordUtilityBill ||
-                      canVoid) && (
-                      <>
-                        {canPay && (
-                          <Button
-                            size="small"
-                            color="primary"
-                            onClick={() => openAction('pay', expense)}
-                          >
-                            付款
-                          </Button>
-                        )}
-                        {expense.status === 'REFUND_PENDING' && (
-                          <Button
-                            size="small"
-                            color="primary"
-                            onClick={() => openAction('recover', expense)}
-                          >
-                            登记追回
-                          </Button>
-                        )}
-                        {canRecordUtilityBill && (
-                          <Button
-                            size="small"
-                            color="primary"
-                            onClick={() => openAction('utility', expense)}
-                          >
-                            补录外部水电账单
-                          </Button>
-                        )}
-                        {canVoid && (
-                          <Button
-                            size="small"
-                            color="danger"
-                            fill="outline"
-                            onClick={() => void confirmVoid(expense)}
-                          >
-                            作废
-                          </Button>
-                        )}
-                      </>
-                    )
-                  }
-                >
-                  <EntityMetrics
-                    items={[
-                      {
-                        label: '应付金额',
-                        value: formatMoney(expense.totalAmount),
-                      },
-                      {
-                        label: '已付金额',
-                        value: formatMoney(expense.paidAmount),
-                      },
-                      { label: '应付日期', value: formatDate(expense.dueDate) },
-                    ]}
-                  />
-                </EntityCard>
-              );
-            })}
+            {expenses.map((expense) => (
+              <ExpenseCard
+                key={expense.id}
+                expense={expense}
+                onOpen={() => setSelected(expense)}
+              />
+            ))}
           </div>
         </AsyncContent>
         <CardListLoader query={query} />
@@ -584,6 +489,8 @@ export default function ExpensesPage() {
               expense={selected}
               canManage={canManage}
               onAdjust={() => openAction('adjust', selected)}
+              onAction={(nextAction) => openAction(nextAction, selected)}
+              onVoid={() => void confirmVoid(selected)}
             />
           </div>
         </Popup>
@@ -609,6 +516,10 @@ export default function ExpensesPage() {
                   expense={linkedExpense}
                   canManage={canManage}
                   onAdjust={() => setSelected(linkedExpense)}
+                  onAction={(nextAction) =>
+                    openAction(nextAction, linkedExpense)
+                  }
+                  onVoid={() => void confirmVoid(linkedExpense)}
                 />
               )}
             </AsyncContent>

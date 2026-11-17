@@ -1,9 +1,7 @@
-import { expenseName } from '@rental-hub/api-client';
-import type { Expense } from '@rental-hub/api-client';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
+import { expenseName, type Expense } from '@rental-hub/api-client';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
+import recordStyles from '../../styles/record.module.css';
 
 const expenseStatusLabels: Record<string, string> = {
   UNPAID: '待付款',
@@ -13,36 +11,33 @@ const expenseStatusLabels: Record<string, string> = {
   VOID: '已作废',
 };
 
-/** 展示费用类目、日期、金额和付款状态。 */
+/** 连续费用记录展示类目、日期、金额和付款状态。 */
 export default function ApartmentExpenseListItem({
   expense,
 }: {
   expense: Expense;
 }) {
   return (
-    <EntityCard
-      title={expenseName(expense)}
-      subtitle={formatDate(expense.occurredDate ?? expense.billingDate)}
-      inlineSubtitle
-      status={
+    <div className={recordStyles.recordRow}>
+      <div className={recordStyles.recordRowMain}>
+        <div>
+          <div className={recordStyles.recordRowTitle}>
+            {expenseName(expense)}
+          </div>
+          <div className={recordStyles.recordRowDescription}>
+            {formatDate(expense.occurredDate ?? expense.billingDate)}
+          </div>
+        </div>
         <StatusTag
           status={expense.status}
           label={expenseStatusLabels[expense.status] ?? expense.status}
         />
-      }
-    >
-      <EntityMetrics
-        compact
-        inline
-        items={[
-          { label: '应付', value: formatMoney(expense.totalAmount) },
-          { label: '已付', value: formatMoney(expense.paidAmount) },
-          {
-            label: '待付',
-            value: formatMoney(expense.totalAmount - expense.paidAmount),
-          },
-        ]}
-      />
-    </EntityCard>
+      </div>
+      <p className={recordStyles.recordRowDescription}>
+        应付 {formatMoney(expense.totalAmount)} · 已付{' '}
+        {formatMoney(expense.paidAmount)} · 待付{' '}
+        {formatMoney(expense.totalAmount - expense.paidAmount)}
+      </p>
+    </div>
   );
 }

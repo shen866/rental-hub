@@ -1,8 +1,7 @@
-import { Button } from 'antd-mobile';
+import { RightOutline } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import { useRemindersControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import EntityCard from '../components/EntityCard';
 import PageHeader from '../components/PageHeader';
 import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -38,32 +37,31 @@ export default function RemindersPage() {
             empty={!reminders.length}
             onRetry={() => void query.refetch()}
           >
-            <div className={layoutStyles.entityList}>
+            <div className={recordStyles.recordList}>
               {reminders.map((reminder) => (
-                <EntityCard
+                <button
+                  type="button"
+                  className={recordStyles.recordRow}
                   key={reminder.id}
-                  title={reminder.title}
-                  subtitle={reminder.description}
-                  ariaLabel={`打开提醒：${reminder.title}`}
                   onClick={() => void navigate(reminder.path)}
                 >
-                  <div className={recordStyles.recordRowDescription}>
-                    {reminder.dueDate
-                      ? `截止 ${formatDate(reminder.dueDate)}`
-                      : '无截止日期'}
+                  <div className={recordStyles.recordRowMain}>
+                    <div>
+                      <div className={recordStyles.recordRowTitle}>
+                        {reminder.title}
+                      </div>
+                      <p className={recordStyles.recordRowDescription}>
+                        {reminder.description}
+                      </p>
+                      <p className={recordStyles.recordRowDescription}>
+                        {reminder.dueDate
+                          ? `截止 ${formatDate(reminder.dueDate)}`
+                          : '无截止日期'}
+                      </p>
+                    </div>
+                    <RightOutline aria-hidden="true" />
                   </div>
-                  <div className={layoutStyles.cardActions}>
-                    <Button
-                      size="small"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void navigate(reminder.path);
-                      }}
-                    >
-                      前往处理
-                    </Button>
-                  </div>
-                </EntityCard>
+                </button>
               ))}
             </div>
           </AsyncContent>

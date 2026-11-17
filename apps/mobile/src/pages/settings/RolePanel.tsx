@@ -1,6 +1,6 @@
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
@@ -17,12 +17,12 @@ import {
 } from '@rental-hub/api-client';
 import type { Role } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
+import RoleListItem from './RoleListItem';
 import { getErrorMessage } from '../../lib/format';
 import RolePermissionHistoryPopup from './RolePermissionHistoryPopup';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
-import recordStyles from '../../styles/record.module.css';
+import styles from './RolePanel.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -125,73 +125,20 @@ export default function RolePanel() {
           empty={!items.length}
           onRetry={() => void roles.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={styles.roleList}>
             {items.map((role) => (
-              <EntityCard
+              <RoleListItem
                 key={role.id}
-                title={role.name}
-                subtitle={
-                  role.description ??
-                  (role.system ? '系统预置角色' : '自定义角色')
+                role={role}
+                invalid={invalidRoleIds.has(role.id)}
+                deleting={
+                  deleteRole.isPending && deleteRole.variables?.id === role.id
                 }
-                actions={
-                  <>
-                    {invalidRoleIds.has(role.id) && (
-                      <Button
-                        size="small"
-                        color="warning"
-                        onClick={() => setRepairing(role)}
-                      >
-                        修复权限
-                      </Button>
-                    )}
-                    <Button
-                      size="small"
-                      fill="none"
-                      onClick={() => setHistoryRoleId(role.id)}
-                    >
-                      历史
-                    </Button>
-                    {!role.system && (
-                      <>
-                        <Button
-                          size="small"
-                          fill="none"
-                          onClick={() => open(role)}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          size="small"
-                          color="danger"
-                          fill="none"
-                          loading={
-                            deleteRole.isPending &&
-                            deleteRole.variables?.id === role.id
-                          }
-                          disabled={deleteRole.isPending}
-                          onClick={async () => {
-                            if (
-                              await Dialog.confirm({
-                                content: `确认删除角色“${role.name}”？仍有成员使用时后端会拒绝删除。`,
-                              })
-                            )
-                              deleteRole.mutate({ id: role.id });
-                          }}
-                        >
-                          删除
-                        </Button>
-                      </>
-                    )}
-                  </>
-                }
-              >
-                <div className={recordStyles.recordRowDescription}>
-                  {role.permissions.includes('*')
-                    ? '全部权限'
-                    : `${role.permissions.length} 项权限`}
-                </div>
-              </EntityCard>
+                onRepair={() => setRepairing(role)}
+                onHistory={() => setHistoryRoleId(role.id)}
+                onEdit={() => open(role)}
+                onDelete={() => deleteRole.mutate({ id: role.id })}
+              />
             ))}
           </div>
         </AsyncContent>

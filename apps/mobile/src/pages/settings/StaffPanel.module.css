@@ -1,0 +1,84 @@
+.memberList {
+  display: grid;
+  gap: 12px;
+}
+
+.memberSwipe {
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  border: 1px solid rgba(23, 37, 54, 0.07);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgba(28, 47, 57, 0.04);
+}
+
+.memberContent {
+  padding: 14px;
+  background: var(--surface);
+}
+
+.memberHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.memberAvatar {
+  display: grid;
+  flex: none;
+  inline-size: 40px;
+  block-size: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(18, 104, 216, 0.1);
+  color: var(--adm-color-primary);
+  font-size: 21px;
+}
+
+.memberIdentity {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.memberIdentity h3 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+}
+
+.memberIdentity p {
+  margin-block-start: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+.currentBadge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(18, 104, 216, 0.08);
+  color: var(--adm-color-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.memberState {
+  display: grid;
+  flex: none;
+  justify-items: end;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 17px;
+}
+
+.memberRoleName {
+  display: inline-block;
+  margin-block-start: 4px;
+  color: var(--adm-color-primary);
+  font-size: 12px;
+  line-height: 18px;
+}

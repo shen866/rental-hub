@@ -8,11 +8,9 @@ import {
   type Expense,
 } from '@rental-hub/api-client';
 import DescriptionList from '../../components/DescriptionList';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
 import DetailListSection from '../../components/DetailListSection';
 import StatusTag from '../../components/StatusTag';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
@@ -30,12 +28,36 @@ export default function ExpenseDetail({
   expense,
   canManage = false,
   onAdjust,
+  onAction,
+  onVoid,
 }: {
   expense: Expense;
   canManage?: boolean;
   onAdjust?: () => void;
+  onAction?: (action: 'pay' | 'recover' | 'utility') => void;
+  onVoid?: () => void;
 }) {
   const history = useExpensesControllerHistory(expense.id);
+  const canPay = expense.status === 'UNPAID';
+  const canVoidStatus =
+    expense.status === 'UNPAID' || expense.status === 'PENDING';
+  const canVoid =
+    (canVoidStatus ||
+      (expense.status === 'PAID' && expense.totalAmount === 0)) &&
+    expense.paidAmount === 0;
+  const canRecordUtilityBill =
+    expense.status === 'PENDING' &&
+    Boolean(expense.masterLeaseId && expense.masterLease);
+  const canAdjust = Boolean(
+    onAdjust && expense.source === 'MANUAL' && expense.status !== 'VOID',
+  );
+  const hasActions =
+    canAdjust ||
+    Boolean(
+      onAction &&
+      (canPay || expense.status === 'REFUND_PENDING' || canRecordUtilityBill),
+    ) ||
+    Boolean(onVoid && canVoid);
 
   return (
     <>
@@ -91,28 +113,65 @@ export default function ExpenseDetail({
           ]}
         />
       </div>
-      {canManage &&
-        onAdjust &&
-        expense.source === 'MANUAL' &&
-        expense.status !== 'VOID' && (
-          <Button size="small" onClick={onAdjust}>
-            调整手工支出
-          </Button>
-        )}
+      {canManage && hasActions && (
+        <div className={layoutStyles.cardActions}>
+          {onAdjust && canAdjust && (
+            <Button size="small" onClick={onAdjust}>
+              调整手工支出
+            </Button>
+          )}
+          {onAction && canPay && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onAction('pay')}
+            >
+              付款
+            </Button>
+          )}
+          {onAction && expense.status === 'REFUND_PENDING' && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onAction('recover')}
+            >
+              登记追回
+            </Button>
+          )}
+          {onAction && canRecordUtilityBill && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => onAction('utility')}
+            >
+              补录外部水电账单
+            </Button>
+          )}
+          {onVoid && canVoid && (
+            <Button size="small" color="danger" fill="outline" onClick={onVoid}>
+              作废
+            </Button>
+          )}
+        </div>
+      )}
       <div className={popupStyles.detailLists}>
         {history.data?.data.length ? (
           <DetailListSection title="调整历史">
-            <div className={layoutStyles.entityList}>
+            <div className={recordStyles.recordList}>
               {history.data.data.map((item) => (
-                <EntityCard
-                  key={item.id}
-                  title={item.action}
-                  subtitle={formatDate(item.createdAt)}
-                >
+                <div className={recordStyles.recordRow} key={item.id}>
+                  <div className={recordStyles.recordRowMain}>
+                    <strong className={recordStyles.recordRowTitle}>
+                      {item.action}
+                    </strong>
+                    <time className={recordStyles.recordRowDescription}>
+                      {formatDateTime(item.createdAt)}
+                    </time>
+                  </div>
                   <p className={recordStyles.recordRowDescription}>
                     {item.reason}
                   </p>
-                </EntityCard>
+                </div>
               ))}
             </div>
           </DetailListSection>
@@ -129,24 +188,28 @@ export default function ExpenseDetail({
         </DetailListSection>
         {expense.disbursements.length > 0 && (
           <DetailListSection title="付款记录">
-            <div className={layoutStyles.entityList}>
+            <div className={recordStyles.recordList}>
               {expense.disbursements.map((item) => (
-                <EntityCard
-                  key={item.id}
-                  title={paymentMethodLabels[item.method] ?? item.method}
-                  subtitle={formatDate(item.paidAt)}
-                >
+                <div className={recordStyles.recordRow} key={item.id}>
+                  <div className={recordStyles.recordRowMain}>
+                    <div>
+                      <div className={recordStyles.recordRowTitle}>
+                        {paymentMethodLabels[item.method] ?? item.method}
+                      </div>
+                      <div className={recordStyles.recordRowDescription}>
+                        {formatDateTime(item.paidAt)}
+                      </div>
+                    </div>
+                    <strong className={recordStyles.recordRowAmount}>
+                      {formatMoney(item.amount)}
+                    </strong>
+                  </div>
                   {item.note && (
                     <p className={recordStyles.recordRowDescription}>
                       {item.note}
                     </p>
                   )}
-                  <EntityMetrics
-                    items={[
-                      { label: '付款金额', value: formatMoney(item.amount) },
-                    ]}
-                  />
-                </EntityCard>
+                </div>
               ))}
             </div>
           </DetailListSection>

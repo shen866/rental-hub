@@ -1,11 +1,8 @@
 import type { BillAudit, BillDetailResponseDto } from '@rental-hub/api-client';
 import DetailListSection from '../../components/DetailListSection';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import { paymentMethodLabels } from '../../lib/labels';
 import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
-import layoutStyles from '../../styles/layout.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 export const billDetailTabs = [
@@ -43,47 +40,52 @@ export default function BillDetailRecords({
           empty={!history.data.length}
           onRetry={() => void history.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {(history.data ?? []).map((item) => (
-              <EntityCard
-                key={item.id}
-                title={item.action}
-                subtitle={formatDateTime(item.createdAt)}
-              >
+              <div className={recordStyles.recordRow} key={item.id}>
+                <div className={recordStyles.recordRowMain}>
+                  <strong className={recordStyles.recordRowTitle}>
+                    {item.action}
+                  </strong>
+                  <time className={recordStyles.recordRowDescription}>
+                    {formatDateTime(item.createdAt)}
+                  </time>
+                </div>
                 <p className={recordStyles.recordRowDescription}>
                   {item.reason}
                 </p>
-              </EntityCard>
+              </div>
             ))}
           </div>
         </AsyncContent>
       ) : activeTab === 'payments' ? (
         <AsyncContent loading={false} empty={!bill.payments.length}>
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {bill.payments.map((payment) => (
-              <EntityCard
-                key={payment.id}
-                title={paymentMethodLabels[payment.method] ?? payment.method}
-                subtitle={formatDateTime(payment.paidAt)}
-              >
-                <EntityMetrics
-                  items={[
-                    {
-                      label: '收款金额',
-                      value: formatMoney(payment.amount),
-                    },
-                    {
-                      label: '核销金额',
-                      value: formatMoney(
-                        payment.allocations?.reduce(
-                          (sum, allocation) => sum + allocation.amount,
-                          0,
-                        ),
-                      ),
-                    },
-                  ]}
-                />
-              </EntityCard>
+              <div className={recordStyles.recordRow} key={payment.id}>
+                <div className={recordStyles.recordRowMain}>
+                  <div>
+                    <div className={recordStyles.recordRowTitle}>
+                      {paymentMethodLabels[payment.method] ?? payment.method}
+                    </div>
+                    <div className={recordStyles.recordRowDescription}>
+                      {formatDateTime(payment.paidAt)}
+                    </div>
+                  </div>
+                  <strong className={recordStyles.recordRowAmount}>
+                    {formatMoney(payment.amount)}
+                  </strong>
+                </div>
+                <p className={recordStyles.recordRowDescription}>
+                  核销金额{' '}
+                  {formatMoney(
+                    payment.allocations?.reduce(
+                      (sum, allocation) => sum + allocation.amount,
+                      0,
+                    ),
+                  )}
+                </p>
+              </div>
             ))}
           </div>
         </AsyncContent>

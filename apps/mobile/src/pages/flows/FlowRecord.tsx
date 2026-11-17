@@ -1,5 +1,4 @@
-import { Card, Dialog } from 'antd-mobile';
-import { UndoOutline } from 'antd-mobile-icons';
+import { Dialog, SwipeAction } from 'antd-mobile';
 import {
   expenseName,
   receiptLabels,
@@ -8,13 +7,12 @@ import {
 } from '@rental-hub/api-client';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
-import IconActionButton from '../../components/IconActionButton';
 import StatusTag from '../../components/StatusTag';
-import entityCardStyles from '../../components/EntityCard.module.css';
 import flowRecordStyles from './flow-record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
+import recordStyles from '../../styles/record.module.css';
 
-/** 展示流水金额和状态，并提供详情与撤销入口。 */
+/** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
 export default function FlowRecord({
   item,
   canReverse,
@@ -45,39 +43,67 @@ export default function FlowRecord({
         ? '撤销收款'
         : '撤销付款'
       : undefined;
+  const reversible = canReverse && !status && item.amount > 0;
   const subtitle = `${isPayment ? '收款' : '付款'} · ${formatDateTime(item.paidAt)} · ${paymentMethodLabels[item.method] ?? item.method}`;
-  const showDetails = () =>
+  const details = (
+    <div className={layoutStyles.listContent}>
+      <strong>{amount}</strong>
+      {receipt && receiptSubject && <p>{receiptSubject}</p>}
+      {receipt && (
+        <p>
+          费用分类 {receipt.classification} · 账单来源 {receipt.source}
+        </p>
+      )}
+      <p>{[status, subtitle, item.note].filter(Boolean).join(' · ')}</p>
+      {item.reversedAt && <p>撤销时间 {formatDateTime(item.reversedAt)}</p>}
+    </div>
+  );
+
+  /** 打开流水详情，并提供非滑动的撤销入口。 */
+  const showDetails = () => {
+    if (reversible) {
+      void Dialog.confirm({
+        title: receipt?.name ?? subject,
+        content: details,
+        confirmText: '撤销记录',
+        cancelText: '关闭',
+      }).then((confirmed) => {
+        if (confirmed) onReverse();
+      });
+      return;
+    }
     void Dialog.alert({
       title: receipt?.name ?? subject,
       confirmText: '关闭',
-      content: (
-        <div className={layoutStyles.listContent}>
-          <strong>{amount}</strong>
-          {receipt && receiptSubject && <p>{receiptSubject}</p>}
-          {receipt && (
-            <p>
-              费用分类 {receipt.classification} · 账单来源 {receipt.source}
-            </p>
-          )}
-          <p>{[status, subtitle, item.note].filter(Boolean).join(' · ')}</p>
-          {item.reversedAt && <p>撤销时间 {formatDateTime(item.reversedAt)}</p>}
-        </div>
-      ),
+      content: details,
     });
+  };
 
   return (
-    <Card
-      className={`${entityCardStyles.entityCard} ${flowRecordStyles.flowRecord}`}
+    <SwipeAction
+      className={recordStyles.swipeRecord}
+      rightActions={
+        reversible
+          ? [
+              {
+                key: 'reverse',
+                text: '撤销',
+                color: 'danger',
+                onClick: onReverse,
+              },
+            ]
+          : []
+      }
     >
-      <button
-        type="button"
-        className={flowRecordStyles.flowRecordDetails}
-        aria-label={`查看流水详情 ${subject}`}
-        aria-haspopup="dialog"
-        onClick={showDetails}
-      />
-      <div className={flowRecordStyles.flowRecordLayout}>
-        <div>
+      <div className={flowRecordStyles.flowRecord}>
+        <button
+          type="button"
+          className={flowRecordStyles.flowRecordDetails}
+          aria-label={`查看流水详情 ${subject}`}
+          aria-haspopup="dialog"
+          onClick={showDetails}
+        />
+        <div className={flowRecordStyles.flowRecordLayout}>
           <div className={flowRecordStyles.flowRecordHeading}>
             <strong className={flowRecordStyles.flowRecordAmount}>
               {amount}
@@ -101,16 +127,7 @@ export default function FlowRecord({
             )}
           </div>
         </div>
-        {canReverse && !status && item.amount > 0 && (
-          <IconActionButton
-            className={flowRecordStyles.iconActionButton}
-            label="撤销记录"
-            icon={<UndoOutline aria-hidden="true" />}
-            color="danger"
-            onClick={onReverse}
-          />
-        )}
       </div>
-    </Card>
+    </SwipeAction>
   );
 }

@@ -6,7 +6,8 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import EntityCard from '../../components/EntityCard';
+import { RightOutline } from 'antd-mobile-icons';
+import recordStyles from '../../styles/record.module.css';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import useCardList from '../../hooks/useCardList';
@@ -76,23 +77,35 @@ export default function ContractCheckouts({
         emptyDescription="暂无退房验收单。"
         onRetry={() => void list.refetch()}
       >
-        <div className={layoutStyles.entityList}>
+        <div className={recordStyles.recordList}>
           {checkouts.map((checkout) => (
-            <EntityCard
+            <button
+              type="button"
+              className={recordStyles.recordRow}
               key={checkout.id}
-              title={checkout.status === 'INSPECTED' ? '退房验收' : '退房结算'}
-              subtitle={formatDate(checkout.terminateDate)}
-              status={
-                <StatusTag
-                  status={checkout.status}
-                  label={
-                    checkoutStatusLabels[checkout.status] ?? checkout.status
-                  }
-                />
-              }
-              ariaLabel={`查看 ${formatDate(checkout.terminateDate)} 退房验收单`}
+              aria-label={`查看 ${formatDate(checkout.terminateDate)} 退房验收单`}
               onClick={() => selectCheckout(checkout.id)}
-            />
+            >
+              <div className={recordStyles.recordRowMain}>
+                <div>
+                  <div className={recordStyles.recordRowTitle}>
+                    {checkout.status === 'INSPECTED' ? '退房验收' : '退房结算'}
+                  </div>
+                  <div className={recordStyles.recordRowDescription}>
+                    {formatDate(checkout.terminateDate)}
+                  </div>
+                </div>
+                <div className={layoutStyles.inlineActions}>
+                  <StatusTag
+                    status={checkout.status}
+                    label={
+                      checkoutStatusLabels[checkout.status] ?? checkout.status
+                    }
+                  />
+                  <RightOutline aria-hidden="true" />
+                </div>
+              </div>
+            </button>
           ))}
         </div>
         {list.hasNextPage && <CardListLoader query={list} />}
