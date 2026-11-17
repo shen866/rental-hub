@@ -23,6 +23,7 @@ export default function ApartmentCard({
   const active = apartment.status === 'OPERATING';
   return (
     <EntityCard
+      entityType="apartment"
       title={apartment.name}
       subtitle={apartment.address}
       status={

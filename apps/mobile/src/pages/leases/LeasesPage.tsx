@@ -187,6 +187,7 @@ export default function LeasesPage() {
               {leases.map((lease) => (
                 <EntityCard
                   key={lease.id}
+                  entityType="lease"
                   title={`${lease.room?.apartment?.name ?? ''} ${lease.room?.roomNo ?? ''}`}
                   subtitle={`${lease.tenant?.name ?? '未知租客'} · ${lease.ref}`}
                   status={

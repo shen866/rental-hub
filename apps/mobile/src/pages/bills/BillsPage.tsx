@@ -231,6 +231,7 @@ export default function BillsPage() {
                   {bills.map((bill) => (
                     <EntityCard
                       key={bill.id}
+                      entityType="bill"
                       title={bill.name ?? bill.ref}
                       subtitle={`${bill.lease?.tenant?.name ?? '未知租客'} · 截止 ${formatDate(bill.dueDate)}`}
                       status={

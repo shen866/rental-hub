@@ -15,6 +15,7 @@ export default function LeaseBillCard({
 }) {
   return (
     <EntityCard
+      entityType="bill"
       title={bill.name ?? bill.ref}
       subtitle={`截止 ${formatDate(bill.dueDate)}`}
       status={

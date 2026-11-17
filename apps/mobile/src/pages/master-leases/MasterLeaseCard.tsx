@@ -15,6 +15,7 @@ export default function MasterLeaseCard({
 }) {
   return (
     <EntityCard
+      entityType="masterLease"
       title={`${lease.apartment?.name ?? '公寓'} · ${lease.landlord?.name ?? '房东'}`}
       subtitle={`${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`}
       status={

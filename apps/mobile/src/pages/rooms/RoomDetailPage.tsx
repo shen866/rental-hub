@@ -198,6 +198,7 @@ export default function RoomDetailPage() {
                   {history.map((lease) => (
                     <EntityCard
                       key={lease.id}
+                      entityType="lease"
                       title={lease.tenant?.name ?? lease.ref}
                       subtitle={`${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`}
                       status={

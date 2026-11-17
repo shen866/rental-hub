@@ -84,6 +84,7 @@ export default function BookingsPage() {
             {items.map((booking) => (
               <EntityCard
                 key={booking.id}
+                entityType="booking"
                 title={booking.contactName ?? '历史预订'}
                 subtitle={booking.phone}
                 status={
