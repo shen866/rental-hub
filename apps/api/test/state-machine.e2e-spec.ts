@@ -41,8 +41,8 @@ import {
   MasterLeaseStatus,
 } from '../src/modules/master-leases/entities/master-lease.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
+import { User } from '../src/modules/identity/entities/user.entity';
 import {
-  CostBearer,
   WorkOrder,
   WorkOrderStatus,
   WorkOrderType,
@@ -332,65 +332,49 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     ).toBe(1);
   });
 
-  it('真实库并发双派单仅一个成功，终态不可再派单或取消', async () => {
+  it('工单未完成时可流转，执行完成经验收后进入终态', async () => {
     const fixture = await createPropertyFixture();
     const service = app.get(WorkOrdersService);
+    const operator = await dataSource
+      .getRepository(User)
+      .findOneByOrFail({ id: operatorId });
+    const assignee = await dataSource.getRepository(User).save({
+      phone: randomPhone(),
+      username: '工单执行人',
+      passwordHash: 'test-only',
+    });
     const order = await service.create(
       {
+        apartmentId: fixture.apartment.id,
         roomIds: [fixture.room.id],
         type: WorkOrderType.REPAIR,
-        description: '并发派单测试',
+        description: '统一流程测试',
+        affectsRental: false,
+        expectedCompletionAt: '2026-11-20T10:00:00.000Z',
       },
-      operatorId,
+      operator,
     );
+    expect(order).toMatchObject({
+      status: WorkOrderStatus.IN_PROGRESS,
+      assigneeId: operatorId,
+    });
 
-    const results = await Promise.allSettled([
-      service.assign(order.id, '维修员甲'),
-      service.assign(order.id, '维修员乙'),
-    ]);
-    const succeeded = results.filter((result) => result.status === 'fulfilled');
-    const failed = results.filter((result) => result.status === 'rejected');
-    expect(succeeded).toHaveLength(1);
-    expect(failed).toHaveLength(1);
-    expect((failed[0] as PromiseRejectedResult).reason).toBeInstanceOf(
-      BadRequestException,
-    );
+    await service.transfer(order.id, assignee.id);
+    await service.complete(order.id, { cost: 0 });
     expect(
       await dataSource
         .getRepository(WorkOrder)
         .findOneByOrFail({ id: order.id }),
     ).toMatchObject({
-      status: WorkOrderStatus.ASSIGNED,
-      assignee:
-        succeeded[0].status === 'fulfilled'
-          ? succeeded[0].value?.assignee
-          : null,
+      status: WorkOrderStatus.PENDING_ACCEPTANCE,
+      assigneeId: assignee.id,
     });
 
-    await service.complete(order.id, {
-      cost: 0,
-      costBearer: CostBearer.LANDLORD,
-    });
-    await expect(service.assign(order.id, '维修员丙')).rejects.toBeInstanceOf(
+    await service.accept(order.id, operatorId);
+    await expect(service.transfer(order.id, operatorId)).rejects.toBeInstanceOf(
       BadRequestException,
     );
-    await expect(service.cancel(order.id)).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-
-    const cancelled = await service.create(
-      {
-        roomIds: [fixture.room.id],
-        type: WorkOrderType.CLEANING,
-        description: '取消终态测试',
-      },
-      operatorId,
-    );
-    await service.cancel(cancelled.id);
-    await expect(service.assign(cancelled.id, '保洁员')).rejects.toBeInstanceOf(
-      BadRequestException,
-    );
-    await expect(service.cancel(cancelled.id)).rejects.toBeInstanceOf(
+    await expect(service.complete(order.id, {})).rejects.toBeInstanceOf(
       BadRequestException,
     );
   });

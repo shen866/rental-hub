@@ -1,1 +1,1 @@
-export { RenovationQueryService } from './services/renovation-query.service';
+export { WorkOrderAvailabilityService } from './services/work-order-availability.service';

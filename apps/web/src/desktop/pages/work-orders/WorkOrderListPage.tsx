@@ -20,7 +20,7 @@ import WorkOrderTable from './WorkOrderTable';
 type TypeFilter = WorkOrderDto['type'] | 'ALL';
 type ScopeFilter = WorkOrdersControllerListScope | 'ALL';
 type Editor =
-  { mode: 'create' } | { mode: 'assign' | 'complete'; order: WorkOrderDto };
+  { mode: 'create' } | { mode: 'transfer' | 'complete'; order: WorkOrderDto };
 
 const typeFilters: { value: TypeFilter; label: string }[] = [
   { value: 'ALL', label: '全部类型' },
@@ -28,11 +28,11 @@ const typeFilters: { value: TypeFilter; label: string }[] = [
 ];
 const scopeFilters: { value: ScopeFilter; label: string }[] = [
   { value: 'ALL', label: '全部状态' },
-  { value: 'OPEN', label: '待处理' },
-  { value: 'CLOSED', label: '已结束' },
+  { value: 'OPEN', label: '未完成' },
+  { value: 'CLOSED', label: '已完成' },
 ];
 
-/** 一个工单台账，统一筛选、登记和办理维修、保洁、装修。 */
+/** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrderListPage() {
   const { message } = App.useApp();
   const onError = useErrorMessage();
@@ -42,8 +42,7 @@ export default function WorkOrderListPage() {
     permissions.includes('*') || permissions.includes(permission);
   const canView = has('work_order:view');
   const canManage = has('work_order:manage');
-  const canCreate = canManage && has('room:view');
-  const canCreateRenovation = canCreate && has('apartment:view');
+  const canCreate = canManage && has('room:view') && has('apartment:view');
   const [editor, setEditor] = useState<Editor | null>(null);
   const [type, setType] = useState<TypeFilter>('ALL');
   const [scope, setScope] = useState<ScopeFilter>('ALL');
@@ -67,14 +66,9 @@ export default function WorkOrderListPage() {
   });
   const handleAction = (action: WorkOrderAction, order: WorkOrderDto) => {
     if (mutations.pending) return;
-    if (
-      action === 'assign' ||
-      (action === 'complete' && order.type !== 'RENOVATION')
-    )
+    if (action === 'transfer' || action === 'complete')
       setEditor({ mode: action, order });
-    else if (action === 'start') mutations.start.mutate({ id: order.id });
-    else if (action === 'cancel') mutations.cancel.mutate({ id: order.id });
-    else mutations.complete.mutate({ id: order.id, data: {} });
+    else mutations.accept.mutate({ id: order.id });
   };
   const results = query.data?.data;
   const currentPage = Math.min(
@@ -87,7 +81,7 @@ export default function WorkOrderListPage() {
     <div>
       <PageHeader
         title="工单"
-        sub="集中登记和跟进维修、保洁与装修。"
+        sub="统一登记、流转、执行和验收房屋运营事项。"
         actions={
           canCreate && (
             <Button
@@ -141,7 +135,6 @@ export default function WorkOrderListPage() {
                 loading={query.isLoading}
                 pending={mutations.pending}
                 canManage={canManage}
-                canViewBills={has('bill:view')}
                 canViewExpenses={has('expense:view')}
                 onPage={(next, size) => {
                   setPage(next);
@@ -164,12 +157,7 @@ export default function WorkOrderListPage() {
       </PageCard>
       {editor?.mode === 'create' && (
         <WorkOrderCreateModal
-          initialType={
-            type === 'ALL' || (type === 'RENOVATION' && !canCreateRenovation)
-              ? 'REPAIR'
-              : type
-          }
-          canCreateRenovation={canCreateRenovation}
+          initialType={type === 'ALL' ? 'REPAIR' : type}
           pending={mutations.pending}
           onClose={() => setEditor(null)}
           onSubmit={(data) => mutations.create.mutate({ data })}
@@ -181,8 +169,11 @@ export default function WorkOrderListPage() {
           order={editor.order}
           pending={mutations.pending}
           onClose={() => setEditor(null)}
-          onAssign={(assignee) =>
-            mutations.assign.mutate({ id: editor.order.id, data: { assignee } })
+          onTransfer={(assigneeId) =>
+            mutations.transfer.mutate({
+              id: editor.order.id,
+              data: { assigneeId },
+            })
           }
           onComplete={(data) =>
             mutations.complete.mutate({ id: editor.order.id, data })

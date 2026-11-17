@@ -7,6 +7,7 @@ import {
 } from 'typeorm';
 
 export const DEFAULT_METER_READING_REMINDER_DAYS = 7;
+export const DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE = false;
 
 /** 系统全局状态 */
 @Entity('system_state')
@@ -31,6 +32,9 @@ export class SystemState {
 
   @Column({ type: 'int', default: 7 })
   meterReadingReminderDays: number;
+
+  @Column({ type: 'boolean', default: false, nullable: true })
+  skipWorkOrderAcceptance?: boolean | null;
 
   @CreateDateColumn()
   createdAt: Date;

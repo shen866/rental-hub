@@ -1,6 +1,9 @@
 import { Button, Dialog, Form, Popup } from 'antd-mobile';
+import { useState } from 'react';
 import {
+  canTransferWorkOrder,
   getWorkOrderAction,
+  useUsersControllerListOptions,
   workOrderActions,
   workOrderStatusLabels,
   workOrderTypeLabels,
@@ -10,54 +13,55 @@ import {
 } from '@rental-hub/api-client';
 import { Input, Selector } from '../../components/FieldControls';
 import StatusTag from '../../components/StatusTag';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney } from '../../lib/format';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 type Values = {
-  assignee?: string;
+  assigneeId?: string[];
   cost?: string;
-  costBearer?: NonNullable<CompleteWorkOrderDto['costBearer']>[];
 };
 
-/** 在详情内按当前状态提供派单、开工、完工及取消。 */
+/** 在详情内完成负责人流转、执行提交和验收。 */
 export default function WorkOrderDetailsPopup({
   order,
   canManage,
+  canViewExpenses,
   pending,
   onClose,
+  onOpenExpense,
   onAction,
 }: {
   order: WorkOrderDto;
   canManage: boolean;
+  canViewExpenses: boolean;
   pending: boolean;
   onClose: () => void;
+  onOpenExpense: () => void;
   onAction: (
     action: WorkOrderAction,
-    values?: { assignee?: string; completion?: CompleteWorkOrderDto },
+    values?: { assigneeId?: string; completion?: CompleteWorkOrderDto },
   ) => void;
 }) {
   const [form] = Form.useForm<Values>();
-  const inputCost = Form.useWatch<string>('cost', form);
+  const [formMode, setFormMode] = useState<'transfer' | 'complete' | null>(
+    null,
+  );
+  const members = useUsersControllerListOptions();
   const action = canManage ? getWorkOrderAction(order.status) : undefined;
-  const renovation = order.type === 'RENOVATION';
-  const needsForm =
-    action === 'assign' || (action === 'complete' && !renovation);
   const close = () => {
     if (!pending) onClose();
   };
 
-  /** 让影响出租及不可逆的状态变更先显示确认。 */
-  const confirm = async (next: WorkOrderAction) => {
+  const accept = async () => {
     if (pending) return;
-    const content =
-      next === 'start'
-        ? '施工期间，相关房间不可新签重叠租期。'
-        : next === 'complete'
-          ? '完工后解除这些房间的施工限制。'
-          : '确认取消后，此工单将结束。';
-    if (await Dialog.confirm({ title: workOrderActions[next], content }))
-      onAction(next);
+    if (
+      await Dialog.confirm({
+        title: '验收通过',
+        content: '确认事项已经解决，验收后工单将进入已完成。',
+      })
+    )
+      onAction('accept');
   };
 
   return (
@@ -86,42 +90,42 @@ export default function WorkOrderDetailsPopup({
           <p>{order.description}</p>
           <div className={layoutStyles.emptyHint}>
             <div>
-              {order.apartment.name} ·{' '}
+              {order.apartment.name} ·
               {order.rooms.map(({ roomNo }) => roomNo).join('、')}
             </div>
-            {renovation && (
-              <div>
-                施工日期：{formatDate(order.startDate)} 至{' '}
-                {formatDate(order.endDate)}
-              </div>
-            )}
-            {order.assignee && (
-              <div>
-                {renovation ? '施工负责人' : '执行人'}：{order.assignee}
-              </div>
-            )}
+            <div>执行负责人：{order.assignee ?? '未指派'}</div>
+            <div>预期完成：{formatDateTime(order.expectedCompletionAt)}</div>
+            <div>{order.affectsRental ? '影响出租' : '不影响出租'}</div>
             <div>登记时间：{formatDateTime(order.createdAt)}</div>
-            {!renovation && order.status === 'COMPLETED' && (
-              <div>
-                完工费用：{formatMoney(order.cost)}
-                {order.cost > 0 &&
-                  ` · ${order.costBearer === 'TENANT' ? '租客' : '经营方'}承担`}
+            {order.status === 'PENDING_ACCEPTANCE' && (
+              <div>验收负责人：{order.createdByName}</div>
+            )}
+            {order.status !== 'IN_PROGRESS' && (
+              <div className={layoutStyles.inlineActions}>
+                <span>工单支出：{formatMoney(order.cost)}</span>
+                {order.expenseId && canViewExpenses && (
+                  <Button fill="none" size="mini" onClick={onOpenExpense}>
+                    应付费用
+                  </Button>
+                )}
               </div>
             )}
           </div>
-          {needsForm && (
+          {formMode ? (
             <Form
               form={form}
-              initialValues={{ cost: '0', costBearer: ['LANDLORD'] }}
-              onFinish={({ assignee, cost, costBearer }: Values) => {
+              initialValues={{
+                assigneeId: order.assigneeId ? [order.assigneeId] : [],
+                cost: String(order.cost ?? 0),
+              }}
+              onFinish={({ assigneeId, cost }: Values) => {
                 if (pending) return;
-                onAction(action, {
-                  assignee,
-                  completion: {
-                    cost: Number(cost ?? 0),
-                    costBearer: Number(cost) > 0 ? costBearer?.[0] : undefined,
-                  },
-                });
+                if (formMode === 'transfer')
+                  onAction('transfer', { assigneeId: assigneeId?.[0] });
+                else
+                  onAction('complete', {
+                    completion: { cost: Number(cost ?? 0) },
+                  });
               }}
               footer={
                 <Button
@@ -131,72 +135,72 @@ export default function WorkOrderDetailsPopup({
                   loading={pending}
                   disabled={pending}
                 >
-                  {workOrderActions[action]}
+                  {workOrderActions[formMode]}
                 </Button>
               }
             >
-              {action === 'assign' ? (
+              {formMode === 'transfer' ? (
                 <Form.Item
-                  name="assignee"
-                  label="执行人"
-                  rules={[{ required: true, whitespace: true }]}
+                  name="assigneeId"
+                  label="当前负责人"
+                  rules={[{ required: true }]}
                 >
-                  <Input maxLength={100} placeholder="填写执行人" />
+                  <Selector
+                    options={(members.data?.data ?? []).map(
+                      ({ id, username }) => ({ value: id, label: username }),
+                    )}
+                  />
                 </Form.Item>
               ) : (
-                <>
-                  <Form.Item
-                    name="cost"
-                    label="完工费用（元）"
-                    rules={[
-                      { required: true },
-                      {
-                        pattern: /^\d+(\.\d{1,2})?$/,
-                        message: '请输入非负金额，最多两位小数',
-                      },
-                    ]}
-                  >
-                    <Input inputMode="decimal" />
-                  </Form.Item>
-                  {Number(inputCost) > 0 && (
-                    <Form.Item
-                      name="costBearer"
-                      label="费用承担方"
-                      rules={[{ required: true }]}
-                    >
-                      <Selector
-                        options={[
-                          { label: '我来承担（记支出）', value: 'LANDLORD' },
-                          { label: '租客承担（记应收）', value: 'TENANT' },
-                        ]}
-                      />
-                    </Form.Item>
-                  )}
-                </>
+                <Form.Item
+                  name="cost"
+                  label="工单支出（元）"
+                  rules={[
+                    { required: true },
+                    {
+                      pattern: /^\d+(\.\d{1,2})?$/,
+                      message: '请输入非负金额，最多两位小数',
+                    },
+                  ]}
+                >
+                  <Input inputMode="decimal" />
+                </Form.Item>
               )}
             </Form>
-          )}
-          {action && !needsForm && (
-            <Button
-              color="primary"
-              block
-              disabled={pending}
-              loading={pending}
-              onClick={() => void confirm(action)}
-            >
-              {workOrderActions[action]}
-            </Button>
-          )}
-          {action && (
-            <Button
-              color="danger"
-              fill="none"
-              block
-              disabled={pending}
-              onClick={() => void confirm('cancel')}
-            >
-              取消工单
-            </Button>
+          ) : (
+            <>
+              {action === 'complete' && (
+                <Button
+                  color="primary"
+                  block
+                  disabled={pending}
+                  onClick={() => setFormMode('complete')}
+                >
+                  标记完成
+                </Button>
+              )}
+              {action === 'accept' && (
+                <Button
+                  color="primary"
+                  block
+                  disabled={pending}
+                  loading={pending}
+                  onClick={() => void accept()}
+                >
+                  验收通过
+                </Button>
+              )}
+              {canManage && canTransferWorkOrder(order.status) && (
+                <Button
+                  fill="none"
+                  block
+                  disabled={pending}
+                  onClick={() => setFormMode('transfer')}
+                >
+                  流转负责人
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>

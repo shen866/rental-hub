@@ -42,6 +42,7 @@ export default function MeterReadingReminderSettings() {
     update.mutate({
       data: {
         meterReadingReminderDays: Number(values.meterReadingReminderDays),
+        skipWorkOrderAcceptance: settings?.skipWorkOrderAcceptance ?? false,
       },
     });
   };

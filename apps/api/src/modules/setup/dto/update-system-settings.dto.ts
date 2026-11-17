@@ -1,4 +1,4 @@
-import { IsInt, Max, Min } from 'class-validator';
+import { IsBoolean, IsInt, Max, Min } from 'class-validator';
 
 /** 更新全局业务配置。 */
 export class UpdateSystemSettingsDto {
@@ -7,4 +7,8 @@ export class UpdateSystemSettingsDto {
   @Min(0)
   @Max(30)
   meterReadingReminderDays: number;
+
+  /** 执行负责人标记完成后是否跳过验收并直接完成工单 */
+  @IsBoolean()
+  skipWorkOrderAcceptance: boolean;
 }

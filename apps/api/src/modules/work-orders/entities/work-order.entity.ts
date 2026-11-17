@@ -20,17 +20,9 @@ export enum WorkOrderType {
 }
 
 export enum WorkOrderStatus {
-  REPORTED = 'REPORTED',
-  ASSIGNED = 'ASSIGNED',
-  PLANNED = 'PLANNED',
   IN_PROGRESS = 'IN_PROGRESS',
+  PENDING_ACCEPTANCE = 'PENDING_ACCEPTANCE',
   COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
-}
-
-export enum CostBearer {
-  LANDLORD = 'LANDLORD',
-  TENANT = 'TENANT',
 }
 
 @Entity('maintenance_work_orders')
@@ -47,15 +39,24 @@ export class WorkOrder {
   @Column({ type: 'text' })
   description: string;
 
+  @Column({ type: 'uuid', nullable: true })
+  assigneeId?: string | null;
+
   @Column({ type: 'varchar', nullable: true })
   assignee?: string | null;
 
   @Column({
     type: 'enum',
     enum: WorkOrderStatus,
-    default: WorkOrderStatus.REPORTED,
+    default: WorkOrderStatus.IN_PROGRESS,
   })
   status: WorkOrderStatus;
+
+  @Column({ type: 'boolean', default: false })
+  affectsRental: boolean;
+
+  @Column({ type: 'timestamptz' })
+  expectedCompletionAt: Date;
 
   @Column('decimal', {
     precision: 12,
@@ -65,19 +66,8 @@ export class WorkOrder {
   })
   cost: number;
 
-  @Column({
-    type: 'enum',
-    enum: CostBearer,
-    enumName: 'work_orders_costbearer_enum',
-    nullable: true,
-  })
-  costBearer?: CostBearer | null;
-
   @Column({ type: 'uuid', nullable: true })
   expenseId?: string | null;
-
-  @Column({ type: 'uuid', nullable: true })
-  billId?: string | null;
 
   @Column({ type: 'uuid' })
   createdById: string;
@@ -85,11 +75,11 @@ export class WorkOrder {
   @Column({ type: 'timestamptz', nullable: true })
   completedAt?: Date | null;
 
-  @Column({ type: 'date', nullable: true })
-  startDate: string | null;
+  @Column({ type: 'uuid', nullable: true })
+  acceptedById?: string | null;
 
-  @Column({ type: 'date', nullable: true })
-  endDate: string | null;
+  @Column({ type: 'timestamptz', nullable: true })
+  acceptedAt?: Date | null;
 
   @ManyToOne(() => Apartment, { nullable: false })
   @JoinColumn({ name: 'apartmentId' })

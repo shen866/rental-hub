@@ -3,16 +3,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In, Not } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { resolvePagination } from '../../common/utils/paginate';
 import { Room } from '../apartments/entities/room.entity';
-import { BillingEngineService } from '../bills';
 import { ManualExpensesService, ManualExpenseType } from '../expenses';
-import {
-  EFFECTIVE_LEASE_STATUSES,
-  Lease,
-} from '../leases/entities/lease.entity';
+import { User } from '../identity/entities/user.entity';
+import { SetupService } from '../setup';
 import {
   CompleteWorkOrderDto,
   CreateWorkOrderDto,
@@ -20,26 +17,23 @@ import {
   WorkOrderScope,
 } from './dto/work-order.dto';
 import {
-  CostBearer,
   WorkOrder,
   WorkOrderStatus,
   WorkOrderType,
 } from './entities/work-order.entity';
-import { toWorkOrderDto, validateWorkOrderScope } from './work-order-details';
+import { getWorkOrderFeeName, toWorkOrderDto } from './work-order-details';
 
 const OPEN_STATUSES = [
-  WorkOrderStatus.REPORTED,
-  WorkOrderStatus.ASSIGNED,
-  WorkOrderStatus.PLANNED,
   WorkOrderStatus.IN_PROGRESS,
+  WorkOrderStatus.PENDING_ACCEPTANCE,
 ];
 
 @Injectable()
 export class WorkOrdersService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly billing: BillingEngineService,
     private readonly manualExpenses: ManualExpensesService,
+    private readonly setup: SetupService,
   ) {}
 
   /** 房间过滤只筛工单，结果仍带回该工单的全部关联房间。 */
@@ -72,172 +66,125 @@ export class WorkOrdersService {
         { roomId: filters.roomId },
       );
     const [orders, total] = await query.getManyAndCount();
-    return { items: orders.map(toWorkOrderDto), total };
+    const creators = await this.dataSource.getRepository(User).findBy({
+      id: In([...new Set(orders.map((order) => order.createdById))]),
+    });
+    const creatorNames = new Map(
+      creators.map((creator) => [creator.id, creator.username]),
+    );
+    return {
+      items: orders.map((order) =>
+        toWorkOrderDto(order, creatorNames.get(order.createdById)),
+      ),
+      total,
+    };
   }
 
-  /** 所有类型均用房间关联；装修必须带有效施工期，维修保洁只能选一个房间。 */
-  async create(dto: CreateWorkOrderDto, operatorId: string) {
-    validateWorkOrderScope(dto);
+  /** 登记后直接进入执行中，创建者同时成为初始执行负责人和验收负责人。 */
+  async create(dto: CreateWorkOrderDto, operator: User) {
     const description = dto.description.trim();
     if (!description) throw new BadRequestException('请填写工单事项');
     return this.dataSource.transaction(async (manager) => {
       const rooms = await manager.getRepository(Room).find({
-        where: {
-          id: In(dto.roomIds),
-          ...(dto.apartmentId && { apartmentId: dto.apartmentId }),
-        },
+        where: { id: In(dto.roomIds), apartmentId: dto.apartmentId },
       });
       if (rooms.length !== dto.roomIds.length)
         throw new BadRequestException('所选房间不存在或不属于当前公寓');
-      const assignee = dto.assignee?.trim() || null;
       const order = await manager.getRepository(WorkOrder).save({
         type: dto.type,
         description,
-        assignee,
-        apartmentId: rooms[0].apartmentId,
+        assigneeId: operator.id,
+        assignee: operator.username,
+        apartmentId: dto.apartmentId,
         rooms,
-        startDate: dto.startDate ?? null,
-        endDate: dto.endDate ?? null,
-        status:
-          dto.type === WorkOrderType.RENOVATION
-            ? WorkOrderStatus.PLANNED
-            : assignee
-              ? WorkOrderStatus.ASSIGNED
-              : WorkOrderStatus.REPORTED,
-        createdById: operatorId,
+        affectsRental: dto.affectsRental,
+        expectedCompletionAt: new Date(dto.expectedCompletionAt),
+        status: WorkOrderStatus.IN_PROGRESS,
+        createdById: operator.id,
       });
       return this.getById(manager, order.id);
     });
   }
 
-  /** 原子派单：旧快照不得覆盖已完工或已取消的工单。 */
-  async assign(id: string, assignee: string) {
-    if (!assignee.trim()) throw new BadRequestException('请填写执行人');
-    const orders = this.dataSource.getRepository(WorkOrder);
-    const result = await orders.update(
-      {
-        id,
-        type: Not(WorkOrderType.RENOVATION),
-        status: WorkOrderStatus.REPORTED,
-      },
-      { assignee: assignee.trim(), status: WorkOrderStatus.ASSIGNED },
-    );
-    if (!result.affected) {
-      if (!(await orders.existsBy({ id })))
-        throw new NotFoundException('工单不存在');
-      throw new BadRequestException('仅待派单工单可以派单');
-    }
-    return this.getById(this.dataSource.manager, id);
-  }
-
-  /** 装修开工与签约共用房间行锁，且不改变现有租客的占用状态。 */
-  async start(id: string) {
-    return this.dataSource.transaction(async (manager) => {
-      const order = await this.lockOrder(manager, id);
-      if (
-        order.type !== WorkOrderType.RENOVATION ||
-        order.status !== WorkOrderStatus.PLANNED
-      )
-        throw new BadRequestException('仅待开工的装修工单可以开工');
-      const { rooms } = await this.getById(manager, id);
-      const activeRooms = await manager.getRepository(Room).find({
-        where: {
-          id: In(rooms.map((room) => room.id)),
-          apartmentId: order.apartmentId,
-        },
-        order: { id: 'ASC' },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!rooms.length || activeRooms.length !== rooms.length)
-        throw new BadRequestException('部分装修房间已删除或不属于当前公寓');
-      await manager
-        .getRepository(WorkOrder)
-        .update(id, { status: WorkOrderStatus.IN_PROGRESS });
-      return this.getById(manager, id);
+  /** 未完成工单可以流转给任意在职团队成员，原子条件避免覆盖已完成状态。 */
+  async transfer(id: string, assigneeId: string) {
+    const assignee = await this.dataSource.getRepository(User).findOneBy({
+      id: assigneeId,
+      disabledAt: IsNull(),
     });
-  }
-
-  /** 未完工工单可取消；与完工并发时由状态条件保证只成功一次。 */
-  async cancel(id: string) {
+    if (!assignee) throw new BadRequestException('负责人不存在或已停用');
     const orders = this.dataSource.getRepository(WorkOrder);
     const result = await orders.update(
       { id, status: In(OPEN_STATUSES) },
-      { status: WorkOrderStatus.CANCELLED },
+      { assigneeId, assignee: assignee.username },
     );
     if (!result.affected) {
       if (!(await orders.existsBy({ id })))
         throw new NotFoundException('工单不存在');
-      throw new BadRequestException('仅未结束的工单可以取消');
+      throw new BadRequestException('仅未完成工单可以流转负责人');
     }
     return this.getById(this.dataSource.manager, id);
   }
 
-  /** 完工与出账同事务；装修完工只解除出租限制。 */
+  /** 执行完成时登记可选支出，并按全局配置进入待验收或直接完成。 */
   async complete(id: string, dto: CompleteWorkOrderDto) {
+    const settings = await this.setup.getSystemSettings();
     return this.dataSource.transaction(async (manager) => {
       const order = await this.lockOrder(manager, id);
-      const renovation = order.type === WorkOrderType.RENOVATION;
-      const expected = renovation
-        ? WorkOrderStatus.IN_PROGRESS
-        : WorkOrderStatus.ASSIGNED;
-      if (order.status !== expected)
-        throw new BadRequestException(
-          renovation ? '仅已开工的装修可以完工' : '仅已派单工单可以完工',
-        );
-      if (renovation && (dto.cost != null || dto.costBearer != null))
-        throw new BadRequestException('装修工单完工无需登记费用');
-      const charges = renovation
-        ? {}
-        : await this.settleCharges(manager, order, dto);
+      if (order.status !== WorkOrderStatus.IN_PROGRESS)
+        throw new BadRequestException('仅执行中的工单可以标记完成');
+      const cost = dto.cost ?? 0;
+      const expenseId =
+        cost > 0 ? await this.createExpense(manager, order, cost) : null;
+      const completed = settings.skipWorkOrderAcceptance;
       await manager.getRepository(WorkOrder).update(id, {
-        ...charges,
-        status: WorkOrderStatus.COMPLETED,
-        completedAt: new Date(),
+        cost,
+        expenseId,
+        status: completed
+          ? WorkOrderStatus.COMPLETED
+          : WorkOrderStatus.PENDING_ACCEPTANCE,
+        ...(completed && { completedAt: new Date() }),
       });
       return this.getById(manager, id);
     });
   }
 
-  /** 先验证费用归属，再交由账务域创建应付或应收。 */
-  private async settleCharges(
-    manager: EntityManager,
-    order: WorkOrder,
-    dto: CompleteWorkOrderDto,
-  ) {
-    const cost = dto.cost;
-    if (cost == null) throw new BadRequestException('请填写完工费用');
-    const costBearer = dto.costBearer ?? null;
-    if (cost > 0 && !costBearer)
-      throw new BadRequestException('请选择费用承担方');
-    const feeName = order.type === WorkOrderType.REPAIR ? '维修费' : '保洁费';
-    const expenseId =
-      cost > 0 && costBearer === CostBearer.LANDLORD
-        ? await this.createExpense(manager, order, cost, feeName)
-        : null;
-    const billId =
-      cost > 0 && costBearer === CostBearer.TENANT
-        ? await this.createBill(manager, order, cost, feeName)
-        : null;
-    return { cost, costBearer, expenseId, billId };
+  /** 验收负责人在待验收阶段确认通过，工单才进入最终完成状态。 */
+  async accept(id: string, operatorId: string) {
+    return this.dataSource.transaction(async (manager) => {
+      const order = await this.lockOrder(manager, id);
+      if (order.status !== WorkOrderStatus.PENDING_ACCEPTANCE)
+        throw new BadRequestException('仅待验收工单可以验收');
+      const now = new Date();
+      await manager.getRepository(WorkOrder).update(id, {
+        status: WorkOrderStatus.COMPLETED,
+        acceptedById: operatorId,
+        acceptedAt: now,
+        completedAt: now,
+      });
+      return this.getById(manager, id);
+    });
   }
 
-  /** 经营方承担的维修保洁费用记为应付。 */
+  /** 工单支出由当前执行负责人收款，并与工单完成动作保持同一事务。 */
   private async createExpense(
     manager: EntityManager,
     order: WorkOrder,
     cost: number,
-    feeName: string,
   ) {
     const today = startOfDay(businessDateStart()).format('YYYY-MM-DD');
+    const expenseType =
+      order.type === WorkOrderType.REPAIR
+        ? ManualExpenseType.MAINTENANCE
+        : order.type === WorkOrderType.CLEANING
+          ? ManualExpenseType.HOUSEKEEPING
+          : ManualExpenseType.RENOVATION;
     const expense = await this.manualExpenses.createUnpaid(
       {
         apartmentId: order.apartmentId,
-        payee: order.assignee ?? '维修保洁人员',
-        expenseCategory: feeName,
-        expenseType:
-          order.type === WorkOrderType.REPAIR
-            ? ManualExpenseType.MAINTENANCE
-            : ManualExpenseType.HOUSEKEEPING,
+        payee: order.assignee ?? '工单负责人',
+        expenseCategory: getWorkOrderFeeName(order.type),
+        expenseType,
         amount: cost,
         occurredDate: today,
         dueDate: today,
@@ -247,32 +194,6 @@ export class WorkOrdersService {
       manager,
     );
     return expense.id;
-  }
-
-  /** 租客费用只计入关联房间的当前生效租约。 */
-  private async createBill(
-    manager: EntityManager,
-    order: WorkOrder,
-    cost: number,
-    feeName: string,
-  ) {
-    const { rooms } = await this.getById(manager, order.id);
-    const roomId = rooms[0]?.id;
-    const lease =
-      roomId &&
-      (await manager.getRepository(Lease).findOne({
-        where: { roomId, status: In(EFFECTIVE_LEASE_STATUSES) },
-      }));
-    if (!lease)
-      throw new BadRequestException('租客承担费用时，房间必须存在生效租约');
-    const bill = await this.billing.createWorkOrderBill(
-      lease.id,
-      order.id,
-      cost,
-      { name: feeName, description: order.description },
-      manager,
-    );
-    return bill.id;
   }
 
   private async lockOrder(manager: EntityManager, id: string) {
@@ -299,6 +220,9 @@ export class WorkOrdersService {
       withDeleted: true,
       relations: { apartment: true, rooms: true },
     });
-    return toWorkOrderDto(order);
+    const creator = await manager
+      .getRepository(User)
+      .findOneBy({ id: order.createdById });
+    return toWorkOrderDto(order, creator?.username);
   }
 }

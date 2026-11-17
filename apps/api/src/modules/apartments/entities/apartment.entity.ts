@@ -40,7 +40,7 @@ export const RENTABLE_APARTMENT_STATUSES = [ApartmentStatus.OPERATING];
   where: '"code" IS NOT NULL AND "deletedAt" IS NULL',
 })
 export class Apartment {
-  /** 当前日期内有已开工的装修工程，不改变经营状态。 */
+  /** 当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。 */
   @ApiPropertyOptional()
   isRenovating?: boolean;
 

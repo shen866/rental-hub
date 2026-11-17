@@ -25,6 +25,7 @@ import { PERMISSIONS } from './permissions.constants';
 import { AddMemberDto } from './dto/add-member.dto';
 import { ListUsersQueryDto } from './dto/list-users-query.dto';
 import { UpdateMemberDto } from './dto/update-member.dto';
+import { UserOptionDto } from './dto/user-option.dto';
 import { User } from './entities/user.entity';
 import { UsersService } from './users.service';
 
@@ -43,6 +44,14 @@ export class UsersController {
   @ApiOkResponse({ type: PaginatedResponse(User) })
   listUsers(@Query() query: ListUsersQueryDto) {
     return this.usersService.listUsers(query);
+  }
+
+  @Get('options')
+  @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
+  @ApiOperation({ summary: '工单负责人在职成员选项' })
+  @ApiOkResponse({ type: [UserOptionDto] })
+  listOptions() {
+    return this.usersService.listActiveOptions();
   }
 
   @Post('members')

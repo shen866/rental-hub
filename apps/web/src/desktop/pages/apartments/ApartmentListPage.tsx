@@ -208,7 +208,7 @@ export default function ApartmentListPage() {
       render: (value: string, record) => (
         <Space>
           <EnumStatusTag map={APARTMENT_STATUS} value={value} />
-          {record.isRenovating && <Tag color="warning">装修中</Tag>}
+          {record.isRenovating && <Tag color="warning">工单占用</Tag>}
         </Space>
       ),
     },

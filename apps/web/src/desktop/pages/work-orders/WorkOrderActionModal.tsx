@@ -1,31 +1,32 @@
-import { Form, Input, InputNumber, Modal, Select, Typography } from 'antd';
+import { Form, InputNumber, Modal, Select, Typography } from 'antd';
 import {
+  useUsersControllerListOptions,
   workOrderActions,
   type CompleteWorkOrderDto,
   type WorkOrderAction,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
 
-type Values = CompleteWorkOrderDto & { assignee?: string };
+type Values = CompleteWorkOrderDto & { assigneeId?: string };
 
-/** 展示当前工单并收集派单或完工费用所需信息。 */
+/** 收集负责人流转或执行完成产生的支出。 */
 export default function WorkOrderActionModal({
   mode,
   order,
   pending,
   onClose,
-  onAssign,
+  onTransfer,
   onComplete,
 }: {
-  mode: Extract<WorkOrderAction, 'assign' | 'complete'>;
+  mode: Extract<WorkOrderAction, 'transfer' | 'complete'>;
   order: WorkOrderDto;
   pending: boolean;
   onClose: () => void;
-  onAssign: (assignee: string) => void;
+  onTransfer: (assigneeId: string) => void;
   onComplete: (data: CompleteWorkOrderDto) => void;
 }) {
   const [form] = Form.useForm<Values>();
-  const cost = Form.useWatch('cost', form) ?? 0;
+  const members = useUsersControllerListOptions();
   const title = workOrderActions[mode];
   return (
     <Modal
@@ -46,46 +47,39 @@ export default function WorkOrderActionModal({
         form={form}
         layout="vertical"
         disabled={pending}
-        initialValues={{ cost: 0, costBearer: 'LANDLORD' }}
-        onFinish={({ assignee, cost, costBearer }) => {
+        initialValues={{ assigneeId: order.assigneeId, cost: order.cost ?? 0 }}
+        onFinish={({ assigneeId, cost }) => {
           if (pending) return;
-          if (mode === 'assign' && assignee) onAssign(assignee);
-          if (mode === 'complete')
-            onComplete({ cost, costBearer: cost ? costBearer : undefined });
+          if (mode === 'transfer' && assigneeId) onTransfer(assigneeId);
+          if (mode === 'complete') onComplete({ cost });
         }}
       >
-        {mode === 'assign' ? (
+        {mode === 'transfer' ? (
           <Form.Item
-            name="assignee"
-            label="执行人"
-            rules={[{ required: true, whitespace: true }]}
+            name="assigneeId"
+            label="当前负责人"
+            rules={[{ required: true }]}
           >
-            <Input maxLength={100} />
+            <Select
+              loading={members.isLoading}
+              showSearch={{ optionFilterProp: 'label' }}
+              options={(members.data?.data ?? []).map(({ id, username }) => ({
+                value: id,
+                label: username,
+              }))}
+              notFoundContent={
+                members.isError ? '成员加载失败' : '没有可选择的成员'
+              }
+            />
           </Form.Item>
         ) : (
-          <>
-            <Form.Item
-              name="cost"
-              label="完工费用（元）"
-              rules={[{ required: true }]}
-            >
-              <InputNumber min={0} precision={2} style={{ width: '100%' }} />
-            </Form.Item>
-            {cost > 0 && (
-              <Form.Item
-                name="costBearer"
-                label="费用承担方"
-                rules={[{ required: true }]}
-              >
-                <Select
-                  options={[
-                    { value: 'LANDLORD', label: '我来承担（记支出）' },
-                    { value: 'TENANT', label: '租客承担（记应收）' },
-                  ]}
-                />
-              </Form.Item>
-            )}
-          </>
+          <Form.Item
+            name="cost"
+            label="工单支出（元）"
+            rules={[{ required: true }]}
+          >
+            <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+          </Form.Item>
         )}
       </Form>
     </Modal>

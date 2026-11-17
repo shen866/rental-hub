@@ -1,5 +1,5 @@
 import { presentRoom } from './services/room-presentation';
-import { RenovationQueryService } from '../work-orders';
+import { WorkOrderAvailabilityService } from '../work-orders';
 import { startOfDay } from '../../common/utils/date.util';
 import {
   BadRequestException,
@@ -43,13 +43,13 @@ export class RoomsService {
     private readonly apartmentsService: ApartmentsService,
     private readonly roomLifecycle: RoomLifecycleService,
     private readonly dataSource: DataSource,
-    private readonly renovations: RenovationQueryService,
+    private readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
-  /** 分页返回出租与维护状态，签约选房时排除租期内的施工范围。 */
+  /** 分页返回出租与维护状态，签约选房时排除影响出租的未完成工单范围。 */
   async list(query: ListRoomsQueryDto): Promise<PaginatedResult<Room>> {
     const periodBlockedRooms = query.availableFrom
-      ? await this.renovations.blockedRoomIds(
+      ? await this.workOrderAvailability.blockedRoomIds(
           startOfDay(query.availableFrom).toDate(),
           startOfDay(query.availableTo ?? query.availableFrom).toDate(),
         )
@@ -73,7 +73,7 @@ export class RoomsService {
       query.page,
       query.pageSize,
     );
-    const blockedIds = await this.renovations.blockedRoomIds();
+    const blockedIds = await this.workOrderAvailability.blockedRoomIds();
     return {
       ...result,
       items: result.items.map((room) => presentRoom(room, blockedIds)),
@@ -100,7 +100,7 @@ export class RoomsService {
       qb.andWhere('room."roomNo" ILIKE :roomNo', {
         roomNo: `%${query.keyword}%`,
       });
-    const blockedIds = await this.renovations.blockedRoomIds(
+    const blockedIds = await this.workOrderAvailability.blockedRoomIds(
       query.availableFrom
         ? startOfDay(query.availableFrom).toDate()
         : undefined,
@@ -143,7 +143,7 @@ export class RoomsService {
       relations: { apartment: true },
     });
     if (!room) throw new NotFoundException('房间不存在');
-    return presentRoom(room, await this.renovations.blockedRoomIds());
+    return presentRoom(room, await this.workOrderAvailability.blockedRoomIds());
   }
 
   /** 批量创建出租单元并在同一事务内重算上游成本分摊比例。 */

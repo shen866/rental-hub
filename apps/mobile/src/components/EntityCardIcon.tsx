@@ -1,11 +1,14 @@
 import entityCardStyles from './EntityCard.module.css';
 import {
+  AppstoreOutline,
   BillOutline,
   CalendarOutline,
   ContentOutline,
   EnvironmentOutline,
   FileOutline,
   KeyOutline,
+  SetOutline,
+  StarOutline,
 } from 'antd-mobile-icons';
 
 const entityIcons = {
@@ -16,6 +19,9 @@ const entityIcons = {
   masterLease: ContentOutline,
   record: FileOutline,
   room: KeyOutline,
+  workOrderRepair: SetOutline,
+  workOrderCleaning: StarOutline,
+  workOrderRenovation: AppstoreOutline,
 };
 
 export type EntityCardType = keyof typeof entityIcons;

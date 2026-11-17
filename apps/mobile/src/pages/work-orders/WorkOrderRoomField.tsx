@@ -1,101 +1,82 @@
-import {
-  getRoomsControllerListOptionsQueryKey,
-  roomsControllerListOptions,
-} from '@rental-hub/api-client';
-import { useState } from 'react';
+import { Button } from 'antd-mobile';
+import { useRoomsControllerListOptions } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import CardListLoader from '../../components/CardListLoader';
-import EntityPicker from '../../components/EntityPicker';
-import { SearchBar, Selector } from '../../components/FieldControls';
-import useCardList from '../../hooks/useCardList';
+import { Selector } from '../../components/FieldControls';
 import layoutStyles from '../../styles/layout.module.css';
 
-const ROOM_OPTIONS_PAGE_SIZE = 30;
+const ROOM_OPTIONS_PAGE_SIZE = 1000;
 
-/** 按房间号搜索；装修可以跨页选择同一公寓内的多个房间。 */
+export type WorkOrderRoomOption = {
+  value: string;
+  label: string;
+  roomNo: string;
+};
+
+/** 展示完整房间列表，支持多选以及一键全选或清空。 */
 export default function WorkOrderRoomField({
   value = [],
   onChange,
   apartmentId,
 }: {
   value?: string[];
-  onChange?: (value: string[]) => void;
+  onChange?: (value: string[], rooms: WorkOrderRoomOption[]) => void;
   apartmentId?: string;
 }) {
-  const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<{ label: string; value: string }[]>(
-    [],
+  const rooms = useRoomsControllerListOptions({
+    apartmentId,
+    pageSize: ROOM_OPTIONS_PAGE_SIZE,
+  });
+  const options: WorkOrderRoomOption[] = (rooms.data?.data.items ?? []).map(
+    (room) => ({
+      label: apartmentId
+        ? room.roomNo
+        : `${room.apartmentName} · ${room.roomNo}`,
+      value: room.id,
+      roomNo: room.roomNo,
+    }),
   );
-  const rooms = useCardList(
-    roomsControllerListOptions,
-    getRoomsControllerListOptionsQueryKey,
-    {
-      pageSize: ROOM_OPTIONS_PAGE_SIZE,
-      keyword: keyword.trim() || undefined,
-      apartmentId,
-    },
-  );
-  const options = (rooms.data?.data.items ?? []).map((room) => ({
-    label: apartmentId ? room.roomNo : `${room.apartmentName} · ${room.roomNo}`,
-    value: room.id,
-  }));
+  const allSelected =
+    options.length > 0 && options.every(({ value: id }) => value.includes(id));
   const handleChange = (next: string[]) => {
-    setSelected(
-      [
-        ...new Map(
-          [...options, ...selected].map((item) => [item.value, item]),
-        ).values(),
-      ].filter((item) => next.includes(item.value)),
+    onChange?.(
+      next,
+      options.filter(({ value: id }) => next.includes(id)),
     );
-    onChange?.(next);
   };
-  if (!apartmentId) {
-    return (
-      <EntityPicker
-        title="房间"
-        placeholder="请选择房间"
-        searchPlaceholder="搜索房间号"
-        options={options}
-        value={value}
-        selectedOption={selected[0]}
-        onChange={handleChange}
-        onSearch={setKeyword}
-        loading={rooms.isLoading}
-        error={rooms.data ? undefined : rooms.error}
-        onRetry={() => void rooms.refetch()}
-        listFooter={<CardListLoader query={rooms} />}
-      />
-    );
-  }
-  const visible = [
-    ...selected.filter(
-      (item) => !options.some(({ value }) => value === item.value),
-    ),
-    ...options,
-  ];
+
   return (
     <div className={layoutStyles.listContent}>
-      <SearchBar
-        value={keyword}
-        placeholder="搜索房间号"
-        onChange={setKeyword}
-      />
+      <div className={layoutStyles.filterRow}>
+        <span className={layoutStyles.emptyHint}>
+          已选 {value.length} / {options.length} 间房
+        </span>
+        <Button
+          type="button"
+          size="small"
+          fill="none"
+          disabled={!options.length}
+          onClick={() =>
+            handleChange(allSelected ? [] : options.map(({ value: id }) => id))
+          }
+        >
+          {allSelected ? '取消全选' : '全选'}
+        </Button>
+      </div>
       <AsyncContent
-        loading={rooms.isLoading && !selected.length}
+        loading={rooms.isLoading}
         error={rooms.data ? null : rooms.error}
-        empty={!visible.length}
-        emptyDescription="没有匹配的房间。"
+        empty={!options.length}
+        emptyDescription="当前公寓暂无可选房间。"
         onRetry={() => void rooms.refetch()}
       >
         <Selector
           multiple
           columns={3}
-          options={visible}
+          options={options}
           value={value}
           onChange={handleChange}
         />
       </AsyncContent>
-      {rooms.hasNextPage && <CardListLoader query={rooms} />}
     </div>
   );
 }
