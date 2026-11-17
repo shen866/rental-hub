@@ -1,22 +1,31 @@
 import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
+import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { useExpensesControllerList } from '@rental-hub/api-client';
+import {
+  useExpensesControllerList,
+  type Apartment,
+} from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import Section from '../../components/Section';
 import IconActionButton from '../../components/IconActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import ApartmentExpenseListItem from './ApartmentExpenseListItem';
 import apartmentStyles from './apartment-detail.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
-/** 展示公寓费用记录，完整记录统一在账务的应付支出中管理。 */
+/** 展示当前公寓的费用记录并提供就地登记入口。 */
 export default function ApartmentExpensesOverview({
-  apartmentId,
+  apartment,
 }: {
-  apartmentId: string;
+  apartment: Pick<Apartment, 'id' | 'name'>;
 }) {
+  const apartmentId = apartment.id;
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const [manualOpen, setManualOpen] = useState(false);
   const { user } = useAuth();
   const canView = hasPermission(user, 'expense:view');
   const canManage = hasPermission(user, 'expense:manage');
@@ -54,11 +63,7 @@ export default function ApartmentExpensesOverview({
               <IconActionButton
                 label="登记支出"
                 icon={<AddOutline />}
-                onClick={() =>
-                  void navigate(
-                    `/expenses?apartmentId=${apartmentId}&action=manual`,
-                  )
-                }
+                onClick={() => setManualOpen(true)}
               />
             )}
           </div>
@@ -78,6 +83,17 @@ export default function ApartmentExpensesOverview({
             ))}
           </div>
         </AsyncContent>
+      )}
+      {canManage && (
+        <ManualExpensePopup
+          visible={manualOpen}
+          fixedApartment={apartment}
+          onClose={() => setManualOpen(false)}
+          onSaved={async () => {
+            await queryClient.invalidateQueries();
+            setManualOpen(false);
+          }}
+        />
       )}
     </Section>
   );

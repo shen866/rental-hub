@@ -8,8 +8,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
   useApartmentsControllerListOptions,
-  useExpensesControllerCreateManual,
-  useExpensesControllerAdjustManual,
   useExpensesControllerGetById,
   expensesControllerList,
   getExpensesControllerListQueryKey,
@@ -17,42 +15,28 @@ import {
   useExpensesControllerRecordUtilityBill,
   useExpensesControllerRecover,
   useExpensesControllerVoid,
-  useMasterLeasesControllerList,
   type Expense,
   type ExpensesControllerListView,
-  type ManualExpenseDtoExpenseType,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import DateField from '../components/DateField';
 import EntityPicker from '../components/EntityPicker';
 import EntityMetrics from '../components/EntityMetrics';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
 import { formatDate, formatMoney, getErrorMessage } from '../lib/format';
-import { today } from '../lib/format';
-import { expenseStatusLabels, paymentMethodLabels } from '../lib/labels';
+import { expenseStatusLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
 import ExpenseDetail from './expenses/ExpenseDetail';
+import ManualExpensePopup from './expenses/ManualExpensePopup';
+import { expensePaymentMethods } from './expenses/expense-payment-methods';
 import layoutStyles from '../styles/layout.module.css';
 import metricStyles from '../styles/metric.module.css';
 import popupStyles from '../styles/popup.module.css';
 
 type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
-type ManualFields = {
-  apartmentId: string[];
-  masterLeaseId?: string[];
-  expenseType?: ManualExpenseDtoExpenseType[];
-  expenseCategory: string;
-  amount: string;
-  method: string[];
-  paid?: string[];
-  occurredDate: string;
-  note?: string;
-};
-
 const views: Array<{
   key: ExpensesControllerListView | 'UNPAID';
   title: string;
@@ -63,16 +47,6 @@ const views: Array<{
   { key: 'PAID', title: '已付' },
   { key: 'VOID', title: '已作废' },
 ];
-const methods = Object.entries(paymentMethodLabels)
-  .filter(([value]) => value !== 'DEPOSIT_DEDUCT')
-  .map(([value, label]) => ({ value, label }));
-const manualExpenseTypes: ManualExpenseDtoExpenseType[] = [
-  '装修改造',
-  '卫生清洁',
-  '商务活动',
-  '其他',
-];
-
 /** 应付台账：查看、登记付款、登记经营支出及作废。 */
 export default function ExpensesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -80,7 +54,6 @@ export default function ExpensesPage() {
   const canView = hasPermission(user, 'expense:view');
   const canManage = hasPermission(user, 'expense:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const queryClient = useQueryClient();
   const requestedView = searchParams.get('view');
   const view =
@@ -129,20 +102,10 @@ export default function ExpensesPage() {
     { pageSize: 1000 },
     { query: { enabled: canViewApartments } },
   );
-  const masterLeases = useMasterLeasesControllerList(
-    { pageSize: 1000 },
-    { query: { enabled: canViewMasterLeases } },
-  );
   const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
     label: item.name,
     value: item.id,
   }));
-  const masterLeaseOptions = (masterLeases.data?.data.items ?? []).map(
-    (item) => ({
-      label: `${item.apartment?.name ?? '未知公寓'} · ${item.landlord?.name ?? '未知房东'}`,
-      value: item.id,
-    }),
-  );
   const clearExpenseSelection = () => {
     setSelected(null);
     const next = new URLSearchParams(searchParams);
@@ -158,9 +121,6 @@ export default function ExpensesPage() {
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   };
-  const manual = useExpensesControllerCreateManual({
-    mutation: { onSuccess: refresh, onError },
-  });
   const pay = useExpensesControllerPay({
     mutation: { onSuccess: refresh, onError },
   });
@@ -173,54 +133,8 @@ export default function ExpensesPage() {
   const recover = useExpensesControllerRecover({
     mutation: { onSuccess: refresh, onError },
   });
-  const adjustExpense = useExpensesControllerAdjustManual({
-    mutation: { onSuccess: refresh, onError },
-  });
   const expenses = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
-  const submitManual = (values: ManualFields) => {
-    if (manual.isPending) return;
-    manual.mutate({
-      data: {
-        apartmentId: values.apartmentId[0],
-        ...(values.masterLeaseId?.[0]
-          ? { masterLeaseId: values.masterLeaseId[0] }
-          : {}),
-        expenseType: values.expenseType?.[0] ?? '其他',
-        expenseCategory: values.expenseCategory.trim(),
-        amount: Number(values.amount),
-        paid: values.paid?.[0] !== 'unpaid',
-        method: (values.method?.[0] ?? 'OTHER') as NonNullable<
-          import('@rental-hub/api-client').ManualExpenseDto['method']
-        >,
-        occurredDate: values.occurredDate,
-        ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-      },
-    });
-  };
-  const submitAdjustment = (values: ManualFields & { reason: string }) => {
-    if (!selected || adjustExpense.isPending) return;
-    adjustExpense.mutate({
-      id: selected.id,
-      data: {
-        apartmentId: values.apartmentId[0],
-        ...(values.masterLeaseId?.[0]
-          ? { masterLeaseId: values.masterLeaseId[0] }
-          : {}),
-        ...(selected.payee ? { payee: selected.payee } : {}),
-        expenseCategory: values.expenseCategory.trim(),
-        expenseType: values.expenseType?.[0] ?? '其他',
-        amount: Number(values.amount),
-        method: values.method[0] as NonNullable<
-          import('@rental-hub/api-client').ManualExpenseDto['method']
-        >,
-        occurredDate: values.occurredDate,
-        revision: selected.revision,
-        reason: values.reason.trim(),
-        ...(values.note?.trim() ? { note: values.note.trim() } : {}),
-      },
-    });
-  };
   const submitPay = (values: {
     amount: string;
     method: string[];
@@ -290,6 +204,16 @@ export default function ExpensesPage() {
     setAction(next);
   };
 
+  const manualExpensePopup = (
+    <ManualExpensePopup
+      visible={action === 'manual' || action === 'adjust'}
+      initialApartmentId={apartmentId[0]}
+      expense={action === 'adjust' ? (selected ?? undefined) : undefined}
+      onClose={() => openAction(null)}
+      onSaved={refresh}
+    />
+  );
+
   if (!canView) {
     return (
       <div className={layoutStyles.page}>
@@ -308,122 +232,7 @@ export default function ExpensesPage() {
             </p>
           )}
         </Section>
-        <Popup
-          visible={action === 'manual'}
-          onClose={() => openAction(null)}
-          onMaskClick={() => openAction(null)}
-          bodyClassName={`${popupStyles.bottomSheetBody}`}
-          showCloseButton
-          destroyOnClose
-        >
-          <div className={popupStyles.formPopup}>
-            <h2 className={popupStyles.popupTitle}>登记支出</h2>
-            {action === 'manual' && (
-              <Form
-                initialValues={{
-                  ...(apartmentId.length ? { apartmentId } : {}),
-                  expenseType: ['其他'],
-                  occurredDate: today(),
-                  paid: ['unpaid'],
-                }}
-                onFinish={submitManual}
-                footer={
-                  <Button
-                    block
-                    color="primary"
-                    type="submit"
-                    loading={manual.isPending}
-                    disabled={manual.isPending}
-                  >
-                    登记支出
-                  </Button>
-                }
-              >
-                <Form.Item
-                  name="apartmentId"
-                  label="归属公寓"
-                  rules={[{ required: true }]}
-                >
-                  <EntityPicker
-                    title="公寓"
-                    placeholder="选择公寓"
-                    options={apartmentOptions}
-                    loading={apartments.isLoading}
-                    error={apartments.error}
-                    onRetry={() => void apartments.refetch()}
-                  />
-                </Form.Item>
-                {canViewMasterLeases && (
-                  <Form.Item name="masterLeaseId" label="关联拿房合同">
-                    <EntityPicker
-                      title="拿房合同"
-                      placeholder="选择合同"
-                      options={masterLeaseOptions}
-                      loading={masterLeases.isLoading}
-                      error={masterLeases.error}
-                      onRetry={() => void masterLeases.refetch()}
-                    />
-                  </Form.Item>
-                )}
-                <Form.Item
-                  name="expenseType"
-                  label="支出类型"
-                  rules={[{ required: true }]}
-                  initialValue={['其他']}
-                >
-                  <Selector
-                    options={manualExpenseTypes.map((value) => ({
-                      value,
-                      label: value,
-                    }))}
-                    columns={2}
-                  />
-                </Form.Item>
-                <Form.Item
-                  name="expenseCategory"
-                  label="支出类目"
-                  rules={[{ required: true }]}
-                >
-                  <Input placeholder="如：装修材料、家具、人工费、中介费" />
-                </Form.Item>
-                <Form.Item
-                  name="amount"
-                  label="金额"
-                  rules={[{ required: true }]}
-                >
-                  <Input type="number" inputMode="decimal" min={0} />
-                </Form.Item>
-                <Form.Item
-                  name="paid"
-                  label="付款状态"
-                  initialValue={['unpaid']}
-                >
-                  <Selector
-                    options={[
-                      { label: '待付款', value: 'unpaid' },
-                      { label: '已付款', value: 'paid' },
-                    ]}
-                    columns={2}
-                  />
-                </Form.Item>
-                <Form.Item name="method" label="付款方式（已付款时）">
-                  <Selector options={methods} columns={3} />
-                </Form.Item>
-                <Form.Item
-                  name="occurredDate"
-                  label="发生日期"
-                  initialValue={today()}
-                  rules={[{ required: true }]}
-                >
-                  <DateField />
-                </Form.Item>
-                <Form.Item name="note" label="备注">
-                  <Input />
-                </Form.Item>
-              </Form>
-            )}
-          </div>
-        </Popup>
+        {manualExpensePopup}
       </div>
     );
   }
@@ -593,8 +402,11 @@ export default function ExpensesPage() {
         <CardListLoader query={query} />
       </div>
 
+      {manualExpensePopup}
       <Popup
-        visible={action !== null}
+        visible={
+          action === 'pay' || action === 'recover' || action === 'utility'
+        }
         onClose={() => openAction(null)}
         onMaskClick={() => openAction(null)}
         bodyClassName={`${popupStyles.bottomSheetBody}`}
@@ -603,146 +415,8 @@ export default function ExpensesPage() {
       >
         <div className={popupStyles.formPopup}>
           <h2 className={popupStyles.popupTitle}>
-            {action === 'manual' || action === 'adjust'
-              ? action === 'adjust'
-                ? '调整手工支出'
-                : '登记支出'
-              : action === 'recover'
-                ? '登记超额追回'
-                : '登记付款'}
+            {action === 'recover' ? '登记超额追回' : '登记付款'}
           </h2>
-          {(action === 'manual' || action === 'adjust') && (
-            <Form
-              initialValues={
-                action === 'adjust' && selected
-                  ? {
-                      apartmentId: [selected.apartmentId],
-                      ...(selected.masterLeaseId
-                        ? { masterLeaseId: [selected.masterLeaseId] }
-                        : {}),
-                      expenseType: [selected.expenseType ?? '其他'],
-                      expenseCategory: selected.expenseCategory ?? '',
-                      amount: String(selected.totalAmount),
-                      method: ['OTHER'],
-                      occurredDate: selected.occurredDate,
-                      note: selected.note ?? '',
-                    }
-                  : action === 'manual'
-                    ? {
-                        ...(apartmentId.length ? { apartmentId } : {}),
-                        expenseType: ['其他'],
-                        occurredDate: today(),
-                        paid: ['unpaid'],
-                      }
-                    : undefined
-              }
-              onFinish={action === 'adjust' ? submitAdjustment : submitManual}
-              footer={
-                <Button
-                  block
-                  color="primary"
-                  type="submit"
-                  loading={manual.isPending || adjustExpense.isPending}
-                  disabled={manual.isPending || adjustExpense.isPending}
-                >
-                  {action === 'adjust' ? '保存调整' : '登记支出'}
-                </Button>
-              }
-            >
-              <Form.Item
-                name="apartmentId"
-                label="归属公寓"
-                rules={[{ required: true }]}
-              >
-                <EntityPicker
-                  title="公寓"
-                  placeholder="选择公寓"
-                  options={apartmentOptions}
-                  loading={apartments.isLoading}
-                  error={apartments.error}
-                  onRetry={() => void apartments.refetch()}
-                />
-              </Form.Item>
-              {canViewMasterLeases && (
-                <Form.Item name="masterLeaseId" label="关联拿房合同">
-                  <EntityPicker
-                    title="拿房合同"
-                    placeholder="选择合同"
-                    options={masterLeaseOptions}
-                    loading={masterLeases.isLoading}
-                    error={masterLeases.error}
-                    onRetry={() => void masterLeases.refetch()}
-                  />
-                </Form.Item>
-              )}
-              <Form.Item
-                name="expenseType"
-                label="支出类型"
-                rules={[{ required: true }]}
-                initialValue={['其他']}
-              >
-                <Selector
-                  options={manualExpenseTypes.map((value) => ({
-                    value,
-                    label: value,
-                  }))}
-                  columns={2}
-                />
-              </Form.Item>
-              <Form.Item
-                name="expenseCategory"
-                label="支出类目"
-                rules={[{ required: true }]}
-              >
-                <Input placeholder="如：装修材料、家具、人工费、中介费" />
-              </Form.Item>
-              <Form.Item
-                name="amount"
-                label="金额"
-                rules={[{ required: true }]}
-              >
-                <Input type="number" inputMode="decimal" />
-              </Form.Item>
-              {action === 'manual' && (
-                <Form.Item
-                  name="paid"
-                  label="付款状态"
-                  initialValue={['unpaid']}
-                >
-                  <Selector
-                    options={[
-                      { label: '待付款', value: 'unpaid' },
-                      { label: '已付款', value: 'paid' },
-                    ]}
-                    columns={2}
-                  />
-                </Form.Item>
-              )}
-              <Form.Item name="method" label="付款方式（已付款时）">
-                <Selector options={methods} columns={3} />
-              </Form.Item>
-              <Form.Item
-                name="occurredDate"
-                label="发生日期"
-                initialValue={today()}
-                rules={[{ required: true }]}
-              >
-                <DateField />
-              </Form.Item>
-              <Form.Item name="note" label="备注">
-                <Input />
-              </Form.Item>
-              {action === 'adjust' && (
-                <Form.Item
-                  name="reason"
-                  label="调整原因"
-                  rules={[{ required: true }]}
-                >
-                  <Input />
-                </Form.Item>
-              )}
-            </Form>
-          )}
           {action === 'pay' && selected && (
             <>
               <p className={popupStyles.popupSubtitle}>
@@ -783,7 +457,7 @@ export default function ExpensesPage() {
                   label="付款方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector options={expensePaymentMethods} columns={3} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />
@@ -833,7 +507,7 @@ export default function ExpensesPage() {
                   label="追回方式"
                   rules={[{ required: true }]}
                 >
-                  <Selector options={methods} columns={3} />
+                  <Selector options={expensePaymentMethods} columns={3} />
                 </Form.Item>
                 <Form.Item name="note" label="备注">
                   <Input />
