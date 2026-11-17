@@ -15,6 +15,10 @@ import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
 import BillActions from './BillActions';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 /** 账单详情弹层，包含明细、变更历史与核销记录。 */
 export default function BillDetailPopup({
@@ -50,12 +54,13 @@ export default function BillDetailPopup({
       visible={Boolean(billId)}
       onMaskClick={close}
       onClose={close}
-      bodyClassName="bottom-sheet-body bottom-sheet-body-detail bill-detail-popup"
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
+      data-mobile-popup="bill-detail"
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <div className="popup-title">{bill?.name ?? '账单详情'}</div>
+      <div className={popupStyles.formPopup}>
+        <div className={popupStyles.popupTitle}>{bill?.name ?? '账单详情'}</div>
         <AsyncContent
           loading={detail.isLoading}
           error={detail.error}
@@ -64,12 +69,14 @@ export default function BillDetailPopup({
         >
           {bill && (
             <>
-              <div className="filter-row">
+              <div className={layoutStyles.filterRow}>
                 <StatusTag
                   status={bill.status}
                   label={billStatusLabels[bill.status]}
                 />
-                <strong className="metric-value large">
+                <strong
+                  className={`${metricStyles.metricValue} ${metricStyles.large}`}
+                >
                   {formatMoney(bill.totalAmount)}
                 </strong>
               </div>
@@ -100,19 +107,26 @@ export default function BillDetailPopup({
               />
               <Tabs>
                 <Tabs.Tab title="账单明细" key="detail">
-                  <div className="record-list popup-section">
+                  <div
+                    className={`${recordStyles.recordList} ${popupStyles.popupSection}`}
+                  >
                     {bill.items.map((item) => (
-                      <div className="record-row record-row-main" key={item.id}>
+                      <div
+                        className={`${recordStyles.recordRow} ${recordStyles.recordRowMain}`}
+                        key={item.id}
+                      >
                         <div>
-                          <div className="record-row-title">{item.name}</div>
-                          <div className="record-row-description">
+                          <div className={recordStyles.recordRowTitle}>
+                            {item.name}
+                          </div>
+                          <div className={recordStyles.recordRowDescription}>
                             {item.confirmation === 'CONFIRMED'
                               ? '金额已确认'
                               : '待确认'}{' '}
                             · {formatDate(item.periodStart)}
                           </div>
                         </div>
-                        <span className="record-row-amount">
+                        <span className={recordStyles.recordRowAmount}>
                           {formatMoney(item.amount)}
                         </span>
                       </div>
@@ -126,14 +140,16 @@ export default function BillDetailPopup({
                     empty={!history.data?.data.length}
                     onRetry={() => void history.refetch()}
                   >
-                    <div className="entity-list popup-section">
+                    <div
+                      className={`${layoutStyles.entityList} ${popupStyles.popupSection}`}
+                    >
                       {(history.data?.data ?? []).map((item) => (
                         <EntityCard
                           key={item.id}
                           title={item.action}
                           subtitle={formatDateTime(item.createdAt)}
                         >
-                          <p className="record-row-description">
+                          <p className={recordStyles.recordRowDescription}>
                             {item.reason}
                           </p>
                         </EntityCard>
@@ -146,7 +162,9 @@ export default function BillDetailPopup({
                     loading={detail.isLoading}
                     empty={!bill.payments.length}
                   >
-                    <div className="entity-list popup-section">
+                    <div
+                      className={`${layoutStyles.entityList} ${popupStyles.popupSection}`}
+                    >
                       {bill.payments.map((payment) => (
                         <EntityCard
                           key={payment.id}

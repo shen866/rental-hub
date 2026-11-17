@@ -15,6 +15,7 @@ import ApartmentCard from './ApartmentCard';
 import ApartmentCreatePopup from './ApartmentCreatePopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import layoutStyles from '../../styles/layout.module.css';
 
 const statusTabs = [
   { key: 'OPERATING', title: '经营中' },
@@ -72,10 +73,10 @@ export default function ApartmentsPage() {
   };
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="property" />
       {canManage && (
-        <div className="page-actions">
+        <div className={layoutStyles.pageActions}>
           <Button
             size="small"
             color="primary"
@@ -86,10 +87,10 @@ export default function ApartmentsPage() {
         </div>
       )}
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看公寓的权限。</p>
+        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       ) : (
         <>
-          <div className="filter-panel">
+          <div className={layoutStyles.filterPanel}>
             <SearchBar
               placeholder="搜索公寓名称或地址"
               value={keyword}
@@ -112,7 +113,7 @@ export default function ApartmentsPage() {
             empty={!items.length}
             onRetry={() => void query.refetch()}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {items.map((apartment) => (
                 <ApartmentCard
                   key={apartment.id}

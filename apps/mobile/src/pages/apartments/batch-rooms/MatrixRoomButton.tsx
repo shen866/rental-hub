@@ -1,4 +1,5 @@
 import { ActionSheet, Button } from 'antd-mobile';
+import batchRoomsStyles from './batch-rooms.module.css';
 import {
   formatRoomNumber,
   type RoomCell,
@@ -21,9 +22,14 @@ export default function MatrixRoomButton({
   if (existing.length) {
     const roomNo = existing.map((room) => room.roomNo).join(' / ');
     return (
-      <span className="batch-matrix-room is-existing" title={roomNo}>
-        <span className="batch-matrix-room-number">{roomNo}</span>
-        <span className="batch-matrix-existing-label">已存在</span>
+      <span
+        className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isExisting}`}
+        title={roomNo}
+      >
+        <span className={batchRoomsStyles.batchMatrixRoomNumber}>{roomNo}</span>
+        <span className={batchRoomsStyles.batchMatrixExistingLabel}>
+          已存在
+        </span>
       </span>
     );
   }
@@ -43,14 +49,17 @@ export default function MatrixRoomButton({
     <Button
       block
       fill="none"
-      className="batch-matrix-room-button"
+      className={batchRoomsStyles.batchMatrixRoomButton}
       disabled={pending}
       onClick={open}
       aria-label={`管理新增房间 ${roomNo}`}
     >
-      <span className="batch-matrix-room is-new" title={roomNo}>
-        <span className="batch-matrix-room-number">{roomNo}</span>
-        <span className="batch-matrix-existing-label">新增</span>
+      <span
+        className={`${batchRoomsStyles.batchMatrixRoom} ${batchRoomsStyles.isNew}`}
+        title={roomNo}
+      >
+        <span className={batchRoomsStyles.batchMatrixRoomNumber}>{roomNo}</span>
+        <span className={batchRoomsStyles.batchMatrixExistingLabel}>新增</span>
       </span>
     </Button>
   );

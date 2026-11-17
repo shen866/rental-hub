@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
 import useDashboardPullGesture from './useDashboardPullGesture';
+import dashboardDrawerStyles from './DashboardStatisticsDrawer.module.css';
 
 const DRAG_THRESHOLD = 48;
 const CLICK_TOLERANCE = 8;
@@ -77,20 +78,26 @@ export default function DashboardStatisticsDrawer({
   };
 
   return (
-    <header className="dashboard-statistics-drawer" aria-label="经营统计">
+    <header
+      className={dashboardDrawerStyles.dashboardStatisticsDrawer}
+      aria-label="经营统计"
+    >
       <div
-        className={`dashboard-statistics-body${dragHeight !== null ? ' is-dragging' : ''}`}
+        className={`${dashboardDrawerStyles.dashboardStatisticsBody}${dragHeight !== null ? ` ${dashboardDrawerStyles.isDragging}` : ''}`}
         id={contentId}
         style={{ height: dragHeight ?? (expanded ? contentHeight : 0) }}
         inert={!expanded}
         aria-hidden={!expanded}
       >
-        <div className="dashboard-statistics-content" ref={contentRef}>
+        <div
+          className={dashboardDrawerStyles.dashboardStatisticsContent}
+          ref={contentRef}
+        >
           {children}
         </div>
       </div>
       <button
-        className="dashboard-statistics-handle"
+        className={dashboardDrawerStyles.dashboardStatisticsHandle}
         aria-expanded={expanded}
         aria-controls={contentId}
         onPointerDown={handlePointerDown}
@@ -106,7 +113,10 @@ export default function DashboardStatisticsDrawer({
           setExpanded((value) => !value);
         }}
       >
-        <span className="dashboard-statistics-grip" aria-hidden="true" />
+        <span
+          className={dashboardDrawerStyles.dashboardStatisticsGrip}
+          aria-hidden="true"
+        />
         <span>{expanded ? '上推收起经营统计' : '下拉查看经营统计'}</span>
       </button>
     </header>

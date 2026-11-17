@@ -13,6 +13,8 @@ import type {
 } from '@rental-hub/api-client';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 interface PaymentForm {
   amount: string;
@@ -119,19 +121,21 @@ export default function PaymentActionPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">{refund ? '账单退款' : '账单收款'}</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>
+          {refund ? '账单退款' : '账单收款'}
+        </h2>
+        <p className={popupStyles.popupSubtitle}>
           {refund ? '可退' : '可收'} {formatMoney(maxAmount)} ·{' '}
           {bill.name ?? bill.ref}
         </p>
         {usesPaymentRefund && (
-          <div className="popup-section">
-            <p className="field-label">选择原收款</p>
+          <div className={popupStyles.popupSection}>
+            <p>选择原收款</p>
             {refundablePayments.length ? (
               <Selector
                 value={selectedPayment ? [selectedPayment.id] : []}
@@ -142,7 +146,9 @@ export default function PaymentActionPopup({
                 }))}
               />
             ) : (
-              <p className="empty-hint">未找到仍有可退余额的原收款</p>
+              <p className={layoutStyles.emptyHint}>
+                未找到仍有可退余额的原收款
+              </p>
             )}
           </div>
         )}

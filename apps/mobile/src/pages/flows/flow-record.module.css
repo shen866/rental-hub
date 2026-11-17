@@ -1,9 +1,9 @@
-.flow-record {
+.flowRecord {
   --adm-card-body-padding-block: 8px;
   position: relative;
 }
 
-.flow-record-details {
+.flowRecordDetails {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -14,18 +14,18 @@
   cursor: pointer;
 }
 
-.flow-record-details:focus-visible {
+.flowRecordDetails:focus-visible {
   outline: 2px solid var(--adm-color-primary);
 }
 
-.flow-record-layout {
+.flowRecordLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30px;
   align-items: center;
   gap: 8px;
 }
 
-.flow-record-text {
+.flowRecordText {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -34,18 +34,18 @@
   line-height: 22px;
 }
 
-.flow-record-heading {
+.flowRecordHeading {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
-.flow-record-heading h3 {
+.flowRecordHeading h3 {
   font-size: 14px;
   font-weight: 600;
 }
 
-.flow-record-amount {
+.flowRecordAmount {
   flex-shrink: 0;
   font-size: 16px;
   font-weight: 700;
@@ -53,7 +53,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.flow-record-meta {
+.flowRecordMeta {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -61,11 +61,11 @@
   font-size: 12px;
 }
 
-.flow-record-meta .status-tag {
+.statusTag {
   flex-shrink: 0;
 }
 
-.flow-record-layout .icon-action-button {
+.flowRecordLayout .iconActionButton {
   position: relative;
   width: 30px;
   min-width: 30px;

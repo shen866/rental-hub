@@ -26,6 +26,8 @@ import {
   rentCycleLabels,
 } from '../../lib/labels';
 import MasterLeaseTerminationPopup from '../apartments/MasterLeaseTerminationPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
 function formatEscalations(lease: MasterLease) {
@@ -79,17 +81,19 @@ export default function MasterLeaseDetailPage() {
 
   if (!canView) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="拿房合同详情">
-          <p className="empty-hint">当前账号没有查看拿房合同的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有查看拿房合同的权限。
+          </p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <AsyncContent
         loading={query.isLoading}
@@ -125,7 +129,7 @@ export default function MasterLeaseDetailPage() {
                   {
                     label: '付房东押金',
                     value: (
-                      <span className="inline-actions">
+                      <span className={layoutStyles.inlineActions}>
                         {formatMoney(lease.depositAmount)}
                         {hasDeposit && (
                           <StatusTag
@@ -147,7 +151,9 @@ export default function MasterLeaseDetailPage() {
                   { label: '租金递增', value: formatEscalations(lease) },
                 ]}
               />
-              <div className="inline-actions popup-section">
+              <div
+                className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
+              >
                 {hasDeposit && (
                   <ContractDepositRecords
                     deposits={deposit ? [deposit] : []}
@@ -194,7 +200,7 @@ export default function MasterLeaseDetailPage() {
                   empty={!expenseQuery.data?.data.items.length}
                   onRetry={() => void expenseQuery.refetch()}
                 >
-                  <div className="entity-list">
+                  <div className={layoutStyles.entityList}>
                     {(expenseQuery.data?.data.items ?? []).map((expense) => (
                       <EntityCard
                         key={expense.id}

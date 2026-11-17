@@ -13,10 +13,11 @@ import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './ApartmentRooms';
 import ApartmentWorkbench from './ApartmentWorkbench';
 import RenovationsPanel from './RenovationsPanel';
-import './apartment-detail.css';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
+import apartmentStyles from './apartment-detail.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
@@ -77,10 +78,10 @@ export default function ApartmentDetailPage() {
   );
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看公寓的权限。</p>
+        <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       ) : (
         <>
           <AsyncContent
@@ -92,7 +93,7 @@ export default function ApartmentDetailPage() {
             {apartment && (
               <>
                 <Tabs
-                  className="apartment-detail-tabs"
+                  className={apartmentStyles.apartmentDetailTabs}
                   activeKey={activeTab}
                   onChange={(tab) => {
                     setVisitedTabs((current) => new Set([...current, tab]));

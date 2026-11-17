@@ -9,6 +9,9 @@ import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
 import useCardList from '../../hooks/useCardList';
 import { formatDate, formatDateTime } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 /** 展示该租约全部历史读数及最近更正信息，按页滚动加载。 */
 export default function LeaseReadingHistoryPopup({
@@ -31,10 +34,10 @@ export default function LeaseReadingHistoryPopup({
       onMaskClick={onClose}
       showCloseButton
       destroyOnClose
-      bodyClassName="bottom-sheet-body bottom-sheet-body-detail"
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
     >
-      <div className="form-popup">
-        <h2 className="popup-title">历史抄表记录</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>历史抄表记录</h2>
         <AsyncContent
           loading={history.isLoading}
           error={history.isFetchNextPageError ? null : history.error}
@@ -42,7 +45,7 @@ export default function LeaseReadingHistoryPopup({
           emptyDescription="该租约暂无历史抄表记录"
           onRetry={() => void history.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {readings.map((reading) => (
               <EntityCard
                 key={reading.id}
@@ -58,10 +61,12 @@ export default function LeaseReadingHistoryPopup({
                   ]}
                 />
                 {reading.note && (
-                  <div className="record-row-description">{reading.note}</div>
+                  <div className={recordStyles.recordRowDescription}>
+                    {reading.note}
+                  </div>
                 )}
                 {reading.correctedAt && (
-                  <div className="record-row-description">
+                  <div className={recordStyles.recordRowDescription}>
                     已更正 · {formatDateTime(reading.correctedAt)}
                     {reading.correctionNote
                       ? ` · ${reading.correctionNote}`

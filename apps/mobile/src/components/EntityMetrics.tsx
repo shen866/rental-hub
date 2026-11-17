@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import metricStyles from '../styles/metric.module.css';
 
 /** 排列列表卡片中的金额、日期等关键指标。 */
 export default function EntityMetrics({
@@ -7,11 +8,11 @@ export default function EntityMetrics({
   items: { label: string; value: ReactNode }[];
 }) {
   return (
-    <div className="entity-metrics">
+    <div className={metricStyles.entityMetrics}>
       {items.map(({ label, value }) => (
-        <div className="metric" key={label}>
-          <span className="metric-label">{label}</span>
-          <strong className="metric-value">{value}</strong>
+        <div className={metricStyles.metric} key={label}>
+          <span className={metricStyles.metricLabel}>{label}</span>
+          <strong className={metricStyles.metricValue}>{value}</strong>
         </div>
       ))}
     </div>

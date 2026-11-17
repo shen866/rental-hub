@@ -3,6 +3,7 @@ import type { Apartment } from '@rental-hub/api-client';
 import ApartmentProfileCard from './ApartmentProfileCard';
 import ApartmentOverview from './ApartmentOverview';
 import ApartmentExpensesOverview from './ApartmentExpensesOverview';
+import apartmentStyles from './apartment-detail.module.css';
 
 /** 汇总公寓资料、经营、费用与合同信息。 */
 export default function ApartmentWorkbench({
@@ -25,7 +26,7 @@ export default function ApartmentWorkbench({
   );
   const active = apartment.status === 'OPERATING';
   return (
-    <div className="apartment-workbench">
+    <div className={apartmentStyles.apartmentWorkbench}>
       {active && canViewLedger && (
         <ApartmentOverview
           apartmentId={apartment.id}

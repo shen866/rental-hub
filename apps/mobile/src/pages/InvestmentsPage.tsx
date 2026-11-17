@@ -3,6 +3,7 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import Section from '../components/Section';
 import InvestmentPanel from './apartments/InvestmentPanel';
+import layoutStyles from '../styles/layout.module.css';
 
 /** 独立管理全局投资测算方案。 */
 export default function InvestmentsPage() {
@@ -13,17 +14,17 @@ export default function InvestmentsPage() {
 
   if (!canView && !canManage) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="投资测算">
-          <p className="empty-hint">当前账号没有投资测算权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有投资测算权限。</p>
         </Section>
       </div>
     );
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <InvestmentPanel canView={canView} canManage={canManage} />
     </div>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button, Checkbox, Toast } from 'antd-mobile';
 import { Selector } from '../../../components/FieldControls';
+import batchRoomsStyles from './batch-rooms.module.css';
 import {
   MAX_BATCH_ROOMS,
   MAX_ROOM_NUMBER,
@@ -56,14 +57,14 @@ export default function NumberMatrixPicker({
     onChange(next);
   };
   return (
-    <section className="batch-number-picker" aria-label={label}>
-      <div className="batch-number-picker-heading">
+    <section className={batchRoomsStyles.batchNumberPicker} aria-label={label}>
+      <div className={batchRoomsStyles.batchNumberPickerHeading}>
         <strong>{label}</strong>
         <span>已选 {value.length} 项</span>
       </div>
       {allowAll && (
         <Checkbox
-          className="batch-number-picker-all"
+          className={batchRoomsStyles.batchNumberPickerAll}
           disabled={disabled || !available.length}
           checked={allSelected}
           onChange={(checked) => changeVisible(checked ? available : [])}
@@ -92,7 +93,7 @@ export default function NumberMatrixPicker({
         onChange={changeVisible}
       />
       {!numbers && (
-        <div className="batch-number-picker-navigation">
+        <div className={batchRoomsStyles.batchNumberPickerNavigation}>
           <Button
             size="small"
             disabled={disabled || start <= min}
@@ -113,7 +114,9 @@ export default function NumberMatrixPicker({
         </div>
       )}
       {disabledValues.length > 0 && (
-        <p className="batch-rooms-hint">灰色项已添加，不可重复选择。</p>
+        <p className={batchRoomsStyles.batchRoomsHint}>
+          灰色项已添加，不可重复选择。
+        </p>
       )}
     </section>
   );

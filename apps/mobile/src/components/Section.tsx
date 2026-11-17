@@ -1,5 +1,6 @@
 import { Card } from 'antd-mobile';
 import type { ReactNode } from 'react';
+import sectionStyles from './Section.module.css';
 
 /** 统一业务信息分区。 */
 export default function Section({
@@ -7,16 +8,18 @@ export default function Section({
   extra,
   children,
   className = '',
+  headingClassName = '',
 }: {
   title?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
   className?: string;
+  headingClassName?: string;
 }) {
   return (
-    <Card className={`section-card ${className}`}>
+    <Card className={`${sectionStyles.sectionCard} ${className}`}>
       {(title != null || extra) && (
-        <div className="section-heading">
+        <div className={`${sectionStyles.sectionHeading} ${headingClassName}`}>
           {title != null && <h2>{title}</h2>}
           {extra}
         </div>

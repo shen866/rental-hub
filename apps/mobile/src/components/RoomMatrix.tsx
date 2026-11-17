@@ -3,7 +3,7 @@ import type { Room } from '@rental-hub/api-client';
 import { isRoomRented } from '../lib/room';
 import { formatMoney } from '../lib/format';
 import { roomStatusLabels } from '../lib/labels';
-import './room-matrix.css';
+import roomMatrixStyles from './RoomMatrix.module.css';
 
 /** 用紧凑网格展示房号、出租状态和需要关注的维护状态。 */
 export default function RoomMatrix({
@@ -18,7 +18,10 @@ export default function RoomMatrix({
   onOpen: (room: Room) => void;
 }) {
   return (
-    <div className="room-matrix" data-listing-info={showListingInfo}>
+    <div
+      className={roomMatrixStyles.roomMatrix}
+      data-listing-info={showListingInfo}
+    >
       {rooms.map((room) => {
         const rented = isRoomRented(room);
         const rentalLabel = rented ? '已出租' : '未出租';
@@ -34,7 +37,7 @@ export default function RoomMatrix({
           <button
             key={room.id}
             type="button"
-            className="room-cell"
+            className={roomMatrixStyles.roomCell}
             data-rented={rented}
             data-maintaining={maintaining}
             aria-haspopup={opensEditor ? 'dialog' : undefined}
@@ -42,12 +45,16 @@ export default function RoomMatrix({
             title={maintaining ? '维护中' : undefined}
             onClick={() => onOpen(room)}
           >
-            <span className="room-cell-heading">
+            <span className={roomMatrixStyles.roomCellHeading}>
               <strong>{room.roomNo}</strong>
               {maintaining && <SetOutline aria-hidden="true" />}
             </span>
-            <span className="room-cell-status">{statusLabel}</span>
-            {rent && <span className="room-cell-rent">{rent}/月</span>}
+            <span className={roomMatrixStyles.roomCellStatus}>
+              {statusLabel}
+            </span>
+            {rent && (
+              <span className={roomMatrixStyles.roomCellRent}>{rent}/月</span>
+            )}
           </button>
         );
       })}

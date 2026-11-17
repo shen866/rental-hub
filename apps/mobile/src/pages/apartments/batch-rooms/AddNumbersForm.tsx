@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from 'antd-mobile';
 import NumberMatrixPicker from './NumberMatrixPicker';
+import batchRoomsStyles from './batch-rooms.module.css';
 import {
   addMatrixRooms,
   getMatrixAxes,
@@ -31,7 +32,7 @@ export default function AddNumbersForm({
     setNumbers((current) => current.filter((number) => !blocked.has(number)));
   };
   return (
-    <div className="batch-add-form" aria-label="添加编号表单">
+    <div className={batchRoomsStyles.batchAddForm} aria-label="添加编号表单">
       <NumberMatrixPicker
         label="编号选择"
         value={numbers}
@@ -49,10 +50,10 @@ export default function AddNumbersForm({
         allowAll
         disabled={pending}
       />
-      <p className="batch-rooms-hint">
+      <p className={batchRoomsStyles.batchRoomsHint}>
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
-      <div className="batch-add-form-actions">
+      <div className={batchRoomsStyles.batchAddFormActions}>
         <Button disabled={pending} onClick={onClose}>
           取消
         </Button>

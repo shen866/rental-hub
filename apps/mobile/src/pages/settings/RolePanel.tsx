@@ -20,6 +20,9 @@ import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import { getErrorMessage } from '../../lib/format';
 import RolePermissionHistoryPopup from './RolePermissionHistoryPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -99,8 +102,8 @@ export default function RolePanel() {
 
   return (
     <>
-      <div className="list-content">
-        <div className="page-actions">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageActions}>
           <Button
             size="small"
             fill="none"
@@ -111,7 +114,7 @@ export default function RolePanel() {
           </Button>
         </div>
         {invalidRoles.data?.data.length ? (
-          <p className="empty-hint">
+          <p className={layoutStyles.emptyHint}>
             检测到 {invalidRoles.data.data.length}{' '}
             个角色含无效权限，请逐个修复并填写原因。
           </p>
@@ -122,7 +125,7 @@ export default function RolePanel() {
           empty={!items.length}
           onRetry={() => void roles.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {items.map((role) => (
               <EntityCard
                 key={role.id}
@@ -183,7 +186,7 @@ export default function RolePanel() {
                   </>
                 }
               >
-                <div className="record-row-description">
+                <div className={recordStyles.recordRowDescription}>
                   {role.permissions.includes('*')
                     ? '全部权限'
                     : `${role.permissions.length} 项权限`}
@@ -198,12 +201,14 @@ export default function RolePanel() {
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">{editing ? '编辑角色' : '新建角色'}</h2>
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>
+            {editing ? '编辑角色' : '新建角色'}
+          </h2>
           <Form
             initialValues={{
               name: editing?.name ?? '',
@@ -243,13 +248,13 @@ export default function RolePanel() {
         visible={repairing !== null}
         onMaskClick={() => setRepairing(null)}
         onClose={() => setRepairing(null)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">修复角色权限</h2>
-          <p className="popup-subtitle">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>修复角色权限</h2>
+          <p className={popupStyles.popupSubtitle}>
             {repairing?.name}{' '}
             含已失效的权限标识。请从后端权限目录重新选择，并记录修复原因。
           </p>

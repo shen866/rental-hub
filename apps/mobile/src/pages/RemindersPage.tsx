@@ -8,6 +8,8 @@ import { formatDate } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import { canOpenReminder } from '../lib/reminders';
+import layoutStyles from '../styles/layout.module.css';
+import recordStyles from '../styles/record.module.css';
 
 /** 汇总后端生成的到期、逾期及运营提醒。 */
 export default function RemindersPage() {
@@ -21,14 +23,14 @@ export default function RemindersPage() {
   );
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
-      <div className="list-content">
-        <div className="page-title">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
           <strong>业务提醒</strong>
         </div>
         {!allowed ? (
-          <p className="empty-hint">当前账号没有查看提醒的权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有查看提醒的权限。</p>
         ) : (
           <AsyncContent
             loading={query.isLoading}
@@ -36,7 +38,7 @@ export default function RemindersPage() {
             empty={!reminders.length}
             onRetry={() => void query.refetch()}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {reminders.map((reminder) => (
                 <EntityCard
                   key={reminder.id}
@@ -45,12 +47,12 @@ export default function RemindersPage() {
                   ariaLabel={`打开提醒：${reminder.title}`}
                   onClick={() => void navigate(reminder.path)}
                 >
-                  <div className="record-row-description">
+                  <div className={recordStyles.recordRowDescription}>
                     {reminder.dueDate
                       ? `截止 ${formatDate(reminder.dueDate)}`
                       : '无截止日期'}
                   </div>
-                  <div className="card-actions">
+                  <div className={layoutStyles.cardActions}>
                     <Button
                       size="small"
                       onClick={(event) => {

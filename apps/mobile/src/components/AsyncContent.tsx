@@ -1,5 +1,7 @@
 import { Button, Empty, ErrorBlock, Skeleton } from 'antd-mobile';
 import type { ReactNode } from 'react';
+import asyncContentStyles from './AsyncContent.module.css';
+import layoutStyles from '../styles/layout.module.css';
 
 /** 集中处理查询的加载、失败和空数据状态。 */
 export default function AsyncContent({
@@ -9,6 +11,7 @@ export default function AsyncContent({
   emptyDescription,
   onRetry,
   children,
+  className = '',
 }: {
   loading: boolean;
   error?: unknown;
@@ -16,11 +19,13 @@ export default function AsyncContent({
   emptyDescription?: string;
   onRetry?: () => void;
   children: ReactNode;
+  className?: string;
 }) {
+  const stateClassName = `${asyncContentStyles.stateContainer} ${className}`;
   if (loading)
     return (
       <div
-        className="state-container"
+        className={stateClassName}
         role="status"
         aria-live="polite"
         aria-busy="true"
@@ -32,7 +37,7 @@ export default function AsyncContent({
     );
   if (error)
     return (
-      <div className="state-container" role="alert">
+      <div className={stateClassName} role="alert">
         <ErrorBlock
           status="default"
           title="数据加载失败"
@@ -48,10 +53,14 @@ export default function AsyncContent({
     );
   if (empty)
     return (
-      <div className="state-container" role="status">
+      <div className={stateClassName} role="status">
         <Empty description="暂无数据" />
         {emptyDescription && (
-          <p className="empty-hint state-description">{emptyDescription}</p>
+          <p
+            className={`${layoutStyles.emptyHint} ${asyncContentStyles.stateDescription}`}
+          >
+            {emptyDescription}
+          </p>
         )}
       </div>
     );

@@ -2,6 +2,7 @@ import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 type ApartmentFormValues = {
   name: string;
@@ -35,12 +36,12 @@ export default function ApartmentCreatePopup({
       visible={visible}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">新建公寓</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>新建公寓</h2>
         <Form
           onFinish={(values: ApartmentFormValues) =>
             mutation.mutate({

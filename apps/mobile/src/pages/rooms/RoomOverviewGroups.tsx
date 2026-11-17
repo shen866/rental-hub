@@ -1,7 +1,7 @@
 import type { Room } from '@rental-hub/api-client';
 import RoomMatrix from '../../components/RoomMatrix';
 import { compareRoomsByFloorAndNumber } from '../../lib/room';
-import './room-overview.css';
+import roomOverviewStyles from './room-overview.module.css';
 
 type RoomGroup = { apartment: Room['apartment']; rooms: Room[] };
 
@@ -40,20 +40,20 @@ export default function RoomOverviewGroups({
   onOpen: (room: Room) => void;
 }) {
   return (
-    <div className="room-overview-groups">
+    <div className={roomOverviewStyles.roomOverviewGroups}>
       {groupRoomsByApartment(rooms).map(([id, group]) => (
         <section
-          className="room-overview-group"
+          className={roomOverviewStyles.roomOverviewGroup}
           key={id}
           aria-labelledby={`room-overview-apartment-${id}`}
         >
-          <header className="room-overview-group-heading">
+          <header className={roomOverviewStyles.roomOverviewGroupHeading}>
             <h2 id={`room-overview-apartment-${id}`}>
               {group.apartment?.name ?? '未标注公寓'}
             </h2>
             {group.apartment?.address && <p>{group.apartment.address}</p>}
           </header>
-          <div className="room-overview-floors">
+          <div className={roomOverviewStyles.roomOverviewFloors}>
             {groupRoomsByFloor(group.rooms).map(([floor, floorRooms]) => (
               <div
                 key={floor ?? 'unknown'}

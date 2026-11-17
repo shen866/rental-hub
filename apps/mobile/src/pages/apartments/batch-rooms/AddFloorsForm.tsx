@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from 'antd-mobile';
 import NumberMatrixPicker from './NumberMatrixPicker';
+import batchRoomsStyles from './batch-rooms.module.css';
 import {
   addMatrixRooms,
   getMatrixAxes,
@@ -25,7 +26,7 @@ export default function AddFloorsForm({
   const [numbers, setNumbers] = useState<number[]>([]);
   const existing = getMatrixAxes(matrix).floors;
   return (
-    <div className="batch-add-form" aria-label="添加层表单">
+    <div className={batchRoomsStyles.batchAddForm} aria-label="添加层表单">
       <NumberMatrixPicker
         label="楼层选择"
         value={floors}
@@ -43,7 +44,7 @@ export default function AddFloorsForm({
         max={MAX_ROOM_NUMBER}
         disabled={pending}
       />
-      <div className="batch-add-form-actions">
+      <div className={batchRoomsStyles.batchAddFormActions}>
         <Button disabled={pending} onClick={onClose}>
           取消
         </Button>

@@ -17,6 +17,7 @@ import {
   type CheckoutSettlementFormValues,
 } from '../../lib/checkout-settlement';
 import { getErrorMessage } from '../../lib/format';
+import workflowStyles from '../../styles/workflow.module.css';
 
 interface CheckoutSettleFormProps {
   checkoutId: string;
@@ -101,7 +102,7 @@ export default function CheckoutSettleForm({
       initialValues={createCheckoutSettlementInitialValues(initialValues)}
       onFinish={submit}
       footer={
-        <div className="workflow-footer">
+        <div className={workflowStyles.workflowFooter}>
           {step === 1 && (
             <Button
               fill="outline"
@@ -125,13 +126,18 @@ export default function CheckoutSettleForm({
         </div>
       }
     >
-      <div className="workflow-step-indicator" aria-label="退房结算步骤">
+      <div
+        className={workflowStyles.workflowStepIndicator}
+        aria-label="退房结算步骤"
+      >
         <span
-          className={`workflow-step${step === 0 ? ' is-current' : ' is-complete'}`}
+          className={`${workflowStyles.workflowStep}${step === 0 ? ` ${workflowStyles.isCurrent}` : ` ${workflowStyles.isComplete}`}`}
         >
           <span>1</span>验收与租金
         </span>
-        <span className={`workflow-step${step === 1 ? ' is-current' : ''}`}>
+        <span
+          className={`${workflowStyles.workflowStep}${step === 1 ? ` ${workflowStyles.isCurrent}` : ''}`}
+        >
           <span>2</span>收付与确认
         </span>
       </div>

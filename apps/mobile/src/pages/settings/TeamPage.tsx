@@ -5,6 +5,7 @@ import RolePanel from './RolePanel';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 员工和角色权限配置入口。 */
 export default function TeamPage() {
@@ -14,16 +15,18 @@ export default function TeamPage() {
   const canManageRoles = hasPermission(user, 'role:manage');
   if (!canManageUsers && !canManageRoles) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         {pageHeader}
         <Section title="员工与角色">
-          <p className="empty-hint">当前账号没有管理成员或角色的权限。</p>
+          <p className={layoutStyles.emptyHint}>
+            当前账号没有管理成员或角色的权限。
+          </p>
         </Section>
       </div>
     );
   }
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <Tabs>
         {canManageUsers && (

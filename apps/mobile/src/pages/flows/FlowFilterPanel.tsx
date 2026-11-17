@@ -11,7 +11,9 @@ import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 import { paymentMethodLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
-import './flow-filter-panel.css';
+import fieldStyles from '../../components/FieldControls.module.css';
+import flowFilterStyles from './flow-filter-panel.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 export type FlowFilters = {
   apartment?: { label: string; value: string };
@@ -73,11 +75,11 @@ export default function FlowFilterPanel({
         visible={visible}
         onClose={close}
         onMaskClick={close}
-        bodyClassName="flow-filter-panel"
+        bodyClassName={`${flowFilterStyles.flowFilterPanel}`}
         destroyOnClose
       >
         <form
-          className="flow-filter-form"
+          className={flowFilterStyles.flowFilterForm}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -87,16 +89,16 @@ export default function FlowFilterPanel({
             close();
           }}
         >
-          <div className="flow-filter-heading">
+          <div className={flowFilterStyles.flowFilterHeading}>
             <h2 id={titleId}>流水筛选</h2>
             <Button size="small" fill="none" onClick={close}>
               关闭
             </Button>
           </div>
-          <div className="flow-filter-fields">
+          <div className={flowFilterStyles.flowFilterFields}>
             {canViewApartments && (
-              <div className="date-filter-field">
-                <span className="form-field-label">公寓</span>
+              <div className={layoutStyles.dateFilterField}>
+                <span className={layoutStyles.formFieldLabel}>公寓</span>
                 <EntityPicker
                   title="公寓"
                   placeholder="全部公寓"
@@ -120,10 +122,10 @@ export default function FlowFilterPanel({
                 />
               </div>
             )}
-            <label className="date-filter-field">
-              <span className="form-field-label">付款方式</span>
+            <label className={layoutStyles.dateFilterField}>
+              <span className={layoutStyles.formFieldLabel}>付款方式</span>
               <select
-                className="mobile-select"
+                className={fieldStyles.mobileSelect}
                 value={draft.method ?? ''}
                 onChange={(event) => {
                   const method = (event.target.value ||
@@ -139,10 +141,10 @@ export default function FlowFilterPanel({
                 ))}
               </select>
             </label>
-            <label className="date-filter-field">
-              <span className="form-field-label">开始日期</span>
+            <label className={layoutStyles.dateFilterField}>
+              <span className={layoutStyles.formFieldLabel}>开始日期</span>
               <input
-                className="mobile-date-input"
+                className={fieldStyles.mobileDateInput}
                 type="date"
                 value={draft.paidFrom ?? ''}
                 onChange={(event) => {
@@ -158,10 +160,10 @@ export default function FlowFilterPanel({
                 }}
               />
             </label>
-            <label className="date-filter-field">
-              <span className="form-field-label">结束日期</span>
+            <label className={layoutStyles.dateFilterField}>
+              <span className={layoutStyles.formFieldLabel}>结束日期</span>
               <input
-                className="mobile-date-input"
+                className={fieldStyles.mobileDateInput}
                 type="date"
                 value={draft.paidTo ?? ''}
                 min={draft.paidFrom}
@@ -172,7 +174,7 @@ export default function FlowFilterPanel({
               />
             </label>
           </div>
-          <div className="flow-filter-actions">
+          <div className={flowFilterStyles.flowFilterActions}>
             <Button fill="outline" onClick={() => setDraft({})}>
               重置
             </Button>

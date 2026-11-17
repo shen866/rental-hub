@@ -18,6 +18,9 @@ import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
 import { billStatusLabels, paymentMethodLabels } from '../../lib/labels';
 import { buildBillShareText } from '../../lib/bill-share';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 interface PaymentForm {
   amount: string;
@@ -121,15 +124,15 @@ export default function LeaseBillGroups({
 
   return (
     <>
-      <div className="list-content">
-        <div className="page-title">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
           <strong>按租约汇总</strong>
         </div>
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           汇总所有未结账单；待抄表账单暂不计入可收金额，收款按账期从早到晚自动分摊。
         </p>
         {overdue && (
-          <p className="empty-hint">
+          <p className={layoutStyles.emptyHint}>
             当前只汇总逾期账单。租约收款会按该租约全部账单的账期分摊，因此逾期筛选下暂不提供合并收款。
           </p>
         )}
@@ -139,7 +142,7 @@ export default function LeaseBillGroups({
           empty={!groups.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {groups.map((group) => {
               const canCollect =
                 canManage && !overdue && group.collectibleRemaining > 0;
@@ -216,13 +219,16 @@ export default function LeaseBillGroups({
                     ]}
                   />
                   {group.pendingCount > 0 && (
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       {group.pendingCount} 笔待抄表
                     </div>
                   )}
-                  <div className="record-list">
+                  <div className={recordStyles.recordList}>
                     {group.unsettled.map((bill) => (
-                      <div className="record-row-description" key={bill.id}>
+                      <div
+                        className={recordStyles.recordRowDescription}
+                        key={bill.id}
+                      >
                         {bill.name ?? bill.ref} ·{' '}
                         {billStatusLabels[bill.status] ?? bill.status} ·{' '}
                         {formatMoney(bill.confirmedAmount - bill.paidAmount)}
@@ -240,14 +246,14 @@ export default function LeaseBillGroups({
         visible={target !== null}
         onClose={() => setTarget(null)}
         onMaskClick={() => setTarget(null)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
         {target && (
-          <div className="form-popup">
-            <h2 className="popup-title">租约合并收款</h2>
-            <p className="popup-subtitle">
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>租约合并收款</h2>
+            <p className={popupStyles.popupSubtitle}>
               {target.apartmentName} · {target.roomNo} · {target.tenantName}
               <br />
               可收 {formatMoney(target.collectibleRemaining)}

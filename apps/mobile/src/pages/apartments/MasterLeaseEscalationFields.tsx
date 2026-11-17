@@ -1,6 +1,9 @@
 import { Button } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import type { EscalationStepDto } from '@rental-hub/api-client';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const escalationTypes = [
   { label: '比例递增', value: 'RATE' },
@@ -24,15 +27,18 @@ export default function MasterLeaseEscalationFields({
   };
 
   return (
-    <div className="popup-section">
-      <p className="field-label">租金递增档位</p>
-      <p className="record-row-description">
+    <div className={popupStyles.popupSection}>
+      <p>租金递增档位</p>
+      <p className={recordStyles.recordRowDescription}>
         到达起始周期时生效。比例输入百分数，例如 5 表示 5%。
       </p>
       {value.map((step, index) => (
-        <div className="record-row" key={`${index}-${step.startCycle}`}>
-          <div className="date-filter-field">
-            <span className="form-field-label">第几期起</span>
+        <div
+          className={recordStyles.recordRow}
+          key={`${index}-${step.startCycle}`}
+        >
+          <div className={layoutStyles.dateFilterField}>
+            <span className={layoutStyles.formFieldLabel}>第几期起</span>
             <Input
               type="number"
               inputMode="numeric"
@@ -50,8 +56,8 @@ export default function MasterLeaseEscalationFields({
               if (type) update(index, { type });
             }}
           />
-          <div className="date-filter-field">
-            <span className="form-field-label">
+          <div className={layoutStyles.dateFilterField}>
+            <span className={layoutStyles.formFieldLabel}>
               {step.type === 'RATE' ? '递增百分比（%）' : '递增金额（元）'}
             </span>
             <Input

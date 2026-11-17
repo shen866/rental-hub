@@ -36,6 +36,9 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
 import ExpenseDetail from './expenses/ExpenseDetail';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
+import popupStyles from '../styles/popup.module.css';
 
 type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
 type ManualFields = {
@@ -289,30 +292,32 @@ export default function ExpensesPage() {
 
   if (!canView) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         <ModuleHeader module="finance" />
         <Section>
           {canManage && canViewApartments ? (
             <>
-              <p className="empty-hint">
+              <p className={layoutStyles.emptyHint}>
                 当前账号可登记支出，但没有查看已有应付记录的权限。
               </p>
               <Button onClick={() => openAction('manual')}>登记支出</Button>
             </>
           ) : (
-            <p className="empty-hint">当前账号没有查看应付记录的权限。</p>
+            <p className={layoutStyles.emptyHint}>
+              当前账号没有查看应付记录的权限。
+            </p>
           )}
         </Section>
         <Popup
           visible={action === 'manual'}
           onClose={() => openAction(null)}
           onMaskClick={() => openAction(null)}
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           showCloseButton
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">登记支出</h2>
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>登记支出</h2>
             {action === 'manual' && (
               <Form
                 initialValues={{
@@ -424,19 +429,19 @@ export default function ExpensesPage() {
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
       <ExpenseSummaryCard apartmentId={apartmentId[0]} />
-      <div className="list-content">
-        <div className="page-actions">
-          <span className="metric-label">{total} 条</span>
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageActions}>
+          <span className={metricStyles.metricLabel}>{total} 条</span>
           {canManage && canViewApartments && (
             <Button size="small" onClick={() => openAction('manual')}>
               登记支出
             </Button>
           )}
         </div>
-        <div className="filter-panel">
+        <div className={layoutStyles.filterPanel}>
           <Tabs
             activeKey={view}
             onChange={(key) => {
@@ -450,7 +455,7 @@ export default function ExpensesPage() {
             ))}
           </Tabs>
           {(canViewApartments || masterLeaseId.length > 0) && (
-            <div className="filter-controls">
+            <div className={layoutStyles.filterControls}>
               {canViewApartments && (
                 <EntityPicker
                   title="公寓"
@@ -486,7 +491,7 @@ export default function ExpensesPage() {
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {expenses.map((expense) => {
               const canPay = expense.status === 'UNPAID';
               const canVoidStatus =
@@ -592,12 +597,12 @@ export default function ExpensesPage() {
         visible={action !== null}
         onClose={() => openAction(null)}
         onMaskClick={() => openAction(null)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>
             {action === 'manual' || action === 'adjust'
               ? action === 'adjust'
                 ? '调整手工支出'
@@ -740,7 +745,7 @@ export default function ExpensesPage() {
           )}
           {action === 'pay' && selected && (
             <>
-              <p className="popup-subtitle">
+              <p className={popupStyles.popupSubtitle}>
                 {selected.payee ??
                   selected.masterLease?.landlord?.name ??
                   selected.expenseCategory ??
@@ -788,7 +793,7 @@ export default function ExpensesPage() {
           )}
           {action === 'recover' && selected && (
             <>
-              <p className="popup-subtitle">
+              <p className={popupStyles.popupSubtitle}>
                 待追回金额{' '}
                 {formatMoney(selected.paidAmount - selected.totalAmount)}
                 。只有服务端标记为待追回的应付可以登记负向付款流水。
@@ -838,7 +843,7 @@ export default function ExpensesPage() {
           )}
           {action === 'utility' && selected && (
             <>
-              <p className="popup-subtitle">
+              <p className={popupStyles.popupSubtitle}>
                 按外部账单录入水电金额；总表读数仅用于对账，不会自动计算账单。
               </p>
               <Form
@@ -883,11 +888,11 @@ export default function ExpensesPage() {
           visible
           onClose={clearExpenseSelection}
           onMaskClick={clearExpenseSelection}
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           showCloseButton
           destroyOnClose
         >
-          <div className="form-popup">
+          <div className={popupStyles.formPopup}>
             <ExpenseDetail
               expense={selected}
               canManage={canManage}
@@ -901,11 +906,11 @@ export default function ExpensesPage() {
           visible
           onClose={clearExpenseSelection}
           onMaskClick={clearExpenseSelection}
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           showCloseButton
           destroyOnClose
         >
-          <div className="form-popup">
+          <div className={popupStyles.formPopup}>
             <AsyncContent
               loading={deepLinkExpense.isLoading}
               error={deepLinkExpense.error}

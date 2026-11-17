@@ -1,0 +1,68 @@
+.profileHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-width: 0;
+  margin-top: calc(
+    0px - var(--page-header-block-padding) - env(safe-area-inset-top, 0px)
+  );
+  margin-right: calc(
+    0px - var(--page-gutter) - env(safe-area-inset-right, 0px)
+  );
+  margin-left: calc(0px - var(--page-gutter) - env(safe-area-inset-left, 0px));
+  padding: calc(
+      var(--page-header-block-padding) + env(safe-area-inset-top, 0px)
+    )
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+    var(--page-header-block-padding)
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
+  background: var(--page-bg);
+}
+
+.profileIdentity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.profileIdentity p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.avatar {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  flex-shrink: 0;
+  color: #fff;
+  background: linear-gradient(145deg, #1268d8, #5a48d7);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.profileIdentity > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profileName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.profileName h1 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.profileName span {
+  color: #176b5b;
+  font-size: 12px;
+}

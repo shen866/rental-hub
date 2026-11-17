@@ -37,6 +37,9 @@ import {
 import InvestmentDetailPopup from '../investments/InvestmentDetailPopup';
 import InvestmentComparePopup from '../investments/InvestmentComparePopup';
 import InvestmentNumericFields from '../investments/InvestmentNumericFields';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
+import popupStyles from '../../styles/popup.module.css';
 type InvestmentFormValues = {
   name: string;
   repayMethod: string[];
@@ -175,11 +178,15 @@ export default function InvestmentPanel({
 
   return (
     <>
-      <div className="list-content">
-        <div className="page-title">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageTitle}>
           <strong>投资测算</strong>
-          <div className="inline-actions">
-            {canView && <span className="metric-label">共 {total} 个方案</span>}
+          <div className={layoutStyles.inlineActions}>
+            {canView && (
+              <span className={metricStyles.metricLabel}>
+                共 {total} 个方案
+              </span>
+            )}
             {canManage && (
               <Button
                 size="small"
@@ -214,7 +221,7 @@ export default function InvestmentPanel({
               empty={!scenarios.length}
               onRetry={() => void query.refetch()}
             >
-              <div className="entity-list">
+              <div className={layoutStyles.entityList}>
                 {scenarios.map((item) => (
                   <EntityCard
                     key={item.id}
@@ -267,7 +274,7 @@ export default function InvestmentPanel({
             <CardListLoader query={query} />
           </>
         ) : (
-          <p className="empty-hint">
+          <p className={layoutStyles.emptyHint}>
             当前账号可创建测算方案，但没有查看已有方案的权限。
           </p>
         )}
@@ -276,12 +283,12 @@ export default function InvestmentPanel({
         visible={visible}
         onClose={() => setVisible(false)}
         onMaskClick={() => setVisible(false)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>
             {editing ? '编辑测算方案' : '新建测算方案'}
           </h2>
           <Form

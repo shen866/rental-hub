@@ -5,7 +5,8 @@ import EntityCardIcon from '../../components/EntityCardIcon';
 import IconActionButton from '../../components/IconActionButton';
 import RoomStateTags from '../../components/RoomStateTags';
 import { formatMoney, formatPercent } from '../../lib/format';
-import './apartment-room-card.css';
+import apartmentRoomStyles from './apartment-room-card.module.css';
+import entityCardStyles from '../../components/EntityCard.module.css';
 
 /** 紧凑呈现房间资料与单份房态，操作按钮独立于查看入口。 */
 export default function ApartmentRoomListItem({
@@ -26,18 +27,20 @@ export default function ApartmentRoomListItem({
   onDelete: () => void;
 }) {
   return (
-    <Card className="entity-card apartment-room-card">
+    <Card
+      className={`${entityCardStyles.entityCard} ${apartmentRoomStyles.apartmentRoomCard}`}
+    >
       <button
-        className="apartment-room-open"
+        className={apartmentRoomStyles.apartmentRoomOpen}
         type="button"
         onClick={onOpen}
         aria-haspopup={evaluating && editable ? 'dialog' : undefined}
         aria-label={`${evaluating && editable ? '编辑' : '查看'}房间 ${room.roomNo}`}
       />
-      <div className="apartment-room-layout">
-        <div className="apartment-room-summary">
-          <div className="apartment-room-heading">
-            <h3 className="entity-card-title">
+      <div className={apartmentRoomStyles.apartmentRoomLayout}>
+        <div>
+          <div className={apartmentRoomStyles.apartmentRoomHeading}>
+            <h3 className={entityCardStyles.entityCardTitle}>
               <EntityCardIcon type="room" />
               {room.roomNo}
             </h3>
@@ -46,12 +49,12 @@ export default function ApartmentRoomListItem({
               {room.area != null && ` · ${room.area} ㎡`}
             </span>
           </div>
-          <div className="apartment-room-meta">
+          <div className={apartmentRoomStyles.apartmentRoomMeta}>
             <RoomStateTags room={room} />
             {evaluating ? (
               <span>{room.furnishings?.join('、') || '家具家电待补充'}</span>
             ) : (
-              <div className="apartment-room-metrics">
+              <div className={apartmentRoomStyles.apartmentRoomMetrics}>
                 <span>目标月租 {formatMoney(room.targetRent)}</span>
                 <span>分摊 {formatPercent(room.shareRatio)}</span>
               </div>
@@ -59,7 +62,7 @@ export default function ApartmentRoomListItem({
           </div>
         </div>
         {editable ? (
-          <div className="apartment-room-actions">
+          <div className={apartmentRoomStyles.apartmentRoomActions}>
             <IconActionButton
               label={`编辑房间 ${room.roomNo}`}
               icon={<EditSOutline />}
@@ -75,7 +78,10 @@ export default function ApartmentRoomListItem({
             />
           </div>
         ) : (
-          <RightOutline className="apartment-room-chevron" aria-hidden="true" />
+          <RightOutline
+            className={apartmentRoomStyles.apartmentRoomChevron}
+            aria-hidden="true"
+          />
         )}
       </div>
     </Card>

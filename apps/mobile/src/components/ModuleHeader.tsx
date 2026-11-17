@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import PageHeader from './PageHeader';
+import moduleHeaderStyles from './ModuleHeader.module.css';
 
 const modules = {
   property: [
@@ -150,11 +151,12 @@ export default function ModuleHeader({
     <>
       <PageHeader
         ref={headerRef}
+        withModuleNav
         title={moduleLabels[module]}
         center={
           active && (
             <span
-              className="module-header-current"
+              className={moduleHeaderStyles.moduleHeaderCurrent}
               data-visible={navAboveHeader}
               aria-hidden={!navAboveHeader}
             >
@@ -165,12 +167,12 @@ export default function ModuleHeader({
       />
       <nav
         ref={navRef}
-        className="module-nav"
+        className={moduleHeaderStyles.moduleNav}
         aria-label={`${moduleLabels[module]}业务导航`}
       >
         {links.map((item) => (
           <button
-            className={`module-nav-item${item === active ? ' is-active' : ''}`}
+            className={`${moduleHeaderStyles.moduleNavItem}${item === active ? ` ${moduleHeaderStyles.active}` : ''}`}
             key={item.path}
             aria-current={item === active ? 'page' : undefined}
             onClick={() => void navigate(item.path)}

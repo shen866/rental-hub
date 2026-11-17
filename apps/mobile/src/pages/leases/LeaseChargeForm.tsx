@@ -10,6 +10,7 @@ import {
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 type ChargeFormValues = {
   name: string;
@@ -80,10 +81,10 @@ export default function LeaseChargeForm({
       onClose={onClose}
       onMaskClick={mutation.isPending ? undefined : onClose}
       showCloseButton={!mutation.isPending}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className="form-popup">
-        <h2 className="popup-title">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>
           {charge
             ? '调整后续月费'
             : recurring
@@ -91,7 +92,7 @@ export default function LeaseChargeForm({
               : '新增临时费用'}
         </h2>
         {recurring && (
-          <p className="popup-subtitle">
+          <p className={popupStyles.popupSubtitle}>
             {charge
               ? '仅调整未出账月份，已有账单保持原金额。'
               : '首月按账期实际天数计算，后续每月随房租收取；已收不退。'}

@@ -1,6 +1,8 @@
 import { Button, Form, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import { Input } from '../../components/FieldControls';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 const quickFilters = [
   { label: '三天', days: 3 },
@@ -36,7 +38,7 @@ export default function ReadingTaskFilter({
 
   return (
     <>
-      <div className="inline-actions">
+      <div className={layoutStyles.inlineActions}>
         {quickFilters.map((filter) => (
           <Button
             key={filter.days}
@@ -62,11 +64,11 @@ export default function ReadingTaskFilter({
         visible={visible}
         onClose={close}
         onMaskClick={close}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="popup-title">自定义天数</div>
+        <div className={popupStyles.popupTitle}>自定义天数</div>
         <Form
           form={form}
           initialValues={{ days: String(value) }}

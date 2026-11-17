@@ -13,6 +13,8 @@ import { getErrorMessage } from '../../lib/format';
 import MeterReadingPopup from './MeterReadingPopup';
 import PaymentActionPopup from './PaymentActionPopup';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 interface Props {
   bill: BillDetailResponseDto;
@@ -104,7 +106,9 @@ export default function BillActions({
 
   return (
     <>
-      <div className="inline-actions popup-section">
+      <div
+        className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
+      >
         {canManage && bill.status === 'PENDING' && (
           <Button color="primary" onClick={() => onAction('meter')}>
             录入水电读数
@@ -184,13 +188,13 @@ export default function BillActions({
           visible
           onClose={() => setWritingOff(false)}
           onMaskClick={() => setWritingOff(false)}
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           showCloseButton
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">核销账单尾款</h2>
-            <p className="popup-subtitle">
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>核销账单尾款</h2>
+            <p className={popupStyles.popupSubtitle}>
               请确认这笔未收余额已无法收回，并填写原因。
             </p>
             <Form

@@ -1,6 +1,7 @@
 import { Button } from 'antd-mobile';
 import { CalendarOutline, DownOutline } from 'antd-mobile-icons';
 import type { ComponentProps } from 'react';
+import fieldStyles from './FieldControls.module.css';
 
 /** 选择字段的触发按钮，保留占位文字和打开弹层的提示。 */
 export default function FieldTrigger({
@@ -18,11 +19,13 @@ export default function FieldTrigger({
   return (
     <Button
       {...props}
-      className={`field-trigger ${className}${variant === 'text' ? ' field-trigger-text' : ''}${children == null ? ' is-placeholder' : ''}`}
+      className={`${fieldStyles.fieldTrigger} ${className}${variant === 'text' ? ` ${fieldStyles.fieldTriggerText}` : ''}${children == null ? ` ${fieldStyles.isPlaceholder}` : ''}`}
       aria-haspopup="dialog"
     >
-      <span className="field-trigger-content">
-        <span className="field-trigger-value">{children ?? placeholder}</span>
+      <span className={fieldStyles.fieldTriggerContent}>
+        <span className={fieldStyles.fieldTriggerValue}>
+          {children ?? placeholder}
+        </span>
         {calendar ? <CalendarOutline /> : <DownOutline />}
       </span>
     </Button>

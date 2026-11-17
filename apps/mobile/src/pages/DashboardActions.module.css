@@ -1,0 +1,11 @@
+.dashboardActions {
+  composes: card from '../styles/card.module.css';
+}
+
+.sectionHeading {
+  margin-bottom: 12px;
+}
+
+.sectionHeading h2 {
+  margin-top: 2px;
+}

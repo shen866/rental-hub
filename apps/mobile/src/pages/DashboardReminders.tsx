@@ -7,6 +7,7 @@ import Section from '../components/Section';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import { canOpenReminder } from '../lib/reminders';
+import layoutStyles from '../styles/layout.module.css';
 
 const REMINDER_LIMIT = 3;
 
@@ -41,7 +42,7 @@ export default function DashboardReminders() {
         empty={!reminders.length}
         onRetry={() => void query.refetch()}
       >
-        <div className="entity-list">
+        <div className={layoutStyles.entityList}>
           {reminders.slice(0, REMINDER_LIMIT).map((reminder) => {
             const conflicts = Array.isArray(reminder.metadata?.conflicts)
               ? reminder.metadata.conflicts.length

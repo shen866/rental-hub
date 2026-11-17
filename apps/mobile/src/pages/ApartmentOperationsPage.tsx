@@ -8,6 +8,7 @@ import Section from '../components/Section';
 import { currentMonth } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 import ApartmentLedgerRows from './ApartmentLedgerRows';
+import layoutStyles from '../styles/layout.module.css';
 
 /** 独立展示所选账期的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
@@ -26,7 +27,7 @@ export default function ApartmentOperationsPage() {
   const rows = overview.data?.data.rows ?? [];
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       {pageHeader}
       <Section
         title="统计月份"
@@ -41,7 +42,7 @@ export default function ApartmentOperationsPage() {
           )
         }
       >
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           {canViewLedger
             ? '按所选账期查看各公寓经营数据，点击公寓查看对账明细。'
             : '当前账号没有查看经营明细的权限。'}

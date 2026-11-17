@@ -1,0 +1,7 @@
+.dashboardBillingFailures {
+  overflow-wrap: anywhere;
+}
+
+.billingFailureReason {
+  color: var(--adm-color-danger);
+}

@@ -1,51 +1,51 @@
-.batch-rooms-sheet {
+.batchRoomsSheet {
   --sheet-height: 92dvh;
 }
-.batch-rooms-content {
+.batchRoomsContent {
   height: 100%;
 }
-.batch-rooms-hint {
+.batchRoomsHint {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.7;
   margin: 8px 0 12px;
   overflow-wrap: anywhere;
 }
-.batch-rooms-footer {
+.batchRoomsFooter {
   padding: 14px 0;
 }
-.batch-rooms-error {
+.batchRoomsError {
   padding: 12px;
   background: var(--adm-color-fill-content);
   color: var(--adm-color-danger);
   border-radius: 10px;
   font-size: 14px;
 }
-.batch-matrix-section {
+.batchMatrixSection {
   --matrix-existing-background: #eef2ff;
   --matrix-existing-color: #4338ca;
   --matrix-new-background: #ecfdf5;
   --matrix-new-color: #146c55;
   margin-top: 20px;
 }
-.batch-matrix-heading {
+.batchMatrixHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
 }
-.batch-matrix-heading h3 {
+.batchMatrixHeading h3 {
   margin: 0;
   font-size: 16px;
 }
-.batch-matrix-heading h3 span {
+.batchMatrixHeading h3 span {
   font-size: 13px;
   color: var(--muted);
   font-weight: 400;
   margin-left: 6px;
 }
-.batch-matrix-scroll {
+.batchMatrixScroll {
   --matrix-axis-width: 56px;
   --matrix-cell-width: 74px;
   --matrix-header-height: 36px;
@@ -56,13 +56,13 @@
   border-radius: 12px;
   overscroll-behavior-x: contain;
 }
-.batch-matrix-table {
+.batchMatrixTable {
   border-spacing: 0;
   table-layout: fixed;
   font-size: 14px;
 }
-.batch-matrix-table th,
-.batch-matrix-table td {
+.batchMatrixTable th,
+.batchMatrixTable td {
   box-sizing: border-box;
   height: var(--matrix-row-height);
   padding: 4px;
@@ -72,25 +72,25 @@
   white-space: nowrap;
   overflow: hidden;
 }
-.batch-matrix-table th {
+.batchMatrixTable th {
   position: relative;
   padding: 0;
   background: var(--adm-color-fill-content);
   font-weight: 500;
 }
-.batch-matrix-table thead th {
+.batchMatrixTable thead th {
   height: var(--matrix-header-height);
 }
-.batch-matrix-table td {
+.batchMatrixTable td {
   position: relative;
 }
-.batch-matrix-existing-cell {
+.batchMatrixExistingCell {
   background: var(--matrix-existing-background);
 }
-.batch-matrix-new-cell {
+.batchMatrixNewCell {
   background: var(--matrix-new-background);
 }
-.batch-matrix-table .batch-matrix-room-button {
+.batchMatrixTable .batchMatrixRoomButton {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -99,7 +99,7 @@
   border-radius: 0;
   padding: 0;
 }
-.batch-matrix-table th > button {
+.batchMatrixTable th > button {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -108,52 +108,52 @@
   border-radius: 0;
   padding: 0 2px;
 }
-.batch-matrix-table tr > :first-child {
+.batchMatrixTable tr > :first-child {
   position: sticky;
   left: 0;
   z-index: 1;
 }
-.batch-matrix-table tr > :last-child {
+.batchMatrixTable tr > :last-child {
   border-right: 0;
 }
-.batch-matrix-table tr:last-child td,
-.batch-matrix-table tbody tr:last-child th {
+.batchMatrixTable tr:last-child td,
+.batchMatrixTable tbody tr:last-child th {
   border-bottom: 0;
 }
-.batch-matrix-room {
+.batchMatrixRoom {
   display: block;
   padding: 2px 4px;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.batch-matrix-room-number {
+.batchMatrixRoomNumber {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.batch-matrix-room.is-existing {
+.batchMatrixRoom.isExisting {
   color: var(--matrix-existing-color);
 }
-.batch-matrix-room.is-new {
+.batchMatrixRoom.isNew {
   color: var(--matrix-new-color);
 }
-.batch-matrix-existing-label {
+.batchMatrixExistingLabel {
   display: block;
   font-size: 10px;
   font-weight: 400;
   line-height: 16px;
 }
-.batch-existing-rooms h4 {
+.batchExistingRooms h4 {
   margin: 16px 0 8px;
   font-size: 14px;
 }
-.batch-existing-rooms > div {
+.batchExistingRooms > div {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-.batch-existing-rooms > div > span {
+.batchExistingRooms > div > span {
   padding: 8px 10px;
   background: var(--matrix-existing-background);
   border: 0;
@@ -162,36 +162,36 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.batch-matrix-legend {
+.batchMatrixLegend {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   margin: 12px 0;
   font-size: 12px;
 }
-.batch-matrix-legend > span {
+.batchMatrixLegend > span {
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.batch-matrix-legend > span::before {
+.batchMatrixLegend > span::before {
   content: '';
   width: 10px;
   height: 10px;
   border-radius: 3px;
   background: currentColor;
 }
-.batch-matrix-legend .is-existing {
+.batchMatrixLegend .isExisting {
   color: var(--matrix-existing-color);
 }
-.batch-matrix-legend .is-new {
+.batchMatrixLegend .isNew {
   color: var(--matrix-new-color);
 }
-.batch-matrix-add-buttons {
+.batchMatrixAddButtons {
   display: flex;
   gap: 12px;
 }
-.batch-prefix-field {
+.batchPrefixField {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
@@ -200,21 +200,21 @@
   color: var(--muted);
   font-size: 14px;
 }
-.batch-add-form {
+.batchAddForm {
   padding: 14px 12px;
   border: 1px solid var(--line);
   border-radius: 12px;
 }
-.batch-add-form-actions {
+.batchAddFormActions {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 16px;
 }
-.batch-number-picker + .batch-number-picker {
+.batchNumberPicker + .batchNumberPicker {
   margin-top: 20px;
 }
-.batch-number-picker-heading {
+.batchNumberPickerHeading {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -222,11 +222,11 @@
   gap: 8px;
   font-size: 14px;
 }
-.batch-number-picker-heading span {
+.batchNumberPickerHeading span {
   color: var(--muted);
   font-size: 12px;
 }
-.batch-number-picker-navigation {
+.batchNumberPickerNavigation {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -235,9 +235,9 @@
   font-size: 13px;
   color: var(--muted);
 }
-.batch-number-picker-all {
+.batchNumberPickerAll {
   margin-bottom: 12px;
 }
-.batch-matrix-empty {
+.batchMatrixEmpty {
   color: var(--adm-color-light);
 }

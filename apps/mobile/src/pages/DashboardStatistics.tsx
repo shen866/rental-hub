@@ -4,6 +4,8 @@ import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import MonthField from '../components/MonthField';
 import DashboardProgress from './DashboardProgress';
 import { formatMoney } from '../lib/format';
+import dashboardStatsStyles from './DashboardStatistics.module.css';
+import metricStyles from '../styles/metric.module.css';
 
 /** 同一统计卡片展示所选月份指标、口径说明及经营进度。 */
 export default function DashboardStatistics({
@@ -25,19 +27,20 @@ export default function DashboardStatistics({
 }) {
   const navigate = useNavigate();
   return (
-    <section className="summary-hero dashboard-finance">
-      <div className="dashboard-finance-heading">
+    <section className={dashboardStatsStyles.dashboardFinance}>
+      <div className={dashboardStatsStyles.dashboardFinanceHeading}>
         <div>
-          <div className="summary-hero-label">经营毛利</div>
-          <div className="summary-hero-value">
+          <div className={metricStyles.summaryHeroLabel}>经营毛利</div>
+          <div className={metricStyles.summaryHeroValue}>
             {canViewLedger ? formatMoney(data?.grossProfit) : '—'}
           </div>
         </div>
         <MonthField
+          variant="inverse"
           value={month}
           onChange={onMonthChange}
           help={
-            <section className="dashboard-period-help">
+            <section className={dashboardStatsStyles.dashboardPeriodHelp}>
               <h3>月份如何统计？</h3>
               <p>
                 所选月份为自然月（每月 1
@@ -55,51 +58,53 @@ export default function DashboardStatistics({
           }
         />
       </div>
-      <div className="summary-hero-grid dashboard-finance-primary">
-        <div className="metric">
-          <span className="metric-label">所选月应收</span>
-          <strong className="metric-value">
+      <div
+        className={`${metricStyles.summaryHeroGrid} ${dashboardStatsStyles.dashboardFinancePrimary}`}
+      >
+        <div className={metricStyles.metric}>
+          <span className={metricStyles.metricLabel}>所选月应收</span>
+          <strong className={metricStyles.metricValue}>
             {canViewLedger ? formatMoney(data?.receivable) : '—'}
           </strong>
         </div>
-        <div className="metric">
-          <span className="metric-label">所选月已收</span>
-          <strong className="metric-value">
+        <div className={metricStyles.metric}>
+          <span className={metricStyles.metricLabel}>所选月已收</span>
+          <strong className={metricStyles.metricValue}>
             {canViewBills ? formatMoney(monthCollected) : '—'}
           </strong>
         </div>
-        <div className="metric">
-          <span className="metric-label">当前待收</span>
-          <strong className="metric-value">
+        <div className={metricStyles.metric}>
+          <span className={metricStyles.metricLabel}>当前待收</span>
+          <strong className={metricStyles.metricValue}>
             {canViewBills ? formatMoney(pendingAmount) : '—'}
           </strong>
         </div>
       </div>
-      <div className="dashboard-more-metrics">
-        <div className="summary-hero-grid">
-          <div className="metric">
-            <span className="metric-label">所选月应付</span>
-            <strong className="metric-value">
+      <div className={dashboardStatsStyles.dashboardMoreMetrics}>
+        <div className={metricStyles.summaryHeroGrid}>
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>所选月应付</span>
+            <strong className={metricStyles.metricValue}>
               {canViewLedger ? formatMoney(data?.payable) : '—'}
             </strong>
           </div>
-          <div className="metric">
-            <span className="metric-label">出租房间</span>
-            <strong className="metric-value">
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>出租房间</span>
+            <strong className={metricStyles.metricValue}>
               {canViewLedger
                 ? `${data?.occupiedRoomCount ?? 0}/${data?.totalRoomCount ?? 0}`
                 : '—'}
             </strong>
           </div>
-          <div className="metric">
-            <span className="metric-label">空置成本</span>
-            <strong className="metric-value">
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>空置成本</span>
+            <strong className={metricStyles.metricValue}>
               {canViewLedger ? formatMoney(data?.vacancyCost) : '—'}
             </strong>
           </div>
-          <div className="metric">
-            <span className="metric-label">水电差价</span>
-            <strong className="metric-value">
+          <div className={metricStyles.metric}>
+            <span className={metricStyles.metricLabel}>水电差价</span>
+            <strong className={metricStyles.metricValue}>
               {canViewLedger ? formatMoney(data?.utilityDiff) : '—'}
             </strong>
           </div>
@@ -108,7 +113,7 @@ export default function DashboardStatistics({
       {canViewLedger && <DashboardProgress overview={data} />}
       {canViewLedger && (
         <Button
-          className="dashboard-operations-entry"
+          className={dashboardStatsStyles.dashboardOperationsEntry}
           block
           color="primary"
           fill="outline"

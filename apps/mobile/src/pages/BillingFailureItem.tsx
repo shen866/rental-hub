@@ -1,4 +1,7 @@
 import { Button, Toast } from 'antd-mobile';
+import dashboardBillingStyles from './DashboardBillingFailures.module.css';
+import layoutStyles from '../styles/layout.module.css';
+import recordStyles from '../styles/record.module.css';
 import {
   useBillsControllerRetryFailure,
   useExpensesControllerRetryFailure,
@@ -41,22 +44,24 @@ export default function BillingFailureItem({
   const retry = kind === 'RECEIVABLE' ? billsRetry : expensesRetry;
 
   return (
-    <div className="record-row">
-      <strong className="record-row-title">
+    <div className={recordStyles.recordRow}>
+      <strong className={recordStyles.recordRowTitle}>
         {target} {record.targetId.slice(0, 8)}
       </strong>
-      <p className="record-row-description">
+      <p className={recordStyles.recordRowDescription}>
         出账截至 {formatDate(record.throughDate)}
       </p>
-      <p className="record-row-description billing-failure-reason">
+      <p
+        className={`${recordStyles.recordRowDescription} ${dashboardBillingStyles.billingFailureReason}`}
+      >
         <strong>失败原因：</strong>
         {formatBillingFailureReason(record.error)}
       </p>
-      <p className="record-row-description">
+      <p className={recordStyles.recordRowDescription}>
         失败时间 {formatDateTime(record.createdAt)}
       </p>
       {canManage && (
-        <div className="card-actions">
+        <div className={layoutStyles.cardActions}>
           <Button
             size="small"
             color="primary"

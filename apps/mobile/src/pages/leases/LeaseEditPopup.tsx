@@ -11,6 +11,7 @@ import { leasesControllerUpdate } from '@rental-hub/api-client';
 import type { LeaseDetailResponseDto } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 interface EditForm {
   fees?: LeaseFeeFormValue[];
@@ -67,13 +68,13 @@ export default function LeaseEditPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">变更合同</h2>
-        <p className="popup-subtitle">变更将保留历史条款记录</p>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>变更合同</h2>
+        <p className={popupStyles.popupSubtitle}>变更将保留历史条款记录</p>
         <Form
           initialValues={initialValues}
           onFinish={(values: EditForm) => void mutation.mutateAsync(values)}

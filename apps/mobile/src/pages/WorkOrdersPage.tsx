@@ -20,6 +20,10 @@ import { formatDateTime, formatMoney, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import WorkOrderRoomField from './work-orders/WorkOrderRoomField';
+import layoutStyles from '../styles/layout.module.css';
+import metricStyles from '../styles/metric.module.css';
+import popupStyles from '../styles/popup.module.css';
+import recordStyles from '../styles/record.module.css';
 
 type EditorMode = 'create' | 'assign' | 'complete' | null;
 
@@ -107,12 +111,12 @@ export default function WorkOrdersPage() {
 
   if (!canView) {
     return (
-      <div className="page">
+      <div className={layoutStyles.page}>
         <ModuleHeader module="rental" />
         <Section>
           {canManage && canViewRooms ? (
             <>
-              <p className="empty-hint">
+              <p className={layoutStyles.emptyHint}>
                 当前账号可登记工单，但没有查看已有工单的权限。
               </p>
               <Button color="primary" onClick={() => open('create')}>
@@ -120,7 +124,7 @@ export default function WorkOrdersPage() {
               </Button>
             </>
           ) : (
-            <p className="empty-hint">
+            <p className={layoutStyles.emptyHint}>
               {canManage
                 ? '登记工单还需要房间查看权限。'
                 : '当前账号没有查看工单的权限。'}
@@ -132,11 +136,11 @@ export default function WorkOrdersPage() {
           onClose={() => open(null)}
           onMaskClick={() => open(null)}
           showCloseButton
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">登记工单</h2>
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>登记工单</h2>
             <Form
               key={mode ?? 'closed'}
               onFinish={submit}
@@ -179,11 +183,11 @@ export default function WorkOrdersPage() {
   }
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      <div className="list-content">
-        <div className="page-actions">
-          <span className="metric-label">{items.length} 条</span>
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageActions}>
+          <span className={metricStyles.metricLabel}>{items.length} 条</span>
           {canManage && canViewRooms && (
             <Button size="small" color="primary" onClick={() => open('create')}>
               登记工单
@@ -191,7 +195,7 @@ export default function WorkOrdersPage() {
           )}
         </div>
         {canManage && !canViewRooms && (
-          <p className="empty-hint">
+          <p className={layoutStyles.emptyHint}>
             登记工单还需要房间查看权限，当前账号仍可处理已有工单。
           </p>
         )}
@@ -202,7 +206,7 @@ export default function WorkOrdersPage() {
           emptyDescription="登记 → 派单 → 完工 → 费用归属。费用可由经营方或租客承担。"
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {items.map((order) => (
               <EntityCard
                 key={order.id}
@@ -249,12 +253,12 @@ export default function WorkOrdersPage() {
                   )
                 }
               >
-                <div className="record-row-description">
+                <div className={recordStyles.recordRowDescription}>
                   {order.assignee ? `执行人：${order.assignee} · ` : ''}
                   {formatDateTime(order.createdAt)}
                 </div>
                 {order.status === 'COMPLETED' && (
-                  <div className="record-row-description">
+                  <div className={recordStyles.recordRowDescription}>
                     费用 {formatMoney(order.cost)} · 承担方{' '}
                     {order.costBearer === 'TENANT' ? '租客' : '经营方'}
                   </div>
@@ -269,11 +273,11 @@ export default function WorkOrdersPage() {
         onClose={() => open(null)}
         onMaskClick={() => open(null)}
         showCloseButton
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>
             {mode === 'create'
               ? '登记工单'
               : mode === 'assign'
@@ -364,16 +368,16 @@ export default function WorkOrdersPage() {
           onClose={() => setSelected(null)}
           onMaskClick={() => setSelected(null)}
           showCloseButton
-          bodyClassName="bottom-sheet-body"
+          bodyClassName={`${popupStyles.bottomSheetBody}`}
           destroyOnClose
         >
-          <div className="form-popup">
-            <h2 className="popup-title">工单操作</h2>
+          <div className={popupStyles.formPopup}>
+            <h2 className={popupStyles.popupTitle}>工单操作</h2>
             <p>
               {selected.room.apartment?.name} · {selected.room.roomNo} ·{' '}
               {selected.description}
             </p>
-            <div className="inline-actions">
+            <div className={layoutStyles.inlineActions}>
               {canManage && selected.status === 'REPORTED' && (
                 <Button
                   color="primary"

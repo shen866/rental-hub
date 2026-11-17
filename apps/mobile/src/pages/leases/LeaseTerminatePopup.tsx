@@ -11,6 +11,7 @@ import type {
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
 import { getErrorMessage, today } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 interface TerminateForm {
   terminateDate: string;
@@ -63,13 +64,13 @@ export default function LeaseTerminatePopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">发起退租</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>发起退租</h2>
+        <p className={popupStyles.popupSubtitle}>
           提交后合同进入待退房，需在验收结算后完成退租。
         </p>
         <DescriptionList

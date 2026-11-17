@@ -25,6 +25,8 @@ import Section from '../../components/Section';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
 import BillReceivablesCard from './BillReceivablesCard';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
 
 const tabs = [
   { key: 'ALL', title: '未结应收' },
@@ -107,16 +109,16 @@ export default function BillsPage() {
   };
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
       {canView && <BillReceivablesCard />}
       {!canView ? (
         <Section>
-          <p className="empty-hint">当前账号没有查看账单的权限。</p>
+          <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
         </Section>
       ) : (
         <>
-          <div className="page-title">
+          <div className={layoutStyles.pageTitle}>
             <ViewSwitch<typeof viewMode>
               label="账单显示方式"
               value={viewMode}
@@ -126,7 +128,7 @@ export default function BillsPage() {
                 { value: 'lease', label: '按租约汇总' },
               ]}
             />
-            <div className="inline-actions">
+            <div className={layoutStyles.inlineActions}>
               {viewMode === 'lease' ? (
                 <strong>{overdue ? '逾期租约' : '所有未结租约'}</strong>
               ) : leaseIdFilter ? (
@@ -167,7 +169,7 @@ export default function BillsPage() {
               )}
             </div>
           </div>
-          <div className="filter-panel">
+          <div className={layoutStyles.filterPanel}>
             {canManage &&
               viewMode === 'bill' &&
               status === 'PENDING' &&
@@ -227,7 +229,7 @@ export default function BillsPage() {
                 empty={!bills.length}
                 onRetry={() => void query.refetch()}
               >
-                <div className="entity-list">
+                <div className={layoutStyles.entityList}>
                   {bills.map((bill) => (
                     <EntityCard
                       key={bill.id}
@@ -244,24 +246,30 @@ export default function BillsPage() {
                       ariaLabel={`查看账单${bill.name ?? bill.ref}`}
                       opensDialog
                     >
-                      <div className="entity-metrics">
-                        <div className="metric">
-                          <span className="metric-label">账单金额</span>
-                          <strong className="metric-value">
+                      <div className={metricStyles.entityMetrics}>
+                        <div className={metricStyles.metric}>
+                          <span className={metricStyles.metricLabel}>
+                            账单金额
+                          </span>
+                          <strong className={metricStyles.metricValue}>
                             {formatMoney(bill.totalAmount)}
                           </strong>
                         </div>
-                        <div className="metric">
-                          <span className="metric-label">已收金额</span>
-                          <strong className="metric-value">
+                        <div className={metricStyles.metric}>
+                          <span className={metricStyles.metricLabel}>
+                            已收金额
+                          </span>
+                          <strong className={metricStyles.metricValue}>
                             {formatMoney(bill.paidAmount)}
                           </strong>
                         </div>
-                        <div className="metric">
-                          <span className="metric-label">
+                        <div className={metricStyles.metric}>
+                          <span className={metricStyles.metricLabel}>
                             {bill.totalAmount < 0 ? '待退金额' : '待收余额'}
                           </span>
-                          <strong className="metric-value income">
+                          <strong
+                            className={`${metricStyles.metricValue} ${metricStyles.income}`}
+                          >
                             {formatMoney(
                               bill.totalAmount < 0
                                 ? Math.max(

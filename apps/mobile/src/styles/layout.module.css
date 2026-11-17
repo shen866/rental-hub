@@ -1,0 +1,121 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+.pageTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0;
+}
+
+.pageActions {
+  --field-trigger-text-margin-inline-end: auto;
+  --metric-label-margin-inline-end: auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pageActions > button {
+  white-space: nowrap;
+}
+
+.entityList {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.filterPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.listContent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.filterRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.filterControls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dateFilterField {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.formFieldLabel {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cardActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.inlineActions button,
+.cardActions button {
+  flex-shrink: 0;
+  font-size: 13px;
+  min-height: 32px;
+}
+
+.emptyHint {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.emptyHint + button {
+  margin-top: 12px;
+}
+
+.personPickerField {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.personPickerField > :first-child {
+  flex: 1;
+}
+
+.personPickerField > button:last-of-type {
+  flex-shrink: 0;
+}

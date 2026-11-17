@@ -4,6 +4,7 @@ import { Input } from '../../../components/FieldControls';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
 import { getMatrixAxes, type RoomMatrix } from './room-drafts';
+import batchRoomsStyles from './batch-rooms.module.css';
 
 /** 在矩阵上方提供追加房间入口和统一前缀。 */
 export default function BatchRoomsSetup({
@@ -23,8 +24,8 @@ export default function BatchRoomsSetup({
     onFormOpenChange(next !== null);
   };
   return (
-    <section className="batch-matrix-setup">
-      <div className="batch-matrix-add-buttons">
+    <section>
+      <div className={batchRoomsStyles.batchMatrixAddButtons}>
         <Button
           color="primary"
           fill={mode === 'floors' ? 'solid' : 'outline'}
@@ -42,7 +43,7 @@ export default function BatchRoomsSetup({
           添加编号
         </Button>
       </div>
-      <label className="batch-prefix-field">
+      <label className={batchRoomsStyles.batchPrefixField}>
         前缀（选填）
         <Input
           aria-label="前缀"

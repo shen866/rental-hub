@@ -16,6 +16,8 @@ import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import MasterLeaseSignPopup from './MasterLeaseSignPopup';
+import apartmentStyles from './apartment-detail.module.css';
+import layoutStyles from '../../styles/layout.module.css';
 
 /** 公寓资料卡片内的拿房合同摘要，优先展示当前合同。 */
 export default function MasterLeaseSummary({
@@ -49,9 +51,12 @@ export default function MasterLeaseSummary({
   const current =
     contracts.find((item) => item.status === 'ACTIVE') ?? contracts[0];
   return (
-    <section className="apartment-contract-summary" aria-label="公寓合同信息">
-      <div className="apartment-contract-heading">
-        <div className="apartment-title-with-status">
+    <section
+      className={apartmentStyles.apartmentContractSummary}
+      aria-label="公寓合同信息"
+    >
+      <div className={apartmentStyles.apartmentContractHeading}>
+        <div className={apartmentStyles.apartmentTitleWithStatus}>
           <h3>合同信息</h3>
           {current && (
             <StatusTag
@@ -69,7 +74,9 @@ export default function MasterLeaseSummary({
         )}
       </div>
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看拿房合同的权限。</p>
+        <p className={layoutStyles.emptyHint}>
+          当前账号没有查看拿房合同的权限。
+        </p>
       ) : (
         <AsyncContent
           loading={query.isLoading}
@@ -98,7 +105,7 @@ export default function MasterLeaseSummary({
         </AsyncContent>
       )}
       {canView && !hasBlockingContract && canManage && canViewLandlords && (
-        <div className="card-actions">
+        <div className={layoutStyles.cardActions}>
           <Button size="small" color="primary" onClick={() => setSigning(true)}>
             录入拿房合同
           </Button>

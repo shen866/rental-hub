@@ -3,6 +3,9 @@ import { SearchBar } from './FieldControls';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import AsyncContent from './AsyncContent';
 import FieldTrigger from './FieldTrigger';
+import entityPickerStyles from './EntityPicker.module.css';
+import layoutStyles from '../styles/layout.module.css';
+import popupStyles from '../styles/popup.module.css';
 
 type EntityOption = { label: string; value: string };
 
@@ -76,16 +79,16 @@ export default function EntityPicker({
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
         showCloseButton
-        bodyClassName="bottom-sheet-body bottom-sheet-body-list"
+        bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
         destroyOnClose
       >
         <div
-          className="entity-picker-panel"
+          className={entityPickerStyles.entityPickerPanel}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
         >
-          <h2 id={titleId} className="popup-title">
+          <h2 id={titleId} className={popupStyles.popupTitle}>
             {title}
           </h2>
           <SearchBar
@@ -93,7 +96,10 @@ export default function EntityPicker({
             value={keyword}
             onChange={search}
           />
-          <div ref={optionsRef} className="entity-picker-options">
+          <div
+            ref={optionsRef}
+            className={entityPickerStyles.entityPickerOptions}
+          >
             <AsyncContent loading={loading} error={error} onRetry={onRetry}>
               <CheckList
                 value={clearable && !value.length ? [''] : value}
@@ -112,7 +118,9 @@ export default function EntityPicker({
                 ))}
               </CheckList>
               {!filtered.length && (
-                <p className="empty-hint picker-empty">
+                <p
+                  className={`${layoutStyles.emptyHint} ${entityPickerStyles.pickerEmpty}`}
+                >
                   {keyword ? '没有匹配的选项' : '暂无可选项'}
                 </p>
               )}

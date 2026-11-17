@@ -5,7 +5,7 @@ import DescriptionList from '../../components/DescriptionList';
 import MonthField from '../../components/MonthField';
 import Section from '../../components/Section';
 import { currentMonth, formatMoney } from '../../lib/format';
-import '../../components/finance-summary-card.css';
+import financeSummaryStyles from '../../components/FinanceSummaryCard.module.css';
 
 export default function ExpenseSummaryCard({
   apartmentId,
@@ -22,10 +22,17 @@ export default function ExpenseSummaryCard({
   return (
     <Section
       title="支出汇总"
-      className="finance-summary-card"
-      extra={<MonthField value={period} onChange={setPeriod} />}
+      className={financeSummaryStyles.financeSummaryCard}
+      extra={
+        <MonthField
+          className={financeSummaryStyles.monthField}
+          value={period}
+          onChange={setPeriod}
+        />
+      }
     >
       <AsyncContent
+        className={financeSummaryStyles.stateContainer}
         loading={query.isLoading}
         error={query.error}
         empty={!summary}
@@ -33,6 +40,7 @@ export default function ExpenseSummaryCard({
       >
         {summary && (
           <DescriptionList
+            className={financeSummaryStyles.descriptionGrid}
             items={[
               {
                 label: '房租应付',

@@ -26,6 +26,9 @@ import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 const PAGE_SIZE = 20;
 
@@ -93,8 +96,8 @@ export default function StaffPanel() {
 
   return (
     <>
-      <div className="list-content">
-        <div className="page-actions">
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.pageActions}>
           <Button
             size="small"
             fill="none"
@@ -110,7 +113,7 @@ export default function StaffPanel() {
           empty={!items.length}
           onRetry={() => void users.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {items.map((member) => (
               <EntityCard
                 key={member.id}
@@ -118,7 +121,7 @@ export default function StaffPanel() {
                 subtitle={member.phone}
                 status={
                   member.id === currentUser?.id ? (
-                    <span className="metric-label">当前用户</span>
+                    <span className={metricStyles.metricLabel}>当前用户</span>
                   ) : (
                     <Switch
                       checked={!member.disabledAt}
@@ -178,12 +181,12 @@ export default function StaffPanel() {
         visible={visible}
         onMaskClick={() => setVisible(false)}
         onClose={() => setVisible(false)}
-        bodyClassName="bottom-sheet-body"
+        bodyClassName={`${popupStyles.bottomSheetBody}`}
         showCloseButton
         destroyOnClose
       >
-        <div className="form-popup">
-          <h2 className="popup-title">添加系统成员</h2>
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>添加系统成员</h2>
           <Form
             onFinish={(values: MemberForm) =>
               add.mutate({

@@ -1,6 +1,8 @@
 import { Button, Form, Popup } from 'antd-mobile';
 import { Input } from '../components/FieldControls';
 import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
+import layoutStyles from '../styles/layout.module.css';
+import popupStyles from '../styles/popup.module.css';
 
 export type PersonFields = {
   name: string;
@@ -57,12 +59,12 @@ export default function PersonFormPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>
           {person
             ? `编辑${isLandlord ? '房东' : '租客'}`
             : `新增${isLandlord ? '房东' : '租客'}`}
@@ -74,7 +76,7 @@ export default function PersonFormPopup({
             void onSubmit(values).catch(() => undefined)
           }
           footer={
-            <div className="inline-actions">
+            <div className={layoutStyles.inlineActions}>
               {canManage && onRemove && (
                 <Button
                   color="danger"

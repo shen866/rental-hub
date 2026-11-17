@@ -9,6 +9,7 @@ import {
 } from '@rental-hub/api-client';
 import Section from '../components/Section';
 import { getErrorMessage } from '../lib/format';
+import layoutStyles from '../styles/layout.module.css';
 
 type SetupFields = {
   organizationName: string;
@@ -52,9 +53,9 @@ export default function SetupPage() {
   };
 
   return (
-    <div className="page setup-page">
+    <div className={`${layoutStyles.page} setup-page`}>
       <Section title="首次使用设置">
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           创建组织信息与首个管理员账号。初始化仅可执行一次。
         </p>
         <Form

@@ -5,6 +5,7 @@ import StatusTag from '../../components/StatusTag';
 import { apartmentStatusLabels } from '../../lib/labels';
 import ApartmentActions from './ApartmentActions';
 import MasterLeaseSummary from './MasterLeaseSummary';
+import apartmentStyles from './apartment-detail.module.css';
 
 /** 在同一张卡片中直接展示公寓基本资料和拿房合同。 */
 export default function ApartmentProfileCard({
@@ -23,7 +24,7 @@ export default function ApartmentProfileCard({
   return (
     <Section
       title={
-        <span className="apartment-title-with-status">
+        <span className={apartmentStyles.apartmentTitleWithStatus}>
           <span>公寓资料</span>
           <StatusTag
             status={apartment.status}

@@ -1,10 +1,10 @@
-.apartment-room-card {
+.apartmentRoomCard {
   --adm-card-body-padding-block: 8px;
   --adm-card-padding-inline: 10px;
   position: relative;
 }
 
-.apartment-room-open {
+.apartmentRoomOpen {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -15,20 +15,20 @@
   cursor: pointer;
 }
 
-.apartment-room-open:focus-visible {
+.apartmentRoomOpen:focus-visible {
   outline: 2px solid var(--adm-color-primary);
 }
 
-.apartment-room-layout {
+.apartmentRoomLayout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
 }
 
-.apartment-room-heading,
-.apartment-room-meta,
-.apartment-room-metrics {
+.apartmentRoomHeading,
+.apartmentRoomMeta,
+.apartmentRoomMetrics {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -38,22 +38,22 @@
   line-height: 18px;
 }
 
-.apartment-room-heading h3 {
+.apartmentRoomHeading h3 {
   color: var(--ink);
   font-size: 15px;
   line-height: 22px;
 }
 
-.apartment-room-meta {
+.apartmentRoomMeta {
   margin-top: 4px;
   align-items: center;
 }
 
-.apartment-room-actions {
+.apartmentRoomActions {
   position: relative;
   display: flex;
 }
 
-.apartment-room-chevron {
+.apartmentRoomChevron {
   color: var(--adm-color-light);
 }

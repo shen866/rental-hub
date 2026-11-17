@@ -17,6 +17,8 @@ import {
   today,
 } from '../../lib/format';
 import LeaseChargeForm from './LeaseChargeForm';
+import layoutStyles from '../../styles/layout.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 /** 展示已关联的周期服务并提供调价、停用操作。 */
 export default function LeaseChargesSection({
@@ -53,7 +55,7 @@ export default function LeaseChargesSection({
         error={summary.error}
         onRetry={() => void summary.refetch()}
       >
-        <div className="entity-list">
+        <div className={layoutStyles.entityList}>
           {summary.data?.data.charges.map((charge) => (
             <EntityCard
               key={charge.id}
@@ -93,7 +95,9 @@ export default function LeaseChargesSection({
               }
             >
               {charge.note && (
-                <p className="record-row-description">{charge.note}</p>
+                <p className={recordStyles.recordRowDescription}>
+                  {charge.note}
+                </p>
               )}
               <EntityMetrics
                 items={[

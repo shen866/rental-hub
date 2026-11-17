@@ -1,5 +1,5 @@
 import { Button } from 'antd-mobile';
-import './view-switch.css';
+import viewSwitchStyles from './ViewSwitch.module.css';
 
 /** 用并列按钮切换显示方式，并标识当前选项。 */
 export default function ViewSwitch<Value extends string>({
@@ -14,7 +14,11 @@ export default function ViewSwitch<Value extends string>({
   onChange: (value: Value) => void;
 }) {
   return (
-    <div className="view-switch" role="group" aria-label={label}>
+    <div
+      className={viewSwitchStyles.viewSwitch}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => (
         <Button
           key={option.value}

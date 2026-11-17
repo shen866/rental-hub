@@ -14,6 +14,7 @@ import RoomOverviewFilterDrawer, {
   type RoomOverviewFilters,
 } from './RoomOverviewFilterDrawer';
 import RoomOverviewGroups from './RoomOverviewGroups';
+import layoutStyles from '../../styles/layout.module.css';
 
 const PAGE_SIZE = 24;
 
@@ -62,10 +63,10 @@ export default function RoomOverviewPage() {
   if (availableTo) leasePeriod.set('availableTo', availableTo);
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <PageHeader title="房间速览" back="/" />
       {!canView ? (
-        <p className="empty-hint">当前账号没有查看房间的权限。</p>
+        <p className={layoutStyles.emptyHint}>当前账号没有查看房间的权限。</p>
       ) : (
         <>
           <RoomOverviewFilterDrawer

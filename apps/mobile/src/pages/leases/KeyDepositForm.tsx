@@ -7,6 +7,7 @@ import {
   leaseChargesControllerReturnKeys,
 } from '@rental-hub/api-client';
 import { formatMoney, getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 type KeyFormValues = { quantity: string; amount: string; note?: string };
 
@@ -57,12 +58,14 @@ export default function KeyDepositForm({
       onClose={mutation.isPending ? undefined : onClose}
       onMaskClick={mutation.isPending ? undefined : onClose}
       showCloseButton={!mutation.isPending}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className="form-popup">
-        <h2 className="popup-title">{issuing ? '发放钥匙' : '退还钥匙'}</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>
+          {issuing ? '发放钥匙' : '退还钥匙'}
+        </h2>
         {!issuing && (
-          <p className="popup-subtitle">
+          <p className={popupStyles.popupSubtitle}>
             {holding == null ? '历史钥匙数量未记录' : `未退回 ${holding} 把`}
             ，未退押金 {formatMoney(balance)}
           </p>

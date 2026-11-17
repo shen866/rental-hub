@@ -3,6 +3,8 @@ import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
+import recordStyles from '../../styles/record.module.css';
 import {
   buildModel,
   formatInvestmentMoney,
@@ -28,13 +30,13 @@ export default function InvestmentDetailPopup({
       visible={visible && Boolean(scenario)}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
       {scenario && model && (
-        <div className="form-popup">
-          <h2 className="popup-title">{scenario.name} · 测算结果</h2>
+        <div className={popupStyles.formPopup}>
+          <h2 className={popupStyles.popupTitle}>{scenario.name} · 测算结果</h2>
           <Section title="投资概览">
             <DescriptionList
               items={[
@@ -54,19 +56,19 @@ export default function InvestmentDetailPopup({
           </Section>
           <Collapse>
             <Collapse.Panel key="cashflow" title="年度现金流明细">
-              <div className="record-list">
+              <div className={recordStyles.recordList}>
                 {model.cashflows.map((row) => (
-                  <article className="record-row" key={row.year}>
-                    <div className="record-row-main">
+                  <article className={recordStyles.recordRow} key={row.year}>
+                    <div className={recordStyles.recordRowMain}>
                       <strong>第 {row.year} 年</strong>
                       <span>净现金流 {formatInvestmentMoney(row.netCF)}</span>
                     </div>
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       收入 {formatInvestmentMoney(row.revenue)} · 承包租金{' '}
                       {formatInvestmentMoney(row.landlordRent)} · 运营成本{' '}
                       {formatInvestmentMoney(row.opCost)}
                     </div>
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       NOI {formatInvestmentMoney(row.noi)} · 还本付息{' '}
                       {formatInvestmentMoney(row.debtService)} · 累计{' '}
                       {formatInvestmentMoney(row.cumulative)}

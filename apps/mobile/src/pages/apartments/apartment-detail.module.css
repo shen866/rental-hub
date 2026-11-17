@@ -1,4 +1,4 @@
-.apartment-detail-tabs {
+.apartmentDetailTabs {
   position: sticky;
   top: calc(
     var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
@@ -7,67 +7,77 @@
   z-index: 15;
   background: var(--page-bg);
 }
-.apartment-workbench {
+
+.apartmentWorkbench {
   display: grid;
   gap: var(--section-gap);
 }
-.apartment-contract-summary {
+
+.apartmentContractSummary {
   margin-top: 16px;
   padding-top: 16px;
   border-top: 1px solid var(--line);
 }
-.apartment-contract-heading {
+
+.apartmentContractHeading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 12px;
 }
-.apartment-contract-heading h3 {
+
+.apartmentContractHeading h3 {
   font-size: 14px;
   font-weight: 600;
 }
-.apartment-title-with-status {
+
+.apartmentTitleWithStatus {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   white-space: nowrap;
 }
-.apartment-icon-actions {
+
+.apartmentIconActions {
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  grid-column: 3;
+  justify-self: end;
 }
-.apartment-rooms-toolbar {
+
+.apartmentRoomsToolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 6px;
   margin-bottom: 12px;
 }
-.apartment-room-count {
+
+.apartmentRoomCount {
   font-size: 13px;
   color: var(--muted);
   white-space: nowrap;
 }
-.apartment-room-batch-action {
+
+.apartmentRoomBatchAction {
   justify-self: end;
 }
-.apartment-room-batch-action > button {
+
+.apartmentRoomBatchAction > button {
   padding: 8px 0;
   font-size: 12px;
   white-space: nowrap;
 }
-.apartment-expenses .section-heading {
+
+.apartmentExpensesHeading {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
 }
-.apartment-expense-count {
+
+.apartmentExpenseCount {
   grid-column: 2;
   font-size: 14px;
   white-space: nowrap;
-}
-.apartment-expenses .apartment-icon-actions {
-  grid-column: 3;
-  justify-self: end;
 }

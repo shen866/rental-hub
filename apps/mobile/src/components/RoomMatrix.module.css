@@ -1,10 +1,10 @@
-.room-matrix {
+.roomMatrix {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
   gap: 6px;
 }
 
-.room-cell {
+.roomCell {
   display: grid;
   align-content: center;
   justify-items: center;
@@ -19,7 +19,7 @@
   cursor: pointer;
 }
 
-.room-cell-heading {
+.roomCellHeading {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,45 +29,45 @@
   line-height: 18px;
 }
 
-.room-cell-heading strong {
+.roomCellHeading strong {
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.room-cell-heading svg {
+.roomCellHeading svg {
   flex-shrink: 0;
   color: var(--adm-color-warning);
   font-size: 12px;
 }
 
-.room-cell-status {
+.roomCellStatus {
   color: var(--muted);
   font-size: 11px;
   line-height: 15px;
 }
 
-.room-cell[data-rented='true'] {
+.roomCell[data-rented='true'] {
   border-color: #b9dfc8;
   background: #edf9f1;
 }
 
-.room-cell[data-rented='true'] .room-cell-status {
+.roomCell[data-rented='true'] .roomCellStatus {
   color: var(--adm-color-success);
 }
 
-.room-cell[data-maintaining='true'] {
+.roomCell[data-maintaining='true'] {
   border-color: #f2d49a;
 }
 
-.room-matrix[data-listing-info='true'] {
+.roomMatrix[data-listing-info='true'] {
   grid-template-columns: none;
   grid-auto-flow: column;
   grid-auto-columns: 80px;
 }
 
-.room-cell-rent {
+.roomCellRent {
   min-width: 0;
   color: var(--muted);
   font-size: 11px;

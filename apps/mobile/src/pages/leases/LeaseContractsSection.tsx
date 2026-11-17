@@ -16,6 +16,8 @@ import {
 import Section from '../../components/Section';
 import { getErrorMessage } from '../../lib/format';
 import { loadContractPhoto, readPhoto } from './contract-photo';
+import layoutStyles from '../../styles/layout.module.css';
+import metricStyles from '../../styles/metric.module.css';
 
 const MAX_CONTRACT_FILE_SIZE = 10 * 1024 * 1024;
 const ACCEPTED_CONTRACT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
@@ -125,12 +127,14 @@ export default function LeaseContractsSection({
         onDelete={deletePhoto}
       />
       {!tenantContracts.length && (
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           暂无合同照片{canManage ? '，点击上方添加图片' : ''}
         </p>
       )}
       {canManage && (
-        <p className="metric-label">支持 JPG、PNG、WEBP，每张不超过 10 MB</p>
+        <p className={metricStyles.metricLabel}>
+          支持 JPG、PNG、WEBP，每张不超过 10 MB
+        </p>
       )}
       {photos.some((photo) => photo.isError) && (
         <Button

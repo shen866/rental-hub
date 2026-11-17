@@ -1,0 +1,66 @@
+.dashboardFinance {
+  composes: summaryHero from '../styles/metric.module.css';
+  --metric-label-color: rgba(255, 255, 255, 0.68);
+  --metric-value-color: #fff;
+  --summary-label-color: rgba(255, 255, 255, 0.68);
+  --summary-value-font-size: 34px;
+  --summary-value-line-height: 42px;
+  --summary-value-margin: 5px 0 0;
+  --summary-value-letter-spacing: -0.7px;
+  padding: 20px;
+  padding-left: calc(20px + env(safe-area-inset-left, 0px));
+  padding-right: calc(20px + env(safe-area-inset-right, 0px));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.dashboardFinanceHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dashboardFinancePrimary {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.dashboardFinancePrimary > :last-child {
+  grid-column: auto;
+}
+
+.dashboardOperationsEntry {
+  margin-top: 20px;
+}
+
+.dashboardMoreMetrics {
+  margin-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.17);
+}
+
+.dashboardMoreMetrics > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+  padding: 12px 0 4px;
+}
+
+.dashboardPeriodHelp {
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.dashboardPeriodHelp p {
+  margin-top: 8px;
+}
+
+.dashboardPeriodHelp h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink);
+}

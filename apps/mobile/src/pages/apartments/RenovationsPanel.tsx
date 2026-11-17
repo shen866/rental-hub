@@ -14,6 +14,8 @@ import EntityCard from '../../components/EntityCard';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import RenovationCreatePopup from './RenovationCreatePopup';
+import layoutStyles from '../../styles/layout.module.css';
+import recordStyles from '../../styles/record.module.css';
 
 const labels: Record<string, string> = {
   PLANNED: '待开工',
@@ -85,7 +87,7 @@ export default function RenovationsPanel({
           emptyDescription="开工后仅所选房间在施工日期内不可出租；其他房间正常经营。"
           onRetry={() => void query.refetch()}
         >
-          <div className="entity-list">
+          <div className={layoutStyles.entityList}>
             {(query.data?.data ?? []).map((order) => (
               <EntityCard
                 key={order.id}
@@ -141,7 +143,7 @@ export default function RenovationsPanel({
                   )
                 }
               >
-                <p className="record-row-description">
+                <p className={recordStyles.recordRowDescription}>
                   影响房间：
                   {order.roomIds
                     .map(
@@ -157,7 +159,7 @@ export default function RenovationsPanel({
         </AsyncContent>
       )}
       {!canView && (
-        <p className="empty-hint">
+        <p className={layoutStyles.emptyHint}>
           当前账号可创建工程，但没有查看已有工程的权限。
         </p>
       )}

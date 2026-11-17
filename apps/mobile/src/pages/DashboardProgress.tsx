@@ -1,6 +1,7 @@
 import DashboardProgressLine from './DashboardProgressLine';
 import type { LedgerOverviewResponseDto } from '@rental-hub/api-client';
 import { formatMoney, formatPercent } from '../lib/format';
+import dashboardProgressStyles from './DashboardProgress.module.css';
 
 /** 工作台出租率和空置成本占比。 */
 export default function DashboardProgress({
@@ -20,10 +21,10 @@ export default function DashboardProgress({
 
   return (
     <section
-      className="dashboard-finance-progress"
+      className={dashboardProgressStyles.dashboardFinanceProgress}
       aria-label="出租率和空置成本占比"
     >
-      <div className="dashboard-progress-list">
+      <div className={dashboardProgressStyles.dashboardProgressList}>
         <DashboardProgressLine
           label="出租率"
           ratio={occupancyRatio}

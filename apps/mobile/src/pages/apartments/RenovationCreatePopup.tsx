@@ -9,6 +9,7 @@ import {
 import AsyncContent from '../../components/AsyncContent';
 import DateField from '../../components/DateField';
 import { getErrorMessage } from '../../lib/format';
+import popupStyles from '../../styles/popup.module.css';
 
 /** 在当前公寓内选择影响房间和日期，保存施工计划。 */
 export default function RenovationCreatePopup({
@@ -50,10 +51,10 @@ export default function RenovationCreatePopup({
       onMaskClick={close}
       showCloseButton={!create.isPending}
       destroyOnClose
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
     >
-      <div className="form-popup">
-        <h2 className="popup-title">创建装修或维护工程</h2>
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>创建装修或维护工程</h2>
         <AsyncContent
           loading={rooms.isLoading}
           error={rooms.data ? null : rooms.error}

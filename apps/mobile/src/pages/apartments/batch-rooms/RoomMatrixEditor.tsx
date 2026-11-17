@@ -1,6 +1,7 @@
 import MatrixRoomButton from './MatrixRoomButton';
 import { useState } from 'react';
 import { ActionSheet, Button } from 'antd-mobile';
+import batchRoomsStyles from './batch-rooms.module.css';
 import {
   getMatrixAxes,
   ROOM_NUMBER_WIDTH,
@@ -111,14 +112,17 @@ export default function RoomMatrixEditor({
         onRemove={() => onChange(removeMatrixDraft(matrix, cell))}
       />
     ) : (
-      <span className="batch-matrix-empty" aria-label="未添加房间">
+      <span
+        className={batchRoomsStyles.batchMatrixEmpty}
+        aria-label="未添加房间"
+      >
         —
       </span>
     );
   };
   return (
-    <section className="batch-matrix-section">
-      <div className="batch-matrix-heading">
+    <section className={batchRoomsStyles.batchMatrixSection}>
+      <div className={batchRoomsStyles.batchMatrixHeading}>
         <h3>
           房间矩阵{' '}
           <span>
@@ -138,21 +142,21 @@ export default function RoomMatrixEditor({
           ⇄ 换行列
         </Button>
       </div>
-      <div className="batch-matrix-legend">
-        <span className="is-existing">已有房间</span>
-        <span className="is-new">本次新增</span>
+      <div className={batchRoomsStyles.batchMatrixLegend}>
+        <span className={batchRoomsStyles.isExisting}>已有房间</span>
+        <span className={batchRoomsStyles.isNew}>本次新增</span>
       </div>
-      <p className="batch-rooms-hint">
+      <p className={batchRoomsStyles.batchRoomsHint}>
         点击新增房间、楼层或编号可移除本次新增的房间。
       </p>
       <div
-        className="batch-matrix-scroll"
+        className={batchRoomsStyles.batchMatrixScroll}
         tabIndex={0}
         role="region"
         aria-label="房间矩阵，可横向滚动"
       >
         <table
-          className="batch-matrix-table"
+          className={batchRoomsStyles.batchMatrixTable}
           style={{
             width: `calc(var(--matrix-axis-width) + ${columns.length} * var(--matrix-cell-width))`,
           }}
@@ -184,11 +188,11 @@ export default function RoomMatrixEditor({
                       occupied.get(
                         `${transposed ? column : row}:${transposed ? row : column}`,
                       )?.existingRooms?.length
-                        ? 'batch-matrix-existing-cell'
+                        ? `${batchRoomsStyles.batchMatrixExistingCell}`
                         : occupied.has(
                               `${transposed ? column : row}:${transposed ? row : column}`,
                             )
-                          ? 'batch-matrix-new-cell'
+                          ? `${batchRoomsStyles.batchMatrixNewCell}`
                           : undefined
                     }
                   >
@@ -204,9 +208,12 @@ export default function RoomMatrixEditor({
         </table>
       </div>
       {!!matrix.unmappedRooms.length && (
-        <section className="batch-existing-rooms" aria-label="其他已有房间">
+        <section
+          className={batchRoomsStyles.batchExistingRooms}
+          aria-label="其他已有房间"
+        >
           <h4>其他已有房间</h4>
-          <p className="batch-rooms-hint">
+          <p className={batchRoomsStyles.batchRoomsHint}>
             以下房间未设置楼层或使用自定义房号，按原房号显示。
           </p>
           <div>
@@ -220,7 +227,7 @@ export default function RoomMatrixEditor({
         </section>
       )}
       {!matrix.cells.length && !matrix.unmappedRooms.length && (
-        <p className="batch-rooms-hint">
+        <p className={batchRoomsStyles.batchRoomsHint}>
           点击“添加层”开始选择楼层和编号。空白格表示未添加房间。
         </p>
       )}

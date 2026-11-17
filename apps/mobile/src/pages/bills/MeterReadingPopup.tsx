@@ -11,6 +11,8 @@ import type {
   UtilityReadingContextDto,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 
 interface Readings {
   currentWater: string;
@@ -75,19 +77,21 @@ export default function MeterReadingPopup({
       visible={visible}
       onMaskClick={onClose}
       onClose={onClose}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">录入水电读数</h2>
-        <p className="popup-subtitle">{bill.name ?? bill.ref}</p>
-        <div className="popup-section">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
+        <p className={popupStyles.popupSubtitle}>{bill.name ?? bill.ref}</p>
+        <div className={popupStyles.popupSection}>
           {contextQuery.isLoading ? (
             <SpinLoading />
           ) : contextQuery.isError ? (
-            <div className="inline-actions">
-              <p className="popup-subtitle popup-subtitle-flat">
+            <div className={layoutStyles.inlineActions}>
+              <p
+                className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
+              >
                 上期读数加载失败：{getErrorMessage(contextQuery.error)}
               </p>
               <Button
@@ -100,7 +104,9 @@ export default function MeterReadingPopup({
               </Button>
             </div>
           ) : (
-            <p className="popup-subtitle popup-subtitle-flat">
+            <p
+              className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
+            >
               上期水表（{context?.previousMonth}）：
               {previousText(context?.previousWater, '吨')}
               <br />

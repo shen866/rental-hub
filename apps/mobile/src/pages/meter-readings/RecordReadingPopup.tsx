@@ -13,6 +13,7 @@ import {
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import popupStyles from '../../styles/popup.module.css';
 type ReadingTask = MeterReadingTaskDto | MasterLeaseReadingTaskDto;
 type ReadingForm = {
   waterValue: string;
@@ -123,13 +124,13 @@ export default function RecordReadingPopup({
       visible
       onClose={() => onClose()}
       onMaskClick={() => onClose()}
-      bodyClassName="bottom-sheet-body"
+      bodyClassName={`${popupStyles.bottomSheetBody}`}
       showCloseButton
       destroyOnClose
     >
-      <div className="form-popup">
-        <h2 className="popup-title">录入水电读数</h2>
-        <p className="popup-subtitle">
+      <div className={popupStyles.formPopup}>
+        <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
+        <p className={popupStyles.popupSubtitle}>
           {'roomNo' in task
             ? `${task.apartmentName} · ${task.roomNo}`
             : task.apartmentName}{' '}

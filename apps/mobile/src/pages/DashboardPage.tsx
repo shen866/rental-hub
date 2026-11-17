@@ -16,6 +16,8 @@ import { currentMonth, formatMoney } from '../lib/format';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
+import dashboardPageStyles from './DashboardPage.module.css';
+import layoutStyles from '../styles/layout.module.css';
 
 /** 工作台：本月经营概览、待办和快捷入口。 */
 export default function DashboardPage() {
@@ -69,7 +71,9 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="page dashboard-page">
+    <div
+      className={`${layoutStyles.page} ${dashboardPageStyles.dashboardPage}`}
+    >
       <DashboardStatisticsDrawer>
         <AsyncContent
           loading={loading}
@@ -92,7 +96,7 @@ export default function DashboardPage() {
       <DashboardReminders />
       {canViewBills && (overdueData?.totalCount ?? 0) > 0 && (
         <button
-          className="notice-card"
+          className={dashboardPageStyles.noticeCard}
           onClick={() => void navigate('/bills?overdue=1')}
         >
           <BillOutline />

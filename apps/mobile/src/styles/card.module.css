@@ -1,0 +1,5 @@
+.card {
+  border: 1px solid rgba(23, 37, 54, 0.045);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}

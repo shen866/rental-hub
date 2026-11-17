@@ -18,6 +18,8 @@ import { formatDate, formatMoney } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
+import layoutStyles from '../../styles/layout.module.css';
+import recordStyles from '../../styles/record.module.css';
 import {
   leaseSegments,
   matchesLeaseSegment,
@@ -102,10 +104,10 @@ export default function LeasesPage() {
   }));
 
   return (
-    <div className="page">
+    <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
       {(canFilterByApartment || canOpenRoomOverview) && (
-        <div className="page-actions">
+        <div className={layoutStyles.pageActions}>
           {canFilterByApartment && (
             <EntityPicker
               title="公寓"
@@ -134,18 +136,20 @@ export default function LeasesPage() {
       {!canView ? (
         <Section>
           {canOpenRoomOverview ? (
-            <p className="empty-hint">
+            <p className={layoutStyles.emptyHint}>
               当前账号可新建租约，但没有查看现有租约的权限。
             </p>
           ) : (
-            <p className="empty-hint">当前账号没有查看租约的权限。</p>
+            <p className={layoutStyles.emptyHint}>
+              当前账号没有查看租约的权限。
+            </p>
           )}
         </Section>
       ) : (
         <>
           {canViewBills && pendingByLease.error && (
             <Section title="待收汇总">
-              <p className="empty-hint">待收数据加载失败。</p>
+              <p className={layoutStyles.emptyHint}>待收数据加载失败。</p>
               <Button
                 size="small"
                 onClick={() => void pendingByLease.refetch()}
@@ -154,7 +158,7 @@ export default function LeasesPage() {
               </Button>
             </Section>
           )}
-          <div className="filter-panel">
+          <div className={layoutStyles.filterPanel}>
             <SearchBar
               placeholder="搜索房间号、公寓或租客"
               value={keyword}
@@ -183,7 +187,7 @@ export default function LeasesPage() {
             empty={!leases.length}
             onRetry={() => void query.refetch()}
           >
-            <div className="entity-list">
+            <div className={layoutStyles.entityList}>
               {leases.map((lease) => (
                 <EntityCard
                   key={lease.id}
@@ -200,7 +204,7 @@ export default function LeasesPage() {
                   ariaLabel={`查看合同${lease.ref}`}
                 >
                   {canViewBills && pendingMap.get(lease.id) && (
-                    <div className="record-row-description">
+                    <div className={recordStyles.recordRowDescription}>
                       待收 {formatMoney(pendingMap.get(lease.id)?.pending)}
                       {pendingMap.get(lease.id)?.hasOverdue
                         ? ` · 已逾期 ${pendingMap.get(lease.id)?.overdueDays ?? 0} 天`
@@ -230,7 +234,7 @@ export default function LeasesPage() {
                       'TERMINATED',
                     ].includes(lease.status) &&
                     (pendingMap.get(lease.id)?.collectible ?? 0) > 0 && (
-                      <div className="card-actions">
+                      <div className={layoutStyles.cardActions}>
                         <Button
                           size="small"
                           color="primary"
