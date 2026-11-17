@@ -16,7 +16,7 @@
     calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
     var(--page-header-block-padding)
     calc(var(--page-gutter) + env(safe-area-inset-left, 0px));
-  background: var(--page-bg);
+  background: var(--page-header-background, var(--page-bg));
 }
 
 .pageHeader h1 {
@@ -40,6 +40,12 @@
 
 .pageHeaderNav {
   --height: var(--page-header-nav-height);
+}
+
+.pageHeaderNav.titleOnLeft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  padding-inline: 0;
 }
 
 .pageHeader.withModuleNav {

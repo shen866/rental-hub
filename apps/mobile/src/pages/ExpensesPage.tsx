@@ -2,7 +2,7 @@ import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector, Tabs } from '../components/FieldControls';
+import { Input, Selector } from '../components/FieldControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -24,6 +24,8 @@ import EntityMetrics from '../components/EntityMetrics';
 import EntityCard from '../components/EntityCard';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
+import StatusFilter from '../components/StatusFilter';
+import useListStatusCounts from '../hooks/useListStatusCounts';
 import { formatDate, formatMoney, getErrorMessage } from '../lib/format';
 import { expenseStatusLabels } from '../lib/labels';
 import { useAuth } from '../auth/AuthContext';
@@ -33,7 +35,6 @@ import ExpenseDetail from './expenses/ExpenseDetail';
 import ManualExpensePopup from './expenses/ManualExpensePopup';
 import { expensePaymentMethods } from './expenses/expense-payment-methods';
 import layoutStyles from '../styles/layout.module.css';
-import metricStyles from '../styles/metric.module.css';
 import popupStyles from '../styles/popup.module.css';
 
 type ExpenseAction = 'manual' | 'adjust' | 'pay' | 'recover' | 'utility' | null;
@@ -134,7 +135,17 @@ export default function ExpensesPage() {
     mutation: { onSuccess: refresh, onError },
   });
   const expenses = query.data?.data.items ?? [];
-  const total = query.data?.data.total ?? 0;
+  const statusCounts = useListStatusCounts(
+    views.map((item) => item.key),
+    (value) => ({
+      ...(value === 'UNPAID' ? { status: 'UNPAID' as const } : { view: value }),
+      apartmentId: apartmentId[0],
+      masterLeaseId: masterLeaseId[0],
+    }),
+    expensesControllerList,
+    getExpensesControllerListQueryKey,
+    canView,
+  );
   const submitPay = (values: {
     amount: string;
     method: string[];
@@ -243,7 +254,6 @@ export default function ExpensesPage() {
       <ExpenseSummaryCard apartmentId={apartmentId[0]} />
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageActions}>
-          <span className={metricStyles.metricLabel}>{total} 条</span>
           {canManage && canViewApartments && (
             <Button size="small" onClick={() => openAction('manual')}>
               登记支出
@@ -251,18 +261,18 @@ export default function ExpensesPage() {
           )}
         </div>
         <div className={layoutStyles.filterPanel}>
-          <Tabs
-            activeKey={view}
+          <StatusFilter
+            options={views.map((item) => ({
+              value: item.key,
+              label: `${item.title} ${statusCounts.get(item.key) ?? 0}`,
+            }))}
+            value={view}
             onChange={(key) => {
               const next = new URLSearchParams(searchParams);
               next.set('view', key);
               setSearchParams(next, { replace: true });
             }}
-          >
-            {views.map((item) => (
-              <Tabs.Tab title={item.title} key={item.key} />
-            ))}
-          </Tabs>
+          />
           {(canViewApartments || masterLeaseId.length > 0) && (
             <div className={layoutStyles.filterControls}>
               {canViewApartments && (

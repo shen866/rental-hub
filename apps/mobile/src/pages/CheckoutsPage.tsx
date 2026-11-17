@@ -2,7 +2,7 @@ import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
 import { Button } from 'antd-mobile';
-import { SearchBar, Tabs } from '../components/FieldControls';
+import { SearchBar } from '../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -14,6 +14,8 @@ import AsyncContent from '../components/AsyncContent';
 import EntityPicker from '../components/EntityPicker';
 import EntityCard from '../components/EntityCard';
 import StatusTag from '../components/StatusTag';
+import StatusFilter from '../components/StatusFilter';
+import useListStatusCounts from '../hooks/useListStatusCounts';
 import { checkoutStatusLabels } from '../lib/labels';
 import { formatDate, formatMoney } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -86,6 +88,13 @@ export default function CheckoutsPage() {
   );
   const rows = (query.data?.data.items ?? []) as CheckoutRow[];
   const total = query.data?.data.total ?? 0;
+  const statusCounts = useListStatusCounts(
+    STATUS_TABS.map((item) => item.key),
+    (value) => ({ status: value === 'all' ? undefined : value }),
+    checkoutsControllerList,
+    getCheckoutsControllerListQueryKey,
+    canView,
+  );
   const apartmentOptions = useMemo(() => {
     const byId = new Map<string, string>();
     rows.forEach((checkout) => {
@@ -118,7 +127,6 @@ export default function CheckoutsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
       <div className={layoutStyles.listContent}>
-        <span className={metricStyles.metricLabel}>共 {total} 项</span>
         <div className={layoutStyles.filterPanel}>
           <SearchBar
             placeholder="搜索房间、租客或房东"
@@ -140,11 +148,14 @@ export default function CheckoutsPage() {
               onChange={setApartmentId}
             />
           )}
-          <Tabs activeKey={status} onChange={changeStatus}>
-            {STATUS_TABS.map((item) => (
-              <Tabs.Tab key={item.key} title={item.title} />
-            ))}
-          </Tabs>
+          <StatusFilter
+            options={STATUS_TABS.map((item) => ({
+              value: item.key,
+              label: `${item.title} ${statusCounts.get(item.key) ?? 0}`,
+            }))}
+            value={status}
+            onChange={changeStatus}
+          />
         </div>
         <AsyncContent
           loading={query.isLoading}

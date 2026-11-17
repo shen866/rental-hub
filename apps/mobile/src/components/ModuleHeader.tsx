@@ -1,20 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
+import { useScrolledPastHeader } from '../hooks/useScrolledPastHeader';
 import { hasPermission } from '../lib/permissions';
 import PageHeader from './PageHeader';
 import moduleHeaderStyles from './ModuleHeader.module.css';
 
 const modules = {
-  property: [
-    { path: '/apartments', label: '公寓与房间' },
-    { path: '/master-leases', label: '拿房合同' },
-  ],
   rental: [
     { path: '/leases', label: '租约' },
     { path: '/checkouts', label: '退房结算' },
     { path: '/meter-readings', label: '抄表任务' },
-    { path: '/work-orders', label: '维修保洁工单' },
+    { path: '/work-orders', label: '工单' },
+    { path: '/renovations', label: '装修维护' },
   ],
   finance: [
     { path: '/bills', label: '应收账单' },
@@ -27,18 +25,18 @@ function canOpenModule(
   permission: string,
   user: Parameters<typeof hasPermission>[0],
 ) {
-  if (permission === 'master_lease:view') {
-    return (
-      hasPermission(user, 'master_lease:view') ||
-      (hasPermission(user, 'master_lease:manage') &&
-        hasPermission(user, 'apartment:view') &&
-        hasPermission(user, 'landlord:view'))
-    );
-  }
   if (permission === 'work_order:view') {
     return (
       hasPermission(user, 'work_order:view') ||
       (hasPermission(user, 'work_order:manage') &&
+        hasPermission(user, 'room:view'))
+    );
+  }
+  if (permission === 'renovations:view') {
+    return (
+      hasPermission(user, 'work_order:view') ||
+      (hasPermission(user, 'work_order:manage') &&
+        hasPermission(user, 'apartment:view') &&
         hasPermission(user, 'room:view'))
     );
   }
@@ -72,7 +70,6 @@ function canOpenModule(
 }
 
 const moduleLabels = {
-  property: '房源',
   rental: '租务',
   finance: '账务',
 };
@@ -81,15 +78,12 @@ const modulePermissions: Record<
   keyof typeof modules,
   Record<string, string>
 > = {
-  property: {
-    '/apartments': 'apartment:view',
-    '/master-leases': 'master_lease:view',
-  },
   rental: {
     '/leases': 'lease:view',
     '/checkouts': 'checkouts:view',
     '/meter-readings': 'meter_readings:view',
     '/work-orders': 'work_order:view',
+    '/renovations': 'renovations:view',
   },
   finance: {
     '/bills': 'bill:view',
@@ -109,7 +103,7 @@ export default function ModuleHeader({
   const { user } = useAuth();
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const [navAboveHeader, setNavAboveHeader] = useState(false);
+  const navAboveHeader = useScrolledPastHeader(headerRef, navRef);
   const links = modules[module].filter((item) =>
     canOpenModule(modulePermissions[module][item.path], user),
   );
@@ -117,35 +111,6 @@ export default function ModuleHeader({
     ({ path }) =>
       location.pathname === path || location.pathname.startsWith(`${path}/`),
   );
-
-  /** 以吸顶标题栏底缘作为可见区域上界，包含设备安全区。 */
-  useEffect(() => {
-    const header = headerRef.current;
-    const nav = navRef.current;
-    if (!header || !nav) return;
-
-    let observer: IntersectionObserver | undefined;
-    const resize = new ResizeObserver(() => {
-      observer?.disconnect();
-      const height = header.getBoundingClientRect().height;
-      observer = new IntersectionObserver(
-        ([entry]) => {
-          setNavAboveHeader(
-            !entry.isIntersecting &&
-              entry.boundingClientRect.bottom <=
-                (entry.rootBounds?.top ?? height),
-          );
-        },
-        { rootMargin: `-${height}px 0px 0px 0px` },
-      );
-      observer.observe(nav);
-    });
-    resize.observe(header, { box: 'border-box' });
-    return () => {
-      resize.disconnect();
-      observer?.disconnect();
-    };
-  }, []);
 
   return (
     <>

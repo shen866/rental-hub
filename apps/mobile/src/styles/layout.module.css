@@ -38,6 +38,63 @@
   gap: 10px;
 }
 
+.detailListToolbar {
+  --toolbar-inset-left: var(
+    --detail-list-inset-left,
+    calc(var(--page-gutter) + env(safe-area-inset-left, 0px))
+  );
+  --toolbar-inset-right: var(
+    --detail-list-inset-right,
+    calc(var(--page-gutter) + env(safe-area-inset-right, 0px))
+  );
+  position: sticky;
+  top: var(
+    --detail-list-sticky-top,
+    calc(
+      var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
+        env(safe-area-inset-top, 0px)
+    )
+  );
+  z-index: var(--detail-list-z-index, 10);
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  margin-left: calc(0px - var(--toolbar-inset-left));
+  margin-right: calc(0px - var(--toolbar-inset-right));
+  padding: 8px var(--toolbar-inset-right) 8px var(--toolbar-inset-left);
+  background: var(--detail-list-background, var(--page-bg));
+}
+
+.detailListHeading {
+  display: var(--detail-list-heading-display, flex);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.detailListHeading h2 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+.detailListSummary {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 28px;
+}
+
+.currentDetailTab {
+  display: block;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filterPanel {
   display: flex;
   flex-direction: column;

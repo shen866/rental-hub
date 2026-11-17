@@ -1,8 +1,9 @@
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
+import useListStatusCounts from '../../hooks/useListStatusCounts';
 import CardListLoader from '../../components/CardListLoader';
 import { Button } from 'antd-mobile';
-import { SearchBar, Tabs } from '../../components/FieldControls';
+import { SearchBar } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -15,6 +16,7 @@ import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
 import MonthField from '../../components/MonthField';
 import StatusTag from '../../components/StatusTag';
+import StatusFilter from '../../components/StatusFilter';
 import ViewSwitch from '../../components/ViewSwitch';
 import { billStatusLabels } from '../../lib/labels';
 import { currentMonth, formatDate, formatMoney } from '../../lib/format';
@@ -81,6 +83,21 @@ export default function BillsPage() {
   );
   const bills = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
+  const statusCounts = useListStatusCounts(
+    tabs.map((tab) => tab.key),
+    (value) => ({
+      period: overdue || leaseIdFilter ? undefined : period,
+      leaseId: leaseIdFilter,
+      status:
+        value === 'ALL' ? undefined : (value as BillsControllerListStatus),
+      unsettled: value === 'REFUND_PENDING' ? undefined : true,
+      keyword: keyword || undefined,
+      overdue: overdue || undefined,
+    }),
+    billsControllerList,
+    getBillsControllerListQueryKey,
+    canView && viewMode === 'bill',
+  );
   const pendingMeterBills = bills
     .filter((bill) => bill.status === 'PENDING')
     .map((bill) => ({
@@ -206,11 +223,14 @@ export default function BillsPage() {
                 </Button>
               )}
             {viewMode === 'bill' && (
-              <Tabs activeKey={status} onChange={changeStatus}>
-                {tabs.map((tab) => (
-                  <Tabs.Tab key={tab.key} title={tab.title} />
-                ))}
-              </Tabs>
+              <StatusFilter
+                options={tabs.map((tab) => ({
+                  value: tab.key,
+                  label: `${tab.title} ${statusCounts.get(tab.key) ?? 0}`,
+                }))}
+                value={status}
+                onChange={changeStatus}
+              />
             )}
           </div>
           {viewMode === 'lease' ? (

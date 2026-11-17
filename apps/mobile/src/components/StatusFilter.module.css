@@ -1,0 +1,6 @@
+:root .statusFilter {
+  --gap: 6px;
+  --padding: 6px 2px;
+  --field-font-size: 13px;
+  --field-border: var(--line);
+}

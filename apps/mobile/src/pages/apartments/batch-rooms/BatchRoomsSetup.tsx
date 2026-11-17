@@ -27,6 +27,7 @@ export default function BatchRoomsSetup({
     <section>
       <div className={batchRoomsStyles.batchMatrixAddButtons}>
         <Button
+          size="small"
           color="primary"
           fill={mode === 'floors' ? 'solid' : 'outline'}
           disabled={pending}
@@ -35,6 +36,7 @@ export default function BatchRoomsSetup({
           添加层
         </Button>
         <Button
+          size="small"
           color="primary"
           fill={mode === 'numbers' ? 'solid' : 'outline'}
           disabled={pending || !getMatrixAxes(matrix).floors.length}
@@ -47,7 +49,6 @@ export default function BatchRoomsSetup({
         前缀（选填）
         <Input
           aria-label="前缀"
-          placeholder="如 A-"
           maxLength={20}
           disabled={pending}
           value={matrix.prefix}

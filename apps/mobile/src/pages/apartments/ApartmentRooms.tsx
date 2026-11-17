@@ -1,4 +1,4 @@
-import { Button, Card, Dialog, Toast } from 'antd-mobile';
+import { Button, Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -7,7 +7,7 @@ import {
   type Room,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import RoomMatrix from '../../components/RoomMatrix';
+import RoomMatrixFloors from '../../components/RoomMatrixFloors';
 import ViewSwitch from '../../components/ViewSwitch';
 import { getErrorMessage } from '../../lib/format';
 import { compareRoomsByFloorAndNumber } from '../../lib/room';
@@ -16,7 +16,6 @@ import RoomEditPopup from './RoomEditPopup';
 import BatchRoomsPopup from './BatchRoomsPopup';
 import apartmentStyles from './apartment-detail.module.css';
 import layoutStyles from '../../styles/layout.module.css';
-import sectionStyles from '../../components/Section.module.css';
 
 type ApartmentRoomMode = 'operating' | 'evaluating' | 'terminated';
 
@@ -79,8 +78,10 @@ export default function ApartmentRooms({
       remove.mutate({ id: room.id });
   };
   return (
-    <Card className={`${sectionStyles.sectionCard} apartment-rooms-section`}>
-      <div className={apartmentStyles.apartmentRoomsToolbar}>
+    <>
+      <div
+        className={`${layoutStyles.detailListToolbar} ${apartmentStyles.apartmentRoomsToolbar}`}
+      >
         <ViewSwitch<typeof view>
           label="房间显示方式"
           value={view}
@@ -132,7 +133,8 @@ export default function ApartmentRooms({
               ))}
             </div>
           ) : (
-            <RoomMatrix
+            <RoomMatrixFloors
+              className={layoutStyles.entityList}
               rooms={rooms}
               opensEditor={evaluating && editable}
               onOpen={selectRoom}
@@ -157,6 +159,6 @@ export default function ApartmentRooms({
           onSaved={handleSaved}
         />
       )}
-    </Card>
+    </>
   );
 }

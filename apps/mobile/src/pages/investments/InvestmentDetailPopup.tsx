@@ -1,8 +1,9 @@
-import { Collapse, Popup } from 'antd-mobile';
+import { Popup } from 'antd-mobile';
 import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
+import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 import {
@@ -35,8 +36,12 @@ export default function InvestmentDetailPopup({
       destroyOnClose
     >
       {scenario && model && (
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>{scenario.name} · 测算结果</h2>
+        <div className={`${popupStyles.formPopup} ${popupStyles.detailLists}`}>
+          <h2
+            className={`${popupStyles.popupTitle} ${popupStyles.singleLineTitle}`}
+          >
+            {scenario.name} · 测算结果
+          </h2>
           <Section title="投资概览">
             <DescriptionList
               items={[
@@ -54,30 +59,33 @@ export default function InvestmentDetailPopup({
           <Section title="收益指标">
             <DescriptionList items={metrics} />
           </Section>
-          <Collapse>
-            <Collapse.Panel key="cashflow" title="年度现金流明细">
-              <div className={recordStyles.recordList}>
-                {model.cashflows.map((row) => (
-                  <article className={recordStyles.recordRow} key={row.year}>
-                    <div className={recordStyles.recordRowMain}>
-                      <strong>第 {row.year} 年</strong>
-                      <span>净现金流 {formatInvestmentMoney(row.netCF)}</span>
-                    </div>
-                    <div className={recordStyles.recordRowDescription}>
-                      收入 {formatInvestmentMoney(row.revenue)} · 承包租金{' '}
-                      {formatInvestmentMoney(row.landlordRent)} · 运营成本{' '}
-                      {formatInvestmentMoney(row.opCost)}
-                    </div>
-                    <div className={recordStyles.recordRowDescription}>
-                      NOI {formatInvestmentMoney(row.noi)} · 还本付息{' '}
-                      {formatInvestmentMoney(row.debtService)} · 累计{' '}
-                      {formatInvestmentMoney(row.cumulative)}
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </Collapse.Panel>
-          </Collapse>
+          <details>
+            <summary
+              className={`${layoutStyles.detailListToolbar} ${layoutStyles.detailListSummary}`}
+            >
+              年度现金流明细
+            </summary>
+            <div className={recordStyles.recordList}>
+              {model.cashflows.map((row) => (
+                <article className={recordStyles.recordRow} key={row.year}>
+                  <div className={recordStyles.recordRowMain}>
+                    <strong>第 {row.year} 年</strong>
+                    <span>净现金流 {formatInvestmentMoney(row.netCF)}</span>
+                  </div>
+                  <div className={recordStyles.recordRowDescription}>
+                    收入 {formatInvestmentMoney(row.revenue)} · 承包租金{' '}
+                    {formatInvestmentMoney(row.landlordRent)} · 运营成本{' '}
+                    {formatInvestmentMoney(row.opCost)}
+                  </div>
+                  <div className={recordStyles.recordRowDescription}>
+                    NOI {formatInvestmentMoney(row.noi)} · 还本付息{' '}
+                    {formatInvestmentMoney(row.debtService)} · 累计{' '}
+                    {formatInvestmentMoney(row.cumulative)}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </details>
         </div>
       )}
     </Popup>

@@ -15,6 +15,7 @@ import EntityMetrics from '../../components/EntityMetrics';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
+import DetailListSection from '../../components/DetailListSection';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
@@ -95,34 +96,19 @@ export default function RoomDetailPage() {
       >
         {room && (
           <>
-            {canViewLedger && <RoomProfitSection roomId={room.id} />}
-            {canViewBills && current && (
-              <Section
-                title="当前租约账单"
-                extra={
-                  <span className={metricStyles.metricLabel}>
-                    {bills.length} 期
-                  </span>
-                }
-              >
-                <AsyncContent
-                  loading={billsQuery.isLoading}
-                  error={billsQuery.error}
-                  empty={!bills.length}
-                  onRetry={() => void billsQuery.refetch()}
+            {room.status === 'VACANT' &&
+              room.apartment?.status === 'OPERATING' &&
+              canManageLease && (
+                <Button
+                  block
+                  size="large"
+                  color="primary"
+                  onClick={() => setSigning(true)}
                 >
-                  <div className={layoutStyles.entityList}>
-                    {bills.map((bill) => (
-                      <LeaseBillCard
-                        key={bill.id}
-                        bill={bill}
-                        onClick={() => setBillId(bill.id)}
-                      />
-                    ))}
-                  </div>
-                </AsyncContent>
-              </Section>
-            )}
+                  <AddOutline /> 立即签约
+                </Button>
+              )}
+            {canViewLedger && <RoomProfitSection roomId={room.id} />}
             {canViewLease && current && (
               <Section
                 title="当前租约合同"
@@ -189,20 +175,35 @@ export default function RoomDetailPage() {
                 ]}
               />
             </Section>
-            {room.status === 'VACANT' &&
-              room.apartment?.status === 'OPERATING' &&
-              canManageLease && (
-                <Button
-                  block
-                  size="large"
-                  color="primary"
-                  onClick={() => setSigning(true)}
+            {canViewBills && current && (
+              <DetailListSection
+                title="当前租约账单"
+                extra={
+                  <span className={metricStyles.metricLabel}>
+                    {bills.length} 期
+                  </span>
+                }
+              >
+                <AsyncContent
+                  loading={billsQuery.isLoading}
+                  error={billsQuery.error}
+                  empty={!bills.length}
+                  onRetry={() => void billsQuery.refetch()}
                 >
-                  <AddOutline /> 立即签约
-                </Button>
-              )}
+                  <div className={layoutStyles.entityList}>
+                    {bills.map((bill) => (
+                      <LeaseBillCard
+                        key={bill.id}
+                        bill={bill}
+                        onClick={() => setBillId(bill.id)}
+                      />
+                    ))}
+                  </div>
+                </AsyncContent>
+              </DetailListSection>
+            )}
             {canViewLease && history.length > 0 && (
-              <Section title="历史租约记录">
+              <DetailListSection title="历史租约记录">
                 <div className={layoutStyles.entityList}>
                   {history.map((lease) => (
                     <EntityCard
@@ -239,7 +240,7 @@ export default function RoomDetailPage() {
                     </EntityCard>
                   ))}
                 </div>
-              </Section>
+              </DetailListSection>
             )}
           </>
         )}

@@ -130,16 +130,15 @@ export default function RoomMatrixEditor({
           </span>
         </h3>
         <Button
-          size="mini"
+          size="small"
           fill="none"
           color="primary"
-          style={{ fontSize: 11 }}
           disabled={pending}
           aria-label="交换行列"
           aria-pressed={transposed}
           onClick={() => setTransposed((value) => !value)}
         >
-          ⇄ 换行列
+          ⇄ 交换行列
         </Button>
       </div>
       <div className={batchRoomsStyles.batchMatrixLegend}>

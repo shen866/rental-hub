@@ -1,0 +1,35 @@
+.billDetail {
+  --detail-popup-background: var(--page-bg);
+  background: var(--detail-popup-background);
+}
+
+.billHeader {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: var(--detail-list-sticky-top);
+  margin-inline: calc(0px - var(--form-popup-gutter));
+  padding-inline: var(--form-popup-gutter);
+  background: var(--surface);
+}
+
+.billHeader h2 {
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.billTabs {
+  margin-inline: calc(0px - var(--form-popup-gutter));
+  background: var(--surface);
+}
+
+.billSummary {
+  padding-block: 16px;
+}

@@ -7,6 +7,7 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
+import DetailListSection from '../../components/DetailListSection';
 import Section from '../../components/Section';
 import useCardList from '../../hooks/useCardList';
 import LeaseBillCard from './LeaseBillCard';
@@ -26,7 +27,15 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
   const bills = billsQuery.data?.data.items ?? [];
   return (
     <div className={layoutStyles.page}>
-      <Section
+      <Section title="抄表记录">
+        <p className={layoutStyles.emptyHint}>
+          查看该租约的历史水电读数与更正信息。
+        </p>
+        <Button block fill="outline" onClick={() => setHistoryVisible(true)}>
+          查看该租约抄表记录
+        </Button>
+      </Section>
+      <DetailListSection
         title="租约账单"
         extra={
           <span className={metricStyles.metricLabel}>
@@ -51,15 +60,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           </div>
         </AsyncContent>
         <CardListLoader query={billsQuery} />
-      </Section>
-      <Section title="抄表记录">
-        <p className={layoutStyles.emptyHint}>
-          查看该租约的历史水电读数与更正信息。
-        </p>
-        <Button block fill="outline" onClick={() => setHistoryVisible(true)}>
-          查看该租约抄表记录
-        </Button>
-      </Section>
+      </DetailListSection>
       {historyVisible && (
         <LeaseReadingHistoryPopup
           leaseId={leaseId}

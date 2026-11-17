@@ -1,23 +1,30 @@
 import { Dialog, Toast } from 'antd-mobile';
-import { Tabs } from '../../components/FieldControls';
 import { useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useApartmentsControllerGetById,
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import PageHeader from '../../components/PageHeader';
+import DetailPageLayout from '../../components/DetailPageLayout';
+import ApartmentMasterLeases from './ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
 import ApartmentRooms from './ApartmentRooms';
 import ApartmentWorkbench from './ApartmentWorkbench';
-import RenovationsPanel from './RenovationsPanel';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import { getErrorMessage } from '../../lib/format';
-import apartmentStyles from './apartment-detail.module.css';
 import layoutStyles from '../../styles/layout.module.css';
+
+const workbenchTab = { key: 'workbench', title: '概览' };
+const roomsTab = { key: 'rooms', title: '房间' };
+const contractsTab = { key: 'contracts', title: '拿房合同' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
 export default function ApartmentDetailPage() {
@@ -29,21 +36,21 @@ export default function ApartmentDetailPage() {
   const canViewRooms = hasPermission(user, 'room:view');
   const canManageRooms = hasPermission(user, 'room:manage');
   const canViewLedger = hasPermission(user, 'ledger:view');
-  const canViewRenovations = hasPermission(user, 'work_order:view');
-  const canManageRenovations = hasPermission(user, 'work_order:manage');
-  const canCreateRenovations = canManageRenovations && canViewRooms;
-  const showRenovations = canViewRenovations || canCreateRenovations;
+  const showContracts =
+    hasPermission(user, 'master_lease:view') ||
+    (hasPermission(user, 'master_lease:manage') &&
+      hasPermission(user, 'landlord:view'));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const legacyRenovationsTab = requestedTab === 'renovations';
   const queryClient = useQueryClient();
   const query = useApartmentsControllerGetById(id, {
-    query: { enabled: canView },
+    query: { enabled: canView && !legacyRenovationsTab },
   });
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
-  const [searchParams, setSearchParams] = useSearchParams();
-  const requestedTab = searchParams.get('tab');
   const activeTab =
-    requestedTab === 'rooms' ||
-    (requestedTab === 'renovations' && showRenovations)
+    requestedTab === 'rooms' || (requestedTab === 'contracts' && showContracts)
       ? requestedTab
       : 'workbench';
   const [visitedTabs, setVisitedTabs] = useState(() => new Set([activeTab]));
@@ -73,13 +80,42 @@ export default function ApartmentDetailPage() {
     )
       remove.mutate({ id });
   };
-  const pageHeader = (
-    <PageHeader title={apartment?.name ?? '公寓详情'} back="/apartments" />
-  );
+  const tabs = [workbenchTab, roomsTab];
+  if (showContracts) tabs.push(contractsTab);
+
+  /** 将已打开的页签保留在页面上，并把当前页签写入地址栏。 */
+  const changeTab = (tab: string) => {
+    setVisitedTabs((current) => new Set([...current, tab]));
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('tab', tab);
+        if (tab !== 'contracts') next.delete('contract');
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  if (legacyRenovationsTab) {
+    return (
+      <Navigate
+        to={`/renovations?apartmentId=${encodeURIComponent(id)}`}
+        replace
+      />
+    );
+  }
 
   return (
-    <div className={layoutStyles.page}>
-      {pageHeader}
+    <DetailPageLayout
+      title={apartment?.name ?? '公寓详情'}
+      back="/apartments"
+      tabs={
+        canView && apartment && !query.isLoading && !query.isError
+          ? { items: tabs, activeKey: activeTab, onChange: changeTab }
+          : undefined
+      }
+    >
       {!canView ? (
         <p className={layoutStyles.emptyHint}>当前账号没有查看公寓的权限。</p>
       ) : (
@@ -92,29 +128,6 @@ export default function ApartmentDetailPage() {
           >
             {apartment && (
               <>
-                <Tabs
-                  className={apartmentStyles.apartmentDetailTabs}
-                  stretch
-                  autoScroll={false}
-                  activeKey={activeTab}
-                  onChange={(tab) => {
-                    setVisitedTabs((current) => new Set([...current, tab]));
-                    setSearchParams(
-                      (current) => {
-                        const next = new URLSearchParams(current);
-                        next.set('tab', tab);
-                        return next;
-                      },
-                      { replace: true },
-                    );
-                  }}
-                >
-                  <Tabs.Tab title="公寓工作台" key="workbench" />
-                  <Tabs.Tab title="房间" key="rooms" />
-                  {showRenovations && (
-                    <Tabs.Tab title="装修与维护工程" key="renovations" />
-                  )}
-                </Tabs>
                 <div hidden={activeTab !== 'workbench'}>
                   {(activeTab === 'workbench' ||
                     visitedTabs.has('workbench')) && (
@@ -145,19 +158,12 @@ export default function ApartmentDetailPage() {
                     />
                   )}
                 </div>
-                {showRenovations &&
-                  (activeTab === 'renovations' ||
-                    visitedTabs.has('renovations')) && (
-                    <div hidden={activeTab !== 'renovations'}>
-                      <RenovationsPanel
-                        key={apartment.id}
-                        apartmentId={apartment.id}
-                        canView={canViewRenovations}
-                        canManage={canManageRenovations}
-                        canViewRooms={canViewRooms}
-                      />
-                    </div>
-                  )}
+                {activeTab === 'contracts' && (
+                  <ApartmentMasterLeases
+                    key={apartment.id}
+                    apartment={apartment}
+                  />
+                )}
                 {canManage && (
                   <ApartmentEditPopup
                     apartment={apartment}
@@ -171,6 +177,6 @@ export default function ApartmentDetailPage() {
           </AsyncContent>
         </>
       )}
-    </div>
+    </DetailPageLayout>
   );
 }

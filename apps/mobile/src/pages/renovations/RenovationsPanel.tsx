@@ -11,7 +11,7 @@ import {
 import { formatDate, getErrorMessage } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
 import EntityCard from '../../components/EntityCard';
-import Section from '../../components/Section';
+import DetailListSection from '../../components/DetailListSection';
 import StatusTag from '../../components/StatusTag';
 import RenovationCreatePopup from './RenovationCreatePopup';
 import layoutStyles from '../../styles/layout.module.css';
@@ -24,30 +24,34 @@ const labels: Record<string, string> = {
   CANCELLED: '已取消',
 };
 
-/** 管理当前公寓的装修与维护工程，按施工日期限制所选房间出租。 */
+/** 管理装修与维护工程，按施工日期限制所选房间出租。 */
 export default function RenovationsPanel({
   apartmentId,
   canView,
   canManage,
   canViewRooms,
+  canCreate,
 }: {
   apartmentId: string;
   canView: boolean;
   canManage: boolean;
   canViewRooms: boolean;
+  canCreate: boolean;
 }) {
-  const canCreate = canManage && canViewRooms;
   const [creating, setCreating] = useState(false);
   const queryClient = useQueryClient();
   const query = useRenovationsControllerList(
-    { apartmentId },
+    apartmentId ? { apartmentId } : undefined,
     {
       query: { enabled: canView },
     },
   );
   const rooms = useRoomsControllerListOptions(
     { apartmentId, pageSize: 1000 },
-    { query: { enabled: canViewRooms && canView } },
+    { query: { enabled: canViewRooms && canView && !!apartmentId } },
+  );
+  const roomNumbers = new Map(
+    (rooms.data?.data.items ?? []).map(({ id, roomNo }) => [id, roomNo]),
   );
   const refresh = async () => {
     await queryClient.invalidateQueries();
@@ -66,7 +70,8 @@ export default function RenovationsPanel({
   });
   const pending = start.isPending || complete.isPending || cancel.isPending;
   return (
-    <Section
+    <DetailListSection
+      title="工程记录"
       extra={
         canCreate && (
           <Button
@@ -92,7 +97,7 @@ export default function RenovationsPanel({
               <EntityCard
                 key={order.id}
                 title={order.title}
-                subtitle={`${formatDate(order.startDate)} 至 ${formatDate(order.endDate)}`}
+                subtitle={order.apartment?.name ?? '公寓'}
                 status={
                   <StatusTag
                     status={order.status}
@@ -144,14 +149,16 @@ export default function RenovationsPanel({
                 }
               >
                 <p className={recordStyles.recordRowDescription}>
+                  施工日期：{formatDate(order.startDate)} 至{' '}
+                  {formatDate(order.endDate)}
+                </p>
+                <p className={recordStyles.recordRowDescription}>
                   影响房间：
-                  {order.roomIds
-                    .map(
-                      (id) =>
-                        rooms.data?.data.items.find((room) => room.id === id)
-                          ?.roomNo ?? '房间',
-                    )
-                    .join('、')}
+                  {roomNumbers.size
+                    ? order.roomIds
+                        .map((id) => roomNumbers.get(id) ?? '房间')
+                        .join('、')
+                    : `${order.roomIds.length} 间`}
                 </p>
               </EntityCard>
             ))}
@@ -163,13 +170,12 @@ export default function RenovationsPanel({
           当前账号可创建工程，但没有查看已有工程的权限。
         </p>
       )}
-      {canCreate && (
+      {canCreate && creating && (
         <RenovationCreatePopup
-          apartmentId={apartmentId}
-          visible={creating}
+          initialApartmentId={apartmentId}
           onClose={() => setCreating(false)}
         />
       )}
-    </Section>
+    </DetailListSection>
   );
 }

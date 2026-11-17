@@ -1,59 +1,95 @@
-.apartmentRoomCard {
+.roomCard {
+  composes: card from '../../styles/card.module.css';
+  --radius-card: 12px;
+  --adm-card-border-radius: var(--radius-card);
   --adm-card-body-padding-block: 8px;
-  --adm-card-padding-inline: 10px;
-  position: relative;
+  --adm-card-padding-inline: 12px;
 }
 
-.apartmentRoomOpen {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: inherit;
-  background: transparent;
-  cursor: pointer;
+.roomCardLayout {
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
-.apartmentRoomOpen:focus-visible {
-  outline: 2px solid var(--adm-color-primary);
-}
-
-.apartmentRoomLayout {
+.roomOpen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  text-align: start;
+  cursor: pointer;
 }
 
-.apartmentRoomHeading,
-.apartmentRoomMeta,
-.apartmentRoomMetrics {
+.roomOpen:has(.roomMetrics) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 38%) auto;
+}
+
+.roomInfo {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.roomHeading {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.roomNumber {
+  font-size: 18px;
+  font-weight: 680;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.roomDetails {
   color: var(--muted);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
 }
 
-.apartmentRoomHeading h3 {
+.roomMetrics {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  text-align: end;
+}
+
+.roomRent {
   color: var(--ink);
   font-size: 15px;
-  line-height: 22px;
+  line-height: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
-.apartmentRoomMeta {
-  margin-top: 4px;
-  align-items: center;
-}
-
-.apartmentRoomActions {
-  position: relative;
-  display: flex;
-}
-
-.apartmentRoomChevron {
+.roomChevron {
   color: var(--adm-color-light);
+  font-size: 12px;
+}
+
+.roomMenu {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 44px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 19px;
 }

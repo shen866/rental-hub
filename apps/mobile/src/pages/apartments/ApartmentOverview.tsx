@@ -1,8 +1,8 @@
 import { useLedgerControllerApartmentPeriod } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import MonthField from '../../components/MonthField';
-import Section from '../../components/Section';
 import { formatMoney } from '../../lib/format';
+import styles from './apartment-detail.module.css';
 import metricStyles from '../../styles/metric.module.css';
 
 /** 经营中公寓的月度台账摘要。 */
@@ -18,16 +18,17 @@ export default function ApartmentOverview({
   const query = useLedgerControllerApartmentPeriod(apartmentId, { period });
   const data = query.data?.data;
   return (
-    <Section
-      title="经营概况"
-      extra={<MonthField value={period} onChange={onPeriodChange} />}
-    >
+    <section className={styles.apartmentOperations}>
+      <div className={styles.apartmentOperationsHeading}>
+        <h2>经营概况</h2>
+        <MonthField value={period} onChange={onPeriodChange} />
+      </div>
       <AsyncContent
         loading={query.isLoading}
         error={query.error}
         onRetry={() => void query.refetch()}
       >
-        <div className={metricStyles.entityMetrics}>
+        <div className={styles.apartmentOperationsMetrics}>
           <div className={metricStyles.metric}>
             <span className={metricStyles.metricLabel}>应收</span>
             <strong
@@ -70,6 +71,6 @@ export default function ApartmentOverview({
           </div>
         </div>
       </AsyncContent>
-    </Section>
+    </section>
   );
 }
