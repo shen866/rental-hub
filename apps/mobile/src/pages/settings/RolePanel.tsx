@@ -100,8 +100,7 @@ export default function RolePanel() {
   return (
     <>
       <div className="list-content">
-        <div className="page-title">
-          <strong>角色权限</strong>
+        <div className="page-actions">
           <Button
             size="small"
             fill="none"

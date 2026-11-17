@@ -83,10 +83,7 @@ export default function MasterLeasesPage() {
   return (
     <div className="page">
       <ModuleHeader module="property" />
-      <div className="page-title">
-        <strong>拿房合同</strong>
-        {createAction}
-      </div>
+      {createAction && <div className="page-actions">{createAction}</div>}
       {!canView ? (
         <p className="empty-hint">
           {canCreate

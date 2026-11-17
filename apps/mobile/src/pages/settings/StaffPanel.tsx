@@ -94,8 +94,7 @@ export default function StaffPanel() {
   return (
     <>
       <div className="list-content">
-        <div className="page-title">
-          <strong>系统成员</strong>
+        <div className="page-actions">
           <Button
             size="small"
             fill="none"

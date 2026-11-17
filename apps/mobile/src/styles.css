@@ -375,6 +375,21 @@ body:has(.bill-detail-popup) .bottom-nav {
   padding: 0;
 }
 
+.page-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.page-actions > :is(.field-trigger-text, .metric-label) {
+  margin-inline-end: auto;
+}
+
+.page-actions > button {
+  white-space: nowrap;
+}
+
 .section-card,
 .entity-card {
   border: 1px solid rgba(23, 32, 51, 0.045);
@@ -394,6 +409,10 @@ body:has(.bill-detail-popup) .bottom-nav {
   font-size: 17px;
   font-weight: 600;
   line-height: 24px;
+}
+
+.section-heading > :only-child:not(h2) {
+  margin-inline-start: auto;
 }
 
 .entity-list {

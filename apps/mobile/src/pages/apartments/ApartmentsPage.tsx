@@ -74,9 +74,8 @@ export default function ApartmentsPage() {
   return (
     <div className="page">
       <ModuleHeader module="property" />
-      <div className="page-title">
-        <strong>公寓与房间</strong>
-        {canManage && (
+      {canManage && (
+        <div className="page-actions">
           <Button
             size="small"
             color="primary"
@@ -84,8 +83,8 @@ export default function ApartmentsPage() {
           >
             新建公寓
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       {!canView ? (
         <p className="empty-hint">当前账号没有查看公寓的权限。</p>
       ) : (

@@ -109,7 +109,7 @@ export default function ApartmentDetailPage() {
                   <Tabs.Tab title="公寓工作台" key="workbench" />
                   <Tabs.Tab title="房间" key="rooms" />
                   {showRenovations && (
-                    <Tabs.Tab title="装修与维护" key="renovations" />
+                    <Tabs.Tab title="装修与维护工程" key="renovations" />
                   )}
                 </Tabs>
                 <div hidden={activeTab !== 'workbench'}>

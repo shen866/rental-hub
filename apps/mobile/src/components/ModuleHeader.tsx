@@ -12,8 +12,8 @@ const modules = {
   rental: [
     { path: '/leases', label: '租约' },
     { path: '/checkouts', label: '退房结算' },
-    { path: '/meter-readings', label: '抄表' },
-    { path: '/work-orders', label: '维修工单' },
+    { path: '/meter-readings', label: '抄表任务' },
+    { path: '/work-orders', label: '维修保洁工单' },
   ],
   finance: [
     { path: '/bills', label: '应收账单' },

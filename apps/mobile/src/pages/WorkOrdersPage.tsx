@@ -109,7 +109,7 @@ export default function WorkOrdersPage() {
     return (
       <div className="page">
         <ModuleHeader module="rental" />
-        <Section title="维修保洁工单">
+        <Section>
           {canManage && canViewRooms ? (
             <>
               <p className="empty-hint">
@@ -182,20 +182,13 @@ export default function WorkOrdersPage() {
     <div className="page">
       <ModuleHeader module="rental" />
       <div className="list-content">
-        <div className="page-title">
-          <strong>维修保洁工单</strong>
-          <div className="inline-actions">
-            <span className="metric-label">{items.length} 条</span>
-            {canManage && canViewRooms && (
-              <Button
-                size="small"
-                color="primary"
-                onClick={() => open('create')}
-              >
-                登记工单
-              </Button>
-            )}
-          </div>
+        <div className="page-actions">
+          <span className="metric-label">{items.length} 条</span>
+          {canManage && canViewRooms && (
+            <Button size="small" color="primary" onClick={() => open('create')}>
+              登记工单
+            </Button>
+          )}
         </div>
         {canManage && !canViewRooms && (
           <p className="empty-hint">

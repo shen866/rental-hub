@@ -8,17 +8,19 @@ export default function Section({
   children,
   className = '',
 }: {
-  title: ReactNode;
+  title?: ReactNode;
   extra?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <Card className={`section-card ${className}`}>
-      <div className="section-heading">
-        <h2>{title}</h2>
-        {extra}
-      </div>
+      {(title != null || extra) && (
+        <div className="section-heading">
+          {title != null && <h2>{title}</h2>}
+          {extra}
+        </div>
+      )}
       {children}
     </Card>
   );
