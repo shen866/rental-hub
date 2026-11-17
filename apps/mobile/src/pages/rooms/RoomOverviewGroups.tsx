@@ -44,6 +44,7 @@ export default function RoomOverviewGroups({
             className={roomOverviewStyles.roomOverviewFloors}
             rooms={group.rooms}
             showListingInfo
+            action="select"
             onOpen={onOpen}
           />
         </section>

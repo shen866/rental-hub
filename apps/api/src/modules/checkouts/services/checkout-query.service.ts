@@ -7,7 +7,8 @@ import { DataSource, In, IsNull, Not } from 'typeorm';
 import { paginate } from '../../../common/utils/paginate';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { Bill } from '../../bills/entities/bill.entity';
-import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
+import { Checkout } from '../entities/checkout.entity';
+import { ListCheckoutsQueryDto } from '../dto/list-checkouts-query.dto';
 import { Settlement } from '../entities/settlement.entity';
 import { assertCheckoutView, CheckoutAccess } from './checkout-access';
 
@@ -21,9 +22,7 @@ export class CheckoutQueryService {
    * 每项附带结算单快照与结算账单收付状态，供列表直接展示「待补收 / 待退付 / 已结清」。
    */
   async list(
-    status: CheckoutStatus | undefined,
-    page: number | undefined,
-    pageSize: number | undefined,
+    { status, page, pageSize, leaseId, masterLeaseId }: ListCheckoutsQueryDto,
     access: CheckoutAccess,
   ): Promise<
     PaginatedResult<
@@ -35,7 +34,11 @@ export class CheckoutQueryService {
       }
     >
   > {
-    if (!access.leaseView && !access.masterLeaseView) {
+    if (
+      (!access.leaseView && !access.masterLeaseView) ||
+      (leaseId && !access.leaseView) ||
+      (masterLeaseId && !access.masterLeaseView)
+    ) {
       throw new ForbiddenException('缺少验收单查看权限');
     }
     const sideWhere =
@@ -47,7 +50,12 @@ export class CheckoutQueryService {
     const result = await paginate(
       this.dataSource.getRepository(Checkout),
       {
-        where: { ...sideWhere, ...(status ? { status } : {}) },
+        where: {
+          ...sideWhere,
+          ...(status ? { status } : {}),
+          ...(leaseId ? { leaseId } : {}),
+          ...(masterLeaseId ? { masterLeaseId } : {}),
+        },
         relations: {
           lease: { room: { apartment: true }, tenant: true },
           masterLease: { apartment: true, landlord: true },

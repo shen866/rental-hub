@@ -10,6 +10,7 @@ type EntityCardProps = {
   entityType?: EntityCardType;
   subtitle?: ReactNode;
   inlineSubtitle?: boolean;
+  compact?: boolean;
   status?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
@@ -24,6 +25,7 @@ export default function EntityCard({
   entityType,
   subtitle,
   inlineSubtitle = false,
+  compact = false,
   status,
   children,
   actions,
@@ -32,22 +34,25 @@ export default function EntityCard({
   opensDialog = false,
 }: EntityCardProps) {
   const card = (
-    <Card className={entityCardStyles.entityCard}>
+    <Card
+      className={`${entityCardStyles.entityCard}${compact ? ` ${entityCardStyles.compact}` : ''}`}
+      bodyClassName={entityCardStyles.entityCardBody}
+    >
       <div className={entityCardStyles.entityCardHeader}>
-        <div
-          className={
-            inlineSubtitle ? entityCardStyles.inlineSubtitle : undefined
-          }
-        >
-          <h3
+        <div className={entityCardStyles.entityCardIdentity}>
+          <span className={entityCardStyles.entityCardMark}>
+            <EntityCardIcon type={entityType ?? 'record'} />
+          </span>
+          <div
             className={
-              entityType ? `${entityCardStyles.entityCardTitle}` : undefined
+              inlineSubtitle
+                ? `${entityCardStyles.entityCardHeading} ${entityCardStyles.inlineSubtitle}`
+                : entityCardStyles.entityCardHeading
             }
           >
-            {entityType && <EntityCardIcon type={entityType} />}
-            {title}
-          </h3>
-          {subtitle && <p>{subtitle}</p>}
+            <h3>{title}</h3>
+            {subtitle && <p>{subtitle}</p>}
+          </div>
         </div>
         {(status || onClick) && (
           <div className={entityCardStyles.entityCardSide}>

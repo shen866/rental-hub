@@ -838,12 +838,12 @@ export class BillingEngineService {
     return { ...bill, items: savedItems };
   }
 
-  /** 完工工单由租客承担时，生成独立维修应收账单。 */
+  /** 完工工单由租客承担时，生成独立工单应收账单。 */
   async createWorkOrderBill(
     leaseId: string,
     workOrderId: string,
     amount: number,
-    description: string,
+    fee: { name: string; description: string },
     manager: EntityManager,
   ): Promise<Bill> {
     const today = startOfDay(businessDateStart()).toDate();
@@ -851,20 +851,20 @@ export class BillingEngineService {
       this.bills(manager).create({
         leaseId,
         ref: await allocateBillRef(manager, today),
-        name: description,
+        name: fee.name,
         billingDate: today,
         periodStart: today,
         dueDate: today,
         source: BillSource.WORK_ORDER,
         status: BillStatus.UNPAID,
-        note: `工单 ${workOrderId}`,
+        note: `工单 ${workOrderId}：${fee.description}`,
       }),
     );
     await this.billItems(manager).save(
       this.billItems(manager).create({
         billId: bill.id,
         category: BillCategory.REPAIR,
-        name: description,
+        name: fee.name,
         amount,
         periodStart: today,
         periodEnd: today,

@@ -25,15 +25,16 @@ describe('CheckoutService（控制器统一入口）', () => {
       .spyOn(harness.services.queries, 'getById')
       .mockResolvedValue(undefined as never);
 
-    await service.list(user, CheckoutStatus.SETTLED, 2, 10);
+    const filters = {
+      status: CheckoutStatus.SETTLED,
+      page: 2,
+      pageSize: 10,
+      leaseId: 'l1',
+    };
+    await service.list(user, filters);
     await service.getById('c1', user);
 
-    expect(list).toHaveBeenCalledWith(
-      CheckoutStatus.SETTLED,
-      2,
-      10,
-      CHECKOUT_ALL_ACCESS,
-    );
+    expect(list).toHaveBeenCalledWith(filters, CHECKOUT_ALL_ACCESS);
     expect(getById).toHaveBeenCalledWith('c1', CHECKOUT_ALL_ACCESS);
   });
 

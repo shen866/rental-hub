@@ -14,6 +14,7 @@ const entityIcons = {
   booking: CalendarOutline,
   lease: FileOutline,
   masterLease: ContentOutline,
+  record: FileOutline,
   room: KeyOutline,
 };
 

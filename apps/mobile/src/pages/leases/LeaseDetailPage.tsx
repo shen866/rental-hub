@@ -1,11 +1,8 @@
 import LeaseChargesSection from './LeaseChargesSection';
-import { Button } from 'antd-mobile';
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import {
-  useCheckoutsControllerList,
-  useLeasesControllerGetById,
-} from '@rental-hub/api-client';
+import { useParams } from 'react-router-dom';
+import { useLeasesControllerGetById } from '@rental-hub/api-client';
+import ContractCheckouts from '../checkouts/ContractCheckouts';
 import EntityCard from '../../components/EntityCard';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
@@ -35,7 +32,6 @@ type Action = 'edit' | 'renew' | 'terminate' | 'transfer' | null;
 /** 租约详情按信息与账单流水分栏，保留合同办理的状态约束。 */
 export default function LeaseDetailPage() {
   const { id = '' } = useParams();
-  const navigate = useNavigate();
   const { user } = useAuth();
   const canView = hasPermission(user, 'lease:view');
   const canManage = hasPermission(user, 'lease:manage');
@@ -49,13 +45,6 @@ export default function LeaseDetailPage() {
   });
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
-  const checkoutsQuery = useCheckoutsControllerList(
-    { status: 'INSPECTED', pageSize: 100 },
-    { query: { enabled: canView && lease?.isTerminating } },
-  );
-  const pendingCheckout = checkoutsQuery.data?.data.items.find(
-    (checkout) => checkout.leaseId === id,
-  );
   const canUpdate = lease?.status === 'ACTIVE' || lease?.status === 'RENEWING';
   const canRenewOrTerminate =
     !lease?.isTerminating &&
@@ -94,6 +83,10 @@ export default function LeaseDetailPage() {
           <>
             {activeTab === 'info' ? (
               <div className={layoutStyles.page}>
+                <ContractCheckouts
+                  contract={{ leaseId: lease.id }}
+                  pending={lease.isTerminating}
+                />
                 <LeaseQuickActions
                   lease={lease}
                   canManage={canManage}
@@ -109,29 +102,6 @@ export default function LeaseDetailPage() {
                   lease={lease}
                   canViewDeposits={canViewDeposits}
                 />
-                {canManage && lease.isTerminating && (
-                  <Section title="退租进度">
-                    <p className={layoutStyles.emptyHint}>
-                      退租已发起，当前合同等待验收结算。结算完成后将自动更新合同与房间状态。
-                    </p>
-                    <Button
-                      block
-                      color="primary"
-                      loading={checkoutsQuery.isLoading}
-                      onClick={() => {
-                        if (pendingCheckout) {
-                          void navigate(`/checkouts/${pendingCheckout.id}`);
-                        } else {
-                          void checkoutsQuery.refetch();
-                        }
-                      }}
-                    >
-                      {pendingCheckout
-                        ? '办理退租结算'
-                        : '重新加载待结算验收单'}
-                    </Button>
-                  </Section>
-                )}
                 <LeaseContractsSection
                   leaseId={lease.id}
                   contracts={lease.contracts}

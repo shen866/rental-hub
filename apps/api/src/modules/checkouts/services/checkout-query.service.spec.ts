@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { CheckoutStatus } from '../entities/checkout.entity';
 import { CheckoutQueryService } from './checkout-query.service';
 import { CHECKOUT_ALL_ACCESS } from './checkout-access';
@@ -44,9 +44,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
     harness.repos.bill.find.mockResolvedValueOnce([{ id: 'b1' }]);
 
     const result = await service.list(
-      CheckoutStatus.SETTLED,
-      2,
-      10,
+      { status: CheckoutStatus.SETTLED, page: 2, pageSize: 10 },
       CHECKOUT_ALL_ACCESS,
     );
 
@@ -83,12 +81,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
   it('list：未筛选状态时不带 where.status，空页直接返回不再查结算单', async () => {
     harness.repos.checkout.findAndCount.mockResolvedValue([[], 0]);
 
-    const result = await service.list(
-      undefined,
-      undefined,
-      undefined,
-      CHECKOUT_ALL_ACCESS,
-    );
+    const result = await service.list({}, CHECKOUT_ALL_ACCESS);
 
     expect(harness.repos.checkout.findAndCount).toHaveBeenCalledWith(
       expect.objectContaining({ where: {} }),
@@ -97,6 +90,27 @@ describe('CheckoutQueryService（验收单查询）', () => {
     expect(harness.settlementQueryBuilder.getMany).not.toHaveBeenCalled();
     expect(harness.repos.bill.find).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['leaseId', 'leaseView'],
+    ['masterLeaseId', 'masterLeaseView'],
+  ] as const)(
+    'list：按 %s 查询合同验收单并保留权限限制',
+    async (field, view) => {
+      harness.repos.checkout.findAndCount.mockResolvedValue([[], 0]);
+      const filters = { [field]: 'contract-id' };
+
+      await service.list(filters, CHECKOUT_ALL_ACCESS);
+      expect(harness.repos.checkout.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({ where: filters }),
+      );
+
+      await expect(
+        service.list(filters, { ...CHECKOUT_ALL_ACCESS, [view]: false }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(harness.repos.checkout.findAndCount).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('getById：返回验收单与最新结算单', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({ id: 'c1' });

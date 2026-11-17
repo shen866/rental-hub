@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -131,7 +132,7 @@ export default function PaymentActionPopup({
         </h2>
         <p className={popupStyles.popupSubtitle}>
           {refund ? '可退' : '可收'} {formatMoney(maxAmount)} ·{' '}
-          {bill.name ?? bill.ref}
+          {receivableName(bill)}
         </p>
         {usesPaymentRefund && (
           <div className={popupStyles.popupSection}>

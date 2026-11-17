@@ -2,6 +2,7 @@ import { Card, Dialog } from 'antd-mobile';
 import { UndoOutline } from 'antd-mobile-icons';
 import {
   expenseName,
+  receiptLabels,
   type Disbursement,
   type Payment,
 } from '@rental-hub/api-client';
@@ -24,9 +25,18 @@ export default function FlowRecord({
   onReverse: () => void;
 }) {
   const isPayment = 'lease' in item;
+  const receipt = isPayment ? receiptLabels(item) : null;
+  const location = isPayment
+    ? [item.lease.room?.apartment?.name, item.lease.room?.roomNo]
+        .filter(Boolean)
+        .join(' ')
+    : '';
+  const tenant = isPayment ? item.lease.tenant?.name : undefined;
   const subject = isPayment
-    ? `${item.lease.room?.apartment?.name ?? ''} ${item.lease.room?.roomNo ?? ''} · ${item.lease.tenant?.name ?? ''}`
+    ? [location, tenant].filter(Boolean).join(' · ')
     : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
+  const receiptSubject =
+    location && receipt?.name.startsWith(`${location} · `) ? tenant : subject;
   const amount = formatMoney(item.amount);
   const status = item.reversedAt
     ? '已撤销'
@@ -38,11 +48,17 @@ export default function FlowRecord({
   const subtitle = `${isPayment ? '收款' : '付款'} · ${formatDateTime(item.paidAt)} · ${paymentMethodLabels[item.method] ?? item.method}`;
   const showDetails = () =>
     void Dialog.alert({
-      title: subject,
+      title: receipt?.name ?? subject,
       confirmText: '关闭',
       content: (
         <div className={layoutStyles.listContent}>
           <strong>{amount}</strong>
+          {receipt && receiptSubject && <p>{receiptSubject}</p>}
+          {receipt && (
+            <p>
+              费用分类 {receipt.classification} · 账单来源 {receipt.source}
+            </p>
+          )}
           <p>{[status, subtitle, item.note].filter(Boolean).join(' · ')}</p>
           {item.reversedAt && <p>撤销时间 {formatDateTime(item.reversedAt)}</p>}
         </div>
@@ -66,10 +82,16 @@ export default function FlowRecord({
             <strong className={flowRecordStyles.flowRecordAmount}>
               {amount}
             </strong>
-            <h3 className={flowRecordStyles.flowRecordText}>{subject}</h3>
+            <h3 className={flowRecordStyles.flowRecordText}>
+              {receipt?.name ?? subject}
+            </h3>
           </div>
           <div className={flowRecordStyles.flowRecordMeta}>
-            <p className={flowRecordStyles.flowRecordText}>{subtitle}</p>
+            <p className={flowRecordStyles.flowRecordText}>
+              {[receipt && receiptSubject, subtitle]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
             {status && (
               <StatusTag
                 className={flowRecordStyles.statusTag}

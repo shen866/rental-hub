@@ -1,3 +1,4 @@
+import { receivableClassification } from '@rental-hub/api-client';
 import { BillAdjustmentButton, BillHistory } from './BillAdjustmentButton';
 import { App, Button, Descriptions, Drawer, Space, Tooltip } from 'antd';
 import dayjs from 'dayjs';
@@ -29,7 +30,6 @@ import {
 import {
   billName,
   billRemaining,
-  depositBillName,
   isOverdueBill,
   isRefundDueBill,
   isUnsettled,
@@ -271,10 +271,11 @@ export function BillDetailDrawer({
           <Descriptions.Item label="出账日 / 截止日">
             {formatDate(bill.billingDate)} ~ {formatDate(bill.dueDate)}
           </Descriptions.Item>
-          <Descriptions.Item label="来源">
-            {bill.source === BillSource.DEPOSIT
-              ? (depositBillName(bill) ?? enumLabel(BILL_SOURCE, bill.source))
-              : enumLabel(BILL_SOURCE, bill.source)}
+          <Descriptions.Item label="费用分类">
+            {receivableClassification(bill)}
+          </Descriptions.Item>
+          <Descriptions.Item label="账单来源">
+            {enumLabel(BILL_SOURCE, bill.source)}
           </Descriptions.Item>
           <Descriptions.Item label="状态">
             <div

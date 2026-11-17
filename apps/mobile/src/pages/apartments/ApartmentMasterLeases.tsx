@@ -87,6 +87,7 @@ export default function ApartmentMasterLeases({
     setParams(
       (current) => {
         const next = new URLSearchParams(current);
+        next.delete('checkout');
         if (id) next.set('contract', id);
         else next.delete('contract');
         return next;

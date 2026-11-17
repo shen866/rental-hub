@@ -19,6 +19,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import LeaseFeeFields from '../../components/LeaseFeeFields';
 import { toLeaseFeeInputs, type LeaseFeeFormValue } from '../../lib/lease-fees';
+import LeaseTenantCreatePopup from './LeaseTenantCreatePopup';
 import TenantPickerField from './TenantPickerField';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
@@ -235,7 +236,12 @@ export default function LeaseCreatePopup({
         destroyOnClose
       >
         <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>立即签约</h2>
+          <h2 className={popupStyles.popupTitle}>创建租约</h2>
+          {room && (
+            <p className={popupStyles.popupSubtitle}>
+              {room.apartment?.name} {room.roomNo}
+            </p>
+          )}
           <div
             className={workflowStyles.workflowStepIndicator}
             aria-label="签约步骤"
@@ -444,48 +450,12 @@ export default function LeaseCreatePopup({
           </Form>
         </div>
       </Popup>
-      <Popup
+      <LeaseTenantCreatePopup
         visible={tenantCreateVisible}
+        pending={createTenant.isPending}
         onClose={() => setTenantCreateVisible(false)}
-        onMaskClick={() => setTenantCreateVisible(false)}
-        bodyClassName={`${popupStyles.bottomSheetBody}`}
-        showCloseButton
-        destroyOnClose
-      >
-        <div className={popupStyles.formPopup}>
-          <h2 className={popupStyles.popupTitle}>新增租客</h2>
-          <Form
-            onFinish={(values: { name: string; phone: string }) =>
-              createTenant.mutate({ data: values })
-            }
-            footer={
-              <Button
-                block
-                color="primary"
-                type="submit"
-                loading={createTenant.isPending}
-                disabled={createTenant.isPending}
-              >
-                创建并用于签约
-              </Button>
-            }
-          >
-            <Form.Item name="name" label="姓名" rules={[{ required: true }]}>
-              <Input maxLength={50} />
-            </Form.Item>
-            <Form.Item
-              name="phone"
-              label="手机号"
-              rules={[
-                { required: true },
-                { pattern: /^1\d{10}$/, message: '请输入有效的手机号' },
-              ]}
-            >
-              <Input inputMode="tel" maxLength={11} />
-            </Form.Item>
-          </Form>
-        </div>
-      </Popup>
+        onCreate={(data) => createTenant.mutate({ data })}
+      />
     </>
   );
 }

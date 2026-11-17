@@ -8,21 +8,12 @@ import {
   useRenovationsControllerCancel,
   useRoomsControllerListOptions,
 } from '@rental-hub/api-client';
-import { formatDate, getErrorMessage } from '../../lib/format';
+import { getErrorMessage } from '../../lib/format';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
 import DetailListSection from '../../components/DetailListSection';
-import StatusTag from '../../components/StatusTag';
+import RenovationCard, { type RenovationAction } from './RenovationCard';
 import RenovationCreatePopup from './RenovationCreatePopup';
 import layoutStyles from '../../styles/layout.module.css';
-import recordStyles from '../../styles/record.module.css';
-
-const labels: Record<string, string> = {
-  PLANNED: '待开工',
-  IN_PROGRESS: '已开工',
-  COMPLETED: '已完工',
-  CANCELLED: '已取消',
-};
 
 /** 管理装修与维护工程，按施工日期限制所选房间出租。 */
 export default function RenovationsPanel({
@@ -69,6 +60,15 @@ export default function RenovationsPanel({
     mutation: { onSuccess: refresh, onError },
   });
   const pending = start.isPending || complete.isPending || cancel.isPending;
+  const handleAction = async (id: string, action: RenovationAction) => {
+    if (action === 'start') start.mutate({ id });
+    if (action === 'complete') complete.mutate({ id });
+    if (
+      action === 'cancel' &&
+      (await Dialog.confirm({ content: '确认取消该工程？' }))
+    )
+      cancel.mutate({ id });
+  };
   return (
     <DetailListSection
       title="工程记录"
@@ -94,73 +94,16 @@ export default function RenovationsPanel({
         >
           <div className={layoutStyles.entityList}>
             {(query.data?.data ?? []).map((order) => (
-              <EntityCard
+              <RenovationCard
                 key={order.id}
-                title={order.title}
-                subtitle={order.apartment?.name ?? '公寓'}
-                status={
-                  <StatusTag
-                    status={order.status}
-                    label={labels[order.status]}
-                  />
+                order={order}
+                roomNumbers={roomNumbers}
+                onManage={
+                  canManage && !pending
+                    ? (action) => void handleAction(order.id, action)
+                    : undefined
                 }
-                actions={
-                  canManage &&
-                  ['PLANNED', 'IN_PROGRESS'].includes(order.status) && (
-                    <>
-                      {order.status === 'PLANNED' && (
-                        <Button
-                          size="small"
-                          color="primary"
-                          disabled={pending}
-                          onClick={() => start.mutate({ id: order.id })}
-                        >
-                          开工
-                        </Button>
-                      )}
-                      {order.status === 'IN_PROGRESS' && (
-                        <Button
-                          size="small"
-                          color="primary"
-                          disabled={pending}
-                          onClick={() => complete.mutate({ id: order.id })}
-                        >
-                          登记完工
-                        </Button>
-                      )}
-                      <Button
-                        size="small"
-                        color="danger"
-                        fill="outline"
-                        disabled={pending}
-                        onClick={async () => {
-                          if (
-                            await Dialog.confirm({
-                              content: '确认取消该工程？',
-                            })
-                          )
-                            cancel.mutate({ id: order.id });
-                        }}
-                      >
-                        取消工程
-                      </Button>
-                    </>
-                  )
-                }
-              >
-                <p className={recordStyles.recordRowDescription}>
-                  施工日期：{formatDate(order.startDate)} 至{' '}
-                  {formatDate(order.endDate)}
-                </p>
-                <p className={recordStyles.recordRowDescription}>
-                  影响房间：
-                  {roomNumbers.size
-                    ? order.roomIds
-                        .map((id) => roomNumbers.get(id) ?? '房间')
-                        .join('、')
-                    : `${order.roomIds.length} 间`}
-                </p>
-              </EntityCard>
+              />
             ))}
           </div>
         </AsyncContent>

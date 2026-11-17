@@ -1,3 +1,4 @@
+import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { Button } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -147,6 +148,7 @@ export default function MasterLeaseDetails({
           </div>
         )}
       </Section>
+      <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
       {canTerminate && (
         <MasterLeaseTerminationPopup
           lease={lease}

@@ -1,3 +1,4 @@
+import { receivableName } from '@rental-hub/api-client';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
@@ -103,7 +104,7 @@ export default function BillsPage() {
     .map((bill) => ({
       id: bill.id,
       leaseId: bill.leaseId,
-      name: bill.name ?? bill.ref,
+      name: receivableName(bill),
       periodStart: bill.periodStart,
     }));
   const changeStatus = (key: string) => {
@@ -254,7 +255,7 @@ export default function BillsPage() {
                     <EntityCard
                       key={bill.id}
                       entityType="bill"
-                      title={bill.name ?? bill.ref}
+                      title={receivableName(bill)}
                       subtitle={`${bill.lease?.tenant?.name ?? '未知租客'} · 截止 ${formatDate(bill.dueDate)}`}
                       status={
                         <StatusTag
@@ -263,7 +264,7 @@ export default function BillsPage() {
                         />
                       }
                       onClick={() => setSelectedId(bill.id)}
-                      ariaLabel={`查看账单${bill.name ?? bill.ref}`}
+                      ariaLabel={`查看账单${receivableName(bill)}`}
                       opensDialog
                     >
                       <div className={metricStyles.entityMetrics}>

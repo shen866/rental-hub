@@ -9,7 +9,6 @@ import moduleHeaderStyles from './ModuleHeader.module.css';
 const modules = {
   rental: [
     { path: '/leases', label: '租约' },
-    { path: '/checkouts', label: '退房结算' },
     { path: '/meter-readings', label: '抄表任务' },
     { path: '/work-orders', label: '工单' },
     { path: '/renovations', label: '装修维护' },
@@ -38,12 +37,6 @@ function canOpenModule(
       (hasPermission(user, 'work_order:manage') &&
         hasPermission(user, 'apartment:view') &&
         hasPermission(user, 'room:view'))
-    );
-  }
-  if (permission === 'checkouts:view') {
-    return (
-      hasPermission(user, 'lease:view') ||
-      hasPermission(user, 'master_lease:view')
     );
   }
   if (permission === 'meter_readings:view') {
@@ -80,7 +73,6 @@ const modulePermissions: Record<
 > = {
   rental: {
     '/leases': 'lease:view',
-    '/checkouts': 'checkouts:view',
     '/meter-readings': 'meter_readings:view',
     '/work-orders': 'work_order:view',
     '/renovations': 'renovations:view',

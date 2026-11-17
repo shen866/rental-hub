@@ -3,31 +3,19 @@ import { Button, Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useId, useState } from 'react';
 import EntityPicker from '../../components/EntityPicker';
-import { Input, Selector } from '../../components/FieldControls';
-import { roomStatusLabels } from '../../lib/labels';
+import { Input } from '../../components/FieldControls';
 import fieldStyles from '../../components/FieldControls.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import roomOverviewStyles from './room-overview.module.css';
 
-export const roomOverviewStatuses = ['VACANT', 'OCCUPIED'] as const;
-type RoomOverviewStatus = (typeof roomOverviewStatuses)[number];
-
 export type RoomOverviewFilters = {
   apartmentId?: string;
-  status?: RoomOverviewStatus;
   keyword?: string;
   availableFrom?: string;
   availableTo?: string;
 };
 
 const APARTMENT_OPTIONS_LIMIT = 1000;
-const statusOptions = [
-  { label: '全部', value: 'all' as const },
-  ...roomOverviewStatuses.map((value) => ({
-    label: roomStatusLabels[value],
-    value,
-  })),
-];
 
 /** 顶部展示已应用的条件，抽屉内编辑后统一刷新房间列表。 */
 export default function RoomOverviewFilterDrawer({
@@ -55,7 +43,6 @@ export default function RoomOverviewFilterDrawer({
   const apartment = options.find(({ value }) => value === filters.apartmentId);
   const summary = [
     filters.apartmentId && `公寓：${apartment?.label ?? '指定公寓'}`,
-    filters.status && `房态：${roomStatusLabels[filters.status]}`,
     filters.keyword && `房号：${filters.keyword}`,
     filters.availableFrom &&
       `计划租期：${filters.availableFrom}${filters.availableTo ? ` 至 ${filters.availableTo}` : ''}`,
@@ -76,7 +63,7 @@ export default function RoomOverviewFilterDrawer({
               ))}
             </ul>
           ) : (
-            <span>全部房间</span>
+            <span>当前可出租房间</span>
           )}
           {total !== undefined && <span>共 {total} 间</span>}
         </div>
@@ -152,74 +139,48 @@ export default function RoomOverviewFilterDrawer({
                 clearable
               />
             </label>
-            <div className={layoutStyles.dateFilterField}>
-              <span className={layoutStyles.formFieldLabel}>房态</span>
-              <Selector
-                aria-label="房态"
-                options={statusOptions}
-                value={[draft.status ?? 'all']}
-                onChange={([value]) => {
+            <label className={layoutStyles.dateFilterField}>
+              <span className={layoutStyles.formFieldLabel}>计划开始日期</span>
+              <input
+                className={fieldStyles.mobileDateInput}
+                type="date"
+                value={draft.availableFrom ?? ''}
+                max={dayjs().add(7, 'day').format('YYYY-MM-DD')}
+                onChange={(event) => {
+                  const availableFrom = event.currentTarget.value;
                   setDraft((current) => ({
                     ...current,
-                    status: value === 'all' ? undefined : value,
-                    availableFrom:
-                      value === 'VACANT' ? current.availableFrom : undefined,
+                    availableFrom,
                     availableTo:
-                      value === 'VACANT' ? current.availableTo : undefined,
+                      availableFrom &&
+                      current.availableTo &&
+                      current.availableTo > availableFrom
+                        ? current.availableTo
+                        : undefined,
                   }));
                 }}
               />
-            </div>
-            {draft.status === 'VACANT' && (
-              <>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>
-                    计划开始日期
-                  </span>
-                  <input
-                    className={fieldStyles.mobileDateInput}
-                    type="date"
-                    value={draft.availableFrom ?? ''}
-                    max={dayjs().add(7, 'day').format('YYYY-MM-DD')}
-                    onChange={(event) => {
-                      const availableFrom = event.currentTarget.value;
-                      setDraft((current) => ({
-                        ...current,
-                        availableFrom,
-                        availableTo:
-                          availableFrom &&
-                          current.availableTo &&
-                          current.availableTo > availableFrom
-                            ? current.availableTo
-                            : undefined,
-                      }));
-                    }}
-                  />
-                </label>
-                <label className={layoutStyles.dateFilterField}>
-                  <span className={layoutStyles.formFieldLabel}>
-                    计划结束日期
-                  </span>
-                  <input
-                    className={fieldStyles.mobileDateInput}
-                    type="date"
-                    value={draft.availableTo ?? ''}
-                    disabled={!draft.availableFrom}
-                    min={
-                      draft.availableFrom
-                        ? dayjs(draft.availableFrom)
-                            .add(1, 'day')
-                            .format('YYYY-MM-DD')
-                        : undefined
-                    }
-                    onChange={(event) => {
-                      const availableTo = event.currentTarget.value;
-                      setDraft((current) => ({ ...current, availableTo }));
-                    }}
-                  />
-                </label>
-              </>
-            )}
+            </label>
+            <label className={layoutStyles.dateFilterField}>
+              <span className={layoutStyles.formFieldLabel}>计划结束日期</span>
+              <input
+                className={fieldStyles.mobileDateInput}
+                type="date"
+                value={draft.availableTo ?? ''}
+                disabled={!draft.availableFrom}
+                min={
+                  draft.availableFrom
+                    ? dayjs(draft.availableFrom)
+                        .add(1, 'day')
+                        .format('YYYY-MM-DD')
+                    : undefined
+                }
+                onChange={(event) => {
+                  const availableTo = event.currentTarget.value;
+                  setDraft((current) => ({ ...current, availableTo }));
+                }}
+              />
+            </label>
           </div>
           <div className={roomOverviewStyles.roomOverviewFilterActions}>
             <Button fill="outline" onClick={() => setDraft({})}>
