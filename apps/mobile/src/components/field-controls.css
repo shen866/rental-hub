@@ -84,6 +84,23 @@
   color: var(--field-placeholder);
 }
 
+:root .field-trigger.field-trigger-text {
+  width: auto;
+  min-height: 44px;
+  padding-inline: 4px;
+  border: 0;
+  background-color: transparent;
+  color: var(--adm-color-primary);
+}
+
+.field-trigger-text .field-trigger-content {
+  gap: 4px;
+}
+
+.field-trigger-text .field-trigger-content svg {
+  color: inherit;
+}
+
 :root .month-field {
   width: auto;
 }

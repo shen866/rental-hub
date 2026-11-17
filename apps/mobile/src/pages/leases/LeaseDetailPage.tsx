@@ -161,7 +161,7 @@ export default function LeaseDetailPage() {
             ) : canViewBills ? (
               <LeaseBillsTab leaseId={lease.id} />
             ) : (
-              <Section title="账单流水">
+              <Section>
                 <p className="empty-hint">当前账号没有查看账单流水的权限。</p>
               </Section>
             )}

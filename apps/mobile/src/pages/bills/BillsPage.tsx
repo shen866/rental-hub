@@ -110,11 +110,8 @@ export default function BillsPage() {
     <div className="page">
       <ModuleHeader module="finance" />
       {canView && <BillReceivablesCard />}
-      <div className="page-title">
-        <strong>应收账单</strong>
-      </div>
       {!canView ? (
-        <Section title="账单">
+        <Section>
           <p className="empty-hint">当前账号没有查看账单的权限。</p>
         </Section>
       ) : (

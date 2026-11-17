@@ -291,7 +291,7 @@ export default function ExpensesPage() {
     return (
       <div className="page">
         <ModuleHeader module="finance" />
-        <Section title="应付支出">
+        <Section>
           {canManage && canViewApartments ? (
             <>
               <p className="empty-hint">
@@ -428,16 +428,13 @@ export default function ExpensesPage() {
       <ModuleHeader module="finance" />
       <ExpenseSummaryCard apartmentId={apartmentId[0]} />
       <div className="list-content">
-        <div className="page-title">
-          <strong>应付支出</strong>
-          <div className="inline-actions">
-            <span className="metric-label">{total} 条</span>
-            {canManage && canViewApartments && (
-              <Button size="small" onClick={() => openAction('manual')}>
-                登记支出
-              </Button>
-            )}
-          </div>
+        <div className="page-actions">
+          <span className="metric-label">{total} 条</span>
+          {canManage && canViewApartments && (
+            <Button size="small" onClick={() => openAction('manual')}>
+              登记支出
+            </Button>
+          )}
         </div>
         <div className="filter-panel">
           <Tabs

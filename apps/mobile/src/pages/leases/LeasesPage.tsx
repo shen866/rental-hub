@@ -31,6 +31,8 @@ export default function LeasesPage() {
   const canManage = hasPermission(user, 'lease:manage');
   const canViewRooms = hasPermission(user, 'room:view');
   const canViewApartments = hasPermission(user, 'apartment:view');
+  const canFilterByApartment = canView && canViewApartments;
+  const canOpenRoomOverview = canManage && canViewRooms;
   const canViewBills = hasPermission(user, 'bill:view');
   const canManageBills = hasPermission(user, 'bill:manage');
   const navigate = useNavigate();
@@ -102,21 +104,36 @@ export default function LeasesPage() {
   return (
     <div className="page">
       <ModuleHeader module="rental" />
-      <div className="page-title">
-        <strong>租约</strong>
-        {canManage && canViewRooms && (
-          <Button
-            size="small"
-            color="primary"
-            onClick={() => void navigate('/rooms?status=VACANT')}
-          >
-            房间速览
-          </Button>
-        )}
-      </div>
+      {(canFilterByApartment || canOpenRoomOverview) && (
+        <div className="page-actions">
+          {canFilterByApartment && (
+            <EntityPicker
+              title="公寓"
+              placeholder="全部公寓"
+              triggerVariant="text"
+              clearable
+              loading={apartments.isLoading}
+              error={apartments.error}
+              onRetry={() => void apartments.refetch()}
+              options={options}
+              value={apartmentId}
+              onChange={setApartmentId}
+            />
+          )}
+          {canOpenRoomOverview && (
+            <Button
+              size="small"
+              color="primary"
+              onClick={() => void navigate('/rooms?status=VACANT')}
+            >
+              房间速览
+            </Button>
+          )}
+        </div>
+      )}
       {!canView ? (
-        <Section title="租约">
-          {canManage && canViewRooms ? (
+        <Section>
+          {canOpenRoomOverview ? (
             <p className="empty-hint">
               当前账号可新建租约，但没有查看现有租约的权限。
             </p>
@@ -143,19 +160,6 @@ export default function LeasesPage() {
               value={keyword}
               onChange={setKeyword}
             />
-            {canViewApartments && (
-              <EntityPicker
-                title="公寓"
-                placeholder="全部公寓"
-                clearable
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
-                options={options}
-                value={apartmentId}
-                onChange={(value) => setApartmentId(value)}
-              />
-            )}
             <Tabs
               activeKey={segment}
               onChange={(key) => {

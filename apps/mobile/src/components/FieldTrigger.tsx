@@ -7,16 +7,18 @@ export default function FieldTrigger({
   children,
   placeholder,
   calendar = false,
+  variant,
   className = '',
   ...props
 }: ComponentProps<typeof Button> & {
   placeholder?: string;
   calendar?: boolean;
+  variant?: 'text';
 }) {
   return (
     <Button
       {...props}
-      className={`field-trigger ${className}${children == null ? ' is-placeholder' : ''}`}
+      className={`field-trigger ${className}${variant === 'text' ? ' field-trigger-text' : ''}${children == null ? ' is-placeholder' : ''}`}
       aria-haspopup="dialog"
     >
       <span className="field-trigger-content">

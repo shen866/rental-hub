@@ -65,7 +65,6 @@ export default function RenovationsPanel({
   const pending = start.isPending || complete.isPending || cancel.isPending;
   return (
     <Section
-      title="装修与维护工程"
       extra={
         canCreate && (
           <Button

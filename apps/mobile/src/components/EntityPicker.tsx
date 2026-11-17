@@ -18,6 +18,7 @@ export default function EntityPicker({
   selectedOption,
   listFooter,
   clearable = false,
+  triggerVariant,
   loading = false,
   error,
   onRetry,
@@ -32,6 +33,7 @@ export default function EntityPicker({
   selectedOption?: EntityOption;
   listFooter?: ReactNode;
   clearable?: boolean;
+  triggerVariant?: 'text';
   loading?: boolean;
   error?: unknown;
   onRetry?: () => void;
@@ -58,6 +60,7 @@ export default function EntityPicker({
   return (
     <>
       <FieldTrigger
+        variant={triggerVariant}
         placeholder={placeholder}
         aria-label={`${title}：${selected?.label ?? placeholder}`}
         aria-expanded={visible}

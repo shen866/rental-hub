@@ -116,10 +116,7 @@ export default function CheckoutsPage() {
     <div className="page">
       <ModuleHeader module="rental" />
       <div className="list-content">
-        <div className="page-title">
-          <strong>退房结算</strong>
-          <span className="metric-label">共 {total} 项</span>
-        </div>
+        <span className="metric-label">共 {total} 项</span>
         <div className="filter-panel">
           <SearchBar
             placeholder="搜索房间、租客或房东"

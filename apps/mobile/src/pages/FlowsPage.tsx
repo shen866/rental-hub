@@ -72,7 +72,7 @@ export default function FlowsPage() {
     return (
       <div className="page">
         <ModuleHeader module="finance" />
-        <Section title="收支流水">
+        <Section>
           <p className="empty-hint">当前账号没有查看资金流水的权限。</p>
         </Section>
       </div>

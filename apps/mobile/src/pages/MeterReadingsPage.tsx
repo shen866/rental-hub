@@ -108,7 +108,7 @@ export default function MeterReadingsPage() {
     return (
       <div className="page">
         <ModuleHeader module="rental" />
-        <Section title="抄表任务">
+        <Section>
           <p className="empty-hint">当前账号没有查看抄表任务的权限。</p>
         </Section>
       </div>
@@ -119,9 +119,8 @@ export default function MeterReadingsPage() {
     <div className="page">
       <ModuleHeader module="rental" />
       <div className="list-content">
-        <div className="page-title">
-          <strong>抄表任务</strong>
-          {tab === 'rooms' && canManageRooms && (
+        {tab === 'rooms' && canManageRooms && (
+          <div className="page-actions">
             <Button
               size="small"
               color="primary"
@@ -129,8 +128,8 @@ export default function MeterReadingsPage() {
             >
               导入抄表记录
             </Button>
-          )}
-        </div>
+          </div>
+        )}
         <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
         <Tabs activeKey={tab} onChange={setTab}>
           {canViewRooms && <Tabs.Tab title="房间分表" key="rooms" />}
