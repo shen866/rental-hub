@@ -138,9 +138,7 @@ export default function DashboardActions({
       <div
         className={`${sectionStyles.sectionHeading} ${dashboardActionsStyles.sectionHeading}`}
       >
-        <div>
-          <h2>现在开始</h2>
-        </div>
+        <h2>现在开始</h2>
       </div>
       <div className={quickActionStyles.quickGrid}>
         {visibleShortcuts.map((item) => (

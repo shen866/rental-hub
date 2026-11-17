@@ -29,8 +29,8 @@
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  color: #176b5b;
-  background: #e8f3f0;
+  color: var(--adm-color-primary);
+  background: var(--adm-color-wathet);
   font-size: 23px;
 }
 

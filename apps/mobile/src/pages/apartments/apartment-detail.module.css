@@ -1,10 +1,12 @@
 .apartmentDetailTabs {
   position: sticky;
+  width: 100%;
   top: calc(
     var(--page-header-nav-height) + 2 * var(--page-header-block-padding) +
       env(safe-area-inset-top, 0px)
   );
   z-index: 15;
+  margin-top: calc(0px - var(--section-gap));
   background: var(--page-bg);
 }
 

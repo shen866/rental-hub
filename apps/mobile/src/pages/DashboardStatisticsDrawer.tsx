@@ -98,6 +98,7 @@ export default function DashboardStatisticsDrawer({
       </div>
       <button
         className={dashboardDrawerStyles.dashboardStatisticsHandle}
+        data-dashboard-statistics-handle
         aria-expanded={expanded}
         aria-controls={contentId}
         onPointerDown={handlePointerDown}

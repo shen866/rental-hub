@@ -16,14 +16,19 @@
 
 .pageActions {
   --field-trigger-text-margin-inline-end: auto;
+  --field-font-size: 13px;
   --metric-label-margin-inline-end: auto;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  min-height: 44px;
 }
 
 .pageActions > button {
+  flex-shrink: 0;
+  min-height: 32px;
+  font-size: 13px;
   white-space: nowrap;
 }
 
