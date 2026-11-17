@@ -52,7 +52,7 @@ export default function MeterReadingsPage() {
         ? 'rooms'
         : 'master',
   );
-  const [taskFilter, setTaskFilter] = useState(30);
+  const [taskFilter, setTaskFilter] = useState(5);
   const [task, setTask] = useState<ReadingTask | null>(null);
   const [importVisible, setImportVisible] = useState(false);
   const rooms = useMeterReadingsControllerListTasks(
