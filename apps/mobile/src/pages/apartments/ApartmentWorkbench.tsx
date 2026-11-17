@@ -41,7 +41,7 @@ export default function ApartmentWorkbench({
         onDelete={onDelete}
         deleting={deleting}
       />
-      <ApartmentExpensesOverview apartmentId={apartment.id} />
+      <ApartmentExpensesOverview key={apartment.id} apartment={apartment} />
     </div>
   );
 }
