@@ -1,6 +1,8 @@
 .flowRecord {
-  --adm-card-body-padding-block: 8px;
   position: relative;
+  min-height: 48px;
+  padding-block: 14px;
+  padding-inline: 12px;
 }
 
 .flowRecordDetails {
@@ -9,20 +11,12 @@
   width: 100%;
   padding: 0;
   border: 0;
-  border-radius: inherit;
   background: transparent;
   cursor: pointer;
 }
 
 .flowRecordDetails:focus-visible {
   outline: 2px solid var(--adm-color-primary);
-}
-
-.flowRecordLayout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 30px;
-  align-items: center;
-  gap: 8px;
 }
 
 .flowRecordText {
@@ -63,11 +57,4 @@
 
 .statusTag {
   flex-shrink: 0;
-}
-
-.flowRecordLayout .iconActionButton {
-  position: relative;
-  width: 30px;
-  min-width: 30px;
-  height: 30px;
 }

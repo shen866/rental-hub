@@ -1,17 +1,9 @@
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import {
-  Button,
-  Collapse,
-  Dialog,
-  Form,
-  Popup,
-  Switch,
-  Toast,
-} from 'antd-mobile';
+import { Button, Collapse, Form, Popup, Switch, Toast } from 'antd-mobile';
 import { Input, SearchBar, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import {
   useInvestmentsControllerCreate,
   investmentsControllerList,
@@ -22,16 +14,12 @@ import {
   type InvestmentScenarioDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityMetrics from '../../components/EntityMetrics';
-import EntityCard from '../../components/EntityCard';
+import InvestmentCard from './InvestmentCard';
 import { getErrorMessage } from '../../lib/format';
 import {
   advancedInvestmentFields,
-  buildModel,
   investmentNumericFields,
-  investmentSummary,
   primaryInvestmentFields,
-  scenarioToInputs,
   type InvestmentNumericField,
 } from '@rental-hub/investment-model';
 import InvestmentDetailPopup from '../investments/InvestmentDetailPopup';
@@ -133,16 +121,6 @@ export default function InvestmentPanel({
   );
   const scenarios = query.data?.data.items ?? [];
   const total = query.data?.data.total ?? 0;
-  const models = useMemo(
-    () =>
-      new Map(
-        scenarios.map((scenario) => [
-          scenario.id,
-          buildModel(scenarioToInputs(scenario)),
-        ]),
-      ),
-    [scenarios],
-  );
   const onError = (error: unknown) =>
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
   const refresh = async () => {
@@ -223,51 +201,17 @@ export default function InvestmentPanel({
             >
               <div className={layoutStyles.entityList}>
                 {scenarios.map((item) => (
-                  <EntityCard
+                  <InvestmentCard
                     key={item.id}
-                    title={item.name}
-                    subtitle={`持有 ${item.holdingYears} 年`}
-                    ariaLabel={`查看测算结果 ${item.name}`}
-                    opensDialog
-                    onClick={() => setDetailScenario(item)}
-                    actions={
-                      canManage && (
-                        <>
-                          <Button
-                            size="small"
-                            onClick={() => {
-                              setEditing(item);
-                              setVisible(true);
-                            }}
-                          >
-                            编辑
-                          </Button>
-                          <Button
-                            size="small"
-                            color="danger"
-                            onClick={async () => {
-                              if (
-                                await Dialog.confirm({
-                                  content: `删除测算方案“${item.name}”？`,
-                                })
-                              ) {
-                                remove.mutate({ id: item.id });
-                              }
-                            }}
-                          >
-                            删除
-                          </Button>
-                        </>
-                      )
-                    }
-                  >
-                    <EntityMetrics
-                      items={investmentSummary(
-                        models.get(item.id) ??
-                          buildModel(scenarioToInputs(item)),
-                      ).slice(2)}
-                    />
-                  </EntityCard>
+                    scenario={item}
+                    canManage={canManage}
+                    onOpen={() => setDetailScenario(item)}
+                    onEdit={() => {
+                      setEditing(item);
+                      setVisible(true);
+                    }}
+                    onDelete={() => remove.mutate({ id: item.id })}
+                  />
                 ))}
               </div>
             </AsyncContent>

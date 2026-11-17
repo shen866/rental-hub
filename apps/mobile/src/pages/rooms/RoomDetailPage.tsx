@@ -10,8 +10,7 @@ import {
   useRoomsControllerGetById,
 } from '@rental-hub/api-client';
 import LeaseBillCard from '../leases/LeaseBillCard';
-import EntityCard from '../../components/EntityCard';
-import EntityMetrics from '../../components/EntityMetrics';
+import recordStyles from '../../styles/record.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import PageHeader from '../../components/PageHeader';
@@ -217,40 +216,40 @@ export default function RoomDetailPage() {
             )}
             {canViewLease && history.length > 0 && (
               <DetailListSection title="历史租约记录">
-                <div className={layoutStyles.entityList}>
+                <div className={recordStyles.recordList}>
                   {history.map((lease) => (
-                    <EntityCard
+                    <button
+                      type="button"
+                      className={recordStyles.recordRow}
                       key={lease.id}
-                      entityType="lease"
-                      title={lease.tenant?.name ?? lease.ref}
-                      subtitle={`${formatDate(lease.startDate)} 至 ${formatDate(lease.endDate)}`}
-                      status={
-                        <StatusTag
-                          status={lease.status}
-                          label={leaseStatusLabels[lease.status]}
-                        />
-                      }
                       onClick={() => void navigate(`/leases/${lease.id}`)}
-                      ariaLabel={`查看合同 ${lease.ref}`}
+                      aria-label={`查看合同 ${lease.ref}`}
                     >
-                      <EntityMetrics
-                        items={[
-                          {
-                            label: '每期租金',
-                            value: formatMoney(lease.rentAmount),
-                          },
-                          {
-                            label: '附加费',
-                            value: formatMoney(
-                              lease.fees.reduce(
-                                (sum, fee) => sum + fee.amount,
-                                0,
-                              ),
-                            ),
-                          },
-                        ]}
-                      />
-                    </EntityCard>
+                      <div className={recordStyles.recordRowMain}>
+                        <div>
+                          <div className={recordStyles.recordRowTitle}>
+                            {lease.tenant?.name ?? lease.ref}
+                          </div>
+                          <div className={recordStyles.recordRowDescription}>
+                            {formatDate(lease.startDate)} 至{' '}
+                            {formatDate(lease.endDate)}
+                          </div>
+                        </div>
+                        <div className={layoutStyles.inlineActions}>
+                          <StatusTag
+                            status={lease.status}
+                            label={leaseStatusLabels[lease.status]}
+                          />
+                          <RightOutline aria-hidden="true" />
+                        </div>
+                      </div>
+                      <p className={recordStyles.recordRowDescription}>
+                        每期租金 {formatMoney(lease.rentAmount)} · 附加费{' '}
+                        {formatMoney(
+                          lease.fees.reduce((sum, fee) => sum + fee.amount, 0),
+                        )}
+                      </p>
+                    </button>
                   ))}
                 </div>
               </DetailListSection>

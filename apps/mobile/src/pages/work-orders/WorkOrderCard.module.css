@@ -1,3 +1,63 @@
+.clickable {
+  display: block;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.workOrderCard {
+  composes: card from '../../styles/card.module.css';
+  inline-size: 100%;
+  overflow: hidden;
+}
+
+.cardBody {
+  padding: 10px 12px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.orderIcon {
+  display: grid;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+  place-items: center;
+  border-radius: 11px;
+  background: rgba(18, 104, 216, 0.08);
+  color: var(--adm-color-primary);
+  font-size: 18px;
+}
+
+.orderIdentity {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.orderIdentity h3 {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 22px;
+}
+
+.orderIdentity p {
+  margin-block-start: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.headerSide {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: #8792a3;
+}
+
 .rentalImpact {
   margin-inline-start: 6px;
 }
@@ -7,6 +67,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 12px;
+  margin-block-start: 10px;
 }
 
 .workOrderMeta > :last-child {

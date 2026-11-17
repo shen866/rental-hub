@@ -21,7 +21,7 @@ import {
 } from '@rental-hub/api-client';
 import PageHeader from '../components/PageHeader';
 import AsyncContent from '../components/AsyncContent';
-import EntityCard from '../components/EntityCard';
+import { RightOutline } from 'antd-mobile-icons';
 import Section from '../components/Section';
 import { formatDate, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
@@ -214,25 +214,41 @@ export default function PeopleDirectoryPage({
             empty={!items.length}
             onRetry={() => void refetch()}
           >
-            <div className={layoutStyles.entityList}>
+            <div className={recordStyles.recordList}>
               {items.map((person) => (
-                <EntityCard
+                <button
+                  type="button"
+                  className={recordStyles.recordRow}
                   key={person.id}
-                  title={person.name}
-                  subtitle={`${person.phone}${!isLandlord && 'isPlaceholder' in person && person.isPlaceholder ? ' · 待补录' : ''}`}
-                  ariaLabel={`查看${title} ${person.name}`}
-                  opensDialog
+                  aria-label={`查看${title} ${person.name}`}
+                  aria-haspopup="dialog"
                   onClick={() => openEdit(person)}
                 >
-                  <p className={recordStyles.recordRowDescription}>
-                    {isLandlord
-                      ? `收款账户：${'bankName' in person ? person.bankName || person.bankAccount || '未填写' : '未填写'}`
-                      : `当前房间：${'currentRooms' in person ? person.currentRooms.map((room) => `${room.apartmentName} ${room.roomNo}`).join('、') || '暂无在租房间' : '暂无在租房间'}`}
-                  </p>
-                  <p className={recordStyles.recordRowDescription}>
-                    建档时间：{formatDate(person.createdAt)}
-                  </p>
-                </EntityCard>
+                  <div className={recordStyles.recordRowMain}>
+                    <div>
+                      <div className={recordStyles.recordRowTitle}>
+                        {person.name}
+                      </div>
+                      <p className={recordStyles.recordRowDescription}>
+                        {person.phone}
+                        {!isLandlord &&
+                        'isPlaceholder' in person &&
+                        person.isPlaceholder
+                          ? ' · 待补录'
+                          : ''}
+                      </p>
+                      <p className={recordStyles.recordRowDescription}>
+                        {isLandlord
+                          ? `收款账户：${'bankName' in person ? person.bankName || person.bankAccount || '未填写' : '未填写'}`
+                          : `当前房间：${'currentRooms' in person ? person.currentRooms.map((room) => `${room.apartmentName} ${room.roomNo}`).join('、') || '暂无在租房间' : '暂无在租房间'}`}
+                      </p>
+                      <p className={recordStyles.recordRowDescription}>
+                        建档时间：{formatDate(person.createdAt)}
+                      </p>
+                    </div>
+                    <RightOutline aria-hidden="true" />
+                  </div>
+                </button>
               ))}
             </div>
           </AsyncContent>

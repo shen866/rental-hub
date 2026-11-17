@@ -11,7 +11,8 @@ import {
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import EntityCard from '../components/EntityCard';
+import { RightOutline } from 'antd-mobile-icons';
+import recordStyles from '../styles/record.module.css';
 import EntityPicker from '../components/EntityPicker';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
@@ -183,32 +184,41 @@ export default function MeterReadingsPage() {
           }
           onRetry={() => void active.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {tasks.map((item) => {
               const canRecord =
                 'roomNo' in item ? canManageRooms : canManageMasters;
               return (
-                <EntityCard
+                <button
+                  type="button"
+                  className={recordStyles.recordRow}
                   key={item.taskId}
-                  compact
-                  title={taskName(item)}
-                  subtitle={`截止日期 ${formatDate(item.billingDate)}`}
-                  status={
-                    <StatusTag
-                      status={item.readingStatus}
-                      label={
-                        readingLabels[item.readingStatus] ?? item.readingStatus
-                      }
-                    />
-                  }
-                  {...(canRecord
-                    ? {
-                        ariaLabel: `${taskName(item)} ${item.month} 抄表任务`,
-                        opensDialog: true,
-                        onClick: () => setTask(item),
-                      }
-                    : { onClick: undefined })}
-                />
+                  disabled={!canRecord}
+                  aria-label={`${taskName(item)} ${item.month} 抄表任务`}
+                  aria-haspopup={canRecord ? 'dialog' : undefined}
+                  onClick={() => setTask(item)}
+                >
+                  <div className={recordStyles.recordRowMain}>
+                    <div>
+                      <div className={recordStyles.recordRowTitle}>
+                        {taskName(item)}
+                      </div>
+                      <div className={recordStyles.recordRowDescription}>
+                        截止日期 {formatDate(item.billingDate)}
+                      </div>
+                    </div>
+                    <div className={layoutStyles.inlineActions}>
+                      <StatusTag
+                        status={item.readingStatus}
+                        label={
+                          readingLabels[item.readingStatus] ??
+                          item.readingStatus
+                        }
+                      />
+                      {canRecord && <RightOutline aria-hidden="true" />}
+                    </div>
+                  </div>
+                </button>
               );
             })}
           </div>

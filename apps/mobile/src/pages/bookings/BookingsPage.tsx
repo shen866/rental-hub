@@ -1,4 +1,4 @@
-import { Button, Dialog, Tag, Toast } from 'antd-mobile';
+import { Button, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -10,7 +10,7 @@ import {
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import EntityCard from '../../components/EntityCard';
+import BookingCard from './BookingCard';
 import PageHeader from '../../components/PageHeader';
 import useCardList from '../../hooks/useCardList';
 import { getErrorMessage } from '../../lib/format';
@@ -83,41 +83,12 @@ export default function BookingsPage() {
         >
           <div className={layoutStyles.entityList}>
             {items.map((booking) => (
-              <EntityCard
+              <BookingCard
                 key={booking.id}
-                entityType="booking"
-                title={booking.contactName ?? '历史预订'}
-                subtitle={booking.phone}
-                status={
-                  <Tag color={booking.closedAt ? 'default' : 'primary'}>
-                    {booking.closedAt ? '已结束' : '跟进中'}
-                  </Tag>
-                }
-                actions={
-                  canManage &&
-                  !booking.closedAt && (
-                    <Button
-                      size="small"
-                      fill="outline"
-                      disabled={close.isPending}
-                      onClick={async () => {
-                        if (
-                          await Dialog.confirm({
-                            content: '结束这条预订记录？',
-                          })
-                        )
-                          close.mutate({ id: booking.id });
-                      }}
-                    >
-                      结束预订
-                    </Button>
-                  )
-                }
-              >
-                {booking.note && (
-                  <p className={layoutStyles.emptyHint}>{booking.note}</p>
-                )}
-              </EntityCard>
+                booking={booking}
+                canManage={canManage && !close.isPending}
+                onClose={() => close.mutate({ id: booking.id })}
+              />
             ))}
           </div>
           <CardListLoader query={query} />

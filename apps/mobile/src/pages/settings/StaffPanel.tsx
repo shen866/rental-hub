@@ -1,15 +1,7 @@
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import {
-  Button,
-  Dialog,
-  Form,
-  Picker,
-  Popup,
-  Switch,
-  Toast,
-} from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Button, Form, Picker, Popup, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import FieldTrigger from '../../components/FieldTrigger';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
@@ -23,11 +15,11 @@ import {
   getUsersControllerListUsersQueryKey,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
-import EntityCard from '../../components/EntityCard';
+import styles from './StaffPanel.module.css';
+import StaffMemberListItem from './StaffMemberListItem';
 import { getErrorMessage } from '../../lib/format';
 import { useAuth } from '../../auth/AuthContext';
 import layoutStyles from '../../styles/layout.module.css';
-import metricStyles from '../../styles/metric.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 const PAGE_SIZE = 20;
@@ -113,65 +105,25 @@ export default function StaffPanel() {
           empty={!items.length}
           onRetry={() => void users.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={styles.memberList}>
             {items.map((member) => (
-              <EntityCard
+              <StaffMemberListItem
                 key={member.id}
-                title={member.username}
-                subtitle={member.phone}
-                status={
-                  member.id === currentUser?.id ? (
-                    <span className={metricStyles.metricLabel}>当前用户</span>
-                  ) : (
-                    <Switch
-                      checked={!member.disabledAt}
-                      disabled={update.isPending}
-                      onChange={(checked) =>
-                        update.mutate({
-                          id: member.id,
-                          data: { disabled: !checked },
-                        })
-                      }
-                    />
-                  )
+                member={member}
+                current={member.id === currentUser?.id}
+                roleOptions={roleOptions}
+                updating={update.isPending}
+                removing={
+                  remove.isPending && remove.variables?.id === member.id
                 }
-              >
-                {member.id !== currentUser?.id && (
-                  <>
-                    <Selector
-                      options={roleOptions}
-                      value={member.roleId ? [member.roleId] : []}
-                      disabled={update.isPending}
-                      onChange={(value) => {
-                        if (value[0])
-                          update.mutate({
-                            id: member.id,
-                            data: { roleId: value[0] },
-                          });
-                      }}
-                    />
-                    <Button
-                      size="small"
-                      color="danger"
-                      fill="none"
-                      loading={
-                        remove.isPending && remove.variables?.id === member.id
-                      }
-                      disabled={remove.isPending}
-                      onClick={async () => {
-                        if (
-                          await Dialog.confirm({
-                            content: `确认移除成员“${member.username}”？此操作会删除该账号。`,
-                          })
-                        )
-                          remove.mutate({ id: member.id });
-                      }}
-                    >
-                      移除
-                    </Button>
-                  </>
-                )}
-              </EntityCard>
+                onRoleChange={(roleId) =>
+                  update.mutate({ id: member.id, data: { roleId } })
+                }
+                onDisabledChange={(disabled) =>
+                  update.mutate({ id: member.id, data: { disabled } })
+                }
+                onRemove={() => remove.mutate({ id: member.id })}
+              />
             ))}
           </div>
         </AsyncContent>

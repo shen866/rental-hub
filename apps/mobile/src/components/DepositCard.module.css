@@ -1,0 +1,21 @@
+.depositCard {
+  composes: card from '../styles/card.module.css';
+  inline-size: 100%;
+}
+
+.cardBody {
+  padding: 12px 16px;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.cardHeader h3 {
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 23px;
+}

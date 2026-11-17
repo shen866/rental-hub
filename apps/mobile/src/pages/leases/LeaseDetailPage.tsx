@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useLeasesControllerGetById } from '@rental-hub/api-client';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
-import EntityCard from '../../components/EntityCard';
+import recordStyles from '../../styles/record.module.css';
 import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import DetailListSection from '../../components/DetailListSection';
@@ -117,13 +117,16 @@ export default function LeaseDetailPage() {
                 )}
                 {lease.amendments.length > 0 && (
                   <DetailListSection title="合同变更记录">
-                    <div className={layoutStyles.entityList}>
+                    <div className={recordStyles.recordList}>
                       {lease.amendments.map((item) => (
-                        <EntityCard
-                          key={item.id}
-                          title={formatDate(item.createdAt)}
-                          subtitle="合同条款已变更，历史版本已保留。"
-                        />
+                        <div className={recordStyles.recordRow} key={item.id}>
+                          <div className={recordStyles.recordRowTitle}>
+                            {formatDate(item.createdAt)}
+                          </div>
+                          <p className={recordStyles.recordRowDescription}>
+                            合同条款已变更，历史版本已保留。
+                          </p>
+                        </div>
                       ))}
                     </div>
                   </DetailListSection>

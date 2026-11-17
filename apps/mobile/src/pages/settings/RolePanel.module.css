@@ -1,0 +1,93 @@
+.roleList {
+  display: grid;
+  gap: 12px;
+}
+
+.roleSwipe {
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  border: 1px solid rgba(23, 37, 54, 0.07);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 3px 12px rgba(28, 47, 57, 0.04);
+}
+
+.roleContent {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: var(--surface);
+}
+
+.roleIcon {
+  display: grid;
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(18, 104, 216, 0.09);
+  color: var(--adm-color-primary);
+  font-size: 20px;
+}
+
+.systemRoleIcon {
+  background: rgba(106, 90, 205, 0.1);
+  color: #6a5acd;
+}
+
+.roleBody {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.roleHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.roleHeading h3 {
+  min-inline-size: 0;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+}
+
+.permissionBadge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(18, 104, 216, 0.07);
+  color: var(--adm-color-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.roleDescription {
+  margin-block-start: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.roleMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-block-start: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.invalidBadge {
+  color: var(--adm-color-danger);
+}

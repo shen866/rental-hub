@@ -1,6 +1,14 @@
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Collapse, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import {
+  Button,
+  Collapse,
+  Dialog,
+  Form,
+  Popup,
+  SwipeAction,
+  Toast,
+} from 'antd-mobile';
 import { Input, Selector, TextArea } from '../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -24,7 +32,7 @@ import {
 } from '@rental-hub/api-client';
 import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
-import EntityCard from '../components/EntityCard';
+import { RightOutline } from 'antd-mobile-icons';
 import Section from '../components/Section';
 import PageHeader from '../components/PageHeader';
 import DetailPageLayout from '../components/DetailPageLayout';
@@ -547,71 +555,76 @@ export default function MigrationImportPage() {
                   row.rowNumber,
                 );
                 return (
-                  <article
-                    className={recordStyles.recordRow}
+                  <SwipeAction
+                    className={recordStyles.swipeRecord}
                     key={row.rowNumber}
+                    rightActions={[
+                      {
+                        key: 'edit',
+                        text: '编辑',
+                        color: 'primary',
+                        onClick: () => setEditing(row),
+                      },
+                      {
+                        key: 'delete',
+                        text: deleteRow.isPending ? '删除中' : '删除',
+                        color: 'danger',
+                        onClick: () => {
+                          if (deleteRow.isPending) return;
+                          void Dialog.confirm({
+                            content: `删除第 ${row.rowNumber} 行？`,
+                          }).then((confirmed) => {
+                            if (confirmed) {
+                              deleteRow.mutate({
+                                batchId,
+                                sheet,
+                                rowNumber: row.rowNumber,
+                              });
+                            }
+                          });
+                        },
+                      },
+                    ]}
                   >
-                    <div className={recordStyles.recordRowMain}>
-                      <strong>第 {row.rowNumber} 行</strong>
-                      <span>
-                        {displayValue(
-                          values.apartmentName ??
-                            values.leaseRef ??
-                            values.roomNo,
-                        )}
-                      </span>
-                    </div>
-                    <div className={recordStyles.recordRowDescription}>
-                      {fields[sheet]
-                        .slice(0, 6)
-                        .map(
-                          (field) =>
-                            `${fieldLabels[field] ?? field}：${displayValue(values[field])}`,
-                        )
-                        .join(' · ')}
-                    </div>
-                    {errors.map((message) => (
-                      <div
-                        className={recordStyles.recordRowDescription}
-                        key={`error-${message}`}
-                        style={{ color: 'var(--adm-color-danger)' }}
-                      >
-                        {message}
+                    <article className={recordStyles.swipeRecordContent}>
+                      <div className={recordStyles.recordRowMain}>
+                        <strong>第 {row.rowNumber} 行</strong>
+                        <span>
+                          {displayValue(
+                            values.apartmentName ??
+                              values.leaseRef ??
+                              values.roomNo,
+                          )}
+                        </span>
                       </div>
-                    ))}
-                    {warnings.map((message) => (
-                      <div
-                        className={recordStyles.recordRowDescription}
-                        key={`warning-${message}`}
-                      >
-                        {message}
-                      </div>
-                    ))}
-                    <div className={layoutStyles.inlineActions}>
-                      <Button size="small" onClick={() => setEditing(row)}>
-                        编辑
-                      </Button>
-                      <Button
-                        size="small"
-                        color="danger"
-                        loading={deleteRow.isPending}
-                        onClick={async () => {
-                          if (
-                            await Dialog.confirm({
-                              content: `删除第 ${row.rowNumber} 行？`,
-                            })
+                      <div className={recordStyles.recordRowDescription}>
+                        {fields[sheet]
+                          .slice(0, 6)
+                          .map(
+                            (field) =>
+                              `${fieldLabels[field] ?? field}：${displayValue(values[field])}`,
                           )
-                            deleteRow.mutate({
-                              batchId,
-                              sheet,
-                              rowNumber: row.rowNumber,
-                            });
-                        }}
-                      >
-                        删除
-                      </Button>
-                    </div>
-                  </article>
+                          .join(' · ')}
+                      </div>
+                      {errors.map((message) => (
+                        <div
+                          className={recordStyles.recordRowDescription}
+                          key={`error-${message}`}
+                          style={{ color: 'var(--adm-color-danger)' }}
+                        >
+                          {message}
+                        </div>
+                      ))}
+                      {warnings.map((message) => (
+                        <div
+                          className={recordStyles.recordRowDescription}
+                          key={`warning-${message}`}
+                        >
+                          {message}
+                        </div>
+                      ))}
+                    </article>
+                  </SwipeAction>
                 );
               })}
             </div>
@@ -823,34 +836,37 @@ export default function MigrationImportPage() {
           empty={!items.length}
           onRetry={() => void batches.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {items.map((item: ImportBatch) => (
-              <EntityCard
+              <button
+                type="button"
+                className={recordStyles.recordRow}
                 key={item.id}
-                title={item.fileName}
-                subtitle={`${item.totalRows} 行 · ${item.failedRows} 行校验失败 · ${formatDateTime(item.createdAt)}`}
-                status={
-                  <span className={metricStyles.metricLabel}>
-                    {item.status === 'COMPLETED'
-                      ? '已完成'
-                      : item.status === 'FAILED'
-                        ? '失败'
-                        : '待确认'}
-                  </span>
-                }
-                ariaLabel={`查看迁入批次 ${item.fileName}`}
+                aria-label={`查看迁入批次 ${item.fileName}`}
                 onClick={() => void navigate(`/imports/migration/${item.id}`)}
               >
-                <Button
-                  size="small"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    void navigate(`/imports/migration/${item.id}`);
-                  }}
-                >
-                  查看并处理
-                </Button>
-              </EntityCard>
+                <div className={recordStyles.recordRowMain}>
+                  <div>
+                    <div className={recordStyles.recordRowTitle}>
+                      {item.fileName}
+                    </div>
+                    <div className={recordStyles.recordRowDescription}>
+                      {item.totalRows} 行 · {item.failedRows} 行校验失败 ·{' '}
+                      {formatDateTime(item.createdAt)}
+                    </div>
+                  </div>
+                  <div className={layoutStyles.inlineActions}>
+                    <span className={metricStyles.metricLabel}>
+                      {item.status === 'COMPLETED'
+                        ? '已完成'
+                        : item.status === 'FAILED'
+                          ? '失败'
+                          : '待确认'}
+                    </span>
+                    <RightOutline aria-hidden="true" />
+                  </div>
+                </div>
+              </button>
             ))}
           </div>
         </AsyncContent>
