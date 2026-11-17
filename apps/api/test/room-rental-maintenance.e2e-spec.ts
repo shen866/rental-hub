@@ -26,13 +26,16 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let headers: Record<string, string>;
+  let userId: string;
   const today = startOfDay(businessDateStart());
   const key = (offset: number) => today.add(offset, 'day').format('YYYY-MM-DD');
 
   beforeAll(async () => {
     app = await createTestApp();
     dataSource = app.get(DataSource);
-    headers = (await createUserAndOrg(app)).headers;
+    const user = await createUserAndOrg(app);
+    headers = user.headers;
+    userId = user.userId;
   });
   afterAll(async () => {
     await app.close();
@@ -84,12 +87,13 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     to = 3,
   ) {
     const result = await f.req
-      .post('/api/v1/staff/renovations')
+      .post('/api/v1/staff/work-orders')
       .set(headers)
       .send({
         apartmentId: f.apartmentId,
         roomIds: [f.rooms[0].id],
-        title: '101 装修',
+        type: 'RENOVATION',
+        description: '101 装修',
         startDate: key(from),
         endDate: key(to),
       })
@@ -185,12 +189,133 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(detail.body.data).toMatchObject({ floor: 1, area: 20 });
   });
 
+  it('统一工单支持多房间和筛选，且维修和装修不能执行对方的操作', async () => {
+    const f = await fixture();
+    const url = '/api/v1/staff/work-orders';
+    const roomIds = f.rooms.map(({ id }) => id);
+    const repair = { type: 'REPAIR', description: '修门', assignee: '执行人' };
+    await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...repair, roomIds })
+      .expect(400);
+    const assigned = await f.req
+      .post(url)
+      .set(headers)
+      .send({ ...repair, roomIds: [roomIds[0]] })
+      .expect(201);
+    expect(assigned.body.data.status).toBe('ASSIGNED');
+    await f.req
+      .post(`${url}/${assigned.body.data.id}/start`)
+      .set(headers)
+      .expect(400);
+    expect(await availableRooms(f, 0, 3)).toEqual(roomIds);
+
+    const planned = await f.req
+      .post(url)
+      .set(headers)
+      .send({
+        type: 'RENOVATION',
+        description: '两间房重新粉刷',
+        apartmentId: f.apartmentId,
+        roomIds,
+        startDate: key(0),
+        endDate: key(3),
+      })
+      .expect(201);
+    const id = planned.body.data.id as string;
+    await f.req
+      .post(`${url}/${id}/assign`)
+      .set(headers)
+      .send({ assignee: '师傅' })
+      .expect(400);
+
+    const firstPage = await f.req
+      .get(url)
+      .set(headers)
+      .query({ apartmentId: f.apartmentId, pageSize: 1 })
+      .expect(200);
+    expect(firstPage.body.data.total).toBe(2);
+    expect(firstPage.body.data.items).toHaveLength(1);
+    const filtered = await f.req
+      .get(url)
+      .set(headers)
+      .query({ type: 'RENOVATION', roomId: roomIds[1], scope: 'OPEN' })
+      .expect(200);
+    expect(filtered.body.data).toMatchObject({
+      total: 1,
+      items: [
+        {
+          id,
+          status: 'PLANNED',
+          rooms: f.rooms.map(({ id, roomNo }) => ({ id, roomNo })),
+        },
+      ],
+    });
+
+    await f.req.post(`${url}/${id}/start`).set(headers).expect(201);
+    expect(await availableRooms(f, 0, 3)).toEqual([]);
+    await f.req
+      .post(`${url}/${id}/complete`)
+      .set(headers)
+      .send({ cost: 20, costBearer: 'TENANT' })
+      .expect(400);
+    await f.req.post(`${url}/${id}/complete`).set(headers).expect(201);
+    expect(await availableRooms(f, 0, 3)).toEqual(roomIds);
+  });
+
+  it('旧镜像与新镜像写入的工单可互读，回滚保留装修范围和状态', async () => {
+    const f = await fixture();
+    const oldId = randomUUID();
+    await dataSource.query(
+      `INSERT INTO work_orders (id, "roomId", type, description, "createdById")
+       VALUES ($1, $2, 'CLEANING', '旧版登记', $3)`,
+      [oldId, f.rooms[0].id, userId],
+    );
+    const list = await f.req
+      .get('/api/v1/staff/work-orders')
+      .set(headers)
+      .query({ apartmentId: f.apartmentId })
+      .expect(200);
+    expect(list.body.data.items).toMatchObject([
+      { id: oldId, status: 'REPORTED' },
+    ]);
+    await f.req
+      .post(`/api/v1/staff/work-orders/${oldId}/assign`)
+      .set(headers)
+      .send({ assignee: '保洁员' })
+      .expect(201);
+    await expect(
+      dataSource.query(
+        'SELECT status, assignee FROM work_orders WHERE id = $1',
+        [oldId],
+      ),
+    ).resolves.toEqual([{ status: 'ASSIGNED', assignee: '保洁员' }]);
+
+    const renovationId = await createRenovation(f);
+    await f.req
+      .post(`/api/v1/staff/work-orders/${renovationId}/start`)
+      .set(headers)
+      .expect(201);
+    await expect(
+      dataSource.query(
+        'SELECT status, "roomIds" FROM renovations WHERE id = $1',
+        [renovationId],
+      ),
+    ).resolves.toEqual([{ status: 'IN_PROGRESS', roomIds: [f.rooms[0].id] }]);
+    await dataSource.query(
+      "UPDATE renovations SET status = 'COMPLETED' WHERE id = $1",
+      [renovationId],
+    );
+    expect(await availableRooms(f, 0, 3)).toContain(f.rooms[0].id);
+  });
+
   it('装修只限制所选房间与时间，完工即释放限制', async () => {
     const f = await fixture();
     const id = await createRenovation(f);
     expect(await availableRooms(f, 0, 30)).toContain(f.rooms[0].id);
     await f.req
-      .post(`/api/v1/staff/renovations/${id}/start`)
+      .post(`/api/v1/staff/work-orders/${id}/start`)
       .set(headers)
       .expect(201);
     const apartment = await f.req
@@ -215,7 +340,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .send({ ...f.lease, roomId: f.rooms[1].id })
       .expect(201);
     await f.req
-      .post(`/api/v1/staff/renovations/${id}/complete`)
+      .post(`/api/v1/staff/work-orders/${id}/complete`)
       .set(headers)
       .expect(201);
     expect(await availableRooms(f, 0, 30)).toContain(f.rooms[0].id);
@@ -231,7 +356,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     expect(signed.body.data.status).toBe('ACTIVE');
     const id = await createRenovation(f);
     await f.req
-      .post(`/api/v1/staff/renovations/${id}/start`)
+      .post(`/api/v1/staff/work-orders/${id}/start`)
       .set(headers)
       .expect(201);
     const room = await f.req
@@ -243,7 +368,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       maintenanceStatus: 'MAINTENANCE',
     });
     await f.req
-      .post(`/api/v1/staff/renovations/${id}/cancel`)
+      .post(`/api/v1/staff/work-orders/${id}/cancel`)
       .set(headers)
       .expect(201);
     const restored = await f.req
@@ -260,7 +385,7 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
     const f = await fixture();
     const id = await createRenovation(f, 3, 4);
     await f.req
-      .post(`/api/v1/staff/renovations/${id}/start`)
+      .post(`/api/v1/staff/work-orders/${id}/start`)
       .set(headers)
       .expect(201);
     const room = await f.req

@@ -337,7 +337,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     const service = app.get(WorkOrdersService);
     const order = await service.create(
       {
-        roomId: fixture.room.id,
+        roomIds: [fixture.room.id],
         type: WorkOrderType.REPAIR,
         description: '并发派单测试',
       },
@@ -380,7 +380,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
 
     const cancelled = await service.create(
       {
-        roomId: fixture.room.id,
+        roomIds: [fixture.room.id],
         type: WorkOrderType.CLEANING,
         description: '取消终态测试',
       },

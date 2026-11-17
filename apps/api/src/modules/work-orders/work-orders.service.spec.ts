@@ -1,5 +1,4 @@
 import { DataSource } from 'typeorm';
-import { Room } from '../apartments/entities/room.entity';
 import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
 import {
   CostBearer,
@@ -16,7 +15,9 @@ describe('WorkOrdersService', () => {
   ) {
     const order = {
       id: 'wo1',
-      roomId: 'r1',
+      apartmentId: 'a1',
+      apartment: { id: 'a1', name: '公寓' },
+      rooms: [{ id: 'r1', roomNo: '101' }],
       type: WorkOrderType.REPAIR,
       description: '维修水管',
       assignee: '师傅',
@@ -25,14 +26,9 @@ describe('WorkOrdersService', () => {
     };
     const workOrderRepo = {
       findOne: jest.fn().mockResolvedValue(order),
-      findOneBy: jest.fn().mockResolvedValue(order),
+      findOneOrFail: jest.fn().mockResolvedValue(order),
       existsBy: jest.fn().mockResolvedValue(true),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
-    };
-    const roomRepo = {
-      findOneOrFail: jest
-        .fn()
-        .mockResolvedValue({ id: 'r1', apartmentId: 'a1' }),
     };
     const leaseRepo = {
       findOne: jest
@@ -42,12 +38,12 @@ describe('WorkOrdersService', () => {
     const manager = {
       getRepository: (entity: unknown) => {
         if (entity === WorkOrder) return workOrderRepo;
-        if (entity === Room) return roomRepo;
         if (entity === Lease) return leaseRepo;
         throw new Error('unexpected repository');
       },
     };
     const dataSource = {
+      manager,
       transaction: jest.fn((callback) => callback(manager)),
       getRepository: jest.fn(() => workOrderRepo),
     } as unknown as DataSource;
@@ -114,7 +110,7 @@ describe('WorkOrdersService', () => {
     await service.assign('wo1', '新师傅');
 
     expect(workOrderRepo.update).toHaveBeenCalledWith(
-      { id: 'wo1', status: WorkOrderStatus.REPORTED },
+      { id: 'wo1', status: WorkOrderStatus.REPORTED, type: expect.anything() },
       { assignee: '新师傅', status: WorkOrderStatus.ASSIGNED },
     );
   });
@@ -153,7 +149,7 @@ describe('WorkOrdersService', () => {
     workOrderRepo.update.mockResolvedValue({ affected: 0 });
 
     await expect(service.cancel('wo1')).rejects.toThrow(
-      '仅待派单或待完工工单可以取消',
+      '仅未结束的工单可以取消',
     );
   });
 });

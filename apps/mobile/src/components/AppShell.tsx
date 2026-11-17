@@ -34,8 +34,7 @@ function getActiveTabKey(pathname: string) {
   if (
     pathname.startsWith('/leases') ||
     pathname.startsWith('/meter-readings') ||
-    pathname.startsWith('/work-orders') ||
-    pathname.startsWith('/renovations')
+    pathname.startsWith('/work-orders')
   )
     return '/leases';
   if (

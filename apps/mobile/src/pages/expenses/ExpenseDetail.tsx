@@ -28,12 +28,12 @@ const statusLabels: Record<string, string> = {
 
 export default function ExpenseDetail({
   expense,
-  canManage,
+  canManage = false,
   onAdjust,
 }: {
   expense: Expense;
-  canManage: boolean;
-  onAdjust: () => void;
+  canManage?: boolean;
+  onAdjust?: () => void;
 }) {
   const history = useExpensesControllerHistory(expense.id);
 
@@ -92,6 +92,7 @@ export default function ExpenseDetail({
         />
       </div>
       {canManage &&
+        onAdjust &&
         expense.source === 'MANUAL' &&
         expense.status !== 'VOID' && (
           <Button size="small" onClick={onAdjust}>

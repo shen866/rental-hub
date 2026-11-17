@@ -5,28 +5,33 @@ import {
   LessThanOrEqual,
   MoreThanOrEqual,
 } from 'typeorm';
-import { businessDateStart } from '../../../common/utils/date.util';
-import { Renovation, RenovationStatus } from '../entities/renovation.entity';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
+import {
+  WorkOrder,
+  WorkOrderStatus,
+  WorkOrderType,
+} from '../entities/work-order.entity';
 
-/** 跨域只读装修可用性查询；未开工、完工、取消的工程不限制出租。 */
+/** 只有已开工且施工期重叠的装修工单限制出租，日期包含首尾。 */
 @Injectable()
 export class RenovationQueryService {
-  constructor(private readonly dataSource: DataSource) {}
-
-  /** 查询已开工且施工日期与目标租期有交集的工程，日期包含首尾日。 */
   findOverlapping(
     startDate = businessDateStart(),
     endDate = startDate,
-    manager?: EntityManager,
+    manager: EntityManager = this.dataSource.manager,
   ) {
-    return (manager ?? this.dataSource).getRepository(Renovation).find({
+    return manager.getRepository(WorkOrder).find({
       where: {
-        status: RenovationStatus.IN_PROGRESS,
-        startDate: LessThanOrEqual(endDate),
-        endDate: MoreThanOrEqual(startDate),
+        type: WorkOrderType.RENOVATION,
+        status: WorkOrderStatus.IN_PROGRESS,
+        startDate: LessThanOrEqual(startOfDay(endDate).format('YYYY-MM-DD')),
+        endDate: MoreThanOrEqual(startOfDay(startDate).format('YYYY-MM-DD')),
       },
+      relations: { rooms: true },
     });
   }
+
+  constructor(private readonly dataSource: DataSource) {}
 
   async blockedRoomIds(
     startDate?: Date,
@@ -34,7 +39,9 @@ export class RenovationQueryService {
     manager?: EntityManager,
   ) {
     const orders = await this.findOverlapping(startDate, endDate, manager);
-    return [...new Set(orders.flatMap((order) => order.roomIds))];
+    return [
+      ...new Set(orders.flatMap((order) => order.rooms.map((room) => room.id))),
+    ];
   }
 
   async renovatingApartmentIds() {

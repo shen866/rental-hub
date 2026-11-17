@@ -344,7 +344,8 @@ export class ImportsService {
         lease: true,
       }),
       this.loadKeyset(this.dataSource.getRepository(WorkOrder), {
-        room: { apartment: true },
+        apartment: true,
+        rooms: true,
       }),
     ]);
     const data = {
