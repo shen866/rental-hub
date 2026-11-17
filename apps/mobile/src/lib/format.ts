@@ -18,6 +18,20 @@ export function formatDateTime(value?: string | null) {
   return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—';
 }
 
+/** 将常见出账异常转换为可操作的处理说明，保留其他业务异常原文。 */
+export function formatBillingFailureReason(error?: string | null) {
+  const message = error?.trim();
+  if (!message) return '任务未完成，可安全重试';
+  const missingColumn = message.match(
+    /column (?:[\w"]+\.)?([\w"]+) does not exist/i,
+  );
+  if (missingColumn) {
+    const column = missingColumn[1].replaceAll('"', '');
+    return `数据库结构未同步，缺少字段 ${column}。请执行数据库迁移后重试。`;
+  }
+  return message;
+}
+
 export function currentMonth() {
   return dayjs().format('YYYY-MM');
 }

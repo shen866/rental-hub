@@ -17,7 +17,11 @@ import { User } from '../identity/entities/user.entity';
 import { InitializeResultDto } from './dto/initialize-result.dto';
 import { InitializeSystemDto } from './dto/initialize-system.dto';
 import { SetupStatusDto } from './dto/setup-status.dto';
-import { SystemState } from './entities/system-state.entity';
+import { UpdateSystemSettingsDto } from './dto/update-system-settings.dto';
+import {
+  DEFAULT_METER_READING_REMINDER_DAYS,
+  SystemState,
+} from './entities/system-state.entity';
 
 const STATE_KEY = 'default';
 
@@ -131,5 +135,23 @@ export class SetupService implements OnApplicationBootstrap {
       this.logger.log(`系统初始化完成：${dto.organizationName}`);
       return { userId: user.id };
     });
+  }
+
+  /** 读取全局业务配置，缺少配置字段时使用系统默认值。 */
+  async getSystemSettings() {
+    const state = await this.stateRepository.findOneBy({ key: STATE_KEY });
+    return {
+      meterReadingReminderDays:
+        state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS,
+    };
+  }
+
+  /** 保存全局业务配置并返回最新值。 */
+  async updateSystemSettings(dto: UpdateSystemSettingsDto) {
+    await this.stateRepository.update(
+      { key: STATE_KEY },
+      { meterReadingReminderDays: dto.meterReadingReminderDays },
+    );
+    return this.getSystemSettings();
   }
 }

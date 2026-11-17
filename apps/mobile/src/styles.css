@@ -228,6 +228,10 @@ body:has(.bill-detail-popup) .bottom-nav {
   overflow-wrap: anywhere;
 }
 
+.billing-failure-reason {
+  color: var(--adm-color-danger);
+}
+
 .dashboard-period-help {
   margin-top: 16px;
   color: var(--muted);

@@ -18,6 +18,7 @@ import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
 import BatchRoomReadingsPopup from './meter-readings/BatchRoomReadingsPopup';
 import RecordReadingPopup from './meter-readings/RecordReadingPopup';
+import ReadingTaskFilter from './meter-readings/ReadingTaskFilter';
 
 type ReadingTask = MeterReadingTaskDto | MasterLeaseReadingTaskDto;
 const readingLabels: Record<string, string> = {
@@ -50,15 +51,19 @@ export default function MeterReadingsPage() {
         ? 'rooms'
         : 'master',
   );
-  const [upcomingDays, setUpcomingDays] = useState<number | undefined>(30);
+  const [taskFilter, setTaskFilter] = useState(30);
   const [task, setTask] = useState<ReadingTask | null>(null);
   const [importVisible, setImportVisible] = useState(false);
   const rooms = useMeterReadingsControllerListTasks(
-    { pageSize: 1000, upcomingDays, leaseId: focusLeaseId },
+    { pageSize: 1000, upcomingDays: taskFilter, leaseId: focusLeaseId },
     { query: { enabled: canViewRooms && tab === 'rooms' } },
   );
   const masters = useMasterMeterReadingTasksControllerListTasks(
-    { pageSize: 1000, upcomingDays, masterLeaseId: focusMasterLeaseId },
+    {
+      pageSize: 1000,
+      upcomingDays: taskFilter,
+      masterLeaseId: focusMasterLeaseId,
+    },
     { query: { enabled: canViewMasters && tab === 'master' } },
   );
   const active = tab === 'rooms' ? rooms : masters;
@@ -126,22 +131,7 @@ export default function MeterReadingsPage() {
             </Button>
           )}
         </div>
-        <div className="inline-actions">
-          <Button
-            size="small"
-            color={upcomingDays === 30 ? 'primary' : 'default'}
-            onClick={() => setUpcomingDays(30)}
-          >
-            未来 30 天
-          </Button>
-          <Button
-            size="small"
-            color={upcomingDays === undefined ? 'primary' : 'default'}
-            onClick={() => setUpcomingDays(undefined)}
-          >
-            仅已到期
-          </Button>
-        </div>
+        <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
         <Tabs activeKey={tab} onChange={setTab}>
           {canViewRooms && <Tabs.Tab title="房间分表" key="rooms" />}
           {canViewMasters && <Tabs.Tab title="公寓总表" key="master" />}

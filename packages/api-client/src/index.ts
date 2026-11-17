@@ -25,6 +25,7 @@ export * from './generated/renovations/renovations';
 export * from './generated/roles/roles';
 export * from './generated/rooms/rooms';
 export * from './generated/setup/setup';
+export * from './generated/system-settings/system-settings';
 export * from './generated/tenants/tenants';
 export * from './generated/users/users';
 export * from './generated/work-orders/work-orders';

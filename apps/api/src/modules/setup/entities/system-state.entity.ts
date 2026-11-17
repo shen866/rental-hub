@@ -6,6 +6,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
+export const DEFAULT_METER_READING_REMINDER_DAYS = 7;
+
 /** 系统全局状态 */
 @Entity('system_state')
 export class SystemState {
@@ -26,6 +28,9 @@ export class SystemState {
 
   @Column({ type: 'int', default: 7 })
   billingLeadDays: number;
+
+  @Column({ type: 'int', default: 7 })
+  meterReadingReminderDays: number;
 
   @CreateDateColumn()
   createdAt: Date;

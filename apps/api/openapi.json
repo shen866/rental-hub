@@ -708,6 +708,54 @@
         "tags": ["Setup"]
       }
     },
+    "/api/v1/staff/system-settings": {
+      "get": {
+        "operationId": "SystemSettingsController_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "读取全局业务配置",
+        "tags": ["SystemSettings"]
+      },
+      "patch": {
+        "operationId": "SystemSettingsController_update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSystemSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemSettingsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "更新全局业务配置",
+        "tags": ["SystemSettings"]
+      }
+    },
     "/api/v1/staff/apartments": {
       "get": {
         "operationId": "ApartmentsController_list",
@@ -2807,7 +2855,7 @@
             "description": "出账窗口天数：不传 = 只列已到期任务（含逾期）；N = 额外列入未来 N 天内到期的任务",
             "schema": {
               "minimum": 0,
-              "maximum": 60,
+              "maximum": 365,
               "type": "number"
             }
           },
@@ -5184,7 +5232,7 @@
             "description": "出账窗口天数：不传 = 只列已到期任务（含逾期）；N = 额外列入未来 N 天内到期的任务",
             "schema": {
               "minimum": 0,
-              "maximum": 60,
+              "maximum": 365,
               "type": "number"
             }
           },
@@ -6992,6 +7040,28 @@
           }
         },
         "required": ["userId"]
+      },
+      "SystemSettingsDto": {
+        "type": "object",
+        "properties": {
+          "meterReadingReminderDays": {
+            "type": "number",
+            "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒"
+          }
+        },
+        "required": ["meterReadingReminderDays"]
+      },
+      "UpdateSystemSettingsDto": {
+        "type": "object",
+        "properties": {
+          "meterReadingReminderDays": {
+            "type": "number",
+            "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒",
+            "minimum": 0,
+            "maximum": 30
+          }
+        },
+        "required": ["meterReadingReminderDays"]
       },
       "Room": {
         "type": "object",
