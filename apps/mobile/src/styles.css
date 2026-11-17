@@ -452,6 +452,19 @@ body:has(.bill-detail-popup) .bottom-nav {
   line-height: 24px;
 }
 
+.entity-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.entity-card-icon {
+  flex: none;
+  align-self: flex-start;
+  margin-block-start: 0.25em;
+  color: var(--adm-color-primary);
+}
+
 .entity-card-header p {
   color: var(--muted);
   font-size: 13px;

@@ -150,6 +150,7 @@ export default function LeaseBillGroups({
               return (
                 <EntityCard
                   key={group.leaseId}
+                  entityType="bill"
                   title={`${group.apartmentName} · ${group.roomNo}`}
                   subtitle={`${group.tenantName} · ${group.unsettled.length} 笔未结账单`}
                   status={

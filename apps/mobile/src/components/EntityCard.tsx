@@ -1,9 +1,11 @@
 import { Card } from 'antd-mobile';
 import { RightOutline } from 'antd-mobile-icons';
 import type { ReactNode } from 'react';
+import EntityCardIcon, { type EntityCardType } from './EntityCardIcon';
 
 type EntityCardProps = {
   title: ReactNode;
+  entityType?: EntityCardType;
   subtitle?: ReactNode;
   status?: ReactNode;
   children?: ReactNode;
@@ -16,6 +18,7 @@ type EntityCardProps = {
 /** 统一列表记录的标题、状态和正文，可按需进入详情。 */
 export default function EntityCard({
   title,
+  entityType,
   subtitle,
   status,
   children,
@@ -28,7 +31,10 @@ export default function EntityCard({
     <Card className="entity-card">
       <div className="entity-card-header">
         <div>
-          <h3>{title}</h3>
+          <h3 className={entityType ? 'entity-card-title' : undefined}>
+            {entityType && <EntityCardIcon type={entityType} />}
+            {title}
+          </h3>
           {subtitle && <p>{subtitle}</p>}
         </div>
         {(status || onClick) && (
