@@ -19,7 +19,7 @@ export class ListMeterReadingTasksQueryDto extends PaginationQueryDto {
   @Transform(({ value }) => Number(value))
   @IsInt()
   @Min(0)
-  @Max(60)
+  @Max(365)
   upcomingDays?: number;
 
   /** 深链定位单个租约（放宽窗口，用于账单页「去补录」跳转） */

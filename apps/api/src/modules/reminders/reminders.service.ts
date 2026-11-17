@@ -15,6 +15,10 @@ import {
   MasterLeaseStatus,
 } from '../master-leases/entities/master-lease.entity';
 import { ReminderItemDto, ReminderType } from './reminder.dto';
+import {
+  DEFAULT_METER_READING_REMINDER_DAYS,
+  SystemState,
+} from '../setup/entities/system-state.entity';
 
 @Injectable()
 export class RemindersService {
@@ -26,6 +30,11 @@ export class RemindersService {
   /** 聚合所有待办，级别数字越大越紧急，前端只负责展示与跳转。 */
   async list(): Promise<ReminderItemDto[]> {
     const today = startOfDay(businessDateStart());
+    const state = await this.dataSource
+      .getRepository(SystemState)
+      .findOneBy({ key: 'default' });
+    const meterReadingReminderDays =
+      state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS;
     const [firstPayments, bills, leases, masters, rooms, checkouts, readings] =
       await Promise.all([
         this.dataSource.getRepository(Lease).find({
@@ -68,7 +77,10 @@ export class RemindersService {
           where: { status: CheckoutStatus.INSPECTED },
           relations: { lease: { room: true, tenant: true } },
         }),
-        this.meterReadings.listTasks({ pageSize: 1000, upcomingDays: 30 }),
+        this.meterReadings.listTasks({
+          pageSize: 1000,
+          upcomingDays: meterReadingReminderDays,
+        }),
       ]);
 
     const items: ReminderItemDto[] = [];
@@ -189,7 +201,7 @@ export class RemindersService {
         id: `reading-${task.taskId}`,
         type: ReminderType.METER_READING,
         level: 1,
-        windowDays: 30,
+        windowDays: meterReadingReminderDays,
         title: `${task.apartmentName} · ${task.roomNo}`,
         description: `${task.month} 水电读数待录入`,
         path: '/meter-readings',

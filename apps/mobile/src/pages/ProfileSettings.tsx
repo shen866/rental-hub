@@ -28,7 +28,7 @@ export default function ProfileSettings() {
           onClick={() => void navigate('/settings/system')}
           arrow
         >
-          系统设置<div className="metric-label">组织、角色及业务规则说明</div>
+          系统设置<div className="metric-label">抄表提醒等全局业务规则</div>
         </List.Item>
         <List.Item
           prefix={<LockOutline />}

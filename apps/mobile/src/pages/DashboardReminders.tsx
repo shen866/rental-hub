@@ -10,7 +10,7 @@ import { canOpenReminder } from '../lib/reminders';
 
 const REMINDER_LIMIT = 3;
 
-/** 工作台展示后端排序的今日业务提醒。 */
+/** 工作台展示后端排序的业务提醒。 */
 export default function DashboardReminders() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -24,14 +24,14 @@ export default function DashboardReminders() {
 
   return (
     <Section
-      title="今日待办"
+      title="待办"
       extra={
         <Button
           size="small"
-          fill="none"
+          color="primary"
           onClick={() => void navigate('/reminders')}
         >
-          全部提醒
+          全部
         </Button>
       }
     >

@@ -1,17 +1,23 @@
 import Section from '../../components/Section';
 import PageHeader from '../../components/PageHeader';
+import { useAuth } from '../../auth/AuthContext';
+import { hasPermission } from '../../lib/permissions';
+import MeterReadingReminderSettings from './MeterReadingReminderSettings';
 
-/** 移动端系统设置页：展示服务端统一管理说明，设备偏好即时保存。 */
+/** 移动端系统设置页：管理员维护全局业务规则。 */
 export default function SystemSettingsPage() {
-  const pageHeader = <PageHeader title={'系统设置'} back={'/more'} />;
+  const { user } = useAuth();
+  const canManage = hasPermission(user, 'user:manage');
   return (
     <div className="page">
-      {pageHeader}
-      <Section title="业务配置">
-        <p className="empty-hint">
-          组织、角色及业务规则由服务端统一管理，员工与权限配置请前往“员工与角色”。当前未提供独立的设备偏好设置。
-        </p>
-      </Section>
+      <PageHeader title={'系统设置'} back={'/more'} />
+      {canManage ? (
+        <MeterReadingReminderSettings />
+      ) : (
+        <Section title="业务配置">
+          <p className="empty-hint">当前账号没有修改全局业务配置的权限。</p>
+        </Section>
+      )}
     </div>
   );
 }

@@ -3,14 +3,16 @@ import {
   useExpensesControllerFailures,
 } from '@rental-hub/api-client';
 import { Collapse } from 'antd-mobile';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../auth/AuthContext';
 import Section from '../components/Section';
-import { formatDate } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
+import BillingFailureItem from './BillingFailureItem';
 
 /** 在工作台显示当前账号可查看的未处理出账失败。 */
 export default function DashboardBillingFailures() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewExpenses = hasPermission(user, 'expense:view');
   const bills = useBillsControllerFailures({
@@ -19,16 +21,36 @@ export default function DashboardBillingFailures() {
   const expenses = useExpensesControllerFailures({
     query: { enabled: canViewExpenses },
   });
+  const refreshBills = async () => {
+    await bills.refetch();
+    await queryClient.invalidateQueries({
+      queryKey: ['/api/v1/staff/bills'],
+      refetchType: 'inactive',
+    });
+  };
+  const refreshExpenses = async () => {
+    await expenses.refetch();
+    await queryClient.invalidateQueries({
+      queryKey: ['/api/v1/staff/expenses'],
+      refetchType: 'inactive',
+    });
+  };
   const groups = [
     {
       title: '应收账单',
       target: '租约',
+      kind: 'RECEIVABLE' as const,
       records: canViewBills ? (bills.data?.data ?? []) : [],
+      canManage: hasPermission(user, 'bill:manage'),
+      onRetried: refreshBills,
     },
     {
       title: '应付支出',
       target: '拿房合同',
+      kind: 'PAYABLE' as const,
       records: canViewExpenses ? (expenses.data?.data ?? []) : [],
+      canManage: hasPermission(user, 'expense:manage'),
+      onRetried: refreshExpenses,
     },
   ].filter(({ records }) => records.length > 0);
 
@@ -37,25 +59,27 @@ export default function DashboardBillingFailures() {
   return (
     <Section title="出账失败" className="dashboard-billing-failures">
       <Collapse accordion>
-        {groups.map(({ title, target, records }) => (
-          <Collapse.Panel key={title} title={`${title} · ${records.length} 笔`}>
-            <div className="record-list">
-              {records.map((record) => (
-                <div className="record-row" key={record.id}>
-                  <strong className="record-row-title">
-                    {target} {record.targetId.slice(0, 8)}
-                  </strong>
-                  <p className="record-row-description">
-                    出账截至 {formatDate(record.throughDate)}
-                  </p>
-                  {record.error && (
-                    <p className="record-row-description">{record.error}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </Collapse.Panel>
-        ))}
+        {groups.map(
+          ({ title, target, kind, records, canManage, onRetried }) => (
+            <Collapse.Panel
+              key={title}
+              title={`${title} · ${records.length} 笔`}
+            >
+              <div className="record-list">
+                {records.map((record) => (
+                  <BillingFailureItem
+                    key={record.id}
+                    record={record}
+                    target={target}
+                    kind={kind}
+                    canManage={canManage}
+                    onRetried={onRetried}
+                  />
+                ))}
+              </div>
+            </Collapse.Panel>
+          ),
+        )}
       </Collapse>
     </Section>
   );
