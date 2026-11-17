@@ -17,10 +17,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from '../../../common/decorators/current-user.decorator';
+import { RequireAny } from '../../../common/decorators/require-any-permissions.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PaginatedResponse } from '../../../common/dto/paginated-result.dto';
-import { PERMISSIONS } from '../../identity/permissions.constants';
+import {
+  hasPermission,
+  PERMISSIONS,
+} from '../../identity/permissions.constants';
 import { User } from '../../identity/entities/user.entity';
+import { MeterScope } from '../../apartments/entities/meter.entity';
 import { CorrectMeterReadingResultDto } from '../dto/correct-meter-reading-result.dto';
 import { CorrectMeterReadingDto } from '../dto/correct-meter-reading.dto';
 import { ListMeterReadingTasksQueryDto } from '../dto/list-meter-reading-tasks-query.dto';
@@ -35,18 +40,31 @@ import { RecordMeterReadingResultDto } from '../dto/record-meter-reading-result.
 import { RecordMeterReadingDto } from '../dto/record-meter-reading.dto';
 import { MeterReadingsService } from '../services/meter-readings.service';
 
-/** 抄表接口（查看需 bill:view，录入需 bill:manage） */
+/** 抄表接口（分表需 bill:view，总表可用 expense:view，录入需 bill:manage） */
 @ApiTags('MeterReadings')
 @Controller('staff/meter-readings')
 export class MeterReadingsController {
   constructor(private readonly meterReadingsService: MeterReadingsService) {}
 
   @Get()
-  @RequirePermissions(PERMISSIONS.BILL_VIEW)
-  @ApiOperation({ summary: '抄表记录列表' })
+  @RequireAny(PERMISSIONS.BILL_VIEW, PERMISSIONS.EXPENSE_VIEW)
+  @ApiOperation({
+    summary: '抄表记录列表（bill:view 可查全部，expense:view 仅查公寓总表）',
+  })
   @ApiOkResponse({ type: PaginatedResponse(MeterReadingResponseDto) })
-  list(@Query() query: ListMeterReadingsQueryDto) {
-    return this.meterReadingsService.list(query, query.page, query.pageSize);
+  list(@Query() query: ListMeterReadingsQueryDto, @CurrentUser() user: User) {
+    const canViewRoomReadings = hasPermission(
+      user.role?.permissions ?? [],
+      PERMISSIONS.BILL_VIEW,
+    );
+    return this.meterReadingsService.list(
+      {
+        ...query,
+        ...(canViewRoomReadings ? {} : { meterScope: MeterScope.APARTMENT }),
+      },
+      query.page,
+      query.pageSize,
+    );
   }
 
   @Get('tasks')

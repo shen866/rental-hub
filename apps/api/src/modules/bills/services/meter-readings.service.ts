@@ -41,11 +41,21 @@ import {
 } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { Between, DataSource, EntityManager, In } from 'typeorm';
+import {
+  Between,
+  DataSource,
+  EntityManager,
+  In,
+  type FindOptionsWhere,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import { MAX_PAGE_SIZE, paginate } from '../../../common/utils/paginate';
 import { addMoney } from '../../../common/utils/money.util';
-import { MeterType } from '../../apartments/entities/meter.entity';
+import {
+  MeterScope,
+  MeterType,
+  type Meter,
+} from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
@@ -68,6 +78,7 @@ export type MeterReadingFilters = {
   apartmentId?: string;
   masterLeaseId?: string;
   meterType?: MeterType;
+  meterScope?: MeterScope;
   startMonth?: string;
   endMonth?: string;
 };
@@ -182,34 +193,44 @@ export class MeterReadingsService {
     page?: number,
     pageSize?: number,
   ): Promise<PaginatedResult<MeterReadingResponseDto>> {
+    const meterWhere: FindOptionsWhere<Meter> = {
+      ...(filters.roomId ? { roomId: filters.roomId } : {}),
+      ...(filters.meterType ? { type: filters.meterType } : {}),
+      ...(filters.meterScope ? { scope: filters.meterScope } : {}),
+    };
+    const where: FindOptionsWhere<MeterReading> = {
+      ...(filters.leaseId ? { leaseId: filters.leaseId } : {}),
+      ...(filters.masterLeaseId
+        ? { masterLeaseId: filters.masterLeaseId }
+        : {}),
+      ...(Object.keys(meterWhere).length ? { meter: meterWhere } : {}),
+      ...(filters.startMonth || filters.endMonth
+        ? {
+            month: Between(
+              parseMonthKey(filters.startMonth ?? '1970-01'),
+              parseMonthKey(filters.endMonth ?? '9999-12'),
+            ),
+          }
+        : {}),
+    };
     const result = await paginate(
       this.meterReadings(),
       {
-        where: {
-          ...(filters.leaseId ? { leaseId: filters.leaseId } : {}),
-          ...(filters.masterLeaseId
-            ? { masterLeaseId: filters.masterLeaseId }
-            : {}),
-          ...(filters.roomId || filters.apartmentId || filters.meterType
-            ? {
+        where: filters.apartmentId
+          ? [
+              {
+                ...where,
                 meter: {
-                  ...(filters.roomId ? { roomId: filters.roomId } : {}),
-                  ...(filters.apartmentId
-                    ? { room: { apartmentId: filters.apartmentId } }
-                    : {}),
-                  ...(filters.meterType ? { type: filters.meterType } : {}),
+                  ...meterWhere,
+                  room: { apartmentId: filters.apartmentId },
                 },
-              }
-            : {}),
-          ...(filters.startMonth || filters.endMonth
-            ? {
-                month: Between(
-                  parseMonthKey(filters.startMonth ?? '1970-01'),
-                  parseMonthKey(filters.endMonth ?? '9999-12'),
-                ),
-              }
-            : {}),
-        },
+              },
+              {
+                ...where,
+                meter: { ...meterWhere, apartmentId: filters.apartmentId },
+              },
+            ]
+          : where,
         relations: {
           meter: { room: { apartment: true }, apartment: true },
           lease: true,

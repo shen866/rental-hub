@@ -547,13 +547,33 @@ describe('MeterReadingsService', () => {
       expect(result.total).toBe(1);
     });
 
-    it('按公寓过滤（经房间关联）', async () => {
+    it('按公寓同时过滤房间分表与公寓总表', async () => {
       meterReadingsRepo.findAndCount.mockResolvedValue([[], 0]);
-      await service.list({ apartmentId: 'a1' });
+      await service.list({ apartmentId: 'a1', meterType: MeterType.WATER });
+      expect(meterReadingsRepo.findAndCount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: [
+            expect.objectContaining({
+              meter: {
+                type: MeterType.WATER,
+                room: { apartmentId: 'a1' },
+              },
+            }),
+            expect.objectContaining({
+              meter: { type: MeterType.WATER, apartmentId: 'a1' },
+            }),
+          ],
+        }),
+      );
+    });
+
+    it('按表计范围过滤', async () => {
+      meterReadingsRepo.findAndCount.mockResolvedValue([[], 0]);
+      await service.list({ meterScope: MeterScope.APARTMENT });
       expect(meterReadingsRepo.findAndCount).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            meter: { room: { apartmentId: 'a1' } },
+            meter: { scope: MeterScope.APARTMENT },
           }),
         }),
       );

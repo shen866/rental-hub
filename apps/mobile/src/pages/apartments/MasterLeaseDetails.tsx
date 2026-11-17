@@ -2,7 +2,6 @@ import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { Button } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   useMasterLeasesControllerGetDeposit,
   type MasterLease,
@@ -21,7 +20,6 @@ import {
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
 import styles from './apartment-detail.module.css';
-import MasterLeaseExpenses from './MasterLeaseExpenses';
 import MasterLeaseTerminationPopup from './MasterLeaseTerminationPopup';
 
 /** 按生效周期展示合同约定的租金递增档位。 */
@@ -45,11 +43,9 @@ export default function MasterLeaseDetails({
   lease: MasterLease;
   isCurrent: boolean;
 }) {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [terminateVisible, setTerminateVisible] = useState(false);
-  const canViewExpenses = hasPermission(user, 'expense:view');
   const canTerminate =
     hasPermission(user, 'master_lease:manage') &&
     (lease.isTerminating || (isCurrent && lease.status !== 'TERMINATED'));
@@ -114,7 +110,7 @@ export default function MasterLeaseDetails({
             { label: '租金递增', value: formatEscalations(lease) },
           ]}
         />
-        {(hasDeposit || canViewExpenses || canTerminate) && (
+        {(hasDeposit || canTerminate) && (
           <div className={layoutStyles.cardActions}>
             {hasDeposit && (
               <ContractDepositRecords
@@ -123,17 +119,6 @@ export default function MasterLeaseDetails({
                 error={depositQuery.error}
                 onRetry={() => void depositQuery.refetch()}
               />
-            )}
-            {canViewExpenses && (
-              <Button
-                size="small"
-                fill="outline"
-                onClick={() =>
-                  void navigate(`/meter-readings?masterLeaseId=${lease.id}`)
-                }
-              >
-                查看总表抄表
-              </Button>
             )}
             {canTerminate && (
               <Button
@@ -158,7 +143,6 @@ export default function MasterLeaseDetails({
           onSuccess={() => queryClient.invalidateQueries()}
         />
       )}
-      {canViewExpenses && <MasterLeaseExpenses leaseId={lease.id} />}
     </>
   );
 }
