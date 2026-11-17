@@ -17,6 +17,7 @@ import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
 import {
   ManualExpenseDto,
+  ManualExpenseType,
   AdjustManualExpenseDto,
 } from '../dto/manual-expense.dto';
 import { ExpensePaymentsService } from './expense-payments.service';
@@ -62,7 +63,8 @@ export class ManualExpensesService {
     return {
       expenseId,
       category:
-        expenseCategory === '房东水电'
+        input.expenseType === ManualExpenseType.UTILITY ||
+        ['房东水电', '水电费', '水费', '电费'].includes(expenseCategory)
           ? ExpenseCategory.UTILITY
           : ExpenseCategory.OTHER,
       name: expenseCategory,

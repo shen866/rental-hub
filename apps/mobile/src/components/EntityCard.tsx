@@ -9,6 +9,7 @@ type EntityCardProps = {
   title: ReactNode;
   entityType?: EntityCardType;
   subtitle?: ReactNode;
+  inlineSubtitle?: boolean;
   status?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
@@ -22,6 +23,7 @@ export default function EntityCard({
   title,
   entityType,
   subtitle,
+  inlineSubtitle = false,
   status,
   children,
   actions,
@@ -32,7 +34,11 @@ export default function EntityCard({
   const card = (
     <Card className={entityCardStyles.entityCard}>
       <div className={entityCardStyles.entityCardHeader}>
-        <div>
+        <div
+          className={
+            inlineSubtitle ? entityCardStyles.inlineSubtitle : undefined
+          }
+        >
           <h3
             className={
               entityType ? `${entityCardStyles.entityCardTitle}` : undefined

@@ -1,6 +1,10 @@
 import { Card, Dialog } from 'antd-mobile';
 import { UndoOutline } from 'antd-mobile-icons';
-import type { Disbursement, Payment } from '@rental-hub/api-client';
+import {
+  expenseName,
+  type Disbursement,
+  type Payment,
+} from '@rental-hub/api-client';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
 import IconActionButton from '../../components/IconActionButton';
@@ -22,7 +26,7 @@ export default function FlowRecord({
   const isPayment = 'lease' in item;
   const subject = isPayment
     ? `${item.lease.room?.apartment?.name ?? ''} ${item.lease.room?.roomNo ?? ''} · ${item.lease.tenant?.name ?? ''}`
-    : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? ''} · ${item.expense.expenseCategory ?? item.expense.payee ?? '应付费用'}`;
+    : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
   const amount = formatMoney(item.amount);
   const status = item.reversedAt
     ? '已撤销'

@@ -7,7 +7,7 @@ import { DataSource, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { Room } from '../apartments/entities/room.entity';
 import { BillingEngineService } from '../bills';
-import { ManualExpensesService } from '../expenses';
+import { ManualExpensesService, ManualExpenseType } from '../expenses';
 import {
   EFFECTIVE_LEASE_STATUSES,
   Lease,
@@ -115,6 +115,10 @@ export class WorkOrdersService {
             payee: order.assignee ?? '维修保洁人员',
             expenseCategory:
               order.type === WorkOrderType.REPAIR ? '维修费' : '保洁费',
+            expenseType:
+              order.type === WorkOrderType.REPAIR
+                ? ManualExpenseType.MAINTENANCE
+                : ManualExpenseType.HOUSEKEEPING,
             amount: dto.cost,
             occurredDate: today,
             dueDate: today,

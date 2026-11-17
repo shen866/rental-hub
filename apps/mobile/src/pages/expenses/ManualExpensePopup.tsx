@@ -1,3 +1,9 @@
+import {
+  expenseName,
+  manualExpenseCategories,
+  manualExpenseCategory,
+  manualExpenseName,
+} from '@rental-hub/api-client';
 import { Button, Form, Popup, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerListOptions,
@@ -28,13 +34,6 @@ type ManualExpenseFields = {
   note?: string;
   reason?: string;
 };
-
-const expenseTypes: ManualExpenseDtoExpenseType[] = [
-  '装修改造',
-  '卫生清洁',
-  '商务活动',
-  '其他',
-];
 
 /** 在公寓详情或账务中登记支出，也支持在账务中调整已有支出。 */
 export default function ManualExpensePopup({
@@ -77,8 +76,10 @@ export default function ManualExpensePopup({
     fixedApartment?.id ?? expense?.apartmentId ?? initialApartmentId;
   const initialValues = {
     apartmentId: apartmentId ? [apartmentId] : undefined,
-    expenseType: [expense?.expenseType ?? '其他'],
-    expenseCategory: expense?.expenseCategory ?? '',
+    expenseType: expense
+      ? [manualExpenseCategory(expense.expenseCategory, expense.expenseType)]
+      : undefined,
+    expenseCategory: expense ? expenseName(expense) : '',
     amount: expense ? String(expense.totalAmount) : undefined,
     method: expense ? ['OTHER'] : undefined,
     occurredDate: expense?.occurredDate ?? today(),
@@ -96,8 +97,10 @@ export default function ManualExpensePopup({
     const note = values.note?.trim();
     const data = {
       apartmentId: selectedApartmentId,
-      expenseType: values.expenseType?.[0] ?? ('其他' as const),
-      expenseCategory: values.expenseCategory.trim(),
+      expenseType:
+        values.expenseType?.[0] ??
+        manualExpenseCategory(values.expenseCategory, undefined),
+      expenseCategory: manualExpenseName(values.expenseCategory),
       amount: Number(values.amount),
       occurredDate: values.occurredDate,
       ...(note ? { note } : {}),
@@ -174,20 +177,23 @@ export default function ManualExpensePopup({
             )}
             <Form.Item
               name="expenseType"
-              label="支出类型"
+              label="费用分类"
               rules={[{ required: true }]}
             >
               <Selector
-                options={expenseTypes.map((value) => ({ value, label: value }))}
+                options={manualExpenseCategories.map((value) => ({
+                  value,
+                  label: value,
+                }))}
                 columns={2}
               />
             </Form.Item>
             <Form.Item
               name="expenseCategory"
-              label="支出类目"
+              label="费用名称"
               rules={[{ required: true }]}
             >
-              <Input placeholder="如：装修材料、家具、人工费、中介费" />
+              <Input placeholder="如：装修改造费、保洁费、中介服务费" />
             </Form.Item>
             <Form.Item name="amount" label="金额" rules={[{ required: true }]}>
               <Input type="number" inputMode="decimal" />

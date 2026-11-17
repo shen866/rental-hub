@@ -5,14 +5,20 @@ import metricStyles from '../styles/metric.module.css';
 export default function EntityMetrics({
   items,
   compact = false,
+  inline = false,
 }: {
   items: { label: string; value: ReactNode }[];
   compact?: boolean;
+  inline?: boolean;
 }) {
+  const classes = [
+    metricStyles.entityMetrics,
+    compact && metricStyles.compactMetrics,
+    inline && metricStyles.inlineMetrics,
+  ].filter(Boolean);
+
   return (
-    <div
-      className={`${metricStyles.entityMetrics}${compact ? ` ${metricStyles.compactMetrics}` : ''}`}
-    >
+    <div className={classes.join(' ')}>
       {items.map(({ label, value }) => (
         <div className={metricStyles.metric} key={label}>
           <span className={metricStyles.metricLabel}>{label}</span>

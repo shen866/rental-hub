@@ -1,11 +1,12 @@
 import { Card, Flex, Typography } from 'antd';
-import type { Expense } from '@rental-hub/api-client';
 import {
-  enumLabel,
-  EXPENSE_CATEGORY,
-  EXPENSE_SOURCE,
-} from '../constants/enums';
-import { expenseCategoryList, expensePeriodText } from '../lib/expense';
+  expenseClassification,
+  expenseName,
+  expenseSourceLabels,
+  type Expense,
+} from '@rental-hub/api-client';
+import { EXPENSE_SOURCE } from '../constants/enums';
+import { expensePeriodText } from '../lib/expense';
 import { formatAmount } from '../lib/format';
 import { EnumStatusTag } from './StatusTag';
 
@@ -23,19 +24,17 @@ export default function ExpensePaySummary({
   const remaining = expense.totalAmount - expense.paidAmount;
   const subject =
     expense.source === 'MANUAL'
-      ? (expense.payee ?? '手工支出')
+      ? (expense.payee ?? expenseSourceLabels.MANUAL)
       : (masterLeaseLabel ?? expense.apartment?.name ?? '拿房合同');
-  const categories = expenseCategoryList(expense)
-    .map((category) => enumLabel(EXPENSE_CATEGORY, category))
-    .join('、');
 
   return (
     <Card size="small" style={{ marginBottom: 16 }}>
       <Flex justify="space-between" align="center" gap={8}>
         <div>
-          <b>{subject}</b>
+          <b>{expenseName(expense)}</b>
           <div className="ux-note" style={{ marginTop: 2 }}>
-            {expensePeriodText(expense)} · {categories || '-'}
+            {subject} · {expensePeriodText(expense)} ·{' '}
+            {expenseClassification(expense)}
           </div>
         </div>
         <EnumStatusTag map={EXPENSE_SOURCE} value={expense.source} />

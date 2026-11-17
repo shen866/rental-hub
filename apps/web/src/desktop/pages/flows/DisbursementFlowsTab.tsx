@@ -1,3 +1,4 @@
+import { expenseName } from '@rental-hub/api-client';
 import { useState } from 'react';
 import {
   App,
@@ -96,6 +97,14 @@ export default function DisbursementFlowsTab() {
           ? `${apartmentName}${landlordName ? ` - ${landlordName}` : ''}`
           : `应付 ${record.expenseId.slice(0, 8)}`;
       },
+    },
+    {
+      title: '费用名称',
+      key: 'expenseName',
+      width: 140,
+      minWidth: 100,
+      render: (_, record) =>
+        record.expense ? expenseName(record.expense) : '-',
     },
     {
       title: '应付截止日',

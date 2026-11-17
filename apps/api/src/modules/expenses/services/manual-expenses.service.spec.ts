@@ -2,9 +2,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
-import { ManualExpenseDto } from '../dto/manual-expense.dto';
+import { ManualExpenseDto, ManualExpenseType } from '../dto/manual-expense.dto';
 import { ExpenseAudit } from '../entities/expense-audit.entity';
-import { ExpenseItem } from '../entities/expense-item.entity';
+import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import {
   Expense,
   ExpenseSource,
@@ -27,6 +27,7 @@ describe('ManualExpensesService', () => {
   let service: ManualExpensesService;
   let expensePayments: { recordExpensePayment: jest.Mock };
   let manager: { getRepository: (entity: unknown) => unknown };
+  let expenseItemSave: jest.Mock;
   let expenseRepo: { save: jest.Mock; findOne: jest.Mock };
 
   beforeEach(async () => {
@@ -38,6 +39,7 @@ describe('ManualExpensesService', () => {
         paidAmount: 100,
       }),
     };
+    expenseItemSave = jest.fn((data: object) => data);
     const repoMap = new Map<unknown, unknown>([
       [Apartment, { existsBy: jest.fn().mockResolvedValue(true) }],
       [Expense, expenseRepo],
@@ -46,7 +48,7 @@ describe('ManualExpensesService', () => {
         {
           findBy: jest.fn().mockResolvedValue([]),
           softDelete: jest.fn(),
-          save: jest.fn((data: object) => data),
+          save: expenseItemSave,
         },
       ],
       [ExpenseAudit, { save: jest.fn((data: object) => data) }],
@@ -96,26 +98,40 @@ describe('ManualExpensesService', () => {
     );
   });
 
-  it('登记未付款的房东账单时不产生付款流水', async () => {
-    expenseRepo.findOne.mockResolvedValue({
-      id: 'e1',
-      status: ExpenseStatus.UNPAID,
-      paidAmount: 0,
-    });
-    const result = await service.create(
-      { ...dto, expenseCategory: '房东水电', paid: false },
-      'op1',
-    );
+  it.each([
+    ['房东水电', undefined],
+    ['水电费', undefined],
+    ['11 月总表账单', ManualExpenseType.UTILITY],
+  ] as const)(
+    '登记未付款的水电费用「%s」时保留分类且不产生付款流水',
+    async (expenseCategory, expenseType) => {
+      expenseRepo.findOne.mockResolvedValue({
+        id: 'e1',
+        status: ExpenseStatus.UNPAID,
+        paidAmount: 0,
+      });
+      const result = await service.create(
+        { ...dto, expenseCategory, expenseType, paid: false },
+        'op1',
+      );
 
-    expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
-    expect(expenseRepo.save).toHaveBeenCalledWith(
-      expect.objectContaining({
-        apartmentId: dto.apartmentId,
-        masterLeaseId: null,
-      }),
-    );
-    expect(result.status).toBe(ExpenseStatus.UNPAID);
-  });
+      expect(expensePayments.recordExpensePayment).not.toHaveBeenCalled();
+      expect(expenseRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          apartmentId: dto.apartmentId,
+          masterLeaseId: null,
+          expenseType: expenseType ?? null,
+        }),
+      );
+      expect(expenseItemSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: expenseCategory,
+          category: ExpenseCategory.UTILITY,
+        }),
+      );
+      expect(result.status).toBe(ExpenseStatus.UNPAID);
+    },
+  );
 
   it.each([
     { apartmentId: dto.apartmentId, masterLeaseId: 'ml1' },

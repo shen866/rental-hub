@@ -1,3 +1,7 @@
+import {
+  expenseItemCategoryLabels,
+  expenseSourceLabels,
+} from '@rental-hub/api-client';
 import type {
   ApartmentStatus,
   BillItemCategory,
@@ -101,18 +105,18 @@ export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {
   REFUND_PENDING: meta('待追回', 'orange'),
 };
 
-/** 应付来源：合同应付（自动出账） / 手工支出（清退、维修、赔偿等经营支出） / 押金应付 */
+/** 应付账单的来源。 */
 export const EXPENSE_SOURCE: Record<ExpenseSource, EnumMeta> = {
-  CONTRACT: meta('合同应付', 'geekblue'),
-  MANUAL: meta('手工支出', 'purple'),
-  DEPOSIT: meta('押金应付', 'gold'),
+  CONTRACT: meta(expenseSourceLabels.CONTRACT, 'geekblue'),
+  MANUAL: meta(expenseSourceLabels.MANUAL, 'purple'),
+  DEPOSIT: meta(expenseSourceLabels.DEPOSIT, 'gold'),
 };
 
 export const EXPENSE_CATEGORY: Record<ExpenseItemCategory, EnumMeta> = {
-  RENT: meta('租金', 'blue'),
-  UTILITY: meta('水电', 'cyan'),
-  DEPOSIT: meta('押金', 'gold'),
-  OTHER: meta('其他'),
+  RENT: meta(expenseItemCategoryLabels.RENT, 'blue'),
+  UTILITY: meta(expenseItemCategoryLabels.UTILITY, 'cyan'),
+  DEPOSIT: meta(expenseItemCategoryLabels.DEPOSIT, 'gold'),
+  OTHER: meta(expenseItemCategoryLabels.OTHER),
 };
 
 /** 租客押金 / 房东押金共用同一组状态 */

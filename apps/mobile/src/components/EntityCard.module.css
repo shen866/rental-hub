@@ -59,6 +59,17 @@
   flex-shrink: 0;
 }
 
+.entityCardHeader > .inlineSubtitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}
+
+.inlineSubtitle p {
+  margin-top: 0;
+}
+
 .entityCardHeader > div:first-child {
   min-width: 0;
 }
