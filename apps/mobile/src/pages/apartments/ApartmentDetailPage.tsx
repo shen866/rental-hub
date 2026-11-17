@@ -94,6 +94,8 @@ export default function ApartmentDetailPage() {
               <>
                 <Tabs
                   className={apartmentStyles.apartmentDetailTabs}
+                  stretch
+                  autoScroll={false}
                   activeKey={activeTab}
                   onChange={(tab) => {
                     setVisitedTabs((current) => new Set([...current, tab]));

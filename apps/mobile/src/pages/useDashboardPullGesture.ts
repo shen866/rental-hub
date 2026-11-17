@@ -6,7 +6,7 @@ const WHEEL_GESTURE_GAP = 180;
 const WHEEL_LINE_HEIGHT = 16;
 const DRAWER_SETTLE_TIME = 600;
 
-/** 在工作台顶部接管继续下拉的手势，向下浏览时收起统计。 */
+/** 在工作台顶部接管继续下拉的手势，向上浏览时收起统计。 */
 export default function useDashboardPullGesture({
   contentRef,
   expanded,
@@ -23,7 +23,7 @@ export default function useDashboardPullGesture({
   const settlingUntil = useRef(0);
 
   useEffect(() => {
-    const page = contentRef.current?.closest<HTMLElement>('.dashboard-page');
+    const page = contentRef.current?.closest('main');
     if (!page) return;
     let startY: number | null = null;
     let distance = 0;
@@ -86,7 +86,7 @@ export default function useDashboardPullGesture({
       if (
         event.touches.length !== 1 ||
         (event.target instanceof Element &&
-          event.target.closest('.dashboard-statistics-handle'))
+          event.target.closest('[data-dashboard-statistics-handle]'))
       )
         return;
       startY = event.touches[0].clientY;

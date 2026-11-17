@@ -12,7 +12,7 @@
 - 数据请求使用生成式 React Query hooks；生成层未提供 mutation hook 时，用 `useMutation` 调用生成的请求函数，不手写 URL。
 - 移动端卡片列表不使用页码、上一页/下一页分页组件；数据较多时使用滚动加载，切换筛选条件后重新加载；滚动列表通过通用 Hook 组合 TanStack Query 的 useInfiniteQuery 与生成的请求函数、缓存键。
 - 优先使用 antd-mobile 组件；禁止重造已有交互组件、使用 `.adm-*` 内部选择器或 `!important`。
-- 样式使用 Vite 原生 CSS Modules（`*.module.css`），组件与页面样式就近放置；跨页面复用的布局模式放 `src/styles`。`global.css` 只保留设计变量、基础重置和 antd-mobile 主题变量，不定义业务类名。
+- 样式使用 Vite 原生 CSS Modules（`*.module.css`），组件与页面样式就近放置；跨页面复用的布局模式放 `src/styles`。`global.css` 只保留项目设计变量和基础重置，不定义业务类名；antd-mobile 使用库默认主题，项目样式通过其公开 CSS 变量取色，不覆盖全局 `--adm-*` 变量。
 - CSS 类名使用 camelCase，通过 `styles.className` 引用；跨组件外观差异通过组件 props、修饰类或 CSS 变量表达，不依赖其他组件的类名、全局选择器或样式加载顺序。
 - 一个文件一个复杂组件，页面私有组件就近放置；通用组件放 `src/components`。
 - 列表、详情与操作必须遵循后端状态约束，不用前端改状态或假按钮代替业务接口。

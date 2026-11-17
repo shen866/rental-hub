@@ -63,6 +63,6 @@
 }
 
 .profileName span {
-  color: #176b5b;
+  color: var(--adm-color-primary);
   font-size: 12px;
 }

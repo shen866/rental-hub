@@ -29,14 +29,14 @@
 }
 
 .workflowStep.isCurrent {
-  color: #176b5b;
+  color: var(--adm-color-primary);
   font-weight: 650;
 }
 
 .workflowStep.isCurrent > span,
 .workflowStep.isComplete > span {
-  border-color: #176b5b;
-  background: #176b5b;
+  border-color: var(--adm-color-primary);
+  background: var(--adm-color-primary);
   color: #fff;
 }
 
