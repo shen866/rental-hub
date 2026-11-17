@@ -4,6 +4,7 @@ import { Tabs } from '../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  useApartmentsControllerListOptions,
   useMasterMeterReadingTasksControllerListTasks,
   useMeterReadingsControllerListTasks,
   type MasterLeaseReadingTaskDto,
@@ -11,6 +12,7 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import EntityCard from '../components/EntityCard';
+import EntityPicker from '../components/EntityPicker';
 import Section from '../components/Section';
 import StatusTag from '../components/StatusTag';
 import { formatDate } from '../lib/format';
@@ -36,6 +38,7 @@ export default function MeterReadingsPage() {
   const canManageRooms = hasPermission(user, 'bill:manage');
   const canViewMasters = hasPermission(user, 'expense:view');
   const canManageMasters = hasPermission(user, 'expense:manage');
+  const canViewApartments = hasPermission(user, 'apartment:view');
   const [searchParams, setSearchParams] = useSearchParams();
   const [focusLeaseId] = useState(
     () => searchParams.get('leaseId') ?? undefined,
@@ -53,10 +56,24 @@ export default function MeterReadingsPage() {
         : 'master',
   );
   const [taskFilter, setTaskFilter] = useState(5);
+  const [apartmentId, setApartmentId] = useState<string[]>([]);
   const [task, setTask] = useState<ReadingTask | null>(null);
   const [importVisible, setImportVisible] = useState(false);
+  const apartments = useApartmentsControllerListOptions(
+    { pageSize: 1000 },
+    { query: { enabled: canViewApartments } },
+  );
+  const apartmentOptions = (apartments.data?.data.items ?? []).map((item) => ({
+    label: item.name,
+    value: item.id,
+  }));
   const rooms = useMeterReadingsControllerListTasks(
-    { pageSize: 1000, upcomingDays: taskFilter, leaseId: focusLeaseId },
+    {
+      pageSize: 1000,
+      upcomingDays: taskFilter,
+      leaseId: focusLeaseId,
+      apartmentId: apartmentId[0],
+    },
     { query: { enabled: canViewRooms && tab === 'rooms' } },
   );
   const masters = useMasterMeterReadingTasksControllerListTasks(
@@ -64,6 +81,7 @@ export default function MeterReadingsPage() {
       pageSize: 1000,
       upcomingDays: taskFilter,
       masterLeaseId: focusMasterLeaseId,
+      apartmentId: apartmentId[0],
     },
     { query: { enabled: canViewMasters && tab === 'master' } },
   );
@@ -122,15 +140,31 @@ export default function MeterReadingsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
       <div className={layoutStyles.listContent}>
-        {tab === 'rooms' && canManageRooms && (
+        {(canViewApartments || (tab === 'rooms' && canManageRooms)) && (
           <div className={layoutStyles.pageActions}>
-            <Button
-              size="small"
-              color="primary"
-              onClick={() => setImportVisible(true)}
-            >
-              导入抄表记录
-            </Button>
+            {canViewApartments && (
+              <EntityPicker
+                title="公寓"
+                placeholder="全部公寓"
+                triggerVariant="text"
+                clearable
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
+                options={apartmentOptions}
+                value={apartmentId}
+                onChange={setApartmentId}
+              />
+            )}
+            {tab === 'rooms' && canManageRooms && (
+              <Button
+                size="small"
+                color="primary"
+                onClick={() => setImportVisible(true)}
+              >
+                导入抄表记录
+              </Button>
+            )}
           </div>
         )}
         <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
