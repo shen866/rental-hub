@@ -21,6 +21,7 @@ import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import LeaseCreatePopup from './LeaseCreatePopup';
+import RoomProfitSection from './RoomProfitSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
@@ -28,7 +29,7 @@ import metricStyles from '../../styles/metric.module.css';
 
 const currentLeaseStatuses = ['ACTIVE', 'RENEWING', 'PENDING_CHECKOUT'];
 
-/** 房间详情按当前账单、租约、基础资料和历史记录排序。 */
+/** 房间详情汇总经营、当前账单、租约、基础资料和历史记录。 */
 export default function RoomDetailPage() {
   const { id = '' } = useParams();
   const [params] = useSearchParams();
@@ -38,6 +39,7 @@ export default function RoomDetailPage() {
   const canViewLease = hasPermission(user, 'lease:view');
   const canManageLease = hasPermission(user, 'lease:manage');
   const canViewBills = hasPermission(user, 'bill:view');
+  const canViewLedger = hasPermission(user, 'ledger:view');
   const [signing, setSigning] = useState(false);
   const [billId, setBillId] = useState<string | null>(null);
   const roomQuery = useRoomsControllerGetById(id, {
@@ -93,6 +95,7 @@ export default function RoomDetailPage() {
       >
         {room && (
           <>
+            {canViewLedger && <RoomProfitSection roomId={room.id} />}
             {canViewBills && current && (
               <Section
                 title="当前租约账单"

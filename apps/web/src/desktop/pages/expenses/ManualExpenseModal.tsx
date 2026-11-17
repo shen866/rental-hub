@@ -29,7 +29,7 @@ const MANUAL_EXPENSE_METHOD_OPTIONS = enumOptions(PAYMENT_METHOD).filter(
 );
 
 /**
- * 手工经营支出登记（清退、维修、赔偿等）：公寓必填、拿房合同可选；
+ * 手工经营支出登记（清退、维修、赔偿等）按公寓归集；
  * 支出按发生月份计入经营台账，可登记待付款或已付款。
  */
 export function ManualExpenseModal({
@@ -59,7 +59,6 @@ export function ManualExpenseModal({
       form.resetFields();
       form.setFieldsValue({
         apartmentId: initial?.apartmentId,
-        masterLeaseId: initial?.masterLeaseId,
         payee: initial?.payee,
         expenseCategory: initial?.expenseCategory,
         amount: initial?.amount,
@@ -110,9 +109,6 @@ export function ManualExpenseModal({
             placeholder="请选择公寓"
             options={apartmentOptions}
           />
-        </Form.Item>
-        <Form.Item name="masterLeaseId" hidden>
-          <Input />
         </Form.Item>
         <Form.Item
           name="payee"

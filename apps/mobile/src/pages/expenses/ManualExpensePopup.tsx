@@ -3,7 +3,6 @@ import {
   useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
   useExpensesControllerCreateManual,
-  useMasterLeasesControllerList,
   type Apartment,
   type Expense,
   type ManualExpenseDto,
@@ -20,7 +19,6 @@ import { expensePaymentMethods } from './expense-payment-methods';
 
 type ManualExpenseFields = {
   apartmentId?: string[];
-  masterLeaseId?: string[];
   expenseType?: ManualExpenseDtoExpenseType[];
   expenseCategory: string;
   amount: string;
@@ -55,7 +53,6 @@ export default function ManualExpensePopup({
   onSaved: () => Promise<void>;
 }) {
   const { user } = useAuth();
-  const canViewMasterLeases = hasPermission(user, 'master_lease:view');
   const apartments = useApartmentsControllerListOptions(
     { pageSize: 1000 },
     {
@@ -64,10 +61,6 @@ export default function ManualExpensePopup({
           visible && !fixedApartment && hasPermission(user, 'apartment:view'),
       },
     },
-  );
-  const masterLeases = useMasterLeasesControllerList(
-    { pageSize: 1000, apartmentId: fixedApartment?.id },
-    { query: { enabled: visible && canViewMasterLeases } },
   );
   const onError = (error: unknown) => {
     Toast.show({ icon: 'fail', content: getErrorMessage(error) });
@@ -84,7 +77,6 @@ export default function ManualExpensePopup({
     fixedApartment?.id ?? expense?.apartmentId ?? initialApartmentId;
   const initialValues = {
     apartmentId: apartmentId ? [apartmentId] : undefined,
-    masterLeaseId: expense?.masterLeaseId ? [expense.masterLeaseId] : undefined,
     expenseType: [expense?.expenseType ?? '其他'],
     expenseCategory: expense?.expenseCategory ?? '',
     amount: expense ? String(expense.totalAmount) : undefined,
@@ -101,11 +93,9 @@ export default function ManualExpensePopup({
   const submit = (values: ManualExpenseFields) => {
     const selectedApartmentId = fixedApartment?.id ?? values.apartmentId?.[0];
     if (pending || !selectedApartmentId) return;
-    const masterLeaseId = values.masterLeaseId?.[0];
     const note = values.note?.trim();
     const data = {
       apartmentId: selectedApartmentId,
-      ...(masterLeaseId ? { masterLeaseId } : {}),
       expenseType: values.expenseType?.[0] ?? ('其他' as const),
       expenseCategory: values.expenseCategory.trim(),
       amount: Number(values.amount),
@@ -179,23 +169,6 @@ export default function ManualExpensePopup({
                   loading={apartments.isLoading}
                   error={apartments.error}
                   onRetry={() => void apartments.refetch()}
-                />
-              </Form.Item>
-            )}
-            {canViewMasterLeases && (
-              <Form.Item name="masterLeaseId" label="关联拿房合同">
-                <EntityPicker
-                  title="拿房合同"
-                  placeholder="选择合同"
-                  options={(masterLeases.data?.data.items ?? []).map(
-                    (item) => ({
-                      label: `${item.apartment?.name ?? '未知公寓'} · ${item.landlord?.name ?? '未知房东'}`,
-                      value: item.id,
-                    }),
-                  )}
-                  loading={masterLeases.isLoading}
-                  error={masterLeases.error}
-                  onRetry={() => void masterLeases.refetch()}
                 />
               </Form.Item>
             )}

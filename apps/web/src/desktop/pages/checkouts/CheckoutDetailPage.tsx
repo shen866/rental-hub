@@ -276,13 +276,11 @@ export default function CheckoutDetailPage() {
         />
       </PageCard>
 
-      {/* 登记清退损失：预填公寓、合同与分类，按发生月份计入经营成本 */}
       {checkout.masterLease && (
         <ManualExpenseModal
           open={lossOpen}
           initial={{
             apartmentId: checkout.masterLease.apartmentId,
-            masterLeaseId: checkout.masterLease.id,
             payee: checkout.masterLease.landlord?.name,
             expenseCategory: '清退损失',
           }}

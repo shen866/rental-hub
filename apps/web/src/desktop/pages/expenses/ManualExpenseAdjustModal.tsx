@@ -13,7 +13,6 @@ import dayjs from 'dayjs';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
-  useMasterLeasesControllerList,
   type Expense,
 } from '@rental-hub/api-client';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
@@ -50,21 +49,10 @@ export function ManualExpenseAdjustModal({
     (apartment) => ({ label: apartment.name, value: apartment.id }),
   );
 
-  const { data: masterLeaseData } = useMasterLeasesControllerList({
-    pageSize: 1000,
-  });
-  const masterLeaseOptions = (masterLeaseData?.data?.items ?? [])
-    .filter((ml) => ml.apartmentId === expense.apartmentId)
-    .map((ml) => ({
-      label: `${ml.apartment?.name ?? ''}（房东：${ml.landlord?.name ?? ''}）`,
-      value: ml.id,
-    }));
-
   useEffect(() => {
     if (open) {
       form.setFieldsValue({
         apartmentId: expense.apartmentId ?? undefined,
-        masterLeaseId: expense.masterLeaseId ?? undefined,
         payee: expense.payee ?? undefined,
         expenseCategory: expense.expenseCategory ?? undefined,
         amount: expense.totalAmount,
@@ -127,14 +115,6 @@ export function ManualExpenseAdjustModal({
             showSearch
             optionFilterProp="label"
             options={apartmentOptions}
-          />
-        </Form.Item>
-        <Form.Item name="masterLeaseId" label="关联合同（可选）">
-          <Select
-            allowClear
-            showSearch
-            optionFilterProp="label"
-            options={masterLeaseOptions}
           />
         </Form.Item>
         <Form.Item
