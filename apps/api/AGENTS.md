@@ -51,7 +51,7 @@ apps/api/
 | 拿房合同状态             | master-leases  | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
 | 房东押金与押金流水       | master-leases  | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
 | 应付、付款               | expenses       | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
-| 工单与费用归属           | work-orders    | `WorkOrdersService`（完工事务内调用 bills / expenses 公开服务）                               |
+| 工单与支出关联           | work-orders    | `WorkOrdersService`（执行完成事务内调用 expenses 公开服务）                                   |
 | 期初应收/应付            | bills/expenses | `BillingEngineService.createOpeningReceivable` / `ManualExpensesService.createOpeningPayable` |
 | 领域事件                 | events         | `OutboxPublisher`（与业务变更同事务写入）                                                     |
 

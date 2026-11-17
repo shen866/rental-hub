@@ -1,16 +1,14 @@
-.costLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 10px;
+.rentalImpact {
+  margin-inline-start: 6px;
 }
 
-.costLink {
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 24px;
-  padding: 0;
-  color: var(--adm-color-primary);
-  text-decoration: underline;
-  text-underline-offset: 2px;
+.workOrderMeta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.workOrderMeta > :last-child {
+  text-align: right;
 }

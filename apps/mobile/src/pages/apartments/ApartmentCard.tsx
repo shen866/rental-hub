@@ -52,7 +52,7 @@ export default function ApartmentCard({
                 />
                 {apartment.isRenovating && (
                   <Tag color="warning" fill="outline">
-                    装修中
+                    工单占用
                   </Tag>
                 )}
               </div>

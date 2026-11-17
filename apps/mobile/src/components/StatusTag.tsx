@@ -33,10 +33,8 @@ const colors: Record<
   EXPIRED: 'warning',
   INSPECTED: 'warning',
   SETTLED: 'success',
-  REPORTED: 'warning',
-  ASSIGNED: 'primary',
-  PLANNED: 'warning',
   IN_PROGRESS: 'primary',
+  PENDING_ACCEPTANCE: 'warning',
   COMPLETED: 'success',
 };
 

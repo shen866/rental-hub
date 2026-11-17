@@ -1,5 +1,5 @@
 import type { RoomCounts } from '../../../shared/room-layout';
-import { RenovationQueryService } from '../../work-orders';
+import { WorkOrderAvailabilityService } from '../../work-orders';
 import {
   BadRequestException,
   ConflictException,
@@ -10,40 +10,37 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Not, Repository } from 'typeorm';
 import { Room, RoomStatus } from '../entities/room.entity';
 
-/** 不定期租约需检查全部已排期装修，而非只检查起租当天。 */
-const OPEN_ENDED_AVAILABILITY_HORIZON = new Date('9999-12-31T00:00:00Z');
-
 @Injectable()
 export class RoomLifecycleService {
   constructor(
     @InjectRepository(Room)
     private readonly roomsRepository: Repository<Room>,
-    private readonly renovations: RenovationQueryService,
+    private readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
   private roomRepo(manager?: EntityManager): Repository<Room> {
     return manager ? manager.getRepository(Room) : this.roomsRepository;
   }
 
-  /** 锁定空置单元、检查施工日期，再由租约占用。 */
+  /** 锁定空置单元、检查影响出租的工单，再由租约占用。 */
   async occupyRoomForLease(
     manager: EntityManager,
     roomId: string,
     leaseStart?: Date,
-    leaseEnd?: Date,
+    _leaseEnd?: Date,
   ): Promise<void> {
     const room = await this.lockRoom(manager, roomId);
     if (
       leaseStart &&
       (
-        await this.renovations.blockedRoomIds(
+        await this.workOrderAvailability.blockedRoomIds(
           leaseStart,
-          leaseEnd ?? OPEN_ENDED_AVAILABILITY_HORIZON,
+          undefined,
           manager,
         )
       ).includes(roomId)
     )
-      throw new ConflictException('该房间在所选租期内有装修工程，不能出租');
+      throw new ConflictException('该房间有影响出租的未完成工单，不能出租');
     if (room.status !== RoomStatus.VACANT)
       throw new ConflictException('仅可出租单元可以签约');
     await this.roomRepo(manager).update(roomId, {

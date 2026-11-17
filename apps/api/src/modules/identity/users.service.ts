@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { ILike, Repository } from 'typeorm';
+import { ILike, IsNull, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { hashPassword } from '../../common/utils/password.util';
@@ -52,6 +52,15 @@ export class UsersService {
       query.page,
       query.pageSize,
     );
+  }
+
+  /** 工单流转只允许选择未停用成员，不暴露手机号等账号信息。 */
+  listActiveOptions() {
+    return this.usersRepository.find({
+      select: { id: true, username: true },
+      where: { disabledAt: IsNull() },
+      order: { username: 'ASC' },
+    });
   }
 
   findByPhone(phone: string): Promise<User | null> {

@@ -1,4 +1,4 @@
-import { RenovationQueryService } from '../../work-orders';
+import { WorkOrderAvailabilityService } from '../../work-orders';
 import type { EntityManager, Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
 import { RoomLifecycleService } from '../../apartments';
@@ -168,7 +168,7 @@ const setup = () => {
       repos.get(Room) as unknown as Repository<Room>,
       {
         blockedRoomIds: jest.fn().mockResolvedValue([]),
-      } as unknown as RenovationQueryService,
+      } as unknown as WorkOrderAvailabilityService,
     ),
   );
   return { repos, manager, importer, givenApartment, givenRoom, givenLease };

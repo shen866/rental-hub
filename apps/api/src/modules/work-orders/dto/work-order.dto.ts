@@ -1,8 +1,9 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayNotEmpty,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsNotEmpty,
@@ -10,15 +11,10 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   Min,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
-import {
-  CostBearer,
-  WorkOrderStatus,
-  WorkOrderType,
-} from '../entities/work-order.entity';
+import { WorkOrderStatus, WorkOrderType } from '../entities/work-order.entity';
 
 export enum WorkOrderScope {
   OPEN = 'OPEN',
@@ -47,9 +43,10 @@ export class ListWorkOrdersQueryDto extends PaginationQueryDto {
   apartmentId?: string;
 }
 
-const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-
 export class CreateWorkOrderDto {
+  @IsUUID()
+  apartmentId: string;
+
   @IsArray()
   @ArrayNotEmpty()
   @ArrayUnique()
@@ -59,33 +56,20 @@ export class CreateWorkOrderDto {
   @IsEnum(WorkOrderType)
   type: WorkOrderType;
 
+  @IsBoolean()
+  affectsRental: boolean;
+
+  @IsDateString()
+  expectedCompletionAt: string;
+
   @IsString()
   @IsNotEmpty()
   description: string;
-
-  @IsOptional()
-  @IsUUID()
-  apartmentId?: string;
-
-  @IsOptional()
-  @IsString()
-  assignee?: string;
-
-  @IsOptional()
-  @IsDateString({ strict: true })
-  @Matches(DATE_ONLY)
-  startDate?: string;
-
-  @IsOptional()
-  @IsDateString({ strict: true })
-  @Matches(DATE_ONLY)
-  endDate?: string;
 }
 
-export class AssignWorkOrderDto {
-  @IsString()
-  @IsNotEmpty()
-  assignee: string;
+export class TransferWorkOrderDto {
+  @IsUUID()
+  assigneeId: string;
 }
 
 export class CompleteWorkOrderDto {
@@ -93,10 +77,6 @@ export class CompleteWorkOrderDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   cost?: number;
-
-  @IsOptional()
-  @IsEnum(CostBearer)
-  costBearer?: CostBearer;
 }
 
 class WorkOrderApartmentDto {
@@ -117,29 +97,29 @@ export class WorkOrderDto {
   type: WorkOrderType;
   description: string;
   status: WorkOrderStatus;
+  affectsRental: boolean;
+  expectedCompletionAt: Date;
   cost: number;
   createdById: string;
+  createdByName: string;
   createdAt: Date;
   updatedAt: Date;
 
   @ApiPropertyOptional({ type: String, nullable: true })
-  assignee?: string | null;
+  assigneeId?: string | null;
 
-  @ApiPropertyOptional({ enum: CostBearer, nullable: true })
-  costBearer?: CostBearer | null;
+  @ApiPropertyOptional({ type: String, nullable: true })
+  assignee?: string | null;
 
   @ApiPropertyOptional({ type: String, nullable: true })
   expenseId?: string | null;
 
-  @ApiPropertyOptional({ type: String, nullable: true })
-  billId?: string | null;
-
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  startDate: string | null;
-
-  @ApiProperty({ type: String, format: 'date', nullable: true })
-  endDate: string | null;
-
   @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
   completedAt?: Date | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  acceptedById?: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  acceptedAt?: Date | null;
 }

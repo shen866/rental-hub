@@ -20,6 +20,7 @@ import { SetupStatusDto } from './dto/setup-status.dto';
 import { UpdateSystemSettingsDto } from './dto/update-system-settings.dto';
 import {
   DEFAULT_METER_READING_REMINDER_DAYS,
+  DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE,
   SystemState,
 } from './entities/system-state.entity';
 
@@ -143,6 +144,8 @@ export class SetupService implements OnApplicationBootstrap {
     return {
       meterReadingReminderDays:
         state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS,
+      skipWorkOrderAcceptance:
+        state?.skipWorkOrderAcceptance ?? DEFAULT_SKIP_WORK_ORDER_ACCEPTANCE,
     };
   }
 
@@ -150,7 +153,10 @@ export class SetupService implements OnApplicationBootstrap {
   async updateSystemSettings(dto: UpdateSystemSettingsDto) {
     await this.stateRepository.update(
       { key: STATE_KEY },
-      { meterReadingReminderDays: dto.meterReadingReminderDays },
+      {
+        meterReadingReminderDays: dto.meterReadingReminderDays,
+        skipWorkOrderAcceptance: dto.skipWorkOrderAcceptance,
+      },
     );
     return this.getSystemSettings();
   }

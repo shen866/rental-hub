@@ -1,17 +1,17 @@
 import { DataSource } from 'typeorm';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import { User } from '../identity/entities/user.entity';
+import { SetupService } from '../setup';
 import {
-  CostBearer,
+  WorkOrder,
   WorkOrderStatus,
   WorkOrderType,
 } from './entities/work-order.entity';
-import { WorkOrder } from './entities/work-order.entity';
 import { WorkOrdersService } from './work-orders.service';
 
 describe('WorkOrdersService', () => {
   function setup(
-    costBearer: CostBearer,
-    initialStatus = WorkOrderStatus.ASSIGNED,
+    initialStatus = WorkOrderStatus.IN_PROGRESS,
+    skipWorkOrderAcceptance = false,
   ) {
     const order = {
       id: 'wo1',
@@ -20,8 +20,11 @@ describe('WorkOrdersService', () => {
       rooms: [{ id: 'r1', roomNo: '101' }],
       type: WorkOrderType.REPAIR,
       description: '维修水管',
-      assignee: '师傅',
+      assigneeId: 'u1',
+      assignee: '管家',
       status: initialStatus,
+      affectsRental: false,
+      expectedCompletionAt: new Date('2026-11-18T10:00:00Z'),
       createdById: 'u1',
     };
     const workOrderRepo = {
@@ -30,126 +33,113 @@ describe('WorkOrdersService', () => {
       existsBy: jest.fn().mockResolvedValue(true),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
     };
-    const leaseRepo = {
-      findOne: jest
-        .fn()
-        .mockResolvedValue({ id: 'l1', status: LeaseStatus.ACTIVE }),
+    const userRepo = {
+      findOneBy: jest.fn().mockResolvedValue({ id: 'u2', username: '维修员' }),
     };
     const manager = {
       getRepository: (entity: unknown) => {
         if (entity === WorkOrder) return workOrderRepo;
-        if (entity === Lease) return leaseRepo;
+        if (entity === User) return userRepo;
         throw new Error('unexpected repository');
       },
     };
     const dataSource = {
       manager,
       transaction: jest.fn((callback) => callback(manager)),
-      getRepository: jest.fn(() => workOrderRepo),
+      getRepository: jest.fn((entity: unknown) => {
+        if (entity === WorkOrder) return workOrderRepo;
+        if (entity === User) return userRepo;
+        throw new Error('unexpected repository');
+      }),
     } as unknown as DataSource;
-    const billing = {
-      createWorkOrderBill: jest.fn().mockResolvedValue({ id: 'b1' }),
-    };
     const expenses = {
       createUnpaid: jest.fn().mockResolvedValue({ id: 'e1' }),
     };
+    const settings = {
+      getSystemSettings: jest.fn().mockResolvedValue({
+        meterReadingReminderDays: 7,
+        skipWorkOrderAcceptance,
+      }),
+    };
     const service = new WorkOrdersService(
       dataSource,
-      billing as never,
       expenses as never,
+      settings as unknown as SetupService,
     );
-    return { service, workOrderRepo, billing, expenses, costBearer, order };
+    return { service, workOrderRepo, userRepo, expenses, order };
   }
 
-  it('房东承担费用时生成未付款应付并完成工单', async () => {
-    const { service, workOrderRepo, billing, expenses, costBearer } = setup(
-      CostBearer.LANDLORD,
+  it('执行完成登记未付款支出并进入待验收', async () => {
+    const { service, workOrderRepo, expenses } = setup();
+    await service.complete('wo1', { cost: 200 });
+    expect(expenses.createUnpaid).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 200, payee: '管家' }),
+      'u1',
+      expect.anything(),
     );
-    await service.complete('wo1', { cost: 200, costBearer });
-    expect(expenses.createUnpaid).toHaveBeenCalled();
-    expect(billing.createWorkOrderBill).not.toHaveBeenCalled();
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       'wo1',
       expect.objectContaining({
-        status: WorkOrderStatus.COMPLETED,
+        status: WorkOrderStatus.PENDING_ACCEPTANCE,
         expenseId: 'e1',
-        billId: null,
       }),
     );
   });
 
-  it('租客承担费用时生成应收并完成工单', async () => {
-    const { service, workOrderRepo, billing, expenses, costBearer } = setup(
-      CostBearer.TENANT,
+  it('跳过验收时无支出工单直接完成', async () => {
+    const { service, workOrderRepo, expenses } = setup(
+      WorkOrderStatus.IN_PROGRESS,
+      true,
     );
-    await service.complete('wo1', { cost: 200, costBearer });
-    expect(billing.createWorkOrderBill).toHaveBeenCalledWith(
-      'l1',
-      'wo1',
-      200,
-      { name: '维修费', description: '维修水管' },
-      expect.anything(),
-    );
+    await service.complete('wo1', {});
     expect(expenses.createUnpaid).not.toHaveBeenCalled();
     expect(workOrderRepo.update).toHaveBeenCalledWith(
       'wo1',
       expect.objectContaining({
-        status: WorkOrderStatus.COMPLETED,
-        billId: 'b1',
+        cost: 0,
         expenseId: null,
+        status: WorkOrderStatus.COMPLETED,
+        completedAt: expect.any(Date),
       }),
     );
   });
 
-  it('派单使用 REPORTED 条件更新，旧快照不能覆盖后续终态', async () => {
+  it('待验收工单验收后记录验收人和完成时间', async () => {
     const { service, workOrderRepo } = setup(
-      CostBearer.LANDLORD,
-      WorkOrderStatus.REPORTED,
+      WorkOrderStatus.PENDING_ACCEPTANCE,
     );
-
-    await service.assign('wo1', '新师傅');
-
+    await service.accept('wo1', 'u1');
     expect(workOrderRepo.update).toHaveBeenCalledWith(
-      { id: 'wo1', status: WorkOrderStatus.REPORTED, type: expect.anything() },
-      { assignee: '新师傅', status: WorkOrderStatus.ASSIGNED },
+      'wo1',
+      expect.objectContaining({
+        status: WorkOrderStatus.COMPLETED,
+        acceptedById: 'u1',
+        acceptedAt: expect.any(Date),
+        completedAt: expect.any(Date),
+      }),
     );
   });
 
-  it('派单条件未命中时拒绝，不再按 ID 回写状态', async () => {
-    const { service, workOrderRepo } = setup(
-      CostBearer.LANDLORD,
-      WorkOrderStatus.COMPLETED,
-    );
-    workOrderRepo.update.mockResolvedValue({ affected: 0 });
-
-    await expect(service.assign('wo1', '新师傅')).rejects.toThrow(
-      '仅待派单工单可以派单',
+  it('未完成工单可流转给在职成员', async () => {
+    const { service, workOrderRepo } = setup();
+    await service.transfer('wo1', 'u2');
+    expect(workOrderRepo.update).toHaveBeenCalledWith(
+      { id: 'wo1', status: expect.anything() },
+      { assigneeId: 'u2', assignee: '维修员' },
     );
   });
 
-  it.each([WorkOrderStatus.REPORTED, WorkOrderStatus.ASSIGNED])(
-    '%s 工单可以原子取消',
-    async (status) => {
-      const { service, workOrderRepo } = setup(CostBearer.LANDLORD, status);
-
-      await service.cancel('wo1');
-
-      expect(workOrderRepo.update).toHaveBeenCalledWith(
-        { id: 'wo1', status: expect.anything() },
-        { status: WorkOrderStatus.CANCELLED },
-      );
-    },
-  );
-
-  it('已完工工单不能取消', async () => {
-    const { service, workOrderRepo } = setup(
-      CostBearer.LANDLORD,
-      WorkOrderStatus.COMPLETED,
-    );
+  it('已完成工单不能再次执行、验收或流转', async () => {
+    const { service, workOrderRepo } = setup(WorkOrderStatus.COMPLETED);
     workOrderRepo.update.mockResolvedValue({ affected: 0 });
-
-    await expect(service.cancel('wo1')).rejects.toThrow(
-      '仅未结束的工单可以取消',
+    await expect(service.complete('wo1', {})).rejects.toThrow(
+      '仅执行中的工单可以标记完成',
+    );
+    await expect(service.accept('wo1', 'u1')).rejects.toThrow(
+      '仅待验收工单可以验收',
+    );
+    await expect(service.transfer('wo1', 'u2')).rejects.toThrow(
+      '仅未完成工单可以流转负责人',
     );
   });
 });

@@ -1,5 +1,5 @@
 import { presentRoom } from './services/room-presentation';
-import { RenovationQueryService } from '../work-orders';
+import { WorkOrderAvailabilityService } from '../work-orders';
 import {
   BadRequestException,
   ConflictException,
@@ -63,7 +63,7 @@ export class ApartmentsService {
     private readonly leasesRepository: Repository<Lease>,
     private readonly dataSource: DataSource,
     private readonly roomLifecycle: RoomLifecycleService,
-    private readonly renovations: RenovationQueryService,
+    private readonly workOrderAvailability: WorkOrderAvailabilityService,
   ) {}
 
   /** 分页列出公寓（含可见房间） */
@@ -84,13 +84,14 @@ export class ApartmentsService {
       query.page,
       query.pageSize,
     );
-    const renovatingIds = await this.renovations.renovatingApartmentIds();
-    const blockedRooms = await this.renovations.blockedRoomIds();
+    const affectedApartmentIds =
+      await this.workOrderAvailability.affectedApartmentIds();
+    const blockedRooms = await this.workOrderAvailability.blockedRoomIds();
     return {
       total: result.total,
       items: result.items.map((apartment) => ({
         ...this.withVisibleRooms(apartment, blockedRooms),
-        isRenovating: renovatingIds.has(apartment.id),
+        isRenovating: affectedApartmentIds.has(apartment.id),
       })),
     };
   }
@@ -142,12 +143,12 @@ export class ApartmentsService {
     apartment.rooms = (apartment.rooms ?? []).filter(
       (room) => !room.importBatchId || room.managedAt,
     );
-    const blockedRooms = await this.renovations.blockedRoomIds();
+    const blockedRooms = await this.workOrderAvailability.blockedRoomIds();
     apartment.rooms = apartment.rooms.map((room) =>
       presentRoom(room, blockedRooms),
     );
     apartment.isRenovating = (
-      await this.renovations.renovatingApartmentIds()
+      await this.workOrderAvailability.affectedApartmentIds()
     ).has(apartment.id);
     return apartment;
   }

@@ -128,6 +128,34 @@
         "tags": ["Users"]
       }
     },
+    "/api/v1/staff/users/options": {
+      "get": {
+        "operationId": "UsersController_listOptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/UserOptionDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "工单负责人在职成员选项",
+        "tags": ["Users"]
+      }
+    },
     "/api/v1/staff/users/members": {
       "post": {
         "operationId": "UsersController_addMember",
@@ -1191,7 +1219,7 @@
             "name": "availableFrom",
             "required": false,
             "in": "query",
-            "description": "创建租约时传入租期，排除与施工重叠的房间。",
+            "description": "创建租约时传入租期，排除存在影响出租未完成工单的房间。",
             "schema": {
               "type": "string"
             }
@@ -5581,14 +5609,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "REPORTED",
-                "ASSIGNED",
-                "PLANNED",
-                "IN_PROGRESS",
-                "COMPLETED",
-                "CANCELLED"
-              ]
+              "enum": ["IN_PROGRESS", "PENDING_ACCEPTANCE", "COMPLETED"]
             }
           },
           {
@@ -5661,9 +5682,9 @@
         "tags": ["WorkOrders"]
       }
     },
-    "/api/v1/staff/work-orders/{id}/assign": {
+    "/api/v1/staff/work-orders/{id}/transfer": {
       "post": {
-        "operationId": "WorkOrdersController_assign",
+        "operationId": "WorkOrdersController_transfer",
         "parameters": [
           {
             "name": "id",
@@ -5679,39 +5700,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AssignWorkOrderDto"
+                "$ref": "#/components/schemas/TransferWorkOrderDto"
               }
             }
           }
         },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/WorkOrderDto"
-                }
-              }
-            }
-          }
-        },
-        "tags": ["WorkOrders"]
-      }
-    },
-    "/api/v1/staff/work-orders/{id}/start": {
-      "post": {
-        "operationId": "WorkOrdersController_start",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "201": {
             "description": "",
@@ -5765,9 +5758,9 @@
         "tags": ["WorkOrders"]
       }
     },
-    "/api/v1/staff/work-orders/{id}/cancel": {
+    "/api/v1/staff/work-orders/{id}/accept": {
       "post": {
-        "operationId": "WorkOrdersController_cancel",
+        "operationId": "WorkOrdersController_accept",
         "parameters": [
           {
             "name": "id",
@@ -6583,6 +6576,18 @@
         },
         "required": ["items", "total"]
       },
+      "UserOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "username"]
+      },
       "AddMemberDto": {
         "type": "object",
         "properties": {
@@ -7007,9 +7012,13 @@
           "meterReadingReminderDays": {
             "type": "number",
             "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒"
+          },
+          "skipWorkOrderAcceptance": {
+            "type": "boolean",
+            "description": "执行负责人标记完成后是否跳过验收并直接完成工单"
           }
         },
-        "required": ["meterReadingReminderDays"]
+        "required": ["meterReadingReminderDays", "skipWorkOrderAcceptance"]
       },
       "UpdateSystemSettingsDto": {
         "type": "object",
@@ -7019,9 +7028,13 @@
             "description": "抄表任务到期前多少天进入待办；0 表示仅到期或逾期后提醒",
             "minimum": 0,
             "maximum": 30
+          },
+          "skipWorkOrderAcceptance": {
+            "type": "boolean",
+            "description": "执行负责人标记完成后是否跳过验收并直接完成工单"
           }
         },
-        "required": ["meterReadingReminderDays"]
+        "required": ["meterReadingReminderDays", "skipWorkOrderAcceptance"]
       },
       "Room": {
         "type": "object",
@@ -7135,7 +7148,7 @@
         "properties": {
           "isRenovating": {
             "type": "boolean",
-            "description": "当前日期内有已开工的装修工程，不改变经营状态。"
+            "description": "当前存在影响出租的未完成工单，不改变经营状态；字段名保留兼容。"
           },
           "id": {
             "type": "string"
@@ -7337,7 +7350,7 @@
         "properties": {
           "isRenovating": {
             "type": "boolean",
-            "description": "当前日期是否在装修期间"
+            "description": "当前是否存在影响出租的未完成工单；字段名保留兼容"
           },
           "id": {
             "type": "string",
@@ -14349,34 +14362,28 @@
       "WorkOrderDto": {
         "type": "object",
         "properties": {
-          "assignee": {
+          "assigneeId": {
             "type": "string",
             "nullable": true
           },
-          "costBearer": {
-            "nullable": true,
-            "enum": ["LANDLORD", "TENANT"],
-            "type": "string"
+          "assignee": {
+            "type": "string",
+            "nullable": true
           },
           "expenseId": {
             "type": "string",
             "nullable": true
           },
-          "billId": {
+          "completedAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "acceptedById": {
             "type": "string",
             "nullable": true
           },
-          "startDate": {
-            "type": "string",
-            "nullable": true,
-            "format": "date"
-          },
-          "endDate": {
-            "type": "string",
-            "nullable": true,
-            "format": "date"
-          },
-          "completedAt": {
+          "acceptedAt": {
             "type": "string",
             "nullable": true,
             "format": "date-time"
@@ -14404,20 +14411,23 @@
             "type": "string"
           },
           "status": {
-            "enum": [
-              "REPORTED",
-              "ASSIGNED",
-              "PLANNED",
-              "IN_PROGRESS",
-              "COMPLETED",
-              "CANCELLED"
-            ],
+            "enum": ["IN_PROGRESS", "PENDING_ACCEPTANCE", "COMPLETED"],
+            "type": "string"
+          },
+          "affectsRental": {
+            "type": "boolean"
+          },
+          "expectedCompletionAt": {
+            "format": "date-time",
             "type": "string"
           },
           "cost": {
             "type": "number"
           },
           "createdById": {
+            "type": "string"
+          },
+          "createdByName": {
             "type": "string"
           },
           "createdAt": {
@@ -14430,8 +14440,6 @@
           }
         },
         "required": [
-          "startDate",
-          "endDate",
           "id",
           "apartmentId",
           "apartment",
@@ -14439,8 +14447,11 @@
           "type",
           "description",
           "status",
+          "affectsRental",
+          "expectedCompletionAt",
           "cost",
           "createdById",
+          "createdByName",
           "createdAt",
           "updatedAt"
         ]
@@ -14463,6 +14474,10 @@
       "CreateWorkOrderDto": {
         "type": "object",
         "properties": {
+          "apartmentId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "roomIds": {
             "minItems": 1,
             "uniqueItems": true,
@@ -14476,33 +14491,34 @@
             "type": "string",
             "enum": ["REPAIR", "CLEANING", "RENOVATION"]
           },
+          "affectsRental": {
+            "type": "boolean"
+          },
+          "expectedCompletionAt": {
+            "type": "string"
+          },
           "description": {
             "type": "string"
-          },
-          "apartmentId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "assignee": {
-            "type": "string"
-          },
-          "startDate": {
-            "type": "string"
-          },
-          "endDate": {
-            "type": "string"
           }
         },
-        "required": ["roomIds", "type", "description"]
+        "required": [
+          "apartmentId",
+          "roomIds",
+          "type",
+          "affectsRental",
+          "expectedCompletionAt",
+          "description"
+        ]
       },
-      "AssignWorkOrderDto": {
+      "TransferWorkOrderDto": {
         "type": "object",
         "properties": {
-          "assignee": {
-            "type": "string"
+          "assigneeId": {
+            "type": "string",
+            "format": "uuid"
           }
         },
-        "required": ["assignee"]
+        "required": ["assigneeId"]
       },
       "CompleteWorkOrderDto": {
         "type": "object",
@@ -14510,10 +14526,6 @@
           "cost": {
             "type": "number",
             "minimum": 0
-          },
-          "costBearer": {
-            "type": "string",
-            "enum": ["LANDLORD", "TENANT"]
           }
         }
       },

@@ -8,7 +8,9 @@ import { RoomStatus } from '../entities/room.entity';
  * 除标识与归属外带上户型展示所需的最小字段，避免选择器再逐房间拉详情。
  */
 export class RoomOptionDto {
-  @ApiProperty({ description: '当前日期是否在装修期间' })
+  @ApiProperty({
+    description: '当前是否存在影响出租的未完成工单；字段名保留兼容',
+  })
   isRenovating: boolean;
 
   @ApiProperty({ description: '房间 id' })
@@ -46,7 +48,7 @@ export class ListRoomOptionsQueryDto extends PaginationQueryDto {
   @IsEnum(RoomStatus)
   status?: RoomStatus;
 
-  /** 创建租约时传入租期，排除与施工重叠的房间。 */
+  /** 创建租约时传入租期，排除存在影响出租未完成工单的房间。 */
   @IsOptional()
   @IsDateString()
   availableFrom?: string;

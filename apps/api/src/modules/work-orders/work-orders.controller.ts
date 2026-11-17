@@ -14,10 +14,10 @@ import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
 import { PERMISSIONS } from '../identity/permissions.constants';
 import { User } from '../identity/entities/user.entity';
 import {
-  AssignWorkOrderDto,
   CompleteWorkOrderDto,
   CreateWorkOrderDto,
   ListWorkOrdersQueryDto,
+  TransferWorkOrderDto,
   WorkOrderDto,
 } from './dto/work-order.dto';
 import { WorkOrdersService } from './work-orders.service';
@@ -38,24 +38,17 @@ export class WorkOrdersController {
   @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
   @ApiCreatedResponse({ type: WorkOrderDto })
   create(@Body() dto: CreateWorkOrderDto, @CurrentUser() user: User) {
-    return this.workOrders.create(dto, user.id);
+    return this.workOrders.create(dto, user);
   }
 
-  @Post(':id/assign')
+  @Post(':id/transfer')
   @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
   @ApiCreatedResponse({ type: WorkOrderDto })
-  assign(
+  transfer(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: AssignWorkOrderDto,
+    @Body() dto: TransferWorkOrderDto,
   ) {
-    return this.workOrders.assign(id, dto.assignee);
-  }
-
-  @Post(':id/start')
-  @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
-  @ApiCreatedResponse({ type: WorkOrderDto })
-  start(@Param('id', ParseUUIDPipe) id: string) {
-    return this.workOrders.start(id);
+    return this.workOrders.transfer(id, dto.assigneeId);
   }
 
   @Post(':id/complete')
@@ -68,10 +61,10 @@ export class WorkOrdersController {
     return this.workOrders.complete(id, dto);
   }
 
-  @Post(':id/cancel')
+  @Post(':id/accept')
   @RequirePermissions(PERMISSIONS.WORK_ORDER_MANAGE)
   @ApiCreatedResponse({ type: WorkOrderDto })
-  cancel(@Param('id', ParseUUIDPipe) id: string) {
-    return this.workOrders.cancel(id);
+  accept(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: User) {
+    return this.workOrders.accept(id, user.id);
   }
 }

@@ -838,42 +838,6 @@ export class BillingEngineService {
     return { ...bill, items: savedItems };
   }
 
-  /** 完工工单由租客承担时，生成独立工单应收账单。 */
-  async createWorkOrderBill(
-    leaseId: string,
-    workOrderId: string,
-    amount: number,
-    fee: { name: string; description: string },
-    manager: EntityManager,
-  ): Promise<Bill> {
-    const today = startOfDay(businessDateStart()).toDate();
-    const bill = await this.bills(manager).save(
-      this.bills(manager).create({
-        leaseId,
-        ref: await allocateBillRef(manager, today),
-        name: fee.name,
-        billingDate: today,
-        periodStart: today,
-        dueDate: today,
-        source: BillSource.WORK_ORDER,
-        status: BillStatus.UNPAID,
-        note: `工单 ${workOrderId}：${fee.description}`,
-      }),
-    );
-    await this.billItems(manager).save(
-      this.billItems(manager).create({
-        billId: bill.id,
-        category: BillCategory.REPAIR,
-        name: fee.name,
-        amount,
-        periodStart: today,
-        periodEnd: today,
-      }),
-    );
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-    return bill;
-  }
-
   /** 创建切换日未结应收，历史已核销金额只作快照，不虚构收款流水。 */
   async createOpeningReceivable(
     input: {

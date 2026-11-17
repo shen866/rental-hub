@@ -1,43 +1,59 @@
-import { Button, Form, Popup } from 'antd-mobile';
+import { Button, Form, Popup, Switch } from 'antd-mobile';
+import { useRef, useState } from 'react';
 import {
+  workOrderTypeLabels,
   workOrderTypeOptions,
   type CreateWorkOrderDto,
 } from '@rental-hub/api-client';
-import DateField from '../../components/DateField';
-import { Input, Selector, TextArea } from '../../components/FieldControls';
+import DateTimeField from '../../components/DateTimeField';
+import { Selector, TextArea } from '../../components/FieldControls';
 import popupStyles from '../../styles/popup.module.css';
-import layoutStyles from '../../styles/layout.module.css';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
-import WorkOrderRoomField from './WorkOrderRoomField';
+import WorkOrderRoomField, {
+  type WorkOrderRoomOption,
+} from './WorkOrderRoomField';
 
 type Values = Omit<CreateWorkOrderDto, 'type'> & {
   type: CreateWorkOrderDto['type'][];
 };
 
-/** 在同一表单按类型收集房间、执行人和施工日期。 */
+/** 登记统一工单，并按类型和房间生成可编辑的默认事项。 */
 export default function WorkOrderCreatePopup({
   initialType,
   initialApartmentId,
-  canCreateRenovation,
   pending,
   onClose,
   onSubmit,
 }: {
   initialType: CreateWorkOrderDto['type'];
   initialApartmentId?: string;
-  canCreateRenovation: boolean;
   pending: boolean;
   onClose: () => void;
   onSubmit: (data: CreateWorkOrderDto) => void;
 }) {
   const [form] = Form.useForm<Values>();
+  const [selectedRooms, setSelectedRooms] = useState<WorkOrderRoomOption[]>([]);
+  const generatedDescription = useRef('');
   const types = Form.useWatch<Values['type']>('type', form);
-  const renovation = (types?.[0] ?? initialType) === 'RENOVATION';
+  const selectedType = types?.[0] ?? initialType;
   const apartmentId =
     Form.useWatch<string>('apartmentId', form) ?? initialApartmentId;
-  const startDate = Form.useWatch<string>('startDate', form);
   const close = () => {
     if (!pending) onClose();
+  };
+
+  /** 只替换空白或仍由系统生成的事项，保留用户手动编辑的内容。 */
+  const updateDefaultDescription = (
+    type: CreateWorkOrderDto['type'],
+    rooms: WorkOrderRoomOption[],
+  ) => {
+    const description = rooms.length
+      ? `${workOrderTypeLabels[type]}：${rooms.map(({ roomNo }) => roomNo).join('、')}`
+      : '';
+    const current = form.getFieldValue('description') as string | undefined;
+    if (!current || current === generatedDescription.current)
+      form.setFieldValue('description', description);
+    generatedDescription.current = description;
   };
 
   return (
@@ -60,26 +76,11 @@ export default function WorkOrderCreatePopup({
           initialValues={{
             type: [initialType],
             apartmentId: initialApartmentId,
+            affectsRental: false,
           }}
-          onFinish={({
-            type: [type],
-            roomIds,
-            description,
-            assignee,
-            apartmentId,
-            startDate,
-            endDate,
-          }: Values) => {
+          onFinish={({ type: [type], ...values }: Values) => {
             if (pending || !type) return;
-            onSubmit({
-              type,
-              roomIds,
-              description,
-              assignee,
-              ...(type === 'RENOVATION'
-                ? { apartmentId, startDate, endDate }
-                : {}),
-            });
+            onSubmit({ type, ...values });
           }}
           footer={
             <Button
@@ -96,79 +97,71 @@ export default function WorkOrderCreatePopup({
           <Form.Item name="type" label="工单类型" rules={[{ required: true }]}>
             <Selector
               columns={3}
-              options={workOrderTypeOptions.filter(
-                ({ value }) => canCreateRenovation || value !== 'RENOVATION',
-              )}
-              onChange={() => form.setFieldValue('roomIds', [])}
+              options={workOrderTypeOptions}
+              onChange={(next) => {
+                form.setFieldValue('type', next);
+                const type = next[0];
+                if (type) updateDefaultDescription(type, selectedRooms);
+              }}
             />
           </Form.Item>
-          {renovation && (
-            <Form.Item
-              name="apartmentId"
-              label="施工公寓"
-              rules={[{ required: true }]}
-            >
-              <WorkOrderApartmentPicker
-                onChange={() => form.setFieldValue('roomIds', [])}
-              />
-            </Form.Item>
-          )}
-          {(!renovation || apartmentId) && (
+          <Form.Item
+            name="apartmentId"
+            label="公寓"
+            rules={[{ required: true }]}
+          >
+            <WorkOrderApartmentPicker
+              onChange={() => {
+                form.setFieldValue('roomIds', []);
+                setSelectedRooms([]);
+                updateDefaultDescription(selectedType, []);
+              }}
+            />
+          </Form.Item>
+          {apartmentId && (
             <Form.Item
               name="roomIds"
-              label={renovation ? '施工房间（可多选）' : '房间'}
+              label="影响范围（可多选房间）"
               rules={[{ required: true }]}
             >
               <WorkOrderRoomField
-                key={renovation ? apartmentId : 'single'}
-                apartmentId={renovation ? apartmentId : undefined}
+                key={apartmentId}
+                apartmentId={apartmentId}
+                onChange={(roomIds, rooms) => {
+                  form.setFieldValue('roomIds', roomIds);
+                  setSelectedRooms(rooms);
+                  updateDefaultDescription(selectedType, rooms);
+                }}
               />
             </Form.Item>
           )}
           <Form.Item
+            name="affectsRental"
+            label="是否影响出租"
+            valuePropName="checked"
+            extra="开启后，所选房间在工单完成前不可新签租约。"
+          >
+            <Switch />
+          </Form.Item>
+          <Form.Item
+            name="expectedCompletionAt"
+            label="预期完成时间"
+            rules={[{ required: true }]}
+          >
+            <DateTimeField />
+          </Form.Item>
+          <Form.Item
             name="description"
-            label={renovation ? '装修事项' : '工单事项'}
+            label="具体事项"
+            extra="已根据工单类型和房间生成默认文本，可按需修改。"
             rules={[{ required: true, whitespace: true }]}
           >
             <TextArea
               rows={3}
               maxLength={1000}
-              placeholder={
-                renovation ? '例如：3 楼卫生间翻新' : '例如：卫生间水龙头漏水'
-              }
+              placeholder="描述需要解决的问题和完成要求"
             />
           </Form.Item>
-          <Form.Item
-            name="assignee"
-            label={
-              renovation
-                ? '施工负责人（选填）'
-                : '执行人（选填，填写后直接派单）'
-            }
-          >
-            <Input maxLength={100} />
-          </Form.Item>
-          {renovation && (
-            <>
-              <Form.Item
-                name="startDate"
-                label="施工开始日期"
-                rules={[{ required: true }]}
-              >
-                <DateField />
-              </Form.Item>
-              <Form.Item
-                name="endDate"
-                label="施工结束日期（含当天）"
-                rules={[{ required: true }]}
-              >
-                <DateField minDate={startDate} />
-              </Form.Item>
-              <p className={layoutStyles.emptyHint}>
-                确认开工后，所选房间在施工日期内不可新签重叠租期。
-              </p>
-            </>
-          )}
         </Form>
       </div>
     </Popup>

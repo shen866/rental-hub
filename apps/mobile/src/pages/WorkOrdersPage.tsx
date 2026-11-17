@@ -12,7 +12,6 @@ import {
 import { useAuth } from '../auth/AuthContext';
 import AsyncContent from '../components/AsyncContent';
 import CardListLoader from '../components/CardListLoader';
-import { Selector } from '../components/FieldControls';
 import ModuleHeader from '../components/ModuleHeader';
 import Section from '../components/Section';
 import useCardList from '../hooks/useCardList';
@@ -20,27 +19,23 @@ import { getErrorMessage } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
 import layoutStyles from '../styles/layout.module.css';
 import ExpenseDetailPopup from './expenses/ExpenseDetailPopup';
-import WorkOrderApartmentPicker from './work-orders/WorkOrderApartmentPicker';
 import WorkOrderCard from './work-orders/WorkOrderCard';
 import WorkOrderCreatePopup from './work-orders/WorkOrderCreatePopup';
 import WorkOrderDetailsPopup from './work-orders/WorkOrderDetailsPopup';
+import WorkOrderFilterDrawer, {
+  type WorkOrderFilters,
+} from './work-orders/WorkOrderFilterDrawer';
 
 const PAGE_SIZE = 20;
-const filters = [{ value: 'ALL', label: '全部' }, ...workOrderTypeOptions];
-const scopes = [
-  { value: 'ALL', label: '全部状态' },
-  { value: 'OPEN', label: '待处理' },
-  { value: 'CLOSED', label: '已结束' },
-];
 
-/** 统一浏览和处理维修、保洁及装修，保留公寓和类型链接。 */
+/** 统一登记、流转、执行和验收所有类型的工单。 */
 export default function WorkOrdersPage() {
   const { user } = useAuth();
   const canView = hasPermission(user, 'work_order:view');
   const canManage = hasPermission(user, 'work_order:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const canCreate = canManage && hasPermission(user, 'room:view');
-  const canCreateRenovation = canCreate && canViewApartments;
+  const canCreate =
+    canManage && hasPermission(user, 'room:view') && canViewApartments;
   const [params, setParams] = useSearchParams();
   const [editor, setEditor] = useState<'create' | WorkOrderDto | null>(null);
   const [expenseId, setExpenseId] = useState<string | null>(null);
@@ -70,10 +65,14 @@ export default function WorkOrdersPage() {
       Toast.show({ icon: 'fail', content: getErrorMessage(error) });
     },
   });
-  const updateFilter = (name: string, value?: string) => {
+  const applyFilters = (filters: WorkOrderFilters) => {
     const next = new URLSearchParams(params);
-    if (!value || value === 'ALL') next.delete(name);
-    else next.set(name, value);
+    next.delete('type');
+    next.delete('scope');
+    next.delete('apartmentId');
+    if (filters.type) next.set('type', filters.type);
+    if (filters.scope) next.set('scope', filters.scope);
+    if (filters.apartmentId) next.set('apartmentId', filters.apartmentId);
     setParams(next, { replace: true });
   };
   const orders = list.data?.data.items ?? [];
@@ -81,10 +80,16 @@ export default function WorkOrdersPage() {
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="rental" />
-      <Section
-        title="工单"
-        extra={
-          canCreate && (
+      {(canView || canCreate) && (
+        <div className={layoutStyles.pageActions}>
+          {canView && (
+            <WorkOrderFilterDrawer
+              filters={{ type, scope, apartmentId }}
+              canViewApartments={canViewApartments}
+              onApply={applyFilters}
+            />
+          )}
+          {canCreate && (
             <Button
               size="small"
               color="primary"
@@ -92,40 +97,18 @@ export default function WorkOrdersPage() {
             >
               <AddOutline /> 登记工单
             </Button>
-          )
-        }
-      >
-        {canView ? (
-          <div className={layoutStyles.listContent}>
-            <Selector
-              columns={4}
-              options={filters}
-              value={[type ?? 'ALL']}
-              onChange={([type]) => updateFilter('type', type)}
-            />
-            <div className={layoutStyles.filterRow}>
-              <Selector
-                options={scopes}
-                value={[scope ?? 'ALL']}
-                onChange={([scope]) => updateFilter('scope', scope)}
-              />
-            </div>
-            {canViewApartments && (
-              <WorkOrderApartmentPicker
-                value={apartmentId}
-                clearable
-                onChange={(id) => updateFilter('apartmentId', id)}
-              />
-            )}
-          </div>
-        ) : (
+          )}
+        </div>
+      )}
+      {!canView && (
+        <Section>
           <p className={layoutStyles.emptyHint}>
             {canCreate
               ? '当前账号可以登记工单，无法查看记录。'
               : '当前账号没有查看工单的权限。'}
           </p>
-        )}
-      </Section>
+        </Section>
+      )}
       {canView && (
         <AsyncContent
           loading={list.isLoading}
@@ -139,10 +122,7 @@ export default function WorkOrdersPage() {
               <WorkOrderCard
                 key={order.id}
                 order={order}
-                canViewBills={hasPermission(user, 'bill:view')}
-                canViewExpenses={hasPermission(user, 'expense:view')}
                 onOpen={() => setEditor(order)}
-                onOpenExpense={() => setExpenseId(order.expenseId ?? null)}
               />
             ))}
           </div>
@@ -151,13 +131,8 @@ export default function WorkOrdersPage() {
       )}
       {editor === 'create' && (
         <WorkOrderCreatePopup
-          initialType={
-            !type || (type === 'RENOVATION' && !canCreateRenovation)
-              ? 'REPAIR'
-              : type
-          }
+          initialType={type ?? 'REPAIR'}
           initialApartmentId={apartmentId}
-          canCreateRenovation={canCreateRenovation}
           pending={mutations.pending}
           onClose={() => setEditor(null)}
           onSubmit={(data) => mutations.create.mutate({ data })}
@@ -167,20 +142,21 @@ export default function WorkOrdersPage() {
         <WorkOrderDetailsPopup
           order={editor}
           canManage={canManage}
+          canViewExpenses={hasPermission(user, 'expense:view')}
           pending={mutations.pending}
           onClose={() => setEditor(null)}
+          onOpenExpense={() => setExpenseId(editor.expenseId ?? null)}
           onAction={(action, fields) => {
             if (mutations.pending) return;
             const id = editor.id;
-            if (action === 'assign' && fields?.assignee)
-              mutations.assign.mutate({
+            if (action === 'transfer' && fields?.assigneeId)
+              mutations.transfer.mutate({
                 id,
-                data: { assignee: fields.assignee },
+                data: { assigneeId: fields.assigneeId },
               });
-            else if (action === 'start') mutations.start.mutate({ id });
             else if (action === 'complete')
               mutations.complete.mutate({ id, data: fields?.completion ?? {} });
-            else if (action === 'cancel') mutations.cancel.mutate({ id });
+            else if (action === 'accept') mutations.accept.mutate({ id });
           }}
         />
       )}

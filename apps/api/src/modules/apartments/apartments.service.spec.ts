@@ -1,4 +1,4 @@
-import { RenovationQueryService } from '../work-orders';
+import { WorkOrderAvailabilityService } from '../work-orders';
 import {
   BadRequestException,
   ConflictException,
@@ -55,10 +55,10 @@ describe('ApartmentsService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         {
-          provide: RenovationQueryService,
+          provide: WorkOrderAvailabilityService,
           useValue: {
             blockedRoomIds: jest.fn().mockResolvedValue([]),
-            renovatingApartmentIds: jest.fn().mockResolvedValue(new Set()),
+            affectedApartmentIds: jest.fn().mockResolvedValue(new Set()),
           },
         },
         ApartmentsService,
