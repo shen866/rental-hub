@@ -11,6 +11,9 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import {
+  expenseName,
+  manualExpenseCategories,
+  manualExpenseCategory,
   useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
   type Expense,
@@ -18,7 +21,7 @@ import {
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { useErrorMessage } from '../../lib/http';
 import {
-  EXPENSE_CATEGORY_SUGGESTIONS,
+  expenseNameOptions,
   toDto,
   type ManualExpenseFormValues,
 } from './manual-expense-form';
@@ -54,7 +57,11 @@ export function ManualExpenseAdjustModal({
       form.setFieldsValue({
         apartmentId: expense.apartmentId ?? undefined,
         payee: expense.payee ?? undefined,
-        expenseCategory: expense.expenseCategory ?? undefined,
+        expenseCategory: expenseName(expense),
+        expenseType: manualExpenseCategory(
+          expense.expenseCategory,
+          expense.expenseType,
+        ),
         amount: expense.totalAmount,
         occurredDate: expense.occurredDate
           ? dayjs(expense.occurredDate)
@@ -125,11 +132,23 @@ export function ManualExpenseAdjustModal({
           <Input maxLength={200} />
         </Form.Item>
         <Form.Item
+          name="expenseType"
+          label="费用分类"
+          rules={[{ required: true }]}
+        >
+          <Select
+            options={manualExpenseCategories.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        </Form.Item>
+        <Form.Item
           name="expenseCategory"
-          label="支出分类"
+          label="费用名称"
           rules={[{ required: true, whitespace: true }]}
         >
-          <AutoComplete options={EXPENSE_CATEGORY_SUGGESTIONS} />
+          <AutoComplete options={expenseNameOptions} />
         </Form.Item>
         <Form.Item name="amount" label="金额" rules={[{ required: true }]}>
           <InputNumber

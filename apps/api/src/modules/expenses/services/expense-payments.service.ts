@@ -270,6 +270,7 @@ export class ExpensePaymentsService {
           : where,
         relations: {
           expense: {
+            items: true,
             apartment: true,
             masterLease: { apartment: true, landlord: true },
           },

@@ -1,3 +1,8 @@
+import {
+  expenseName,
+  expenseClassification,
+  expenseItemName,
+} from '@rental-hub/api-client';
 import { Descriptions, Drawer, Spin } from 'antd';
 import {
   useExpensesControllerGetById,
@@ -29,7 +34,7 @@ const itemColumns: ResizableColumnType<ExpenseItem>[] = [
     minWidth: 100,
   },
   {
-    title: '类别',
+    title: '条目类别',
     dataIndex: 'category',
     key: 'category',
     width: 90,
@@ -148,14 +153,17 @@ export function ExpenseDetailDrawer({
                   expense.masterLease?.apartment?.name ??
                   '-')}
             </Descriptions.Item>
-            <Descriptions.Item label="来源">
+            <Descriptions.Item label="费用名称">
+              {expenseName(expense)}
+            </Descriptions.Item>
+            <Descriptions.Item label="费用分类">
+              {expenseClassification(expense)}
+            </Descriptions.Item>
+            <Descriptions.Item label="账单来源">
               <EnumStatusTag map={EXPENSE_SOURCE} value={expense.source} />
             </Descriptions.Item>
             {expense.source === 'MANUAL' && (
               <>
-                <Descriptions.Item label="支出类别">
-                  {expense.expenseCategory ?? '-'}
-                </Descriptions.Item>
                 <Descriptions.Item label="发生日期">
                   {formatDate(expense.occurredDate)}
                 </Descriptions.Item>
@@ -191,7 +199,10 @@ export function ExpenseDetailDrawer({
             <ResizableTable<ExpenseItem>
               rowKey="id"
               size="small"
-              dataSource={expense.items ?? []}
+              dataSource={(expense.items ?? []).map((item) => ({
+                ...item,
+                name: expenseItemName(item, expense.source),
+              }))}
               columns={itemColumns}
               scroll={{ x: 'max-content' }}
               pagination={false}

@@ -35,6 +35,31 @@
   line-height: 30px;
 }
 
+.inlineMetrics {
+  gap: 6px 8px;
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.inlineMetrics .metric {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+}
+
+.inlineMetrics .metricLabel {
+  margin-bottom: 0;
+  font-size: 12px;
+}
+
+.inlineMetrics .metricValue {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
 .metricValue.income {
   color: var(--adm-color-primary);
 }

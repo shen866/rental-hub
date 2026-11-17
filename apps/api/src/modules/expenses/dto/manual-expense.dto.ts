@@ -18,6 +18,12 @@ export enum ManualExpenseType {
   CLEANING = '卫生清洁',
   BUSINESS = '商务活动',
   OTHER = '其他',
+  UTILITY = '水电费用',
+  MAINTENANCE = '维修维护',
+  HOUSEKEEPING = '清洁保洁',
+  BROKERAGE = '中介服务',
+  COMPENSATION = '赔偿与损失',
+  OTHER_EXPENSE = '其他支出',
 }
 
 export class ManualExpenseDto {

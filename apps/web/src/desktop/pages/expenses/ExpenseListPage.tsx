@@ -1,3 +1,4 @@
+import { expenseName, expenseClassification } from '@rental-hub/api-client';
 import { PlusOutlined } from '@ant-design/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { App, Button, Select, Space, Typography } from 'antd';
@@ -14,14 +15,13 @@ import {
 } from '@rental-hub/api-client';
 import {
   enumOptions,
-  EXPENSE_CATEGORY,
   EXPENSE_SOURCE,
   EXPENSE_STATUS,
   PAYMENT_METHOD,
 } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { formatDate } from '../../lib/format';
-import { expenseCategoryList, expensePeriodText } from '../../lib/expense';
+import { expensePeriodText } from '../../lib/expense';
 import { useErrorMessage } from '../../lib/http';
 import {
   ConfirmButton,
@@ -53,20 +53,6 @@ const EXPENSE_VIEW_ITEMS = [
   { key: 'PAID', label: '已付' },
   { key: 'VOID', label: '已作废' },
 ];
-
-function renderCategories(expense: Expense) {
-  const categories = expenseCategoryList(expense);
-  if (!categories.length) {
-    return '-';
-  }
-  return (
-    <Space size={4}>
-      {categories.map((category) => (
-        <EnumStatusTag key={category} map={EXPENSE_CATEGORY} value={category} />
-      ))}
-    </Space>
-  );
-}
 
 export default function ExpenseListPage() {
   const tableSticky = useStickyTable();
@@ -177,7 +163,7 @@ export default function ExpenseListPage() {
       render: (_, record) => expensePeriodText(record),
     },
     {
-      title: '来源',
+      title: '账单来源',
       dataIndex: 'source',
       key: 'source',
       width: 90,
@@ -204,11 +190,18 @@ export default function ExpenseListPage() {
       },
     },
     {
-      title: '类别',
+      title: '费用名称',
+      key: 'name',
+      width: 150,
+      minWidth: 100,
+      render: (_, record) => expenseName(record),
+    },
+    {
+      title: '费用分类',
       key: 'category',
       width: 140,
       minWidth: 100,
-      render: (_, record) => renderCategories(record),
+      render: (_, record) => expenseClassification(record),
     },
     {
       title: '状态',

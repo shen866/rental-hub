@@ -1,6 +1,6 @@
 import { Button } from 'antd-mobile';
 import { useNavigate } from 'react-router-dom';
-import { useExpensesControllerList } from '@rental-hub/api-client';
+import { expenseName, useExpensesControllerList } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DetailListSection from '../../components/DetailListSection';
 import EntityCard from '../../components/EntityCard';
@@ -46,7 +46,7 @@ export default function MasterLeaseExpenses({ leaseId }: { leaseId: string }) {
           {expenses.map((expense) => (
             <EntityCard
               key={expense.id}
-              title={expense.expenseCategory ?? expense.payee ?? '应付费用'}
+              title={expenseName(expense)}
               subtitle={`截止 ${formatDate(expense.dueDate)}`}
               status={
                 <StatusTag

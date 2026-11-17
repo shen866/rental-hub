@@ -12,6 +12,7 @@ const lines = tags.map((tag) => `export * from './generated/${tag}/${tag}';`);
 lines.push(`export * from './generated/models';`);
 lines.push(`export { ApiError } from './custom-instance';`);
 lines.push(`export * from './room-layout';`);
+lines.push(`export * from './expense-labels';`);
 
 writeFileSync(join(import.meta.dirname, '../src/index.ts'), `${lines.join('\n')}\n`);
 console.log(`index.ts 已更新（${tags.length} 个 tag）`);

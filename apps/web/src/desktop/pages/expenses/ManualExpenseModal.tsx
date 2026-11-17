@@ -11,6 +11,8 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import {
+  manualExpenseCategories,
+  manualExpenseCategory,
   useApartmentsControllerListOptions,
   useExpensesControllerCreateManual,
 } from '@rental-hub/api-client';
@@ -18,7 +20,7 @@ import { enumOptions, PAYMENT_METHOD } from '../../constants/enums';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { useErrorMessage } from '../../lib/http';
 import {
-  EXPENSE_CATEGORY_SUGGESTIONS,
+  expenseNameOptions,
   toDto,
   type ManualExpenseFormValues,
   type ManualExpenseInitial,
@@ -61,6 +63,9 @@ export function ManualExpenseModal({
         apartmentId: initial?.apartmentId,
         payee: initial?.payee,
         expenseCategory: initial?.expenseCategory,
+        expenseType: initial?.expenseCategory
+          ? manualExpenseCategory(initial.expenseCategory, undefined)
+          : undefined,
         amount: initial?.amount,
         method: 'BANK_TRANSFER',
         paid: false,
@@ -120,15 +125,27 @@ export function ManualExpenseModal({
           <Input maxLength={200} placeholder="如：房东张三 / XX维修公司" />
         </Form.Item>
         <Form.Item
+          name="expenseType"
+          label="费用分类"
+          rules={[{ required: true }]}
+        >
+          <Select
+            options={manualExpenseCategories.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        </Form.Item>
+        <Form.Item
           name="expenseCategory"
-          label="支出分类"
+          label="费用名称"
           rules={[
-            { required: true, whitespace: true, message: '请输入支出分类' },
+            { required: true, whitespace: true, message: '请输入费用名称' },
           ]}
         >
           <AutoComplete
-            options={EXPENSE_CATEGORY_SUGGESTIONS}
-            placeholder="如：清退损失 / 维修 / 赔偿"
+            options={expenseNameOptions}
+            placeholder="如：清退损失 / 维修费 / 赔偿款"
           />
         </Form.Item>
         <Form.Item

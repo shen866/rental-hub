@@ -1,5 +1,9 @@
 import { Button } from 'antd-mobile';
 import {
+  expenseClassification,
+  expenseItemName,
+  expenseName,
+  expenseSourceLabels,
   useExpensesControllerHistory,
   type Expense,
 } from '@rental-hub/api-client';
@@ -60,21 +64,11 @@ export default function ExpenseDetail({
                   },
                 ]
               : []),
-            {
-              label: '来源',
-              value:
-                expense.source === 'MANUAL'
-                  ? '手工支出'
-                  : expense.source === 'DEPOSIT'
-                    ? '押金应付'
-                    : '合同周期应付',
-            },
+            { label: '费用名称', value: expenseName(expense) },
+            { label: '费用分类', value: expenseClassification(expense) },
+            { label: '账单来源', value: expenseSourceLabels[expense.source] },
             ...(expense.source === 'MANUAL'
               ? [
-                  ...(expense.expenseType
-                    ? [{ label: '成本类型', value: expense.expenseType }]
-                    : []),
-                  { label: '支出类别', value: expense.expenseCategory ?? '—' },
                   {
                     label: '发生日期',
                     value: formatDate(expense.occurredDate),
@@ -126,7 +120,7 @@ export default function ExpenseDetail({
           <div className={recordStyles.recordList}>
             {expense.items.map((item) => (
               <div className={recordStyles.recordRow} key={item.id}>
-                <span>{item.name}</span>
+                <span>{expenseItemName(item, expense.source)}</span>
                 <strong>{formatMoney(item.amount)}</strong>
               </div>
             ))}

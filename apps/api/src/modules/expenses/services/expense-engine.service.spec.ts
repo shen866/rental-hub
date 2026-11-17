@@ -659,7 +659,7 @@ describe('ExpenseEngineService', () => {
         expect.objectContaining({
           expenseId: 'e1',
           category: ExpenseCategory.DEPOSIT,
-          name: '付房东押金',
+          name: '房东押金',
           amount: 3000,
         }),
       );

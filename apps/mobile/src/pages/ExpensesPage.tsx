@@ -10,6 +10,8 @@ import {
   useApartmentsControllerListOptions,
   useExpensesControllerGetById,
   expensesControllerList,
+  expenseName,
+  expenseSourceLabels,
   getExpensesControllerListQueryKey,
   useExpensesControllerPay,
   useExpensesControllerRecordUtilityBill,
@@ -325,13 +327,14 @@ export default function ExpensesPage() {
                 !!expense.masterLease;
               const origin =
                 expense.source === 'MANUAL'
-                  ? (expense.payee ?? '手工支出')
+                  ? (expense.payee ?? expenseSourceLabels.MANUAL)
                   : `${expense.masterLease?.apartment?.name ?? expense.apartment?.name ?? '公寓'} · ${expense.masterLease?.landlord?.name ?? '拿房合同'}`;
+              const name = expenseName(expense);
               return (
                 <EntityCard
                   key={expense.id}
-                  title={origin}
-                  subtitle={`${[expense.expenseType, expense.items.map((item) => item.name).join('、') || expense.expenseCategory || '应付费用'].filter(Boolean).join(' · ')} · ${formatDate(expense.periodStart)}`}
+                  title={name}
+                  subtitle={`${origin} · ${formatDate(expense.occurredDate ?? expense.billingDate)}`}
                   status={
                     <StatusTag
                       status={expense.status}
@@ -340,7 +343,7 @@ export default function ExpensesPage() {
                       }
                     />
                   }
-                  ariaLabel={`应付 ${origin} ${formatMoney(expense.totalAmount)}`}
+                  ariaLabel={`应付 ${name} ${origin} ${formatMoney(expense.totalAmount)}`}
                   opensDialog
                   onClick={() => setSelected(expense)}
                   actions={

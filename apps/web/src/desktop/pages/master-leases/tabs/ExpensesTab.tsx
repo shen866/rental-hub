@@ -1,14 +1,11 @@
+import { expenseName, expenseClassification } from '@rental-hub/api-client';
 import { Button, Space, Typography } from 'antd';
 import { useNavigate } from 'react-router-dom';
 import { useExpensesControllerList } from '@rental-hub/api-client';
 import type { Expense } from '@rental-hub/api-client';
 import { EnumStatusTag, ResizableTable } from '../../../components';
 import type { ResizableColumnType } from '../../../components';
-import {
-  enumLabel,
-  EXPENSE_CATEGORY,
-  EXPENSE_STATUS,
-} from '../../../constants/enums';
+import { EXPENSE_STATUS } from '../../../constants/enums';
 import { formatAmount, formatDate } from '../../../lib/format';
 import { usePagination } from '../../../hooks/usePagination';
 import { useStickyTable } from '../../../hooks/useStickyScroll';
@@ -34,18 +31,18 @@ export function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
       render: (v: string) => formatDate(v),
     },
     {
-      title: '类别',
-      key: 'category',
+      title: '费用名称',
+      key: 'name',
       width: 140,
       minWidth: 100,
-      render: (_, r) => {
-        const categories = [
-          ...new Set((r.items ?? []).map((item) => item.category)),
-        ];
-        return categories.length > 0
-          ? categories.map((c) => enumLabel(EXPENSE_CATEGORY, c)).join('、')
-          : '-';
-      },
+      render: (_, expense) => expenseName(expense),
+    },
+    {
+      title: '费用分类',
+      key: 'category',
+      width: 120,
+      minWidth: 100,
+      render: (_, expense) => expenseClassification(expense),
     },
     {
       title: '金额',

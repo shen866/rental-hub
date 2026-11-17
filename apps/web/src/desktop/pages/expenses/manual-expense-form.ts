@@ -1,11 +1,16 @@
 import type { Dayjs } from 'dayjs';
-import type { ManualExpenseDto } from '@rental-hub/api-client';
+import {
+  manualExpenseName,
+  manualExpenseNames,
+  type ManualExpenseDto,
+} from '@rental-hub/api-client';
 
 /** 手工支出表单值（日期字段为表单载体，提交时转 YYYY-MM-DD） */
 export interface ManualExpenseFormValues {
   apartmentId: string;
   payee: string;
   expenseCategory: string;
+  expenseType: NonNullable<ManualExpenseDto['expenseType']>;
   amount: number;
   method: string;
   paid?: boolean;
@@ -22,21 +27,17 @@ export interface ManualExpenseInitial {
   amount?: number;
 }
 
-/** 常见经营支出分类建议，支持自由输入 */
-export const EXPENSE_CATEGORY_SUGGESTIONS = [
-  '房东水电',
-  '清退损失',
-  '维修',
-  '赔偿',
-  '中介费',
-  '其他',
-].map((value) => ({ value }));
+/** 常见经营支出名称建议，支持自由输入 */
+export const expenseNameOptions = manualExpenseNames.map((value) => ({
+  value,
+}));
 
 export function toDto(values: ManualExpenseFormValues): ManualExpenseDto {
   return {
     apartmentId: values.apartmentId,
     payee: values.payee,
-    expenseCategory: values.expenseCategory,
+    expenseCategory: manualExpenseName(values.expenseCategory),
+    expenseType: values.expenseType,
     amount: values.amount,
     ...(values.paid === undefined ? {} : { paid: values.paid }),
     method: values.method as NonNullable<ManualExpenseDto['method']>,

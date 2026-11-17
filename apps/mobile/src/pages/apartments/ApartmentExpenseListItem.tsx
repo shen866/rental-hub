@@ -1,3 +1,4 @@
+import { expenseName } from '@rental-hub/api-client';
 import type { Expense } from '@rental-hub/api-client';
 import EntityCard from '../../components/EntityCard';
 import EntityMetrics from '../../components/EntityMetrics';
@@ -18,20 +19,11 @@ export default function ApartmentExpenseListItem({
 }: {
   expense: Expense;
 }) {
-  const category =
-    expense.expenseCategory ||
-    expense.items.map((item) => item.name).join('、') ||
-    '费用';
-  const source =
-    expense.source === 'MANUAL'
-      ? (expense.expenseType ?? '手工支出')
-      : expense.source === 'DEPOSIT'
-        ? '押金应付'
-        : '周期应付';
   return (
     <EntityCard
-      title={category}
-      subtitle={`${source} · ${formatDate(expense.occurredDate ?? expense.billingDate)}`}
+      title={expenseName(expense)}
+      subtitle={formatDate(expense.occurredDate ?? expense.billingDate)}
+      inlineSubtitle
       status={
         <StatusTag
           status={expense.status}
@@ -41,6 +33,7 @@ export default function ApartmentExpenseListItem({
     >
       <EntityMetrics
         compact
+        inline
         items={[
           { label: '应付', value: formatMoney(expense.totalAmount) },
           { label: '已付', value: formatMoney(expense.paidAmount) },

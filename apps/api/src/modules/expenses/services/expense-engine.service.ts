@@ -475,7 +475,7 @@ export class ExpenseEngineService {
       this.expenseItems(manager).create({
         expenseId: expense.id,
         category: ExpenseCategory.DEPOSIT,
-        name: '付房东押金',
+        name: '房东押金',
         amount,
         periodStart: startOfDay(masterLease.startDate).toDate(),
         periodEnd: startOfDay(masterLease.endDate).toDate(),
