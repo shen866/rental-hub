@@ -84,7 +84,7 @@ describe('合同外收费 (e2e)', () => {
     const id = signed.body.data.id as string;
     const bill = await db
       .getRepository(Bill)
-      .findOneByOrFail({ leaseId: id, source: BillSource.PERIODIC });
+      .findOneByOrFail({ leaseId: id, source: BillSource.INITIAL });
     await req
       .post(`/api/v1/staff/bills/${bill.id}/payments`)
       .set(headers)
@@ -113,7 +113,7 @@ describe('合同外收费 (e2e)', () => {
       expect.arrayContaining(fees.map((fee) => expect.objectContaining(fee))),
     );
     const bill = await db.getRepository(Bill).findOneOrFail({
-      where: { leaseId: f.id, source: BillSource.PERIODIC },
+      where: { leaseId: f.id, source: BillSource.INITIAL },
       relations: { items: true },
     });
     expect(
@@ -503,7 +503,7 @@ describe('合同外收费 (e2e)', () => {
         .generate(newLease, manager, now.add(1, 'day').toDate()),
     );
     const nextBill = await db.getRepository(Bill).findOneOrFail({
-      where: { leaseId: newId, source: BillSource.PERIODIC },
+      where: { leaseId: newId, source: BillSource.INITIAL },
       relations: { items: true },
     });
     expect(nextBill.totalAmount).toBe(1030);

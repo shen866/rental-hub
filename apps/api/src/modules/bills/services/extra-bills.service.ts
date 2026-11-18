@@ -1,9 +1,14 @@
 import { recordBillAudit } from '../utils/bill-audit';
 import { Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { businessDateStart } from '../../../common/utils/date.util';
 import { Lease } from '../../leases/entities/lease.entity';
-import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
+import {
+  AUTOMATIC_BILL_SOURCES,
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../entities/bill.entity';
 import { BillItem } from '../entities/bill-item.entity';
 import { PaymentsService } from './payments.service';
 import { allocateBillRef } from '../utils/bill-ref';
@@ -26,7 +31,11 @@ export class ExtraBillsService {
     manager: EntityManager,
   ) {
     const bill = await manager.getRepository(Bill).findOne({
-      where: { leaseId: lease.id, source: BillSource.PERIODIC, periodStart },
+      where: {
+        leaseId: lease.id,
+        source: In(AUTOMATIC_BILL_SOURCES),
+        periodStart,
+      },
       relations: { items: true },
     });
     if (

@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { addMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -138,7 +138,7 @@ export class SettlementBillService {
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId,
-        source: BillSource.PERIODIC,
+        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
         status: BillStatus.PENDING,
       },
       relations: { items: true },
@@ -173,7 +173,10 @@ export class SettlementBillService {
     const items = await manager.getRepository(BillItem).find({
       where: {
         confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
-        bill: { leaseId, source: BillSource.PERIODIC },
+        bill: {
+          leaseId,
+          source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+        },
       },
     });
     const billIds = [...new Set(items.map((item) => item.billId))];

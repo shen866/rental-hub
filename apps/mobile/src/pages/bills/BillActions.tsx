@@ -87,7 +87,8 @@ export default function BillActions({
       bill.status === 'PENDING' ||
       (bill.status === 'PAID' && bill.totalAmount === 0));
   const writeOffable =
-    bill.status === 'UNPAID' && bill.confirmedAmount > bill.paidAmount;
+    ['UNPAID', 'PARTIAL'].includes(bill.status) &&
+    bill.confirmedAmount > bill.paidAmount;
   const hasUtility = bill.items.some((item) => item.category === 'UTILITY');
   const canRetryBilling =
     canManage &&
@@ -97,7 +98,7 @@ export default function BillActions({
   const adjustable =
     canManage &&
     !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status) &&
-    ['PERIODIC', 'WORK_ORDER', 'EXTRA'].includes(bill.source) &&
+    ['INITIAL', 'PERIODIC', 'WORK_ORDER', 'EXTRA'].includes(bill.source) &&
     bill.items.length > 0 &&
     bill.items.every(
       (item) =>

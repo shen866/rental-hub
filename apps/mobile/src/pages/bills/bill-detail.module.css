@@ -1,6 +1,25 @@
+.billDetailLayout {
+  --form-popup-gutter: 16px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
 .billDetail {
   --detail-popup-background: var(--page-bg);
   background: var(--detail-popup-background);
+}
+
+.billDetailContent {
+  flex: 1;
+  min-height: 0;
+}
+
+.billActions {
+  flex-shrink: 0;
+  padding: 0 var(--form-popup-gutter) env(safe-area-inset-bottom, 0px);
+  background: var(--surface);
 }
 
 .billHeader {
@@ -8,7 +27,7 @@
   top: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   min-height: var(--detail-list-sticky-top);
@@ -25,11 +44,57 @@
   white-space: nowrap;
 }
 
-.billTabs {
-  margin-inline: calc(0px - var(--form-popup-gutter));
-  background: var(--surface);
-}
-
 .billSummary {
   padding-block: 16px;
+}
+
+.billItemsHeading {
+  min-height: 32px;
+  margin-bottom: 4px;
+  padding-block: 4px;
+}
+
+.billItemsHeading h2 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.billItemRow {
+  min-height: 38px;
+  padding-block: 8px;
+}
+
+.billItem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.billItemHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.billItemName,
+.billItemAmount {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+}
+
+.billItemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.billItemDescription {
+  flex-shrink: 0;
+  margin-top: 0;
+  font-size: 13px;
+  line-height: 19px;
+  white-space: nowrap;
 }

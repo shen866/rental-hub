@@ -174,7 +174,8 @@ export function BillDetailDrawer({
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-            {(bill.source === BillSource.PERIODIC ||
+            {(bill.source === BillSource.INITIAL ||
+              bill.source === BillSource.PERIODIC ||
               bill.source === BillSource.EXTRA) &&
               bill.totalAmount > 0 &&
               !bill.items?.some((item) => item.category === 'DEPOSIT') &&
@@ -228,19 +229,21 @@ export function BillDetailDrawer({
                 </Tooltip>
               </>
             )}
-            {bill.status === BillStatus.UNPAID && remaining > 0 && (
-              <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
-                <Button
-                  size="small"
-                  onClick={() => {
-                    onWriteOff(bill);
-                    onClose();
-                  }}
-                >
-                  核销
-                </Button>
-              </Tooltip>
-            )}
+            {(bill.status === BillStatus.UNPAID ||
+              bill.status === BillStatus.PARTIAL) &&
+              remaining > 0 && (
+                <Tooltip title="确认这笔钱收不回来了，核销后不再计入待收">
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      onWriteOff(bill);
+                      onClose();
+                    }}
+                  >
+                    核销
+                  </Button>
+                </Tooltip>
+              )}
             {canVoid && (
               <ConfirmButton
                 title="确认作废该账单？"
@@ -294,7 +297,7 @@ export function BillDetailDrawer({
             {formatAmount(bill.paidAmount)}
           </Descriptions.Item>
           {bill.source === BillSource.HISTORY && (
-            <Descriptions.Item label="期初已收">
+            <Descriptions.Item label="导入时已收">
               {formatAmount(bill.openingPaidAmount)}
             </Descriptions.Item>
           )}

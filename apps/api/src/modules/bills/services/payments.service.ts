@@ -420,7 +420,7 @@ export class PaymentsService {
       }
     }
 
-    if (status === BillStatus.PAID && bill.source === BillSource.PERIODIC)
+    if (status === BillStatus.PAID && bill.source === BillSource.INITIAL)
       await this.leaseLifecycle.activateAfterInitialPayment(
         manager,
         bill.leaseId,

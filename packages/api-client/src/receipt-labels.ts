@@ -1,12 +1,13 @@
 import type { Bill, BillItemCategory, Payment } from './generated/models';
 
 export const receivableSourceLabels = {
+  INITIAL: '首期账单',
   PERIODIC: '周期账单',
   DEPOSIT: '押金账单',
   EXTRA: '合同外账单',
   SETTLEMENT: '退租结算',
   WORK_ORDER: '工单账单',
-  HISTORY: '历史账单',
+  HISTORY: '外部导入',
 } satisfies Record<Bill['source'], string>;
 
 export const receivableCategoryLabels = {

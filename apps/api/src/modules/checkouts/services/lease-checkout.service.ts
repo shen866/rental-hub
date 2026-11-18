@@ -512,7 +512,7 @@ export class LeaseCheckoutService {
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId,
-        source: In([BillSource.PERIODIC, BillSource.EXTRA]),
+        source: In([BillSource.INITIAL, BillSource.PERIODIC, BillSource.EXTRA]),
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },
     });

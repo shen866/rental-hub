@@ -149,6 +149,7 @@ export class LedgerService {
       ? await this.dataSource.getRepository(Bill).find({
           where: {
             source: In([
+              BillSource.INITIAL,
               BillSource.PERIODIC,
               BillSource.EXTRA,
               BillSource.SETTLEMENT,

@@ -81,6 +81,7 @@ export const BILL_STATUS: Record<BillStatus, EnumMeta> = {
 
 export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
   HISTORY: meta(receivableSourceLabels.HISTORY),
+  INITIAL: meta(receivableSourceLabels.INITIAL),
   PERIODIC: meta(receivableSourceLabels.PERIODIC),
   SETTLEMENT: meta(receivableSourceLabels.SETTLEMENT),
   DEPOSIT: meta(receivableSourceLabels.DEPOSIT),

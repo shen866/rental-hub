@@ -1,4 +1,4 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { Deposit, DepositType } from '../../leases/entities/deposit.entity';
@@ -201,7 +201,7 @@ describe('SettlementBillService', () => {
     expect(billsRepo.find).toHaveBeenCalledWith({
       where: {
         leaseId: 'l1',
-        source: BillSource.PERIODIC,
+        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
         status: BillStatus.PENDING,
       },
       relations: { items: true },
@@ -235,7 +235,10 @@ describe('SettlementBillService', () => {
     expect(billItemsRepo.find).toHaveBeenCalledWith({
       where: {
         confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
-        bill: { leaseId: 'l1', source: BillSource.PERIODIC },
+        bill: {
+          leaseId: 'l1',
+          source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+        },
       },
     });
     expect(billItemsRepo.update).toHaveBeenCalledWith('i-water', {
@@ -282,7 +285,7 @@ describe('SettlementBillService', () => {
     billsRepo.findOne.mockResolvedValue({
       id: 'pb1',
       status: BillStatus.UNPAID,
-      source: BillSource.PERIODIC,
+      source: BillSource.INITIAL,
       openingPaidAmount: 0,
       items: [
         { id: 'i-rent', category: 'RENT', amount: 3000 },

@@ -41,7 +41,12 @@ import { LeaseQueryService } from '../../leases';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
+import {
+  AUTOMATIC_BILL_SOURCES,
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../entities/bill.entity';
 import { lockBillMeters } from '../utils/lock-meter-bills';
 import { recordBillAudit, billSnapshot } from '../utils/bill-audit';
 import {
@@ -567,7 +572,7 @@ export class BillingEngineService {
     return { bill, created: true, blockedByReadings: false };
   }
 
-  /** 幂等检查：同租约同出账日已有未作废且含租金/费用条目的周期账单则视为已生成 */
+  /** 幂等检查：同租约同出账日已有未作废且含租金/费用条目的首期或周期账单则视为已生成 */
   private async findExistingPeriodicBill(
     leaseId: string,
     billingDay: Date,
@@ -577,7 +582,7 @@ export class BillingEngineService {
       where: {
         leaseId,
         periodStart: billingDay,
-        source: BillSource.PERIODIC,
+        source: In(AUTOMATIC_BILL_SOURCES),
         status: Not(BillStatus.VOID),
       },
       relations: { items: true },
@@ -793,6 +798,9 @@ export class BillingEngineService {
     status: BillStatus,
     manager: EntityManager,
   ): Promise<Bill> {
+    const source = this.isFirstBillingDate(lease, billingDay)
+      ? BillSource.INITIAL
+      : BillSource.PERIODIC;
     // 名称中的周期段取租金条目的费用覆盖区间（跨月周期一目了然），缺失按出账月份
     const rentItem = items.find((item) => item.category === BillCategory.RENT);
     const leadDays = await this.billingLeadDays(manager);
@@ -805,7 +813,7 @@ export class BillingEngineService {
         leaseId: lease.id,
         ref: await allocateBillRef(manager, issueDate),
         name: billDisplayNameOf({
-          source: BillSource.PERIODIC,
+          source,
           billingDate: billingDay,
           apartmentName: lease.room?.apartment?.name,
           roomNo: lease.room?.roomNo,
@@ -816,6 +824,7 @@ export class BillingEngineService {
         billingDate: issueDate,
         periodStart: billingDay,
         dueDate: paymentDateOf(billingDay, lease.paymentDay),
+        source,
         status,
       }),
     );
@@ -838,7 +847,7 @@ export class BillingEngineService {
     return { ...bill, items: savedItems };
   }
 
-  /** 创建切换日未结应收，历史已核销金额只作快照，不虚构收款流水。 */
+  /** 创建外部导入的未结应收，导入前已核销金额只作快照，不虚构收款流水。 */
   async createOpeningReceivable(
     input: {
       leaseId: string;
@@ -860,7 +869,7 @@ export class BillingEngineService {
     const bill = await this.bills(manager).save({
       leaseId: input.leaseId,
       ref: await allocateBillRef(manager, input.period),
-      name: '历史未结账单',
+      name: '外部导入账单',
       billingDate: input.period,
       periodStart: input.period,
       dueDate: input.dueDate,
@@ -871,7 +880,7 @@ export class BillingEngineService {
       paidAmount: input.settledAmount,
       openingPaidAmount: input.settledAmount,
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
-      note: '期初迁入，历史已核销金额非当日现金流水',
+      note: '外部导入，导入前已核销金额非当日现金流水',
     });
     const openingCategories: Record<string, BillCategory> = {
       租金: BillCategory.RENT,

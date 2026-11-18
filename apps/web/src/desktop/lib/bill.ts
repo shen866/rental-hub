@@ -99,13 +99,14 @@ export function overdueDays(bill: Bill): number {
 export { receivableName as billName } from '@rental-hub/api-client';
 
 /**
- * 周期账单的费用账期文案：取租金条目的费用区间（跨月显示「YYYY-MM~YYYY-MM」），
- * 缺失回退出账日期所在月；非周期账单无账期概念返回 null。
+ * 首期/周期账单的费用账期文案：取租金条目的费用区间（跨月显示「YYYY-MM~YYYY-MM」），
+ * 缺失回退出账日期所在月；其他来源无账期概念返回 null。
  */
 export function billPeriodLabel(
   bill: Pick<Bill, 'source' | 'billingDate' | 'items'>,
 ): string | null {
-  if (bill.source !== BillSource.PERIODIC) return null;
+  if (bill.source !== BillSource.INITIAL && bill.source !== BillSource.PERIODIC)
+    return null;
   const rent = (bill.items ?? []).find(
     (item) => item.category === BillItemCategory.RENT,
   );

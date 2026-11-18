@@ -20,41 +20,75 @@
 }
 
 .flowRecordText {
-  flex: 1;
   min-width: 0;
+  margin-top: 4px;
   overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 20px;
   white-space: nowrap;
   text-overflow: ellipsis;
-  line-height: 22px;
 }
 
 .flowRecordHeading {
   display: flex;
   align-items: baseline;
-  gap: 8px;
-}
-
-.flowRecordHeading h3 {
-  font-size: 14px;
-  font-weight: 600;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 .flowRecordAmount {
   flex-shrink: 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 700;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.flowRecordMeta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.flowRecordDate {
+  flex-shrink: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 
-.statusTag {
-  flex-shrink: 0;
+.incomeAmount {
+  color: #087f4e;
+}
+
+.expenseAmount {
+  color: #c82838;
+}
+
+.flowRecordDetailPopup {
+  padding: 0 20px calc(20px + env(safe-area-inset-bottom, 0px));
+}
+
+.flowRecordDetailActions {
+  display: flex;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.flowRecordDetailHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.flowRecordDetailAmount {
+  font-size: 24px;
+}
+
+.flowRecordDetailTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.flowRecordDetailFields {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
