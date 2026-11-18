@@ -32,11 +32,12 @@ const billingPeriodText = (
 /**
  * 账单名称命名口径（数据模型层唯一事实源，建单与迁移回填共用）：
  * 名称 = 归属场所 + 核心名，让用户看到名称即可定位——「阳光公寓 302 · 2026-09 账期」。
+ * - 首期账单（INITIAL）：「首期账单」；
  * - 周期账单（PERIODIC）：「YYYY-MM 账期」，跨月周期「YYYY-MM~YYYY-MM 账期」，
  *   覆盖区间取租金条目的费用周期，缺失回退出账日期所在月；
  * - 退租结算（SETTLEMENT）：「退租结算」，时点性账单无账期概念，日期看出账日期；
  * - 押金账单（DEPOSIT）：取押金条目名（如「房间押金」「钥匙押金」），缺失回退「押金」；
- * - 历史账单（HISTORY）：「历史账单」（存量迁入，仅有累计口径）。
+ * - 外部导入（HISTORY）：「外部导入账单」（存量迁入，仅有累计口径）。
  * 公寓名与房间号为建单时快照，后续改名不回写账单名称。
  */
 export function billDisplayNameOf(input: BillNamingInput): string {
@@ -46,10 +47,12 @@ export function billDisplayNameOf(input: BillNamingInput): string {
       : input.source === BillSource.SETTLEMENT
         ? '退租结算'
         : input.source === BillSource.HISTORY
-          ? '历史账单'
-          : input.source === BillSource.DEPOSIT
-            ? (input.depositItemName ?? '押金')
-            : `${billingPeriodText(input.billingDate, input.periodStart, input.periodEnd)} 账期`;
+          ? '外部导入账单'
+          : input.source === BillSource.INITIAL
+            ? '首期账单'
+            : input.source === BillSource.DEPOSIT
+              ? (input.depositItemName ?? '押金')
+              : `${billingPeriodText(input.billingDate, input.periodStart, input.periodEnd)} 账期`;
   const place =
     input.apartmentName && input.roomNo
       ? `${input.apartmentName} ${input.roomNo} · `

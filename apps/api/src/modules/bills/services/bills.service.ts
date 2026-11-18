@@ -219,18 +219,24 @@ export class BillsService {
     }
   }
 
-  /** 状态维度筛选：status / unsettled / overdue（列表与计数共用 overdue 口径） */
+  /** 状态维度筛选：UNPAID + unsettled 表示未结清待收（含部分收款，不含待抄表）。 */
   private applyStatusFilters(
     qb: SelectQueryBuilder<Bill>,
     query: Pick<ListBillsQueryDto, 'status' | 'unsettled' | 'overdue'>,
   ) {
-    if (query.status) {
-      qb.andWhere('bill.status = :status', { status: query.status });
-    }
-    if (query.unsettled) {
-      qb.andWhere('bill.status IN (:...unsettledStatuses)', {
-        unsettledStatuses: OPEN_BILL_STATUSES,
+    if (query.status === BillStatus.UNPAID && query.unsettled) {
+      qb.andWhere('bill.status IN (:...receivableStatuses)', {
+        receivableStatuses: [BillStatus.UNPAID, BillStatus.PARTIAL],
       });
+    } else {
+      if (query.status) {
+        qb.andWhere('bill.status = :status', { status: query.status });
+      }
+      if (query.unsettled) {
+        qb.andWhere('bill.status IN (:...unsettledStatuses)', {
+          unsettledStatuses: OPEN_BILL_STATUSES,
+        });
+      }
     }
     if (query.overdue === true) {
       const cond = this.overdueCondition('filter');
@@ -710,8 +716,8 @@ export class BillsService {
         status: BillStatus.VOID,
         revision: (bill.revision ?? 0) + 1,
       });
-      // 周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
-      if (bill.source === BillSource.PERIODIC) {
+      // 首期/周期账单作废：出账游标回滚到该出账日，允许后续 billUpTo 重出（已有现金流账单上方已拦截）
+      if ([BillSource.INITIAL, BillSource.PERIODIC].includes(bill.source)) {
         await this.billingCursor.resetIfAfter(
           manager,
           bill.leaseId,
@@ -735,7 +741,7 @@ export class BillsService {
     return this.dataSource.transaction(async (manager) => {
       const bill = await this.loadBillForUpdate(manager, id);
       this.assertBillNotInImport(bill);
-      if (bill.status !== BillStatus.UNPAID)
+      if (![BillStatus.UNPAID, BillStatus.PARTIAL].includes(bill.status))
         throw new BadRequestException('仅金额已确认的未结清账单可以核销');
       if (
         subMoney(bill.confirmedAmount ?? bill.totalAmount, bill.paidAmount) <= 0

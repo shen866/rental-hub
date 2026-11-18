@@ -15,10 +15,8 @@ import {
 import type { BillsControllerListStatus } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import BillCard from './BillCard';
-import MonthField from '../../components/MonthField';
 import StatusFilter from '../../components/StatusFilter';
 import ViewSwitch from '../../components/ViewSwitch';
-import { currentMonth } from '../../lib/format';
 import BillDetailPopup from './BillDetailPopup';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -29,34 +27,34 @@ import BillReceivablesCard from './BillReceivablesCard';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
-  { key: 'ALL', title: '未结应收' },
+  { key: 'UNPAID', title: '未结清' },
   { key: 'PENDING', title: '待抄表' },
-  { key: 'UNPAID', title: '待收款' },
-  { key: 'PARTIAL', title: '部分收款' },
   { key: 'REFUND_PENDING', title: '待退款' },
 ];
+const DEFAULT_STATUS = 'UNPAID';
 const BILLS_PAGE_SIZE = 20;
 
-/** 按账期和收款状态浏览账单。 */
+/** 按收款状态浏览全部账期账单。 */
 export default function BillsPage() {
   const { user } = useAuth();
   const canView = hasPermission(user, 'bill:view');
   const canManage = hasPermission(user, 'bill:manage');
   const [params, setParams] = useSearchParams();
-  const initial = params.get('status') ?? 'ALL';
+  const overdue = params.get('overdue') === '1';
+  const initial = params.get('status') ?? (overdue ? 'ALL' : DEFAULT_STATUS);
   const [status, setStatus] = useState(
-    tabs.some((tab) => tab.key === initial) ? initial : 'ALL',
+    tabs.some((tab) => tab.key === initial) || (overdue && initial === 'ALL')
+      ? initial
+      : DEFAULT_STATUS,
   );
   const [viewMode, setViewMode] = useState<'bill' | 'lease'>(
     params.get('collect') === '1' ? 'lease' : 'bill',
   );
-  const [period, setPeriod] = useState(currentMonth);
   const [keyword, setKeyword] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(() =>
     params.get('billId'),
   );
   const [batchMeterOpen, setBatchMeterOpen] = useState(false);
-  const overdue = params.get('overdue') === '1';
   const leaseIdFilter = params.get('leaseId') ?? undefined;
   const collectLeaseId = params.get('leaseId') ?? undefined;
   const autoCollect = params.get('collect') === '1';
@@ -65,7 +63,6 @@ export default function BillsPage() {
     getBillsControllerListQueryKey,
     {
       pageSize: BILLS_PAGE_SIZE,
-      period: overdue || leaseIdFilter ? undefined : period,
       leaseId: leaseIdFilter,
       status:
         status === 'ALL' ? undefined : (status as BillsControllerListStatus),
@@ -84,7 +81,6 @@ export default function BillsPage() {
   const statusCounts = useListStatusCounts(
     tabs.map((tab) => tab.key),
     (value) => ({
-      period: overdue || leaseIdFilter ? undefined : period,
       leaseId: leaseIdFilter,
       status:
         value === 'ALL' ? undefined : (value as BillsControllerListStatus),
@@ -109,7 +105,7 @@ export default function BillsPage() {
 
     setParams(
       {
-        ...(key === 'ALL' ? {} : { status: key }),
+        status: key,
         ...(overdue ? { overdue: '1' } : {}),
         ...(leaseIdFilter ? { leaseId: leaseIdFilter } : {}),
       },
@@ -166,22 +162,19 @@ export default function BillsPage() {
                     onClick={() => {
                       const next = new URLSearchParams(params);
                       next.delete('overdue');
-                      if (status === 'ALL') next.delete('status');
-                      else next.set('status', status);
+                      if (status === 'ALL') {
+                        setStatus(DEFAULT_STATUS);
+                        next.delete('status');
+                      } else {
+                        next.set('status', status);
+                      }
                       setParams(next, { replace: true });
                     }}
                   >
                     清除逾期筛选
                   </Button>
                 </>
-              ) : (
-                <MonthField
-                  value={period}
-                  onChange={(value) => {
-                    setPeriod(value);
-                  }}
-                />
-              )}
+              ) : null}
             </div>
           </div>
           <div className={layoutStyles.filterPanel}>

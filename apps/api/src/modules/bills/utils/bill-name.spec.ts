@@ -74,7 +74,18 @@ describe('billDisplayNameOf', () => {
     ).toBe('阳光公寓 302 · 押金');
   });
 
-  it('历史账单命名为「公寓名 房号 · 历史账单」', () => {
+  it('首期账单命名为「公寓名 房号 · 首期账单」', () => {
+    expect(
+      billDisplayNameOf({
+        source: BillSource.INITIAL,
+        billingDate: new Date('2026-09-01'),
+        apartmentName: '阳光公寓',
+        roomNo: '302',
+      }),
+    ).toBe('阳光公寓 302 · 首期账单');
+  });
+
+  it('外部导入账单命名为「公寓名 房号 · 外部导入账单」', () => {
     expect(
       billDisplayNameOf({
         source: BillSource.HISTORY,
@@ -82,7 +93,7 @@ describe('billDisplayNameOf', () => {
         apartmentName: '阳光公寓',
         roomNo: '302',
       }),
-    ).toBe('阳光公寓 302 · 历史账单');
+    ).toBe('阳光公寓 302 · 外部导入账单');
   });
 });
 

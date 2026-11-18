@@ -13,6 +13,7 @@ import { PaymentRefund } from '../entities/payment-refund.entity';
 type RepoMock = {
   find: jest.Mock;
   findOne: jest.Mock;
+  findOneBy: jest.Mock;
   create: jest.Mock;
   save: jest.Mock;
   update: jest.Mock;
@@ -24,6 +25,7 @@ type RepoMock = {
 const createRepoMock = (): RepoMock => ({
   find: jest.fn(),
   findOne: jest.fn(),
+  findOneBy: jest.fn(),
   create: jest.fn((data) => data),
   save: jest.fn((data) => Promise.resolve(data)),
   update: jest.fn(),
@@ -142,7 +144,20 @@ describe('BillsService', () => {
       });
     });
 
-    it('按未结清过滤（UNPAID + PENDING）', async () => {
+    it('未结清待收包含部分收款，但不包含待抄表', async () => {
+      await service.list({ status: BillStatus.UNPAID, unsettled: true });
+      expect(qb.andWhere).toHaveBeenCalledWith(
+        'bill.status IN (:...receivableStatuses)',
+        {
+          receivableStatuses: [BillStatus.UNPAID, BillStatus.PARTIAL],
+        },
+      );
+      expect(qb.andWhere).not.toHaveBeenCalledWith('bill.status = :status', {
+        status: BillStatus.UNPAID,
+      });
+    });
+
+    it('按未结清过滤（UNPAID + PARTIAL + PENDING）', async () => {
       await service.list({ unsettled: true });
       expect(qb.andWhere).toHaveBeenCalledWith(
         'bill.status IN (:...unsettledStatuses)',
@@ -540,6 +555,27 @@ describe('BillsService', () => {
         expect.objectContaining({ id: 'p1', amount: 40, refundableAmount: 65 }),
         expect.objectContaining({ id: 'p2', amount: 10, refundableAmount: 0 }),
       ]);
+    });
+  });
+
+  describe('writeOff', () => {
+    it('部分收款后允许核销剩余尾款', async () => {
+      billsRepo.findOne.mockResolvedValue({
+        id: 'b1',
+        status: BillStatus.PARTIAL,
+        totalAmount: 1000,
+        confirmedAmount: 1000,
+        paidAmount: 400,
+        revision: 2,
+        lease: { importHandover: null },
+      });
+
+      await service.writeOff('b1', '剩余尾款无法收回', 'u1');
+
+      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        status: BillStatus.WRITTEN_OFF,
+        revision: 3,
+      });
     });
   });
 

@@ -1951,6 +1951,7 @@
               "type": "string",
               "enum": [
                 "HISTORY",
+                "INITIAL",
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
@@ -2019,6 +2020,7 @@
               "type": "string",
               "enum": [
                 "HISTORY",
+                "INITIAL",
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
@@ -2119,6 +2121,7 @@
               "type": "string",
               "enum": [
                 "HISTORY",
+                "INITIAL",
                 "PERIODIC",
                 "SETTLEMENT",
                 "DEPOSIT",
@@ -8654,7 +8657,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、\n押金账单取押金条目名（如「房间押金」）、历史账单「历史账单」。详见 utils/bill-name。"
+            "description": "账单名称：按来源语义命名——首期账单「首期账单」、周期账单「YYYY-MM 账期」、\n退租结算「退租结算」、押金账单取押金条目名（如「房间押金」）、外部导入「外部导入账单」。\n详见 utils/bill-name。"
           },
           "billingDate": {
             "format": "date-time",
@@ -8686,9 +8689,10 @@
             "type": "string"
           },
           "source": {
-            "description": "账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单",
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
             "enum": [
               "HISTORY",
+              "INITIAL",
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
@@ -9492,7 +9496,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -9526,9 +9530,10 @@
           },
           "source": {
             "type": "string",
-            "description": "账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单",
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
             "enum": [
               "HISTORY",
+              "INITIAL",
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
@@ -9718,7 +9723,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -9752,9 +9757,10 @@
           },
           "source": {
             "type": "string",
-            "description": "账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单",
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
             "enum": [
               "HISTORY",
+              "INITIAL",
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",
@@ -9855,7 +9861,7 @@
           "name": {
             "type": "string",
             "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、历史账单「历史账单」；\n存量数据可能为空"
+            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
           },
           "billingDate": {
             "format": "date-time",
@@ -9889,9 +9895,10 @@
           },
           "source": {
             "type": "string",
-            "description": "账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单",
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
             "enum": [
               "HISTORY",
+              "INITIAL",
               "PERIODIC",
               "SETTLEMENT",
               "DEPOSIT",

@@ -54,7 +54,7 @@ export class BillAdjustmentsService {
         ].includes(bill.source)
       )
         throw new BadRequestException(
-          '押金、结算及历史账单请使用对应业务纠错流程',
+          '押金、结算及外部导入账单请使用对应业务纠错流程',
         );
       if (bill.revision !== input.revision)
         throw new ConflictException('账单已变化，请刷新后重新确认');

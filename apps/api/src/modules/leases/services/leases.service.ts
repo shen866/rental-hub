@@ -445,7 +445,7 @@ export class LeasesService {
       const bills = await manager.getRepository(Bill).find({
         where: {
           leaseId: id,
-          source: BillSource.PERIODIC,
+          source: In([BillSource.INITIAL, BillSource.PERIODIC]),
           status: In([
             BillStatus.UNPAID,
             BillStatus.PARTIAL,

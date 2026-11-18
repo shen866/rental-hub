@@ -1,4 +1,5 @@
-import { Dialog, SwipeAction } from 'antd-mobile';
+import { Button, Popup, SwipeAction, Tag } from 'antd-mobile';
+import { useState } from 'react';
 import {
   expenseName,
   receiptLabels,
@@ -7,9 +8,10 @@ import {
 } from '@rental-hub/api-client';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import { paymentMethodLabels } from '../../lib/labels';
+import DescriptionList from '../../components/DescriptionList';
 import StatusTag from '../../components/StatusTag';
 import flowRecordStyles from './flow-record.module.css';
-import layoutStyles from '../../styles/layout.module.css';
+import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 
 /** 展示流水金额和状态，并提供详情与滑动撤销入口。 */
@@ -22,6 +24,7 @@ export default function FlowRecord({
   canReverse: boolean;
   onReverse: () => void;
 }) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const isPayment = 'lease' in item;
   const receipt = isPayment ? receiptLabels(item) : null;
   const location = isPayment
@@ -33,9 +36,13 @@ export default function FlowRecord({
   const subject = isPayment
     ? [location, tenant].filter(Boolean).join(' · ')
     : `${item.expense.apartment?.name ?? item.expense.masterLease?.apartment?.name ?? item.expense.payee ?? '公寓'} · ${expenseName(item.expense)}`;
-  const receiptSubject =
-    location && receipt?.name.startsWith(`${location} · `) ? tenant : subject;
+  const listSubject = isPayment
+    ? [location, receipt?.source].filter(Boolean).join(' · ')
+    : subject;
   const amount = formatMoney(item.amount);
+  const amountClassName = `${flowRecordStyles.flowRecordAmount} ${
+    isPayment ? flowRecordStyles.incomeAmount : flowRecordStyles.expenseAmount
+  }`;
   const status = item.reversedAt
     ? '已撤销'
     : item.reversalOfId
@@ -44,90 +51,123 @@ export default function FlowRecord({
         : '撤销付款'
       : undefined;
   const reversible = canReverse && !status && item.amount > 0;
-  const subtitle = `${isPayment ? '收款' : '付款'} · ${formatDateTime(item.paidAt)} · ${paymentMethodLabels[item.method] ?? item.method}`;
+  const detailItems = [
+    ...(receipt
+      ? [
+          { label: '账单名称', value: receipt.name },
+          { label: '公寓房间', value: location || '—' },
+          { label: '租客', value: tenant || '—' },
+          { label: '费用分类', value: receipt.classification },
+          { label: '账单来源', value: receipt.source },
+        ]
+      : [{ label: '费用', value: subject }]),
+    { label: '支付时间', value: formatDateTime(item.paidAt) },
+    {
+      label: '支付方式',
+      value: paymentMethodLabels[item.method] ?? item.method,
+    },
+    ...(item.note ? [{ label: '备注', value: item.note }] : []),
+    ...(item.reversedAt
+      ? [{ label: '撤销时间', value: formatDateTime(item.reversedAt) }]
+      : []),
+  ];
   const details = (
-    <div className={layoutStyles.listContent}>
-      <strong>{amount}</strong>
-      {receipt && receiptSubject && <p>{receiptSubject}</p>}
-      {receipt && (
-        <p>
-          费用分类 {receipt.classification} · 账单来源 {receipt.source}
-        </p>
-      )}
-      <p>{[status, subtitle, item.note].filter(Boolean).join(' · ')}</p>
-      {item.reversedAt && <p>撤销时间 {formatDateTime(item.reversedAt)}</p>}
-    </div>
+    <>
+      <div className={flowRecordStyles.flowRecordDetailHeader}>
+        <strong
+          className={`${amountClassName} ${flowRecordStyles.flowRecordDetailAmount}`}
+        >
+          {amount}
+        </strong>
+        <div className={flowRecordStyles.flowRecordDetailTags}>
+          <Tag color={isPayment ? 'success' : 'danger'} fill="outline">
+            {isPayment ? '收款' : '付款'}
+          </Tag>
+          {status && <StatusTag status="REVERSED" label={status} />}
+        </div>
+      </div>
+      <DescriptionList
+        className={flowRecordStyles.flowRecordDetailFields}
+        items={detailItems}
+      />
+    </>
   );
-
-  /** 打开流水详情，并提供非滑动的撤销入口。 */
-  const showDetails = () => {
-    if (reversible) {
-      void Dialog.confirm({
-        title: receipt?.name ?? subject,
-        content: details,
-        confirmText: '撤销记录',
-        cancelText: '关闭',
-      }).then((confirmed) => {
-        if (confirmed) onReverse();
-      });
-      return;
-    }
-    void Dialog.alert({
-      title: receipt?.name ?? subject,
-      confirmText: '关闭',
-      content: details,
-    });
-  };
+  const closeDetails = () => setDetailsOpen(false);
 
   return (
-    <SwipeAction
-      className={recordStyles.swipeRecord}
-      rightActions={
-        reversible
-          ? [
-              {
-                key: 'reverse',
-                text: '撤销',
-                color: 'danger',
-                onClick: onReverse,
-              },
-            ]
-          : []
-      }
-    >
-      <div className={flowRecordStyles.flowRecord}>
-        <button
-          type="button"
-          className={flowRecordStyles.flowRecordDetails}
-          aria-label={`查看流水详情 ${subject}`}
-          aria-haspopup="dialog"
-          onClick={showDetails}
-        />
-        <div className={flowRecordStyles.flowRecordLayout}>
-          <div className={flowRecordStyles.flowRecordHeading}>
-            <strong className={flowRecordStyles.flowRecordAmount}>
-              {amount}
-            </strong>
-            <h3 className={flowRecordStyles.flowRecordText}>
-              {receipt?.name ?? subject}
-            </h3>
+    <>
+      <SwipeAction
+        className={recordStyles.swipeRecord}
+        rightActions={
+          reversible
+            ? [
+                {
+                  key: 'reverse',
+                  text: '撤销',
+                  color: 'danger',
+                  onClick: onReverse,
+                },
+              ]
+            : []
+        }
+      >
+        <div className={flowRecordStyles.flowRecord}>
+          <button
+            type="button"
+            className={flowRecordStyles.flowRecordDetails}
+            aria-label={`查看流水详情 ${subject}`}
+            aria-haspopup="dialog"
+            onClick={() => setDetailsOpen(true)}
+          />
+          <div className={flowRecordStyles.flowRecordLayout}>
+            <div className={flowRecordStyles.flowRecordHeading}>
+              <strong className={amountClassName}>{amount}</strong>
+              <time
+                className={flowRecordStyles.flowRecordDate}
+                dateTime={item.paidAt}
+              >
+                {formatDateTime(item.paidAt)}
+              </time>
+            </div>
+            <p className={flowRecordStyles.flowRecordText}>{listSubject}</p>
           </div>
-          <div className={flowRecordStyles.flowRecordMeta}>
-            <p className={flowRecordStyles.flowRecordText}>
-              {[receipt && receiptSubject, subtitle]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-            {status && (
-              <StatusTag
-                className={flowRecordStyles.statusTag}
-                status="REVERSED"
-                label={status}
-              />
+        </div>
+      </SwipeAction>
+      <Popup
+        visible={detailsOpen}
+        onClose={closeDetails}
+        onMaskClick={closeDetails}
+        bodyClassName={popupStyles.bottomSheetBody}
+        showCloseButton
+        destroyOnClose
+      >
+        <div
+          className={flowRecordStyles.flowRecordDetailPopup}
+          role="dialog"
+          aria-modal="true"
+          aria-label="流水详情"
+        >
+          <h2 className={popupStyles.popupTitle}>流水详情</h2>
+          {details}
+          <div className={flowRecordStyles.flowRecordDetailActions}>
+            <Button block onClick={closeDetails}>
+              关闭
+            </Button>
+            {reversible && (
+              <Button
+                block
+                color="danger"
+                onClick={() => {
+                  closeDetails();
+                  onReverse();
+                }}
+              >
+                撤销记录
+              </Button>
             )}
           </div>
         </div>
-      </div>
-    </SwipeAction>
+      </Popup>
+    </>
   );
 }

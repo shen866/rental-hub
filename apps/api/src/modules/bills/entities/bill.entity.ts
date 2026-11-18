@@ -28,15 +28,19 @@ export enum BillStatus {
   WRITTEN_OFF = 'WRITTEN_OFF',
 }
 
-/** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
+/** 账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用 */
 export enum BillSource {
   HISTORY = 'HISTORY',
+  INITIAL = 'INITIAL',
   PERIODIC = 'PERIODIC',
   SETTLEMENT = 'SETTLEMENT',
   DEPOSIT = 'DEPOSIT',
   WORK_ORDER = 'WORK_ORDER',
   EXTRA = 'EXTRA',
 }
+
+/** 出账引擎生成的首期与周期账单。 */
+export const AUTOMATIC_BILL_SOURCES = [BillSource.INITIAL, BillSource.PERIODIC];
 
 /** 账单：某个账期应向租约收取的一笔款项 */
 @Entity('bills')
@@ -80,8 +84,9 @@ export class Bill {
   ref: string;
 
   /**
-   * 账单名称：按来源语义命名——周期账单「YYYY-MM 账期」、退租结算「退租结算」、
-   * 押金账单取押金条目名（如「房间押金」）、历史账单「历史账单」。详见 utils/bill-name。
+   * 账单名称：按来源语义命名——首期账单「首期账单」、周期账单「YYYY-MM 账期」、
+   * 退租结算「退租结算」、押金账单取押金条目名（如「房间押金」）、外部导入「外部导入账单」。
+   * 详见 utils/bill-name。
    */
   @Column({ type: 'varchar', nullable: true })
   name?: string | null;
@@ -101,7 +106,7 @@ export class Bill {
   @Column({ type: 'enum', enum: BillStatus, default: BillStatus.UNPAID })
   status: BillStatus;
 
-  /** 账单来源：周期账单（签约首期+定时出账）/ 退租轧差结算账单 / 押金账单 */
+  /** 账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用 */
   @Column({ type: 'enum', enum: BillSource, default: BillSource.PERIODIC })
   source: BillSource;
 

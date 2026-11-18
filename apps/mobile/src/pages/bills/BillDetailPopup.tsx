@@ -1,11 +1,6 @@
-import {
-  receivableClassification,
-  receivableName,
-  receivableSourceLabels,
-} from '@rental-hub/api-client';
+import { receivableName, receivableSourceLabels } from '@rental-hub/api-client';
 import { Popup } from 'antd-mobile';
-import { Tabs } from '../../components/FieldControls';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   useBillsControllerGetById,
   useBillsControllerHistory,
@@ -16,8 +11,7 @@ import StatusTag from '../../components/StatusTag';
 import { billStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney } from '../../lib/format';
 import BillActions from './BillActions';
-import BillDetailRecords, { billDetailTabs } from './BillDetailRecords';
-import { useScrolledPastHeader } from '../../hooks/useScrolledPastHeader';
+import BillDetailRecords from './BillDetailRecords';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
@@ -49,22 +43,8 @@ export default function BillDetailPopup({
   });
   const bill = detail.data?.data as
     import('@rental-hub/api-client').BillDetailResponseDto | undefined;
-  const [activeTab, setActiveTab] = useState(billDetailTabs[0].key);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const headerRef = useRef<HTMLElement>(null);
-  const tabsRef = useRef<HTMLDivElement>(null);
-  const showTabs =
-    Boolean(billId && bill) && !detail.isLoading && !detail.isError;
-  const tabsAboveHeader = useScrolledPastHeader(
-    headerRef,
-    tabsRef,
-    showTabs,
-    scrollRef,
-  );
-  const currentTab = billDetailTabs.find((tab) => tab.key === activeTab)?.title;
   const close = () => {
     setAction(null);
-    setActiveTab(billDetailTabs[0].key);
     onClose();
   };
 
@@ -78,97 +58,85 @@ export default function BillDetailPopup({
       showCloseButton
       destroyOnClose
     >
-      <div
-        ref={scrollRef}
-        className={`${popupStyles.formPopup} ${popupStyles.detailLists} ${styles.billDetail}`}
-      >
-        <header ref={headerRef} className={styles.billHeader}>
-          <h2>{bill ? receivableName(bill) : '账单详情'}</h2>
-          {tabsAboveHeader && (
-            <span className={layoutStyles.currentDetailTab}>{currentTab}</span>
-          )}
-        </header>
-        {showTabs && (
-          <div ref={tabsRef} className={styles.billTabs}>
-            <Tabs
-              stretch
-              autoScroll={false}
-              activeKey={activeTab}
-              onChange={setActiveTab}
-            >
-              {billDetailTabs.map(({ key, title }) => (
-                <Tabs.Tab key={key} title={title} />
-              ))}
-            </Tabs>
-          </div>
-        )}
-        <AsyncContent
-          loading={detail.isLoading}
-          error={detail.error}
-          empty={!bill}
-          onRetry={() => void detail.refetch()}
+      <div className={styles.billDetailLayout}>
+        <div
+          className={`${popupStyles.formPopup} ${popupStyles.detailLists} ${styles.billDetail} ${styles.billDetailContent}`}
         >
-          {bill && (
-            <>
-              <div className={styles.billSummary}>
-                <div className={layoutStyles.filterRow}>
-                  <StatusTag
-                    status={bill.status}
-                    label={billStatusLabels[bill.status]}
+          <header className={styles.billHeader}>
+            <h2>{bill ? receivableName(bill) : '账单详情'}</h2>
+          </header>
+          <AsyncContent
+            loading={detail.isLoading}
+            error={detail.error}
+            empty={!bill}
+            onRetry={() => void detail.refetch()}
+          >
+            {bill && (
+              <>
+                <div className={styles.billSummary}>
+                  <div className={layoutStyles.filterRow}>
+                    <StatusTag
+                      status={bill.status}
+                      label={billStatusLabels[bill.status]}
+                    />
+                    <strong
+                      className={`${metricStyles.metricValue} ${metricStyles.large}`}
+                    >
+                      {formatMoney(bill.totalAmount)}
+                    </strong>
+                  </div>
+                  <DescriptionList
+                    items={[
+                      { label: '账单编号', value: bill.ref },
+                      {
+                        label: '账单来源',
+                        value: receivableSourceLabels[bill.source],
+                      },
+                      {
+                        label: '出账日期',
+                        value: formatDate(bill.billingDate),
+                      },
+                      { label: '应收截止', value: formatDate(bill.dueDate) },
+                      {
+                        label: '已收金额',
+                        value: formatMoney(bill.paidAmount),
+                      },
+                      {
+                        label: '可收金额',
+                        value: formatMoney(bill.collectibleAmount),
+                      },
+                    ]}
                   />
-                  <strong
-                    className={`${metricStyles.metricValue} ${metricStyles.large}`}
-                  >
-                    {formatMoney(bill.totalAmount)}
-                  </strong>
                 </div>
-                <DescriptionList
-                  items={[
-                    { label: '账单编号', value: bill.ref },
-                    {
-                      label: '费用分类',
-                      value: receivableClassification(bill),
-                    },
-                    {
-                      label: '账单来源',
-                      value: receivableSourceLabels[bill.source],
-                    },
-                    { label: '费用账期', value: formatDate(bill.periodStart) },
-                    { label: '出账日期', value: formatDate(bill.billingDate) },
-                    { label: '应收截止', value: formatDate(bill.dueDate) },
-                    { label: '已收金额', value: formatMoney(bill.paidAmount) },
-                    {
-                      label: '可收金额',
-                      value: formatMoney(bill.collectibleAmount),
-                    },
-                  ]}
-                />
-                <BillActions
+                <BillDetailRecords
                   bill={bill}
-                  canManage={canManage}
-                  canVoid={canVoid}
-                  canWriteOff={canWriteOff}
-                  action={action}
-                  onAction={setAction}
-                  onChanged={() => {
-                    void detail.refetch();
-                    void history.refetch();
+                  history={{
+                    data: history.data?.data,
+                    isLoading: history.isLoading,
+                    error: history.error,
+                    refetch: () => void history.refetch(),
                   }}
                 />
-              </div>
-              <BillDetailRecords
-                bill={bill}
-                activeTab={activeTab}
-                history={{
-                  data: history.data?.data,
-                  isLoading: history.isLoading,
-                  error: history.error,
-                  refetch: () => void history.refetch(),
-                }}
-              />
-            </>
-          )}
-        </AsyncContent>
+              </>
+            )}
+          </AsyncContent>
+        </div>
+        {bill && (
+          <div className={styles.billActions}>
+            <BillActions
+              bill={bill}
+              canManage={canManage}
+              canVoid={canVoid}
+              canWriteOff={canWriteOff}
+              action={action}
+              onAction={setAction}
+              onChanged={() => {
+                void detail.refetch();
+                void history.refetch();
+              }}
+            />
+          </div>
+        )}
       </div>
     </Popup>
   );

@@ -22,7 +22,7 @@ import {
   LeaseQueryService,
 } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
-import { Bill, BillStatus } from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { PaymentsService } from './payments.service';
@@ -439,7 +439,10 @@ describe('BillingEngineService', () => {
         relations: { fees: true, room: { apartment: true } },
       });
       expect(billsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: BillStatus.UNPAID }),
+        expect.objectContaining({
+          source: BillSource.INITIAL,
+          status: BillStatus.UNPAID,
+        }),
       );
       const items = billItemsRepo.save.mock.calls[0][0] as Array<
         Partial<BillItem>
@@ -633,7 +636,10 @@ describe('BillingEngineService', () => {
       });
       expect(billIds).toEqual(['b1']);
       expect(billsRepo.save).toHaveBeenCalledWith(
-        expect.objectContaining({ status: BillStatus.UNPAID }),
+        expect.objectContaining({
+          source: BillSource.PERIODIC,
+          status: BillStatus.UNPAID,
+        }),
       );
       const items = billItemsRepo.save.mock.calls[0][0] as Array<
         Partial<BillItem>
@@ -958,7 +964,7 @@ describe('BillingEngineService', () => {
       expect(depositService.linkToBill).not.toHaveBeenCalled();
     });
 
-    it('非首期出账日不并押金条目', async () => {
+    it('周期账单不并押金条目', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({
           depositAmount: 1000,
@@ -969,20 +975,33 @@ describe('BillingEngineService', () => {
       meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
       await service.billUpTo('l1', { horizon: utc('2025-02-10') });
       expect(depositService.create).not.toHaveBeenCalled();
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ source: BillSource.PERIODIC }),
+      );
+      const items = billItemsRepo.save.mock.calls[0][0] as Array<
+        Partial<BillItem>
+      >;
+      expect(items.some((item) => item.category === BillCategory.DEPOSIT)).toBe(
+        false,
+      );
     });
 
-    it('导入租约押金迁入时已视为收齐，首期不并押金条目', async () => {
+    it('导入租约接续周期账单时不并押金条目', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({
           startDate: utc('2026-09-01'),
+          endDate: null,
           importHandover: buildImportHandover(),
           depositAmount: 1000,
         }),
       );
       billsRepo.find.mockResolvedValue([]);
-      meterReadingsRepo.findOne.mockResolvedValue(null);
-      await service.billUpTo('l1', { horizon: utc('2026-09-20') });
+      meterReadingsRepo.findOne.mockResolvedValue({ id: 'w1', value: 100 });
+      await service.billUpTo('l1', { horizon: utc('2026-10-20') });
       expect(depositService.create).not.toHaveBeenCalled();
+      expect(billsRepo.save).toHaveBeenCalledWith(
+        expect.objectContaining({ source: BillSource.PERIODIC }),
+      );
     });
   });
 
