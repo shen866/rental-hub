@@ -1,3 +1,11 @@
+import { useState } from 'react';
+import {
+  canAdjustBillAmount,
+  canCreateBillDifference,
+  isBillAmountLocked,
+} from '@rental-hub/api-client';
+import { BillDifferenceButton } from './BillDifferenceButton';
+import { BillRelatedBills } from './BillRelatedBills';
 import {
   billClassification,
   billTitle,
@@ -59,12 +67,30 @@ export function BillDetailDrawer({
   onRefresh: () => void;
   onWriteOff: (bill: Bill) => void;
 }) {
-  const detailQuery = useBillsControllerGetById(selectedBill?.id ?? '', {
-    query: { enabled: Boolean(selectedBill) },
-  });
+  const [relatedSelection, setRelatedSelection] = useState<{
+    parentId: string;
+    id: string;
+  } | null>(null);
+  const relatedBillId =
+    relatedSelection?.parentId === selectedBill?.id
+      ? relatedSelection?.id
+      : null;
+  const detailQuery = useBillsControllerGetById(
+    relatedBillId ?? selectedBill?.id ?? '',
+    {
+      query: { enabled: Boolean(selectedBill) },
+    },
+  );
+  const detail = detailQuery.data?.data || undefined;
   const bill = selectedBill
-    ? { ...selectedBill, ...detailQuery.data?.data }
+    ? relatedBillId && !detail
+      ? null
+      : { ...selectedBill, ...detail }
     : null;
+  const close = () => {
+    setRelatedSelection(null);
+    onClose();
+  };
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
@@ -74,12 +100,11 @@ export function BillDetailDrawer({
       onSuccess: () => {
         message.success('已重新出账');
         onRefresh();
-        onClose();
+        close();
       },
       onError: showError,
     },
   });
-
   const remaining = bill ? billRemaining(bill) : 0;
   const hasUtility = bill ? bill.category === BillCategory.UTILITY : false;
   // 已有收退款流水（或期初已收）的账单不能作废/删除：作废只清应收却留已收，删除更会抹掉流水证据
@@ -89,9 +114,11 @@ export function BillDetailDrawer({
   const canVoid = bill
     ? (isUnsettled(bill) ||
         (bill.status === BillStatus.PAID &&
-          bill.totalAmount === 0 &&
-          bill.paidAmount === 0)) &&
-      !hasCashFlow
+          bill.adjustmentType &&
+          bill.status === BillStatus.REFUND_PENDING) ||
+        (bill.totalAmount === 0 && bill.paidAmount === 0)) &&
+      !hasCashFlow &&
+      !detail?.adjustmentBills.some((item) => item.status !== 'VOID')
     : false;
 
   const paymentColumns: ResizableColumnType<Payment>[] = [
@@ -151,7 +178,7 @@ export function BillDetailDrawer({
             size="small"
             danger
             onClick={() => {
-              onClose();
+              close();
               // 冲正统一在收支流水页执行：带流水对象跳转，自动打开冲正弹窗
               void navigate(`/payments?reverse=${record.id}`, {
                 state: { reversePayment: record },
@@ -169,33 +196,41 @@ export function BillDetailDrawer({
   return (
     <Drawer
       title={bill ? billTitle(bill) : '账单明细'}
-      open={bill !== null}
-      onClose={onClose}
+      open={selectedBill !== null}
+      loading={detailQuery.isLoading}
+      onClose={close}
       styles={{ wrapper: { width: 640 } }}
       extra={
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-            {(bill.source === BillSource.INITIAL ||
-              bill.source === BillSource.PERIODIC ||
-              bill.source === BillSource.EXTRA) &&
-              bill.totalAmount > 0 &&
-              bill.category !== 'DEPOSIT' &&
-              bill.confirmation === 'CONFIRMED' &&
-              bill.status !== BillStatus.VOID &&
-              bill.status !== BillStatus.WRITTEN_OFF &&
-              bill.status !== BillStatus.UNVERIFIED && (
-                <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
-              )}
-            {isRefundDueBill(bill) && (
-              <RefundButton
-                billId={bill.id}
+            {canAdjustBillAmount(bill) && (
+              <BillAdjustmentButton
+                bill={bill}
                 onSuccess={() => {
-                  onClose();
+                  void detailQuery.refetch();
                   onRefresh();
                 }}
               />
             )}
-            {hasUtility && isUnsettled(bill) && (
+            {canCreateBillDifference(bill) && (
+              <BillDifferenceButton
+                bill={bill}
+                onSuccess={() => {
+                  void detailQuery.refetch();
+                  onRefresh();
+                }}
+              />
+            )}
+            {isRefundDueBill(bill) && (
+              <RefundButton
+                billId={bill.id}
+                onSuccess={() => {
+                  close();
+                  onRefresh();
+                }}
+              />
+            )}
+            {hasUtility && isUnsettled(bill) && !isBillAmountLocked(bill) && (
               <>
                 <Tooltip
                   title={
@@ -207,7 +242,7 @@ export function BillDetailDrawer({
                   <Button
                     size="small"
                     onClick={() => {
-                      onClose();
+                      close();
                       // 读数录入统一在抄表台执行：带租约与账期月份跳转，自动预填补录弹窗
                       void navigate(
                         `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingCycleStart).format('YYYY-MM')}`,
@@ -239,7 +274,7 @@ export function BillDetailDrawer({
                     size="small"
                     onClick={() => {
                       onWriteOff(bill);
-                      onClose();
+                      close();
                     }}
                   >
                     核销
@@ -251,7 +286,7 @@ export function BillDetailDrawer({
                 bill={bill}
                 onVoided={() => {
                   onRefresh();
-                  onClose();
+                  close();
                 }}
               />
             )}
@@ -283,7 +318,9 @@ export function BillDetailDrawer({
             {billClassification(bill)}
           </Descriptions.Item>
           <Descriptions.Item label="账单来源">
-            {enumLabel(BILL_SOURCE, bill.source)}
+            {bill.adjustmentType
+              ? '差额调整单'
+              : enumLabel(BILL_SOURCE, bill.source)}
           </Descriptions.Item>
           <Descriptions.Item label="状态">
             <div
@@ -307,6 +344,14 @@ export function BillDetailDrawer({
             {formatAmount(bill.settlementOffsetAmount)}
           </Descriptions.Item>
           <Descriptions.Item label="应收金额">
+            <Descriptions.Item label="金额锁定">
+              {isBillAmountLocked(bill)
+                ? '已锁定，通过关联差额单处理调整'
+                : '未锁定'}
+            </Descriptions.Item>
+            {bill.note && (
+              <Descriptions.Item label="备注">{bill.note}</Descriptions.Item>
+            )}
             {formatAmount(bill.totalAmount)}
           </Descriptions.Item>
           <Descriptions.Item label="已结金额">
@@ -348,6 +393,15 @@ export function BillDetailDrawer({
         </div>
       )}
       {bill && <BillHistory billId={bill.id} />}
+      {selectedBill && detail && (
+        <BillRelatedBills
+          detail={detail}
+          onSelect={(id) => {
+            if (selectedBill)
+              setRelatedSelection({ parentId: selectedBill.id, id });
+          }}
+        />
+      )}
     </Drawer>
   );
 }

@@ -1,3 +1,5 @@
+import BillRelatedBills from './BillRelatedBills';
+import { isBillAmountLocked } from '@rental-hub/api-client';
 import {
   billTitle,
   billSourceLabels,
@@ -40,16 +42,23 @@ export default function BillDetailPopup({
   const [action, setAction] = useState<'meter' | 'payment' | 'refund' | null>(
     null,
   );
-  const detail = useBillsControllerGetById(billId ?? '', {
+  const [relatedSelection, setRelatedSelection] = useState<{
+    parentId: string;
+    id: string;
+  } | null>(null);
+  const activeBillId =
+    relatedSelection?.parentId === billId ? relatedSelection.id : billId;
+  const detail = useBillsControllerGetById(activeBillId ?? '', {
     query: { enabled: canView && Boolean(billId) },
   });
-  const history = useBillsControllerHistory(billId ?? '', {
+  const history = useBillsControllerHistory(activeBillId ?? '', {
     query: { enabled: canView && Boolean(billId) },
   });
   const bill = detail.data?.data as
     import('@rental-hub/api-client').BillDetailResponseDto | undefined;
   const close = () => {
     setAction(null);
+    setRelatedSelection(null);
     onClose();
   };
 
@@ -95,6 +104,13 @@ export default function BillDetailPopup({
                   <DescriptionList
                     items={[
                       { label: '账单编号', value: bill.ref },
+                      {
+                        label: '金额锁定',
+                        value: isBillAmountLocked(bill)
+                          ? '已锁定，通过关联差额单调整'
+                          : '未锁定',
+                      },
+                      { label: '调整原因 / 备注', value: bill.note ?? '—' },
                       { label: '账期', value: billBillingPeriodName(bill) },
                       {
                         label: '账期年份',
@@ -117,7 +133,9 @@ export default function BillDetailPopup({
                       },
                       {
                         label: '账单来源',
-                        value: billSourceLabels[bill.source],
+                        value: bill.adjustmentType
+                          ? '差额调整单'
+                          : billSourceLabels[bill.source],
                       },
                       {
                         label: '出账日期',
@@ -135,6 +153,13 @@ export default function BillDetailPopup({
                     ]}
                   />
                 </div>
+                <BillRelatedBills
+                  bill={bill}
+                  onSelect={(id) => {
+                    setAction(null);
+                    if (billId) setRelatedSelection({ parentId: billId, id });
+                  }}
+                />
                 <BillDetailRecords
                   bill={bill}
                   history={{
@@ -151,6 +176,7 @@ export default function BillDetailPopup({
         {bill && (
           <div className={styles.billActions}>
             <BillActions
+              key={bill.id}
               bill={bill}
               canManage={canManage}
               canVoid={canVoid}

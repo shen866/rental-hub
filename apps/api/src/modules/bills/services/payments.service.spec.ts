@@ -220,6 +220,7 @@ describe('PaymentsService', () => {
       depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: null,
         totalAmount: 1050,
         confirmedAmount: 1050,
         paidAmount: 400,
@@ -238,6 +239,7 @@ describe('PaymentsService', () => {
       depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: 1000,
         confirmedAmount: 1000,
         paidAmount: 1000,
@@ -309,6 +311,7 @@ describe('PaymentsService', () => {
       await service.refreshBillTotals('b1');
 
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: 1000,
         confirmedAmount: 1000,
         paidAmount: 1000,
@@ -354,6 +357,7 @@ describe('PaymentsService', () => {
       });
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: null,
         totalAmount: -800,
         confirmedAmount: -800,
         paidAmount: 0,
@@ -369,6 +373,7 @@ describe('PaymentsService', () => {
       });
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: -800,
         confirmedAmount: -800,
         paidAmount: -800,
@@ -387,6 +392,7 @@ describe('PaymentsService', () => {
       depositService.listByBillId.mockResolvedValue([]);
       await service.refreshBillTotals('b1');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: 0,
         confirmedAmount: 0,
         paidAmount: 0,
@@ -935,6 +941,7 @@ describe('PaymentsService', () => {
         method: PaymentMethod.CASH,
       });
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: 1000,
         confirmedAmount: 1000,
         paidAmount: 1000,
@@ -1187,6 +1194,7 @@ describe('PaymentsService', () => {
     it('回写账单已收与状态，并落 payment.reversed 事件', async () => {
       await service.reversePayment('p1', 'u1', '金额记错');
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
+        amountLockedAt: expect.any(Date),
         totalAmount: 1000,
         confirmedAmount: 1000,
         paidAmount: 0,

@@ -34,4 +34,5 @@ export * from './room-layout';
 export * from './expense-labels';
 export * from './bill-labels';
 export * from './bill-void';
+export * from './bill-adjustments';
 export * from './work-order-workflow';

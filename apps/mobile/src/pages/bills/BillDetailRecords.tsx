@@ -51,7 +51,9 @@ export default function BillDetailRecords({
                 <div className={recordStyles.recordRow} key={item.id}>
                   <div className={recordStyles.recordRowMain}>
                     <strong className={recordStyles.recordRowTitle}>
-                      {item.action}
+                      {item.action === 'DIFFERENCE_CREATED'
+                        ? '开具差额单'
+                        : item.action}
                     </strong>
                     <time className={recordStyles.recordRowDescription}>
                       {formatDateTime(item.createdAt)}

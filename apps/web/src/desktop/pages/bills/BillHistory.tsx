@@ -22,6 +22,7 @@ export function BillHistory({ billId }: { billId: string }) {
           render: (value: string) =>
             ({
               ADJUSTMENT: '金额调整',
+              DIFFERENCE_CREATED: '开具差额单',
               VOID: '作废',
               WRITE_OFF: '核销',
               READING_CORRECTION: '读数更正',

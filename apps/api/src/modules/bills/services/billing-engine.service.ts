@@ -1,3 +1,7 @@
+import {
+  isBillAmountLocked,
+  assertBillAmountEditable,
+} from '../utils/bill-amount-lock';
 import { LeaseChargesService } from './lease-charges.service';
 import {
   businessDateStart,
@@ -938,6 +942,7 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    assertBillAmountEditable(bill);
     if (
       [BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED].includes(
         bill.status,
@@ -1078,6 +1083,7 @@ export class BillingEngineService {
       relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
+    assertBillAmountEditable(bill);
     if (
       [BillStatus.VOID, BillStatus.WRITTEN_OFF, BillStatus.UNVERIFIED].includes(
         bill.status,
@@ -1163,6 +1169,7 @@ export class BillingEngineService {
     });
     const recalculated: string[] = [];
     for (const candidate of candidates) {
+      if (isBillAmountLocked(candidate)) continue;
       const updated = await this.retryBillBilling(
         candidate.id,
         manager,

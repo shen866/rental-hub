@@ -3,7 +3,10 @@ import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  canAdjustBillAmount,
+  canCreateBillDifference,
   billVoidConfirmation,
+  isBillAmountLocked,
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
   useBillsControllerWriteOff,
@@ -84,7 +87,9 @@ export default function BillActions({
       (['SETTLEMENT', 'EXTRA'].includes(bill.source) && bill.totalAmount < 0));
   const voidable =
     bill.paidAmount === 0 &&
-    (bill.status === 'UNPAID' ||
+    !bill.adjustmentBills.some((item) => item.status !== 'VOID') &&
+    ((bill.adjustmentType && bill.status === 'REFUND_PENDING') ||
+      bill.status === 'UNPAID' ||
       bill.status === 'PENDING' ||
       (bill.status === 'PAID' && bill.totalAmount === 0));
   const writeOffable =
@@ -95,14 +100,12 @@ export default function BillActions({
     canManage &&
     bill.source !== 'HISTORY' &&
     hasUtility &&
-    (bill.status === 'UNPAID' || bill.status === 'PENDING');
+    !isBillAmountLocked(bill) &&
+    ((bill.adjustmentType && bill.status === 'REFUND_PENDING') ||
+      bill.status === 'UNPAID' ||
+      bill.status === 'PENDING');
   const adjustable =
-    canManage &&
-    !['VOID', 'WRITTEN_OFF', 'UNVERIFIED'].includes(bill.status) &&
-    ['INITIAL', 'PERIODIC', 'WORK_ORDER', 'EXTRA'].includes(bill.source) &&
-    bill.confirmation === 'CONFIRMED' &&
-    bill.category !== 'DEPOSIT';
-
+    canManage && (canAdjustBillAmount(bill) || canCreateBillDifference(bill));
   const voidConfirmation = billVoidConfirmation(bill);
 
   return (
@@ -135,7 +138,7 @@ export default function BillActions({
         )}
         {adjustable && (
           <Button color="primary" onClick={() => setAdjusting(true)}>
-            调整账单金额
+            {canCreateBillDifference(bill) ? '开具差额调整单' : '调整账单金额'}
           </Button>
         )}
         {canManage && collectible && (
