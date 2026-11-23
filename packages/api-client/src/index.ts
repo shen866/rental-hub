@@ -33,4 +33,5 @@ export { ApiError } from './custom-instance';
 export * from './room-layout';
 export * from './expense-labels';
 export * from './bill-labels';
+export * from './bill-void';
 export * from './work-order-workflow';

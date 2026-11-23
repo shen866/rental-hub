@@ -14,6 +14,7 @@ lines.push(`export { ApiError } from './custom-instance';`);
 lines.push(`export * from './room-layout';`);
 lines.push(`export * from './expense-labels';`);
 lines.push(`export * from './bill-labels';`);
+lines.push(`export * from './bill-void';`);
 lines.push(`export * from './work-order-workflow';`);
 
 writeFileSync(

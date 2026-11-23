@@ -6,6 +6,7 @@ import {
 } from '@rental-hub/api-client';
 import { BillAdjustmentButton } from './BillAdjustmentButton';
 import { BillHistory } from './BillHistory';
+import { BillVoidButton } from './BillVoidButton';
 import { App, Button, Descriptions, Drawer, Space, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
@@ -15,7 +16,6 @@ import {
   BillStatus,
   useBillsControllerRetryBilling,
   useBillsControllerGetById,
-  useBillsControllerVoid,
 } from '@rental-hub/api-client';
 import type { Bill, Payment } from '@rental-hub/api-client';
 import {
@@ -73,16 +73,6 @@ export function BillDetailDrawer({
     mutation: {
       onSuccess: () => {
         message.success('已重新出账');
-        onRefresh();
-        onClose();
-      },
-      onError: showError,
-    },
-  });
-  const voidMutation = useBillsControllerVoid({
-    mutation: {
-      onSuccess: () => {
-        message.success('账单已作废');
         onRefresh();
         onClose();
       },
@@ -257,14 +247,13 @@ export function BillDetailDrawer({
                 </Tooltip>
               )}
             {canVoid && (
-              <ConfirmButton
-                title="确认作废该账单？"
-                description="作废后保留原费用金额与审计记录。"
-                danger
-                onConfirm={() => voidMutation.mutate({ id: bill.id })}
-              >
-                作废
-              </ConfirmButton>
+              <BillVoidButton
+                bill={bill}
+                onVoided={() => {
+                  onRefresh();
+                  onClose();
+                }}
+              />
             )}
           </div>
         )
