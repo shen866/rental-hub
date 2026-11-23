@@ -3,6 +3,7 @@ import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  billVoidConfirmation,
   useBillsControllerRetryBilling,
   useBillsControllerVoid,
   useBillsControllerWriteOff,
@@ -102,6 +103,8 @@ export default function BillActions({
     bill.confirmation === 'CONFIRMED' &&
     bill.category !== 'DEPOSIT';
 
+  const voidConfirmation = billVoidConfirmation(bill);
+
   return (
     <>
       <div
@@ -150,14 +153,19 @@ export default function BillActions({
             color="danger"
             fill="outline"
             loading={voidMutation.isPending}
+            disabled={voidMutation.isPending}
             onClick={async () => {
-              if (
-                await Dialog.confirm({
-                  content: '作废后该账单将保留审计记录，确认继续？',
-                })
-              ) {
-                voidMutation.mutate({ id: bill.id });
-              }
+              await Dialog.confirm({
+                title: voidConfirmation.title,
+                content: voidConfirmation.effects.map((effect) => (
+                  <p key={effect}>{effect}</p>
+                )),
+                confirmText: '确认作废',
+                cancelText: '取消',
+                onConfirm: async () => {
+                  await voidMutation.mutateAsync({ id: bill.id });
+                },
+              });
             }}
           >
             作废账单
