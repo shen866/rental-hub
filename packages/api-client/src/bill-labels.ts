@@ -100,26 +100,19 @@ export function billBillingPeriodName(
 }
 
 /** 公寓和房号共同标识账单所属房间。 */
-function billRoomLabel(lease?: Bill['lease'] | null): string {
+function billRoomLabel(lease?: Bill['lease'] | null, separator = ' '): string {
   return [lease?.room?.apartment?.name, lease?.room?.roomNo]
     .filter(Boolean)
-    .join(' ');
+    .join(separator);
 }
 
-/** 列表与详情统一采用「账单类型 · 公寓房间 · 账期」标题。 */
+/** 列表与详情统一采用「公寓房间-费用名称」标题。 */
 export function billTitle(
-  bill: BillIdentity &
-    Pick<Bill, 'dueDate' | 'billingCycleStart'> & {
-      lease?: Bill['lease'] | null;
-    },
+  bill: BillIdentity & { lease?: Bill['lease'] | null },
 ): string {
-  return [
-    billName(bill),
-    billRoomLabel(bill.lease),
-    billBillingPeriodName(bill),
-  ]
+  return [billRoomLabel(bill.lease, ''), billName(bill)]
     .filter(Boolean)
-    .join(' · ');
+    .join('-');
 }
 
 /** 账期标题采用「公寓房间 · 月份」，年份作为辅助信息展示。 */

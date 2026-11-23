@@ -1,10 +1,12 @@
 import { List } from 'antd-mobile';
-import { billTitle, billBillingMonth, type Bill } from '@rental-hub/api-client';
+import { billTitle, type Bill } from '@rental-hub/api-client';
+import { billPeriodLabel } from '../../lib/bill-period';
 import { formatMoney } from '../../lib/format';
 import { billStatusLabels } from '../../lib/labels';
+import StatusTag from '../../components/StatusTag';
 import styles from './BillCard.module.css';
 
-/** 两行账单：类型和金额为主，房间、账期与结清进度为辅。 */
+/** 两行账单：首行展示房间、费用与金额，次行展示租客、账期和结清进度。 */
 export default function BillCard({
   bill,
   onClick,
@@ -27,11 +29,7 @@ export default function BillCard({
         : remaining > 0
           ? `待收 ${formatMoney(remaining)}`
           : billStatusLabels[bill.status];
-  const context = [
-    bill.lease?.tenant?.name,
-    `${billBillingMonth(bill).slice(0, 4)}年`,
-    billStatusLabels[bill.status],
-  ]
+  const context = [bill.lease?.tenant?.name, billPeriodLabel(bill)]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -51,9 +49,18 @@ export default function BillCard({
         </strong>
       </div>
       <div className={styles.line}>
-        <span className={styles.context} title={context}>
-          {showContext ? context : billStatusLabels[bill.status]}
-        </span>
+        <div className={styles.metadata}>
+          {showContext && (
+            <span className={styles.context} title={context}>
+              {context}
+            </span>
+          )}
+          <StatusTag
+            className={styles.status}
+            status={bill.status}
+            label={billStatusLabels[bill.status]}
+          />
+        </div>
         <span className={styles.progress}>{progress}</span>
       </div>
     </List.Item>
