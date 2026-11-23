@@ -17,7 +17,13 @@ import { recordBillAudit } from '../utils/bill-audit';
 import { BillAudit } from '../entities/bill-audit.entity';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { DataSource, EntityManager, In, SelectQueryBuilder } from 'typeorm';
+import {
+  DataSource,
+  EntityManager,
+  In,
+  Not,
+  SelectQueryBuilder,
+} from 'typeorm';
 import { PaginatedResult } from '../../../common/dto/paginated-result.dto';
 import {
   addMoney,
@@ -638,6 +644,13 @@ export class BillsService {
     }));
     return {
       ...billMoneyView({ ...bill, payments }),
+      originalBill: bill.adjustsBillId
+        ? await this.bills().findOneBy({ id: bill.adjustsBillId })
+        : null,
+      adjustmentBills: await this.bills().find({
+        where: { adjustsBillId: id },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      }),
       payments,
       isOverdue: isBillOverdue(bill),
     };
@@ -754,6 +767,12 @@ export class BillsService {
       this.assertBillNotInImport(bill);
       this.assertBillVoidable(bill);
       this.assertNoBillCashFlow(bill, '作废');
+      if (
+        await manager
+          .getRepository(Bill)
+          .existsBy({ adjustsBillId: id, status: Not(BillStatus.VOID) })
+      )
+        throw new BadRequestException('账单存在有效差额调整单，不能作废');
 
       await recordBillAudit(manager, bill, 'VOID', reason, operatorId, {
         status: BillStatus.VOID,
@@ -847,6 +866,7 @@ export class BillsService {
       bill.paidAmount === 0;
     if (
       !isZeroAmountPaid &&
+      !(bill.adjustmentType && bill.status === BillStatus.REFUND_PENDING) &&
       bill.status !== BillStatus.UNPAID &&
       bill.status !== BillStatus.PENDING
     ) {

@@ -70,6 +70,10 @@ export function billRemaining(bill: Bill): number {
  */
 export function isRefundDueBill(bill: Bill): boolean {
   return (
+    bill.status !== BillStatus.VOID &&
+    bill.status !== BillStatus.WRITTEN_OFF &&
+    bill.status !== BillStatus.UNVERIFIED &&
+    bill.status !== BillStatus.PENDING &&
     (bill.source === BillSource.SETTLEMENT ||
       bill.source === BillSource.EXTRA ||
       bill.status === BillStatus.REFUND_PENDING) &&

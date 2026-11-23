@@ -1,3 +1,4 @@
+import { BillDifferencesService } from './services/bill-differences.service';
 import { LeaseChargesController } from './controllers/lease-charges.controller';
 import { LeaseChargesService } from './services/lease-charges.service';
 import { ExtraBillsService } from './services/extra-bills.service';
@@ -67,6 +68,7 @@ import { PaymentsController } from './controllers/payments.controller';
     LeaseChargesService,
     ExtraBillsService,
     BillAdjustmentsService,
+    BillDifferencesService,
     BillingEngineService,
     PaymentsService,
     BillsService,

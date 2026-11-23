@@ -359,7 +359,7 @@ export class PaymentsService {
       : pending
         ? BillStatus.PENDING
         : netPaidAmount > totalAmount
-          ? totalAmount < 0
+          ? totalAmount < 0 && !bill.adjustmentType
             ? BillStatus.UNPAID
             : BillStatus.REFUND_PENDING
           : netPaidAmount === totalAmount
@@ -372,6 +372,11 @@ export class PaymentsService {
       totalAmount,
       confirmedAmount,
       paidAmount: netPaidAmount,
+      amountLockedAt:
+        bill.amountLockedAt ??
+        (status === BillStatus.PAID || bill.status === BillStatus.PAID
+          ? new Date()
+          : null),
       status,
     });
 
@@ -879,7 +884,9 @@ export class PaymentsService {
           unallocatedAmount: 0,
           method: request.method,
           paidAt: new Date(),
-          note: '结算退付（实际退付登记）',
+          note: bill.adjustmentType
+            ? '差额调整退付（实际退付登记）'
+            : '结算退付（实际退付登记）',
         }),
       );
       await this.allocations(manager).save(

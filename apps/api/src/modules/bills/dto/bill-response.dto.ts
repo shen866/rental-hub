@@ -1,5 +1,9 @@
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
-import { BillSource, BillStatus } from '../entities/bill.entity';
+import {
+  BillAdjustmentType,
+  BillSource,
+  BillStatus,
+} from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 
 /** 账单详情中的收款视图，附带原收款剩余可退款额。 */
@@ -50,6 +54,9 @@ export class BillResponseDto {
   paidAmount: number;
   confirmedAmount: number;
   revision: number;
+  adjustsBillId?: string | null;
+  adjustmentType?: BillAdjustmentType | null;
+  amountLockedAt?: Date | null;
 
   note?: string | null;
 
@@ -64,6 +71,8 @@ export class BillResponseDto {
 export class BillDetailResponseDto extends BillResponseDto {
   collectibleAmount: number;
   refundAvailable: number;
+  originalBill?: BillResponseDto | null;
+  adjustmentBills: BillResponseDto[];
 
   payments: BillPaymentResponseDto[];
 

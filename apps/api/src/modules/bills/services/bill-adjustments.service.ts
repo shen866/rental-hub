@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { assertBillAmountEditable } from '../utils/bill-amount-lock';
 import { DataSource } from 'typeorm';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
@@ -52,6 +53,7 @@ export class BillAdjustmentsService {
         throw new BadRequestException(
           '押金、结算及外部导入账单请使用对应业务纠错流程',
         );
+      assertBillAmountEditable(bill);
       if (bill.revision !== input.revision)
         throw new ConflictException('账单已变化，请刷新后重新确认');
       if (!input.reason.trim()) throw new BadRequestException('请填写调整原因');

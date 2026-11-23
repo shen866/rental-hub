@@ -1,3 +1,5 @@
+import { BillDifferencesService } from '../services/bill-differences.service';
+import { CreateBillDifferenceDto } from '../dto/create-bill-difference.dto';
 import {
   BillingPeriodDto,
   BillingPeriodQueryDto,
@@ -71,6 +73,7 @@ import { PaymentsService } from '../services/payments.service';
 @Controller('staff/bills')
 export class BillsController {
   constructor(
+    private readonly differences: BillDifferencesService,
     private readonly adjustments: BillAdjustmentsService,
     private readonly billsService: BillsService,
     private readonly billingEngine: BillingEngineService,
@@ -192,6 +195,20 @@ export class BillsController {
     return this.adjustments.adjust(id, dto, user.id);
   }
 
+  @Post(':id/differences')
+  @RequirePermissions(PERMISSIONS.BILL_MANAGE)
+  @ApiOperation({
+    summary: '已结清账单开具关联补收、减免或退款差额单，原单金额不变',
+  })
+  @ApiCreatedResponse({ type: BillResponseDto })
+  createDifference(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateBillDifferenceDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.differences.create(id, dto, user.id);
+  }
+
   @Get(':id/history')
   @RequirePermissions(PERMISSIONS.BILL_VIEW)
   @ApiOkResponse({ type: [BillAudit] })
@@ -268,7 +285,7 @@ export class BillsController {
   @Post(':id/refunds')
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   @ApiOperation({
-    summary: '结算账单退付登记（净退付额的实际退付，不发起转账）',
+    summary: '结算、合同外费用及差额调整单退付登记（实际退付，不发起转账）',
   })
   @ApiCreatedResponse({ type: Payment })
   recordRefund(

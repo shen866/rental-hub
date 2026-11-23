@@ -7,7 +7,11 @@ import { DataSource } from 'typeorm';
 import { businessDateStart, startOfDay } from '../src/common/utils/date.util';
 import { Room } from '../src/modules/apartments/entities/room.entity';
 import { Tenant } from '../src/modules/tenants/entities/tenant.entity';
-import { Bill, BillSource } from '../src/modules/bills/entities/bill.entity';
+import {
+  Bill,
+  BillSource,
+  BillStatus,
+} from '../src/modules/bills/entities/bill.entity';
 import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import {
@@ -503,6 +507,285 @@ describe('合同外收费 (e2e)', () => {
       .post(`${f.path}/keys`)
       .set(headers)
       .send({ ...issueRequest, amount: 200 })
+      .expect(400);
+  });
+
+  it('已结清单锁定原额，补收和退款独立开单、重放幂等并保留双向关联', async () => {
+    const f = await fixture();
+    const original = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: f.id, category: BillCategory.RENT });
+    expect(original.status).toBe('PAID');
+    expect(original.amountLockedAt).toBeInstanceOf(Date);
+    await f.req
+      .post(`/api/v1/staff/bills/${original.id}/adjustments`)
+      .set(headers)
+      .send({ revision: original.revision, amount: 800, reason: '更正费用' })
+      .expect(400);
+    const input = {
+      requestId: randomUUID(),
+      revision: original.revision,
+      type: 'SUPPLEMENT',
+      amount: 200,
+      reason: '补收差额',
+    };
+    const path = `/api/v1/staff/bills/${original.id}/differences`;
+    const [first, replay] = await Promise.all([
+      f.req.post(path).set(headers).send(input).expect(201),
+      f.req.post(path).set(headers).send(input).expect(201),
+    ]);
+    expect(replay.body.data.id).toBe(first.body.data.id);
+    const supplementId = first.body.data.id as string;
+    expect(first.body.data).toMatchObject({
+      adjustsBillId: original.id,
+      adjustmentType: 'SUPPLEMENT',
+      totalAmount: 200,
+      paidAmount: 0,
+      status: 'UNPAID',
+    });
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, amount: 300 })
+      .expect(409);
+    await f.req
+      .post(`/api/v1/staff/bills/${supplementId}/adjustments`)
+      .set(headers)
+      .send({ revision: 0, amount: 300, reason: '改差额' })
+      .expect(400);
+    await f.req
+      .post(`/api/v1/staff/bills/${supplementId}/payments`)
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 200, method: 'CASH' })
+      .expect(201);
+    const credit = await f.req
+      .post(path)
+      .set(headers)
+      .send({
+        ...input,
+        requestId: randomUUID(),
+        type: 'REFUND',
+        amount: 150,
+        reason: '费用退还',
+      })
+      .expect(201);
+    const creditId = credit.body.data.id as string;
+    expect(credit.body.data).toMatchObject({
+      totalAmount: -150,
+      status: 'REFUND_PENDING',
+      paidAmount: 0,
+    });
+    await f.req
+      .post(`/api/v1/staff/bills/${creditId}/refunds`)
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 50, method: 'CASH' })
+      .expect(201);
+    const partial = await f.req
+      .get(`/api/v1/staff/bills/${creditId}`)
+      .set(headers)
+      .expect(200);
+    expect(partial.body.data).toMatchObject({
+      paidAmount: -50,
+      refundAvailable: 100,
+      status: 'REFUND_PENDING',
+      originalBill: { id: original.id },
+    });
+    await f.req
+      .post(`/api/v1/staff/bills/${creditId}/refunds`)
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 101, method: 'CASH' })
+      .expect(400);
+    await f.req
+      .post(`/api/v1/staff/bills/${creditId}/refunds`)
+      .set(headers)
+      .send({ requestId: randomUUID(), amount: 100, method: 'CASH' })
+      .expect(201);
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: creditId }),
+    ).toMatchObject({ status: 'PAID', paidAmount: -150 });
+    expect(
+      await db.getRepository(Bill).findOneByOrFail({ id: original.id }),
+    ).toEqual(original);
+    const detail = await f.req
+      .get(`/api/v1/staff/bills/${original.id}`)
+      .set(headers)
+      .expect(200);
+    expect(
+      detail.body.data.adjustmentBills.map((item: { id: string }) => item.id),
+    ).toEqual(expect.arrayContaining([supplementId, creditId]));
+    const history = await f.req
+      .get(`/api/v1/staff/bills/${original.id}/history`)
+      .set(headers)
+      .expect(200);
+    expect(
+      history.body.data.filter(
+        (item: { action: string }) => item.action === 'DIFFERENCE_CREATED',
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('减免与退款共用原单实收额度，拒绝超额和无效输入，未退差额单可作废重开', async () => {
+    const f = await fixture();
+    const original = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: f.id, category: BillCategory.RENT });
+    const path = `/api/v1/staff/bills/${original.id}/differences`;
+    const input = {
+      requestId: randomUUID(),
+      revision: original.revision,
+      type: 'REDUCTION',
+      amount: 800,
+      reason: '协商减免',
+    };
+    const reduction = await f.req
+      .post(path)
+      .set(headers)
+      .send(input)
+      .expect(201);
+    expect(reduction.body.data).toMatchObject({
+      totalAmount: -800,
+      adjustmentType: 'REDUCTION',
+      status: 'REFUND_PENDING',
+    });
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), type: 'REFUND', amount: 201 })
+      .expect(400);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), amount: 0 })
+      .expect(400);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), amount: 1.001 })
+      .expect(400);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), reason: ' ' })
+      .expect(400);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({
+        ...input,
+        requestId: randomUUID(),
+        revision: original.revision + 1,
+      })
+      .expect(409);
+    await f.req
+      .post(`/api/v1/staff/bills/${reduction.body.data.id}/void`)
+      .set(headers)
+      .expect(201);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, requestId: randomUUID(), amount: 1000 })
+      .expect(201);
+    const deposit = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ leaseId: f.id, category: BillCategory.DEPOSIT });
+    await f.req
+      .post(`/api/v1/staff/bills/${deposit.id}/differences`)
+      .set(headers)
+      .send({
+        ...input,
+        requestId: randomUUID(),
+        revision: deposit.revision,
+        amount: 1,
+      })
+      .expect(400);
+  });
+
+  it('收款时已减免的金额不会变成可退现金，未结清单不能开差额单', async () => {
+    const f = await fixture();
+    const fee = await f.req
+      .post(`${f.path}/incidental`)
+      .set(headers)
+      .send({ requestId: randomUUID(), name: '服务费', amount: 100, date })
+      .expect(201);
+    const id = fee.body.data.id as string;
+    const path = `/api/v1/staff/bills/${id}/differences`;
+    const input = {
+      requestId: randomUUID(),
+      revision: fee.body.data.revision,
+      type: 'REFUND',
+      amount: 100,
+      reason: '服务取消',
+    };
+    await f.req.post(path).set(headers).send(input).expect(400);
+    await f.req
+      .post(`/api/v1/staff/bills/${id}/payments`)
+      .set(headers)
+      .send({
+        requestId: randomUUID(),
+        amount: 70,
+        discountAmount: 30,
+        method: 'CASH',
+      })
+      .expect(201);
+    await f.req.post(path).set(headers).send(input).expect(400);
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ ...input, amount: 70 })
+      .expect(201);
+    await f.req
+      .post(path)
+      .send({ ...input, requestId: randomUUID(), amount: 1 })
+      .expect(401);
+  });
+
+  it('结清后冲正仍锁金额，水电重算和读数补录不能改写已结清单', async () => {
+    const f = await fixture();
+    const bill = await db.getRepository(Bill).findOneOrFail({
+      where: { leaseId: f.id, category: BillCategory.RENT },
+      relations: { allocations: { payment: true } },
+    });
+    const paymentId = bill.allocations[0].paymentId;
+    await f.req
+      .post(`/api/v1/staff/payments/${paymentId}/reverse`)
+      .set(headers)
+      .send({ note: '收款登记错误' })
+      .expect(201);
+    const reopened = await db
+      .getRepository(Bill)
+      .findOneByOrFail({ id: bill.id });
+    expect(reopened.amountLockedAt).toEqual(bill.amountLockedAt);
+    expect(reopened.status).toBe('UNPAID');
+    await f.req
+      .post(`/api/v1/staff/bills/${bill.id}/adjustments`)
+      .set(headers)
+      .send({ revision: reopened.revision, amount: 800, reason: '改原额' })
+      .expect(400);
+    const utility = await db.getRepository(Bill).save({
+      leaseId: f.id,
+      ref: `UTILITY-${randomUUID()}`,
+      source: BillSource.PERIODIC,
+      name: '水费',
+      category: BillCategory.UTILITY,
+      status: BillStatus.PAID,
+      billingCycleStart: bill.billingCycleStart,
+      periodStart: bill.periodStart,
+      periodEnd: bill.periodEnd,
+      billingDate: bill.billingDate,
+      dueDate: bill.dueDate,
+      totalAmount: 0,
+      confirmedAmount: 0,
+      paidAmount: 0,
+      amountLockedAt: new Date(),
+    });
+    await f.req
+      .post(`/api/v1/staff/bills/${utility.id}/retry-billing`)
+      .set(headers)
+      .expect(400);
+    await f.req
+      .post(`/api/v1/staff/bills/${utility.id}/utility-reading`)
+      .set(headers)
+      .send({ currentReading: 20 })
       .expect(400);
   });
 

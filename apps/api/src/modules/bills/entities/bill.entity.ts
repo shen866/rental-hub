@@ -39,9 +39,17 @@ export enum BillSource {
   EXTRA = 'EXTRA',
 }
 
+/** 已结清账单的差额调整用途；负金额单均须实际退付。 */
+export enum BillAdjustmentType {
+  SUPPLEMENT = 'SUPPLEMENT',
+  REDUCTION = 'REDUCTION',
+  REFUND = 'REFUND',
+}
+
 /** 费用实例即账单；每张单据只记录一项费用，收款直接核销本单。 */
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
+@Index('idx_bills_adjusts_bill', ['adjustsBillId'])
 @Index(
   'UQ_checkout_rent_adjustment',
   ['adjustmentCheckoutId', 'adjustsBillId'],
@@ -125,6 +133,13 @@ export class Bill {
 
   @Column({ type: 'uuid', nullable: true })
   adjustsBillId?: string | null;
+
+  @Column({ type: 'varchar', nullable: true })
+  adjustmentType?: BillAdjustmentType | null;
+
+  /** 首次结清后永久锁定金额；退款或冲正不会解除锁定。 */
+  @Column({ type: 'timestamptz', nullable: true })
+  amountLockedAt?: Date | null;
 
   /** 实际出账日期 */
   @Column({ type: 'date' })

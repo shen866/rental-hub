@@ -1,3 +1,4 @@
+import { rentBillAmount } from './rent-bill-amount';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -70,13 +71,16 @@ export class RentSettlementService {
     for (const bill of bills) {
       for (const item of [bill].filter(
         (entry) =>
-          entry.category === BillCategory.RENT && !entry.adjustmentCheckoutId,
+          entry.category === BillCategory.RENT &&
+          !entry.adjustmentCheckoutId &&
+          !entry.adjustmentType,
       )) {
+        const periodAmount = rentBillAmount(item, bills);
         const target = calculateSettledRent({
           leaseStart: lease.startDate,
           periodStart: item.periodStart,
           cycleMonths: CYCLE_MONTHS[lease.rentCycle],
-          periodAmount: item.totalAmount,
+          periodAmount,
           terminateDate,
           dailyStart:
             dto.rentSettlementMode === RentSettlementMode.DAILY
@@ -84,7 +88,7 @@ export class RentSettlementService {
               : undefined,
           dailyRent: dto.dailyRent,
         });
-        const delta = subMoney(target, item.totalAmount);
+        const delta = subMoney(target, periodAmount);
         if (delta === 0) continue;
         rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
         rentItems.push({

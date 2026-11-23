@@ -2455,6 +2455,45 @@
         "tags": ["Bills"]
       }
     },
+    "/api/v1/staff/bills/{id}/differences": {
+      "post": {
+        "operationId": "BillsController_createDifference",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBillDifferenceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "已结清账单开具关联补收、减免或退款差额单，原单金额不变",
+        "tags": ["Bills"]
+      }
+    },
     "/api/v1/staff/bills/{id}/history": {
       "get": {
         "operationId": "BillsController_history",
@@ -2744,7 +2783,7 @@
             }
           }
         },
-        "summary": "结算账单退付登记（净退付额的实际退付，不发起转账）",
+        "summary": "结算、合同外费用及差额调整单退付登记（实际退付，不发起转账）",
         "tags": ["Bills"]
       }
     },
@@ -8661,6 +8700,17 @@
             "type": "string",
             "nullable": true
           },
+          "adjustmentType": {
+            "nullable": true,
+            "enum": ["SUPPLEMENT", "REDUCTION", "REFUND"],
+            "type": "string"
+          },
+          "amountLockedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "首次结清后永久锁定金额；退款或冲正不会解除锁定。"
+          },
           "billingDate": {
             "format": "date-time",
             "type": "string",
@@ -9416,6 +9466,172 @@
         },
         "required": ["items", "total"]
       },
+      "BillResponseDto": {
+        "type": "object",
+        "properties": {
+          "openingPaidAmount": {
+            "type": "number"
+          },
+          "openingReductionAmount": {
+            "type": "number"
+          },
+          "importBatchId": {
+            "type": "string",
+            "nullable": true
+          },
+          "historicalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "category": {
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"],
+            "type": "string"
+          },
+          "confirmation": {
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"],
+            "type": "string"
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingCycleStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "settlementOffsetAmount": {
+            "type": "number"
+          },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
+          },
+          "name": {
+            "type": "string",
+            "description": "费用名称。"
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "实际出账日期"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属账期开始日"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "应收截止日期"
+          },
+          "status": {
+            "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
+            "enum": [
+              "UNVERIFIED",
+              "UNPAID",
+              "PARTIAL",
+              "PENDING",
+              "REFUND_PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
+            "enum": [
+              "HISTORY",
+              "INITIAL",
+              "PERIODIC",
+              "SETTLEMENT",
+              "DEPOSIT",
+              "WORK_ORDER",
+              "EXTRA"
+            ],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "adjustsBillId": {
+            "type": "string",
+            "nullable": true
+          },
+          "adjustmentType": {
+            "nullable": true,
+            "enum": ["SUPPLEMENT", "REDUCTION", "REFUND"],
+            "type": "string"
+          },
+          "amountLockedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "openingPaidAmount",
+          "openingReductionAmount",
+          "id",
+          "leaseId",
+          "category",
+          "confirmation",
+          "billingCycleStart",
+          "periodEnd",
+          "settlementOffsetAmount",
+          "ref",
+          "name",
+          "billingDate",
+          "periodStart",
+          "dueDate",
+          "status",
+          "source",
+          "totalAmount",
+          "paidAmount",
+          "confirmedAmount",
+          "revision",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "BillPaymentResponseDto": {
         "type": "object",
         "properties": {
@@ -9552,6 +9768,21 @@
           "refundAvailable": {
             "type": "number"
           },
+          "originalBill": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BillResponseDto"
+              }
+            ]
+          },
+          "adjustmentBills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillResponseDto"
+            }
+          },
           "payments": {
             "type": "array",
             "items": {
@@ -9668,6 +9899,20 @@
           "revision": {
             "type": "number"
           },
+          "adjustsBillId": {
+            "type": "string",
+            "nullable": true
+          },
+          "adjustmentType": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["SUPPLEMENT", "REDUCTION", "REFUND"]
+          },
+          "amountLockedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "note": {
             "type": "string",
             "nullable": true
@@ -9689,6 +9934,7 @@
         "required": [
           "collectibleAmount",
           "refundAvailable",
+          "adjustmentBills",
           "payments",
           "isOverdue",
           "openingPaidAmount",
@@ -9733,6 +9979,34 @@
           }
         },
         "required": ["revision", "reason", "amount"]
+      },
+      "CreateBillDifferenceDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "number",
+            "minimum": 0
+          },
+          "type": {
+            "type": "string",
+            "enum": ["SUPPLEMENT", "REDUCTION", "REFUND"]
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 9999999999.99
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["requestId", "revision", "type", "amount", "reason"]
       },
       "BillAudit": {
         "type": "object",
@@ -9780,12 +10054,6 @@
       "VoidBillResponseDto": {
         "type": "object",
         "properties": {
-          "collectibleAmount": {
-            "type": "number"
-          },
-          "refundAvailable": {
-            "type": "number"
-          },
           "openingPaidAmount": {
             "type": "number"
           },
@@ -9807,12 +10075,12 @@
             "type": "string"
           },
           "category": {
-            "type": "string",
-            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"],
+            "type": "string"
           },
           "confirmation": {
-            "type": "string",
-            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"],
+            "type": "string"
           },
           "confirmationReason": {
             "type": "string",
@@ -9854,7 +10122,6 @@
             "description": "应收截止日期"
           },
           "status": {
-            "type": "string",
             "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
             "enum": [
               "UNVERIFIED",
@@ -9865,10 +10132,10 @@
               "PAID",
               "VOID",
               "WRITTEN_OFF"
-            ]
+            ],
+            "type": "string"
           },
           "source": {
-            "type": "string",
             "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
             "enum": [
               "HISTORY",
@@ -9878,7 +10145,8 @@
               "DEPOSIT",
               "WORK_ORDER",
               "EXTRA"
-            ]
+            ],
+            "type": "string"
           },
           "totalAmount": {
             "type": "number"
@@ -9891,6 +10159,20 @@
           },
           "revision": {
             "type": "number"
+          },
+          "adjustsBillId": {
+            "type": "string",
+            "nullable": true
+          },
+          "adjustmentType": {
+            "nullable": true,
+            "enum": ["SUPPLEMENT", "REDUCTION", "REFUND"],
+            "type": "string"
+          },
+          "amountLockedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
           },
           "note": {
             "type": "string",
@@ -9908,11 +10190,15 @@
             "format": "date-time",
             "type": "string",
             "nullable": true
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "refundAvailable": {
+            "type": "number"
           }
         },
         "required": [
-          "collectibleAmount",
-          "refundAvailable",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
@@ -9934,7 +10220,9 @@
           "confirmedAmount",
           "revision",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "collectibleAmount",
+          "refundAvailable"
         ]
       },
       "WriteOffBillDto": {
@@ -9946,158 +10234,6 @@
           }
         },
         "required": ["note"]
-      },
-      "BillResponseDto": {
-        "type": "object",
-        "properties": {
-          "openingPaidAmount": {
-            "type": "number"
-          },
-          "openingReductionAmount": {
-            "type": "number"
-          },
-          "importBatchId": {
-            "type": "string",
-            "nullable": true
-          },
-          "historicalRef": {
-            "type": "string",
-            "nullable": true
-          },
-          "id": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
-          },
-          "confirmation": {
-            "type": "string",
-            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
-          },
-          "confirmationReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "billingCycleStart": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "periodEnd": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "settlementOffsetAmount": {
-            "type": "number"
-          },
-          "ref": {
-            "type": "string",
-            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
-          },
-          "name": {
-            "type": "string",
-            "description": "费用名称。"
-          },
-          "billingDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "实际出账日期"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属账期开始日"
-          },
-          "dueDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "应收截止日期"
-          },
-          "status": {
-            "type": "string",
-            "description": "账单状态：待收 / 待抄表 / 已结清 / 已作废 / 已核销",
-            "enum": [
-              "UNVERIFIED",
-              "UNPAID",
-              "PARTIAL",
-              "PENDING",
-              "REFUND_PENDING",
-              "PAID",
-              "VOID",
-              "WRITTEN_OFF"
-            ]
-          },
-          "source": {
-            "type": "string",
-            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
-            "enum": [
-              "HISTORY",
-              "INITIAL",
-              "PERIODIC",
-              "SETTLEMENT",
-              "DEPOSIT",
-              "WORK_ORDER",
-              "EXTRA"
-            ]
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "paidAmount": {
-            "type": "number"
-          },
-          "confirmedAmount": {
-            "type": "number"
-          },
-          "revision": {
-            "type": "number"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "openingPaidAmount",
-          "openingReductionAmount",
-          "id",
-          "leaseId",
-          "category",
-          "confirmation",
-          "billingCycleStart",
-          "periodEnd",
-          "settlementOffsetAmount",
-          "ref",
-          "name",
-          "billingDate",
-          "periodStart",
-          "dueDate",
-          "status",
-          "source",
-          "totalAmount",
-          "paidAmount",
-          "confirmedAmount",
-          "revision",
-          "createdAt",
-          "updatedAt"
-        ]
       },
       "UtilityReadingBatchItemDto": {
         "type": "object",

@@ -1,3 +1,5 @@
+import type { BillAdjustmentType } from './bill.entity';
+
 export enum AmountConfirmation {
   CONFIRMED = 'CONFIRMED',
   MISSING_READING = 'MISSING_READING',
@@ -39,6 +41,7 @@ export type ReceivableDraft = {
   confirmationReason?: string | null;
   adjustmentCheckoutId?: string | null;
   adjustsBillId?: string | null;
+  adjustmentType?: BillAdjustmentType | null;
   periodStart: Date;
   periodEnd: Date;
   note?: string | null;

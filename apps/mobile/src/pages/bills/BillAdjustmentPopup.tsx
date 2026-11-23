@@ -1,14 +1,20 @@
+import { useRef } from 'react';
 import { Button, Form, Popup, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
-import { Input } from '../../components/FieldControls';
+import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useBillsControllerAdjust,
+  useBillsControllerCreateDifference,
+  canCreateBillDifference,
+  billDifferenceOptions,
+  type CreateBillDifferenceDtoType,
   type BillDetailResponseDto,
 } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 
+/** 未结清单调整原额，已结清单追加关联差额单。 */
 export default function BillAdjustmentPopup({
   bill,
   visible,
@@ -21,19 +27,48 @@ export default function BillAdjustmentPopup({
   onChanged: () => void;
 }) {
   const queryClient = useQueryClient();
-  const adjustment = useBillsControllerAdjust({
+  const differenceMode = canCreateBillDifference(bill);
+  const requestId = useRef(crypto.randomUUID());
+  const handlers = {
     mutation: {
       onSuccess: async () => {
-        Toast.show({ icon: 'success', content: '账单金额调整已保存' });
+        Toast.show({
+          icon: 'success',
+          content: differenceMode
+            ? '差额单已生成，请办理收款或退付'
+            : '账单金额调整已保存',
+        });
+        requestId.current = crypto.randomUUID();
         onClose();
         onChanged();
         await invalidateBillQueries(queryClient);
       },
-      onError: (error) =>
+      onError: (error: unknown) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),
     },
-  });
-  const submit = (values: Record<string, string> & { reason: string }) => {
+  };
+  const adjustment = useBillsControllerAdjust(handlers);
+  const difference = useBillsControllerCreateDifference(handlers);
+  const pending = adjustment.isPending || difference.isPending;
+  /** 同一表单分别提交原单金额调整和已结清差额开单。 */
+  const submit = (values: {
+    amount: string;
+    reason: string;
+    type?: CreateBillDifferenceDtoType[];
+  }) => {
+    if (differenceMode) {
+      difference.mutate({
+        id: bill.id,
+        data: {
+          revision: bill.revision,
+          requestId: requestId.current,
+          type: values.type?.[0] ?? 'SUPPLEMENT',
+          amount: Number(values.amount),
+          reason: values.reason.trim(),
+        },
+      });
+      return;
+    }
     adjustment.mutate({
       id: bill.id,
       data: {
@@ -47,38 +82,58 @@ export default function BillAdjustmentPopup({
   return (
     <Popup
       visible={visible}
-      onClose={onClose}
-      onMaskClick={onClose}
+      onClose={pending ? undefined : onClose}
+      onMaskClick={pending ? undefined : onClose}
       bodyClassName={`${popupStyles.bottomSheetBody}`}
-      showCloseButton
+      showCloseButton={!pending}
       destroyOnClose
     >
       <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>调整账单金额</h2>
+        <h2 className={popupStyles.popupTitle}>
+          {differenceMode ? '开具差额调整单' : '调整账单金额'}
+        </h2>
         <p className={popupStyles.popupSubtitle}>
-          调整会保留历史记录；若已收金额超过调整后应收，后端会按规则生成待退义务。
+          {differenceMode
+            ? `原单 ${bill.ref} 已结清，金额已锁定。补收生成待收单；减免、退款生成待退单，需另行登记实际退付。`
+            : '调整保留历史记录；多收差额需另行登记退款。'}
         </p>
         <Form
-          initialValues={{ amount: String(bill.totalAmount) }}
+          initialValues={{
+            amount: differenceMode ? '' : String(bill.totalAmount),
+            type: ['SUPPLEMENT'],
+          }}
           onFinish={submit}
           footer={
             <Button
               block
               color="primary"
               type="submit"
-              loading={adjustment.isPending}
-              disabled={adjustment.isPending}
+              loading={pending}
+              disabled={pending}
             >
-              保存调整
+              {differenceMode ? '确认开具差额单' : '保存调整'}
             </Button>
           }
         >
+          {differenceMode && (
+            <Form.Item
+              name="type"
+              label="调整类型"
+              rules={[{ required: true }]}
+            >
+              <Selector options={billDifferenceOptions} />
+            </Form.Item>
+          )}
           <Form.Item
             name="amount"
-            label={bill.name}
+            label={differenceMode ? '本次差额（元）' : bill.name}
             rules={[{ required: true }]}
           >
-            <Input type="number" inputMode="decimal" min={0} />
+            <Input
+              type="number"
+              inputMode="decimal"
+              min={differenceMode ? 0.01 : 0}
+            />
           </Form.Item>
           <Form.Item
             name="reason"

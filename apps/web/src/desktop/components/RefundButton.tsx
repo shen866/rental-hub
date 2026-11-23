@@ -49,7 +49,8 @@ export default function RefundButton({
   };
   const billRefundMutation = useBillsControllerRecordRefund(mutationHandlers);
   const paymentRefundMutation = usePaymentsControllerRefund(mutationHandlers);
-  const isPaymentRefund = bill?.status === BillStatus.REFUND_PENDING;
+  const isPaymentRefund =
+    bill?.status === BillStatus.REFUND_PENDING && (bill?.totalAmount ?? 0) >= 0;
   const originalPayment = isPaymentRefund
     ? [...(bill.payments ?? [])]
         .filter((payment) => payment.amount > 0 && !payment.reversedAt)
