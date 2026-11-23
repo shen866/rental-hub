@@ -1,8 +1,5 @@
-import {
-  billName,
-  billBillingPeriodName,
-  billBillingMonth,
-} from '@rental-hub/api-client';
+import { billName } from '@rental-hub/api-client';
+import { billPeriodLabel } from './bill-period';
 import { BillStatus, type LeaseBillGroupDto } from '@rental-hub/api-client';
 import { formatDate, formatMoney } from './format';
 
@@ -14,7 +11,7 @@ export function buildBillShareText(group: LeaseBillGroupDto): string {
       bill.confirmedAmount - bill.paidAmount > 0,
   );
   const details = bills.flatMap((bill) => [
-    `【${billName(bill)} · ${billBillingMonth(bill).slice(0, 4)}年${billBillingPeriodName(bill)}】`,
+    `【${[billName(bill), billPeriodLabel(bill)].filter(Boolean).join(' · ')}】`,
     `  应收：${formatMoney(bill.totalAmount)}`,
     ...(bill.paidAmount > 0 ? [`  已收：${formatMoney(bill.paidAmount)}`] : []),
     `  待付：${formatMoney(bill.confirmedAmount - bill.paidAmount)}`,

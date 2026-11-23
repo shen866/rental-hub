@@ -19,6 +19,7 @@ import PaymentActionPopup from './PaymentActionPopup';
 import BillAdjustmentPopup from './BillAdjustmentPopup';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
+import styles from './BillActions.module.css';
 
 interface Props {
   bill: BillDetailResponseDto;
@@ -160,9 +161,13 @@ export default function BillActions({
             onClick={async () => {
               await Dialog.confirm({
                 title: voidConfirmation.title,
-                content: voidConfirmation.effects.map((effect) => (
-                  <p key={effect}>{effect}</p>
-                )),
+                content: (
+                  <div className={styles.voidConfirmation}>
+                    {voidConfirmation.effects.map((effect) => (
+                      <p key={effect}>{effect}</p>
+                    ))}
+                  </div>
+                ),
                 confirmText: '确认作废',
                 cancelText: '取消',
                 onConfirm: async () => {

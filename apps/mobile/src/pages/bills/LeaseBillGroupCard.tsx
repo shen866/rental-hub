@@ -1,10 +1,7 @@
+import { billPeriodLabel } from '../../lib/bill-period';
 import { Card } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
-import {
-  billName,
-  billBillingPeriodName,
-  type LeaseBillGroupDto,
-} from '@rental-hub/api-client';
+import { billName, type LeaseBillGroupDto } from '@rental-hub/api-client';
 import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -60,8 +57,10 @@ export default function LeaseBillGroupCard({
         <div className={recordStyles.recordList}>
           {group.unsettled.map((bill) => (
             <div className={recordStyles.recordRowDescription} key={bill.id}>
-              {billName(bill)} · {billBillingPeriodName(bill)} ·{' '}
-              {billStatusLabels[bill.status] ?? bill.status} ·{' '}
+              {[billName(bill), billPeriodLabel(bill)]
+                .filter(Boolean)
+                .join(' · ')}{' '}
+              · {billStatusLabels[bill.status] ?? bill.status} ·{' '}
               {formatMoney(bill.confirmedAmount - bill.paidAmount)}
             </div>
           ))}

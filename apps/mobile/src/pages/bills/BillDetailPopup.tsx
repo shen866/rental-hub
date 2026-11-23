@@ -1,11 +1,6 @@
 import BillRelatedBills from './BillRelatedBills';
-import { isBillAmountLocked } from '@rental-hub/api-client';
-import {
-  billTitle,
-  billSourceLabels,
-  billBillingPeriodName,
-  billBillingMonth,
-} from '@rental-hub/api-client';
+import { billTitle } from '@rental-hub/api-client';
+import { billDetailFields } from './bill-detail-fields';
 import { Popup } from 'antd-mobile';
 import { useState } from 'react';
 import {
@@ -16,7 +11,7 @@ import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import StatusTag from '../../components/StatusTag';
 import { billStatusLabels } from '../../lib/labels';
-import { formatDate, formatMoney } from '../../lib/format';
+import { formatMoney } from '../../lib/format';
 import BillActions from './BillActions';
 import BillDetailRecords from './BillDetailRecords';
 import { useAuth } from '../../auth/AuthContext';
@@ -26,7 +21,7 @@ import metricStyles from '../../styles/metric.module.css';
 import popupStyles from '../../styles/popup.module.css';
 import styles from './bill-detail.module.css';
 
-/** 账单详情弹层，包含明细、变更历史与核销记录。 */
+/** 账单详情弹层，包含明细、收款记录与折叠的变更历史。 */
 export default function BillDetailPopup({
   billId,
   onClose,
@@ -101,57 +96,7 @@ export default function BillDetailPopup({
                       label={billStatusLabels[bill.status]}
                     />
                   </div>
-                  <DescriptionList
-                    items={[
-                      { label: '账单编号', value: bill.ref },
-                      {
-                        label: '金额锁定',
-                        value: isBillAmountLocked(bill)
-                          ? '已锁定，通过关联差额单调整'
-                          : '未锁定',
-                      },
-                      { label: '调整原因 / 备注', value: bill.note ?? '—' },
-                      { label: '账期', value: billBillingPeriodName(bill) },
-                      {
-                        label: '账期年份',
-                        value: `${billBillingMonth(bill).slice(0, 4)}年`,
-                      },
-                      {
-                        label: '计费区间',
-                        value: `${formatDate(bill.periodStart)} ~ ${formatDate(bill.periodEnd)}`,
-                      },
-                      {
-                        label: '金额确认',
-                        value:
-                          bill.confirmation === 'CONFIRMED'
-                            ? '已确认'
-                            : (bill.confirmationReason ?? '待抄表'),
-                      },
-                      {
-                        label: '账单抵扣',
-                        value: formatMoney(bill.settlementOffsetAmount),
-                      },
-                      {
-                        label: '账单来源',
-                        value: bill.adjustmentType
-                          ? '差额调整单'
-                          : billSourceLabels[bill.source],
-                      },
-                      {
-                        label: '出账日期',
-                        value: formatDate(bill.billingDate),
-                      },
-                      { label: '应收截止', value: formatDate(bill.dueDate) },
-                      {
-                        label: '已结金额',
-                        value: formatMoney(bill.paidAmount),
-                      },
-                      {
-                        label: '可收金额',
-                        value: formatMoney(bill.collectibleAmount),
-                      },
-                    ]}
-                  />
+                  <DescriptionList items={billDetailFields(bill)} />
                 </div>
                 <BillRelatedBills
                   bill={bill}
