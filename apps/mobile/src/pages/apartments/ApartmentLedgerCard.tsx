@@ -5,7 +5,7 @@ import EntityMetrics from '../../components/EntityMetrics';
 import { formatMoney, formatPercent } from '../../lib/format';
 import styles from './ApartmentLedgerCard.module.css';
 
-/** 公寓经营卡片聚合账期核心指标，并进入单公寓对账。 */
+/** 公寓经营卡片聚合经营月份核心指标，并进入单公寓对账。 */
 export default function ApartmentLedgerCard({
   row,
   name,

@@ -7,7 +7,7 @@ import { summarizeDepositTransactions } from '../../common/utils/deposit.util';
 import { addMoney, roundMoney, subMoney } from '../../common/utils/money.util';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { BillCategory } from '../bills/entities/bill-item.entity';
+import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { rentMonthStart, rentalMonthIndex } from '../bills';
 import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
@@ -158,11 +158,11 @@ export class LedgerService {
             status: Not(In([BillStatus.VOID, BillStatus.UNVERIFIED])),
             lease: { roomId: In(roomIds) },
           },
-          relations: { lease: true, items: true },
+          relations: { lease: true },
         })
       : [];
-    const periodBillItems = bills.flatMap((bill) =>
-      bill.items
+    const periodReceivableDrafts = bills.flatMap((bill) =>
+      [bill]
         .filter(
           (item) =>
             item.category !== BillCategory.DEPOSIT &&
@@ -171,24 +171,24 @@ export class LedgerService {
         .map((item) => ({ bill, item })),
     );
     const actualReceivable = addMoney(
-      ...periodBillItems.map(({ item }) => item.amount),
+      ...periodReceivableDrafts.map(({ item }) => item.totalAmount),
     );
     const expected = this.expectedLeaseAmounts(leases, bills, start, end);
     const expectedReceivable = addMoney(expected.rent, expected.feeIncome);
     const receivable = addMoney(actualReceivable, expectedReceivable);
     const feeIncome = addMoney(
-      ...periodBillItems
+      ...periodReceivableDrafts
         .filter(({ item }) => item.category === BillCategory.FEE)
-        .map(({ item }) => item.amount),
+        .map(({ item }) => item.totalAmount),
       expected.feeIncome,
     );
     const writeOffLoss = addMoney(
-      ...periodBillItems
+      ...periodReceivableDrafts
         .filter(({ bill }) => bill.status === BillStatus.WRITTEN_OFF)
         .map(({ bill, item }) =>
           subMoney(
-            item.amount,
-            Math.min(Math.max(bill.paidAmount, 0), item.amount),
+            item.totalAmount,
+            Math.min(Math.max(bill.paidAmount, 0), item.totalAmount),
           ),
         ),
     );
@@ -225,9 +225,9 @@ export class LedgerService {
     const payable = roundMoney((actualPayable + expectedPayable) * costRatio);
     const utilityDiff = roundMoney(
       subMoney(
-        periodBillItems
+        periodReceivableDrafts
           .filter(({ item }) => item.category === BillCategory.UTILITY)
-          .reduce((sum, { item }) => addMoney(sum, item.amount), 0),
+          .reduce((sum, { item }) => addMoney(sum, item.totalAmount), 0),
         periodExpenseItems
           .filter((item) => item.category === ExpenseCategory.UTILITY)
           .reduce((sum, item) => addMoney(sum, item.amount), 0) * costRatio,
@@ -360,7 +360,7 @@ export class LedgerService {
             !cursor.isAfter(dayjs.utc(lease.endDate), 'day')) &&
           !cursor.isBefore(dayjs.utc(lease.startDate), 'day')
         ) {
-          const hasRent = this.hasBillItem(
+          const hasRent = this.hasReceivableDraft(
             bills,
             lease.id,
             '房租',
@@ -370,7 +370,7 @@ export class LedgerService {
           if (!hasRent) rent = addMoney(rent, lease.rentAmount);
           for (const fee of lease.fees ?? []) {
             if (
-              !this.hasBillItem(
+              !this.hasReceivableDraft(
                 bills,
                 lease.id,
                 fee.name,
@@ -461,7 +461,7 @@ export class LedgerService {
     return { cost: roundMoney(cost), days };
   }
 
-  private hasBillItem(
+  private hasReceivableDraft(
     bills: Bill[],
     leaseId: string,
     name: string,
@@ -472,7 +472,7 @@ export class LedgerService {
       (bill) =>
         bill.leaseId === leaseId &&
         bill.status !== BillStatus.VOID &&
-        bill.items.some(
+        [bill].some(
           (item) =>
             item.name === name &&
             item.category === category &&

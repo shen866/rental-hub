@@ -19,7 +19,6 @@ import { BillingDueJob } from './services/billing-due.job';
 import { MeterReadingsService } from './services/meter-readings.service';
 import { PaymentsService } from './services/payments.service';
 import { SettlementBillService } from './services/settlement-bill.service';
-import { BillItem } from './entities/bill-item.entity';
 import { Bill } from './entities/bill.entity';
 import { MeterReading } from './entities/meter-reading.entity';
 import { Payment } from './entities/payment.entity';
@@ -50,7 +49,6 @@ import { PaymentsController } from './controllers/payments.controller';
       BillRefund,
       BillAudit,
       Bill,
-      BillItem,
       Payment,
       PaymentAllocation,
       PaymentRefund,

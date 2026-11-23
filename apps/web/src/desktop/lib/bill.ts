@@ -1,20 +1,20 @@
 import dayjs from 'dayjs';
 import {
-  BillItemCategory,
-  BillItemConfirmation,
+  BillCategory,
+  BillConfirmation,
   BillSource,
   BillStatus,
-  receivableItemClassification,
   type Bill,
 } from '@rental-hub/api-client';
 import { createElement, type ReactNode } from 'react';
-import { BILL_SOURCE, enumLabel } from '../constants/enums';
 import { formatAmount } from './format';
 
 /** 账单是否未结清（UNPAID / PENDING 待抄表）；UNVERIFIED 待核实账单不计入待收 */
 export function isUnsettled(bill: Bill): boolean {
   return (
-    bill.status === BillStatus.UNPAID || bill.status === BillStatus.PENDING
+    bill.status === BillStatus.UNPAID ||
+    bill.status === BillStatus.PARTIAL ||
+    bill.status === BillStatus.PENDING
   );
 }
 
@@ -23,13 +23,10 @@ export function isUnverifiedBill(bill: Bill): boolean {
   return bill.status === BillStatus.UNVERIFIED;
 }
 
-/** 账单是否可补录读数：PENDING 待抄表且含水电条目（补录需要按水电条目的计费区间写读数） */
+/** 账单是否可补录读数：PENDING 待抄表且为水电账单 */
 export function isBackfillablePendingBill(bill: Bill): boolean {
   return (
-    bill.status === BillStatus.PENDING &&
-    (bill.items ?? []).some(
-      (item) => item.category === BillItemCategory.UTILITY,
-    )
+    bill.status === BillStatus.PENDING && bill.category === BillCategory.UTILITY
   );
 }
 
@@ -37,27 +34,17 @@ export function isBackfillablePendingBill(bill: Bill): boolean {
 export type PendingReadingReason = 'MISSING_READING' | 'INVALID_READING';
 
 /**
- * 待抄表账单的待处理原因：水电条目中存在读数异常（本期小于上期）→ 需更正；
- * 否则存在缺读数条目 → 需补录；非待抄表或无水电站问题返回 null。
+ * 待抄表账单的待处理原因：水电账单存在读数异常（本期小于上期）→ 需更正；
+ * 否则缺少读数 → 需补录；非待抄表或没有水电读数问题返回 null。
  */
 export function pendingReadingReason(
-  bill: Pick<Bill, 'status' | 'items'>,
+  bill: Pick<Bill, 'status' | 'category' | 'confirmation'>,
 ): PendingReadingReason | null {
   if (bill.status !== BillStatus.PENDING) return null;
-  const utility = (bill.items ?? []).filter(
-    (item) => item.category === BillItemCategory.UTILITY,
-  );
-  if (
-    utility.some(
-      (item) => item.confirmation === BillItemConfirmation.INVALID_READING,
-    )
-  )
+  if (bill.category !== BillCategory.UTILITY) return null;
+  if (bill.confirmation === BillConfirmation.INVALID_READING)
     return 'INVALID_READING';
-  if (
-    utility.some(
-      (item) => item.confirmation === BillItemConfirmation.MISSING_READING,
-    )
-  )
+  if (bill.confirmation === BillConfirmation.MISSING_READING)
     return 'MISSING_READING';
   return null;
 }
@@ -96,44 +83,13 @@ export function overdueDays(bill: Bill): number {
   return dayjs().diff(dayjs(bill.dueDate), 'day');
 }
 
-export { receivableName as billName } from '@rental-hub/api-client';
+export { billName, billBillingPeriodName } from '@rental-hub/api-client';
 
-/**
- * 首期/周期账单的费用账期文案：取租金条目的费用区间（跨月显示「YYYY-MM~YYYY-MM」），
- * 缺失回退出账日期所在月；其他来源无账期概念返回 null。
- */
-export function billPeriodLabel(
-  bill: Pick<Bill, 'source' | 'billingDate' | 'items'>,
-): string | null {
-  if (bill.source !== BillSource.INITIAL && bill.source !== BillSource.PERIODIC)
-    return null;
-  const rent = (bill.items ?? []).find(
-    (item) => item.category === BillItemCategory.RENT,
-  );
-  const start = rent?.periodStart
-    ? dayjs(rent.periodStart)
-    : dayjs(bill.billingDate);
-  const end = rent?.periodEnd ? dayjs(rent.periodEnd) : start;
-  const startMonth = start.format('YYYY-MM');
-  const endMonth = end.format('YYYY-MM');
-  return startMonth === endMonth ? startMonth : `${startMonth}~${endMonth}`;
-}
-
-/** 账单内容摘要：按 category 聚合展示（押金合并口径下多笔押金条目聚合为「押金」），无条目时回退到 source 标签 */
+/** 账单内容摘要：展示本账单的名称与金额 */
 export function renderBillContent(bill: Bill): ReactNode {
-  const items = bill.items ?? [];
-  if (!items.length) return enumLabel(BILL_SOURCE, bill.source);
-  const order = ['RENT', 'FEE', 'UTILITY', 'DEPOSIT', 'REPAIR', 'OTHER'];
-  const sorted = [...items].sort(
-    (a, b) => order.indexOf(a.category) - order.indexOf(b.category),
+  return createElement(
+    'span',
+    null,
+    `${bill.name} ${formatAmount(bill.totalAmount)}`,
   );
-  const totals = new Map<string, number>();
-  for (const item of sorted) {
-    const label = receivableItemClassification(item, bill.source);
-    totals.set(label, (totals.get(label) ?? 0) + item.amount);
-  }
-  const parts = [...totals].map(
-    ([label, amount]) => `${label} ${formatAmount(amount)}`,
-  );
-  return createElement('span', null, parts.join(' ＋ '));
 }

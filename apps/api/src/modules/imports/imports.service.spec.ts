@@ -479,7 +479,7 @@ describe('ImportsService.exportSystemData', () => {
     );
     expect(repos.get(Bill)!.find).toHaveBeenCalledWith(
       expect.objectContaining({
-        relations: expect.objectContaining({ items: true }),
+        relations: expect.objectContaining({ lease: expect.anything() }),
         take: 500,
       }),
     );

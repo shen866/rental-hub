@@ -1933,10 +1933,10 @@
             }
           },
           {
-            "name": "period",
+            "name": "billingMonth",
             "required": false,
             "in": "query",
-            "description": "账期月份（YYYY-MM），按 periodStart 归属月份过滤",
+            "description": "账期月份（YYYY-MM），按交租日所在月份过滤",
             "schema": {
               "pattern": "^\\d{4}-\\d{2}$",
               "type": "string"
@@ -2280,6 +2280,108 @@
             "description": ""
           }
         },
+        "tags": ["Bills"]
+      }
+    },
+    "/api/v1/staff/bills/billing-periods": {
+      "get": {
+        "operationId": "BillsController_billingPeriods",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "description": "每页条数",
+            "schema": {
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键词：模糊匹配房间号或租客姓名",
+            "schema": {
+              "maxLength": 50,
+              "type": "string"
+            }
+          },
+          {
+            "name": "apartmentId",
+            "required": false,
+            "in": "query",
+            "description": "按公寓过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "leaseId",
+            "required": false,
+            "in": "query",
+            "description": "按租约过滤",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "billingMonth",
+            "required": false,
+            "in": "query",
+            "description": "账期月份（YYYY-MM），按交租日所在月份过滤",
+            "schema": {
+              "pattern": "^\\d{4}-\\d{2}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "excludeSource",
+            "required": false,
+            "in": "query",
+            "description": "排除某来源的账单（如账单收款页排除退租结算单）",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "HISTORY",
+                "INITIAL",
+                "PERIODIC",
+                "SETTLEMENT",
+                "DEPOSIT",
+                "WORK_ORDER",
+                "EXTRA"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedBillingPeriodDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "按交租月份汇总账期；收款与调整直接操作账单",
         "tags": ["Bills"]
       }
     },
@@ -8155,12 +8257,7 @@
           "billId": {
             "type": "string",
             "nullable": true,
-            "description": "关联的押金账单（独立押金账单为存量口径；新口径为首期周期账单）"
-          },
-          "itemId": {
-            "type": "string",
-            "nullable": true,
-            "description": "账单内的押金条目（首期合并口径下定位条目、收款分摊与退租清算使用）"
+            "description": "直接关联的押金账单"
           },
           "type": {
             "type": "string",
@@ -8503,6 +8600,187 @@
           "createdAt"
         ]
       },
+      "Bill": {
+        "type": "object",
+        "properties": {
+          "openingPaidAmount": {
+            "type": "number",
+            "description": "历史累计已收：不创建虚构收款流水，不计入导入当日收入。"
+          },
+          "importBatchId": {
+            "type": "string",
+            "nullable": true
+          },
+          "historicalRef": {
+            "type": "string",
+            "nullable": true
+          },
+          "openingReductionAmount": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string"
+          },
+          "leaseId": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string",
+            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001），按出账月份内取最小空缺序号；\n在用账单（未软删）内唯一，软删账单的编号可复用。详见 utils/bill-ref。"
+          },
+          "name": {
+            "type": "string",
+            "description": "费用名称，如租金、水费、电费、管理费。"
+          },
+          "category": {
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"],
+            "type": "string"
+          },
+          "confirmation": {
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"],
+            "type": "string"
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingCycleStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "出账所属周期，仅用于汇总和自动出账幂等；费用周期单独记录。"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "adjustmentCheckoutId": {
+            "type": "string",
+            "nullable": true
+          },
+          "adjustsBillId": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingDate": {
+            "format": "date-time",
+            "type": "string",
+            "description": "实际出账日期"
+          },
+          "periodStart": {
+            "format": "date-time",
+            "type": "string",
+            "description": "费用所属账期开始日，周期账单幂等与经营指标均以此为口径"
+          },
+          "dueDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "应收截止日期"
+          },
+          "status": {
+            "enum": [
+              "UNVERIFIED",
+              "UNPAID",
+              "PARTIAL",
+              "PENDING",
+              "REFUND_PENDING",
+              "PAID",
+              "VOID",
+              "WRITTEN_OFF"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
+            "enum": [
+              "HISTORY",
+              "INITIAL",
+              "PERIODIC",
+              "SETTLEMENT",
+              "DEPOSIT",
+              "WORK_ORDER",
+              "EXTRA"
+            ],
+            "type": "string"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "confirmedAmount": {
+            "type": "number",
+            "description": "本费用已确认的应收金额，待抄表时为零。"
+          },
+          "settlementOffsetAmount": {
+            "type": "number",
+            "description": "退租费用之间的非现金抵扣，组内合计为零；不计入实收现金。"
+          },
+          "revision": {
+            "type": "number"
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "lease": {
+            "$ref": "#/components/schemas/Lease"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
+          },
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocation"
+            }
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "openingPaidAmount",
+          "openingReductionAmount",
+          "id",
+          "leaseId",
+          "ref",
+          "name",
+          "category",
+          "confirmation",
+          "billingCycleStart",
+          "periodEnd",
+          "billingDate",
+          "periodStart",
+          "dueDate",
+          "status",
+          "source",
+          "totalAmount",
+          "paidAmount",
+          "confirmedAmount",
+          "settlementOffsetAmount",
+          "revision",
+          "lease",
+          "payments",
+          "allocations",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "Payment": {
         "type": "object",
         "properties": {
@@ -8623,233 +8901,6 @@
           "lease",
           "allocations",
           "recordedBy",
-          "createdAt"
-        ]
-      },
-      "Bill": {
-        "type": "object",
-        "properties": {
-          "openingPaidAmount": {
-            "type": "number",
-            "description": "历史累计已收：不创建虚构收款流水，不计入导入当日收入。"
-          },
-          "importBatchId": {
-            "type": "string",
-            "nullable": true
-          },
-          "historicalRef": {
-            "type": "string",
-            "nullable": true
-          },
-          "openingReductionAmount": {
-            "type": "number"
-          },
-          "id": {
-            "type": "string"
-          },
-          "leaseId": {
-            "type": "string"
-          },
-          "ref": {
-            "type": "string",
-            "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001），按出账月份内取最小空缺序号；\n在用账单（未软删）内唯一，软删账单的编号可复用。详见 utils/bill-ref。"
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "账单名称：按来源语义命名——首期账单「首期账单」、周期账单「YYYY-MM 账期」、\n退租结算「退租结算」、押金账单取押金条目名（如「房间押金」）、外部导入「外部导入账单」。\n详见 utils/bill-name。"
-          },
-          "billingDate": {
-            "format": "date-time",
-            "type": "string",
-            "description": "实际出账日期"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属账期开始日，周期账单幂等与经营指标均以此为口径"
-          },
-          "dueDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "应收截止日期"
-          },
-          "status": {
-            "enum": [
-              "UNVERIFIED",
-              "UNPAID",
-              "PARTIAL",
-              "PENDING",
-              "REFUND_PENDING",
-              "PAID",
-              "VOID",
-              "WRITTEN_OFF"
-            ],
-            "type": "string"
-          },
-          "source": {
-            "description": "账单来源：外部导入 / 首期 / 周期 / 退租轧差结算 / 押金 / 工单 / 合同外费用",
-            "enum": [
-              "HISTORY",
-              "INITIAL",
-              "PERIODIC",
-              "SETTLEMENT",
-              "DEPOSIT",
-              "WORK_ORDER",
-              "EXTRA"
-            ],
-            "type": "string"
-          },
-          "totalAmount": {
-            "type": "number"
-          },
-          "paidAmount": {
-            "type": "number"
-          },
-          "confirmedAmount": {
-            "type": "number",
-            "description": "已确认项目合计，收款上限的唯一金额来源。"
-          },
-          "revision": {
-            "type": "number"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "lease": {
-            "$ref": "#/components/schemas/Lease"
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillItem"
-            }
-          },
-          "payments": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Payment"
-            }
-          },
-          "allocations": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PaymentAllocation"
-            }
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "openingPaidAmount",
-          "openingReductionAmount",
-          "id",
-          "leaseId",
-          "ref",
-          "billingDate",
-          "periodStart",
-          "dueDate",
-          "status",
-          "source",
-          "totalAmount",
-          "paidAmount",
-          "confirmedAmount",
-          "revision",
-          "lease",
-          "items",
-          "payments",
-          "allocations",
-          "createdAt",
-          "updatedAt"
-        ]
-      },
-      "BillItem": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "billId": {
-            "type": "string"
-          },
-          "category": {
-            "type": "string",
-            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
-          },
-          "name": {
-            "type": "string",
-            "description": "展示名称，如「租金」「水费」"
-          },
-          "amount": {
-            "type": "number"
-          },
-          "confirmation": {
-            "type": "string",
-            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
-          },
-          "confirmationReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "adjustmentCheckoutId": {
-            "type": "string",
-            "nullable": true,
-            "description": "退租结算账单内租金调整条目关联的验收单（幂等防重）；撤销随整张结算账单作废"
-          },
-          "adjustsItemId": {
-            "type": "string",
-            "nullable": true,
-            "description": "被调整的原始租金明细"
-          },
-          "periodStart": {
-            "format": "date-time",
-            "type": "string",
-            "description": "费用所属周期"
-          },
-          "periodEnd": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "note": {
-            "type": "string",
-            "nullable": true
-          },
-          "bill": {
-            "$ref": "#/components/schemas/Bill"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "deletedAt": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "required": [
-          "id",
-          "billId",
-          "category",
-          "name",
-          "amount",
-          "confirmation",
-          "periodStart",
-          "periodEnd",
-          "bill",
           "createdAt"
         ]
       },
@@ -9311,6 +9362,60 @@
           "createdAt"
         ]
       },
+      "BillingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "leaseId": {
+            "type": "string"
+          },
+          "billingMonth": {
+            "type": "string",
+            "description": "交租日所在月份（YYYY-MM），年份是账期身份的一部分。"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "collectibleAmount": {
+            "type": "number"
+          },
+          "pendingCount": {
+            "type": "number"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Bill"
+            }
+          }
+        },
+        "required": [
+          "leaseId",
+          "billingMonth",
+          "totalAmount",
+          "paidAmount",
+          "collectibleAmount",
+          "pendingCount",
+          "bills"
+        ]
+      },
+      "PaginatedBillingPeriodDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BillingPeriodDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "required": ["items", "total"]
+      },
       "BillPaymentResponseDto": {
         "type": "object",
         "properties": {
@@ -9447,18 +9552,6 @@
           "refundAvailable": {
             "type": "number"
           },
-          "unconfirmedItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillItem"
-            }
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillItem"
-            }
-          },
           "payments": {
             "type": "array",
             "items": {
@@ -9489,14 +9582,36 @@
           "leaseId": {
             "type": "string"
           },
+          "category": {
+            "type": "string",
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingCycleStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "settlementOffsetAmount": {
+            "type": "number"
+          },
           "ref": {
             "type": "string",
             "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
           },
           "name": {
             "type": "string",
-            "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
+            "description": "费用名称。"
           },
           "billingDate": {
             "format": "date-time",
@@ -9574,15 +9689,19 @@
         "required": [
           "collectibleAmount",
           "refundAvailable",
-          "unconfirmedItems",
-          "items",
           "payments",
           "isOverdue",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
           "leaseId",
+          "category",
+          "confirmation",
+          "billingCycleStart",
+          "periodEnd",
+          "settlementOffsetAmount",
           "ref",
+          "name",
           "billingDate",
           "periodStart",
           "dueDate",
@@ -9596,20 +9715,6 @@
           "updatedAt"
         ]
       },
-      "AdjustBillItemDto": {
-        "type": "object",
-        "properties": {
-          "itemId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "amount": {
-            "type": "number",
-            "minimum": 0
-          }
-        },
-        "required": ["itemId", "amount"]
-      },
       "AdjustBillDto": {
         "type": "object",
         "properties": {
@@ -9622,15 +9727,12 @@
             "minLength": 1,
             "maxLength": 1000
           },
-          "items": {
-            "minItems": 1,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AdjustBillItemDto"
-            }
+          "amount": {
+            "type": "number",
+            "minimum": 0
           }
         },
-        "required": ["revision", "reason", "items"]
+        "required": ["revision", "reason", "amount"]
       },
       "BillAudit": {
         "type": "object",
@@ -9684,18 +9786,6 @@
           "refundAvailable": {
             "type": "number"
           },
-          "unconfirmedItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillItem"
-            }
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/BillItem"
-            }
-          },
           "openingPaidAmount": {
             "type": "number"
           },
@@ -9716,14 +9806,36 @@
           "leaseId": {
             "type": "string"
           },
+          "category": {
+            "type": "string",
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingCycleStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "settlementOffsetAmount": {
+            "type": "number"
+          },
           "ref": {
             "type": "string",
             "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
           },
           "name": {
             "type": "string",
-            "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
+            "description": "费用名称。"
           },
           "billingDate": {
             "format": "date-time",
@@ -9801,13 +9913,17 @@
         "required": [
           "collectibleAmount",
           "refundAvailable",
-          "unconfirmedItems",
-          "items",
           "openingPaidAmount",
           "openingReductionAmount",
           "id",
           "leaseId",
+          "category",
+          "confirmation",
+          "billingCycleStart",
+          "periodEnd",
+          "settlementOffsetAmount",
           "ref",
+          "name",
           "billingDate",
           "periodStart",
           "dueDate",
@@ -9854,14 +9970,36 @@
           "leaseId": {
             "type": "string"
           },
+          "category": {
+            "type": "string",
+            "enum": ["RENT", "UTILITY", "FEE", "REPAIR", "DEPOSIT", "OTHER"]
+          },
+          "confirmation": {
+            "type": "string",
+            "enum": ["CONFIRMED", "MISSING_READING", "INVALID_READING"]
+          },
+          "confirmationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "billingCycleStart": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "periodEnd": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "settlementOffsetAmount": {
+            "type": "number"
+          },
           "ref": {
             "type": "string",
             "description": "账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001）"
           },
           "name": {
             "type": "string",
-            "nullable": true,
-            "description": "账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、\n退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；\n存量数据可能为空"
+            "description": "费用名称。"
           },
           "billingDate": {
             "format": "date-time",
@@ -9941,7 +10079,13 @@
           "openingReductionAmount",
           "id",
           "leaseId",
+          "category",
+          "confirmation",
+          "billingCycleStart",
+          "periodEnd",
+          "settlementOffsetAmount",
           "ref",
+          "name",
           "billingDate",
           "periodStart",
           "dueDate",
@@ -9963,24 +10107,16 @@
             "description": "待补录的账单 id",
             "format": "uuid"
           },
-          "previousWater": {
+          "previousReading": {
             "type": "number",
             "minimum": 0
           },
-          "currentWater": {
-            "type": "number",
-            "minimum": 0
-          },
-          "previousPower": {
-            "type": "number",
-            "minimum": 0
-          },
-          "currentPower": {
+          "currentReading": {
             "type": "number",
             "minimum": 0
           }
         },
-        "required": ["billId", "currentWater", "currentPower"]
+        "required": ["billId", "currentReading"]
       },
       "ApplyUtilityReadingsBatchDto": {
         "type": "object",
@@ -10019,53 +10155,41 @@
       "UtilityReadingContextDto": {
         "type": "object",
         "properties": {
-          "currentMonth": {
+          "meterType": {
             "type": "string",
-            "description": "本期读数归属月份（YYYY-MM，出账日所在月）"
+            "enum": ["WATER", "POWER"]
+          },
+          "currentMonth": {
+            "type": "string"
           },
           "previousMonth": {
-            "type": "string",
-            "description": "上期读数归属月份（YYYY-MM，前推一个付款周期）"
+            "type": "string"
           },
-          "previousWater": {
+          "previousReading": {
             "type": "number",
-            "nullable": true,
-            "description": "上期水表读数（数据库未记录时为 null）"
-          },
-          "previousPower": {
-            "type": "number",
-            "nullable": true,
-            "description": "上期电表读数（数据库未记录时为 null）"
+            "nullable": true
           }
         },
         "required": [
+          "meterType",
           "currentMonth",
           "previousMonth",
-          "previousWater",
-          "previousPower"
+          "previousReading"
         ]
       },
       "UtilityReadingDto": {
         "type": "object",
         "properties": {
-          "previousWater": {
+          "previousReading": {
             "type": "number",
             "minimum": 0
           },
-          "currentWater": {
-            "type": "number",
-            "minimum": 0
-          },
-          "previousPower": {
-            "type": "number",
-            "minimum": 0
-          },
-          "currentPower": {
+          "currentReading": {
             "type": "number",
             "minimum": 0
           }
         },
-        "required": ["currentWater", "currentPower"]
+        "required": ["currentReading"]
       },
       "RecordRefundDto": {
         "type": "object",
@@ -11800,10 +11924,12 @@
             "type": "string",
             "description": "清算单 id（SETTLED 只读快照）"
           },
-          "settlementBillId": {
-            "type": "string",
-            "nullable": true,
-            "description": "退租轧差结算账单 id；无任何结算条目时为 null"
+          "settlementBillIds": {
+            "description": "退租轧差结算账单 id；无任何结算条目时为 null",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "settlementNetAmount": {
             "type": "number",
@@ -11873,7 +11999,7 @@
           "leaseId",
           "checkoutId",
           "settlementId",
-          "settlementBillId",
+          "settlementBillIds",
           "settlementNetAmount",
           "isEarly",
           "terminationReason",
@@ -12163,10 +12289,12 @@
             "nullable": true,
             "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
           },
-          "settlementBillId": {
-            "type": "string",
-            "nullable": true,
-            "description": "退租轧差结算账单 id（租客侧；作废重算时联动作废）"
+          "settlementBillIds": {
+            "description": "本次退租逐项费用单，原子作废与结清。",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "lease": {
             "nullable": true,
@@ -12202,6 +12330,7 @@
           "id",
           "status",
           "damageDeduction",
+          "settlementBillIds",
           "createdAt",
           "updatedAt"
         ]
@@ -14161,7 +14290,7 @@
           },
           "feeIncome": {
             "type": "number",
-            "description": "所有按期附加费及已出账服务费收入，按费用账期汇总。"
+            "description": "所有按期附加费及已出账服务费收入，按费用账期。"
           },
           "vacancyCost": {
             "type": "number",
@@ -14252,7 +14381,7 @@
           },
           "feeIncome": {
             "type": "number",
-            "description": "所有按期附加费及已出账服务费收入，按费用账期汇总。"
+            "description": "所有按期附加费及已出账服务费收入，按费用账期。"
           },
           "vacancyCost": {
             "type": "number",

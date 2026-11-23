@@ -6,7 +6,10 @@ import {
   subMoney,
 } from '../../../common/utils/money.util';
 import { SettlementBillService } from '../../bills';
-import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
+import {
+  BillCategory,
+  ReceivableDraft,
+} from '../../bills/entities/receivable.types';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   DepositStatus,
@@ -71,7 +74,7 @@ export class DepositSettlementService {
     }
 
     const deposits = await this.depositService.findByLeaseId(lease.id, manager);
-    const items: Array<Partial<BillItem>> = [];
+    const items: Array<Partial<ReceivableDraft>> = [];
     let refundedAmount = 0;
     for (const deposit of deposits) {
       if (deferRefund && deposit.type === DepositType.ROOM) continue;

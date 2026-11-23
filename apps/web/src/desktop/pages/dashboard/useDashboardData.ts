@@ -24,7 +24,7 @@ export interface UpcomingBillingSummary {
 }
 
 /**
- * 工作台数据源：账期切换 + 台账概览 / 账单逾期与待收 / 拿房合同到期 /
+ * 工作台数据源：经营月份切换 + 台账概览 / 账单逾期与待收 / 拿房合同到期 /
  * 抄表任务 / 本月实收，统一在此聚合，页面与横幅组件只消费派生结果
  */
 export function useDashboardData() {

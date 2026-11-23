@@ -11,7 +11,7 @@ import { formatDate, formatMoney } from '../../lib/format';
 import { expenseStatusLabels } from '../../lib/labels';
 import styles from './ExpenseCard.module.css';
 
-/** 全宽应付账单卡片，突出付款对象、账期金额和付款状态。 */
+/** 全宽应付账单卡片，突出付款对象、计费区间金额和付款状态。 */
 export default function ExpenseCard({
   expense,
   onOpen,

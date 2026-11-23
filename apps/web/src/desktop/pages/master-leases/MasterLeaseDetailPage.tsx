@@ -111,8 +111,8 @@ export default function MasterLeaseDetailPage() {
         tags={<EnumStatusTag map={MASTER_LEASE_STATUS} value={lease.status} />}
         sub={
           <>
-            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} · 账期{' '}
-            {enumLabel(RENT_CYCLE, lease.rentCycle)} · 整租租金{' '}
+            {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)} ·
+            支付周期 {enumLabel(RENT_CYCLE, lease.rentCycle)} · 整租租金{' '}
             {formatAmount(lease.rentAmount)}
           </>
         }
@@ -164,7 +164,7 @@ export default function MasterLeaseDetailPage() {
                   <Descriptions.Item label="起止日期">
                     {formatDate(lease.startDate)} ~ {formatDate(lease.endDate)}
                   </Descriptions.Item>
-                  <Descriptions.Item label="账期">
+                  <Descriptions.Item label="支付周期">
                     {enumLabel(RENT_CYCLE, lease.rentCycle)}
                   </Descriptions.Item>
                   <Descriptions.Item label="整租租金">

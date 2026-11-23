@@ -57,7 +57,7 @@ export default function FlowRecord({
           { label: '账单名称', value: receipt.name },
           { label: '公寓房间', value: location || '—' },
           { label: '租客', value: tenant || '—' },
-          { label: '费用分类', value: receipt.classification },
+          { label: '账单分类', value: receipt.classification },
           { label: '账单来源', value: receipt.source },
         ]
       : [{ label: '费用', value: subject }]),

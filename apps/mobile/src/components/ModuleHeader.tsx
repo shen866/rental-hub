@@ -13,7 +13,7 @@ const modules = {
     { path: '/work-orders', label: '工单' },
   ],
   finance: [
-    { path: '/bills', label: '应收账单' },
+    { path: '/bills', label: '账单' },
     { path: '/expenses', label: '应付支出' },
     { path: '/payments', label: '收支流水' },
   ],

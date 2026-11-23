@@ -62,7 +62,7 @@ export default function LeaseChargeModal({
         });
     },
     onSuccess: async () => {
-      void message.success(charge ? '后续月费已调整' : '已登记并生成费用账单');
+      void message.success(charge ? '后续月费已调整' : '已登记并生成账单');
       onClose();
       await client.invalidateQueries();
     },
@@ -84,7 +84,7 @@ export default function LeaseChargeModal({
         <p>
           {charge
             ? '仅调整未出账月份，已有账单保持原金额。'
-            : '首月按账期实际天数计算，后续每月随房租收取；已收不退。'}
+            : '首月按租赁月实际天数计算，后续每月随房租收取；已收不退。'}
         </p>
       )}
       <Form<ChargeFormValues>

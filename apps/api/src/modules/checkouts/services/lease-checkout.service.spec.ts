@@ -50,7 +50,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
   });
 
   describe('terminateLease（退租轧差结算编排）', () => {
-    it('完整结算：租金/水电/押金/定损合并为一张轧差结算账单，快照与状态置终', async () => {
+    it('完整结算：租金/水电/押金/定损分别生成账单并抵扣，快照与状态置终', async () => {
       harness.repos.lease.findOne.mockResolvedValue(buildLease());
       harness.rentSettlement.buildSettlementItems.mockResolvedValue(
         emptyRentResult({
@@ -111,7 +111,10 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
           dueDate: utc('2025-03-15'),
         }),
       );
-      const items = harness.repos.billItem.save.mock.calls[0][0] as Array<{
+      const items = harness.repos.bill.save.mock.calls.map(([bill]) => ({
+        ...bill,
+        amount: bill.totalAmount,
+      })) as Array<{
         name: string;
         amount: number;
       }>;
@@ -150,7 +153,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
-          settlementBillId: expect.any(String),
+          settlementBillIds: expect.any(Array),
         }),
       );
       expect(harness.repos.room.update).toHaveBeenCalledWith(
@@ -177,11 +180,11 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
       );
 
       expect(harness.repos.bill.save).not.toHaveBeenCalled();
-      expect(result.settlementBillId).toBeNull();
+      expect(result.settlementBillIds).toEqual([]);
       expect(result.settlementNetAmount).toBe(0);
       expect(harness.repos.checkout.update).toHaveBeenCalledWith(
         expect.objectContaining({ status: CheckoutStatus.INSPECTED }),
-        expect.objectContaining({ settlementBillId: null }),
+        expect.objectContaining({ settlementBillIds: [] }),
       );
     });
 
@@ -282,8 +285,10 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
             landlordCompensationAmount: compensation,
           }),
         );
-        const items = (harness.repos.billItem.save.mock.calls[0]?.[0] ??
-          []) as Array<{
+        const items = harness.repos.bill.save.mock.calls.map(([bill]) => ({
+          ...bill,
+          amount: bill.totalAmount,
+        })) as Array<{
           name: string;
           amount: number;
         }>;
@@ -452,7 +457,7 @@ describe('LeaseCheckoutService（租客侧退租结算编排）', () => {
         expect.objectContaining({ id: 'c9', status: CheckoutStatus.INSPECTED }),
         expect.objectContaining({
           status: CheckoutStatus.SETTLED,
-          settlementBillId: expect.any(String),
+          settlementBillIds: expect.any(Array),
         }),
       );
       // 结算完成时才终止租约、释放房间

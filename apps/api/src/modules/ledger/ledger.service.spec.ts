@@ -1,7 +1,7 @@
 import { DataSource } from 'typeorm';
 import { Apartment } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { BillCategory } from '../bills/entities/bill-item.entity';
+import { BillCategory } from '../bills/entities/receivable.types';
 import { Bill, BillSource, BillStatus } from '../bills/entities/bill.entity';
 import { DepositTransactionType } from '../leases/entities/deposit-transaction.entity';
 import { Deposit } from '../leases/entities/deposit.entity';
@@ -31,20 +31,10 @@ describe('LedgerService historical snapshots', () => {
       totalAmount: 1000,
       paidAmount: 200,
       lease: { importHandover: null },
-      items: [
-        {
-          category: BillCategory.RENT,
-          amount: 900,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-        {
-          category: BillCategory.UTILITY,
-          amount: 100,
-          periodStart: utc('2025-01-01'),
-          periodEnd: utc('2025-01-31'),
-        },
-      ],
+      category: BillCategory.RENT,
+      name: '房租',
+      periodStart: utc('2025-01-01'),
+      periodEnd: utc('2025-01-31'),
     };
     const historicalLease = {
       id: 'l1',
@@ -154,7 +144,22 @@ describe('LedgerService historical snapshots', () => {
         },
       ],
       [MasterLease, { find: jest.fn().mockResolvedValue([masterLease]) }],
-      [Bill, { find: jest.fn().mockResolvedValue([periodBill]) }],
+      [
+        Bill,
+        {
+          find: jest.fn().mockResolvedValue([
+            { ...periodBill, totalAmount: 900 },
+            {
+              ...periodBill,
+              id: 'b2',
+              category: BillCategory.UTILITY,
+              name: '水费',
+              totalAmount: 100,
+              paidAmount: 100,
+            },
+          ]),
+        },
+      ],
       [Expense, { find: jest.fn().mockResolvedValue([expense]) }],
       [Deposit, { find: jest.fn().mockResolvedValue([tenantDeposit]) }],
       [
@@ -234,14 +239,10 @@ describe('LedgerService 附加费计划', () => {
     const bill = Object.assign(new Bill(), {
       leaseId: lease.id,
       status: BillStatus.UNPAID,
-      items: [
-        {
-          name: '网费',
-          category: BillCategory.FEE,
-          amount: 30,
-          periodStart: utc('2026-05-01'),
-        },
-      ],
+      name: '网费',
+      category: BillCategory.FEE,
+      totalAmount: 30,
+      periodStart: utc('2026-05-01'),
     });
     expect(
       service['expectedLeaseAmounts'](

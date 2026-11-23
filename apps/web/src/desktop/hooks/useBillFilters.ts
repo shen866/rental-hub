@@ -9,7 +9,7 @@ import type {
 } from '@rental-hub/api-client';
 
 export type BillSegment = 'all' | 'overdue' | 'unpaid' | 'unverified' | 'paid';
-export type BillViewMode = 'bill' | 'room';
+export type BillViewMode = 'bill' | 'room' | 'billingPeriod';
 
 /** 分段筛选按钮文案（原型风格：全部 / 仅看逾期 / 待收 / 待核实 / 已结清） */
 export const BILL_SEGMENT_LABELS: Record<BillSegment, string> = {
@@ -55,7 +55,7 @@ export function useBillFilters() {
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [segment, setSegmentState] = useState<BillSegment>('all');
-  const [viewMode, setViewModeState] = useState<BillViewMode>('room');
+  const [viewMode, setViewModeState] = useState<BillViewMode>('bill');
   const [apartmentId, setApartmentIdState] = useState<string>();
   const [keyword, setKeywordState] = useState('');
   const [overdueOnly, setOverdueOnlyState] = useState(false);

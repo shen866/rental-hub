@@ -3,11 +3,12 @@ import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  billingPeriodName,
   useBillsControllerApplyUtilityReadingBatch,
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
 import { useState } from 'react';
-import { formatDate, getErrorMessage } from '../../lib/format';
+import { getErrorMessage } from '../../lib/format';
 import popupStyles from '../../styles/popup.module.css';
 import recordStyles from '../../styles/record.module.css';
 
@@ -15,7 +16,9 @@ type PendingBill = {
   id: string;
   leaseId: string;
   name: string;
-  periodStart: string;
+  readingMonth: string;
+  billingMonth: string;
+  roomLabel: string;
 };
 
 export default function BatchMeterReadingPopup({
@@ -35,12 +38,12 @@ export default function BatchMeterReadingPopup({
   const leaseOptions = Array.from(
     new Map(bills.map((bill) => [bill.leaseId, bill])).values(),
   ).map((bill) => ({
-    label: bill.name.split(' · ')[0],
+    label: bill.roomLabel,
     value: bill.leaseId,
   }));
   const leaseBills = bills
     .filter((bill) => bill.leaseId === leaseId)
-    .sort((left, right) => left.periodStart.localeCompare(right.periodStart));
+    .sort((left, right) => left.readingMonth.localeCompare(right.readingMonth));
   const batch = useBillsControllerApplyUtilityReadingBatch({
     mutation: {
       onSuccess: async (response) => {
@@ -53,35 +56,15 @@ export default function BatchMeterReadingPopup({
   });
   const submit = (values: Record<string, string>) => {
     const items = leaseBills.flatMap((bill) => {
-      const currentWater = values[`water-${bill.id}`];
-      const currentPower = values[`power-${bill.id}`];
-      if (!currentWater && !currentPower) return [];
-      if (!currentWater || !currentPower) {
-        Toast.show({
-          icon: 'fail',
-          content: `${bill.name} 需同时填写水表和电表读数`,
-        });
-        return [];
-      }
-      return [
-        {
-          billId: bill.id,
-          currentWater: Number(currentWater),
-          currentPower: Number(currentPower),
-        },
-      ];
+      const value = values[bill.id];
+      return value == null || value === ''
+        ? []
+        : [{ billId: bill.id, currentReading: Number(value) }];
     });
     if (!items.length) {
-      Toast.show({ icon: 'fail', content: '至少填写一个账期的水电读数' });
+      Toast.show({ icon: 'fail', content: '至少填写一张账单的读数' });
       return;
     }
-    if (
-      items.length !==
-      leaseBills.filter(
-        (bill) => values[`water-${bill.id}`] || values[`power-${bill.id}`],
-      ).length
-    )
-      return;
     batch.mutate({ data: { items } });
   };
 
@@ -97,7 +80,7 @@ export default function BatchMeterReadingPopup({
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>批量补录水电读数</h2>
         <p className={popupStyles.popupSubtitle}>
-          一次选择同一租约的多个待抄表账期；每期独立校验，部分成功不会回滚其他账期。
+          一次选择同一租约的多个待抄表账单；每张独立校验，部分成功不会回滚其他账单。
         </p>
         <Selector
           options={leaseOptions}
@@ -115,9 +98,9 @@ export default function BatchMeterReadingPopup({
             {results.map((result) => (
               <div className={recordStyles.recordRow} key={result.billId}>
                 <strong>
-                  {formatDate(
+                  {billingPeriodName(
                     leaseBills.find((bill) => bill.id === result.billId)
-                      ?.periodStart,
+                      ?.billingMonth ?? '',
                   )}{' '}
                   · {result.success ? '补录成功' : '补录失败'}
                 </strong>
@@ -149,12 +132,9 @@ export default function BatchMeterReadingPopup({
             {leaseBills.map((bill) => (
               <div className={popupStyles.popupSection} key={bill.id}>
                 <strong>
-                  {formatDate(bill.periodStart)} · {bill.name}
+                  {billingPeriodName(bill.billingMonth)} · {bill.name}
                 </strong>
-                <Form.Item name={`water-${bill.id}`} label="本期水表读数">
-                  <Input type="number" inputMode="decimal" min={0} />
-                </Form.Item>
-                <Form.Item name={`power-${bill.id}`} label="本期电表读数">
+                <Form.Item name={bill.id} label={`${bill.name}本期读数`}>
                   <Input type="number" inputMode="decimal" min={0} />
                 </Form.Item>
               </div>

@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { BillCategory } from '../../bills/entities/bill-item.entity';
+import { BillCategory } from '../../bills/entities/receivable.types';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from '../entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
@@ -204,7 +204,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
             utilityAmount: 100,
           }),
           depositResult: { items: [], refundedAmount: 1000 },
-          settlementBillId: 'b1',
+          settlementBillIds: ['b1'],
           settlementNetAmount: 300,
           unpaidPeriodicAmount: 1200,
         },
@@ -215,7 +215,7 @@ describe('checkout-settlement（退租结算纯计算）', () => {
         leaseId: 'l1',
         checkoutId: 'c1',
         settlementId: 's1',
-        settlementBillId: 'b1',
+        settlementBillIds: ['b1'],
         settlementNetAmount: 300,
         isEarly: true,
         terminationReason: TerminationReason.MUTUAL,
@@ -247,14 +247,14 @@ describe('checkout-settlement（退租结算纯计算）', () => {
         collected: {
           rentResult: emptyRentResult(),
           depositResult: { items: [], refundedAmount: 1000 },
-          settlementBillId: null,
+          settlementBillIds: [],
           settlementNetAmount: -1000,
           unpaidPeriodicAmount: 0,
         },
         settlement: { id: 's1' } as Settlement,
       });
 
-      expect(result.settlementBillId).toBeNull();
+      expect(result.settlementBillIds).toEqual([]);
       expect(result.outstandingAmount).toBe(0);
     });
   });

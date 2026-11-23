@@ -1,14 +1,10 @@
-import { receivableItemClassification } from '@rental-hub/api-client';
 import type { BillAudit, BillDetailResponseDto } from '@rental-hub/api-client';
-import { Tag } from 'antd-mobile';
 import { useState } from 'react';
-import DetailListSection from '../../components/DetailListSection';
 import AsyncContent from '../../components/AsyncContent';
 import { Tabs } from '../../components/FieldControls';
 import { paymentMethodLabels } from '../../lib/labels';
-import { formatDate, formatDateTime, formatMoney } from '../../lib/format';
+import { formatDateTime, formatMoney } from '../../lib/format';
 import recordStyles from '../../styles/record.module.css';
-import styles from './bill-detail.module.css';
 
 const billRecordTabs = [
   { key: 'history', title: '变更历史' },
@@ -32,52 +28,6 @@ export default function BillDetailRecords({
 
   return (
     <>
-      <DetailListSection
-        title="账单明细"
-        headingClassName={styles.billItemsHeading}
-      >
-        <div className={recordStyles.recordList}>
-          {bill.items.map((item) => (
-            <div
-              className={`${recordStyles.recordRow} ${recordStyles.recordRowMain} ${styles.billItemRow}`}
-              key={item.id}
-            >
-              <div className={styles.billItem}>
-                <div className={styles.billItemHeader}>
-                  <div
-                    className={`${recordStyles.recordRowTitle} ${styles.billItemName}`}
-                  >
-                    {item.name}
-                  </div>
-                  <Tag fill="outline">
-                    {receivableItemClassification(item, bill.source)}
-                  </Tag>
-                  <Tag
-                    color={
-                      item.confirmation === 'CONFIRMED' ? 'success' : 'warning'
-                    }
-                    fill="outline"
-                  >
-                    {item.confirmation === 'CONFIRMED'
-                      ? '金额已确认'
-                      : '待确认'}
-                  </Tag>
-                </div>
-                <div
-                  className={`${recordStyles.recordRowDescription} ${styles.billItemDescription}`}
-                >
-                  {formatDate(item.periodStart)} ~ {formatDate(item.periodEnd)}
-                </div>
-              </div>
-              <span
-                className={`${recordStyles.recordRowAmount} ${styles.billItemAmount}`}
-              >
-                {formatMoney(item.amount)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </DetailListSection>
       <section>
         <Tabs
           stretch

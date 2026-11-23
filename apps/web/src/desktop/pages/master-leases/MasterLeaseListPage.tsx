@@ -194,7 +194,7 @@ export default function MasterLeaseListPage() {
       render: (_, r) => `${formatDate(r.startDate)} ~ ${formatDate(r.endDate)}`,
     },
     {
-      title: '账期',
+      title: '支付周期',
       dataIndex: 'rentCycle',
       key: 'rentCycle',
       width: 100,
@@ -459,8 +459,8 @@ export default function MasterLeaseListPage() {
                   <>
                     <Form.Item
                       name="rentCycle"
-                      label="账期"
-                      rules={[{ required: true, message: '请选择账期' }]}
+                      label="支付周期"
+                      rules={[{ required: true, message: '请选择支付周期' }]}
                     >
                       <Select options={enumOptions(RENT_CYCLE)} />
                     </Form.Item>

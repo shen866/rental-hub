@@ -129,7 +129,7 @@ export default function PaymentFlowsTab() {
     ...(
       [
         ['name', '收款名称', 200],
-        ['classification', '费用分类', 130],
+        ['classification', '账单分类', 130],
         ['source', '账单来源', 130],
       ] as const
     ).map(([key, title, width]) => ({

@@ -1,4 +1,9 @@
 import {
+  BillingPeriodDto,
+  BillingPeriodQueryDto,
+} from '../dto/billing-period.dto';
+import { collectibleAmount } from '../utils/bill-amounts';
+import {
   businessToday,
   businessDateStart,
 } from '../../../common/utils/date.util';
@@ -37,7 +42,6 @@ import {
   PendingSummaryDto,
 } from '../dto/pending-summary.dto';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { BillItem } from '../entities/bill-item.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 
 dayjs.extend(utc);
@@ -54,8 +58,8 @@ interface BillFilters {
   keyword?: string;
   apartmentId?: string;
   leaseId?: string;
-  /** 账期月份（YYYY-MM），按 periodStart 归属月份过滤 */
-  period?: string;
+  /** 账期月份（YYYY-MM），按交租日所在月份过滤 */
+  billingMonth?: string;
   /** 排除某来源的账单（账单收款页排除退租结算单） */
   excludeSource?: BillSource;
 }
@@ -173,7 +177,6 @@ export class BillsService {
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
-      .leftJoinAndSelect('bill.items', 'items')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where(
         `(lease."importHandover" IS NULL OR lease."importHandover"->>'managementStatus' = 'MANAGED')`,
@@ -202,10 +205,10 @@ export class BillsService {
         { keyword: `%${escaped}%` },
       );
     }
-    if (filters.period) {
-      const monthStart = dayjs.utc(`${filters.period}-01`);
+    if (filters.billingMonth) {
+      const monthStart = dayjs.utc(`${filters.billingMonth}-01`);
       qb.andWhere(
-        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
         {
           periodStart: monthStart.toDate(),
           periodEnd: monthStart.add(1, 'month').toDate(),
@@ -249,7 +252,7 @@ export class BillsService {
   }
 
   /**
-   * 账单列表（服务端分页 + 筛选；含租约房间/公寓/租客、条目、收款，附派生 isOverdue）。
+   * 账单列表（服务端分页 + 筛选；含租约房间/公寓/租客、收款，附派生 isOverdue）。
    * 排序：逾期在前（逾期越久越靠前），其余按截止日升序，无截止日排最后。
    * 实现上先按筛选条件取当页账单 id（raw 查询），再按 id 加载完整关联：
    * 规避 TypeORM take/skip 在 join 下重写 DISTINCT 子查询时对裸表达式排序的误处理。
@@ -413,7 +416,6 @@ export class BillsService {
       .leftJoinAndSelect('lease.room', 'room')
       .leftJoinAndSelect('room.apartment', 'apartment')
       .leftJoinAndSelect('lease.tenant', 'tenant')
-      .leftJoinAndSelect('bill.items', 'items')
       .leftJoinAndSelect('bill.payments', 'payments')
       .where('bill."leaseId" IN (:...leaseIds)', { leaseIds })
       .andWhere('bill.status IN (:...openStatuses)', {
@@ -443,6 +445,59 @@ export class BillsService {
       ),
       total,
     };
+  }
+
+  /** 账期只读取账单，分页按租约及交租月份执行。 */
+  async billingPeriods(
+    query: BillingPeriodQueryDto,
+  ): Promise<PaginatedResult<BillingPeriodDto>> {
+    const qb = this.baseBillQuery();
+    this.applyBillFilters(qb, query);
+    qb.andWhere('bill.status != :voidStatus', { voidStatus: BillStatus.VOID });
+    const billingMonthSql = `to_char(COALESCE(bill."dueDate", bill."billingCycleStart"), 'YYYY-MM')`;
+    const groups = qb
+      .clone()
+      .select('bill."leaseId"', 'leaseId')
+      .addSelect(billingMonthSql, 'billingMonth')
+      .groupBy('bill."leaseId"')
+      .addGroupBy(billingMonthSql);
+    const count = await this.dataSource
+      .createQueryBuilder()
+      .select('COUNT(*)', 'total')
+      .from(`(${groups.getQuery()})`, 'periods')
+      .setParameters(groups.getParameters())
+      .getRawOne<{ total: string }>();
+    const { skip, take } = resolvePagination(query.page, query.pageSize);
+    const rows = await groups
+      .orderBy(billingMonthSql, 'DESC')
+      .addOrderBy('bill."leaseId"', 'ASC')
+      .offset(skip)
+      .limit(take)
+      .getRawMany<{ leaseId: string; billingMonth: string }>();
+    const billingPeriods: BillingPeriodDto[] = [];
+    for (const row of rows) {
+      const detailQuery = this.baseBillQuery();
+      this.applyBillFilters(detailQuery, query);
+      const bills = await detailQuery
+        .andWhere('bill."leaseId" = :leaseId', { leaseId: row.leaseId })
+        .andWhere(`${billingMonthSql} = :billingMonth`, {
+          billingMonth: row.billingMonth,
+        })
+        .andWhere('bill.status != :voidStatus', { voidStatus: BillStatus.VOID })
+        .orderBy('bill."createdAt"', 'ASC')
+        .addOrderBy('bill.id', 'ASC')
+        .getMany();
+      billingPeriods.push({
+        ...row,
+        bills,
+        totalAmount: addMoney(...bills.map((bill) => bill.totalAmount)),
+        paidAmount: addMoney(...bills.map((bill) => bill.paidAmount)),
+        collectibleAmount: addMoney(...bills.map(collectibleAmount)),
+        pendingCount: bills.filter((bill) => bill.status === BillStatus.PENDING)
+          .length,
+      });
+    }
+    return { items: billingPeriods, total: Number(count?.total ?? 0) };
   }
 
   /**
@@ -543,7 +598,6 @@ export class BillsService {
       where: { id },
       relations: {
         lease: { room: { apartment: true }, tenant: true },
-        items: true,
         allocations: { payment: true },
       },
     });
@@ -684,7 +738,7 @@ export class BillsService {
     };
   }
 
-  /** 作废账单：保留原金额与条目、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
+  /** 作废账单：保留原费用金额、状态置 VOID，联动删除未支付的押金记录；已有收退款流水的账单不允许作废 */
   async void(
     id: string,
     operatorId: string | null = null,
@@ -701,17 +755,9 @@ export class BillsService {
       this.assertBillVoidable(bill);
       this.assertNoBillCashFlow(bill, '作废');
 
-      const items = await manager
-        .getRepository(BillItem)
-        .find({ where: { billId: id } });
-      await recordBillAudit(
-        manager,
-        { ...bill, items },
-        'VOID',
-        reason,
-        operatorId,
-        { status: BillStatus.VOID },
-      );
+      await recordBillAudit(manager, bill, 'VOID', reason, operatorId, {
+        status: BillStatus.VOID,
+      });
       await manager.getRepository(Bill).update(id, {
         status: BillStatus.VOID,
         revision: (bill.revision ?? 0) + 1,
@@ -721,10 +767,10 @@ export class BillsService {
         await this.billingCursor.resetIfAfter(
           manager,
           bill.leaseId,
-          bill.periodStart,
+          bill.billingCycleStart,
         );
       }
-      // 合并口径下一张账单可挂多笔押金（首期押金条目）；作废时一并清理未收押金台账
+      // 作废押金费用时清理未收押金台账。
       const deposits = await this.depositService.listByBillId(id, manager);
       for (const deposit of deposits) {
         if (deposit.status === DepositStatus.UNPAID) {
@@ -733,7 +779,7 @@ export class BillsService {
       }
     }
 
-    return this.bills().findOne({ where: { id }, relations: { items: true } });
+    return this.bills().findOne({ where: { id }, relations: {} });
   }
 
   /** 核销账单：确认收不回的尾账转 WRITTEN_OFF（保留应收事实与追缴历史，仅不再计入未收） */

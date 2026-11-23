@@ -16,7 +16,6 @@ import {
   LeaseQueryService,
 } from '../../leases';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
-import { BillCategory, BillItem } from '../entities/bill-item.entity';
 import { Payment } from '../entities/payment.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
@@ -147,7 +146,6 @@ describe('assertPaymentReversible', () => {
 describe('PaymentsService', () => {
   let service: PaymentsService;
   let billsRepo: RepoMock;
-  let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let allocationsRepo: RepoMock;
   let refundsRepo: RepoMock;
@@ -161,7 +159,6 @@ describe('PaymentsService', () => {
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
-    billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     allocationsRepo = createRepoMock();
     refundsRepo = createRepoMock();
@@ -178,7 +175,7 @@ describe('PaymentsService', () => {
       [Deposit, createRepoMock()],
       [Lease, createRepoMock()],
       [Bill, billsRepo],
-      [BillItem, billItemsRepo],
+
       [Payment, paymentsRepo],
       [PaymentAllocation, allocationsRepo],
       [PaymentRefund, refundsRepo],
@@ -216,7 +213,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: 1000 }, { amount: 50 }],
+        totalAmount: 1000 + 50,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: 400, discountAmount: 0 }],
       });
       depositService.listByBillId.mockResolvedValue([]);
@@ -233,7 +231,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: 1000 }],
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: 999.5, discountAmount: 0.5 }],
       });
       depositService.listByBillId.mockResolvedValue([]);
@@ -250,10 +249,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PENDING,
-        items: [
-          { amount: 100 },
-          { amount: 0, confirmation: 'MISSING_READING' },
-        ],
+        totalAmount: 100 + 0,
+        confirmation: 'MISSING_READING',
         payments: [{ amount: 100, discountAmount: 0 }],
       });
       depositService.listByBillId.mockResolvedValue([]);
@@ -268,7 +265,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: 1000 }],
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: 1000, discountAmount: 0 }],
       });
       depositService.listByBillId.mockResolvedValue([
@@ -290,56 +288,13 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('首期账单多押金按条目顺序分摊实收（非押金条目优先）', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.UNPAID,
-        openingPaidAmount: 0,
-        items: [
-          { id: 'i-rent', category: 'RENT', amount: 3000 },
-          { id: 'i-room', category: 'DEPOSIT', amount: 1000 },
-          { id: 'i-key', category: 'DEPOSIT', amount: 200 },
-        ],
-        payments: [{ amount: 3200, discountAmount: 0 }],
-      });
-      depositService.listByBillId.mockResolvedValue([
-        {
-          id: 'd-room',
-          itemId: 'i-room',
-          amount: 1000,
-          status: DepositStatus.UNPAID,
-        },
-        {
-          id: 'd-key',
-          itemId: 'i-key',
-          amount: 200,
-          status: DepositStatus.UNPAID,
-        },
-      ]);
-      await service.refreshBillTotals('b1');
-      // 实收 3200 − 非押金条目 3000 = 押金池 200：房间押金 200、钥匙押金 0
-      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
-        'd-room',
-        200,
-        expect.anything(),
-        null,
-        null,
-      );
-      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
-        'd-key',
-        0,
-        expect.anything(),
-        null,
-        null,
-      );
-    });
-
     it('独立押金账单的减免只结清账单，不生成押金 CHARGE', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
         openingPaidAmount: 0,
-        items: [{ id: 'i-room', category: BillCategory.DEPOSIT, amount: 1000 }],
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: 900, discountAmount: 100 }],
       });
       depositService.listByBillId.mockResolvedValue([
@@ -368,48 +323,12 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('合并账单的减免只结清账单，押金仍按真实现金分摊', async () => {
-      billsRepo.findOne.mockResolvedValue({
-        id: 'b1',
-        status: BillStatus.UNPAID,
-        openingPaidAmount: 0,
-        items: [
-          { id: 'i-rent', category: BillCategory.RENT, amount: 1000 },
-          { id: 'i-room', category: BillCategory.DEPOSIT, amount: 1000 },
-        ],
-        payments: [{ amount: 1500, discountAmount: 500 }],
-      });
-      depositService.listByBillId.mockResolvedValue([
-        {
-          id: 'd-room',
-          itemId: 'i-room',
-          amount: 1000,
-          status: DepositStatus.PARTIAL,
-        },
-      ]);
-
-      await service.refreshBillTotals('b1');
-
-      expect(billsRepo.update).toHaveBeenCalledWith('b1', {
-        totalAmount: 2000,
-        confirmedAmount: 2000,
-        paidAmount: 2000,
-        status: BillStatus.PAID,
-      });
-      expect(depositService.syncChargeFromBill).toHaveBeenCalledWith(
-        'd-room',
-        500,
-        expect.anything(),
-        null,
-        null,
-      );
-    });
-
     it('已退租/已抵扣的押金不被联动修改', async () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: 1000 }],
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
         payments: [],
       });
       depositService.listByBillId.mockResolvedValue([
@@ -429,7 +348,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValueOnce({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: -1000 }, { amount: 200 }],
+        totalAmount: -1000 + 200,
+        confirmation: 'CONFIRMED',
         payments: [],
       });
       await service.refreshBillTotals('b1');
@@ -443,7 +363,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValueOnce({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: -800 }],
+        totalAmount: -800,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: -800, discountAmount: 0 }],
       });
       await service.refreshBillTotals('b1');
@@ -459,7 +380,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.UNPAID,
-        items: [{ amount: -1000 }, { amount: 1000 }],
+        totalAmount: -1000 + 1000,
+        confirmation: 'CONFIRMED',
         payments: [],
       });
       depositService.listByBillId.mockResolvedValue([]);
@@ -517,7 +439,8 @@ describe('PaymentsService', () => {
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,
-          items: [{ amount: 1000 }],
+          totalAmount: 1000,
+          confirmation: 'CONFIRMED',
           payments: [{ amount: 500, discountAmount: 0 }],
         });
       depositService.listByBillId.mockResolvedValue([]);
@@ -556,7 +479,8 @@ describe('PaymentsService', () => {
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,
-          items: [{ amount: 1000 }],
+          totalAmount: 1000,
+          confirmation: 'CONFIRMED',
           payments: [{ amount: 999.5, discountAmount: 0.5 }],
         });
       depositService.listByBillId.mockResolvedValue([]);
@@ -630,7 +554,8 @@ describe('PaymentsService', () => {
         .mockResolvedValue({
           id: 'b1',
           status: BillStatus.UNPAID,
-          items: [{ amount: -800 }],
+          totalAmount: -800,
+          confirmation: 'CONFIRMED',
           payments: [{ amount: -800, discountAmount: 0 }],
         });
       depositService.listByBillId.mockResolvedValue([]);
@@ -704,7 +629,8 @@ describe('PaymentsService', () => {
         if (!bill) return Promise.resolve(null);
         return Promise.resolve({
           ...bill,
-          items: [{ amount: bill.totalAmount }],
+          totalAmount: bill.totalAmount,
+          confirmation: 'CONFIRMED',
           payments: [
             ...(bill.paidAmount > 0
               ? [{ amount: bill.paidAmount, discountAmount: 0 }]
@@ -921,7 +847,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockImplementation(() =>
         Promise.resolve({
           ...bill,
-          items: [{ amount: bill.totalAmount }],
+          totalAmount: bill.totalAmount,
+          confirmation: 'CONFIRMED',
           payments: paymentFacts,
         }),
       );
@@ -1107,7 +1034,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PAID,
-        items: [{ amount: 100 }],
+        totalAmount: 100,
+        confirmation: 'CONFIRMED',
         payments: [{ amount: 80, discountAmount: 0 }],
       });
     });
@@ -1226,7 +1154,8 @@ describe('PaymentsService', () => {
       billsRepo.findOne.mockResolvedValue({
         id: 'b1',
         status: BillStatus.PAID,
-        items: [{ amount: 1000 }],
+        totalAmount: 1000,
+        confirmation: 'CONFIRMED',
         payments: [
           { amount: 1000, discountAmount: 0 },
           { amount: -1000, discountAmount: 0 },

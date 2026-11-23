@@ -15,7 +15,7 @@ import {
 import { DepositService, KeyDepositsService } from '../../leases';
 import { LeaseCharge } from '../entities/lease-charge.entity';
 import { Bill, BillSource } from '../entities/bill.entity';
-import { BillCategory } from '../entities/bill-item.entity';
+import { BillCategory } from '../entities/receivable.types';
 import { PaymentMethod } from '../entities/payment-method.enum';
 import {
   CreateLeaseChargeDto,
@@ -147,20 +147,16 @@ export class LeaseChargesService {
       return (
         await this.extraBills.create(
           lease,
-          dto.name.trim(),
-          [
-            {
-              category: BillCategory.FEE,
-              name: dto.name.trim(),
-              amount: dto.amount,
-              periodStart: startOfDay(dto.date).toDate(),
-              periodEnd: startOfDay(dto.date).toDate(),
-              note: dto.note?.trim(),
-            },
-          ],
+          {
+            category: BillCategory.FEE,
+            name: dto.name.trim(),
+            amount: dto.amount,
+            periodStart: startOfDay(dto.date).toDate(),
+            periodEnd: startOfDay(dto.date).toDate(),
+            note: dto.note?.trim(),
+          },
           manager,
-          BillSource.EXTRA,
-          dto.requestId,
+          { source: BillSource.EXTRA, id: dto.requestId },
         )
       ).bill;
     });
@@ -174,24 +170,21 @@ export class LeaseChargesService {
       const record = await this.keys.issue(leaseId, dto, operatorId, manager);
       if (record.billId || record.amount === 0) return record;
       const date = businessDateStart();
-      const { bill, items } = await this.extraBills.create(
+      const { bill } = await this.extraBills.create(
         lease,
-        '发放钥匙收押金',
-        [
-          {
-            category: BillCategory.DEPOSIT,
-            name: '钥匙押金',
-            amount: record.amount,
-            periodStart: date,
-            periodEnd: date,
-          },
-        ],
+        {
+          category: BillCategory.DEPOSIT,
+          name: '钥匙押金',
+          amount: record.amount,
+          periodStart: date,
+          periodEnd: date,
+        },
         manager,
-        BillSource.DEPOSIT,
+        { source: BillSource.DEPOSIT },
       );
       await this.deposits.linkToBill(
         record.depositId!,
-        { billId: bill.id, itemId: items[0].id },
+        { billId: bill.id },
         manager,
       );
       await this.payments.recordBillPayment(
@@ -228,18 +221,15 @@ export class LeaseChargesService {
       const date = businessDateStart();
       const { bill } = await this.extraBills.create(
         lease,
-        '退还钥匙退押金',
-        [
-          {
-            category: BillCategory.DEPOSIT,
-            name: '退还钥匙押金',
-            amount: -record.amount,
-            periodStart: date,
-            periodEnd: date,
-          },
-        ],
+        {
+          category: BillCategory.DEPOSIT,
+          name: '退还钥匙押金',
+          amount: -record.amount,
+          periodStart: date,
+          periodEnd: date,
+        },
         manager,
-        BillSource.EXTRA,
+        { source: BillSource.EXTRA },
       );
       await this.payments.recordRefund(
         bill.id,
@@ -289,7 +279,6 @@ export class LeaseChargesService {
           : charge.monthlyAmount;
         const bill = await this.extraBills.recurring(
           lease,
-          `${charge.name} ${from.format('YYYY-MM-DD')}～${next.subtract(1, 'day').format('YYYY-MM-DD')}`,
           {
             category: BillCategory.FEE,
             name: charge.name,

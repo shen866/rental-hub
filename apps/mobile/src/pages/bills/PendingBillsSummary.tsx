@@ -10,7 +10,7 @@ import financeSummaryStyles from '../../components/FinanceSummaryCard.module.css
 import metricStyles from '../../styles/metric.module.css';
 
 /** 展示全部账期的未结应收、当日到期和逾期金额。 */
-export default function BillReceivablesCard() {
+export default function PendingBillsSummary() {
   const pending = useBillsControllerPendingSummary();
   const overdue = useBillsControllerOverdueSummary();
   const pendingData = pending.data?.data;

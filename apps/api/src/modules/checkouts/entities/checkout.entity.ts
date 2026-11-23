@@ -90,9 +90,9 @@ export class Checkout {
   @Column({ type: 'varchar', nullable: true })
   terminationReason?: string | null;
 
-  /** 退租轧差结算账单 id（租客侧；作废重算时联动作废） */
-  @Column({ type: 'varchar', nullable: true })
-  settlementBillId?: string | null;
+  /** 本次退租逐项费用单，原子作废与结清。 */
+  @Column('uuid', { array: true, default: () => "'{}'" })
+  settlementBillIds: string[];
 
   @ManyToOne(() => Lease)
   @JoinColumn({ name: 'leaseId' })

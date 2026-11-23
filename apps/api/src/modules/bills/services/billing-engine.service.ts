@@ -18,8 +18,7 @@ import {
 } from '../utils/rent-calculator';
 import { billingValue, utilityAmount } from '../utils/meter-usage';
 import { saveMeterReading } from '../utils/save-meter-reading';
-import { findUtilityItems } from '../utils/utility-items';
-import { billDisplayNameOf, depositItemNameOf } from '../utils/bill-name';
+import { createReceivable } from '../utils/create-receivable';
 import { allocateBillRef } from '../utils/bill-ref';
 import { subMoney } from '../../../common/utils/money.util';
 import {
@@ -41,27 +40,26 @@ import { LeaseQueryService } from '../../leases';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { BILLING_CATCH_UP_LIMIT } from '../../../shared/billing-catch-up';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import {
-  AUTOMATIC_BILL_SOURCES,
-  Bill,
-  BillSource,
-  BillStatus,
-} from '../entities/bill.entity';
+import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
+import { UTILITY_SUPERSEDED_BY_CHECKOUT_REASON } from '../utils/utility-confirmation';
 import { lockBillMeters } from '../utils/lock-meter-bills';
 import { recordBillAudit, billSnapshot } from '../utils/bill-audit';
 import {
   AmountConfirmation,
   BillCategory,
-  BillItem,
+  ReceivableDraft,
   DEPOSIT_ITEM_NAMES,
   UTILITY_ITEM_NAMES,
-} from '../entities/bill-item.entity';
+} from '../entities/receivable.types';
 import { MeterReading, MeterType } from '../entities/meter-reading.entity';
 import {
   ApplyUtilityReadingsBatchDto,
   UtilityReadingBatchItemResultDto,
 } from '../dto/utility-reading-batch.dto';
-import { UtilityReadingContextDto } from '../dto/utility-reading.dto';
+import {
+  UtilityReadingContextDto,
+  UtilityReadingDto,
+} from '../dto/utility-reading.dto';
 import { PaymentsService } from './payments.service';
 import {
   findTenancyReadingAtMonth,
@@ -76,39 +74,6 @@ function paymentDateOf(periodStart: Date, paymentDay: number): Date {
   const month = startOfDay(periodStart).startOf('month');
   return month.date(Math.min(paymentDay, month.daysInMonth())).toDate();
 }
-
-/** 水电用量入参；上期读数省略时取数据库中该期的已有读数 */
-export type UtilityReadingInput = {
-  previousWater?: number;
-  currentWater: number;
-  previousPower?: number;
-  currentPower: number;
-};
-
-type UtilityAmountInput = {
-  previousWater: number;
-  currentWater: number;
-  previousPower: number;
-  currentPower: number;
-  waterUnitPrice: number;
-  powerUnitPrice: number;
-};
-
-/** 分别计算水费与电费（读数倒退时抛 400） */
-export const calculateUtilityLineAmounts = (input: UtilityAmountInput) => {
-  return {
-    waterAmount: utilityAmount(
-      input.previousWater,
-      input.currentWater,
-      input.waterUnitPrice,
-    ),
-    powerAmount: utilityAmount(
-      input.previousPower,
-      input.currentPower,
-      input.powerUnitPrice,
-    ),
-  };
-};
 
 /**
  * 单个表计的用量金额：起止任一月份读数缺失时不可算，返回 null 由调用方保持原金额待补抄；
@@ -132,16 +97,13 @@ type BillingPeriods = ReturnType<
 >;
 
 /** 出账读数解析结果：读数 + 分表存在性（表计缺失的水电不属于按表计费口径） */
-type BillingReadings = UtilityReadings & {
-  hasWaterMeter: boolean;
-  hasPowerMeter: boolean;
-};
+type BillingReadings = UtilityReadings;
 
 /** 预付条目：当期房租 + 所有按期附加费，统一归入 FEE 类目 */
 function buildPrepaidItems(
   lease: Lease,
   periods: BillingPeriods,
-): Array<Partial<BillItem>> {
+): Array<Partial<ReceivableDraft>> {
   return [
     {
       category: BillCategory.RENT,
@@ -178,10 +140,6 @@ export class BillingEngineService {
 
   private bills(manager?: EntityManager) {
     return (manager ?? this.dataSource).getRepository(Bill);
-  }
-
-  private billItems(manager?: EntityManager) {
-    return (manager ?? this.dataSource).getRepository(BillItem);
   }
 
   private meterReadings(manager?: EntityManager) {
@@ -269,8 +227,7 @@ export class BillingEngineService {
 
   /**
    * 下一个待出账日：出账游标指向的日期（游标为空回落序列首日，与出账懒收养一致）。
-   * 已出账的周期日游标已越过、不再返回；游标停在缺读数的出账日时原样返回
-   * （可能早于今天），供抄表任务的出账倒计时与逾期判断使用。
+   * 已出账的周期日游标已越过、不再返回；返回下一周期，供抄表任务的出账倒计时与逾期判断使用。
    */
   getPendingBillingDate(lease: Lease): Date {
     return lease.nextBillingDate ?? this.firstBillingDate(lease);
@@ -330,8 +287,6 @@ export class BillingEngineService {
       currentWater: null,
       previousPower: null,
       currentPower: null,
-      hasWaterMeter: false,
-      hasPowerMeter: false,
     };
     const handover = lease.importHandover;
     const waterMeter =
@@ -351,7 +306,6 @@ export class BillingEngineService {
           )
         : null;
     if (waterMeter) {
-      result.hasWaterMeter = true;
       result.previousWater = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         waterMeter.id,
@@ -366,7 +320,6 @@ export class BillingEngineService {
       );
     }
     if (powerMeter) {
-      result.hasPowerMeter = true;
       result.previousPower = await findTenancyReadingAtMonth(
         this.meterReadings(manager),
         powerMeter.id,
@@ -384,20 +337,14 @@ export class BillingEngineService {
   }
 
   /**
-   * 出账唯一入口（定时/手动/签约/激活/退租共用）：把租约出账推进到 horizon（缺省今天）。
-   * 游标主幂等：账单与游标推进同事务提交，重复调用自然空转；
-   * 存在性检查仅作作废回滚窗口的兜底。上界：ACTIVE 固定期限钳 endDate，EXPIRED/不定期钳 horizon。
-   * 统一口径：水电按表计费的租约未完成抄表无法出账——游标停在缺读数的出账日，
-   * 抄表补齐读数后由抄表入口自动续出；ignoreReadings 供退租结算绕过。
-   * 日常调用最多补 12 期且不接受 TERMINATING；forTermination 仅由终止结算传入，
-   * 允许 TERMINATING 并完整推进到 horizon，避免未收敛账期随租约进入终态。
+   * 逐周期生成独立账单，账单和游标同事务提交；待抄表水电不阻塞其他费用。
+   * 日常每次最多补十二期，终止结算可完整推进到退租日。
    */
   async billUpTo(
     leaseId: string,
     options?: {
       horizon?: Date;
       manager?: EntityManager;
-      ignoreReadings?: boolean;
       forTermination?: boolean;
     },
   ): Promise<{ billIds: string[] }> {
@@ -420,12 +367,12 @@ export class BillingEngineService {
     });
     if (!lease) return { billIds: [] };
 
-    // 懒收养：游标为空时按序列首日（≥ 迁入 rentFrom）初始化，存量数据无需回填迁移
+    // 游标为空时按首个计费周期初始化。
     let cursor = startOfDay(
       lease.nextBillingDate ?? this.firstBillingDate(lease),
     );
     const leadDays =
-      lease.status === LeaseStatus.PENDING_PAYMENT
+      lease.status === LeaseStatus.PENDING_PAYMENT || options.forTermination
         ? 0
         : await this.billingLeadDays(manager);
     const horizon = startOfDay(options?.horizon ?? businessDateStart()).add(
@@ -446,13 +393,12 @@ export class BillingEngineService {
     let processed = 0;
     while (!cursor.isAfter(bound, 'day') && processed < processLimit) {
       if (!rentFrom || !cursor.isBefore(rentFrom, 'day')) {
-        const { bill, created, blockedByReadings } =
-          await this.createBillForBillingDate(lease, cursor.toDate(), manager, {
-            ignoreReadings: options?.ignoreReadings,
-          });
-        // 按表计费读数未齐：不出账且游标停在本次出账日，读数补齐后从这里续出
-        if (blockedByReadings) break;
-        if (bill && created) billIds.push(bill.id);
+        const bills = await this.createBillsForBillingDate(
+          lease,
+          cursor.toDate(),
+          manager,
+        );
+        billIds.push(...bills.map((bill) => bill.id));
       }
       index += months;
       cursor = rentMonthStart(lease.startDate, index);
@@ -523,79 +469,29 @@ export class BillingEngineService {
     return startOfDay(horizon).toDate();
   }
 
-  /**
-   * 为指定出账日生成账单（存在性兜底）：同租约同出账日已有未作废且含非押金条目的账单则跳过
-   * （存量导入接续水电账单无租金条目，不能视为已生成）。统一口径：每租约每出账日一张
-   * 周期账单 = 预付下期房租/费用 + 后付上期水电，首期账单另并入押金条目；
-   * 水电按表计费的租约未完成抄表无法出账，返回 blockedByReadings 由 billUpTo 保持游标
-   * 待读数补齐；ignoreReadings 供退租结算等必须补齐账单序列的场景绕过；
-   * 读数倒退（已抄但异常）仍置 PENDING 出账待人工修正。
-   */
-  private async createBillForBillingDate(
+  /** 同一出账周期逐项补齐账单，金额未确认仅挂起对应水电单。 */
+  private async createBillsForBillingDate(
     lease: Lease,
     billingDate: Date,
     manager: EntityManager,
-    options?: { ignoreReadings?: boolean },
-  ): Promise<{
-    bill: Bill | null;
-    created: boolean;
-    blockedByReadings: boolean;
-  }> {
+  ): Promise<Bill[]> {
     const billingDay = startOfDay(billingDate).toDate();
-    const existing = await this.findExistingPeriodicBill(
-      lease.id,
-      billingDay,
-      manager,
-    );
-    if (existing)
-      return { bill: existing, created: false, blockedByReadings: false };
-
     const periods = this.calculateBillingPeriods(lease, billingDate);
     const hasPostpaid = !startOfDay(billingDate).isSame(
       startOfDay(lease.startDate),
       'day',
     );
-    const { items, status, readingsMissing, pendingDeposits } =
-      await this.computeBillItems(lease, periods, hasPostpaid, manager);
-    if (readingsMissing && !options?.ignoreReadings)
-      return { bill: null, created: false, blockedByReadings: true };
-    const bill = await this.persistBill(
+    const { items, pendingDeposits } = await this.computeReceivableDrafts(
       lease,
-      billingDay,
-      items,
-      status,
+      periods,
+      hasPostpaid,
       manager,
     );
-    // 首期账单：回写押金台账与条目的关联（收款分摊与退租清算按条目定位）
+    const bills = await this.persistBills(lease, billingDay, items, manager);
+    // 押金台账直接关联对应账单。
     if (pendingDeposits.length > 0)
-      await this.linkDepositRecords(bill, pendingDeposits, manager);
-    return { bill, created: true, blockedByReadings: false };
-  }
-
-  /** 幂等检查：同租约同出账日已有未作废且含租金/费用条目的首期或周期账单则视为已生成 */
-  private async findExistingPeriodicBill(
-    leaseId: string,
-    billingDay: Date,
-    manager: EntityManager,
-  ): Promise<Bill | null> {
-    const existingBills = await this.bills(manager).find({
-      where: {
-        leaseId,
-        periodStart: billingDay,
-        source: In(AUTOMATIC_BILL_SOURCES),
-        status: Not(BillStatus.VOID),
-      },
-      relations: { items: true },
-    });
-    return (
-      existingBills.find((b) =>
-        (b.items ?? []).some(
-          (item) =>
-            item.category === BillCategory.RENT ||
-            item.category === BillCategory.FEE,
-        ),
-      ) ?? null
-    );
+      await this.linkDepositRecords(bills, pendingDeposits, manager);
+    return bills;
   }
 
   /** 是否首期出账日：出账日等于序列首日（导入租约押金迁入时已收齐，不并押金条目） */
@@ -606,16 +502,14 @@ export class BillingEngineService {
     );
   }
 
-  /** 组装账单条目（预付租金/费用 + 后付水电 + 首期押金）并定出初始状态 */
-  private async computeBillItems(
+  /** 计算本周期应收费用，逐项保存时各自确定确认状态。 */
+  private async computeReceivableDrafts(
     lease: Lease,
     periods: BillingPeriods,
     hasPostpaid: boolean,
     manager: EntityManager,
   ): Promise<{
-    items: Array<Partial<BillItem>>;
-    status: BillStatus;
-    readingsMissing: boolean;
+    items: Array<Partial<ReceivableDraft>>;
     pendingDeposits: Deposit[];
   }> {
     const items = buildPrepaidItems(lease, periods);
@@ -626,16 +520,12 @@ export class BillingEngineService {
     if (!hasPostpaid)
       return {
         items,
-        status: BillStatus.UNPAID,
-        readingsMissing: false,
         pendingDeposits: deposit.deposits,
       };
     const utility = await this.resolveUtilityItems(lease, periods, manager);
     items.push(...utility.items);
     return {
       items,
-      status: utility.status,
-      readingsMissing: utility.readingsMissing,
       pendingDeposits: deposit.deposits,
     };
   }
@@ -644,12 +534,12 @@ export class BillingEngineService {
    * 首期账单的押金条目：签约/激活场景按租约押金字段建台账记录（金额 > 0 时），
    * 续租结转场景（已有未关联账单的台账记录）按「押金额 − 已收（结转）」差额出条目；
    * 已关联账单的押金跳过（幂等），导入租约押金迁入时已视为收齐、不出条目。
-   * 返回待关联的台账记录，供账单落库后回写 billId/itemId。
+   * 返回待关联的台账记录，供账单落库后回写 billId。
    */
   private async buildDepositItems(
     lease: Lease,
     manager: EntityManager,
-  ): Promise<{ items: Array<Partial<BillItem>>; deposits: Deposit[] }> {
+  ): Promise<{ items: Array<Partial<ReceivableDraft>>; deposits: Deposit[] }> {
     if (lease.importHandover) return { items: [], deposits: [] };
     let deposits = await this.depositService.findByLeaseId(lease.id, manager);
     if (deposits.length === 0) {
@@ -673,7 +563,7 @@ export class BillingEngineService {
     const periodEnd = lease.endDate
       ? startOfDay(lease.endDate).toDate()
       : periodStart;
-    const items: Array<Partial<BillItem>> = [];
+    const items: Array<Partial<ReceivableDraft>> = [];
     const pending: Deposit[] = [];
     for (const deposit of deposits) {
       if (deposit.billId) continue;
@@ -694,9 +584,9 @@ export class BillingEngineService {
     return { items, deposits: pending };
   }
 
-  /** 首期账单落库后回写押金台账关联（billId + itemId），条目按押金标准名称匹配 */
+  /** 首期账单落库后回写押金台账关联（billId），条目按押金标准名称匹配 */
   private async linkDepositRecords(
-    bill: Bill,
+    bills: Bill[],
     deposits: Deposit[],
     manager: EntityManager,
   ): Promise<void> {
@@ -705,7 +595,7 @@ export class BillingEngineService {
         deposit.type === DepositType.ROOM
           ? DEPOSIT_ITEM_NAMES.ROOM
           : DEPOSIT_ITEM_NAMES.KEY;
-      const item = (bill.items ?? []).find(
+      const item = bills.find(
         (candidate) =>
           candidate.category === BillCategory.DEPOSIT &&
           candidate.name === name,
@@ -713,26 +603,19 @@ export class BillingEngineService {
       if (!item) continue;
       await this.depositService.linkToBill(
         deposit.id,
-        { billId: bill.id, itemId: item.id },
+        { billId: item.id },
         manager,
       );
     }
   }
 
-  /**
-   * 上期水电条目：读数齐全直接算金额；按表计费但读数未齐时 readingsMissing=true
-   * 由调用方不出账（读数补齐后自动续出）；读数倒退按 0 出账待人工修正。
-   * 条目生成范围：普通租约水/电均出条目（无表时 0 额待补录，与补读数流程衔接）；
-   * 导入租约仅 METERED 模式出条目（INCLUDED/FIXED 不按表计费）。
-   */
+  /** 水电分别计算金额与确认状态，缺失或异常读数只影响对应费用。 */
   private async resolveUtilityItems(
     lease: Lease,
     periods: BillingPeriods,
     manager: EntityManager,
   ): Promise<{
-    items: Array<Partial<BillItem>>;
-    status: BillStatus;
-    readingsMissing: boolean;
+    items: Array<Partial<ReceivableDraft>>;
   }> {
     const readings = await this.findUtilityReadingsForBillingDate(
       lease,
@@ -744,7 +627,6 @@ export class BillingEngineService {
       {
         name: UTILITY_ITEM_NAMES.WATER,
         billable: !handover || handover.waterBillingMode === 'METERED',
-        metered: readings.hasWaterMeter,
         previous: readings.previousWater,
         current: readings.currentWater,
         price: lease.waterUnitPrice,
@@ -752,7 +634,6 @@ export class BillingEngineService {
       {
         name: UTILITY_ITEM_NAMES.POWER,
         billable: !handover || handover.powerBillingMode === 'METERED',
-        metered: readings.hasPowerMeter,
         previous: readings.previousPower,
         current: readings.currentPower,
         price: lease.powerUnitPrice,
@@ -760,7 +641,6 @@ export class BillingEngineService {
     ].filter((line) => line.billable);
     const resolved = lines.map((line) => ({
       name: line.name,
-      metered: line.metered,
       ...resolveUtilityAmount(line.previous, line.current, line.price),
     }));
     return {
@@ -775,76 +655,59 @@ export class BillingEngineService {
           periodEnd: periods.postpaid.end,
         }),
       ),
-      status: resolved.some(
-        (line) => line.confirmation !== AmountConfirmation.CONFIRMED,
-      )
-        ? BillStatus.PENDING
-        : BillStatus.UNPAID,
-      // 统一口径：按表计费的表缺读数即未完成抄表，本期账单无法出账；
-      // 表计缺失（非按表计费）或读数倒退（已抄但异常待人工修正）不在此列
-      readingsMissing: resolved.some(
-        (line) =>
-          line.metered &&
-          line.confirmation === AmountConfirmation.MISSING_READING,
-      ),
     };
   }
 
-  /** 落库账单与条目、回写总额状态，并发出 BillGenerated 领域事件 */
-  private async persistBill(
+  /** 每项费用生成独立账单，各自确认金额、收款与发布事件。 */
+  private async persistBills(
     lease: Lease,
     billingDay: Date,
-    items: Array<Partial<BillItem>>,
-    status: BillStatus,
+    items: Array<Partial<ReceivableDraft>>,
     manager: EntityManager,
-  ): Promise<Bill> {
+  ): Promise<Bill[]> {
     const source = this.isFirstBillingDate(lease, billingDay)
       ? BillSource.INITIAL
       : BillSource.PERIODIC;
-    // 名称中的周期段取租金条目的费用覆盖区间（跨月周期一目了然），缺失按出账月份
-    const rentItem = items.find((item) => item.category === BillCategory.RENT);
     const leadDays = await this.billingLeadDays(manager);
     const issueDate =
       lease.status === LeaseStatus.PENDING_PAYMENT
-        ? startOfDay(businessDateStart()).toDate()
+        ? businessDateStart()
         : startOfDay(billingDay).subtract(leadDays, 'day').toDate();
-    const bill = await this.bills(manager).save(
-      this.bills(manager).create({
+    const bills: Bill[] = [];
+    for (const item of items) {
+      // 作废后重出只补缺少的费用，保留同账期已收款的其他应收。
+      const existing = await this.bills(manager).findOneBy({
         leaseId: lease.id,
-        ref: await allocateBillRef(manager, issueDate),
-        name: billDisplayNameOf({
-          source,
-          billingDate: billingDay,
-          apartmentName: lease.room?.apartment?.name,
-          roomNo: lease.room?.roomNo,
-          periodStart: rentItem?.periodStart,
-          periodEnd: rentItem?.periodEnd,
-          depositItemName: depositItemNameOf(items),
-        }),
-        billingDate: issueDate,
-        periodStart: billingDay,
-        dueDate: paymentDateOf(billingDay, lease.paymentDay),
+        billingCycleStart: billingDay,
         source,
-        status,
-      }),
-    );
-    const savedItems = await this.billItems(manager).save(
-      items.map((item) =>
-        this.billItems(manager).create({ ...item, billId: bill.id }),
-      ),
-    );
-    // 回写总额与状态（无应收金额的账单直接结清）
-    await this.paymentsService.refreshBillTotals(bill.id, manager);
-    await this.outbox.record(
-      {
-        eventType: DomainEventType.BillGenerated,
-        aggregateType: AggregateType.Bill,
-        aggregateId: bill.id,
-        payload: { billId: bill.id, leaseId: lease.id },
-      },
-      manager,
-    );
-    return { ...bill, items: savedItems };
+        category: item.category,
+        name: item.name,
+        status: Not(BillStatus.VOID),
+      });
+      if (existing) continue;
+      const bill = await createReceivable(
+        manager,
+        {
+          leaseId: lease.id,
+          source,
+          billingDate: issueDate,
+          billingCycleStart: billingDay,
+          dueDate: paymentDateOf(billingDay, lease.paymentDay),
+        },
+        item,
+      );
+      await this.outbox.record(
+        {
+          eventType: DomainEventType.BillGenerated,
+          aggregateType: AggregateType.Bill,
+          aggregateId: bill.id,
+          payload: { billId: bill.id, leaseId: lease.id },
+        },
+        manager,
+      );
+      bills.push(bill);
+    }
+    return bills;
   }
 
   /** 创建外部导入的未结应收，导入前已核销金额只作快照，不虚构收款流水。 */
@@ -866,10 +729,20 @@ export class BillingEngineService {
         : input.settledAmount > 0
           ? BillStatus.PARTIAL
           : BillStatus.UNPAID;
+    const openingCategories: Record<string, BillCategory> = {
+      租金: BillCategory.RENT,
+      水费: BillCategory.UTILITY,
+      电费: BillCategory.UTILITY,
+      维修费: BillCategory.REPAIR,
+    };
+    const category = openingCategories[input.billType] ?? BillCategory.FEE;
     const bill = await this.bills(manager).save({
       leaseId: input.leaseId,
       ref: await allocateBillRef(manager, input.period),
-      name: '外部导入账单',
+      name: input.billType,
+      category,
+      periodEnd: input.period,
+      billingCycleStart: input.period,
       billingDate: input.period,
       periodStart: input.period,
       dueDate: input.dueDate,
@@ -881,20 +754,6 @@ export class BillingEngineService {
       openingPaidAmount: input.settledAmount,
       historicalRef: `OPENING-${input.operatorId}-${Date.now()}`,
       note: '外部导入，导入前已核销金额非当日现金流水',
-    });
-    const openingCategories: Record<string, BillCategory> = {
-      租金: BillCategory.RENT,
-      水电费: BillCategory.UTILITY,
-      维修费: BillCategory.REPAIR,
-    };
-    const category = openingCategories[input.billType] ?? BillCategory.FEE;
-    await this.billItems(manager).save({
-      billId: bill.id,
-      category,
-      name: input.billType,
-      amount: input.amount,
-      periodStart: input.period,
-      periodEnd: input.period,
     });
     return bill;
   }
@@ -1062,7 +921,7 @@ export class BillingEngineService {
   /** 为账单录入水电读数：计算水电金额、PENDING→UNPAID、upsert 抄表读数 */
   async applyUtilityReadingToBill(
     billId: string,
-    readings: UtilityReadingInput,
+    readings: UtilityReadingDto,
     manager?: EntityManager,
   ): Promise<Bill> {
     if (!manager)
@@ -1076,7 +935,7 @@ export class BillingEngineService {
     });
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
-      relations: { items: true, lease: true },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
     if (
@@ -1090,81 +949,44 @@ export class BillingEngineService {
       throw new BadRequestException(
         '已收款账单请通过读数更正或账单调整操作并填写原因',
       );
-    const { waterItem, powerItem } = findUtilityItems(bill.items);
-    if (!waterItem || !powerItem)
-      throw new BadRequestException('账单缺少水电项目');
-
-    const readingBase = {
-      leaseId: bill.leaseId,
-    };
-    // 补录读数按出账月归属：本期 = 出账日所在月，上期 = 前推一个付款周期
+    const meterType = utilityMeterType(bill);
     const months = CYCLE_MONTHS[bill.lease.rentCycle];
-    const currentMonth = monthOf(bill.billingDate);
+    const currentMonth = monthOf(bill.billingCycleStart);
     const previousMonth = monthShift(currentMonth, -months);
-    const waterMeter = await this.metersService.findOrCreateRoomMeter(
+    const meter = await this.metersService.findOrCreateRoomMeter(
       bill.lease.roomId,
-      MeterType.WATER,
+      meterType,
       manager,
     );
-    const powerMeter = await this.metersService.findOrCreateRoomMeter(
-      bill.lease.roomId,
-      MeterType.POWER,
-      manager,
-    );
-    const previousWater = await this.resolvePreviousReading(
+    const previous = await this.resolvePreviousReading(
       {
-        ...readingBase,
-        meterId: waterMeter.id,
+        leaseId: bill.leaseId,
+        meterId: meter.id,
         month: previousMonth,
-        value: readings.previousWater,
-        meterLabel: '水表',
+        value: readings.previousReading,
+        meterLabel: meterType === MeterType.WATER ? '水表' : '电表',
       },
       manager,
     );
-    const currentWater = await this.upsertMeterReading(
+    const current = await this.upsertMeterReading(
       {
-        ...readingBase,
-        meterId: waterMeter.id,
+        leaseId: bill.leaseId,
+        meterId: meter.id,
         month: currentMonth,
-        value: readings.currentWater,
+        value: readings.currentReading,
       },
       manager,
     );
-    const previousPower = await this.resolvePreviousReading(
-      {
-        ...readingBase,
-        meterId: powerMeter.id,
-        month: previousMonth,
-        value: readings.previousPower,
-        meterLabel: '电表',
-      },
-      manager,
-    );
-    const currentPower = await this.upsertMeterReading(
-      {
-        ...readingBase,
-        meterId: powerMeter.id,
-        month: currentMonth,
-        value: readings.currentPower,
-      },
-      manager,
-    );
-
-    const { waterAmount, powerAmount } = calculateUtilityLineAmounts({
-      previousWater: billingValue(previousWater),
-      currentWater: billingValue(currentWater),
-      previousPower: billingValue(previousPower),
-      currentPower: billingValue(currentPower),
-      waterUnitPrice: bill.lease.waterUnitPrice,
-      powerUnitPrice: bill.lease.powerUnitPrice,
-    });
-    await this.billItems(manager).update(waterItem.id, {
-      amount: waterAmount,
-      confirmation: AmountConfirmation.CONFIRMED,
-      confirmationReason: null,
-    });
-    await this.billItems(manager).update(powerItem.id, {
-      amount: powerAmount,
+    const price =
+      meterType === MeterType.WATER
+        ? bill.lease.waterUnitPrice
+        : bill.lease.powerUnitPrice;
+    await this.bills(manager).update(bill.id, {
+      totalAmount: utilityAmount(
+        billingValue(previous),
+        billingValue(current),
+        price,
+      ),
       confirmation: AmountConfirmation.CONFIRMED,
       confirmationReason: null,
     });
@@ -1172,7 +994,7 @@ export class BillingEngineService {
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     return this.bills(manager).findOne({
       where: { id: bill.id },
-      relations: { items: true },
+      relations: {},
     }) as Promise<Bill>;
   }
 
@@ -1187,30 +1009,27 @@ export class BillingEngineService {
     if (!bill) throw new NotFoundException('账单不存在');
     // 与补录口径一致：本期 = 出账日所在月，上期 = 前推一个付款周期
     const months = CYCLE_MONTHS[bill.lease.rentCycle];
-    const currentMonth = monthOf(bill.billingDate);
+    const currentMonth = monthOf(bill.billingCycleStart);
     const previousMonth = monthShift(currentMonth, -months);
     const tenancy = { leaseId: bill.leaseId };
-    const previousOf = async (type: MeterType) => {
-      const meter = await this.metersService.findRoomMeter(
-        bill.lease.roomId,
-        type,
-      );
-      return meter
-        ? findTenancyReadingAtMonth(
-            this.meterReadings(),
-            meter.id,
-            previousMonth,
-            tenancy,
-          )
-        : null;
-    };
-    const previousWater = await previousOf(MeterType.WATER);
-    const previousPower = await previousOf(MeterType.POWER);
+    const meterType = utilityMeterType(bill);
+    const meter = await this.metersService.findRoomMeter(
+      bill.lease.roomId,
+      meterType,
+    );
+    const previous = meter
+      ? await findTenancyReadingAtMonth(
+          this.meterReadings(),
+          meter.id,
+          previousMonth,
+          tenancy,
+        )
+      : null;
     return {
+      meterType,
       currentMonth: monthKeyOf(currentMonth),
       previousMonth: monthKeyOf(previousMonth),
-      previousWater: previousWater ? billingValue(previousWater) : null,
-      previousPower: previousPower ? billingValue(previousPower) : null,
+      previousReading: previous ? billingValue(previous) : null,
     };
   }
 
@@ -1256,7 +1075,7 @@ export class BillingEngineService {
     });
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
-      relations: { items: true, lease: true },
+      relations: { lease: true },
     });
     if (!bill) throw new NotFoundException('账单不存在');
     if (
@@ -1266,50 +1085,43 @@ export class BillingEngineService {
     )
       throw new BadRequestException('该账单状态不允许补录或重算');
     if (bill.source === BillSource.HISTORY) return bill;
-    const { waterItem, powerItem } = findUtilityItems(bill.items);
-    if (!waterItem && !powerItem) return bill;
-
+    if (bill.category !== BillCategory.UTILITY) return bill;
+    if (bill.confirmationReason === UTILITY_SUPERSEDED_BY_CHECKOUT_REASON)
+      return bill;
     const readings = await this.findUtilityReadingsForBillingDate(
       bill.lease,
-      bill.billingDate,
+      bill.billingCycleStart,
       manager,
     );
-    const changes = [
-      waterItem && {
-        item: waterItem,
-        value: resolveUtilityAmount(
-          readings.previousWater,
-          readings.currentWater,
-          bill.lease.waterUnitPrice,
-        ),
-      },
-      powerItem && {
-        item: powerItem,
-        value: resolveUtilityAmount(
-          readings.previousPower,
-          readings.currentPower,
-          bill.lease.powerUnitPrice,
-        ),
-      },
-    ].filter((change): change is NonNullable<typeof change> => !!change);
-    const modifiesConfirmed = changes.some(
-      ({ item, value }) =>
-        item.confirmation !== AmountConfirmation.MISSING_READING &&
-        item.confirmation !== AmountConfirmation.INVALID_READING &&
-        (item.amount !== value.amount ||
-          value.confirmation !== AmountConfirmation.CONFIRMED),
-    );
+    const meterType = utilityMeterType(bill);
+    const value =
+      meterType === MeterType.WATER
+        ? resolveUtilityAmount(
+            readings.previousWater,
+            readings.currentWater,
+            bill.lease.waterUnitPrice,
+          )
+        : resolveUtilityAmount(
+            readings.previousPower,
+            readings.currentPower,
+            bill.lease.powerUnitPrice,
+          );
+    const modifiesConfirmed =
+      bill.confirmation === AmountConfirmation.CONFIRMED &&
+      (bill.totalAmount !== value.amount ||
+        value.confirmation !== AmountConfirmation.CONFIRMED);
     if ((bill.paidAmount ?? 0) !== 0 && modifiesConfirmed && !correction)
       throw new BadRequestException('已收款账单请通过读数更正操作并填写原因');
-    for (const { item, value } of changes)
-      await this.billItems(manager).update(item.id, value);
     await this.bills(manager).update(bill.id, {
+      totalAmount: value.amount,
+      confirmation: value.confirmation,
+      confirmationReason: value.confirmationReason,
       revision: (bill.revision ?? 0) + 1,
     });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
     const updated = await this.bills(manager).findOne({
       where: { id: bill.id },
-      relations: { items: true },
+      relations: {},
     });
     if (correction && modifiesConfirmed && updated) {
       const audit = await recordBillAudit(
@@ -1346,39 +1158,22 @@ export class BillingEngineService {
         status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
         source: Not(BillSource.HISTORY),
         lease: { roomId },
+        category: BillCategory.UTILITY,
       },
-      relations: { items: true },
     });
     const recalculated: string[] = [];
     for (const candidate of candidates) {
-      const before = utilityLineAmounts(candidate.items ?? []);
-      if (!before) continue;
       const updated = await this.retryBillBilling(
         candidate.id,
         manager,
         correction,
       );
-      const after = utilityLineAmounts(updated.items ?? []);
-      if (after && !sameLineAmounts(before, after))
+      if (updated.totalAmount !== candidate.totalAmount)
         recalculated.push(candidate.id);
     }
     return recalculated;
   }
 }
-
-/** 账单现有水电条目金额（两者皆缺时为 null） */
-function utilityLineAmounts(
-  items: BillItem[],
-): { water: number; power: number } | null {
-  const { waterItem, powerItem } = findUtilityItems(items);
-  if (!waterItem && !powerItem) return null;
-  return { water: waterItem?.amount ?? 0, power: powerItem?.amount ?? 0 };
-}
-
-const sameLineAmounts = (
-  a: { water: number; power: number },
-  b: { water: number; power: number },
-): boolean => a.water === b.water && a.power === b.power;
 
 /** 水电各自确认；异常用量不作为已确认零额收费。 */
 function resolveUtilityAmount(
@@ -1407,4 +1202,13 @@ function resolveUtilityAmount(
       confirmationReason: error.message,
     };
   }
+}
+
+/** 费用名称只在水电类目下解释为表计类型，其他费用不允许抄表。 */
+function utilityMeterType(bill: Pick<Bill, 'category' | 'name'>): MeterType {
+  if (bill.category !== BillCategory.UTILITY)
+    throw new BadRequestException('该账单不是水电费用');
+  if (bill.name.startsWith(UTILITY_ITEM_NAMES.WATER)) return MeterType.WATER;
+  if (bill.name.startsWith(UTILITY_ITEM_NAMES.POWER)) return MeterType.POWER;
+  throw new BadRequestException('该费用没有关联可补录的表计');
 }

@@ -41,15 +41,15 @@ export function BillingFailuresBanner({
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const canRetry = useCanRetry(side);
-  const isReceivable = side === 'RECEIVABLE';
+  const isBillSide = side === 'RECEIVABLE';
 
   const billsQuery = useBillsControllerFailures({
-    query: { enabled: isReceivable },
+    query: { enabled: isBillSide },
   });
   const expensesFailuresQuery = useExpensesControllerFailures({
-    query: { enabled: !isReceivable },
+    query: { enabled: !isBillSide },
   });
-  const rows: BillingAttempt[] = isReceivable
+  const rows: BillingAttempt[] = isBillSide
     ? (billsQuery.data?.data ?? [])
     : (expensesFailuresQuery.data?.data ?? []);
 
@@ -73,7 +73,7 @@ export function BillingFailuresBanner({
       onSettled: () => setRetryingRow(null),
     },
   });
-  const retryMutation = isReceivable ? billRetry : expenseRetry;
+  const retryMutation = isBillSide ? billRetry : expenseRetry;
 
   // 深链参数晚于首帧到达（父级在挂载后消费 URL），同步展开抽屉
   useEffect(() => {
@@ -87,14 +87,14 @@ export function BillingFailuresBanner({
         type="error"
         showIcon
         title={
-          isReceivable
+          isBillSide
             ? `${rows.length} 张账单出账失败`
             : `${rows.length} 笔应付出账失败`
         }
         action={<Button onClick={() => setOpen(true)}>查看并重试</Button>}
       />
       <Drawer
-        title={isReceivable ? '账单出账失败记录' : '应付出账失败记录'}
+        title={isBillSide ? '账单出账失败记录' : '应付出账失败记录'}
         open={open}
         onClose={() => setOpen(false)}
         width={760}

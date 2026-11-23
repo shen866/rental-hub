@@ -9,7 +9,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
-import { UTILITY_ITEM_NAMES } from '../../bills/entities/bill-item.entity';
+import { UTILITY_ITEM_NAMES } from '../../bills/entities/receivable.types';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   ExpenseListView,

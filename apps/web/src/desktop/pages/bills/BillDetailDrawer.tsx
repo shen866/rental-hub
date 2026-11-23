@@ -1,13 +1,20 @@
-import { receivableClassification } from '@rental-hub/api-client';
-import { BillAdjustmentButton, BillHistory } from './BillAdjustmentButton';
+import {
+  billClassification,
+  billTitle,
+  billBillingPeriodName,
+  billBillingMonth,
+} from '@rental-hub/api-client';
+import { BillAdjustmentButton } from './BillAdjustmentButton';
+import { BillHistory } from './BillHistory';
 import { App, Button, Descriptions, Drawer, Space, Tooltip } from 'antd';
 import dayjs from 'dayjs';
 import { useNavigate } from 'react-router-dom';
 import {
-  BillItemCategory,
+  BillCategory,
   BillSource,
   BillStatus,
   useBillsControllerRetryBilling,
+  useBillsControllerGetById,
   useBillsControllerVoid,
 } from '@rental-hub/api-client';
 import type { Bill, Payment } from '@rental-hub/api-client';
@@ -42,7 +49,7 @@ import { useErrorMessage } from '../../lib/http';
 
 /** 账单明细抽屉：账单详情 + 收款流水（只读，冲正深链到收支流水页）+ 低频操作（退付/读数补录/重新出账/核销/作废/删除/期初核实） */
 export function BillDetailDrawer({
-  bill,
+  bill: selectedBill,
   onClose,
   onRefresh,
   onWriteOff,
@@ -52,6 +59,12 @@ export function BillDetailDrawer({
   onRefresh: () => void;
   onWriteOff: (bill: Bill) => void;
 }) {
+  const detailQuery = useBillsControllerGetById(selectedBill?.id ?? '', {
+    query: { enabled: Boolean(selectedBill) },
+  });
+  const bill = selectedBill
+    ? { ...selectedBill, ...detailQuery.data?.data }
+    : null;
   const { message } = App.useApp();
   const showError = useErrorMessage();
   const navigate = useNavigate();
@@ -78,9 +91,7 @@ export function BillDetailDrawer({
   });
 
   const remaining = bill ? billRemaining(bill) : 0;
-  const hasUtility = bill
-    ? (bill.items ?? []).some((i) => i.category === BillItemCategory.UTILITY)
-    : false;
+  const hasUtility = bill ? bill.category === BillCategory.UTILITY : false;
   // 已有收退款流水（或期初已收）的账单不能作废/删除：作废只清应收却留已收，删除更会抹掉流水证据
   const hasCashFlow = bill
     ? (bill.payments ?? []).length > 0 || bill.paidAmount !== 0
@@ -167,7 +178,7 @@ export function BillDetailDrawer({
 
   return (
     <Drawer
-      title="账单明细"
+      title={bill ? billTitle(bill) : '账单明细'}
       open={bill !== null}
       onClose={onClose}
       styles={{ wrapper: { width: 640 } }}
@@ -178,7 +189,8 @@ export function BillDetailDrawer({
               bill.source === BillSource.PERIODIC ||
               bill.source === BillSource.EXTRA) &&
               bill.totalAmount > 0 &&
-              !bill.items?.some((item) => item.category === 'DEPOSIT') &&
+              bill.category !== 'DEPOSIT' &&
+              bill.confirmation === 'CONFIRMED' &&
               bill.status !== BillStatus.VOID &&
               bill.status !== BillStatus.WRITTEN_OFF &&
               bill.status !== BillStatus.UNVERIFIED && (
@@ -208,7 +220,7 @@ export function BillDetailDrawer({
                       onClose();
                       // 读数录入统一在抄表台执行：带租约与账期月份跳转，自动预填补录弹窗
                       void navigate(
-                        `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingDate).format('YYYY-MM')}`,
+                        `/meter-readings?leaseId=${bill.leaseId}&month=${dayjs(bill.billingCycleStart).format('YYYY-MM')}`,
                       );
                     }}
                   >
@@ -247,7 +259,7 @@ export function BillDetailDrawer({
             {canVoid && (
               <ConfirmButton
                 title="确认作废该账单？"
-                description="作废后不可恢复，条目金额将清零。"
+                description="作废后保留原费用金额与审计记录。"
                 danger
                 onConfirm={() => voidMutation.mutate({ id: bill.id })}
               >
@@ -261,6 +273,10 @@ export function BillDetailDrawer({
       {bill && (
         <Descriptions column={1} bordered size="small">
           <Descriptions.Item label="编号">{bill.ref}</Descriptions.Item>
+          <Descriptions.Item label="账期">
+            {billBillingMonth(bill).slice(0, 4)}年 ·{' '}
+            {billBillingPeriodName(bill)}
+          </Descriptions.Item>
           <Descriptions.Item label="账单名称">
             {billName(bill)}
           </Descriptions.Item>
@@ -274,8 +290,8 @@ export function BillDetailDrawer({
           <Descriptions.Item label="出账日 / 截止日">
             {formatDate(bill.billingDate)} ~ {formatDate(bill.dueDate)}
           </Descriptions.Item>
-          <Descriptions.Item label="费用分类">
-            {receivableClassification(bill)}
+          <Descriptions.Item label="账单分类">
+            {billClassification(bill)}
           </Descriptions.Item>
           <Descriptions.Item label="账单来源">
             {enumLabel(BILL_SOURCE, bill.source)}
@@ -290,10 +306,21 @@ export function BillDetailDrawer({
               )}
             </div>
           </Descriptions.Item>
+          <Descriptions.Item label="计费区间">
+            {formatDate(bill.periodStart)} ~ {formatDate(bill.periodEnd)}
+          </Descriptions.Item>
+          <Descriptions.Item label="金额确认">
+            {bill.confirmation === 'CONFIRMED'
+              ? '已确认'
+              : (bill.confirmationReason ?? '待抄表')}
+          </Descriptions.Item>
+          <Descriptions.Item label="账单抵扣">
+            {formatAmount(bill.settlementOffsetAmount)}
+          </Descriptions.Item>
           <Descriptions.Item label="应收金额">
             {formatAmount(bill.totalAmount)}
           </Descriptions.Item>
-          <Descriptions.Item label="已收">
+          <Descriptions.Item label="已结金额">
             {formatAmount(bill.paidAmount)}
           </Descriptions.Item>
           {bill.source === BillSource.HISTORY && (

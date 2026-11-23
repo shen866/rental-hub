@@ -39,7 +39,7 @@ export default function DashboardBillingFailures() {
   };
   const groups = [
     {
-      title: '应收账单',
+      title: '账单',
       target: '租约',
       kind: 'RECEIVABLE' as const,
       records: canViewBills ? (bills.data?.data ?? []) : [],

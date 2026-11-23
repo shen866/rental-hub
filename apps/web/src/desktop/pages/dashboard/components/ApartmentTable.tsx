@@ -148,7 +148,7 @@ export default function ApartmentTable({
   ];
 
   return (
-    <PageCard title="各公寓本月经营明细" extra={<>{period} 账期</>}>
+    <PageCard title="各公寓本月经营明细" extra={<>{period} 经营月份</>}>
       <ResizableTable<ApartmentPeriodResultDto>
         rowKey="apartmentId"
         columns={columns}

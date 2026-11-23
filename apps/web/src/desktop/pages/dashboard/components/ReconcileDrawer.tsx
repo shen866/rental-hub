@@ -10,7 +10,7 @@ interface ReconcileDrawerProps {
   onClose: () => void;
 }
 
-/** 对账抽屉：单公寓账期明细（应收 / 应付 / 毛利 / 押金等） */
+/** 对账抽屉：单公寓经营月份明细（应收 / 应付 / 毛利 / 押金等） */
 export default function ReconcileDrawer({
   apartmentId,
   apartmentName,
@@ -37,7 +37,11 @@ export default function ReconcileDrawer({
           bordered
           size="small"
           items={[
-            { key: 'period', label: '账期', children: detail?.period ?? '-' },
+            {
+              key: 'period',
+              label: '经营月份',
+              children: detail?.period ?? '-',
+            },
             {
               key: 'receivable',
               label: '应收',

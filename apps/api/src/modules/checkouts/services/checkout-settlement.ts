@@ -4,8 +4,8 @@ import { startOfDay } from '../../../common/utils/date.util';
 import { addMoney } from '../../../common/utils/money.util';
 import {
   BillCategory,
-  type BillItem,
-} from '../../bills/entities/bill-item.entity';
+  type ReceivableDraft,
+} from '../../bills/entities/receivable.types';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 import { TerminationReason } from '../termination-reason.enum';
 import type { Settlement } from '../entities/settlement.entity';
@@ -71,7 +71,9 @@ export function resolvePenaltyAmounts(input: {
 }
 
 /** 结算账单轧差净额：正=租客补收，负=退付租客 */
-export function settlementNetAmountOf(items: Array<Partial<BillItem>>): number {
+export function settlementNetAmountOf(
+  items: Array<Partial<ReceivableDraft>>,
+): number {
   return addMoney(...items.map((item) => item.amount ?? 0));
 }
 
@@ -89,7 +91,7 @@ export function buildTerminationResult(input: {
     leaseId: context.lease.id,
     checkoutId: context.checkout.id,
     settlementId: settlement.id,
-    settlementBillId: collected.settlementBillId,
+    settlementBillIds: collected.settlementBillIds,
     settlementNetAmount: collected.settlementNetAmount,
     isEarly: context.isEarly,
     terminationReason: dto.terminationReason ?? null,
@@ -117,8 +119,8 @@ export function buildLiabilityItems(input: {
   damageDeduction: number;
   tenantPenaltyAmount: number;
   landlordCompensationAmount: number;
-}): Array<Partial<BillItem>> {
-  const items: Array<Partial<BillItem>> = [];
+}): Array<Partial<ReceivableDraft>> {
+  const items: Array<Partial<ReceivableDraft>> = [];
   if (input.damageDeduction > 0) {
     items.push({
       category: BillCategory.OTHER,

@@ -6,7 +6,7 @@ import MonthField from '../../components/MonthField';
 import Section from '../../components/Section';
 import { currentMonth, formatMoney } from '../../lib/format';
 
-/** 按房间和账期展示应收、分摊成本与经营毛利。 */
+/** 按房间和经营月份展示应收、分摊成本与经营毛利。 */
 export default function RoomProfitSection({ roomId }: { roomId: string }) {
   const [period, setPeriod] = useState(currentMonth);
   const query = useLedgerControllerRoomPeriod(roomId, { period });

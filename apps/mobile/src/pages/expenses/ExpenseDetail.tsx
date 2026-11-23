@@ -101,7 +101,7 @@ export default function ExpenseDetail({
                 ]
               : []),
             { label: '出账日期', value: formatDate(expense.billingDate) },
-            { label: '费用账期', value: formatDate(expense.periodStart) },
+            { label: '计费区间', value: formatDate(expense.periodStart) },
             { label: '应付截止', value: formatDate(expense.dueDate) },
             { label: '应付金额', value: formatMoney(expense.totalAmount) },
             { label: '已付金额', value: formatMoney(expense.paidAmount) },
