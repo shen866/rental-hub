@@ -45,10 +45,10 @@ export class ListBillsQueryDto extends PaginationQueryDto {
   @IsUUID()
   leaseId?: string;
 
-  /** 账期月份（YYYY-MM），按 periodStart 归属月份过滤 */
+  /** 账期月份（YYYY-MM），按交租日所在月份过滤 */
   @IsOptional()
   @Matches(/^\d{4}-\d{2}$/)
-  period?: string;
+  billingMonth?: string;
 
   /** 排除某来源的账单（如账单收款页排除退租结算单） */
   @IsOptional()

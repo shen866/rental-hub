@@ -1,9 +1,21 @@
+import { useQueryClient } from '@tanstack/react-query';
+import BillingPeriods from './BillingPeriods';
 import { useEffect, useMemo, useState } from 'react';
-import { App, Button, Select, Space, Switch, Tag, Tooltip } from 'antd';
+import {
+  App,
+  Button,
+  Select,
+  Space,
+  Switch,
+  Tag,
+  Tooltip,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
 import { Link } from 'react-router-dom';
 import {
   BillStatus,
+  billTitle,
   useApartmentsControllerListOptions,
   useBillsControllerLeaseGroups,
   useBillsControllerList,
@@ -17,7 +29,7 @@ import type {
   LeaseBillGroupDto,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { BILL_SOURCE, BILL_STATUS } from '../../constants/enums';
+import { BILL_STATUS } from '../../constants/enums';
 import RefundButton from '../../components/RefundButton';
 import {
   DICTIONARY_PAGE_SIZE,
@@ -43,7 +55,7 @@ import {
 } from '../../components';
 import {
   billName,
-  billPeriodLabel,
+  billBillingPeriodName,
   billRemaining,
   isBackfillablePendingBill,
   isOverdueBill,
@@ -64,8 +76,10 @@ import { GenerateBillsModal } from './GenerateBillsModal';
 import { WriteOffBillModal } from './WriteOffBillModal';
 import { BillingFailuresBanner } from '../../components/BillingFailures';
 
+/** 浏览账单，按租约收款或查看只读账期。 */
 export default function BillListPage() {
   const tableSticky = useStickyTable();
+  const queryClient = useQueryClient();
   const { message } = App.useApp();
   const showError = useErrorMessage();
 
@@ -128,6 +142,11 @@ export default function BillListPage() {
     void billsQuery.refetch();
     void groupsQuery.refetch();
     void countsQuery.refetch();
+    void queryClient.invalidateQueries({
+      predicate: (query) =>
+        typeof query.queryKey[0] === 'string' &&
+        query.queryKey[0].startsWith('/api/v1/staff/bills'),
+    });
   };
 
   /** Copy the room's complete collectible balance as a WeChat message. */
@@ -244,7 +263,7 @@ export default function BillListPage() {
               {group.unsettled.length} 笔未结
               {group.pendingCount > 0 && (
                 <StatusTag tone="gray">
-                  含 {group.pendingCount} 笔待抄表
+                  含 {group.pendingCount} 张待抄表
                 </StatusTag>
               )}
               {refundDueCount > 0 && (
@@ -315,7 +334,7 @@ export default function BillListPage() {
             title={
               group.pendingCount > 0
                 ? '请先完成本期抄表，再复制完整账单'
-                : '复制费用明细，可直接粘贴到微信发送'
+                : '复制账单明细，可直接粘贴到微信发送'
             }
           >
             <span>
@@ -337,7 +356,7 @@ export default function BillListPage() {
             title={
               group.collectibleRemaining <= 0
                 ? '该房间暂无可收金额'
-                : '一键收款该房间全部未结费用'
+                : '一键收款该房间全部未结账单'
             }
             onClick={() => setPaymentGroup(group)}
           >
@@ -350,26 +369,26 @@ export default function BillListPage() {
 
   const billColumns: ResizableColumnType<Bill>[] = [
     {
-      title: '编号',
-      key: 'ref',
-      width: 125,
-      minWidth: 110,
-      render: (_, record) => record.ref,
-    },
-    {
-      title: '房间 · 租客',
-      key: 'room',
-      width: 160,
+      title: '账单',
+      key: 'name',
+      width: 300,
       minWidth: 120,
       render: (_, record) => (
-        <RoomTenantCell
-          title={
-            record.lease?.room?.roomNo ?? `租约 ${record.leaseId?.slice(0, 8)}`
-          }
-          tenant={record.lease?.tenant?.name ?? ''}
-          sub={record.lease?.room?.apartment?.name ?? ''}
-        />
+        <Typography.Text strong>{billTitle(record)}</Typography.Text>
       ),
+    },
+    {
+      title: '账单金额',
+      key: 'totalAmount',
+      width: 130,
+      minWidth: 110,
+      align: 'right',
+      render: (_, record) =>
+        record.confirmation === 'CONFIRMED' ? (
+          <MoneyText value={record.totalAmount} />
+        ) : (
+          <Typography.Text type="secondary">待确认</Typography.Text>
+        ),
     },
     {
       title: '待收金额',
@@ -393,10 +412,35 @@ export default function BillListPage() {
         return (
           <MoneyText
             value={billRemaining(record)}
+            strong={false}
             tone={overdue ? 'red' : settled ? 'green' : 'plain'}
           />
         );
       },
+    },
+    {
+      title: '房间 · 租客',
+      key: 'room',
+      width: 200,
+      minWidth: 150,
+      render: (_, record) => (
+        <Typography.Text type="secondary" ellipsis>
+          {[
+            record.lease?.room?.apartment?.name,
+            record.lease?.room?.roomNo,
+            record.lease?.tenant?.name,
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </Typography.Text>
+      ),
+    },
+    {
+      title: '账期',
+      key: 'billingPeriod',
+      width: 130,
+      minWidth: 110,
+      render: (_, record) => billBillingPeriodName(record),
     },
     {
       title: '状态',
@@ -411,8 +455,8 @@ export default function BillListPage() {
           <div
             style={{
               display: 'inline-flex',
-              flexDirection: 'column',
               alignItems: 'center',
+              flexWrap: 'wrap',
               gap: 3,
             }}
           >
@@ -426,42 +470,6 @@ export default function BillListPage() {
           </div>
         );
       },
-    },
-    {
-      title: '账单来源',
-      key: 'source',
-      width: 90,
-      minWidth: 90,
-      align: 'center',
-      render: (_, record) => (
-        <EnumStatusTag map={BILL_SOURCE} value={record.source} />
-      ),
-    },
-    {
-      title: '账期',
-      key: 'billingPeriod',
-      width: 130,
-      minWidth: 110,
-      render: (_, record) => {
-        const period = billPeriodLabel(record);
-        return period ? `${period} 账期` : '-';
-      },
-    },
-    {
-      title: '出账日期',
-      key: 'period',
-      width: 100,
-      minWidth: 100,
-      align: 'right',
-      render: (_, record) => formatDate(record.billingDate),
-    },
-    {
-      title: '截止日',
-      key: 'due',
-      width: 115,
-      minWidth: 100,
-      align: 'right',
-      render: (_, record) => formatDate(record.dueDate),
     },
     {
       title: '操作',
@@ -491,7 +499,7 @@ export default function BillListPage() {
                   }
                 >
                   <Link
-                    to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingDate).format('YYYY-MM')}`}
+                    to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingCycleStart).format('YYYY-MM')}`}
                   >
                     <Button type="primary" size="small">
                       {invalid ? '去更正' : '去补录'}
@@ -524,7 +532,7 @@ export default function BillListPage() {
       {/* 页面头：统一 PageHeader */}
       <PageHeader
         title="账单 · 收款"
-        sub="按房间查看应收账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额；缺读数的账单去抄表台补录。"
+        sub="按房间查看账单，逾期账单会置顶并标红提醒。收款只需两步：选账单 → 记金额；缺读数的账单去抄表台补录。"
         actions={
           <Tooltip title="按在住租约批量生成本期账单，已生成的不会重复">
             <Button type="primary" onClick={() => setGenerateOpen(true)}>
@@ -545,24 +553,29 @@ export default function BillListPage() {
               <SegmentedFilter
                 items={[
                   { key: 'room', label: '按房间' },
-                  { key: 'bill', label: '按账单' },
+                  { key: 'bill', label: '账单' },
+                  { key: 'billingPeriod', label: '账期' },
                 ]}
                 value={viewMode}
-                onChange={(key) => setViewMode(key as 'bill' | 'room')}
+                onChange={(key) =>
+                  setViewMode(key as 'bill' | 'room' | 'billingPeriod')
+                }
               />
             </span>
           </Tooltip>
-          <SegmentedFilter
-            items={(Object.keys(BILL_SEGMENT_LABELS) as BillSegment[]).map(
-              (s) => ({
-                key: s,
-                label: BILL_SEGMENT_LABELS[s],
-                count: counts?.[s],
-              }),
-            )}
-            value={segment}
-            onChange={(key) => changeSegment(key as BillSegment)}
-          />
+          {viewMode !== 'billingPeriod' && (
+            <SegmentedFilter
+              items={(Object.keys(BILL_SEGMENT_LABELS) as BillSegment[]).map(
+                (s) => ({
+                  key: s,
+                  label: BILL_SEGMENT_LABELS[s],
+                  count: counts?.[s],
+                }),
+              )}
+              value={segment}
+              onChange={(key) => changeSegment(key as BillSegment)}
+            />
+          )}
           <Select
             allowClear
             placeholder="请选择公寓"
@@ -585,18 +598,27 @@ export default function BillListPage() {
               仅显示该租约的账单
             </Tag>
           )}
-          <Space style={{ marginLeft: 'auto' }}>
-            <Switch
-              id="bill-overdue-only"
-              checked={overdueOnly}
-              onChange={(next) => toggleOverdueOnly(next)}
-            />
-            <label htmlFor="bill-overdue-only">仅看逾期</label>
-          </Space>
+          {viewMode !== 'billingPeriod' && (
+            <Space style={{ marginLeft: 'auto' }}>
+              <Switch
+                id="bill-overdue-only"
+                checked={overdueOnly}
+                onChange={(next) => toggleOverdueOnly(next)}
+              />
+              <label htmlFor="bill-overdue-only">仅看逾期</label>
+            </Space>
+          )}
         </div>
 
         {/* 按账单 / 按房间两种视图（均为服务端分页） */}
-        {viewMode === 'room' ? (
+        {viewMode === 'billingPeriod' ? (
+          <BillingPeriods
+            filters={filterParams}
+            page={page}
+            onPageChange={setPage}
+            onSelect={setDetailBill}
+          />
+        ) : viewMode === 'room' ? (
           <ResizableTable<LeaseBillGroupDto>
             rowKey="leaseId"
             columns={roomColumns}
@@ -613,6 +635,7 @@ export default function BillListPage() {
           />
         ) : (
           <ResizableTable<Bill>
+            size="small"
             rowKey="id"
             columns={billColumns}
             dataSource={bills}

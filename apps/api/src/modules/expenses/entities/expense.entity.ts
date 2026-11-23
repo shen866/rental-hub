@@ -46,7 +46,7 @@ export enum ExpenseBillKind {
   UTILITY = 'UTILITY',
 }
 
-/** 应付账单：某个账期应付给房东的一笔款项（与应收账单同构） */
+/** 应付账单：某个账期应付给房东的一笔款项（与账单同构） */
 @Entity('expenses')
 @Check(
   'CHK_expense_source',

@@ -35,7 +35,7 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
         id: 'c1',
         leaseId: 'l1',
         status: CheckoutStatus.SETTLED,
-        settlementBillId: 'tail1',
+        settlementBillIds: ['tail1'],
       })
       .mockResolvedValueOnce({ id: 'c1', leaseId: 'l1' });
     harness.repos.bill.findOne.mockResolvedValue({
@@ -75,14 +75,10 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     expect(harness.repos.checkout.update).toHaveBeenCalledWith('c1', {
       status: CheckoutStatus.VOID,
     });
-    // 结算账单强制作废：条目清零、状态 VOID、总额清零
-    expect(harness.repos.billItem.update).toHaveBeenCalledWith(
-      { billId: 'tail1' },
-      { amount: 0 },
-    );
     expect(harness.repos.bill.update).toHaveBeenCalledWith('tail1', {
       status: 'VOID',
-      totalAmount: 0,
+      settlementOffsetAmount: 0,
+      paidAmount: 0,
     });
     // 押金退付流水负冲统一委托押金服务
     expect(harness.depositService.reverseCheckoutRefunds).toHaveBeenCalledWith(

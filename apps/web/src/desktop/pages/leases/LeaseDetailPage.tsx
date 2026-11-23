@@ -23,9 +23,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import {
-  receivableClassification,
-  receivableName,
-  receivableSourceLabels,
+  billClassification,
+  billBillingPeriodName,
+  billBillingMonth,
+  billName,
+  billSourceLabels,
   getLeasesControllerListQueryKey,
   useBillsControllerList,
   useLeasesControllerGetById,
@@ -269,7 +271,7 @@ export default function LeaseDetailPage() {
         }
         sub={
           <>
-            {periodText(lease.startDate, lease.endDate)} · 账期{' '}
+            {periodText(lease.startDate, lease.endDate)} · 支付周期{' '}
             {enumLabel(RENT_CYCLE, lease.rentCycle)} · 每期租金{' '}
             {formatAmount(lease.rentAmount)}
           </>
@@ -409,7 +411,7 @@ export default function LeaseDetailPage() {
                     </Space>
                   )}
                 </Descriptions.Item>
-                <Descriptions.Item label="账期">
+                <Descriptions.Item label="支付周期">
                   {enumLabel(RENT_CYCLE, lease.rentCycle)}
                 </Descriptions.Item>
                 <Descriptions.Item label="每期租金">
@@ -567,29 +569,28 @@ export default function LeaseDetailPage() {
                     width: 210,
                     minWidth: 180,
                     render: (_, record) =>
-                      `${formatDate(record.billingDate)} ~ ${formatDate(record.dueDate)}`,
+                      `${billBillingMonth(record).slice(0, 4)}年 · ${billBillingPeriodName(record)}`,
                   },
                   {
                     title: '账单名称',
                     key: 'name',
                     width: 180,
                     minWidth: 140,
-                    render: (_, record) => receivableName(record),
+                    render: (_, record) => billName(record),
                   },
                   {
-                    title: '费用分类',
+                    title: '账单分类',
                     key: 'category',
                     width: 140,
                     minWidth: 100,
-                    render: (_, record) => receivableClassification(record),
+                    render: (_, record) => billClassification(record),
                   },
                   {
                     title: '账单来源',
                     key: 'source',
                     width: 120,
                     minWidth: 100,
-                    render: (_, record) =>
-                      receivableSourceLabels[record.source],
+                    render: (_, record) => billSourceLabels[record.source],
                   },
                   {
                     title: '金额',

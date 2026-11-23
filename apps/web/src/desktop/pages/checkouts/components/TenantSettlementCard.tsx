@@ -1,16 +1,13 @@
 import { Alert, Card, Descriptions, Flex } from 'antd';
-import type { Settlement } from '@rental-hub/api-client';
+import type { Bill, Settlement } from '@rental-hub/api-client';
 import { EnumStatusTag, StatusTag } from '../../../components';
 import { BILL_STATUS } from '../../../constants/enums';
-import {
-  terminationReasonLabel,
-  type SettlementBillView,
-} from '../../../lib/checkout';
+import { terminationReasonLabel } from '../../../lib/checkout';
 import { formatAmount, formatDate } from '../../../lib/format';
 
 interface TenantSettlementCardProps {
   settlement: Settlement | null;
-  bill: SettlementBillView | undefined;
+  bills: Bill[];
   /** 周期账单未收金额（> 0 时展示未收提醒） */
   unpaidAmount: number;
 }
@@ -18,7 +15,7 @@ interface TenantSettlementCardProps {
 /** 租客侧结算单：结算口径摘要 + 轧差结算账单明细 */
 export default function TenantSettlementCard({
   settlement,
-  bill,
+  bills,
   unpaidAmount,
 }: TenantSettlementCardProps) {
   if (!settlement) return null;
@@ -52,35 +49,27 @@ export default function TenantSettlementCard({
         </Descriptions.Item>
       </Descriptions>
 
-      {bill && (
-        <Card size="small" title="轧差结算账单" style={{ marginBottom: 16 }}>
+      {bills.length > 0 && (
+        <Card size="small" title="结算账单" style={{ marginBottom: 16 }}>
           <Descriptions size="small" column={1}>
-            {(bill.items ?? []).map((item) => (
-              <Descriptions.Item key={item.id} label={item.name}>
-                <span
-                  style={{
-                    fontVariantNumeric: 'tabular-nums',
-                    color: item.amount < 0 ? 'var(--success)' : 'var(--text-1)',
-                  }}
-                >
-                  {item.amount < 0 ? '− ' : '+ '}
-                  {formatAmount(Math.abs(item.amount))}
-                </span>
+            {bills.map((bill) => (
+              <Descriptions.Item
+                key={bill.id}
+                label={`${bill.name} · ${bill.ref}`}
+              >
+                <Flex gap={8} align="center">
+                  <span>{formatAmount(bill.totalAmount)} 元</span>
+                  <span>
+                    抵扣 {formatAmount(bill.settlementOffsetAmount)} 元
+                  </span>
+                  {bill.status === 'UNPAID' && bill.totalAmount < 0 ? (
+                    <StatusTag tone="amber">待退付</StatusTag>
+                  ) : (
+                    <EnumStatusTag map={BILL_STATUS} value={bill.status} />
+                  )}
+                </Flex>
               </Descriptions.Item>
             ))}
-            <Descriptions.Item label="轧差净额">
-              <Flex align="baseline" gap={8}>
-                <strong style={{ fontVariantNumeric: 'tabular-nums' }}>
-                  {formatAmount(bill.totalAmount)} 元
-                </strong>
-                {/* 负账单 UNPAID 是待退付而非待收：BILL_STATUS 通用标签为「未收」，此处按轧差方向改写 */}
-                {bill.status === 'UNPAID' && bill.totalAmount < 0 ? (
-                  <StatusTag tone="amber">未退付</StatusTag>
-                ) : (
-                  <EnumStatusTag map={BILL_STATUS} value={bill.status} />
-                )}
-              </Flex>
-            </Descriptions.Item>
           </Descriptions>
         </Card>
       )}

@@ -26,7 +26,7 @@ type Segment = 'all' | 'INSPECTED' | 'SETTLED' | 'VOID';
 /** 列表项扩展：运行时附带结算单快照与结算账单（openapi 插件不展开交叉类型，本地声明） */
 type CheckoutRow = Checkout & {
   settlement?: Settlement | null;
-  settlementBill?: Bill | null;
+  settlementBills?: Bill[];
 };
 
 const SEG_LABELS: Record<Segment, string> = {
@@ -65,7 +65,7 @@ function renderNetAmount(record: CheckoutRow) {
 
 /** 收付进度：作废/待结算直接看状态；已结算按结算账单推导真实收付状态 */
 function renderPaymentProgress(record: CheckoutRow) {
-  const progress = settlementProgress(record.status, record.settlementBill);
+  const progress = settlementProgress(record.status, record.settlementBills);
   return <StatusTag tone={progress.tone}>{progress.label}</StatusTag>;
 }
 
@@ -226,7 +226,9 @@ export default function CheckoutListPage() {
       align: 'right',
       fixed: 'right',
       render: (_, record) => {
-        const bill = record.settlementBill;
+        const bill = record.settlementBills?.find(
+          (fee) => fee.status !== 'PAID' && fee.totalAmount !== fee.paidAmount,
+        );
         const pendingBill =
           record.status === 'SETTLED' &&
           bill &&

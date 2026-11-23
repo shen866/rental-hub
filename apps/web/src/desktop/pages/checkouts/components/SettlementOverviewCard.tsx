@@ -1,24 +1,18 @@
 import { Alert, Flex, Typography } from 'antd';
-import type { Settlement } from '@rental-hub/api-client';
-import RefundButton from '../../../components/RefundButton';
+import type { Bill, Settlement } from '@rental-hub/api-client';
 import StatusTag from '../../../components/StatusTag';
-import {
-  settlementProgress,
-  type SettlementBillView,
-} from '../../../lib/checkout';
+import { settlementProgress } from '../../../lib/checkout';
 import { formatAmount, formatDateTime } from '../../../lib/format';
 
 interface SettlementOverviewCardProps {
   checkoutStatus: string;
   settlement: Settlement | null;
   /** 结算账单（无账单为 undefined） */
-  bill: SettlementBillView | undefined;
+  bills: Bill[];
   isVoided: boolean;
   voidReason?: string | null;
   voidedAt?: string | null;
   /** 租客侧退租才需要退付动作（房东侧无结算账单） */
-  isTenantSide: boolean;
-  onRefunded: () => void;
 }
 
 /**
@@ -28,17 +22,13 @@ interface SettlementOverviewCardProps {
 export default function SettlementOverviewCard({
   checkoutStatus,
   settlement,
-  bill,
+  bills,
   isVoided,
   voidReason,
   voidedAt,
-  isTenantSide,
-  onRefunded,
 }: SettlementOverviewCardProps) {
   const net = settlement?.settlementNetAmount ?? null;
-  const progress = settlementProgress(checkoutStatus, bill);
-  const pendingBill =
-    checkoutStatus === 'SETTLED' && bill && bill.status !== 'PAID';
+  const progress = settlementProgress(checkoutStatus, bills);
 
   return (
     <div>
@@ -107,10 +97,6 @@ export default function SettlementOverviewCard({
             )}
           </Flex>
         </div>
-
-        {isTenantSide && pendingBill && bill && bill.totalAmount < 0 && (
-          <RefundButton billId={bill.id} onSuccess={onRefunded} />
-        )}
       </Flex>
     </div>
   );

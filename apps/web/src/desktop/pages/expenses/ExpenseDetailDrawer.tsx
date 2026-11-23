@@ -53,7 +53,7 @@ const itemColumns: ResizableColumnType<ExpenseItem>[] = [
     render: (value: number) => <MoneyText value={value} />,
   },
   {
-    title: '账期',
+    title: '计费区间',
     key: 'period',
     width: 190,
     minWidth: 160,

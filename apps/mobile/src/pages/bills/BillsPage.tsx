@@ -1,9 +1,10 @@
-import { receivableName } from '@rental-hub/api-client';
+import BillingPeriods from './BillingPeriods';
+import { billName, billBillingMonth } from '@rental-hub/api-client';
 import ModuleHeader from '../../components/ModuleHeader';
 import useCardList from '../../hooks/useCardList';
 import useListStatusCounts from '../../hooks/useListStatusCounts';
 import CardListLoader from '../../components/CardListLoader';
-import { Button } from 'antd-mobile';
+import { Button, List } from 'antd-mobile';
 import { SearchBar } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -23,7 +24,7 @@ import { hasPermission } from '../../lib/permissions';
 import Section from '../../components/Section';
 import BatchMeterReadingPopup from './BatchMeterReadingPopup';
 import LeaseBillGroups from './LeaseBillGroups';
-import BillReceivablesCard from './BillReceivablesCard';
+import PendingBillsSummary from './PendingBillsSummary';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
@@ -47,7 +48,7 @@ export default function BillsPage() {
       ? initial
       : DEFAULT_STATUS,
   );
-  const [viewMode, setViewMode] = useState<'bill' | 'lease'>(
+  const [viewMode, setViewMode] = useState<'bill' | 'lease' | 'billingPeriod'>(
     params.get('collect') === '1' ? 'lease' : 'bill',
   );
   const [keyword, setKeyword] = useState('');
@@ -97,8 +98,11 @@ export default function BillsPage() {
     .map((bill) => ({
       id: bill.id,
       leaseId: bill.leaseId,
-      name: receivableName(bill),
-      periodStart: bill.periodStart,
+      name: billName(bill),
+      readingMonth: bill.billingCycleStart.slice(0, 7),
+      billingMonth: billBillingMonth(bill),
+      roomLabel:
+        `${bill.lease?.room?.apartment?.name ?? ''} ${bill.lease?.room?.roomNo ?? ''}`.trim(),
     }));
   const changeStatus = (key: string) => {
     setStatus(key);
@@ -122,7 +126,7 @@ export default function BillsPage() {
   return (
     <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
-      {canView && <BillReceivablesCard />}
+      {canView && <PendingBillsSummary />}
       {!canView ? (
         <Section>
           <p className={layoutStyles.emptyHint}>当前账号没有查看账单的权限。</p>
@@ -135,12 +139,15 @@ export default function BillsPage() {
               value={viewMode}
               onChange={setViewMode}
               options={[
-                { value: 'bill', label: '账单列表' },
+                { value: 'bill', label: '账单' },
+                { value: 'billingPeriod', label: '账期' },
                 { value: 'lease', label: '按租约汇总' },
               ]}
             />
             <div className={layoutStyles.inlineActions}>
-              {viewMode === 'lease' ? (
+              {viewMode === 'billingPeriod' ? (
+                <strong>按交租月份查看账期</strong>
+              ) : viewMode === 'lease' ? (
                 <strong>{overdue ? '逾期租约' : '所有未结租约'}</strong>
               ) : leaseIdFilter ? (
                 <>
@@ -224,7 +231,13 @@ export default function BillsPage() {
               />
             )}
           </div>
-          {viewMode === 'lease' ? (
+          {viewMode === 'billingPeriod' ? (
+            <BillingPeriods
+              keyword={keyword || undefined}
+              leaseId={leaseIdFilter}
+              onSelect={setSelectedId}
+            />
+          ) : viewMode === 'lease' ? (
             <LeaseBillGroups
               keyword={keyword}
               overdue={overdue}
@@ -240,7 +253,7 @@ export default function BillsPage() {
                 empty={!bills.length}
                 onRetry={() => void query.refetch()}
               >
-                <div className={layoutStyles.entityList}>
+                <List>
                   {bills.map((bill) => (
                     <BillCard
                       key={bill.id}
@@ -248,7 +261,7 @@ export default function BillsPage() {
                       onClick={() => setSelectedId(bill.id)}
                     />
                   ))}
-                </div>
+                </List>
               </AsyncContent>
               {total > 0 && <CardListLoader query={query} />}
               <BatchMeterReadingPopup

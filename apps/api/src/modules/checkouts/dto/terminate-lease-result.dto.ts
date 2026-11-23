@@ -13,7 +13,7 @@ export class TerminateLeaseResultDto {
   settlementId: string;
 
   /** 退租轧差结算账单 id；无任何结算条目时为 null */
-  settlementBillId: string | null;
+  settlementBillIds: string[];
 
   /** 结算账单轧差净额：正数=租客补收，负数=退付租客 */
   settlementNetAmount: number;

@@ -48,53 +48,6 @@
   padding-block: 16px;
 }
 
-.billItemsHeading {
-  min-height: 32px;
-  margin-bottom: 4px;
-  padding-block: 4px;
-}
-
-.billItemsHeading h2 {
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.billItemRow {
-  min-height: 38px;
-  padding-block: 8px;
-}
-
-.billItem {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-
-.billItemHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.billItemName,
-.billItemAmount {
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 22px;
-}
-
-.billItemName {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.billItemDescription {
-  flex-shrink: 0;
-  margin-top: 0;
-  font-size: 13px;
-  line-height: 19px;
-  white-space: nowrap;
+.billAmountRow {
+  margin-bottom: 8px;
 }

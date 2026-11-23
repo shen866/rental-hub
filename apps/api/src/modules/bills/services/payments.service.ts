@@ -1,3 +1,4 @@
+import { compareReceivables } from '../utils/receivable-order';
 import {
   BadRequestException,
   ConflictException,
@@ -6,9 +7,8 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { BillRefund } from '../entities/bill-refund.entity';
-import { confirmedTotal, isAmountConfirmed } from '../utils/bill-amounts';
+import { isAmountConfirmed } from '../utils/bill-amounts';
 import { recordBillAudit } from '../utils/bill-audit';
-import { allocateDepositShares } from '../utils/deposit-allocation';
 import {
   And,
   DataSource,
@@ -303,8 +303,8 @@ export class PaymentsService {
           },
         },
         relations: {
-          bill: { items: true },
-          allocations: { bill: { items: true } },
+          bill: true,
+          allocations: { bill: true },
           lease: { room: { apartment: true }, tenant: true },
           recordedBy: true,
         },
@@ -332,22 +332,23 @@ export class PaymentsService {
       );
     const bill = await this.bills(manager).findOne({
       where: { id: billId },
-      relations: { items: true, allocations: { payment: true } },
+      relations: { allocations: { payment: true } },
     });
     if (!bill) return;
 
-    const totalAmount = addMoney(...bill.items.map((item) => item.amount));
+    const totalAmount = bill.totalAmount;
     const paymentFacts = bill.allocations ?? bill.payments ?? [];
     const cashPaidAmount = addMoney(
       bill.openingPaidAmount ?? 0,
       ...paymentFacts.map((fact) => fact.amount),
     );
     const netPaidAmount = addMoney(
+      bill.settlementOffsetAmount ?? 0,
       bill.openingPaidAmount ?? 0,
       ...paymentFacts.map((fact) => addMoney(fact.amount, fact.discountAmount)),
     );
-    const confirmedAmount = confirmedTotal(bill.items);
-    const pending = bill.items.some((item) => !isAmountConfirmed(item));
+    const confirmedAmount = isAmountConfirmed(bill) ? totalAmount : 0;
+    const pending = !isAmountConfirmed(bill);
     const frozen = [
       BillStatus.VOID,
       BillStatus.UNVERIFIED,
@@ -405,11 +406,8 @@ export class PaymentsService {
             (a, b) =>
               new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
           )[0];
-      const shares = allocateDepositShares(bill.items, cashPaidAmount);
       for (const deposit of activeDeposits) {
-        const share = deposit.itemId
-          ? (shares.get(deposit.itemId) ?? 0)
-          : Math.min(cashPaidAmount, deposit.amount);
+        const share = Math.min(Math.max(0, cashPaidAmount), deposit.amount);
         await this.depositService.syncChargeFromBill(
           deposit.id,
           share,
@@ -436,7 +434,7 @@ export class PaymentsService {
     if (bill.status !== BillStatus.WRITTEN_OFF) return;
     const updated = await this.bills(manager).findOne({
       where: { id: bill.id },
-      relations: { items: true },
+      relations: {},
     });
     await recordBillAudit(
       manager,
@@ -449,7 +447,8 @@ export class PaymentsService {
         totalAmount: updated?.totalAmount,
         paidAmount: updated?.paidAmount,
         revision: updated?.revision,
-        items: updated?.items ?? [],
+        category: updated?.category,
+        confirmation: updated?.confirmation,
       },
     );
   }
@@ -956,7 +955,7 @@ export class PaymentsService {
           lock: { mode: 'pessimistic_write' },
         });
 
-        const allocatable = bills.map((bill) => ({
+        const allocatable = [...bills].sort(compareReceivables).map((bill) => ({
           ...bill,
           totalAmount: bill.confirmedAmount ?? bill.totalAmount,
         }));

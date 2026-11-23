@@ -10,7 +10,7 @@ import { hasPermission } from '../lib/permissions';
 import ApartmentReconcilePopup from './ApartmentReconcilePopup';
 import layoutStyles from '../styles/layout.module.css';
 
-/** 逐公寓账期经营卡片及对账入口。 */
+/** 逐公寓经营月份经营卡片及对账入口。 */
 export default function ApartmentLedgerRows({
   rows,
   period,
@@ -40,7 +40,7 @@ export default function ApartmentLedgerRows({
 
   return (
     <>
-      <Section title="各公寓经营明细" extra={<span>{period} 账期</span>}>
+      <Section title="各公寓经营明细" extra={<span>{period} 经营月份</span>}>
         <div className={layoutStyles.entityList}>
           {rows.map((row) => {
             const name = apartmentNames.get(row.apartmentId) ?? row.apartmentId;

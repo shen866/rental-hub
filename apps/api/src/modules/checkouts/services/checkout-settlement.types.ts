@@ -1,5 +1,5 @@
 import type { CheckoutExtraFeeDto } from '../dto/checkout-extra-fee.dto';
-import type { BillItem } from '../../bills/entities/bill-item.entity';
+import type { ReceivableDraft } from '../../bills/entities/receivable.types';
 import type { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import type { Lease } from '../../leases/entities/lease.entity';
 import type { RentSettlementMode } from '../../../shared/rent-settlement-mode';
@@ -38,8 +38,8 @@ export type LeaseSettlementInput = {
 
 /** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差 */
 export type SettlementItemsResult = {
-  rentItems: Array<Partial<BillItem>>;
-  utilityItems: Array<Partial<BillItem>>;
+  rentItems: Array<Partial<ReceivableDraft>>;
+  utilityItems: Array<Partial<ReceivableDraft>>;
   /** 租金调整净额（正=补收、负=多退） */
   rentAdjustmentAmount: number;
   utilityAmount: number;
@@ -51,7 +51,7 @@ export type SettlementItemsResult = {
 
 /** 押金退出结果：结算账单负项与应退押金合计 */
 export type DepositSettlementResult = {
-  items: Array<Partial<BillItem>>;
+  items: Array<Partial<ReceivableDraft>>;
   refundedAmount: number;
 };
 
@@ -65,7 +65,7 @@ export type PenaltyAmounts = {
 export type CollectedSettlement = {
   rentResult: SettlementItemsResult;
   depositResult: DepositSettlementResult;
-  settlementBillId: string | null;
+  settlementBillIds: string[];
   settlementNetAmount: number;
   unpaidPeriodicAmount: number;
 };

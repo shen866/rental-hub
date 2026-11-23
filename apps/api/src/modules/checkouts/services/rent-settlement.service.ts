@@ -1,11 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
-import { EntityManager, In, Not } from 'typeorm';
+import { EntityManager, In, Not, LessThanOrEqual } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { MeterType } from '../../apartments/entities/meter.entity';
-import { Bill, BillStatus } from '../../bills/entities/bill.entity';
-import { BillCategory, BillItem } from '../../bills/entities/bill-item.entity';
+import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
+import {
+  BillCategory,
+  ReceivableDraft,
+} from '../../bills/entities/receivable.types';
 import {
   BillingEngineService,
   MeterReadingsService,
@@ -51,7 +54,6 @@ export class RentSettlementService {
     await this.billingEngine.billUpTo(lease.id, {
       horizon: terminateDate,
       manager,
-      ignoreReadings: true,
       forTermination: true,
     });
     const bills = await manager.getRepository(Bill).find({
@@ -59,14 +61,14 @@ export class RentSettlementService {
         leaseId: lease.id,
         status: Not(In([BillStatus.VOID, BillStatus.WRITTEN_OFF])),
       },
-      relations: { items: true },
-      order: { billingDate: 'ASC' },
+
+      order: { billingCycleStart: 'ASC' },
     });
 
-    const rentItems: Array<Partial<BillItem>> = [];
+    const rentItems: Array<Partial<ReceivableDraft>> = [];
     let rentAdjustmentAmount = 0;
     for (const bill of bills) {
-      for (const item of bill.items.filter(
+      for (const item of [bill].filter(
         (entry) =>
           entry.category === BillCategory.RENT && !entry.adjustmentCheckoutId,
       )) {
@@ -74,7 +76,7 @@ export class RentSettlementService {
           leaseStart: lease.startDate,
           periodStart: item.periodStart,
           cycleMonths: CYCLE_MONTHS[lease.rentCycle],
-          periodAmount: item.amount,
+          periodAmount: item.totalAmount,
           terminateDate,
           dailyStart:
             dto.rentSettlementMode === RentSettlementMode.DAILY
@@ -82,7 +84,7 @@ export class RentSettlementService {
               : undefined,
           dailyRent: dto.dailyRent,
         });
-        const delta = subMoney(target, item.amount);
+        const delta = subMoney(target, item.totalAmount);
         if (delta === 0) continue;
         rentAdjustmentAmount = addMoney(rentAdjustmentAmount, delta);
         rentItems.push({
@@ -95,7 +97,7 @@ export class RentSettlementService {
           periodStart: item.periodStart,
           periodEnd: terminateDate,
           adjustmentCheckoutId: checkoutId,
-          adjustsItemId: item.id,
+          adjustsBillId: item.id,
           note:
             dto.rentSettlementMode === RentSettlementMode.DAILY
               ? `转换起日 ${dto.dailyRentStartDate}，独立日租 ${dto.dailyRent} 元，退租日计费；本期应收 ${target} 元`
@@ -104,11 +106,15 @@ export class RentSettlementService {
       }
     }
 
-    const periodStart = await this.resolveTailPeriodStart(lease, manager);
+    const periodStart = await this.resolveTailPeriodStart(
+      lease,
+      terminateDate,
+      manager,
+    );
     if (dayjs(terminateDate).isBefore(periodStart, 'day')) {
       throw new BadRequestException('退租日早于最近出账日');
     }
-    const utilityItems: Array<Partial<BillItem>> = [];
+    const utilityItems: Array<Partial<ReceivableDraft>> = [];
     if (dto.finalWaterReading !== undefined) {
       const amount = await this.meterReadings.recordFinalReading({
         lease,
@@ -165,15 +171,23 @@ export class RentSettlementService {
   /** 确定尾期水电的起算：最近出账日（无账单时为起租日）。 */
   private async resolveTailPeriodStart(
     lease: Lease,
+    terminateDate: Date,
     manager: EntityManager,
   ): Promise<Date> {
     const lastBill = await manager.getRepository(Bill).findOne({
-      where: { leaseId: lease.id, status: Not(BillStatus.VOID) },
-      order: { billingDate: 'DESC' },
+      where: {
+        leaseId: lease.id,
+        status: Not(BillStatus.VOID),
+        source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+        category: BillCategory.RENT,
+        billingCycleStart: LessThanOrEqual(terminateDate),
+      },
+      order: { billingCycleStart: 'DESC' },
     });
     const leaseStart = dayjs.utc(lease.startDate).startOf('day');
     const candidates = [leaseStart.toDate()];
-    if (lastBill) candidates.push(dayjs.utc(lastBill.billingDate).toDate());
+    if (lastBill)
+      candidates.push(dayjs.utc(lastBill.billingCycleStart).toDate());
     return new Date(Math.max(...candidates.map((date) => date.getTime())));
   }
 }

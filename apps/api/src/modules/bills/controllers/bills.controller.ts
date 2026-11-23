@@ -1,3 +1,7 @@
+import {
+  BillingPeriodDto,
+  BillingPeriodQueryDto,
+} from '../dto/billing-period.dto';
 import { BillingAttempt } from '../../../shared/database/billing-attempt.entity';
 import { BillAdjustmentsService } from '../services/bill-adjustments.service';
 import { AdjustBillDto } from '../dto/adjust-bill.dto';
@@ -156,6 +160,14 @@ export class BillsController {
   @RequirePermissions(PERMISSIONS.BILL_MANAGE)
   retryFailure(@Param('id', ParseUUIDPipe) id: string) {
     return this.billingEngine.retryFailure(id);
+  }
+
+  @Get('billing-periods')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOperation({ summary: '按交租月份汇总账期；收款与调整直接操作账单' })
+  @ApiOkResponse({ type: PaginatedResponse(BillingPeriodDto) })
+  billingPeriods(@Query() query: BillingPeriodQueryDto) {
+    return this.billsService.billingPeriods(query);
   }
 
   @Get(':id')

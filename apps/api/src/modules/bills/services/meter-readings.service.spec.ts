@@ -14,7 +14,6 @@ import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { BillItem } from '../entities/bill-item.entity';
 import { MeterReading } from '../entities/meter-reading.entity';
 import { MeterReadingsService } from './meter-readings.service';
 
@@ -50,7 +49,6 @@ describe('MeterReadingsService', () => {
   let meterRepo: RepoMock;
   let roomsRepo: RepoMock;
   let billsRepo: RepoMock;
-  let billItemsRepo: RepoMock;
   let billingEngine: {
     retryBillBilling: jest.Mock;
     recalculateRoomUtilityBills: jest.Mock;
@@ -87,7 +85,6 @@ describe('MeterReadingsService', () => {
     roomsRepo = createRepoMock();
     billsRepo = createRepoMock();
     billsRepo.find.mockResolvedValue([]);
-    billItemsRepo = createRepoMock();
     billingEngine = {
       retryBillBilling: jest.fn(),
       recalculateRoomUtilityBills: jest.fn().mockResolvedValue([]),
@@ -121,7 +118,6 @@ describe('MeterReadingsService', () => {
       [Meter, meterRepo],
       [Room, roomsRepo],
       [Bill, billsRepo],
-      [BillItem, billItemsRepo],
     ]);
     const dataSource = {
       getRepository: jest.fn((entity) => repoMap.get(entity)),
@@ -844,7 +840,8 @@ describe('MeterReadingsService', () => {
           leaseId: 'l1',
           billingDate: startOfThisMonth.toDate(),
           lease,
-          items: [{ category: 'UTILITY', confirmation: 'INVALID_READING' }],
+          category: 'UTILITY',
+          confirmation: 'INVALID_READING',
         },
       ]);
       meterReadingsRepo.find.mockResolvedValue([

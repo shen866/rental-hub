@@ -1,4 +1,4 @@
-import { BillItem } from '../entities/bill-item.entity';
+import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { BillSource, BillStatus } from '../entities/bill.entity';
 import { Payment } from '../entities/payment.entity';
 
@@ -17,16 +17,18 @@ export class BillResponseDto {
   id: string;
 
   leaseId: string;
+  category: BillCategory;
+  confirmation: AmountConfirmation;
+  confirmationReason?: string | null;
+  billingCycleStart: Date;
+  periodEnd: Date;
+  settlementOffsetAmount: number;
 
   /** 账单编号：ZD + 出账年月 + 4 位序号（如 ZD2026090001） */
   ref: string;
 
-  /**
-   * 账单名称：归属场所 + 核心名——首期账单「首期账单」、周期账单「公寓名 房号 · YYYY-MM 账期」、
-   * 退租结算「公寓名 房号 · 退租结算」、押金账单取押金条目名、外部导入「外部导入账单」；
-   * 存量数据可能为空
-   */
-  name?: string | null;
+  /** 费用名称。 */
+  name: string;
 
   /** 实际出账日期 */
   billingDate: Date;
@@ -58,12 +60,10 @@ export class BillResponseDto {
   deletedAt?: Date | null;
 }
 
-/** 账单详情响应（含账单条目、收退款流水与派生逾期标记） */
+/** 账单详情响应（含收退款流水与派生逾期标记） */
 export class BillDetailResponseDto extends BillResponseDto {
   collectibleAmount: number;
   refundAvailable: number;
-  unconfirmedItems: BillItem[];
-  items: BillItem[];
 
   payments: BillPaymentResponseDto[];
 
@@ -71,10 +71,8 @@ export class BillDetailResponseDto extends BillResponseDto {
   isOverdue: boolean;
 }
 
-/** 作废账单响应（含清零后的账单条目） */
+/** 作废账单响应（保留原费用金额） */
 export class VoidBillResponseDto extends BillResponseDto {
   collectibleAmount: number;
   refundAvailable: number;
-  unconfirmedItems: BillItem[];
-  items: BillItem[];
 }

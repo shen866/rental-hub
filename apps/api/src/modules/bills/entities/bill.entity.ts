@@ -12,7 +12,7 @@ import {
 } from 'typeorm';
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { Lease } from '../../leases/entities/lease.entity';
-import { BillItem } from './bill-item.entity';
+import { AmountConfirmation, BillCategory } from './receivable.types';
 import { Payment } from './payment.entity';
 import { PaymentAllocation } from './payment-allocation.entity';
 
@@ -39,12 +39,25 @@ export enum BillSource {
   EXTRA = 'EXTRA',
 }
 
-/** 出账引擎生成的首期与周期账单。 */
-export const AUTOMATIC_BILL_SOURCES = [BillSource.INITIAL, BillSource.PERIODIC];
-
-/** 账单：某个账期应向租约收取的一笔款项 */
+/** 费用实例即账单；每张单据只记录一项费用，收款直接核销本单。 */
 @Entity('bills')
 @Index(['leaseId', 'billingDate'])
+@Index(
+  'UQ_checkout_rent_adjustment',
+  ['adjustmentCheckoutId', 'adjustsBillId'],
+  {
+    unique: true,
+    where: '"adjustmentCheckoutId" IS NOT NULL AND "deletedAt" IS NULL',
+  },
+)
+@Index(
+  'uq_automatic_receivable',
+  ['leaseId', 'billingCycleStart', 'category', 'name'],
+  {
+    unique: true,
+    where: `source IN ('INITIAL', 'PERIODIC') AND status != 'VOID' AND "deletedAt" IS NULL`,
+  },
+)
 @Index('uq_bills_ref', ['ref'], { unique: true, where: '"deletedAt" IS NULL' })
 export class Bill {
   /** 历史累计已收：不创建虚构收款流水，不计入导入当日收入。 */
@@ -83,13 +96,35 @@ export class Bill {
   @Column({ type: 'varchar' })
   ref: string;
 
-  /**
-   * 账单名称：按来源语义命名——首期账单「首期账单」、周期账单「YYYY-MM 账期」、
-   * 退租结算「退租结算」、押金账单取押金条目名（如「房间押金」）、外部导入「外部导入账单」。
-   * 详见 utils/bill-name。
-   */
+  /** 费用名称，如租金、水费、电费、管理费。 */
+  @Column({ type: 'varchar' })
+  name: string;
+
+  @Column({ type: 'enum', enum: BillCategory })
+  category: BillCategory;
+
+  @Column({
+    type: 'enum',
+    enum: AmountConfirmation,
+    default: AmountConfirmation.CONFIRMED,
+  })
+  confirmation: AmountConfirmation;
+
   @Column({ type: 'varchar', nullable: true })
-  name?: string | null;
+  confirmationReason?: string | null;
+
+  /** 出账所属周期，仅用于汇总和自动出账幂等；费用周期单独记录。 */
+  @Column({ type: 'date' })
+  billingCycleStart: Date;
+
+  @Column({ type: 'date' })
+  periodEnd: Date;
+
+  @Column({ type: 'uuid', nullable: true })
+  adjustmentCheckoutId?: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  adjustsBillId?: string | null;
 
   /** 实际出账日期 */
   @Column({ type: 'date' })
@@ -126,7 +161,7 @@ export class Bill {
   })
   paidAmount: number;
 
-  /** 已确认项目合计，收款上限的唯一金额来源。 */
+  /** 本费用已确认的应收金额，待抄表时为零。 */
   @Column('decimal', {
     precision: 12,
     scale: 2,
@@ -134,6 +169,15 @@ export class Bill {
     transformer: decimalTransformer,
   })
   confirmedAmount: number;
+
+  /** 退租费用之间的非现金抵扣，组内合计为零；不计入实收现金。 */
+  @Column('decimal', {
+    precision: 12,
+    scale: 2,
+    default: 0,
+    transformer: decimalTransformer,
+  })
+  settlementOffsetAmount: number;
 
   @Column({ type: 'int', default: 0 })
   revision: number;
@@ -144,9 +188,6 @@ export class Bill {
   @ManyToOne(() => Lease)
   @JoinColumn({ name: 'leaseId' })
   lease: Lease;
-
-  @OneToMany(() => BillItem, (item) => item.bill)
-  items: BillItem[];
 
   @OneToMany(() => Payment, (payment) => payment.bill)
   payments: Payment[];

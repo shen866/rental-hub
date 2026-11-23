@@ -1,6 +1,6 @@
 import { KeyDepositsService } from '../../leases';
 import { LeaseChargesService } from '../../bills';
-import { BillCategory } from '../../bills/entities/bill-item.entity';
+import { BillCategory } from '../../bills/entities/receivable.types';
 import {
   BadRequestException,
   Injectable,
@@ -179,7 +179,7 @@ export class LeaseCheckoutService {
       await this.finalizeTermination(
         lease,
         checkout,
-        collected.settlementBillId,
+        collected.settlementBillIds,
         manager,
       );
       return buildTerminationResult({
@@ -297,7 +297,7 @@ export class LeaseCheckoutService {
     await this.finalizeTermination(
       context.lease,
       context.checkout,
-      collected.settlementBillId,
+      collected.settlementBillIds,
       manager,
     );
     return buildTerminationResult({
@@ -369,7 +369,7 @@ export class LeaseCheckoutService {
     return {
       rentResult,
       depositResult,
-      settlementBillId: settlementBill?.billId ?? null,
+      settlementBillIds: settlementBill?.billIds ?? [],
       settlementNetAmount: settlementNetAmountOf(items),
       unpaidPeriodicAmount: await this.sumUnpaidPeriodic(lease.id, manager),
     };
@@ -424,14 +424,14 @@ export class LeaseCheckoutService {
   private async finalizeTermination(
     lease: Lease,
     checkout: Checkout,
-    settlementBillId: string | null,
+    settlementBillIds: string[],
     manager: EntityManager,
   ) {
     const updated = await manager.getRepository(Checkout).update(
       { id: checkout.id, status: CheckoutStatus.INSPECTED },
       {
         status: CheckoutStatus.SETTLED,
-        settlementBillId,
+        settlementBillIds,
       },
     );
     if (!updated.affected) {
@@ -473,35 +473,42 @@ export class LeaseCheckoutService {
     operatorId: string,
     manager: EntityManager,
   ): Promise<void> {
-    const billId = collected.settlementBillId;
     const net = collected.settlementNetAmount;
-    if (!billId || net === 0) return;
-    if (net > 0) {
-      if (!dto.paymentMethod || dto.paymentAmount !== net)
-        throw new BadRequestException(
-          `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,
+    if (net > 0 && (!dto.paymentMethod || dto.paymentAmount !== net))
+      throw new BadRequestException(
+        `本次结算须现场补收 ¥${net.toFixed(2)} 并登记收款方式`,
+      );
+    if (net < 0 && !dto.refundMethod)
+      throw new BadRequestException('本次结算存在净退付，请登记退付方式');
+    for (const billId of collected.settlementBillIds) {
+      const bill = await manager
+        .getRepository(Bill)
+        .findOneByOrFail({ id: billId });
+      const remaining = subMoney(bill.totalAmount, bill.paidAmount);
+      if (remaining > 0)
+        await this.payments.recordBillPayment(
+          billId,
+          operatorId,
+          {
+            amount: remaining,
+            method: dto.paymentMethod!,
+            note: '退租现场结清',
+          },
+          manager,
         );
-      await this.payments.recordBillPayment(
-        billId,
-        operatorId,
-        { amount: net, method: dto.paymentMethod, note: '退租现场结清' },
-        manager,
-      );
-    } else {
-      if (!dto.refundMethod)
-        throw new BadRequestException('本次结算存在净退付，请登记退付方式');
-      await this.payments.recordRefund(
-        billId,
-        operatorId,
-        { amount: Math.abs(net), method: dto.refundMethod },
-        manager,
-      );
+      if (remaining < 0)
+        await this.payments.recordRefund(
+          billId,
+          operatorId,
+          { amount: -remaining, method: dto.refundMethod! },
+          manager,
+        );
+      const updated = await manager
+        .getRepository(Bill)
+        .findOneByOrFail({ id: billId });
+      if (updated.status !== BillStatus.PAID)
+        throw new BadRequestException('退租费用尚未结清，不能完成退租');
     }
-    const bill = await manager.getRepository(Bill).findOneOrFail({
-      where: { id: billId },
-    });
-    if (bill.status !== BillStatus.PAID)
-      throw new BadRequestException('退租结算款尚未结清，不能完成退租');
   }
 
   /** 汇总退租前周期账单的未收余额。 */

@@ -313,7 +313,6 @@ export class ImportsService {
         fees: true,
       }),
       this.loadKeyset(this.dataSource.getRepository(Bill), {
-        items: true,
         lease: { room: { apartment: true }, tenant: true },
       }),
       this.loadKeyset(this.dataSource.getRepository(Expense), {

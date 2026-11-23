@@ -23,7 +23,7 @@ export function ExpensesTab({ masterLeaseId }: { masterLeaseId: string }) {
 
   const columns: ResizableColumnType<Expense>[] = [
     {
-      title: '账期',
+      title: '计费区间',
       dataIndex: 'billingDate',
       key: 'billingDate',
       width: 115,

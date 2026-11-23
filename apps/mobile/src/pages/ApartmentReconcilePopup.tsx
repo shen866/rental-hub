@@ -5,7 +5,7 @@ import DescriptionList from '../components/DescriptionList';
 import { formatMoney, formatPercent } from '../lib/format';
 import popupStyles from '../styles/popup.module.css';
 
-/** 移动端公寓账期对账明细。 */
+/** 移动端公寓经营月份对账明细。 */
 export default function ApartmentReconcilePopup({
   apartmentId,
   apartmentName,
@@ -34,7 +34,7 @@ export default function ApartmentReconcilePopup({
       destroyOnClose
     >
       <div className={popupStyles.formPopup}>
-        <h2 className={popupStyles.popupTitle}>公寓账期对账</h2>
+        <h2 className={popupStyles.popupTitle}>公寓经营月份对账</h2>
         <p className={popupStyles.popupSubtitle}>
           {apartmentName} · {period}
         </p>
@@ -47,7 +47,7 @@ export default function ApartmentReconcilePopup({
           {detail && (
             <DescriptionList
               items={[
-                { label: '账期', value: detail.period },
+                { label: '经营月份', value: detail.period },
                 { label: '应收', value: formatMoney(detail.receivable) },
                 {
                   label: '预期应收（未出账计划）',

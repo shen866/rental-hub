@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import FieldTrigger from './FieldTrigger';
 import monthFieldStyles from './MonthField.module.css';
 
-/** 月份选择控件，值使用后端账期格式 YYYY-MM。 */
+/** 月份选择控件，值使用月份格式 YYYY-MM。 */
 export default function MonthField({
   value,
   onChange,
@@ -27,7 +27,7 @@ export default function MonthField({
         calendar
         className={`${monthFieldStyles.monthField}${variant === 'inverse' ? ` ${monthFieldStyles.inverse}` : ''} ${className}`}
         aria-expanded={visible}
-        aria-label={`选择账期，当前 ${value}`}
+        aria-label={`选择月份，当前 ${value}`}
         onClick={() => {
           setDraft(dayjs(value).toDate());
           setVisible(true);

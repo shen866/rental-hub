@@ -1,4 +1,4 @@
-import { receivableName } from '@rental-hub/api-client';
+import { billName } from '@rental-hub/api-client';
 import { Button, Form, Popup, SpinLoading, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
@@ -16,8 +16,7 @@ import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
 
 interface Readings {
-  currentWater: string;
-  currentPower: string;
+  currentReading: string;
 }
 
 /** 在独立弹层录入待抄表账单的本期读数；上期读数从数据库回显，只读展示在表单上方。 */
@@ -41,8 +40,7 @@ export default function MeterReadingPopup({
   const mutation = useMutation({
     mutationFn: (values: Readings) =>
       billsControllerApplyUtilityReading(bill.id, {
-        currentWater: Number(values.currentWater),
-        currentPower: Number(values.currentPower),
+        currentReading: Number(values.currentReading),
       }),
     onSuccess: async () => {
       Toast.show({ icon: 'success', content: '抄表完成，账单已更新' });
@@ -60,10 +58,8 @@ export default function MeterReadingPopup({
       return;
     }
     if (
-      (context?.previousWater != null &&
-        Number(values.currentWater) < context.previousWater) ||
-      (context?.previousPower != null &&
-        Number(values.currentPower) < context.previousPower)
+      context.previousReading != null &&
+      Number(values.currentReading) < context.previousReading
     ) {
       Toast.show('本期读数不能小于上期读数');
       return;
@@ -84,7 +80,7 @@ export default function MeterReadingPopup({
     >
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>录入水电读数</h2>
-        <p className={popupStyles.popupSubtitle}>{receivableName(bill)}</p>
+        <p className={popupStyles.popupSubtitle}>{billName(bill)}</p>
         <div className={popupStyles.popupSection}>
           {contextQuery.isLoading ? (
             <SpinLoading />
@@ -108,11 +104,12 @@ export default function MeterReadingPopup({
             <p
               className={`${popupStyles.popupSubtitle} ${popupStyles.popupSubtitleFlat}`}
             >
-              上期水表（{context?.previousMonth}）：
-              {previousText(context?.previousWater, '吨')}
-              <br />
-              上期电表（{context?.previousMonth}）：
-              {previousText(context?.previousPower, '度')}
+              上期{context?.meterType === 'WATER' ? '水表' : '电表'}（
+              {context?.previousMonth}）：
+              {previousText(
+                context?.previousReading,
+                context?.meterType === 'WATER' ? '吨' : '度',
+              )}
             </p>
           )}
         </div>
@@ -123,7 +120,11 @@ export default function MeterReadingPopup({
               block
               color="primary"
               type="submit"
-              disabled={contextQuery.isLoading || contextQuery.isError}
+              disabled={
+                mutation.isPending ||
+                contextQuery.isLoading ||
+                contextQuery.isError
+              }
               loading={mutation.isPending}
             >
               确认抄表
@@ -131,18 +132,11 @@ export default function MeterReadingPopup({
           }
         >
           <Form.Item
-            name="currentWater"
-            label="本期水表读数"
+            name="currentReading"
+            label={`本期${context?.meterType === 'WATER' ? '水表' : '电表'}读数`}
             rules={[{ required: true }]}
           >
-            <Input type="number" inputMode="decimal" placeholder="吨" />
-          </Form.Item>
-          <Form.Item
-            name="currentPower"
-            label="本期电表读数"
-            rules={[{ required: true }]}
-          >
-            <Input type="number" inputMode="decimal" placeholder="度" />
+            <Input type="number" inputMode="decimal" min={0} />
           </Form.Item>
         </Form>
       </div>

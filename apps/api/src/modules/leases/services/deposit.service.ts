@@ -157,10 +157,10 @@ export class DepositService {
     return transaction;
   }
 
-  /** 账单落库后回写押金台账关联（账单 + 费用项）。 */
+  /** 账单落库后回写押金台账关联。 */
   async linkToBill(
     depositId: string,
-    link: { billId: string; itemId: string },
+    link: { billId: string },
     manager?: EntityManager,
   ): Promise<void> {
     await this.deposits(manager).update(depositId, link);

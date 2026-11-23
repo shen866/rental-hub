@@ -6,7 +6,6 @@ import { DepositStatus } from '../../leases/entities/deposit.entity';
 import { DepositService, LeaseBillingCursorService } from '../../leases';
 import { BillsService } from './bills.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { BillItem } from '../entities/bill-item.entity';
 import { PaymentAllocation } from '../entities/payment-allocation.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 
@@ -70,7 +69,6 @@ const createQbMock = () => {
 describe('BillsService', () => {
   let service: BillsService;
   let billsRepo: RepoMock;
-  let billItemsRepo: RepoMock;
   let paymentsRepo: RepoMock;
   let paymentRefundsRepo: RepoMock;
   let depositService: { listByBillId: jest.Mock; remove: jest.Mock };
@@ -78,7 +76,6 @@ describe('BillsService', () => {
 
   beforeEach(async () => {
     billsRepo = createRepoMock();
-    billItemsRepo = createRepoMock();
     paymentsRepo = createRepoMock();
     paymentRefundsRepo = createRepoMock();
     paymentRefundsRepo.find.mockResolvedValue([]);
@@ -92,7 +89,7 @@ describe('BillsService', () => {
     const repoMap = new Map<unknown, RepoMock>([
       [BillAudit, createRepoMock()],
       [Bill, billsRepo],
-      [BillItem, billItemsRepo],
+
       [PaymentAllocation, paymentsRepo],
       [PaymentRefund, paymentRefundsRepo],
     ]);
@@ -198,10 +195,10 @@ describe('BillsService', () => {
       );
     });
 
-    it('按账期月份过滤（periodStart 归属月份）', async () => {
-      await service.list({ period: '2025-03' });
+    it('按交租日所属账期月份过滤', async () => {
+      await service.list({ billingMonth: '2025-03' });
       expect(qb.andWhere).toHaveBeenCalledWith(
-        'bill."periodStart" >= :periodStart AND bill."periodStart" < :periodEnd',
+        'COALESCE(bill."dueDate", bill."billingCycleStart") >= :periodStart AND COALESCE(bill."dueDate", bill."billingCycleStart") < :periodEnd',
         {
           periodStart: new Date('2025-03-01T00:00:00.000Z'),
           periodEnd: new Date('2025-04-01T00:00:00.000Z'),
@@ -605,7 +602,6 @@ describe('BillsService', () => {
         },
       ]);
       await service.void('b1');
-      expect(billItemsRepo.update).not.toHaveBeenCalled();
       expect(billsRepo.update).toHaveBeenCalledWith('b1', {
         status: BillStatus.VOID,
         revision: 1,
@@ -697,7 +693,6 @@ describe('BillsService', () => {
       await expect(service.void('b1')).rejects.toThrow(
         '该账单存在已收 ¥500.00（含期初已收），不能作废；请先调整已收',
       );
-      expect(billItemsRepo.update).not.toHaveBeenCalled();
     });
 
     it('存在期初已收（无流水）的账单不允许作废', async () => {

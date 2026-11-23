@@ -66,7 +66,7 @@ export default function LeaseChargeForm({
           ? '后续月费已调整'
           : recurring
             ? '已开通并生成首月账单'
-            : '已生成费用账单',
+            : '已生成账单',
       });
       onClose();
       await client.invalidateQueries();
@@ -95,7 +95,7 @@ export default function LeaseChargeForm({
           <p className={popupStyles.popupSubtitle}>
             {charge
               ? '仅调整未出账月份，已有账单保持原金额。'
-              : '首月按账期实际天数计算，后续每月随房租收取；已收不退。'}
+              : '首月按租赁月实际天数计算，后续每月随房租收取；已收不退。'}
           </p>
         )}
         <Form

@@ -10,7 +10,7 @@ import { hasPermission } from '../lib/permissions';
 import ApartmentLedgerRows from './ApartmentLedgerRows';
 import layoutStyles from '../styles/layout.module.css';
 
-/** 独立展示所选账期的各公寓经营明细及对账入口。 */
+/** 独立展示所选经营月份的各公寓经营明细及对账入口。 */
 export default function ApartmentOperationsPage() {
   const pageHeader = <PageHeader title={'各公寓经营明细'} back={'/'} />;
   const { user } = useAuth();
@@ -44,7 +44,7 @@ export default function ApartmentOperationsPage() {
       >
         <p className={layoutStyles.emptyHint}>
           {canViewLedger
-            ? '按所选账期查看各公寓经营数据，点击公寓查看对账明细。'
+            ? '按所选经营月份查看各公寓经营数据，点击公寓查看对账明细。'
             : '当前账号没有查看经营明细的权限。'}
         </p>
       </Section>

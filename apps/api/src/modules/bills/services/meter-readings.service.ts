@@ -62,7 +62,7 @@ import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
 import { isImportedLeaseManaged, LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { AmountConfirmation, BillCategory } from '../entities/bill-item.entity';
+import { AmountConfirmation, BillCategory } from '../entities/receivable.types';
 import { MeterReading } from '../entities/meter-reading.entity';
 import {
   hasPermission,
@@ -300,7 +300,8 @@ export class MeterReadingsService {
       where: {
         lease: { roomId: room.id },
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
-        items: { category: BillCategory.UTILITY, amount: 0 },
+        category: BillCategory.UTILITY,
+        totalAmount: 0,
       },
     });
     const retried = await Promise.all(
@@ -536,7 +537,7 @@ export class MeterReadingsService {
     const relevantBills = (
       await this.bills().find({
         where: { status: BillStatus.PENDING },
-        relations: { lease: { room: { apartment: true } }, items: true },
+        relations: { lease: { room: { apartment: true } } },
       })
     ).filter((bill) => {
       const lease = bill.lease;
@@ -641,7 +642,7 @@ export class MeterReadingsService {
       const byType = historyByLease.get(lease.id);
       const recorded = recordedMonths.get(lease.id);
       const cycle = CYCLE_MONTHS[lease.rentCycle];
-      const currentMonth = monthOf(bill.billingDate);
+      const currentMonth = monthOf(bill.billingCycleStart);
       const previousMonth = monthShift(currentMonth, -cycle);
       const missing = (month: Date) =>
         billableTypes.some(
@@ -675,7 +676,7 @@ export class MeterReadingsService {
           }),
         );
       } else if (
-        (bill.items ?? []).some(
+        [bill].some(
           (item) =>
             item.category === BillCategory.UTILITY &&
             item.confirmation === AmountConfirmation.INVALID_READING,

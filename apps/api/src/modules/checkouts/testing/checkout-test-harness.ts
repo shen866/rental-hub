@@ -6,8 +6,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
-import { Bill } from '../../bills/entities/bill.entity';
-import { BillItem } from '../../bills/entities/bill-item.entity';
+import { Bill, BillStatus } from '../../bills/entities/bill.entity';
 import { PaymentsService, SettlementBillService } from '../../bills';
 import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
 import { Lease } from '../../leases/entities/lease.entity';
@@ -33,6 +32,7 @@ import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 
 export type RepoMock = {
   find: jest.Mock;
+  findBy: jest.Mock;
   findOne: jest.Mock;
   findOneOrFail: jest.Mock;
   findOneByOrFail: jest.Mock;
@@ -68,6 +68,7 @@ export const createRepoMock = (idPrefix: string): RepoMock => {
   let seq = 0;
   return {
     find: jest.fn(),
+    findBy: jest.fn().mockResolvedValue([]),
     findOne: jest.fn(),
     findOneOrFail: jest.fn((criteria: { id?: string }) =>
       Promise.resolve({
@@ -113,7 +114,6 @@ export type CheckoutTestHarness = {
     lease: RepoMock;
     room: RepoMock;
     bill: RepoMock;
-    billItem: RepoMock;
     depositTransaction: RepoMock;
     masterLease: RepoMock;
     payment: RepoMock;
@@ -155,7 +155,6 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     lease: createRepoMock('l'),
     room: createRepoMock('r'),
     bill: createRepoMock('b'),
-    billItem: createRepoMock('i'),
     depositTransaction: createRepoMock('tx'),
     masterLease: createRepoMock('ml'),
     payment: createRepoMock('p'),
@@ -165,7 +164,21 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
   // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
   repos.bill.find.mockResolvedValue([]);
   // 缺省无被结算并入的水电条目（restoreSupersededUtilityBills 查询）
-  repos.billItem.find.mockResolvedValue([]);
+  const savedBills = new Map<string, Bill>();
+  const originalSave = repos.bill.save.getMockImplementation()!;
+  repos.bill.save.mockImplementation((input) => {
+    const bill = originalSave(input) as Bill;
+    savedBills.set(bill.id, bill);
+    return bill;
+  });
+  repos.bill.update.mockImplementation((id: string, patch: Partial<Bill>) => {
+    const bill = savedBills.get(id);
+    if (bill) Object.assign(bill, patch);
+    return Promise.resolve({ affected: 1 });
+  });
+  repos.bill.findOneByOrFail.mockImplementation(({ id }: { id: string }) =>
+    Promise.resolve(savedBills.get(id)),
+  );
   const settlementQueryBuilder = createQueryBuilderMock();
   repos.settlement.createQueryBuilder.mockReturnValue(settlementQueryBuilder);
 
@@ -182,27 +195,33 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     remove: jest.fn(),
   };
   const paymentsService = {
-    refreshBillTotals: jest.fn(),
-    recordBillPayment: jest.fn((billId: string) => {
-      repos.bill.findOneByOrFail.mockResolvedValue({
-        id: billId,
-        status: 'PAID',
-      });
-      repos.bill.findOneOrFail.mockResolvedValue({
-        id: billId,
-        status: 'PAID',
-      });
+    refreshBillTotals: jest.fn((id: string) => {
+      const bill = savedBills.get(id);
+      if (bill) {
+        bill.paidAmount = bill.settlementOffsetAmount ?? 0;
+        bill.status =
+          bill.paidAmount === bill.totalAmount
+            ? BillStatus.PAID
+            : BillStatus.UNPAID;
+      }
+      return Promise.resolve();
+    }),
+    recordBillPayment: jest.fn((id: string) => {
+      const bill = savedBills.get(id);
+      if (bill)
+        Object.assign(bill, {
+          paidAmount: bill.totalAmount,
+          status: BillStatus.PAID,
+        });
       return Promise.resolve({ id: 'payment-1' });
     }),
-    recordRefund: jest.fn((billId: string) => {
-      repos.bill.findOneByOrFail.mockResolvedValue({
-        id: billId,
-        status: 'PAID',
-      });
-      repos.bill.findOneOrFail.mockResolvedValue({
-        id: billId,
-        status: 'PAID',
-      });
+    recordRefund: jest.fn((id: string) => {
+      const bill = savedBills.get(id);
+      if (bill)
+        Object.assign(bill, {
+          paidAmount: bill.totalAmount,
+          status: BillStatus.PAID,
+        });
       return Promise.resolve({ id: 'refund-1' });
     }),
   };
@@ -218,7 +237,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     [Lease, repos.lease],
     [Room, repos.room],
     [Bill, repos.bill],
-    [BillItem, repos.billItem],
+
     [DepositTransaction, repos.depositTransaction],
     [MasterLease, repos.masterLease],
     [Payment, repos.payment],

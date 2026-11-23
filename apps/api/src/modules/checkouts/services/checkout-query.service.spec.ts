@@ -18,8 +18,8 @@ describe('CheckoutQueryService（验收单查询）', () => {
   });
 
   it('list：分页查询并附加每张验收单的最新结算快照与结算账单', async () => {
-    const first = { id: 'c1', settlementBillId: 'b1' };
-    const second = { id: 'c2', settlementBillId: null };
+    const first = { id: 'c1', settlementBillIds: ['b1'] };
+    const second = { id: 'c2', settlementBillIds: [] };
     harness.repos.checkout.findAndCount.mockResolvedValue([[first, second], 2]);
     const latestFirst = {
       id: 's1',
@@ -64,12 +64,12 @@ describe('CheckoutQueryService（验收单查询）', () => {
         {
           ...first,
           settlement: latestFirst,
-          settlementBill: { id: 'b1' },
+          settlementBills: [{ id: 'b1' }],
         },
         {
           ...second,
           settlement: latestSecond,
-          settlementBill: null,
+          settlementBills: [],
         },
       ],
       total: 2,
@@ -119,6 +119,7 @@ describe('CheckoutQueryService（验收单查询）', () => {
     await expect(service.getById('c1', CHECKOUT_ALL_ACCESS)).resolves.toEqual({
       id: 'c1',
       settlement: { id: 's1' },
+      settlementBills: [],
     });
     expect(harness.repos.checkout.findOne).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'c1' } }),

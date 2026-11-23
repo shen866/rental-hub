@@ -52,11 +52,10 @@ describe('DepositService（押金写入与退租处置）', () => {
     );
   });
 
-  it('账单关联押金时更新 billId/itemId', async () => {
-    await service.linkToBill('d1', { billId: 'b1', itemId: 'i1' }, manager);
+  it('账单关联押金时更新 billId', async () => {
+    await service.linkToBill('d1', { billId: 'b1' }, manager);
     expect(depositsRepo.update).toHaveBeenCalledWith('d1', {
       billId: 'b1',
-      itemId: 'i1',
     });
   });
 

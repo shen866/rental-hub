@@ -1,7 +1,7 @@
 import {
   expenseItemCategoryLabels,
   expenseSourceLabels,
-  receivableSourceLabels,
+  billSourceLabels,
 } from '@rental-hub/api-client';
 import type {
   ApartmentStatus,
@@ -80,13 +80,13 @@ export const BILL_STATUS: Record<BillStatus, EnumMeta> = {
 };
 
 export const BILL_SOURCE: Record<BillSource, EnumMeta> = {
-  HISTORY: meta(receivableSourceLabels.HISTORY),
-  INITIAL: meta(receivableSourceLabels.INITIAL),
-  PERIODIC: meta(receivableSourceLabels.PERIODIC),
-  SETTLEMENT: meta(receivableSourceLabels.SETTLEMENT),
-  DEPOSIT: meta(receivableSourceLabels.DEPOSIT),
-  WORK_ORDER: meta(receivableSourceLabels.WORK_ORDER),
-  EXTRA: meta(receivableSourceLabels.EXTRA),
+  HISTORY: meta(billSourceLabels.HISTORY),
+  INITIAL: meta(billSourceLabels.INITIAL),
+  PERIODIC: meta(billSourceLabels.PERIODIC),
+  SETTLEMENT: meta(billSourceLabels.SETTLEMENT),
+  DEPOSIT: meta(billSourceLabels.DEPOSIT),
+  WORK_ORDER: meta(billSourceLabels.WORK_ORDER),
+  EXTRA: meta(billSourceLabels.EXTRA),
 };
 
 export const EXPENSE_STATUS: Record<ExpenseStatus, EnumMeta> = {

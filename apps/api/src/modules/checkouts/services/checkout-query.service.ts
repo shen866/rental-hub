@@ -30,7 +30,7 @@ export class CheckoutQueryService {
         /** 结算单快照（最新一张） */
         settlement: Settlement | null;
         /** 结算账单：收付状态载体（待补收 / 待退付 / 已结清） */
-        settlementBill: Bill | null;
+        settlementBills: Bill[];
       }
     >
   > {
@@ -81,9 +81,9 @@ export class CheckoutQueryService {
         settlementByCheckout.set(settlement.checkoutId, settlement);
     }
 
-    const billIds = checkouts
-      .map((checkout) => checkout.settlementBillId)
-      .filter((id): id is string => !!id);
+    const billIds = checkouts.flatMap(
+      (checkout) => checkout.settlementBillIds ?? [],
+    );
     const bills = billIds.length
       ? await this.dataSource
           .getRepository(Bill)
@@ -96,9 +96,10 @@ export class CheckoutQueryService {
       items: checkouts.map((checkout) => ({
         ...checkout,
         settlement: settlementByCheckout.get(checkout.id) ?? null,
-        settlementBill: checkout.settlementBillId
-          ? (billById.get(checkout.settlementBillId) ?? null)
-          : null,
+        settlementBills: (checkout.settlementBillIds ?? []).flatMap((id) => {
+          const bill = billById.get(id);
+          return bill ? [bill] : [];
+        }),
       })),
     };
   }
@@ -118,6 +119,11 @@ export class CheckoutQueryService {
       where: { checkoutId: id },
       order: { createdAt: 'DESC' },
     });
-    return { ...checkout, settlement: settlement ?? null };
+    const settlementBills = checkout.settlementBillIds?.length
+      ? await this.dataSource
+          .getRepository(Bill)
+          .findBy({ id: In(checkout.settlementBillIds) })
+      : [];
+    return { ...checkout, settlement: settlement ?? null, settlementBills };
   }
 }

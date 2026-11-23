@@ -1,5 +1,5 @@
 import LeaseReadingHistoryPopup from './LeaseReadingHistoryPopup';
-import { Button } from 'antd-mobile';
+import { Button, List } from 'antd-mobile';
 import { useState } from 'react';
 import {
   billsControllerList,
@@ -39,7 +39,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
         title="租约账单"
         extra={
           <span className={metricStyles.metricLabel}>
-            {billsQuery.data?.data.total ?? 0} 期
+            {billsQuery.data?.data.total ?? 0} 张
           </span>
         }
       >
@@ -49,7 +49,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
           empty={!bills.length}
           onRetry={() => void billsQuery.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <List>
             {bills.map((bill) => (
               <LeaseBillCard
                 key={bill.id}
@@ -57,7 +57,7 @@ export default function LeaseBillsTab({ leaseId }: { leaseId: string }) {
                 onClick={() => setBillId(bill.id)}
               />
             ))}
-          </div>
+          </List>
         </AsyncContent>
         <CardListLoader query={billsQuery} />
       </DetailListSection>

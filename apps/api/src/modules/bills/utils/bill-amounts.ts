@@ -1,12 +1,9 @@
 import { Bill, BillStatus } from '../entities/bill.entity';
-import { AmountConfirmation, BillItem } from '../entities/bill-item.entity';
-import { addMoney, subMoney } from '../../../common/utils/money.util';
+import { AmountConfirmation } from '../entities/receivable.types';
+import { subMoney } from '../../../common/utils/money.util';
 
-export const isAmountConfirmed = (item: Pick<BillItem, 'confirmation'>) =>
+export const isAmountConfirmed = (item: Pick<Bill, 'confirmation'>) =>
   !item.confirmation || item.confirmation === AmountConfirmation.CONFIRMED;
-
-export const confirmedTotal = (items: BillItem[]) =>
-  addMoney(...items.filter(isAmountConfirmed).map((item) => item.amount));
 
 export const collectibleAmount = (
   bill: Pick<Bill, 'status' | 'confirmedAmount' | 'totalAmount' | 'paidAmount'>,
@@ -41,7 +38,4 @@ export const billMoneyView = (bill: Bill) => ({
   ...bill,
   collectibleAmount: collectibleAmount(bill),
   refundAvailable: refundAvailable(bill),
-  unconfirmedItems: (bill.items ?? []).filter(
-    (item) => !isAmountConfirmed(item),
-  ),
 });

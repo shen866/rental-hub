@@ -120,11 +120,8 @@ export class CheckoutVoidService {
     }
 
     // 结算账单强制作废（条目清零、总额清零；已发生的收款/退付流水保留留痕）
-    if (checkout.settlementBillId) {
-      await this.settlementBills.voidSettlementBill(
-        checkout.settlementBillId,
-        manager,
-      );
+    for (const billId of checkout.settlementBillIds ?? []) {
+      await this.settlementBills.voidSettlementBill(billId, manager);
     }
     // 结算时并入尾期水电的待抄表周期账单对称恢复
     await this.settlementBills.restoreSupersededUtilityBills(

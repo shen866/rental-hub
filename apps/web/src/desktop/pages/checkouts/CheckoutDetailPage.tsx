@@ -4,11 +4,10 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getCheckoutsControllerListQueryKey,
-  useBillsControllerGetById,
   useCheckoutsControllerGetById,
   useCheckoutsControllerSettle,
 } from '@rental-hub/api-client';
-import type { Settlement } from '@rental-hub/api-client';
+import type { Bill, Settlement } from '@rental-hub/api-client';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
 import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
 import { formatAmount, formatDate } from '../../lib/format';
@@ -32,7 +31,8 @@ type CheckoutDetail = {
   terminateDate?: string | null;
   finalWaterReading?: number | null;
   finalPowerReading?: number | null;
-  settlementBillId?: string | null;
+  settlementBillIds: string[];
+  settlementBills?: Bill[];
   createdAt: string;
   updatedAt: string;
   settlement?: Settlement | null;
@@ -74,15 +74,8 @@ export default function CheckoutDetailPage() {
   const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
   const checkout = (data?.data ?? null) as CheckoutDetail | null;
 
-  // 退租轧差结算账单（仅租客侧；作废重算后为 VOID 留痕）
-  const settlementBillQuery = useBillsControllerGetById(
-    checkout?.settlementBillId ?? '',
-    { query: { enabled: !!checkout?.settlementBillId } },
-  );
-  const settlementBill = settlementBillQuery.data?.data || undefined;
-
+  const settlementBills = checkout?.settlementBills ?? [];
   const refreshAfterChange = () => {
-    void settlementBillQuery.refetch();
     void refetch();
     void queryClient.invalidateQueries({
       queryKey: getCheckoutsControllerListQueryKey(),
@@ -221,12 +214,10 @@ export default function CheckoutDetailPage() {
             <SettlementOverviewCard
               checkoutStatus={checkout.status}
               settlement={settlement}
-              bill={settlementBill}
+              bills={settlementBills}
               isVoided={isVoided}
               voidReason={settlement?.voidReason}
               voidedAt={settlement?.voidedAt}
-              isTenantSide={isTenantSide}
-              onRefunded={refreshAfterChange}
             />
           </PageCard>
 
@@ -236,7 +227,7 @@ export default function CheckoutDetailPage() {
               settlement ? (
                 <TenantSettlementCard
                   settlement={settlement}
-                  bill={settlementBill}
+                  bills={settlementBills}
                   unpaidAmount={settlement.unpaidAmount ?? 0}
                 />
               ) : (

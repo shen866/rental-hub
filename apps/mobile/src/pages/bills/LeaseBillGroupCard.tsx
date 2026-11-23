@@ -1,6 +1,10 @@
 import { Card } from 'antd-mobile';
 import { BillOutline, RightOutline } from 'antd-mobile-icons';
-import { receivableName, type LeaseBillGroupDto } from '@rental-hub/api-client';
+import {
+  billName,
+  billBillingPeriodName,
+  type LeaseBillGroupDto,
+} from '@rental-hub/api-client';
 import EntityMetrics from '../../components/EntityMetrics';
 import StatusTag from '../../components/StatusTag';
 import { formatDate, formatMoney } from '../../lib/format';
@@ -28,7 +32,7 @@ export default function LeaseBillGroupCard({
               {group.apartmentName} · {group.roomNo}
             </h3>
             <p>
-              {group.tenantName} · {group.unsettled.length} 笔未结账单
+              {group.tenantName} · {group.unsettled.length} 张未结账单
             </p>
           </div>
           <div className={styles.groupSide}>
@@ -50,13 +54,13 @@ export default function LeaseBillGroupCard({
         />
         {group.pendingCount > 0 && (
           <p className={recordStyles.recordRowDescription}>
-            {group.pendingCount} 笔待抄表
+            {group.pendingCount} 张待抄表
           </p>
         )}
         <div className={recordStyles.recordList}>
           {group.unsettled.map((bill) => (
             <div className={recordStyles.recordRowDescription} key={bill.id}>
-              {receivableName(bill)} ·{' '}
+              {billName(bill)} · {billBillingPeriodName(bill)} ·{' '}
               {billStatusLabels[bill.status] ?? bill.status} ·{' '}
               {formatMoney(bill.confirmedAmount - bill.paidAmount)}
             </div>

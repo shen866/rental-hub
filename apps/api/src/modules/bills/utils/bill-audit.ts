@@ -7,7 +7,9 @@ export const billSnapshot = (bill: Bill): Record<string, unknown> => ({
   totalAmount: bill.totalAmount,
   paidAmount: bill.paidAmount,
   revision: bill.revision,
-  items: bill.items ?? [],
+  category: bill.category,
+  confirmation: bill.confirmation,
+  confirmationReason: bill.confirmationReason,
 });
 
 /** 与业务变更共用事务，保存不可覆盖的前后事实。 */

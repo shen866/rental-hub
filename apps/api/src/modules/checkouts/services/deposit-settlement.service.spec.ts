@@ -1,5 +1,5 @@
 import { BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { BillCategory } from '../../bills/entities/bill-item.entity';
+import { BillCategory } from '../../bills/entities/receivable.types';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   DepositStatus,
@@ -78,7 +78,6 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       ],
       refundedAmount: 1000,
     });
-    expect(harness.repos.billItem.update).not.toHaveBeenCalled();
     expect(harness.repos.bill.update).not.toHaveBeenCalled();
   });
 
@@ -109,14 +108,13 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       harness.manager,
     );
 
-    expect(harness.repos.billItem.update).toHaveBeenCalledWith(
-      { billId: 'db1' },
-      { amount: 0 },
-    );
     expect(harness.repos.bill.update).toHaveBeenCalledWith('db1', {
-      status: BillStatus.VOID,
       totalAmount: 0,
     });
+    expect(harness.paymentsService.refreshBillTotals).toHaveBeenCalledWith(
+      'db1',
+      harness.manager,
+    );
     expect(harness.depositService.remove).toHaveBeenCalledWith(
       'd1',
       harness.manager,
@@ -125,31 +123,24 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
     expect(result).toEqual({ items: [], refundedAmount: 0 });
   });
 
-  it('首期合并账单：未收押金条目收敛为零并重算账单，不整单作废', async () => {
+  it('部分收取的押金费用仅保留实收余额，不影响租金', async () => {
     harness.depositService.findByLeaseId.mockResolvedValue([
       {
         id: 'd1',
         leaseId: 'l1',
         type: DepositType.ROOM,
         amount: 1000,
-        paidAmount: 0,
-        status: DepositStatus.UNPAID,
-        billId: 'pb1',
-        itemId: 'i-deposit',
+        paidAmount: 500,
+        status: DepositStatus.PARTIAL,
+        billId: 'deposit1',
       },
     ]);
     harness.repos.bill.findOne.mockResolvedValue({
-      id: 'pb1',
-      status: BillStatus.UNPAID,
-      source: BillSource.PERIODIC,
-      openingPaidAmount: 0,
-      items: [
-        { id: 'i-rent', category: BillCategory.RENT, amount: 3000 },
-        { id: 'i-deposit', category: BillCategory.DEPOSIT, amount: 1000 },
-      ],
-      payments: [],
+      id: 'deposit1',
+      status: BillStatus.PARTIAL,
+      totalAmount: 1000,
+      allocations: [{ amount: 500 }],
     });
-
     await service.settleDeposits(
       buildLease(),
       PaymentMethod.CASH,
@@ -158,25 +149,11 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       utc('2025-07-01'),
       harness.manager,
     );
-
-    // 仅押金条目清零，租金条目保留；重算账单总额状态
-    expect(harness.repos.billItem.update).toHaveBeenCalledWith('i-deposit', {
-      amount: 0,
+    expect(harness.repos.bill.update).toHaveBeenCalledWith('deposit1', {
+      totalAmount: 500,
     });
-    expect(harness.repos.billItem.update).not.toHaveBeenCalledWith(
-      { billId: 'pb1' },
-      { amount: 0 },
-    );
-    expect(harness.repos.bill.update).not.toHaveBeenCalledWith(
-      'pb1',
-      expect.objectContaining({ status: BillStatus.VOID }),
-    );
-    expect(harness.paymentsService.refreshBillTotals).toHaveBeenCalledWith(
-      'pb1',
-      harness.manager,
-    );
-    expect(harness.depositService.remove).toHaveBeenCalledWith(
-      'd1',
+    expect(harness.depositService.refundForCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ amount: 500 }),
       harness.manager,
     );
   });

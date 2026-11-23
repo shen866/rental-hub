@@ -156,7 +156,7 @@ export default function ExpenseListPage() {
 
   const columns: ResizableColumnType<Expense>[] = [
     {
-      title: '账期期间',
+      title: '计费区间',
       key: 'period',
       width: 200,
       minWidth: 160,

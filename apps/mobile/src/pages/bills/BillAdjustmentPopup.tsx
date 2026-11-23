@@ -39,10 +39,7 @@ export default function BillAdjustmentPopup({
       data: {
         revision: bill.revision,
         reason: values.reason.trim(),
-        items: bill.items.map((item) => ({
-          itemId: item.id,
-          amount: Number(values[item.id]),
-        })),
+        amount: Number(values.amount),
       },
     });
   };
@@ -62,9 +59,7 @@ export default function BillAdjustmentPopup({
           调整会保留历史记录；若已收金额超过调整后应收，后端会按规则生成待退义务。
         </p>
         <Form
-          initialValues={Object.fromEntries(
-            bill.items.map((item) => [item.id, String(item.amount)]),
-          )}
+          initialValues={{ amount: String(bill.totalAmount) }}
           onFinish={submit}
           footer={
             <Button
@@ -78,16 +73,13 @@ export default function BillAdjustmentPopup({
             </Button>
           }
         >
-          {bill.items.map((item) => (
-            <Form.Item
-              key={item.id}
-              name={item.id}
-              label={item.name}
-              rules={[{ required: true }]}
-            >
-              <Input type="number" inputMode="decimal" min={0} />
-            </Form.Item>
-          ))}
+          <Form.Item
+            name="amount"
+            label={bill.name}
+            rules={[{ required: true }]}
+          >
+            <Input type="number" inputMode="decimal" min={0} />
+          </Form.Item>
           <Form.Item
             name="reason"
             label="调整原因"

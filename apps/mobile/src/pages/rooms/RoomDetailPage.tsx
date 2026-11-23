@@ -1,5 +1,5 @@
 import RoomStateTags from '../../components/RoomStateTags';
-import { Button } from 'antd-mobile';
+import { Button, List } from 'antd-mobile';
 import { AddOutline, RightOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -192,7 +192,7 @@ export default function RoomDetailPage() {
                 title="当前租约账单"
                 extra={
                   <span className={metricStyles.metricLabel}>
-                    {bills.length} 期
+                    {bills.length} 张
                   </span>
                 }
               >
@@ -202,7 +202,7 @@ export default function RoomDetailPage() {
                   empty={!bills.length}
                   onRetry={() => void billsQuery.refetch()}
                 >
-                  <div className={layoutStyles.entityList}>
+                  <List>
                     {bills.map((bill) => (
                       <LeaseBillCard
                         key={bill.id}
@@ -210,7 +210,7 @@ export default function RoomDetailPage() {
                         onClick={() => setBillId(bill.id)}
                       />
                     ))}
-                  </div>
+                  </List>
                 </AsyncContent>
               </DetailListSection>
             )}

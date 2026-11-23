@@ -1,4 +1,9 @@
-import { receivableName, receivableSourceLabels } from '@rental-hub/api-client';
+import {
+  billTitle,
+  billSourceLabels,
+  billBillingPeriodName,
+  billBillingMonth,
+} from '@rental-hub/api-client';
 import { Popup } from 'antd-mobile';
 import { useState } from 'react';
 import {
@@ -63,7 +68,7 @@ export default function BillDetailPopup({
           className={`${popupStyles.formPopup} ${popupStyles.detailLists} ${styles.billDetail} ${styles.billDetailContent}`}
         >
           <header className={styles.billHeader}>
-            <h2>{bill ? receivableName(bill) : '账单详情'}</h2>
+            <h2>{bill ? billTitle(bill) : '账单详情'}</h2>
           </header>
           <AsyncContent
             loading={detail.isLoading}
@@ -74,23 +79,45 @@ export default function BillDetailPopup({
             {bill && (
               <>
                 <div className={styles.billSummary}>
-                  <div className={layoutStyles.filterRow}>
-                    <StatusTag
-                      status={bill.status}
-                      label={billStatusLabels[bill.status]}
-                    />
+                  <div
+                    className={`${layoutStyles.inlineActions} ${styles.billAmountRow}`}
+                  >
                     <strong
                       className={`${metricStyles.metricValue} ${metricStyles.large}`}
                     >
                       {formatMoney(bill.totalAmount)}
                     </strong>
+                    <StatusTag
+                      status={bill.status}
+                      label={billStatusLabels[bill.status]}
+                    />
                   </div>
                   <DescriptionList
                     items={[
                       { label: '账单编号', value: bill.ref },
+                      { label: '账期', value: billBillingPeriodName(bill) },
+                      {
+                        label: '账期年份',
+                        value: `${billBillingMonth(bill).slice(0, 4)}年`,
+                      },
+                      {
+                        label: '计费区间',
+                        value: `${formatDate(bill.periodStart)} ~ ${formatDate(bill.periodEnd)}`,
+                      },
+                      {
+                        label: '金额确认',
+                        value:
+                          bill.confirmation === 'CONFIRMED'
+                            ? '已确认'
+                            : (bill.confirmationReason ?? '待抄表'),
+                      },
+                      {
+                        label: '账单抵扣',
+                        value: formatMoney(bill.settlementOffsetAmount),
+                      },
                       {
                         label: '账单来源',
-                        value: receivableSourceLabels[bill.source],
+                        value: billSourceLabels[bill.source],
                       },
                       {
                         label: '出账日期',
@@ -98,7 +125,7 @@ export default function BillDetailPopup({
                       },
                       { label: '应收截止', value: formatDate(bill.dueDate) },
                       {
-                        label: '已收金额',
+                        label: '已结金额',
                         value: formatMoney(bill.paidAmount),
                       },
                       {

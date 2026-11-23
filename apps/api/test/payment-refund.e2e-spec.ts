@@ -14,10 +14,7 @@ import {
   BillSource,
   BillStatus,
 } from '../src/modules/bills/entities/bill.entity';
-import {
-  BillCategory,
-  BillItem,
-} from '../src/modules/bills/entities/bill-item.entity';
+import { BillCategory } from '../src/modules/bills/entities/receivable.types';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentAllocation } from '../src/modules/bills/entities/payment-allocation.entity';
 import { PaymentMethod } from '../src/modules/bills/entities/payment-method.enum';
@@ -108,7 +105,10 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
     const bill = await dataSource.getRepository(Bill).save({
       leaseId: lease.id,
       ref: `REFUND-BILL-${randomUUID()}`,
-      name: '退款事务测试账单',
+      name: '租金',
+      category: BillCategory.RENT,
+      billingCycleStart: date('2026-11-01'),
+      periodEnd: date('2026-11-30'),
       billingDate: date('2026-11-01'),
       periodStart: date('2026-11-01'),
       dueDate: date('2026-11-10'),
@@ -117,14 +117,6 @@ describe('Payment refunds with PostgreSQL (e2e)', () => {
       totalAmount: 100,
       confirmedAmount: 100,
       paidAmount: 100,
-    });
-    await dataSource.getRepository(BillItem).save({
-      billId: bill.id,
-      category: BillCategory.RENT,
-      name: '租金',
-      amount: 100,
-      periodStart: date('2026-11-01'),
-      periodEnd: date('2026-11-30'),
     });
     const payment = await dataSource.getRepository(Payment).save({
       billId: bill.id,

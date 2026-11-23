@@ -41,21 +41,31 @@ apps/api/
 
 ## 数据归属与唯一写入口
 
-| 数据                     | 归属模块       | 写入入口                                                                                      |
-| ------------------------ | -------------- | --------------------------------------------------------------------------------------------- |
-| 房间档案与状态           | apartments     | `RoomLifecycleService`（签约/激活/退租/作废/拿房终止/导入/人工编辑）                          |
-| 账单、费用项、抄表、收款 | bills          | `BillingEngineService` / `SettlementBillService` / `MeterReadingsService` / `PaymentsService` |
-| 租约状态、租约费用       | leases         | `LeaseLifecycleService` / `LeasesService`                                                     |
-| 租客押金与押金流水       | leases         | `DepositService`（`LeaseDepositModule`）                                                      |
-| 验收单、结算单           | checkouts      | `LeaseCheckoutService` / `CheckoutVoidService` / `LandlordCheckoutService`                    |
-| 拿房合同状态             | master-leases  | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
-| 房东押金与押金流水       | master-leases  | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
-| 应付、付款               | expenses       | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
-| 工单与支出关联           | work-orders    | `WorkOrdersService`（执行完成事务内调用 expenses 公开服务）                                   |
-| 期初应收/应付            | bills/expenses | `BillingEngineService.createOpeningReceivable` / `ManualExpensesService.createOpeningPayable` |
-| 领域事件                 | events         | `OutboxPublisher`（与业务变更同事务写入）                                                     |
+| 数据               | 归属模块       | 写入入口                                                                                      |
+| ------------------ | -------------- | --------------------------------------------------------------------------------------------- |
+| 房间档案与状态     | apartments     | `RoomLifecycleService`（签约/激活/退租/作废/拿房终止/导入/人工编辑）                          |
+| 账单、抄表、收款   | bills          | `BillingEngineService` / `SettlementBillService` / `MeterReadingsService` / `PaymentsService` |
+| 租约状态、租约费用 | leases         | `LeaseLifecycleService` / `LeasesService`                                                     |
+| 租客押金与押金流水 | leases         | `DepositService`（`LeaseDepositModule`）                                                      |
+| 验收单、结算单     | checkouts      | `LeaseCheckoutService` / `CheckoutVoidService` / `LandlordCheckoutService`                    |
+| 拿房合同状态       | master-leases  | `MasterLeaseLifecycleService`（`MasterLeaseLifecycleModule`）                                 |
+| 房东押金与押金流水 | master-leases  | `LandlordDepositService`（`MasterLeaseDepositModule`）                                        |
+| 应付、付款         | expenses       | `ExpenseEngineService` / `ExpensePaymentsService` / `MasterLeaseExpenseSettlementService`     |
+| 工单与支出关联     | work-orders    | `WorkOrdersService`（执行完成事务内调用 expenses 公开服务）                                   |
+| 期初应收/应付      | bills/expenses | `BillingEngineService.createOpeningReceivable` / `ManualExpensesService.createOpeningPayable` |
+| 领域事件           | events         | `OutboxPublisher`（与业务变更同事务写入）                                                     |
 
 跨域写服务必须接收调用方 `EntityManager` 并留在同一事务；不得在子服务内擅自开启新事务。历史迁移导入仍是存量多域直写豁免，新增导入逻辑优先复用上述写入服务。
+
+## 账单与账期模型
+
+- `Bill` 是单项费用实例（租金、水费、电费、管理费、押金各自开单），不再存在 `BillItem` 或 `bill_items`。金额、费用周期和金额确认状态均在账单上。
+- `PaymentAllocation.billId` 直接核销费用应收；一笔实收可核销多项费用，多付保留为未分配余额。单项收款不重新分摊其他费用的历史已收。
+- 账期按交租日（`dueDate`，缺失时回落 `billingCycleStart`）所在自然月汇总，同一租约同月只有一个账期，按年份区分，名称为「一月账期」至「十二月账期」。
+- `billingCycleStart` 是计费周期起点，不用于账期命名；`periodStart / periodEnd` 是该费用实际覆盖区间。账期仅查询派生，没有单号、持久状态或收款入口。
+- 水电未抄表只挂起对应费用，不阻塞租金、服务费出账或游标推进；补读数每次只操作对应费用的表计。
+- 退租逐项生成正负费用单，`settlementOffsetAmount` 保存组内非现金抵扣（合计为零），现金流水仅记录净收付。`Checkout.settlementBillIds` 关联本次全部费用单。
+- `FlattenReceivables1795400026000` 按本次重设计要求清空业务数据、保留账号及系统配置，不转换旧账。
 
 ## 同步流程与后台任务
 

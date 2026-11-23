@@ -199,24 +199,24 @@ export default function CheckoutDetails({
                       },
                       {
                         label: '结算账单',
-                        value: checkout.settlementBillId ?? '—',
+                        value: `${checkout.settlementBillIds?.length ?? 0} 项费用`,
                       },
                     ]}
                   />
                 )}
               </Section>
             )}
-            {canViewBills && checkout.settlementBillId && (
-              <Button
-                block
-                fill="outline"
-                onClick={() =>
-                  setSettlementBillId(checkout.settlementBillId ?? null)
-                }
-              >
-                查看结算账单
-              </Button>
-            )}
+            {canViewBills &&
+              (checkout.settlementBillIds ?? []).map((id, index) => (
+                <Button
+                  key={id}
+                  block
+                  fill="outline"
+                  onClick={() => setSettlementBillId(id)}
+                >
+                  查看结算费用 {index + 1}
+                </Button>
+              ))}
             {canVoid && (
               <Button
                 block
