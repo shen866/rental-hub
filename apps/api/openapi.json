@@ -3237,14 +3237,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "CASH",
-                "WECHAT",
-                "ALIPAY",
-                "BANK_TRANSFER",
-                "OTHER",
-                "DEPOSIT_DEDUCT"
-              ]
+              "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
             }
           },
           {
@@ -4109,7 +4102,14 @@
         },
         "responses": {
           "201": {
-            "description": "结算结果（轧差净额与结算单/账单 id）"
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TerminateLeaseResultDto"
+                }
+              }
+            }
           },
           "400": {
             "description": "仅待结算的租客侧验收单可以办理结算"
@@ -4199,7 +4199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TerminateLeaseResultDto"
+                  "$ref": "#/components/schemas/InitiateTerminationResultDto"
                 }
               }
             }
@@ -4211,7 +4211,7 @@
             "description": "租约不存在"
           }
         },
-        "summary": "退租（两阶段流程：initiateOnly=true 只发起退租生成待结算验收单；缺省一步完成结算）",
+        "summary": "发起退租并生成待结算验收单",
         "tags": ["Leases"]
       }
     },
@@ -4876,7 +4876,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"]
+              "enum": ["UNPAID", "REFUND_PENDING", "PAID", "VOID"]
             }
           },
           {
@@ -5192,51 +5192,6 @@
           }
         },
         "summary": "应付详情",
-        "tags": ["Expenses"]
-      }
-    },
-    "/api/v1/staff/expenses/{id}/utility-bill": {
-      "post": {
-        "operationId": "ExpensesController_recordUtilityBill",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RecordUtilityBillDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "应付状态不允许补录、应付未关联拿房合同或金额不合法"
-          },
-          "404": {
-            "description": "应付账单不存在"
-          }
-        },
-        "summary": "补录外部水电账单金额（PENDING→UNPAID）",
         "tags": ["Expenses"]
       }
     },
@@ -5563,14 +5518,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "CASH",
-                "WECHAT",
-                "ALIPAY",
-                "BANK_TRANSFER",
-                "OTHER",
-                "DEPOSIT_DEDUCT"
-              ]
+              "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
             }
           },
           {
@@ -8254,14 +8202,7 @@
           "method": {
             "type": "string",
             "nullable": true,
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "note": {
             "type": "string",
@@ -8612,14 +8553,7 @@
             "type": "string",
             "nullable": true,
             "description": "收退方式（续租结转等无现金流流水为空）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "operatorId": {
             "type": "string",
@@ -9241,14 +9175,7 @@
             "description": "尚未核销的实收余额；多付部分保留在这里，不增加账单已收。"
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "paidAt": {
@@ -9339,14 +9266,7 @@
           },
           "method": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "note": {
             "type": "string",
@@ -9376,14 +9296,7 @@
           },
           "method": {
             "nullable": true,
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "depositId": {
@@ -9449,14 +9362,7 @@
           },
           "method": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "note": {
             "type": "string",
@@ -10042,14 +9948,7 @@
             "description": "尚未核销的实收余额；多付部分保留在这里，不增加账单已收。"
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "paidAt": {
@@ -10708,14 +10607,7 @@
             "minimum": 0.01
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           }
         },
@@ -10739,14 +10631,7 @@
             "minimum": 0
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "note": {
@@ -11428,14 +11313,7 @@
           },
           "method": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "refundedAt": {
             "format": "date-time",
@@ -11791,11 +11669,6 @@
           },
           "roomDepositAmount": {
             "type": "number",
-            "minimum": 0
-          },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "历史兼容钥匙押金（默认 0）；新业务通过钥匙交付入口登记",
             "minimum": 0
           },
           "initialWaterReading": {
@@ -12160,15 +12033,6 @@
             "type": "string",
             "description": "新租约结束日"
           },
-          "targetRoomId": {
-            "type": "string",
-            "description": "换租时的目标房间；普通续租不填",
-            "format": "uuid"
-          },
-          "startDate": {
-            "type": "string",
-            "description": "换租新租期开始日，缺省为原合同结束日次日"
-          },
           "rentCycle": {
             "type": "string",
             "enum": ["MONTHLY", "QUARTERLY", "YEARLY"]
@@ -12195,12 +12059,7 @@
           },
           "roomDepositAmount": {
             "type": "number",
-            "description": "房租押金（缺省沿用旧租约；低于结转额时以结转额为准）",
-            "minimum": 0
-          },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金（缺省沿用旧租约；低于结转额时以结转额为准）",
+            "description": "房租押金，续约时须与原合同一致。",
             "minimum": 0
           },
           "autoRenew": {
@@ -12280,93 +12139,6 @@
       "TransferLeaseDto": {
         "type": "object",
         "properties": {
-          "extraFees": {
-            "description": "卫生费等临时结算费用，与押金合并轧差。",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
-            }
-          },
-          "returnedKeyCount": {
-            "type": "number",
-            "description": "本次实际退还钥匙数量。",
-            "minimum": 0
-          },
-          "keyRefundAmount": {
-            "type": "number",
-            "description": "本次实际退还的钥匙押金总额，未退填 0。",
-            "minimum": 0
-          },
-          "rentSettlementMode": {
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
-            "enum": ["MONTHLY", "DAILY"],
-            "type": "string"
-          },
-          "dailyRent": {
-            "type": "number",
-            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
-            "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
-          },
-          "terminationReason": {
-            "description": "退租发起方式（提前退租必填）：TENANT 租客单方、LANDLORD 房东单方、MUTUAL 双方协商",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
-            "type": "string"
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）"
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
-          },
-          "paymentAmount": {
-            "type": "number",
-            "description": "本次结算补收金额；净额为正时必须全额现场收讫",
-            "minimum": 0.01
-          },
-          "paymentMethod": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
-            "type": "string"
-          },
-          "refundMethod": {
-            "description": "押金及净退付方式（有退付时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
-            "type": "string"
-          },
           "fees": {
             "description": "附加费与新签、变更口径一致；不传沿用原约，空数组清空。",
             "maxItems": 20,
@@ -12401,17 +12173,16 @@
           },
           "roomDepositAmount": {
             "type": "number",
-            "description": "房租押金（缺省沿用旧租约；低于结转额时以结转额为准）",
-            "minimum": 0
-          },
-          "keyDepositAmount": {
-            "type": "number",
-            "description": "钥匙押金（缺省沿用旧租约；低于结转额时以结转额为准）",
+            "description": "房租押金，续约时须与原合同一致。",
             "minimum": 0
           },
           "autoRenew": {
             "type": "boolean",
             "description": "新租约到期是否自动续租（F-21，缺省沿用旧租约设置）"
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "原房退租日，缺省为当天。"
           },
           "targetRoomId": {
             "type": "string",
@@ -12419,6 +12190,75 @@
           },
           "newEndDate": {
             "type": "string"
+          },
+          "transferFeeAmount": {
+            "type": "number",
+            "description": "双方协商的换房费用（元），计入原房结算。缺省或为零时不收费。",
+            "minimum": 0
+          },
+          "extraFees": {
+            "description": "卫生费等临时结算费用，与押金合并轧差。",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
+            }
+          },
+          "returnedKeyCount": {
+            "type": "number",
+            "description": "本次实际退还钥匙数量。",
+            "minimum": 0
+          },
+          "keyRefundAmount": {
+            "type": "number",
+            "description": "本次实际退还的钥匙押金总额，未退填 0。",
+            "minimum": 0
+          },
+          "rentSettlementMode": {
+            "type": "string",
+            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
+            "enum": ["MONTHLY", "DAILY"]
+          },
+          "dailyRent": {
+            "type": "number",
+            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
+            "minimum": 0.01
+          },
+          "dailyRentStartDate": {
+            "type": "string",
+            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
+          },
+          "inspectionNote": {
+            "type": "string",
+            "description": "验收说明"
+          },
+          "damageDeduction": {
+            "type": "number",
+            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
+            "minimum": 0
+          },
+          "finalWaterReading": {
+            "type": "number",
+            "description": "终表水表读数（尾期水电实算依据）",
+            "minimum": 0
+          },
+          "finalPowerReading": {
+            "type": "number",
+            "description": "终表电表读数",
+            "minimum": 0
+          },
+          "paymentAmount": {
+            "type": "number",
+            "description": "本次结算补收金额；净额为正时必须全额现场收讫",
+            "minimum": 0.01
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "refundMethod": {
+            "type": "string",
+            "description": "实际退付方式，结算净额为负时必填。",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           }
         },
         "required": ["targetRoomId", "newEndDate"]
@@ -13203,26 +13043,12 @@
           },
           "paymentMethod": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "refundMethod": {
             "type": "string",
-            "description": "押金及净退付方式（有退付时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "description": "实际退付方式，结算净额为负时必填。",
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           }
         }
       },
@@ -13238,98 +13064,52 @@
       "TerminateLeaseDto": {
         "type": "object",
         "properties": {
-          "extraFees": {
-            "description": "卫生费等临时结算费用，与押金合并轧差。",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/CheckoutExtraFeeDto"
-            }
-          },
-          "returnedKeyCount": {
-            "type": "number",
-            "description": "本次实际退还钥匙数量。",
-            "minimum": 0
-          },
-          "keyRefundAmount": {
-            "type": "number",
-            "description": "本次实际退还的钥匙押金总额，未退填 0。",
-            "minimum": 0
-          },
-          "initiateOnly": {
-            "type": "boolean",
-            "description": "只发起退租（不办理结算）：结算字段无需填写，\n后续经 POST /checkouts/:id/settle 提交结算信息完成收退结算"
-          },
-          "rentSettlementMode": {
+          "terminateDate": {
             "type": "string",
-            "description": "租金结算模式，缺省 MONTHLY：完整月租不退；DAILY：转换区间按独立日价多退少补",
-            "enum": ["MONTHLY", "DAILY"]
-          },
-          "dailyRent": {
-            "type": "number",
-            "description": "独立日租金（元/天），DAILY 必填，不由月租推算",
-            "minimum": 0.01
-          },
-          "dailyRentStartDate": {
-            "type": "string",
-            "description": "转日租起始日（须为起租日或后续租赁月边界；退租当天计费），缺省时按租约自动推导为最后一个完整租赁月起始日"
+            "description": "退租日，缺省为当天。"
           },
           "terminationReason": {
             "type": "string",
-            "description": "退租发起方式（提前退租必填）：TENANT 租客单方、LANDLORD 房东单方、MUTUAL 双方协商",
+            "description": "提前退租必填：租客单方、房东单方或双方协商。",
             "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          },
-          "inspectionNote": {
-            "type": "string",
-            "description": "验收说明"
-          },
-          "damageDeduction": {
-            "type": "number",
-            "description": "验收确认的损坏扣款（结算账单正项，在轧差中从应退押金扣减）",
-            "minimum": 0
-          },
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日（缺省今天，YYYY-MM-DD）"
-          },
-          "finalWaterReading": {
-            "type": "number",
-            "description": "终表水表读数（尾期水电实算依据）",
-            "minimum": 0
-          },
-          "finalPowerReading": {
-            "type": "number",
-            "description": "终表电表读数",
-            "minimum": 0
-          },
-          "paymentAmount": {
-            "type": "number",
-            "description": "本次结算补收金额；净额为正时必须全额现场收讫",
-            "minimum": 0.01
-          },
-          "paymentMethod": {
-            "type": "string",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
-          },
-          "refundMethod": {
-            "type": "string",
-            "description": "押金及净退付方式（有退付时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
           }
         }
+      },
+      "InitiateTerminationResultDto": {
+        "type": "object",
+        "properties": {
+          "signedEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "原始签约期限。"
+          },
+          "liabilityEndDate": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "本次解约责任所依据的约定期限。"
+          },
+          "leaseId": {
+            "type": "string",
+            "description": "进入退租中的租约 id"
+          },
+          "checkoutId": {
+            "type": "string",
+            "description": "待结算验收单 id（办理结算入口）"
+          },
+          "isEarly": {
+            "type": "boolean",
+            "description": "是否提前退租（不等于违约，双方协商免违约金）"
+          },
+          "terminationReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "本次退租发起方式",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
+          }
+        },
+        "required": ["leaseId", "checkoutId", "isEarly", "terminationReason"]
       },
       "PaginatedLandlord": {
         "type": "object",
@@ -13538,26 +13318,12 @@
           "paymentMethod": {
             "type": "string",
             "description": "付款方式（paymentAmount 必填）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "recoverMethod": {
             "type": "string",
             "description": "押金回收方式（有押金可回收时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           }
         }
       },
@@ -13610,26 +13376,12 @@
           },
           "paymentMethod": {
             "description": "付款方式（paymentAmount 必填）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "recoverMethod": {
             "description": "押金回收方式（有押金可回收时缺省为 BANK_TRANSFER）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           }
         }
@@ -13837,14 +13589,7 @@
             "type": "string",
             "nullable": true,
             "description": "付款方式（无现金流的结转/扣减流水为空）",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "paidAt": {
             "format": "date-time",
@@ -14039,14 +13784,7 @@
             "description": "实付金额"
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "paidAt": {
@@ -14182,7 +13920,7 @@
             "description": "应付截止日期"
           },
           "status": {
-            "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"],
+            "enum": ["UNPAID", "REFUND_PENDING", "PAID", "VOID"],
             "type": "string"
           },
           "totalAmount": {
@@ -14318,14 +14056,7 @@
           "method": {
             "type": "string",
             "description": "登记时付款的支付方式",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ]
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           },
           "occurredDate": {
             "type": "string"
@@ -14386,14 +14117,7 @@
           },
           "method": {
             "description": "登记时付款的支付方式",
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "occurredDate": {
@@ -14557,26 +14281,6 @@
         },
         "required": ["period", "rent", "utility", "other"]
       },
-      "RecordUtilityBillDto": {
-        "type": "object",
-        "properties": {
-          "waterAmount": {
-            "type": "number",
-            "description": "房东水费账单金额",
-            "minimum": 0
-          },
-          "powerAmount": {
-            "type": "number",
-            "description": "房东电费账单金额",
-            "minimum": 0
-          },
-          "note": {
-            "type": "string",
-            "description": "备注（写入水电条目）"
-          }
-        },
-        "required": ["waterAmount", "powerAmount"]
-      },
       "RecordDisbursementDto": {
         "type": "object",
         "properties": {
@@ -14590,14 +14294,7 @@
             "minimum": 1
           },
           "method": {
-            "enum": [
-              "CASH",
-              "WECHAT",
-              "ALIPAY",
-              "BANK_TRANSFER",
-              "OTHER",
-              "DEPOSIT_DEDUCT"
-            ],
+            "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"],
             "type": "string"
           },
           "note": {
@@ -14636,7 +14333,7 @@
           "status": {
             "type": "string",
             "description": "应付状态：待付 / 待补录外部账单 / 已结清 / 已作废",
-            "enum": ["UNPAID", "PENDING", "REFUND_PENDING", "PAID", "VOID"]
+            "enum": ["UNPAID", "REFUND_PENDING", "PAID", "VOID"]
           },
           "totalAmount": {
             "type": "number"
@@ -15338,7 +15035,8 @@
           },
           "rows": {
             "type": "object",
-            "description": "待提交批次的行数据；现行合并批次为双工作表结构，旧版单表批次为行数组"
+            "nullable": true,
+            "description": "待提交批次按工作表记录待迁入数据。"
           },
           "errors": {
             "nullable": true,
@@ -15358,7 +15056,8 @@
           },
           "result": {
             "type": "object",
-            "description": "提交迁入后的逐行结果；现行合并批次为双工作表结构，旧版单表批次为结果数组"
+            "nullable": true,
+            "description": "提交后按工作表记录迁入结果。"
           },
           "totalRows": {
             "type": "number",

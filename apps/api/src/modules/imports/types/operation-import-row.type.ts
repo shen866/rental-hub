@@ -1,7 +1,4 @@
-import {
-  parseLegacyRoomLayout,
-  type RoomCounts,
-} from '../../../shared/room-layout';
+import type { RoomCounts } from '../../../shared/room-layout';
 import type { ImportColumnDescriptor } from './history-row.type';
 import { RoomStatus } from '../../apartments/entities/room.entity';
 
@@ -15,20 +12,15 @@ const CURRENT_ROOM_STATUSES = [
   ['已退出', RoomStatus.EXITED],
 ] as const;
 
-export const ROOM_IMPORT_STATUSES = new Map<string, RoomStatus>([
-  ...CURRENT_ROOM_STATUSES,
-  ['待收房', RoomStatus.PENDING_START],
-  ['可出租', RoomStatus.VACANT],
-  ['在租', RoomStatus.OCCUPIED],
-]);
+export const ROOM_IMPORT_STATUSES = new Map<string, RoomStatus>(
+  CURRENT_ROOM_STATUSES,
+);
 export const ROOM_IMPORT_STATUS_HINT = `当前房态须为${CURRENT_ROOM_STATUSES.map(([label]) => label).join('、')}`;
 
 export interface RoomImportRow extends RoomCounts {
   rowNumber: number;
   apartmentCode?: string;
   roomNo?: string;
-  /** 兼容旧工作簿以及已保存的导入批次。 */
-  layout?: string;
   status?: string;
   vacantSince?: string;
 }
@@ -70,11 +62,3 @@ export const OPENING_BILL_IMPORT_COLUMNS: ImportColumnDescriptor[] = [
   { header: '已核销金额', field: 'settledAmount', numeric: true },
   { header: '付款截止日', field: 'dueDate', date: true, required: true },
 ];
-
-/** 用旧户型补齐旧批次的数量，显式提供的数量优先。 */
-export function normalizeRoomImportRow({
-  layout,
-  ...row
-}: RoomImportRow): RoomImportRow {
-  return { ...parseLegacyRoomLayout(layout), ...row };
-}

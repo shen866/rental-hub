@@ -44,9 +44,8 @@ import { ManualExpenseAdjustModal } from './ManualExpenseAdjustModal';
 import { ExpenseHistoryModal } from './ExpenseHistoryModal';
 import { ExpenseDetailDrawer } from './ExpenseDetailDrawer';
 import { GenerateExpenseModal } from './GenerateExpenseModal';
-import { UtilityBillModal } from './UtilityBillModal';
 
-/** 应付列表视图：待办（未付+待补录外部账单）为默认口径 */
+/** 应付列表默认显示待付应付。 */
 const EXPENSE_VIEW_ITEMS = [
   { key: 'ALL', label: '全部' },
   { key: 'TODO', label: '待办' },
@@ -67,9 +66,6 @@ export default function ExpenseListPage() {
   const [generateOpen, setGenerateOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Expense | null>(null);
-  const [utilityBillTarget, setUtilityBillTarget] = useState<Expense | null>(
-    null,
-  );
   const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
   const [adjustTarget, setAdjustTarget] = useState<Expense | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Expense | null>(null);
@@ -270,11 +266,6 @@ export default function ExpenseListPage() {
         const hasCashFlow =
           (record.disbursements ?? []).length > 0 || record.paidAmount !== 0;
         const canVoid = (canPay || isZeroPaid) && !hasCashFlow;
-        // 旧版待录账应付通过外部账单补录金额
-        const canRecordUtilityBill =
-          record.status === 'PENDING' &&
-          !!record.masterLeaseId &&
-          !!record.masterLease;
         // 手工支出走带版本与原因的调整流程，不走普通覆盖
         const canAdjust =
           record.source === 'MANUAL' && record.status !== 'VOID';
@@ -287,15 +278,6 @@ export default function ExpenseListPage() {
             >
               详情
             </Button>
-            {canRecordUtilityBill && (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => setUtilityBillTarget(record)}
-              >
-                补录外部水电账单
-              </Button>
-            )}
             {canAdjust && (
               <Button
                 type="link"
@@ -504,14 +486,6 @@ export default function ExpenseListPage() {
                 : {}),
             },
           });
-        }}
-      />
-
-      <UtilityBillModal
-        expense={utilityBillTarget}
-        onClose={() => setUtilityBillTarget(null)}
-        onRecorded={() => {
-          void refetch();
         }}
       />
 

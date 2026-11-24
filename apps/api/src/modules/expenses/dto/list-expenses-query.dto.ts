@@ -2,7 +2,7 @@ import { IsEnum, IsOptional, IsUUID } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination-query.dto';
 import { ExpenseSource, ExpenseStatus } from '../entities/expense.entity';
 
-/** 应付列表视图：全部 / 待办（未付+待抄表）/ 已付 / 已作废 */
+/** 应付列表视图：全部 / 待付/ 已付 / 已作废 */
 export enum ExpenseListView {
   ALL = 'ALL',
   TODO = 'TODO',

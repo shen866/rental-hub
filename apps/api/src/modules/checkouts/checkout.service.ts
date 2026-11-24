@@ -30,9 +30,9 @@ export class CheckoutService {
     return this.checkoutQueries.getById(id, checkoutAccessOf(user));
   }
 
-  /** 租客侧退租（两阶段流程：发起退租 / 一次性完成结算） */
-  terminateLease(leaseId: string, dto: TerminateLeaseDto, operatorId: string) {
-    return this.leaseCheckout.terminateLease(leaseId, dto, operatorId);
+  /** 发起退租并生成待结算验收单。 */
+  initiateTermination(leaseId: string, dto: TerminateLeaseDto) {
+    return this.leaseCheckout.initiateTermination(leaseId, dto);
   }
 
   /** 办理退租结算（退房结算页提交） */

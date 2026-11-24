@@ -10,7 +10,6 @@ import { MasterLease } from '../../master-leases/entities/master-lease.entity';
 import type { ImportRowError } from '../types/history-row.type';
 import { MAX_ROOM_COUNT } from '../../../shared/room-layout';
 import {
-  normalizeRoomImportRow,
   ROOM_IMPORT_COLUMNS,
   ROOM_IMPORT_STATUS_HINT,
   ROOM_IMPORT_STATUSES,
@@ -111,8 +110,7 @@ export class OperationImporter {
       apartmentIds.add(apartment.id);
       const status = ROOM_IMPORT_STATUSES.get(row.status ?? '');
       if (!status) throw new BadRequestException(ROOM_IMPORT_STATUS_HINT);
-      const { bedroomCount, bathroomCount, livingRoomCount } =
-        normalizeRoomImportRow(row);
+      const { bedroomCount, bathroomCount, livingRoomCount } = row;
       await this.roomLifecycle.saveImportedRoom(manager, {
         apartmentId: apartment.id,
         roomNo: row.roomNo!,

@@ -214,12 +214,17 @@ describe('租约变更和资金回退', () => {
     async (damageDeduction) => {
       const f = await createPaidLease(app, headers);
       const before = await state(f.id);
-      const result = await f.req
+      const started = await f.req
         .post(`/api/v1/staff/leases/${f.id}/terminate`)
         .set(headers)
+        .send({ terminateDate: date, terminationReason: 'MUTUAL' })
+        .expect(201);
+      const result = await f.req
+        .post(
+          `/api/v1/staff/checkouts/${String(started.body.data.checkoutId)}/settle`,
+        )
+        .set(headers)
         .send({
-          terminateDate: date,
-          terminationReason: 'MUTUAL',
           finalWaterReading: 0,
           finalPowerReading: 0,
           damageDeduction,

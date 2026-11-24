@@ -14,7 +14,6 @@ export async function createPaidLease(
   headers: Record<string, string>,
   options: {
     startDate?: string;
-    legacyAmount?: number;
     paymentAmount?: number;
     fees?: { name: string; amount: number }[];
     autoRenew?: boolean;
@@ -24,7 +23,6 @@ export async function createPaidLease(
   const now = startOfDay(businessDateStart());
   const {
     startDate = now.subtract(10, 'day').format('YYYY-MM-DD'),
-    legacyAmount = 0,
     paymentAmount,
     fees = [],
     autoRenew,
@@ -63,7 +61,6 @@ export async function createPaidLease(
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       roomDepositAmount: 1000,
-      keyDepositAmount: legacyAmount,
       initialWaterReading: 0,
       initialPowerReading: 0,
     })

@@ -1,7 +1,6 @@
 import { Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import {
-  Navigate,
   useLocation,
   useNavigate,
   useParams,
@@ -49,10 +48,9 @@ export default function ApartmentDetailPage({
       hasPermission(user, 'landlord:view'));
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const legacyRenovationsTab = requestedTab === 'renovations';
   const queryClient = useQueryClient();
   const query = useApartmentsControllerGetById(id, {
-    query: { enabled: canView && !legacyRenovationsTab },
+    query: { enabled: canView },
   });
   const apartment = query.data?.data as
     import('@rental-hub/api-client').Apartment | undefined;
@@ -103,15 +101,6 @@ export default function ApartmentDetailPage({
       { replace: true },
     );
   };
-
-  if (legacyRenovationsTab) {
-    return (
-      <Navigate
-        to={`/work-orders?type=RENOVATION&apartmentId=${encodeURIComponent(id)}`}
-        replace
-      />
-    );
-  }
 
   const roomMode = evaluating
     ? 'evaluating'

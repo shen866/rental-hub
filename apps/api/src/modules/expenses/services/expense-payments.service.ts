@@ -59,7 +59,7 @@ type DisbursementReplayScope = {
 
 /**
  * 校验应付是否允许付款：
- * 已结清/作废/待补录外部账单不可付；金额必须大于 0 且不超过剩余应付
+ * 已结清或作废的应付不可付款；金额必须大于 0 且不超过剩余应付
  */
 export const assertExpensePaymentAllowed = (
   expense: {
@@ -74,8 +74,6 @@ export const assertExpensePaymentAllowed = (
     expense.status === ExpenseStatus.VOID
   )
     throw new BadRequestException('该应付已结清或作废，不能继续付款');
-  if (expense.status === ExpenseStatus.PENDING)
-    throw new BadRequestException('该应付外部账单金额待补录，暂时不能付款');
   if (amount < 0) {
     if (expense.status !== ExpenseStatus.REFUND_PENDING)
       throw new BadRequestException('仅多付应付可以登记追回');
@@ -311,15 +309,14 @@ export class ExpensePaymentsService {
       expense.openingPaidAmount ?? 0,
       ...expense.disbursements.map((disbursement) => disbursement.amount),
     );
-    const status = [ExpenseStatus.VOID, ExpenseStatus.PENDING].includes(
-      expense.status,
-    )
-      ? expense.status
-      : paidAmount > totalAmount
-        ? ExpenseStatus.REFUND_PENDING
-        : paidAmount >= totalAmount
-          ? ExpenseStatus.PAID
-          : ExpenseStatus.UNPAID;
+    const status =
+      expense.status === ExpenseStatus.VOID
+        ? ExpenseStatus.VOID
+        : paidAmount > totalAmount
+          ? ExpenseStatus.REFUND_PENDING
+          : paidAmount >= totalAmount
+            ? ExpenseStatus.PAID
+            : ExpenseStatus.UNPAID;
 
     await this.expenses(manager).update(expense.id, {
       totalAmount,
@@ -530,7 +527,7 @@ export class ExpensePaymentsService {
       where: {
         masterLeaseId,
         source: In([ExpenseSource.CONTRACT, ExpenseSource.MANUAL]),
-        status: Not(In([ExpenseStatus.VOID, ExpenseStatus.PENDING])),
+        status: Not(ExpenseStatus.VOID),
       },
       order: { billingDate: 'ASC', id: 'ASC' },
       lock: { mode: 'pessimistic_write' },
