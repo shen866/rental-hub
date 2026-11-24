@@ -33,7 +33,7 @@ export class RentSettlementService {
 
   /**
    * 补齐漏出账后逐期折算租金，并实算尾期水电，产出结算账单条目。
-   * 原周期账单完全不动（退租后按原额走正常收款），多退少补全部体现为结算账单条目。
+   * 租金按原周期账单折算，多退少补体现为结算账单条目。
    */
   async buildSettlementItems(
     lease: Lease,

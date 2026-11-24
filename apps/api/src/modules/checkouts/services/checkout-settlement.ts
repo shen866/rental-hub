@@ -7,7 +7,7 @@ import {
   type ReceivableDraft,
 } from '../../bills/entities/receivable.types';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
-import { TerminationReason } from '../termination-reason.enum';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
 import type { Settlement } from '../entities/settlement.entity';
 import type {
   CollectedSettlement,

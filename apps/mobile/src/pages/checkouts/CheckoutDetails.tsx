@@ -15,7 +15,6 @@ import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
 import { checkoutStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, getErrorMessage } from '../../lib/format';
-import CheckoutSettleForm from './CheckoutSettleForm';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import BillDetailPopup from '../bills/BillDetailPopup';
@@ -33,7 +32,7 @@ function formatSettlementNet(value?: number | null) {
   return '两清';
 }
 
-/** 待结算验收单详情及租客侧现场结算入口。 */
+/** 展示退房验收及结算记录。 */
 export default function CheckoutDetails({
   id,
   contract,
@@ -47,7 +46,6 @@ export default function CheckoutDetails({
   const [settlementBillId, setSettlementBillId] = useState<string | null>(null);
   const canViewLease = hasPermission(user, 'lease:view');
   const canViewMasterLease = hasPermission(user, 'master_lease:view');
-  const canManageLease = hasPermission(user, 'lease:manage');
   const canManageMasterLease = hasPermission(user, 'master_lease:manage');
   const canViewBills = hasPermission(user, 'bill:view');
   const canView = contract.leaseId ? canViewLease : canViewMasterLease;
@@ -63,12 +61,9 @@ export default function CheckoutDetails({
     ? record
     : undefined;
   const lease = checkout?.lease;
-  const canSettle =
-    canManageLease &&
-    checkout?.status === 'INSPECTED' &&
-    Boolean(checkout.leaseId);
   const canVoid =
-    (checkout?.leaseId ? canManageLease : canManageMasterLease) &&
+    !checkout?.leaseId &&
+    canManageMasterLease &&
     (checkout?.status === 'INSPECTED' || checkout?.status === 'SETTLED');
   const voidMutation = useCheckoutsControllerVoid({
     mutation: {
@@ -138,73 +133,60 @@ export default function CheckoutDetails({
                 ]}
               />
             </Section>
-            {canSettle && checkout.leaseId ? (
-              <Section title="办理退租结算">
-                <p className={popupStyles.popupSubtitle}>
-                  请先结清历史周期账单，再录入验收事实和本次轧差收付。提交后合同终止、房间释放，并生成结算账单。
+            <Section title="结算结果">
+              {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
+                <p className={layoutStyles.emptyHint}>
+                  房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
                 </p>
-                <CheckoutSettleForm
-                  checkoutId={checkout.id}
-                  leaseId={checkout.leaseId}
-                  initialValues={checkout}
+              ) : (
+                <DescriptionList
+                  items={[
+                    {
+                      label: '验收单状态',
+                      value:
+                        checkoutStatusLabels[checkout.status] ??
+                        checkout.status,
+                    },
+                    {
+                      label: '原始签约到期日',
+                      value: formatDate(
+                        checkout.settlement?.signedEndDate ??
+                          checkout.lease?.signedEndDate,
+                      ),
+                    },
+                    {
+                      label: '责任判断到期日',
+                      value: formatDate(
+                        checkout.settlement?.liabilityEndDate ??
+                          (checkout.lease
+                            ? leaseLiabilityEndDate(checkout.lease)
+                            : undefined),
+                      ),
+                    },
+                    {
+                      label: '经营方赔偿',
+                      value: formatMoney(
+                        checkout.settlement?.landlordCompensationAmount,
+                      ),
+                    },
+                    {
+                      label: '轧差结果',
+                      value: formatSettlementNet(
+                        checkout.settlement?.settlementNetAmount,
+                      ),
+                    },
+                    {
+                      label: '损坏扣款',
+                      value: formatMoney(checkout.damageDeduction),
+                    },
+                    {
+                      label: '结算账单',
+                      value: `${checkout.settlementBillIds?.length ?? 0} 项费用`,
+                    },
+                  ]}
                 />
-              </Section>
-            ) : (
-              <Section title="结算结果">
-                {checkout.status === 'INSPECTED' && !checkout.leaseId ? (
-                  <p className={layoutStyles.emptyHint}>
-                    房东侧退房在拿房合同终止时一步完成结算，无需在此办理租客退租结算。
-                  </p>
-                ) : (
-                  <DescriptionList
-                    items={[
-                      {
-                        label: '验收单状态',
-                        value:
-                          checkoutStatusLabels[checkout.status] ??
-                          checkout.status,
-                      },
-                      {
-                        label: '原始签约到期日',
-                        value: formatDate(
-                          checkout.settlement?.signedEndDate ??
-                            checkout.lease?.signedEndDate,
-                        ),
-                      },
-                      {
-                        label: '责任判断到期日',
-                        value: formatDate(
-                          checkout.settlement?.liabilityEndDate ??
-                            (checkout.lease
-                              ? leaseLiabilityEndDate(checkout.lease)
-                              : undefined),
-                        ),
-                      },
-                      {
-                        label: '经营方赔偿',
-                        value: formatMoney(
-                          checkout.settlement?.landlordCompensationAmount,
-                        ),
-                      },
-                      {
-                        label: '轧差结果',
-                        value: formatSettlementNet(
-                          checkout.settlement?.settlementNetAmount,
-                        ),
-                      },
-                      {
-                        label: '损坏扣款',
-                        value: formatMoney(checkout.damageDeduction),
-                      },
-                      {
-                        label: '结算账单',
-                        value: `${checkout.settlementBillIds?.length ?? 0} 项费用`,
-                      },
-                    ]}
-                  />
-                )}
-              </Section>
-            )}
+              )}
+            </Section>
             {canViewBills &&
               (checkout.settlementBillIds ?? []).map((id, index) => (
                 <ActionButton

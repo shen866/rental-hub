@@ -1,3 +1,6 @@
+import { ApartmentsService } from '../../apartments';
+import { MasterLeaseLifecycleService } from '../../master-leases';
+import { LandlordsService } from '../../landlords';
 import type { EntityManager } from 'typeorm';
 import { Apartment } from '../../apartments/entities/apartment.entity';
 import { MeterType } from '../../apartments/entities/meter.entity';
@@ -111,7 +114,18 @@ const setup = () => {
       return repo;
     },
   } as unknown as EntityManager;
+  const apartments = new ApartmentsService(
+    undefined as never,
+    undefined as never,
+    undefined as never,
+    undefined as never,
+    undefined as never,
+  );
   const apartmentsService = {
+    createImportedApartment:
+      apartments.createImportedApartment.bind(apartments),
+    setImportedApartmentCode:
+      apartments.setImportedApartmentCode.bind(apartments),
     setCurrentMasterLease: jest.fn(),
     updateStatusFromMasterLease: jest.fn(),
   };
@@ -133,6 +147,12 @@ const setup = () => {
     apartmentsService as never,
     metersService as never,
     landlordDepositService as never,
+    new MasterLeaseLifecycleService(undefined as never),
+    new LandlordsService(
+      undefined as never,
+      undefined as never,
+      undefined as never,
+    ),
   );
   /** 公寓编号命中（DB apartments.code） */
   const givenApartmentByCode = (hit: object | null) => {

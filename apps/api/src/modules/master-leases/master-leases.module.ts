@@ -14,8 +14,6 @@ import { LandlordDepositsController } from './controllers/landlord-deposits.cont
 import { MasterLease } from './entities/master-lease.entity';
 import { MasterLeaseTerminationTask } from './entities/master-lease-termination-task.entity';
 import { MasterLeaseTerminationTaskStep } from './entities/master-lease-termination-task-step.entity';
-import { ExpireMasterLeasesService } from './services/expire-master-leases.service';
-import { MasterLeaseExpiryJob } from './services/master-lease-expiry.job';
 import { MasterLeaseTerminationTaskRunner } from './services/master-lease-termination-task.runner';
 import { MasterLeaseTerminationTaskService } from './services/master-lease-termination-task.service';
 import { MasterLeasesService } from './services/master-leases.service';
@@ -53,8 +51,6 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     MasterLeaseTerminationTaskService,
     MasterLeaseTerminationTaskRunner,
     SettleLandlordDepositService,
-    ExpireMasterLeasesService,
-    MasterLeaseExpiryJob,
   ],
 })
 export class MasterLeasesModule {}

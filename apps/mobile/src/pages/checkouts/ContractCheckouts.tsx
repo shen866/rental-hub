@@ -21,10 +21,8 @@ const PAGE_SIZE = 20;
 /** 从当前合同查看验收历史，或展开一张验收单办理结算。 */
 export default function ContractCheckouts({
   contract,
-  pending = false,
 }: {
   contract: CheckoutContract;
-  pending?: boolean;
 }) {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get('checkout');
@@ -71,10 +69,10 @@ export default function ContractCheckouts({
     );
   }
 
-  if (list.isSuccess && !checkouts.length && !pending) return null;
+  if (list.isSuccess && !checkouts.length) return null;
 
   return (
-    <Section title={pending ? '退租进度' : '退房记录'}>
+    <Section title="退房记录">
       <AsyncContent
         loading={list.isLoading}
         error={list.isFetchNextPageError ? null : list.error}

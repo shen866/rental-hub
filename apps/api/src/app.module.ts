@@ -3,6 +3,7 @@ import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { OperationAuditInterceptor } from './modules/audit/operation-audit.interceptor';
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
+import { DailyBillingModule } from './daily-billing/daily-billing.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import appConfig from './config/app.config';
 import { SystemReadyGuard } from './common/guards/system-ready.guard';
@@ -62,6 +63,7 @@ import { WorkOrdersModule } from './modules/work-orders/work-orders.module';
     WorkOrdersModule,
     ImportsModule,
     InvestmentsModule,
+    DailyBillingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: SystemReadyGuard },

@@ -10,7 +10,7 @@ interface VoidCheckoutModalProps {
   onSuccess: () => void;
 }
 
-/** 作废结算（重算）：作废后租约/合同回退，可重新发起退租/退房 */
+/** 作废结算：作废后拿房合同回退，可重新发起退房 */
 export default function VoidCheckoutModal({
   checkoutId,
   open,
@@ -24,7 +24,7 @@ export default function VoidCheckoutModal({
   const voidMutation = useCheckoutsControllerVoid({
     mutation: {
       onSuccess: () => {
-        message.success('结算已作废，租约/合同已回退，可重新结算');
+        message.success('结算已作废，拿房合同已回退，可重新结算');
         form.resetFields();
         onSuccess();
       },
@@ -34,7 +34,7 @@ export default function VoidCheckoutModal({
 
   return (
     <Modal
-      title="作废结算（重算）"
+      title="作废结算"
       open={open}
       onCancel={onCancel}
       onOk={() => form.submit()}
@@ -44,8 +44,8 @@ export default function VoidCheckoutModal({
       cancelText="取消"
     >
       <div className="ux-note" style={{ marginBottom: 14 }}>
-        作废后结算单与验收单置为已作废并留痕；租约/合同回退至结算前状态、房间回退占用；
-        之后可重新发起退租/退房生成新的结算单。已发生的收款与押金清算流水保留留痕。
+        作废后结算单与验收单置为已作废并留痕；拿房合同回退至结算前状态、房间回退占用；
+        之后可重新发起退房生成新的结算单。已发生的收款与押金清算流水保留留痕。
       </div>
       <Form
         form={form}

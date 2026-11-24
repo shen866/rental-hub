@@ -8,6 +8,7 @@ import {
 import { DataSource, EntityManager, IsNull } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import {
+  EFFECTIVE_LEASE_STATUSES,
   Lease,
   LeaseStatus,
   RentCycle,
@@ -38,22 +39,13 @@ export class LeaseChargesService {
   ) {}
 
   /** 统一锁定租约，阻止与退租和并发收费交错。 */
-  private async lockLease(
-    leaseId: string,
-    manager: EntityManager,
-    allowTerminating = false,
-  ) {
+  private async lockLease(leaseId: string, manager: EntityManager) {
     const lease = await manager
       .getRepository(Lease)
       .findOne({ where: { id: leaseId }, lock: { mode: 'pessimistic_write' } });
     if (!lease) throw new NotFoundException('租约不存在');
-    if (
-      ![LeaseStatus.ACTIVE, LeaseStatus.EXPIRED, LeaseStatus.RENEWING].includes(
-        lease.status,
-      ) &&
-      !(allowTerminating && lease.status === LeaseStatus.TERMINATING)
-    )
-      throw new BadRequestException('仅未办理退租的生效租约可以操作费用');
+    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
+      throw new BadRequestException('仅生效租约可以操作费用');
     return manager.getRepository(Lease).findOneOrFail({
       where: { id: leaseId },
       relations: { room: { apartment: true } },
@@ -205,7 +197,7 @@ export class LeaseChargesService {
   /** 退还只记录实际数量和退款，不再按单价或批次计算。 */
   async returnKeys(leaseId: string, dto: ReturnKeysDto, operatorId: string) {
     return this.dataSource.transaction(async (manager) => {
-      await this.lockLease(leaseId, manager, true);
+      await this.lockLease(leaseId, manager);
       this.assertCash(dto.method);
       const record = await this.keys.returnKeys(
         leaseId,
@@ -260,9 +252,7 @@ export class LeaseChargesService {
         if (
           start.isAfter(startOfDay(horizon)) ||
           (stop && start.isAfter(stop)) ||
-          (![LeaseStatus.EXPIRED, LeaseStatus.TERMINATING].includes(
-            lease.status,
-          ) &&
+          (lease.status !== LeaseStatus.EXPIRED &&
             lease.endDate &&
             start.isAfter(startOfDay(lease.endDate)))
         )

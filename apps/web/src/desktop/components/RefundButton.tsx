@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
   Alert,
@@ -11,6 +12,7 @@ import {
 } from 'antd';
 import {
   BillStatus,
+  invalidateBillQueries,
   useBillsControllerGetById,
   useBillsControllerRecordRefund,
   usePaymentsControllerRefund,
@@ -33,6 +35,7 @@ export default function RefundButton({
   const [form] = Form.useForm<RecordRefundDto>();
   const { message } = App.useApp();
   const showError = useErrorMessage();
+  const queryClient = useQueryClient();
   const query = useBillsControllerGetById(billId, { query: { enabled: open } });
   const bill = query.data?.data || undefined;
   const mutationHandlers = {
@@ -41,7 +44,7 @@ export default function RefundButton({
         message.success('退付已登记');
         setOpen(false);
         form.resetFields();
-        void query.refetch();
+        void invalidateBillQueries(queryClient, 'payment');
         onSuccess?.();
       },
       onError: showError,

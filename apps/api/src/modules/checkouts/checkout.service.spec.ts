@@ -38,23 +38,6 @@ describe('CheckoutService（控制器统一入口）', () => {
     expect(getById).toHaveBeenCalledWith('c1', CHECKOUT_ALL_ACCESS);
   });
 
-  it('terminateLease / settleCheckout 转发到 LeaseCheckoutService', async () => {
-    const terminateLease = jest
-      .spyOn(harness.services.leaseCheckout, 'terminateLease')
-      .mockResolvedValue(undefined as never);
-    const settleCheckout = jest
-      .spyOn(harness.services.leaseCheckout, 'settleCheckout')
-      .mockResolvedValue(undefined as never);
-
-    const terminateDto = { terminateDate: '2025-07-01' };
-    const settleDto = { damageDeduction: 100 };
-    await service.terminateLease('l1', terminateDto, 'u1');
-    await service.settleCheckout('c1', 'u1', settleDto);
-
-    expect(terminateLease).toHaveBeenCalledWith('l1', terminateDto, 'u1');
-    expect(settleCheckout).toHaveBeenCalledWith('c1', 'u1', settleDto);
-  });
-
   it('void 转发到 CheckoutVoidService', async () => {
     const voidCheckout = jest
       .spyOn(harness.services.voids, 'void')

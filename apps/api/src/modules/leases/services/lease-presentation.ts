@@ -2,7 +2,7 @@ import { In } from 'typeorm';
 import { LeaseContractStatus } from '../dto/lease-response.dto';
 import { Lease, LeaseStatus } from '../entities/lease.entity';
 
-/** 对外仅展示四种合同状态，退租任务进度单独返回。 */
+/** 对外仅展示四种合同状态，退租意向独立于合同状态。 */
 export function presentLease<T extends Pick<Lease, 'status' | 'endDate'>>(
   lease: T,
 ) {
@@ -14,7 +14,7 @@ export function presentLease<T extends Pick<Lease, 'status' | 'endDate'>>(
     LeaseStatus.DRAFT,
   ].includes(lease.status)
     ? LeaseContractStatus.TERMINATED
-    : [LeaseStatus.EXPIRED, LeaseStatus.TERMINATING].includes(lease.status)
+    : lease.status === LeaseStatus.EXPIRED
       ? LeaseContractStatus.PENDING_CHECKOUT
       : lease.status === LeaseStatus.RENEWING || lease.endDate === null
         ? LeaseContractStatus.RENEWING
@@ -22,7 +22,6 @@ export function presentLease<T extends Pick<Lease, 'status' | 'endDate'>>(
   return {
     ...lease,
     status,
-    isTerminating: lease.status === LeaseStatus.TERMINATING,
   };
 }
 
@@ -32,7 +31,7 @@ export function leaseStatusFilter(status: LeaseContractStatus) {
     case LeaseContractStatus.ACTIVE:
       return In([LeaseStatus.ACTIVE, LeaseStatus.PENDING_PAYMENT]);
     case LeaseContractStatus.PENDING_CHECKOUT:
-      return In([LeaseStatus.EXPIRED, LeaseStatus.TERMINATING]);
+      return LeaseStatus.EXPIRED;
     case LeaseContractStatus.TERMINATED:
       return In([
         LeaseStatus.TERMINATED,

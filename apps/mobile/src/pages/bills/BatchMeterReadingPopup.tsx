@@ -2,11 +2,11 @@ import ActionButton from '../../components/ActionButton';
 import { UnorderedListOutline } from 'antd-mobile-icons';
 import PickerField from '../../components/PickerField';
 import { Form, Popup, Toast } from 'antd-mobile';
-import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   billingPeriodName,
+  invalidateBillQueries,
   useBillsControllerApplyUtilityReadingBatch,
   type UtilityReadingBatchItemResultDto,
 } from '@rental-hub/api-client';
@@ -51,7 +51,7 @@ export default function BatchMeterReadingPopup({
     mutation: {
       onSuccess: async (response) => {
         setResults(response.data);
-        await invalidateBillQueries(queryClient);
+        await invalidateBillQueries(queryClient, 'meter-reading');
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

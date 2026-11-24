@@ -201,31 +201,13 @@ export function BillDetailDrawer({
         bill && (
           <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
             {canAdjustBillAmount(bill) && (
-              <BillAdjustmentButton
-                bill={bill}
-                onSuccess={() => {
-                  void detailQuery.refetch();
-                  onRefresh();
-                }}
-              />
+              <BillAdjustmentButton bill={bill} onSuccess={onRefresh} />
             )}
             {canCreateBillDifference(bill) && (
-              <BillDifferenceButton
-                bill={bill}
-                onSuccess={() => {
-                  void detailQuery.refetch();
-                  onRefresh();
-                }}
-              />
+              <BillDifferenceButton bill={bill} />
             )}
             {isRefundDueBill(bill) && (
-              <RefundButton
-                billId={bill.id}
-                onSuccess={() => {
-                  close();
-                  onRefresh();
-                }}
-              />
+              <RefundButton billId={bill.id} onSuccess={close} />
             )}
             {hasUtility && isUnsettled(bill) && !isBillAmountLocked(bill) && (
               <>

@@ -128,10 +128,6 @@ export default function BillDetailPopup({
               canWriteOff={canWriteOff}
               action={action}
               onAction={setAction}
-              onChanged={() => {
-                void detail.refetch();
-                void history.refetch();
-              }}
             />
           </div>
         )}

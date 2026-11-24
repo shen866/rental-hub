@@ -60,18 +60,7 @@ export default {
       description:
         'Disallow a domain module from writing entities owned by another domain module.',
     },
-    schema: [
-      {
-        type: 'object',
-        properties: {
-          allowFiles: {
-            type: 'array',
-            items: { type: 'string' },
-          },
-        },
-        additionalProperties: false,
-      },
-    ],
+    schema: [],
     messages: {
       crossDomainWrite:
         '{{sourceDomain}} 模块不得直接写入 {{ownerDomain}} 模块的 {{entity}}；请调用 {{ownerDomain}} 的公开服务方法。',
@@ -80,12 +69,8 @@ export default {
 
   create(context) {
     const filename = context.filename;
-    const relativePath = modulePathOf(filename);
     const sourceDomain = domainOf(filename);
-    if (!relativePath || !sourceDomain) return {};
-
-    const allowFiles = new Set(context.options[0]?.allowFiles ?? []);
-    if (allowFiles.has(relativePath)) return {};
+    if (!sourceDomain) return {};
 
     const entities = new Map();
     const repositoryAliases = new Map();
