@@ -228,6 +228,7 @@ describe('ExpensesService.summary', () => {
     const result = await service.summary('2026-08');
 
     expect(result.period).toBe('2026-08');
+    expect(result.totalPayable).toBe(3500);
     expect(result.rent).toEqual({ payable: '3000.00', paid: '2400.00' });
     expect(expensesRepo.find).toHaveBeenCalledWith({
       relations: { masterLease: true },
@@ -251,6 +252,7 @@ describe('ExpensesService.summary', () => {
 
     const result = await service.summary('2026-08');
 
+    expect(result.totalPaid).toBe(205.5);
     expect(result.utility).toEqual({ paid: '135.50' });
     expect(result.other).toEqual({ paid: '70.00' });
     expect(disbursementsRepo.find).toHaveBeenCalledWith({

@@ -1,3 +1,4 @@
+import MonthlyFinanceStats from '../../components/MonthlyFinanceStats';
 import ActionButton from '../../components/ActionButton';
 import { CloseOutline, UnorderedListOutline } from 'antd-mobile-icons';
 import FinanceSummaryAction from '../../components/FinanceSummaryAction';
@@ -126,13 +127,7 @@ export default function BillsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader
         module="finance"
-        right={
-          canView && (
-            <FinanceSummaryAction label="应收汇总">
-              <PendingBillsSummary />
-            </FinanceSummaryAction>
-          )
-        }
+        right={canView && <MonthlyFinanceStats kind="bills" />}
       />
       {!canView ? (
         <Section>
@@ -141,6 +136,9 @@ export default function BillsPage() {
       ) : (
         <>
           <div className={layoutStyles.listFilters}>
+            <FinanceSummaryAction label="应收汇总">
+              <PendingBillsSummary />
+            </FinanceSummaryAction>
             <SearchBar
               className={layoutStyles.listSearch}
               placeholder="搜索房间号或租客"
