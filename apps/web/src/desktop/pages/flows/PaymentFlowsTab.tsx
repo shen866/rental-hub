@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import {
   App,
@@ -13,6 +14,7 @@ import type { Dayjs } from 'dayjs';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   receiptLabels,
+  invalidateBillQueries,
   usePaymentsControllerList,
   usePaymentsControllerReverse,
   type Payment,
@@ -74,19 +76,20 @@ export default function PaymentFlowsTab() {
   }, []);
 
   const [paidFrom, paidTo] = range ?? [null, null];
-  const { data, isLoading, refetch, isFetching } = usePaymentsControllerList({
+  const { data, isLoading, isFetching } = usePaymentsControllerList({
     method,
     paidFrom: paidFrom ? paidFrom.format('YYYY-MM-DD') : undefined,
     paidTo: paidTo ? paidTo.format('YYYY-MM-DD') : undefined,
     page,
     pageSize,
   });
+  const queryClient = useQueryClient();
   const reverseMutation = usePaymentsControllerReverse({
     mutation: {
       onSuccess: () => {
         message.success('收款流水已撤销');
         setReverseTarget(null);
-        void refetch();
+        void invalidateBillQueries(queryClient, 'payment');
       },
       onError: showError,
     },

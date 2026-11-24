@@ -1,24 +1,26 @@
-import { businessDateStart } from '../../../common/utils/date.util';
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
+  DeepPartial,
   EntityManager,
   In,
   LessThan,
   Repository,
   Raw,
 } from 'typeorm';
-import { startOfDay } from '../../../common/utils/date.util';
+import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import { RoomLifecycleService } from '../../apartments';
-import { Lease, LeaseStatus } from '../entities/lease.entity';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  Lease,
+  LeaseStatus,
+} from '../entities/lease.entity';
+
+import { LeaseFee } from '../entities/lease-fee.entity';
 
 type ExpirableLease = { status: LeaseStatus; endDate: Date | null };
 
@@ -89,28 +91,13 @@ export class LeaseLifecycleService {
     }));
   }
 
-  /**
-   * 发起退租：ACTIVE/EXPIRED → TERMINATING。
-   * 条件更新保证并发下不会把已终止/续租接替的租约改回退租中。
-   */
-  async startTermination(
+  /** 写入或清除退租意向，调用方持有租约行锁。 */
+  async setCheckoutPlan(
     manager: EntityManager,
     leaseId: string,
+    checkoutPlan: LeaseCheckoutPlanDto | null,
   ): Promise<void> {
-    const result = await manager.getRepository(Lease).update(
-      {
-        id: leaseId,
-        status: In([
-          LeaseStatus.ACTIVE,
-          LeaseStatus.RENEWING,
-          LeaseStatus.EXPIRED,
-        ]),
-      },
-      { status: LeaseStatus.TERMINATING },
-    );
-    if (!result.affected) {
-      throw new BadRequestException('仅生效租约可以退租');
-    }
+    await manager.getRepository(Lease).update(leaseId, { checkoutPlan });
   }
 
   /** 完成退租并区分正常到期与提前终止。 */
@@ -120,14 +107,15 @@ export class LeaseLifecycleService {
     early = false,
   ): Promise<void> {
     const result = await manager.getRepository(Lease).update(
-      { id: leaseId, status: LeaseStatus.TERMINATING },
+      { id: leaseId, status: In(EFFECTIVE_LEASE_STATUSES) },
       {
         status: early ? LeaseStatus.TERMINATED_EARLY : LeaseStatus.TERMINATED,
         terminatedAt: new Date(),
+        checkoutPlan: null,
       },
     );
     if (!result.affected) {
-      throw new BadRequestException('仅退租中的租约可以完成终止');
+      throw new BadRequestException('租约当前状态无法完成退租');
     }
     await this.outbox.record(
       {
@@ -140,50 +128,47 @@ export class LeaseLifecycleService {
     );
   }
 
-  /**
-   * 结算作废恢复租约：TERMINATED/TERMINATED_EARLY/TERMINATING → ACTIVE/EXPIRED。
-   * 在租约行锁内拒绝已续租及其他终态，避免调用方只留下 VOID 单据而租约未恢复。
-   */
-  async restoreAfterTerminationVoid(
+  /** 建立在住租约快照，起始账期由已校验的接续资料指定。 */
+  createImportedLease(
+    manager: EntityManager,
+    snapshot: Omit<DeepPartial<Lease>, 'id' | 'status' | 'autoRenew'>,
+  ) {
+    return manager.getRepository(Lease).save({
+      ...snapshot,
+      autoRenew: true,
+      status: LeaseStatus.ACTIVE,
+    });
+  }
+
+  /** 更新迁入核对时允许调整的租约字段。 */
+  updateImportedLease(
+    manager: EntityManager,
+    id: string,
+    changes: Partial<
+      Pick<
+        Lease,
+        | 'note'
+        | 'rentAmount'
+        | 'endDate'
+        | 'waterUnitPrice'
+        | 'powerUnitPrice'
+        | 'importHandover'
+      >
+    >,
+  ) {
+    return manager.getRepository(Lease).update(id, changes);
+  }
+
+  addImportedFee(
     manager: EntityManager,
     leaseId: string,
-  ): Promise<{ previousStatus: LeaseStatus; roomId: string }> {
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      lock: { mode: 'pessimistic_write' },
-    });
-    if (!lease) throw new NotFoundException('租约不存在，无法作废退租');
-    if (lease.status === LeaseStatus.RENEWED) {
-      throw new ConflictException('租约已续租，不能作废原退租并恢复合同');
-    }
-    if (
-      lease.status !== LeaseStatus.TERMINATED &&
-      lease.status !== LeaseStatus.TERMINATED_EARLY &&
-      lease.status !== LeaseStatus.TERMINATING
-    ) {
-      throw new ConflictException(
-        `租约当前状态 ${lease.status} 不允许恢复，不能作废退租`,
-      );
-    }
-    const previousStatus = lease.status;
-    const restored =
-      lease.endDate !== null &&
-      startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
-        ? LeaseStatus.EXPIRED
-        : lease.endDate === null
-          ? LeaseStatus.RENEWING
-          : LeaseStatus.ACTIVE;
-    const result = await manager.getRepository(Lease).update(
-      { id: lease.id, status: previousStatus },
-      {
-        status: restored,
-        terminatedAt: null,
-      },
-    );
-    if (result.affected !== 1) {
-      throw new ConflictException('租约状态已变化，退租作废已回滚');
-    }
-    return { previousStatus, roomId: lease.roomId };
+    fee: Pick<LeaseFee, 'type' | 'name' | 'amount'>,
+  ) {
+    return manager.getRepository(LeaseFee).save({ leaseId, ...fee });
+  }
+
+  updateImportedFeeAmount(manager: EntityManager, id: string, amount: number) {
+    return manager.getRepository(LeaseFee).update(id, { amount });
   }
 
   /**

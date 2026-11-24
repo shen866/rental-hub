@@ -15,7 +15,6 @@ import BillsPage from './pages/bills/BillsPage';
 import BillReminderRedirect from './pages/bills/BillReminderRedirect';
 import LeasesPage from './pages/leases/LeasesPage';
 import LeaseDetailPage from './pages/leases/LeaseDetailPage';
-import CheckoutRedirect from './pages/checkouts/CheckoutRedirect';
 import TeamPage from './pages/settings/TeamPage';
 import SystemSettingsPage from './pages/settings/SystemSettingsPage';
 import ChangePasswordPage from './pages/settings/ChangePasswordPage';
@@ -61,12 +60,6 @@ export default function App() {
                   <Route
                     path="/leases/new"
                     element={<Navigate to="/rooms" replace />}
-                  />
-                  <Route
-                    path="/checkouts"
-                    element={
-                      <Navigate to="/leases?status=PENDING_CHECKOUT" replace />
-                    }
                   />
                   <Route
                     path="/master-leases"
@@ -146,7 +139,6 @@ export default function App() {
                   />
                   <Route path="/rooms/:id" element={<RoomDetailPage />} />
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
-                  <Route path="/checkouts/:id" element={<CheckoutRedirect />} />
                   <Route
                     path="/settings"
                     element={<Navigate to="/more" replace />}

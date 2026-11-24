@@ -1,23 +1,19 @@
 import { useState } from 'react';
-import { App, Button, Card, Empty, Space, Spin, Tooltip } from 'antd';
+import { Button, Card, Empty, Space, Spin, Tooltip } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getCheckoutsControllerListQueryKey,
   useCheckoutsControllerGetById,
-  useCheckoutsControllerSettle,
 } from '@rental-hub/api-client';
 import { DetailHeader, PageCard, StatusTag } from '../../components';
 import { isEarlyTermination, leaseLiabilityEndDate } from '../../lib/checkout';
 import { formatAmount, formatDate } from '../../lib/format';
-import { useErrorMessage } from '../../lib/http';
 import { ManualExpenseModal } from '../expenses/ManualExpenseModal';
 import SettlementOverviewCard from './components/SettlementOverviewCard';
 import TenantSettlementCard from './components/TenantSettlementCard';
 import LandlordSettlementCard from './components/LandlordSettlementCard';
 import CheckoutInfoCard from './components/CheckoutInfoCard';
-import OriginalLeaseInfo from './components/OriginalLeaseInfo';
-import TenantSettleForm from './components/TenantSettleForm';
 import VoidCheckoutModal from './components/VoidCheckoutModal';
 
 /**
@@ -27,8 +23,6 @@ import VoidCheckoutModal from './components/VoidCheckoutModal';
 export default function CheckoutDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { message } = App.useApp();
-  const showError = useErrorMessage();
   const queryClient = useQueryClient();
 
   const { data, isLoading, refetch } = useCheckoutsControllerGetById(id);
@@ -41,17 +35,6 @@ export default function CheckoutDetailPage() {
       queryKey: getCheckoutsControllerListQueryKey(),
     });
   };
-
-  // 办理退租结算（两阶段流程第二阶段：定损/终表读数/租金结算方式/押金退付）
-  const settleMutation = useCheckoutsControllerSettle({
-    mutation: {
-      onSuccess: () => {
-        message.success('结算完成，已生成轧差结算账单');
-        refreshAfterChange();
-      },
-      onError: showError,
-    },
-  });
 
   const [voidOpen, setVoidOpen] = useState(false);
   const [lossOpen, setLossOpen] = useState(false);
@@ -70,7 +53,8 @@ export default function CheckoutDetailPage() {
   const isTenantSide = !!checkout.leaseId;
   const settlement = checkout.settlement ?? null;
   const canVoid =
-    checkout.status === 'SETTLED' || checkout.status === 'INSPECTED';
+    !isTenantSide &&
+    (checkout.status === 'SETTLED' || checkout.status === 'INSPECTED');
   const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
   const endDate =
@@ -137,7 +121,7 @@ export default function CheckoutDetailPage() {
               )}
               {canVoid && (
                 <Button danger onClick={() => setVoidOpen(true)}>
-                  作废重算
+                  作废结算
                 </Button>
               )}
             </Space>
@@ -146,63 +130,36 @@ export default function CheckoutDetailPage() {
         onBack={() => void navigate('/checkouts')}
       />
 
-      {/* 第二阶段：待结算的租客侧验收单在此办理结算（定损/终表读数/租金结算方式/押金退付） */}
-      {isTenantSide && checkout.status === 'INSPECTED' ? (
-        <PageCard
-          title="办理结算"
-          extra={<StatusTag tone="blue">待结算</StatusTag>}
-        >
-          <div className="ux-note" style={{ marginBottom: 14 }}>
-            租约处于「退租中」，已停止自动出账；提交结算后租约终止、房间释放。
-            请录入定损与终表读数、确认租金结算方式，系统将生成轧差结算账单并完成押金收退。
-          </div>
-          {/* 原始租约信息：结算口径参照（租金 / 押金 / 水电单价） */}
-          <OriginalLeaseInfo lease={checkout.lease ?? null} />
-          <TenantSettleForm
-            leaseStartDate={checkout.lease?.startDate ?? ''}
-            terminateDate={checkout.terminateDate}
-            confirmLoading={settleMutation.isPending}
-            onSubmit={(dto) =>
-              settleMutation.mutate({ id: checkout.id, data: dto })
-            }
-          />
-        </PageCard>
-      ) : (
-        <>
-          {/* 结算概览：净额 + 收付进度 + 主操作 */}
-          <PageCard title="结算概览">
-            <SettlementOverviewCard
-              checkoutStatus={checkout.status}
+      {/* 结算概览：净额 + 收付进度 + 主操作 */}
+      <PageCard title="结算概览">
+        <SettlementOverviewCard
+          checkoutStatus={checkout.status}
+          settlement={settlement}
+          bills={settlementBills}
+          isVoided={isVoided}
+          voidReason={settlement?.voidReason}
+          voidedAt={settlement?.voidedAt}
+        />
+      </PageCard>
+
+      {/* 结算单明细 */}
+      <PageCard title="结算单">
+        {isTenantSide ? (
+          settlement ? (
+            <TenantSettlementCard
               settlement={settlement}
               bills={settlementBills}
-              isVoided={isVoided}
-              voidReason={settlement?.voidReason}
-              voidedAt={settlement?.voidedAt}
+              unpaidAmount={settlement.unpaidAmount ?? 0}
             />
-          </PageCard>
-
-          {/* 结算单明细 */}
-          <PageCard title="结算单">
-            {isTenantSide ? (
-              settlement ? (
-                <TenantSettlementCard
-                  settlement={settlement}
-                  bills={settlementBills}
-                  unpaidAmount={settlement.unpaidAmount ?? 0}
-                />
-              ) : (
-                <div className="ux-note">
-                  暂无结算单（尚未完成结算或未生成）
-                </div>
-              )
-            ) : settlement ? (
-              <LandlordSettlementCard settlement={settlement} />
-            ) : (
-              <div className="ux-note">暂无结算单（尚未完成结算或未生成）</div>
-            )}
-          </PageCard>
-        </>
-      )}
+          ) : (
+            <div className="ux-note">暂无结算单（尚未完成结算或未生成）</div>
+          )
+        ) : settlement ? (
+          <LandlordSettlementCard settlement={settlement} />
+        ) : (
+          <div className="ux-note">暂无结算单（尚未完成结算或未生成）</div>
+        )}
+      </PageCard>
 
       {/* 退房信息：退租申请 / 验收定损 / 尾期抄表 */}
       <PageCard title="退房信息">

@@ -66,7 +66,7 @@ export default function TerminationProgress({
   if (!task) return null;
   const waitingStep =
     task.currentStep === 'WAITING_FOR_SETTLEMENT'
-      ? task.steps.find((step) => step.status === 'RUNNING' && step.checkoutId)
+      ? task.steps.find((step) => step.status === 'RUNNING' && step.leaseId)
       : undefined;
   const done = task.steps.filter(
     (step) => step.status === 'SUCCEEDED' || step.status === 'SKIPPED',
@@ -84,8 +84,8 @@ export default function TerminationProgress({
       title={`强制清退 · ${waitingStep ? '待人工结清' : labels[task.status]}`}
       description={task.error ?? `已完成 ${done} / ${task.steps.length} 个步骤`}
       action={
-        waitingStep?.checkoutId ? (
-          <Link to={`/checkouts/${waitingStep.checkoutId}`}>
+        waitingStep?.leaseId ? (
+          <Link to={`/leases/${waitingStep.leaseId}`}>
             办理{waitingStep.roomNo}房退租结算
           </Link>
         ) : (

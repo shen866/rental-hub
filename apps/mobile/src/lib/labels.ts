@@ -31,7 +31,7 @@ export const billStatusLabels: Record<string, string> = {
 
 export const leaseStatusLabels: Record<string, string> = {
   ACTIVE: '已生效',
-  PENDING_CHECKOUT: '待退房',
+  PENDING_CHECKOUT: '到期未退房',
   TERMINATED: '已解约',
   RENEWING: '续约中',
 };

@@ -12,12 +12,7 @@ import {
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 
-/**
- * 办理退租结算（POST /checkouts/:id/settle）：
- * 定损、终表读数、租金结算方式与押金退付方式在结算时提交，
- * 生成结算费用单与结算单快照，验收单推进为已结算。
- * 退租日期与发起方式以发起退租时落库的验收单为准。
- */
+/** 现场验收与收退信息。 */
 export class SettleCheckoutDto {
   /** 卫生费等临时结算费用，与押金合并轧差。 */
   @IsOptional()

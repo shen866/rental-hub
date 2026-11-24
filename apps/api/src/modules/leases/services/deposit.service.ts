@@ -91,6 +91,45 @@ export class DepositService {
     );
   }
 
+  /** 按真实押金余额建立期初台账，历史收款只作快照、不计入当日现金流。 */
+  async createOpeningBalance(
+    manager: EntityManager,
+    input: CreateDepositInput & {
+      paidAmount: number;
+      cutoffDate: string;
+      operatorId: string;
+    },
+  ) {
+    const { leaseId, type, amount, paidAmount, cutoffDate, operatorId } = input;
+    const label = type === DepositType.KEY ? '钥匙押金' : '押金';
+    if (paidAmount < 0 || paidAmount > amount)
+      throw new BadRequestException(`${label}实际余额必须在 0 与合同押金之间`);
+    const deposit = await this.deposits(manager).save({
+      leaseId,
+      type,
+      amount,
+      paidAmount,
+      refundedAmount: 0,
+      deductedAmount: 0,
+      status:
+        paidAmount === 0
+          ? DepositStatus.UNPAID
+          : paidAmount < amount
+            ? DepositStatus.PARTIAL
+            : DepositStatus.PAID,
+      note: `历史迁入，${label}期初余额（截止 ${cutoffDate}）`,
+    });
+    if (paidAmount > 0)
+      await this.transactions(manager).save({
+        depositId: deposit.id,
+        type: DepositTransactionType.CHARGE,
+        amount: paidAmount,
+        method: null,
+        operatorId,
+        note: '历史迁入期初余额，非当日现金流水',
+      });
+  }
+
   /** 账单关联的全部押金（一张首期账单可同时挂房间/钥匙两笔），按创建顺序 */
   listByBillId(billId: string, manager?: EntityManager): Promise<Deposit[]> {
     return this.deposits(manager).find({
@@ -225,30 +264,6 @@ export class DepositService {
       },
       manager,
     );
-  }
-
-  /** 结算作废：按验收单负冲退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
-  async reverseCheckoutRefunds(
-    checkoutId: string,
-    manager?: EntityManager,
-  ): Promise<void> {
-    const transactions = await this.transactions(manager).find({
-      where: { checkoutId },
-    });
-    for (const transaction of transactions) {
-      if (transaction.amount <= 0) continue;
-      await this.recordTransaction(
-        {
-          depositId: transaction.depositId,
-          type: transaction.type,
-          amount: -transaction.amount,
-          method: transaction.method ?? null,
-          checkoutId,
-          note: '结算作废冲回',
-        },
-        manager,
-      );
-    }
   }
 
   /**

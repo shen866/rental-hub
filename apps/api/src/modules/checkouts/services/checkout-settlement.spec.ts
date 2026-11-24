@@ -3,7 +3,7 @@ import { BillCategory } from '../../bills/entities/receivable.types';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from '../entities/checkout.entity';
 import { Settlement } from '../entities/settlement.entity';
-import { TerminationReason } from '../termination-reason.enum';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
 import {
   assertEarlyTerminationReason,
   buildLiabilityItems,

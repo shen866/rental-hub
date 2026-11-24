@@ -1,21 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import BillingPeriods from './BillingPeriods';
+import { BillItemsTable } from './BillItemsTable';
+import { RoomBillsTable } from './RoomBillsTable';
 import { useEffect, useMemo, useState } from 'react';
+import { App, Button, Select, Space, Switch, Tag, Tooltip } from 'antd';
 import {
-  App,
-  Button,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  Tooltip,
-  Typography,
-} from 'antd';
-import dayjs from 'dayjs';
-import { Link } from 'react-router-dom';
-import {
-  BillStatus,
-  billTitle,
+  invalidateBillQueries,
   useApartmentsControllerListOptions,
   useBillsControllerLeaseGroups,
   useBillsControllerList,
@@ -29,42 +19,29 @@ import type {
   LeaseBillGroupDto,
   RecordPaymentDtoMethod,
 } from '@rental-hub/api-client';
-import { BILL_STATUS } from '../../constants/enums';
-import RefundButton from '../../components/RefundButton';
 import {
   DICTIONARY_PAGE_SIZE,
   DEFAULT_PAGE_SIZE,
 } from '../../constants/pagination';
 import { buildPagination } from '../../hooks/usePagination';
-import { useStickyTable } from '../../hooks/useStickyScroll';
 import { buildBillShareText } from '../../lib/bill-share';
 import {
-  EmptyState,
-  EnumStatusTag,
   LeaseCollectSummary,
-  MoneyText,
   PageCard,
   PageHeader,
   PaymentModal,
-  ResizableTable,
-  RoomTenantCell,
   SearchInput,
   SegmentedFilter,
   StatusTag,
-  type ResizableColumnType,
 } from '../../components';
 import {
   billName,
-  billBillingPeriodName,
   billRemaining,
-  isBackfillablePendingBill,
   isOverdueBill,
-  isRefundDueBill,
   overdueDays,
-  pendingReadingReason,
   renderBillContent,
 } from '../../lib/bill';
-import { formatAmount, formatDate } from '../../lib/format';
+import { formatAmount } from '../../lib/format';
 import { useErrorMessage } from '../../lib/http';
 import {
   BILL_SEGMENT_LABELS,
@@ -78,7 +55,6 @@ import { BillingFailuresBanner } from '../../components/BillingFailures';
 
 /** 浏览账单，按租约收款或查看只读账期。 */
 export default function BillListPage() {
-  const tableSticky = useStickyTable();
   const queryClient = useQueryClient();
   const { message } = App.useApp();
   const showError = useErrorMessage();
@@ -137,16 +113,8 @@ export default function BillListPage() {
   const isLoading =
     viewMode === 'room' ? groupsQuery.isLoading : billsQuery.isLoading;
 
-  /** 收款/补读数/作废等操作后刷新当前页数据与分段计数 */
   const refresh = () => {
-    void billsQuery.refetch();
-    void groupsQuery.refetch();
-    void countsQuery.refetch();
-    void queryClient.invalidateQueries({
-      predicate: (query) =>
-        typeof query.queryKey[0] === 'string' &&
-        query.queryKey[0].startsWith('/api/v1/staff/bills'),
-    });
+    void invalidateBillQueries(queryClient);
   };
 
   /** Copy the room's complete collectible balance as a WeChat message. */
@@ -218,7 +186,7 @@ export default function BillListPage() {
       onSuccess: () => {
         message.success('收款成功');
         setPaymentBill(null);
-        refresh();
+        void invalidateBillQueries(queryClient, 'payment');
       },
       onError: showError,
     },
@@ -229,303 +197,11 @@ export default function BillListPage() {
       onSuccess: () => {
         message.success('收款成功，已按账期自动分摊销账');
         setPaymentGroup(null);
-        refresh();
+        void invalidateBillQueries(queryClient, 'payment');
       },
       onError: showError,
     },
   });
-
-  const roomColumns: ResizableColumnType<LeaseBillGroupDto>[] = [
-    {
-      title: '房间 · 租客',
-      key: 'room',
-      width: 160,
-      minWidth: 120,
-      render: (_, group) => (
-        <RoomTenantCell
-          title={group.roomNo}
-          tenant={group.tenantName}
-          sub={group.apartmentName}
-        />
-      ),
-    },
-    {
-      title: '未结账单',
-      key: 'bills',
-      width: 220,
-      minWidth: 160,
-      render: (_, group) => {
-        const allPending = group.pendingCount === group.unsettled.length;
-        const refundDueCount = group.unsettled.filter(isRefundDueBill).length;
-        return (
-          <div>
-            <div>
-              {group.unsettled.length} 笔未结
-              {group.pendingCount > 0 && (
-                <StatusTag tone="gray">
-                  含 {group.pendingCount} 张待抄表
-                </StatusTag>
-              )}
-              {refundDueCount > 0 && (
-                <StatusTag tone="amber">含 {refundDueCount} 笔待退付</StatusTag>
-              )}
-            </div>
-            <div className="ux-note" style={{ marginTop: 2, fontSize: 12 }}>
-              {group.unsettled.map((b) => billName(b)).join('、')}
-            </div>
-            {allPending && (
-              <div style={{ marginTop: 2 }}>
-                <StatusTag tone="gray">待抄表</StatusTag>
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      title: '最早截止日',
-      key: 'due',
-      width: 115,
-      minWidth: 100,
-      align: 'right',
-      render: (_, group) => formatDate(group.earliestDueDate),
-    },
-    {
-      title: '合计待收',
-      key: 'remaining',
-      width: 110,
-      minWidth: 100,
-      align: 'right',
-      render: (_, group) => (
-        <MoneyText
-          value={group.totalRemaining}
-          tone={group.hasOverdue ? 'red' : 'plain'}
-        />
-      ),
-    },
-    {
-      title: '状态',
-      key: 'status',
-      width: 120,
-      minWidth: 80,
-      align: 'center',
-      render: (_, group) =>
-        group.hasOverdue ? (
-          <StatusTag tone="red">逾期 {group.maxOverdueDays} 天</StatusTag>
-        ) : null,
-    },
-    {
-      title: '操作',
-      key: 'actions',
-      width: 250,
-      minWidth: 220,
-      align: 'right',
-      fixed: 'right',
-      render: (_, group) => (
-        <div style={{ display: 'inline-flex', gap: 6 }}>
-          {group.unsettled.some(isBackfillablePendingBill) && (
-            <Tooltip title="该房间有待抄表账单，去抄表台补录读数后自动计算金额并转待收">
-              <Link to={`/meter-readings?leaseId=${group.leaseId}`}>
-                <Button size="small">去补录</Button>
-              </Link>
-            </Tooltip>
-          )}
-          <Tooltip
-            title={
-              group.pendingCount > 0
-                ? '请先完成本期抄表，再复制完整账单'
-                : '复制账单明细，可直接粘贴到微信发送'
-            }
-          >
-            <span>
-              <Button
-                size="small"
-                disabled={
-                  group.pendingCount > 0 || group.collectibleRemaining <= 0
-                }
-                onClick={() => void handleCopyBill(group)}
-              >
-                复制账单
-              </Button>
-            </span>
-          </Tooltip>
-          <Button
-            type="primary"
-            size="small"
-            disabled={group.collectibleRemaining <= 0}
-            title={
-              group.collectibleRemaining <= 0
-                ? '该房间暂无可收金额'
-                : '一键收款该房间全部未结账单'
-            }
-            onClick={() => setPaymentGroup(group)}
-          >
-            一键收款
-          </Button>
-        </div>
-      ),
-    },
-  ];
-
-  const billColumns: ResizableColumnType<Bill>[] = [
-    {
-      title: '账单',
-      key: 'name',
-      width: 300,
-      minWidth: 120,
-      render: (_, record) => (
-        <Typography.Text strong>{billTitle(record)}</Typography.Text>
-      ),
-    },
-    {
-      title: '账单金额',
-      key: 'totalAmount',
-      width: 130,
-      minWidth: 110,
-      align: 'right',
-      render: (_, record) =>
-        record.confirmation === 'CONFIRMED' ? (
-          <MoneyText value={record.totalAmount} />
-        ) : (
-          <Typography.Text type="secondary">待确认</Typography.Text>
-        ),
-    },
-    {
-      title: '待收金额',
-      key: 'remaining',
-      width: 110,
-      minWidth: 100,
-      align: 'right',
-      render: (_, record) => {
-        const overdue = isOverdueBill(record);
-        const settled = record.status === BillStatus.PAID;
-        if (record.status === BillStatus.UNVERIFIED) {
-          return <StatusTag tone="amber">待核实</StatusTag>;
-        }
-        if (isRefundDueBill(record)) {
-          return (
-            <StatusTag tone="amber">
-              待退付 {formatAmount(Math.abs(billRemaining(record)))}
-            </StatusTag>
-          );
-        }
-        return (
-          <MoneyText
-            value={billRemaining(record)}
-            strong={false}
-            tone={overdue ? 'red' : settled ? 'green' : 'plain'}
-          />
-        );
-      },
-    },
-    {
-      title: '房间 · 租客',
-      key: 'room',
-      width: 200,
-      minWidth: 150,
-      render: (_, record) => (
-        <Typography.Text type="secondary" ellipsis>
-          {[
-            record.lease?.room?.apartment?.name,
-            record.lease?.room?.roomNo,
-            record.lease?.tenant?.name,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-        </Typography.Text>
-      ),
-    },
-    {
-      title: '账期',
-      key: 'billingPeriod',
-      width: 130,
-      minWidth: 110,
-      render: (_, record) => billBillingPeriodName(record),
-    },
-    {
-      title: '状态',
-      key: 'status',
-      width: 120,
-      minWidth: 100,
-      align: 'center',
-      render: (_, record) => {
-        const overdue = isOverdueBill(record);
-        const refundDue = isRefundDueBill(record);
-        return (
-          <div
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: 3,
-            }}
-          >
-            <EnumStatusTag map={BILL_STATUS} value={record.status} />
-            {refundDue && record.status !== BillStatus.REFUND_PENDING && (
-              <StatusTag tone="amber">待退付</StatusTag>
-            )}
-            {overdue && (
-              <StatusTag tone="red">已逾期 {overdueDays(record)} 天</StatusTag>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      title: '操作',
-      key: 'actions',
-      width: 150,
-      minWidth: 100,
-      align: 'right',
-      fixed: 'right',
-      render: (_, record) => {
-        const invalid = pendingReadingReason(record) === 'INVALID_READING';
-        return (
-          <div style={{ display: 'inline-flex', gap: 6 }}>
-            {isRefundDueBill(record) ? (
-              <RefundButton billId={record.id} onSuccess={refresh} />
-            ) : record.status === BillStatus.PENDING ? (
-              <Space>
-                {billRemaining(record) > 0 && (
-                  <Button size="small" onClick={() => setPaymentBill(record)}>
-                    收款
-                  </Button>
-                )}
-                <Tooltip
-                  title={
-                    invalid
-                      ? '这张账单水电读数异常（本期小于上期），待更正读数后自动重算金额'
-                      : '这张账单还没有水电读数，去抄表台补录后自动重算金额'
-                  }
-                >
-                  <Link
-                    to={`/meter-readings?leaseId=${record.leaseId}&month=${dayjs(record.billingCycleStart).format('YYYY-MM')}`}
-                  >
-                    <Button type="primary" size="small">
-                      {invalid ? '去更正' : '去补录'}
-                    </Button>
-                  </Link>
-                </Tooltip>
-              </Space>
-            ) : record.status === BillStatus.UNPAID ||
-              record.status === BillStatus.PARTIAL ||
-              record.status === BillStatus.WRITTEN_OFF ? (
-              <Button
-                type="primary"
-                size="small"
-                onClick={() => setPaymentBill(record)}
-              >
-                收款
-              </Button>
-            ) : null}
-            <Button size="small" onClick={() => setDetailBill(record)}>
-              明细
-            </Button>
-          </div>
-        );
-      },
-    },
-  ];
 
   return (
     <div>
@@ -619,47 +295,22 @@ export default function BillListPage() {
             onSelect={setDetailBill}
           />
         ) : viewMode === 'room' ? (
-          <ResizableTable<LeaseBillGroupDto>
-            rowKey="leaseId"
-            columns={roomColumns}
-            dataSource={roomGroups}
+          <RoomBillsTable
+            roomGroups={roomGroups}
             loading={isLoading}
-            sticky={tableSticky}
-            scroll={{ x: 'max-content' }}
-            locale={{
-              emptyText: (
-                <EmptyState text="没有待收的房间（按房间视图仅展示未结清账单）" />
-              ),
-            }}
             pagination={{ ...pagination, total: roomGroupsTotal }}
+            onCollect={setPaymentGroup}
+            onCopy={handleCopyBill}
           />
         ) : (
-          <ResizableTable<Bill>
-            size="small"
-            rowKey="id"
-            columns={billColumns}
-            dataSource={bills}
+          <BillItemsTable
+            bills={bills}
             loading={isLoading}
-            sticky={tableSticky}
-            scroll={{ x: 'max-content' }}
-            locale={{
-              emptyText: hasActiveFilter ? (
-                <EmptyState text="没有符合条件的账单" />
-              ) : (
-                <EmptyState
-                  text="还没有账单"
-                  action={
-                    <Button
-                      type="primary"
-                      onClick={() => setGenerateOpen(true)}
-                    >
-                      生成账单
-                    </Button>
-                  }
-                />
-              ),
-            }}
             pagination={{ ...pagination, total: billsTotal }}
+            hasActiveFilter={hasActiveFilter}
+            onCollect={setPaymentBill}
+            onDetail={setDetailBill}
+            onGenerate={() => setGenerateOpen(true)}
           />
         )}
       </PageCard>

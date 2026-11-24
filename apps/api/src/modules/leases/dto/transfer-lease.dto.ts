@@ -6,18 +6,13 @@ import {
   IsUUID,
   Min,
 } from 'class-validator';
-import { SettleCheckoutDto } from '../../checkouts';
+import { TerminateLeaseDto } from '../../checkouts';
 import { RenewLeaseDto } from './renew-lease.dto';
 
 export class TransferLeaseDto extends IntersectionType(
-  SettleCheckoutDto,
+  TerminateLeaseDto,
   OmitType(RenewLeaseDto, ['endDate'] as const),
 ) {
-  /** 原房退租日，缺省为当天。 */
-  @IsOptional()
-  @IsDateString()
-  terminateDate?: string;
-
   @IsUUID()
   targetRoomId: string;
 

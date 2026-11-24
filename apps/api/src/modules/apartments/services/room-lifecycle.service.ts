@@ -69,20 +69,6 @@ export class RoomLifecycleService {
     }
   }
 
-  /** 作废退租结算时，仅在房间仍为空置时恢复在租状态。 */
-  async restoreOccupiedRoom(
-    manager: EntityManager,
-    roomId: string,
-  ): Promise<void> {
-    const result = await this.roomRepo(manager).update(
-      { id: roomId, status: RoomStatus.VACANT },
-      { status: RoomStatus.OCCUPIED, vacantSince: null },
-    );
-    if (!result.affected) {
-      throw new ConflictException('房间已被重新使用，不能恢复历史租约');
-    }
-  }
-
   /** 上游退出后，全部出租单元进入终态。 */
   async exitRooms(manager: EntityManager, apartmentId: string): Promise<void> {
     await this.roomRepo(manager).update(

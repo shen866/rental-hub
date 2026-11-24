@@ -309,15 +309,18 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     expect(cash[0]).toEqual({ count: 2, amount: 700 });
   });
 
-  it('TERMINATING 租约仍通过数据库唯一索引排除全部占用状态', async () => {
+  it('登记退租意向后仍通过数据库唯一索引排除全部占用状态', async () => {
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
-    await createLease(fixture, LeaseStatus.TERMINATING);
+    const lease = await createLease(fixture, LeaseStatus.ACTIVE);
+    await dataSource.getRepository(Lease).update(lease.id, {
+      checkoutPlan: { terminateDate: '2026-11-20' },
+    });
 
     for (const status of [
       LeaseStatus.PENDING_PAYMENT,
       LeaseStatus.ACTIVE,
       LeaseStatus.EXPIRED,
-      LeaseStatus.TERMINATING,
+      LeaseStatus.RENEWING,
     ]) {
       await expect(createLease(fixture, status)).rejects.toMatchObject({
         code: '23505',
@@ -378,44 +381,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     );
   });
 
-  it('无现金退租作废完整恢复 Lease、Room 与结算单据', async () => {
-    const fixture = await createPropertyFixture(RoomStatus.VACANT);
-    const lease = await createLease(fixture, LeaseStatus.TERMINATED);
-    const { checkout, settlement } = await createSettledCheckout(lease.id);
-
-    await app
-      .get(CheckoutVoidService)
-      .void(
-        checkout.id,
-        '无现金退租作废回退测试',
-        operatorId,
-        CHECKOUT_ALL_ACCESS,
-      );
-
-    expect(
-      await dataSource.getRepository(Lease).findOneByOrFail({ id: lease.id }),
-    ).toMatchObject({ status: LeaseStatus.ACTIVE, terminatedAt: null });
-    expect(
-      await dataSource
-        .getRepository(Room)
-        .findOneByOrFail({ id: fixture.room.id }),
-    ).toMatchObject({ status: RoomStatus.OCCUPIED, vacantSince: null });
-    expect(
-      await dataSource
-        .getRepository(Checkout)
-        .findOneByOrFail({ id: checkout.id }),
-    ).toMatchObject({ status: CheckoutStatus.VOID });
-    expect(
-      await dataSource
-        .getRepository(Settlement)
-        .findOneByOrFail({ id: settlement.id }),
-    ).toMatchObject({
-      status: SettlementStatus.VOID,
-      voidReason: '无现金退租作废回退测试',
-    });
-  });
-
-  it('房间已不可恢复时退租作废失败且整笔事务回滚', async () => {
+  it('租客完成退租后，作废入口不回退租约、房态或单据', async () => {
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
     const lease = await createLease(fixture, LeaseStatus.TERMINATED);
     const { checkout, settlement } = await createSettledCheckout(lease.id);
@@ -429,7 +395,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
           operatorId,
           CHECKOUT_ALL_ACCESS,
         ),
-    ).rejects.toThrow('房间已被重新出租，不能恢复历史租约，退租作废已回滚');
+    ).rejects.toThrow('租客退租结算完成后无法取消');
 
     expect(
       await dataSource.getRepository(Lease).findOneByOrFail({ id: lease.id }),

@@ -1,0 +1,86 @@
+import { DailyBillingJob } from './daily-billing.job';
+
+const today = new Date('2026-11-24T00:00:00Z');
+
+function setup() {
+  const steps: string[] = [];
+  const step = (name: string) =>
+    jest.fn((_date: unknown) => {
+      steps.push(name);
+      return Promise.resolve();
+    });
+  const renew = step('续租');
+  const expire = step('租约到期');
+  const expireMaster = step('拿房合同到期');
+  const bills = step('应收出账');
+  const expenses = step('应付出账');
+  const job = new DailyBillingJob(
+    { autoRenewExpiredLeases: renew, expireLeases: expire } as never,
+    { expireMasterLeases: expireMaster } as never,
+    { generateCurrentBills: bills } as never,
+    { generateExpenses: expenses } as never,
+  );
+  return { job, steps, renew, expire, expireMaster, bills, expenses };
+}
+
+describe('DailyBillingJob', () => {
+  it('合并并发触发，并按同一业务日期先处理到期再出账', async () => {
+    const { job, steps, renew, expire, expireMaster, bills, expenses } =
+      setup();
+    const first = job.run(today);
+    expect(job.run(today)).toBe(first);
+    await first;
+    expect(steps).toEqual([
+      '续租',
+      '租约到期',
+      '拿房合同到期',
+      '应收出账',
+      '应付出账',
+    ]);
+    for (const stage of [renew, expire, expireMaster, bills]) {
+      expect(stage).toHaveBeenCalledWith(today);
+    }
+    expect(expenses).toHaveBeenCalledWith({ today });
+  });
+
+  it('启动即补跑，关闭等到在途出账完成后再返回', async () => {
+    const { job, renew, expenses } = setup();
+    let finishRenewal!: () => void;
+    renew.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishRenewal = resolve;
+      }),
+    );
+    const starting = job.onApplicationBootstrap();
+    expect(renew).toHaveBeenCalledTimes(1);
+
+    let stopped = false;
+    const closing = job.beforeApplicationShutdown().then(() => {
+      stopped = true;
+    });
+    await job.run(today);
+    expect(stopped).toBe(false);
+
+    finishRenewal();
+    await starting;
+    await closing;
+    expect(expenses).toHaveBeenCalledTimes(1);
+  });
+
+  it('到期失败只阻塞相应出账，当日补跑后补齐缺失阶段', async () => {
+    const { job, expire, expireMaster, bills, expenses } = setup();
+    expire.mockRejectedValueOnce(new Error('到期更新失败'));
+    await job.run(today);
+    expect(bills).not.toHaveBeenCalled();
+    expect(expenses).toHaveBeenCalledTimes(1);
+
+    await job.run(today);
+    await job.run(today);
+    expect(bills).toHaveBeenCalledTimes(1);
+    expect(expireMaster).toHaveBeenCalledTimes(1);
+    expect(expenses).toHaveBeenCalledTimes(1);
+
+    await job.run(new Date('2026-11-25T00:00:00Z'));
+    expect(expenses).toHaveBeenCalledTimes(2);
+  });
+});

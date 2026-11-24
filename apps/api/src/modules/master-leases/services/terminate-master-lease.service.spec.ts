@@ -13,6 +13,7 @@ import {
 } from '../../checkouts/entities/settlement.entity';
 import { MasterLeaseExpenseSettlementService } from '../../expenses';
 import { LeaseQueryService } from '../../leases';
+import { LeaseStatus } from '../../leases/entities/lease.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import { TerminateMasterLeaseDto } from '../dto/terminate-master-lease.dto';
 import {
@@ -179,30 +180,32 @@ describe('TerminateMasterLeaseService', () => {
     ).resolves.toBeDefined();
   });
 
-  it.each(['ACTIVE', 'PENDING_PAYMENT', 'TERMINATING'])(
-    '公寓存在 %s 占用租约时 409 并返回待处理列表',
-    async (status) => {
-      leaseQueries.findOccupyingByApartment.mockResolvedValue([
-        {
-          id: 'l1',
-          roomId: 'r1',
-          room: { roomNo: '101' },
-          status,
-          endDate: utc('2025-06-30'),
-        },
-      ]);
-      const error = await service.execute('ml1', dto, 'u1').catch((e) => e);
-      expect(error).toBeInstanceOf(ConflictException);
-      expect(error.getResponse()).toEqual(
-        expect.objectContaining({
-          blockedLeases: [
-            expect.objectContaining({ leaseId: 'l1', roomNo: '101', status }),
-          ],
-        }),
-      );
-      expect(landlordCheckout.createInspectedCheckout).not.toHaveBeenCalled();
-    },
-  );
+  it.each([
+    LeaseStatus.ACTIVE,
+    LeaseStatus.PENDING_PAYMENT,
+    LeaseStatus.RENEWING,
+    LeaseStatus.EXPIRED,
+  ])('公寓存在 %s 占用租约时 409 并返回待处理列表', async (status) => {
+    leaseQueries.findOccupyingByApartment.mockResolvedValue([
+      {
+        id: 'l1',
+        roomId: 'r1',
+        room: { roomNo: '101' },
+        status,
+        endDate: utc('2025-06-30'),
+      },
+    ]);
+    const error = await service.execute('ml1', dto, 'u1').catch((e) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect(error.getResponse()).toEqual(
+      expect.objectContaining({
+        blockedLeases: [
+          expect.objectContaining({ leaseId: 'l1', roomNo: '101', status }),
+        ],
+      }),
+    );
+    expect(landlordCheckout.createInspectedCheckout).not.toHaveBeenCalled();
+  });
 
   it('退房全流程：验收单 → 应付结算 → 押金清算 → 结算快照 → 合同/公寓终止', async () => {
     const result = await service.execute('ml1', dto, 'u1');

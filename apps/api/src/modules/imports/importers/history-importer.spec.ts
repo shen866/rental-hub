@@ -1,7 +1,9 @@
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import type { EntityManager, Repository } from 'typeorm';
 import { BadRequestException } from '@nestjs/common';
-import { RoomLifecycleService } from '../../apartments';
+import { DepositService, LeaseLifecycleService } from '../../leases';
+import { TenantsService } from '../../tenants';
+import { MetersService, RoomLifecycleService } from '../../apartments';
 import {
   Apartment,
   ApartmentStatus,
@@ -101,6 +103,15 @@ const setup = () => {
       return repo;
     },
   } as unknown as EntityManager;
+  const meterInsert = jest.fn().mockReturnValue({
+    into: () => ({
+      values: () => ({
+        orIgnore: () => ({ execute: jest.fn().mockResolvedValue(undefined) }),
+      }),
+    }),
+  });
+  repos.get(Meter)!.createQueryBuilder.mockReturnValue({ insert: meterInsert });
+  repos.get(Meter)!.findOneByOrFail.mockResolvedValue({ id: 'new-meter' });
   const givenApartment = (apartment: object | null = null) => {
     const resolved = {
       currentMasterLeaseId: 'ml-1',
@@ -170,6 +181,15 @@ const setup = () => {
         blockedRoomIds: jest.fn().mockResolvedValue([]),
       } as unknown as WorkOrderAvailabilityService,
     ),
+    new LeaseLifecycleService(
+      undefined as never,
+      undefined as never,
+      undefined as never,
+      undefined as never,
+    ),
+    new DepositService(undefined as never, undefined as never),
+    new TenantsService(undefined as never, undefined as never),
+    new MetersService(undefined as never),
   );
   return { repos, manager, importer, givenApartment, givenRoom, givenLease };
 };

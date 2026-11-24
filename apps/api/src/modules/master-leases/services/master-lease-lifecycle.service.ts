@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager, In } from 'typeorm';
+import { DeepPartial, EntityManager, In } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
@@ -21,6 +21,23 @@ import {
 @Injectable()
 export class MasterLeaseLifecycleService {
   constructor(private readonly outbox: OutboxPublisher) {}
+
+  /** 已在履行的合同从接管日对应的账期开始生成应付。 */
+  createImportedMasterLease(
+    manager: EntityManager,
+    snapshot: Omit<
+      DeepPartial<MasterLease>,
+      'id' | 'status' | 'nextBillingDate'
+    > & {
+      billingFromDate: Date;
+    },
+  ) {
+    return manager.getRepository(MasterLease).save({
+      ...snapshot,
+      nextBillingDate: snapshot.billingFromDate,
+      status: MasterLeaseStatus.ACTIVE,
+    });
+  }
 
   /** 创建强制清退任务时锁定合同，合同业务状态保持不变。 */
   async startTermination(

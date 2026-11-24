@@ -5,7 +5,7 @@ export type LeaseSegment =
   'ACTIVE' | 'PENDING_CHECKOUT' | 'TERMINATED' | 'RENEWING';
 export const LEASE_SEGMENT_LABELS: Record<LeaseSegment, string> = {
   ACTIVE: '已生效',
-  PENDING_CHECKOUT: '待退房',
+  PENDING_CHECKOUT: '到期未退房',
   TERMINATED: '已解约',
   RENEWING: '续约中',
 };

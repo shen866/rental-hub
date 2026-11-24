@@ -1,41 +1,70 @@
-import { Body, Controller, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
+import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import {
-  ApiBadRequestResponse,
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
+import {
   ApiCreatedResponse,
-  ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { RequirePermissions } from '../../../common/decorators/require-permissions.decorator';
 import { PERMISSIONS } from '../../identity/permissions.constants';
+import { User } from '../../identity/entities/user.entity';
 import { CheckoutService } from '../checkout.service';
-import { InitiateTerminationResultDto } from '../dto/initiate-termination-result.dto';
-import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
+import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 
-/**
- * 退租端点（lease.terminate）：路由归属 staff/leases 以保持 API 契约不变，
- * 编排实现归属 checkouts 域（CheckoutService，B-7）。
- */
 @ApiTags('Leases')
 @Controller('staff/leases')
 export class LeaseTerminationController {
   constructor(private readonly checkoutService: CheckoutService) {}
 
-  @Post(':id/terminate')
+  @Post(':id/checkout-plan')
   @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
   @ApiOperation({
-    // operationId 显式保持原名：端点自 LeasesController 迁入后，
-    // OpenAPI 契约与 orval 生成的 hook 名（useLeasesControllerTerminate）不变
-    operationId: 'LeasesController_terminate',
-    summary: '发起退租并生成待结算验收单',
+    operationId: 'LeasesController_scheduleCheckout',
+    summary: '发起退租',
   })
-  @ApiCreatedResponse({ type: InitiateTerminationResultDto })
-  @ApiNotFoundResponse({ description: '租约不存在' })
-  @ApiBadRequestResponse({ description: '仅生效租约可以退租' })
-  terminate(
+  @ApiCreatedResponse({ type: LeaseCheckoutPlanDto })
+  scheduleCheckout(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: TerminateLeaseDto,
+    @Body() plan: LeaseCheckoutPlanDto,
   ) {
-    return this.checkoutService.initiateTermination(id, dto);
+    return this.checkoutService.scheduleCheckout(id, plan);
+  }
+
+  @Delete(':id/checkout-plan')
+  @HttpCode(204)
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_cancelCheckout',
+    summary: '取消退租',
+  })
+  @ApiNoContentResponse()
+  cancelCheckout(@Param('id', ParseUUIDPipe) id: string) {
+    return this.checkoutService.cancelCheckout(id);
+  }
+
+  @Post(':id/checkout-plan/settle')
+  @RequirePermissions(PERMISSIONS.LEASE_MANAGE)
+  @ApiOperation({
+    operationId: 'LeasesController_settleCheckoutPlan',
+    summary: '办理退租结算',
+  })
+  @ApiCreatedResponse({ type: TerminateLeaseResultDto })
+  settleCheckoutPlan(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: User,
+    @Body() dto: SettleCheckoutDto,
+  ) {
+    return this.checkoutService.settleCheckoutPlan(id, dto, user.id);
   }
 }

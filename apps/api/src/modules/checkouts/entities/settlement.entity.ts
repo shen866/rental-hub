@@ -10,7 +10,7 @@ import {
 import { decimalTransformer } from '../../../shared/database/decimal.transformer';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Checkout } from './checkout.entity';
-import { TerminationReason } from '../termination-reason.enum';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
 
 /** 清算单状态 */
 export enum SettlementStatus {

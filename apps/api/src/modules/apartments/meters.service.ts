@@ -41,6 +41,7 @@ export class MetersService {
     roomId: string,
     type: MeterType,
     manager?: EntityManager,
+    code?: string,
   ): Promise<Meter> {
     const existing = await this.findRoomMeter(roomId, type, manager);
     if (existing) return existing;
@@ -54,7 +55,7 @@ export class MetersService {
         type,
         roomId,
         apartmentId: null,
-        code: this.autoCode(MeterScope.ROOM, type),
+        code: code ?? this.autoCode(MeterScope.ROOM, type),
         initialValue: 0,
       })
       // 唯一索引冲突（并发首建）时忽略，随后重查必然命中

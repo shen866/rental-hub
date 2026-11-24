@@ -63,10 +63,7 @@ function renderPaymentProgress(record: CheckoutRow) {
   return <StatusTag tone={progress.tone}>{progress.label}</StatusTag>;
 }
 
-/**
- * 退房结算列表：退租/退房提交后在此闭环——
- * 结算净额为正到「账单·收款」补收，为负在结算单登记退付；作废可回退重算。
- */
+/** 查看已记录的退房验收与结算。 */
 export default function CheckoutListPage() {
   const tableSticky = useStickyTable();
   const navigate = useNavigate();
@@ -89,7 +86,7 @@ export default function CheckoutListPage() {
   }, []);
 
   // 服务端分页 + 状态筛选，公寓/关键词在当前页客户端过滤
-  const { data, isLoading, refetch } = useCheckoutsControllerList({
+  const { data, isLoading } = useCheckoutsControllerList({
     status: segment === 'all' ? undefined : segment,
     page,
     pageSize,
@@ -243,10 +240,7 @@ export default function CheckoutListPage() {
                 </Button>
               ) : (
                 // 结算净额为负：进入登记退付流程
-                <RefundButton
-                  billId={bill.id}
-                  onSuccess={() => void refetch()}
-                />
+                <RefundButton billId={bill.id} />
               ))}
             {record.status === 'INSPECTED' && (
               <Link to={`/checkouts/${record.id}`}>
@@ -270,7 +264,7 @@ export default function CheckoutListPage() {
     <div>
       <PageHeader
         title="退房结算"
-        sub="退租/退房提交后自动生成结算单：净额为正到「账单·收款」补收，净额为负在结算单登记退付；结算可作废回退重算。"
+        sub="租客退租从租约详情办理，结算完成后可在此查看。"
       />
 
       <PageCard>
@@ -318,7 +312,7 @@ export default function CheckoutListPage() {
             emptyText: hasFilter ? (
               <EmptyState text="没有符合条件的退房" />
             ) : (
-              <EmptyState text="还没有退房记录；在租约详情页点「退租」即可发起退房结算" />
+              <EmptyState text="暂无退房记录" />
             ),
           }}
           pagination={

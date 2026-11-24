@@ -107,3 +107,12 @@ export async function saveMeterReading(
     }),
   );
 }
+
+/** 更新迁入校验已允许调整的期初读数。 */
+export function updateImportedBaselineReading(
+  manager: EntityManager,
+  id: string,
+  value: number,
+) {
+  return manager.getRepository(MeterReading).update(id, { value });
+}

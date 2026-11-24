@@ -516,7 +516,7 @@ describe('BillingEngineService', () => {
 
     it('终止结算允许补齐超过十二期', async () => {
       leasesRepo.findOne.mockResolvedValue(
-        buildLease({ status: LeaseStatus.TERMINATING, endDate: null }),
+        buildLease({ status: LeaseStatus.RENEWING, endDate: null }),
       );
       meterReadingsRepo.findOne.mockResolvedValue(null);
       const result = await service.billUpTo('l1', {

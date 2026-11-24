@@ -35,7 +35,7 @@ function meta(label: string, color?: string): EnumMeta {
 /** 租约 / 拿房合同共用同一组状态 */
 export const LEASE_STATUS: Record<string, EnumMeta> = {
   ACTIVE: meta('已生效', 'success'),
-  PENDING_CHECKOUT: meta('待退房', 'warning'),
+  PENDING_CHECKOUT: meta('到期未退房', 'warning'),
   TERMINATED: meta('已解约', 'default'),
   RENEWING: meta('续约中', 'processing'),
 };

@@ -16,7 +16,6 @@ import { LeaseContractsService } from './services/lease-contracts.service';
 import { LeaseDataModule } from './lease-data.module';
 import { LeaseDepositModule } from './lease-deposit.module';
 import { LeaseLifecycleModule } from './lease-lifecycle.module';
-import { LeaseLifecycleJob } from './services/lease-lifecycle.job';
 import { LeasesController } from './controllers/leases.controller';
 import { LeaseContractsController } from './controllers/lease-contracts.controller';
 import { DepositsController } from './controllers/deposits.controller';
@@ -54,7 +53,6 @@ import { LeaseTransferController } from './controllers/lease-transfer.controller
     RenewLeaseService,
     TransferLeaseService,
     LeaseContractsService,
-    LeaseLifecycleJob,
   ],
 })
 export class LeasesModule {}
