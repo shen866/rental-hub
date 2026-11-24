@@ -24,7 +24,6 @@ import { Lease } from '../src/modules/leases/entities/lease.entity';
 import { Payment } from '../src/modules/bills/entities/payment.entity';
 import { PaymentRefund } from '../src/modules/bills/entities/payment-refund.entity';
 import { Settlement } from '../src/modules/checkouts/entities/settlement.entity';
-import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
 import { Deposit } from '../src/modules/leases/entities/deposit.entity';
 import {
   BillingEngineService,
