@@ -237,6 +237,16 @@ export class ApartmentsService {
     manager: EntityManager,
     masterLeaseId: string,
   ): Promise<void> {
+    await this.closeManagement(apartmentId, manager, masterLeaseId);
+    await this.roomLifecycle.exitRooms(manager, apartmentId);
+  }
+
+  /** 关闭运营并保留交割时的实际房态。 */
+  async closeManagement(
+    apartmentId: string,
+    manager: EntityManager,
+    masterLeaseId: string,
+  ) {
     const result = await this.apartmentRepo(manager).update(
       { id: apartmentId, currentMasterLeaseId: masterLeaseId },
       { currentMasterLeaseId: null, status: ApartmentStatus.CLOSED },
@@ -245,7 +255,6 @@ export class ApartmentsService {
       throw new ConflictException(
         '公寓已由新合同接管，不能终止历史合同并释放房间',
       );
-    await this.roomLifecycle.exitRooms(manager, apartmentId);
   }
 
   /** 根据当前拿房合同重新计算并更新公寓状态 */

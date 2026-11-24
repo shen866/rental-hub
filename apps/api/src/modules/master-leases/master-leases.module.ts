@@ -1,3 +1,6 @@
+import { LeaseLifecycleModule } from '../leases/lease-lifecycle.module';
+import { ManagementHandoverService } from './services/management-handover.service';
+import { ManagementHandover } from './entities/management-handover.entity';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApartmentsModule } from '../apartments/apartments.module';
@@ -31,12 +34,14 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
     ApartmentsModule,
     LandlordsModule,
     LeaseDataModule,
+    LeaseLifecycleModule,
     CheckoutsModule,
     MasterLeaseDepositModule,
     MasterLeaseLifecycleModule,
     ExpensesModule,
     TypeOrmModule.forFeature([
       MasterLease,
+      ManagementHandover,
       Checkout,
       Settlement,
       MasterLeaseTerminationTask,
@@ -46,6 +51,7 @@ import { TerminateMasterLeaseService } from './services/terminate-master-lease.s
   controllers: [MasterLeasesController, LandlordDepositsController],
   providers: [
     MasterLeasesService,
+    ManagementHandoverService,
     SignMasterLeaseService,
     TerminateMasterLeaseService,
     MasterLeaseTerminationTaskService,

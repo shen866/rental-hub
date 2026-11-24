@@ -1,10 +1,11 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import type { DepositBillSnapshot } from '../../checkouts/entities/checkout.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
-import type { Lease } from '../../leases/entities/lease.entity';
+import { Lease } from '../../leases/entities/lease.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
 import {
   AmountConfirmation,
@@ -94,6 +95,31 @@ export class SettlementBillService {
     }
   }
 
+  /** 作废无净现金流的结算费用，已完整冲正的流水保留审计。 */
+  async voidSettlementBill(
+    billId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const repo = manager.getRepository(Bill);
+    const target = await repo.findOne({ where: { id: billId } });
+    if (!target) return;
+    await manager.getRepository(Lease).findOne({
+      where: { id: target.leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const bill = await repo.findOneOrFail({
+      where: { id: billId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (subMoney(bill.paidAmount ?? 0, bill.settlementOffsetAmount ?? 0) !== 0)
+      throw new BadRequestException('结算费用仍有净收付，不能作废退租');
+    await repo.update(billId, {
+      status: BillStatus.VOID,
+      settlementOffsetAmount: 0,
+      paidAmount: 0,
+    });
+  }
+
   /** 尾期实算已覆盖的待抄表应收置零确认，避免重复出账。 */
   async supersedePendingUtilityBills(
     leaseId: string,
@@ -116,11 +142,30 @@ export class SettlementBillService {
     return bills.map((bill) => bill.id);
   }
 
+  /** 作废退租时恢复被尾期实算替代的待抄表费用。 */
+  async restoreSupersededUtilityBills(
+    leaseId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const bills = await manager.getRepository(Bill).findBy({
+      leaseId,
+      source: In([BillSource.INITIAL, BillSource.PERIODIC]),
+      confirmationReason: UTILITY_SUPERSEDED_BY_CHECKOUT_REASON,
+    });
+    for (const bill of bills) {
+      await manager.getRepository(Bill).update(bill.id, {
+        confirmation: AmountConfirmation.MISSING_READING,
+        confirmationReason: null,
+      });
+      await this.paymentsService.refreshBillTotals(bill.id, manager);
+    }
+  }
+
   /** 未收押金不再追收；部分实收保留为押金应收，供退租清算。 */
   async reconcileDepositBillForCheckout(
     deposit: Deposit,
     manager: EntityManager,
-  ): Promise<void> {
+  ): Promise<DepositBillSnapshot | undefined> {
     if (!deposit.billId) return;
     const bill = await manager.getRepository(Bill).findOne({
       where: { id: deposit.billId },
@@ -133,6 +178,11 @@ export class SettlementBillService {
       )
     )
       return;
+    const snapshot = {
+      billId: bill.id,
+      totalAmount: bill.totalAmount,
+      amountLockedAt: bill.amountLockedAt?.toISOString() ?? null,
+    };
     const cash = addMoney(
       bill.openingPaidAmount ?? 0,
       ...(bill.allocations ?? []).map((allocation) => allocation.amount),
@@ -141,5 +191,23 @@ export class SettlementBillService {
       .getRepository(Bill)
       .update(bill.id, { totalAmount: Math.max(0, cash) });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
+    return snapshot;
+  }
+
+  /** 恢复原额后重新核对现有核销，撤销仅因退租收敛产生的金额锁。 */
+  async restoreDepositBills(
+    snapshots: DepositBillSnapshot[],
+    manager: EntityManager,
+  ) {
+    for (const snapshot of snapshots) {
+      await manager.getRepository(Bill).update(snapshot.billId, {
+        totalAmount: snapshot.totalAmount,
+        amountLockedAt: snapshot.amountLockedAt
+          ? new Date(snapshot.amountLockedAt)
+          : null,
+        status: BillStatus.UNPAID,
+      });
+      await this.paymentsService.refreshBillTotals(snapshot.billId, manager);
+    }
   }
 }

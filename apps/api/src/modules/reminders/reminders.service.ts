@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { DataSource, In, LessThanOrEqual, Raw } from 'typeorm';
+import { DataSource, In, LessThanOrEqual, Not, Raw } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { Bill, BillStatus } from '../bills/entities/bill.entity';
 import { MeterReadingsService } from '../bills';
+import { ApartmentStatus } from '../apartments/entities/apartment.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
 import {
   EFFECTIVE_LEASE_STATUSES,
@@ -56,6 +57,7 @@ export class RemindersService {
             BillStatus.PENDING,
           ]),
           dueDate: LessThanOrEqual(today.toDate()),
+          lease: { status: Not(LeaseStatus.HANDED_OVER) },
         },
         relations: { lease: { room: true, tenant: true } },
       }),
@@ -75,6 +77,7 @@ export class RemindersService {
       }),
       this.dataSource.getRepository(Room).find({
         where: {
+          apartment: { status: Not(ApartmentStatus.CLOSED) },
           status: RoomStatus.VACANT,
           vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
         },

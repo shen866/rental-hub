@@ -6,12 +6,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DataSource, EntityManager, In } from 'typeorm';
+import { DataSource, EntityManager, In, Not } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { businessDateStart, startOfDay } from '../../../common/utils/date.util';
 import { RoomLifecycleService } from '../../apartments';
 import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
-import { PaymentsService, SettlementBillService } from '../../bills';
+import {
+  LeaseChargesService,
+  PaymentsService,
+  SettlementBillService,
+} from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
 import {
@@ -59,6 +63,7 @@ export class LeaseCheckoutService {
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
     private readonly keyDeposits: KeyDepositsService,
+    private readonly leaseCharges: LeaseChargesService,
   ) {}
 
   /** 登记意向仅写租约，在行锁内防止重复登记。 */
@@ -95,7 +100,7 @@ export class LeaseCheckoutService {
     dto: SettleCheckoutDto,
     operatorId: string,
   ) {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const lease = await this.lockEffectiveLease(leaseId, manager);
       const plan = lease.checkoutPlan;
       if (!plan) throw new BadRequestException('请先发起退租');
@@ -108,24 +113,34 @@ export class LeaseCheckoutService {
         manager,
       );
     });
+    if (result instanceof ManualSettlementRequiredException) throw result;
+    return result;
   }
 
-  /** 换房与强制清退复用现场结算；已有退租计划时须先处理。 */
+  /** 强制清退的自动结算与补账分别提交，欠费时保留已生成的应收。 */
   async terminateLease(
     leaseId: string,
-    dto: TerminateLeaseDto & { deferDepositRefund?: boolean },
+    dto: TerminateLeaseDto,
     operatorId: string,
-    transactionManager?: EntityManager,
   ): Promise<TerminateLeaseResultDto> {
-    const execute = async (manager: EntityManager) => {
-      const lease = await this.lockEffectiveLease(leaseId, manager);
-      if (lease.checkoutPlan)
-        throw new BadRequestException('已登记退租，请办理退租结算或取消退租');
-      return this.settleLockedLease(lease, dto, operatorId, manager);
-    };
-    return transactionManager
-      ? execute(transactionManager)
-      : this.dataSource.transaction(execute);
+    const result = await this.dataSource.transaction((manager) =>
+      this.terminateInTransaction(leaseId, dto, operatorId, manager),
+    );
+    if (result instanceof ManualSettlementRequiredException) throw result;
+    return result;
+  }
+
+  /** 换房与自动清退在同一租约锁内核对欠费并办理现场结算。 */
+  async terminateInTransaction(
+    leaseId: string,
+    dto: LeaseSettlementInput,
+    operatorId: string,
+    manager: EntityManager,
+  ) {
+    const lease = await this.lockEffectiveLease(leaseId, manager);
+    if (lease.checkoutPlan)
+      throw new BadRequestException('已登记退租，请办理退租结算或取消退租');
+    return this.settleLockedLease(lease, dto, operatorId, manager);
   }
 
   /** 所有租客退租入口先锁定同一租约，串行处理登记、取消和结算。 */
@@ -161,7 +176,14 @@ export class LeaseCheckoutService {
       terminateDate,
     );
     assertEarlyTerminationReason(isEarly, dto.terminationReason);
-    await this.assertPeriodicSettled(lease.id, manager);
+    await this.leaseCharges.generate(lease, manager, terminateDate, {
+      forCheckout: true,
+    });
+    const outstanding = await this.sumUnpaidPeriodic(lease.id, manager);
+    if (outstanding > 0)
+      return new ManualSettlementRequiredException(
+        `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
+      );
     const context = await this.createTerminationContext(
       lease,
       dto,
@@ -402,18 +424,6 @@ export class LeaseCheckoutService {
     );
   }
 
-  /** 退租前所有周期应收必须结清，禁止挂账退租。 */
-  private async assertPeriodicSettled(
-    leaseId: string,
-    manager: EntityManager,
-  ): Promise<void> {
-    const outstanding = await this.sumUnpaidPeriodic(leaseId, manager);
-    if (outstanding > 0)
-      throw new ManualSettlementRequiredException(
-        `仍有周期账单未结清 ¥${outstanding.toFixed(2)}，请先现场收讫`,
-      );
-  }
-
   /** 本次轧差净额必须当场收讫或退付，随后账单须处于已结清状态。 */
   private async settleCashMovement(
     collected: CollectedSettlement,
@@ -469,6 +479,7 @@ export class LeaseCheckoutService {
     const bills = await manager.getRepository(Bill).find({
       where: {
         leaseId,
+        category: Not(BillCategory.DEPOSIT),
         source: In([BillSource.INITIAL, BillSource.PERIODIC, BillSource.EXTRA]),
         status: In([BillStatus.UNPAID, BillStatus.PARTIAL, BillStatus.PENDING]),
       },

@@ -16,7 +16,6 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../../common/decorators/require-permissions.decorator';
 import { RequireAny } from '../../common/decorators/require-any-permissions.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PaginatedResponse } from '../../common/dto/paginated-result.dto';
@@ -54,14 +53,14 @@ export class CheckoutsController {
   }
 
   @Post(':id/void')
-  @RequirePermissions(PERMISSIONS.MASTER_LEASE_MANAGE)
+  @RequireAny(PERMISSIONS.LEASE_MANAGE, PERMISSIONS.MASTER_LEASE_MANAGE)
   @ApiOperation({
-    summary: '作废房东退房结算',
+    summary: '作废无净现金的退房结算',
   })
   @ApiCreatedResponse({ description: '作废后的验收单详情（含 VOID 结算单）' })
   @ApiNotFoundResponse({ description: '验收单不存在' })
   @ApiBadRequestResponse({
-    description: '仅房东侧待结算或已结算的验收单可以作废',
+    description: '验收单状态或结算流水不允许作废',
   })
   void(
     @Param('id', ParseUUIDPipe) id: string,

@@ -1,3 +1,4 @@
+import HandoverArchive from './HandoverArchive';
 import ActionButton from '../../components/ActionButton';
 import { StopOutline } from 'antd-mobile-icons';
 import MasterMeterHistory from './MasterMeterHistory';
@@ -61,11 +62,7 @@ export default function MasterLeaseDetails({
   const statusLabel = lease.isTerminating
     ? '清退中'
     : masterLeaseStatusLabels[lease.status];
-  const terminationLabel = lease.isTerminating
-    ? '查看清退进度'
-    : lease.status === 'EXPIRED'
-      ? '结束承包'
-      : '提前终止合同';
+  const terminationLabel = lease.isTerminating ? '查看清退进度' : '办理交割';
 
   return (
     <>
@@ -144,6 +141,7 @@ export default function MasterLeaseDetails({
           canManage={hasPermission(user, 'expense:manage')}
         />
       )}
+      {lease.status === 'TERMINATED' && <HandoverArchive id={lease.id} />}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
       {canTerminate && (
         <MasterLeaseTerminationPopup

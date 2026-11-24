@@ -233,7 +233,12 @@ export class LeaseChargesService {
   }
 
   /** 在租约锁内推进服务账期，游标和账单同事务提交以保证幂等。 */
-  async generate(lease: Lease, manager: EntityManager, horizon: Date) {
+  async generate(
+    lease: Lease,
+    manager: EntityManager,
+    horizon: Date,
+    options: { forCheckout?: boolean } = {},
+  ) {
     const repo = manager.getRepository(LeaseCharge);
     const charges = await repo.find({
       where: { leaseId: lease.id },
@@ -244,7 +249,7 @@ export class LeaseChargesService {
       const stop = charge.stopDate ? startOfDay(charge.stopDate) : null;
       let month = charge.nextMonth;
       let processed = 0;
-      while (processed < BILLING_CATCH_UP_LIMIT) {
+      while (options.forCheckout || processed < BILLING_CATCH_UP_LIMIT) {
         const start = rentMonthStart(lease.startDate, month);
         const next = rentMonthStart(lease.startDate, month + 1);
         if (

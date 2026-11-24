@@ -7,7 +7,7 @@ import {
 import { DataSource, EntityManager } from 'typeorm';
 import { addMoney } from '../../../common/utils/money.util';
 import { isImportedLeaseManaged } from '../../leases';
-import { Lease } from '../../leases/entities/lease.entity';
+import { Lease, isHandedOver } from '../../leases/entities/lease.entity';
 import { CreateBillDifferenceDto } from '../dto/create-bill-difference.dto';
 import {
   Bill,
@@ -106,6 +106,8 @@ export class BillDifferencesService {
     input: CreateBillDifferenceDto,
     reason: string,
   ) {
+    if (isHandedOver(bill.lease))
+      throw new BadRequestException('租约已交割，账单只供查阅');
     if (!isImportedLeaseManaged(bill.lease?.importHandover))
       throw new BadRequestException('该账单不允许经营金额调整');
     if (bill.status !== BillStatus.PAID || bill.totalAmount < 0)

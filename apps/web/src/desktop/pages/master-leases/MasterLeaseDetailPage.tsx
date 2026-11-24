@@ -1,27 +1,9 @@
 import { useState } from 'react';
-import {
-  Button,
-  Card,
-  Descriptions,
-  Empty,
-  Popconfirm,
-  Space,
-  Spin,
-  Tabs,
-  Tooltip,
-} from 'antd';
+import { Button, Card, Descriptions, Empty, Space, Spin, Tabs } from 'antd';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  getExpensesControllerListQueryKey,
-  useExpensesControllerOutstanding,
-  useMasterLeasesControllerGetById,
-  useMasterLeasesControllerGetDeposit,
-} from '@rental-hub/api-client';
-import type {
-  LandlordDepositDetailDto,
-  MasterLeaseEscalation,
-} from '@rental-hub/api-client';
+import { useMasterLeasesControllerGetById } from '@rental-hub/api-client';
+import type { MasterLeaseEscalation } from '@rental-hub/api-client';
 import { DetailHeader, EnumStatusTag, PageCard } from '../../components';
 import {
   enumLabel,
@@ -29,10 +11,10 @@ import {
   RENT_CYCLE,
 } from '../../constants/enums';
 import { formatAmount, formatDate, formatPercent } from '../../lib/format';
-import { TerminateMasterLeaseModal } from './TerminateMasterLeaseModal';
+import HandoverModal from './HandoverModal';
+import HandoverArchive from './HandoverArchive';
 import TerminationProgress from './TerminationProgress';
 import { useAuth } from '../../auth/AuthContext';
-import { getMasterLeasesControllerGetLatestTerminationTaskQueryKey } from '@rental-hub/api-client';
 import { DepositTab } from './tabs/DepositTab';
 import { ExpensesTab } from './tabs/ExpensesTab';
 import { MeterReadingTab } from './tabs/MeterReadingTab';
@@ -63,38 +45,7 @@ export default function MasterLeaseDetailPage() {
   const detailQuery = useMasterLeasesControllerGetById(id);
   const lease = detailQuery.data?.data;
 
-  const canViewExpenses =
-    permissions.includes('*') || permissions.includes('expense:view');
-  const expensesQuery = useExpensesControllerOutstanding(id, {
-    query: { enabled: canViewExpenses },
-  });
-
-  const depositQuery = useMasterLeasesControllerGetDeposit(id);
-  const deposit = (depositQuery.data?.data ??
-    null) as LandlordDepositDetailDto | null;
-
-  const depositAvailable = deposit
-    ? deposit.paidAmount - deposit.deductedAmount - deposit.refundedAmount
-    : 0;
-
-  const [terminateMode, setTerminateMode] = useState<
-    'terminate' | 'force' | null
-  >(null);
-
-  const refetchDetail = () => {
-    void detailQuery.refetch();
-  };
-
-  const handleTerminateSaved = () => {
-    refetchDetail();
-    if (canViewExpenses) void expensesQuery.refetch();
-    void queryClient.invalidateQueries({
-      queryKey: getMasterLeasesControllerGetLatestTerminationTaskQueryKey(id),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: getExpensesControllerListQueryKey(),
-    });
-  };
+  const [open, setOpen] = useState(false);
 
   if (detailQuery.isLoading) {
     return <Spin style={{ display: 'block', margin: '120px auto' }} />;
@@ -124,31 +75,15 @@ export default function MasterLeaseDetailPage() {
           </>
         }
         actions={
-          <Space>
-            <Popconfirm
-              title="确认终止该合同？"
-              onConfirm={() => setTerminateMode('terminate')}
-            >
-              <Button danger disabled={!canTerminate}>
-                终止
-              </Button>
-            </Popconfirm>
-            <Popconfirm
-              title="确认强制清退？该操作不可撤销"
-              onConfirm={() => setTerminateMode('force')}
-            >
-              <Tooltip title="租客还在住也强制终止合同，损失计入应付，慎用">
-                <Button danger disabled={!canTerminate}>
-                  强制清退
-                </Button>
-              </Tooltip>
-            </Popconfirm>
-          </Space>
+          <Button disabled={!canTerminate} onClick={() => setOpen(true)}>
+            办理交割
+          </Button>
         }
         onBack={() => void navigate(-1)}
       />
 
       <TerminationProgress id={id} canManage={canManage} />
+      {lease.status === 'TERMINATED' && <HandoverArchive id={id} />}
       <PageCard>
         <Tabs
           items={[
@@ -223,16 +158,14 @@ export default function MasterLeaseDetailPage() {
         />
       </PageCard>
 
-      <TerminateMasterLeaseModal
-        open={terminateMode !== null}
-        mode={terminateMode ?? 'terminate'}
-        masterLeaseId={id}
-        amountsLoading={expensesQuery.isLoading || depositQuery.isLoading}
-        unpaidExpensesTotal={expensesQuery.data?.data}
-        depositAvailable={depositAvailable}
-        onClose={() => setTerminateMode(null)}
-        onSaved={handleTerminateSaved}
-      />
+      {open && (
+        <HandoverModal
+          id={id}
+          recipient={lease.landlord?.name}
+          onClose={() => setOpen(false)}
+          onSaved={() => queryClient.invalidateQueries()}
+        />
+      )}
     </Space>
   );
 }
