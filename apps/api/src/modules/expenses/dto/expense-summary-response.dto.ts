@@ -18,6 +18,12 @@ export class ExpenseSummaryResponseDto {
   /** 账期（YYYY-MM） */
   period: string;
 
+  /** 本月出账的有效应付总额（元） */
+  totalPayable: number;
+
+  /** 上海业务月内付款流水净额（元），含负向流水 */
+  totalPaid: number;
+
   /** 固定支出（房租）：应付 / 已付 */
   rent: RentExpenseSummaryDto;
 

@@ -15,8 +15,10 @@ import styles from './ExpenseCard.module.css';
 export default function ExpenseCard({
   expense,
   onOpen,
+  showBalance = false,
 }: {
   expense: Expense;
+  showBalance?: boolean;
   onOpen: () => void;
 }) {
   const name = expenseName(expense);
@@ -67,7 +69,14 @@ export default function ExpenseCard({
             items={[
               { label: '应付金额', value: formatMoney(expense.totalAmount) },
               { label: '已付金额', value: formatMoney(expense.paidAmount) },
-              { label: '应付日期', value: formatDate(expense.dueDate) },
+              showBalance
+                ? {
+                    label: '待付金额',
+                    value: formatMoney(
+                      expense.totalAmount - expense.paidAmount,
+                    ),
+                  }
+                : { label: '应付日期', value: formatDate(expense.dueDate) },
             ]}
           />
         </article>

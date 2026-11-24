@@ -14278,6 +14278,14 @@
             "type": "string",
             "description": "账期（YYYY-MM）"
           },
+          "totalPayable": {
+            "type": "number",
+            "description": "本月出账的有效应付总额（元）"
+          },
+          "totalPaid": {
+            "type": "number",
+            "description": "上海业务月内付款流水净额（元），含负向流水"
+          },
           "rent": {
             "description": "固定支出（房租）：应付 / 已付",
             "allOf": [
@@ -14303,7 +14311,14 @@
             ]
           }
         },
-        "required": ["period", "rent", "utility", "other"]
+        "required": [
+          "period",
+          "totalPayable",
+          "totalPaid",
+          "rent",
+          "utility",
+          "other"
+        ]
       },
       "RecordDisbursementDto": {
         "type": "object",

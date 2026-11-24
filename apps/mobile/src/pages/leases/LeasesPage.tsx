@@ -1,5 +1,4 @@
-import ActionButton from '../../components/ActionButton';
-import { AddOutline } from 'antd-mobile-icons';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import EntityPicker from '../../components/EntityPicker';
 import ModuleHeader from '../../components/ModuleHeader';
 import { SearchBar } from '../../components/FieldControls';
@@ -93,16 +92,7 @@ export default function LeasesPage() {
       <ModuleHeader
         module="rental"
         right={
-          canCreateLease && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              onClick={() => void navigate('/rooms')}
-            >
-              创建租约
-            </ActionButton>
-          )
+          canView && query.data && <small>{query.data.data.total} 份租约</small>
         }
       />
       {!canView ? (
@@ -167,6 +157,11 @@ export default function LeasesPage() {
             </div>
           </AsyncContent>
         </>
+      )}
+      {canCreateLease && (
+        <FloatingCreateButton onClick={() => void navigate('/rooms')}>
+          创建租约
+        </FloatingCreateButton>
       )}
     </div>
   );

@@ -1,5 +1,4 @@
-import ActionButton from '../../components/ActionButton';
-import { AddOutline } from 'antd-mobile-icons';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -99,16 +98,7 @@ export default function ApartmentsPage() {
       <ModuleHeader
         module="property"
         right={
-          canManage && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              onClick={() => setCreating(true)}
-            >
-              新建公寓
-            </ActionButton>
-          )
+          canView && list.data && <small>{list.data.data.total} 处公寓</small>
         }
       />
       {canView ? (
@@ -168,6 +158,11 @@ export default function ApartmentsPage() {
             });
           }}
         />
+      )}
+      {canManage && (
+        <FloatingCreateButton onClick={() => setCreating(true)}>
+          新增公寓
+        </FloatingCreateButton>
       )}
     </div>
   );

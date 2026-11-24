@@ -1,11 +1,11 @@
 import ActionButton from '../components/ActionButton';
 import {
-  AddOutline,
   CheckOutline,
   CloseOutline,
   CollectMoneyOutline,
 } from 'antd-mobile-icons';
-import FinanceSummaryAction from '../components/FinanceSummaryAction';
+import MonthlyFinanceStats from '../components/MonthlyFinanceStats';
+import FloatingCreateButton from '../components/FloatingCreateButton';
 import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
@@ -34,7 +34,6 @@ import useListStatusCounts from '../hooks/useListStatusCounts';
 import { formatMoney, getErrorMessage } from '../lib/format';
 import { useAuth } from '../auth/AuthContext';
 import { hasPermission } from '../lib/permissions';
-import ExpenseSummaryCard from './expenses/ExpenseSummaryCard';
 import ExpenseDetail from './expenses/ExpenseDetail';
 import ManualExpensePopup from './expenses/ManualExpensePopup';
 import { expensePaymentMethods } from './expenses/expense-payment-methods';
@@ -217,20 +216,15 @@ export default function ExpensesPage() {
 
   const canCreate = canManage && canViewApartments;
   const createButton = canCreate && (
-    <ActionButton
-      icon={<AddOutline />}
-      size="small"
-      color="primary"
-      onClick={() => openAction('manual')}
-    >
+    <FloatingCreateButton onClick={() => openAction('manual')}>
       登记支出
-    </ActionButton>
+    </FloatingCreateButton>
   );
 
   if (!canView) {
     return (
       <div className={layoutStyles.page}>
-        <ModuleHeader module="finance" right={createButton} />
+        <ModuleHeader module="finance" />
         <Section>
           <p className={layoutStyles.emptyHint}>
             {canCreate
@@ -238,6 +232,7 @@ export default function ExpensesPage() {
               : '当前账号没有查看应付记录的权限。'}
           </p>
         </Section>
+        {createButton}
         {manualExpensePopup}
       </div>
     );
@@ -245,12 +240,14 @@ export default function ExpensesPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="finance" right={createButton} />
+      <ModuleHeader
+        module="finance"
+        right={
+          <MonthlyFinanceStats kind="expenses" apartmentId={apartmentId} />
+        }
+      />
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.listFilters}>
-          <FinanceSummaryAction label="应付汇总">
-            <ExpenseSummaryCard apartmentId={apartmentId} />
-          </FinanceSummaryAction>
           <StatusFilter
             options={views.map((item) => ({
               value: item.key,
@@ -309,6 +306,7 @@ export default function ExpensesPage() {
         <CardListLoader query={query} />
       </div>
 
+      {createButton}
       {manualExpensePopup}
       <Popup
         visible={action === 'pay' || action === 'recover'}

@@ -160,17 +160,20 @@ export class ExpensesService {
     const resolvedPeriod = period ?? dayjs.utc().format('YYYY-MM');
     const { start, end } = this.resolvePeriod(resolvedPeriod);
 
-    const rentInPeriod = (
+    const expensesInPeriod = (
       await this.expenses().find({
         relations: { masterLease: true },
       })
     ).filter(
       (expense) =>
-        expense.source === ExpenseSource.CONTRACT &&
-        expense.billKind === ExpenseBillKind.RENT &&
         expense.status !== ExpenseStatus.VOID &&
         this.inPeriod(expense.billingDate, start, end) &&
         this.belongsToApartment(expense, apartmentId),
+    );
+    const rentInPeriod = expensesInPeriod.filter(
+      (expense) =>
+        expense.source === ExpenseSource.CONTRACT &&
+        expense.billKind === ExpenseBillKind.RENT,
     );
     const rentPayable = addMoney(
       ...rentInPeriod.map((expense) => expense.totalAmount),
@@ -179,12 +182,23 @@ export class ExpensesService {
       ...rentInPeriod.map((expense) => expense.paidAmount),
     );
 
+    const disbursements = await this.disbursements().find({
+      relations: { expense: { masterLease: true } },
+    });
+    const monthStart = dayjs.utc(start).subtract(8, 'hour').toDate();
+    const monthEnd = dayjs.utc(end).subtract(8, 'hour').toDate();
+    const totalPaid = addMoney(
+      ...disbursements
+        .filter(
+          (item) =>
+            item.paidAt >= monthStart &&
+            item.paidAt < monthEnd &&
+            this.belongsToApartment(item.expense, apartmentId),
+        )
+        .map((item) => item.amount),
+    );
     // 红冲语义：被红冲的原流水 reversedAt 非空、红冲单本身 reversalOfId 非空，两者都排除
-    const paidInPeriod = (
-      await this.disbursements().find({
-        relations: { expense: { masterLease: true } },
-      })
-    ).filter(
+    const paidInPeriod = disbursements.filter(
       (disbursement) =>
         disbursement.reversedAt === null &&
         disbursement.reversalOfId === null &&
@@ -211,6 +225,10 @@ export class ExpensesService {
 
     return {
       period: resolvedPeriod,
+      totalPayable: addMoney(
+        ...expensesInPeriod.map((item) => item.totalAmount),
+      ),
+      totalPaid,
       rent: { payable: rentPayable.toFixed(2), paid: rentPaid.toFixed(2) },
       utility: { paid: utilityPaid.toFixed(2) },
       other: { paid: otherPaid.toFixed(2) },
