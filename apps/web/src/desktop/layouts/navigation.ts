@@ -28,7 +28,6 @@ export const sections: NavigationSection[] = [
       { path: '/apartments', label: '公寓房间', detail: '公寓详情' },
       { path: '/landlords', label: '房东' },
       { path: '/master-leases', label: '拿房合同', detail: '合同详情' },
-      { path: '/investments', label: '投资测算' },
     ],
   },
   {

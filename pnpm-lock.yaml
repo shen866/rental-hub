@@ -161,9 +161,6 @@ importers:
       '@rental-hub/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@rental-hub/investment-model':
-        specifier: workspace:*
-        version: link:../../packages/investment-model
       '@tanstack/react-query':
         specifier: ^5.101.4
         version: 5.101.4(react@19.2.8)
@@ -210,9 +207,6 @@ importers:
       '@rental-hub/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@rental-hub/investment-model':
-        specifier: workspace:*
-        version: link:../../packages/investment-model
       '@tanstack/react-query':
         specifier: ^5.101.4
         version: 5.101.4(react@19.2.8)
@@ -265,8 +259,6 @@ importers:
       typescript:
         specifier: ^5.7.3
         version: 5.9.3
-
-  packages/investment-model: {}
 
 packages:
   '@angular-devkit/core@19.2.24':

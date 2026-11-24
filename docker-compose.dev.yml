@@ -50,11 +50,6 @@ services:
         - { action: sync, path: apps/api/src, target: /app/apps/api/src }
         - { action: sync, path: apps/web/src, target: /app/apps/web/src }
         - { action: sync, path: apps/mobile/src, target: /app/apps/mobile/src }
-        - {
-            action: sync,
-            path: packages/investment-model/src,
-            target: /app/packages/investment-model/src,
-          }
         - action: sync
           path: packages/api-client/src
           target: /app/packages/api-client/src

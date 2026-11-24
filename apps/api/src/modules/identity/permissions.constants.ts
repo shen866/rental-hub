@@ -24,8 +24,6 @@ export const PERMISSIONS = {
   WORK_ORDER_VIEW: 'work_order:view',
   WORK_ORDER_MANAGE: 'work_order:manage',
   REMINDER_VIEW: 'reminder:view',
-  INVESTMENT_VIEW: 'investment:view',
-  INVESTMENT_MANAGE: 'investment:manage',
   USER_MANAGE: 'user:manage',
   ROLE_MANAGE: 'role:manage',
   IMPORT_MANAGE: 'import:manage',

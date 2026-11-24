@@ -11,7 +11,7 @@
 - `apps/mobile`：React 19 + Vite 8 移动端 SPA（`@rental-hub/mobile`），使用 antd-mobile 5；与桌面端独立路由、UI 和构建
 - `packages/api-client`：由后端 OpenAPI 生成的 API 客户端与类型（orval + @tanstack/react-query，`@rental-hub/api-client`）
 
-业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、投资测算（收益计算）、数据迁移、初始化向导等。
+业务领域：公寓/房间、租客、租约、账单、抄表、收款、退房结算、业主（房东）、拿房合同（master-lease）、台账、数据迁移、初始化向导等。
 
 ## 目录结构
 

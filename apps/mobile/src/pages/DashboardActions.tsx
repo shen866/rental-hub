@@ -9,7 +9,6 @@ import {
   PayCircleOutline,
   SetOutline,
   TeamOutline,
-  UnorderedListOutline,
 } from 'antd-mobile-icons';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -67,12 +66,6 @@ const shortcuts = [
     path: '/landlords',
     icon: <TeamOutline />,
     permissions: ['landlord:view', 'landlord:manage'],
-  },
-  {
-    title: '投资测算',
-    path: '/investments',
-    icon: <UnorderedListOutline />,
-    permissions: ['investment:view', 'investment:manage'],
   },
 ];
 
