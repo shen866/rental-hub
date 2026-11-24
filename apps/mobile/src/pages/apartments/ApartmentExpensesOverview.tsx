@@ -1,5 +1,5 @@
 import ActionButton from '../../components/ActionButton';
-import { BillOutline, AddOutline } from 'antd-mobile-icons';
+import { BillOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -13,9 +13,9 @@ import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
 import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
-import ApartmentExpenseListItem from './ApartmentExpenseListItem';
+import ExpenseCard from '../expenses/ExpenseCard';
+import FloatingCreateButton from '../../components/FloatingCreateButton';
 import apartmentStyles from './apartment-detail.module.css';
-import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 展示当前公寓的费用记录并提供就地登记入口。 */
@@ -68,17 +68,6 @@ export default function ApartmentExpensesOverview({
               查看全部费用
             </ActionButton>
           )}
-          {canManage && (
-            <ActionButton
-              icon={<AddOutline />}
-              size="small"
-              color="primary"
-              fill="outline"
-              onClick={() => setManualOpen(true)}
-            >
-              登记支出
-            </ActionButton>
-          )}
         </div>
       }
     >
@@ -89,9 +78,10 @@ export default function ApartmentExpensesOverview({
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className={recordStyles.recordList}>
+          <div className={layoutStyles.entityList}>
             {expenses.map((expense) => (
-              <ApartmentExpenseListItem
+              <ExpenseCard
+                showBalance
                 key={expense.id}
                 expense={expense}
                 onOpen={() => setExpenseId(expense.id)}
@@ -105,6 +95,11 @@ export default function ApartmentExpensesOverview({
           expenseId={expenseId}
           onClose={() => setExpenseId(undefined)}
         />
+      )}
+      {canManage && (
+        <FloatingCreateButton onClick={() => setManualOpen(true)}>
+          登记支出
+        </FloatingCreateButton>
       )}
       {canManage && (
         <ManualExpensePopup
