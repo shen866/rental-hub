@@ -58,7 +58,11 @@ import {
 } from '../../apartments/entities/meter.entity';
 import { MetersService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
-import { CYCLE_MONTHS, Lease } from '../../leases/entities/lease.entity';
+import {
+  CYCLE_MONTHS,
+  Lease,
+  LeaseStatus,
+} from '../../leases/entities/lease.entity';
 import { isImportedLeaseManaged, LeaseQueryService } from '../../leases';
 import { BillingEngineService } from './billing-engine.service';
 import { Bill, BillStatus } from '../entities/bill.entity';
@@ -541,7 +545,12 @@ export class MeterReadingsService {
       })
     ).filter((bill) => {
       const lease = bill.lease;
-      if (!lease || !isImportedLeaseManaged(lease.importHandover)) return false;
+      if (
+        !lease ||
+        lease.status === LeaseStatus.HANDED_OVER ||
+        !isImportedLeaseManaged(lease.importHandover)
+      )
+        return false;
       if (query.leaseId) return bill.leaseId === query.leaseId;
       if (query.apartmentId && lease.room?.apartmentId !== query.apartmentId)
         return false;
@@ -711,6 +720,6 @@ export class MeterReadingsService {
     const lease = await this.leaseQueries.findById(leaseId, {
       room: { apartment: true },
     });
-    return lease ? [lease] : [];
+    return lease && lease.status !== LeaseStatus.HANDED_OVER ? [lease] : [];
   }
 }

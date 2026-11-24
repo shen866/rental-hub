@@ -3525,7 +3525,13 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
+              "enum": [
+                "HANDED_OVER",
+                "ACTIVE",
+                "PENDING_CHECKOUT",
+                "TERMINATED",
+                "RENEWING"
+              ]
             }
           },
           {
@@ -4105,7 +4111,7 @@
             "description": "作废后的验收单详情（含 VOID 结算单）"
           },
           "400": {
-            "description": "仅房东侧待结算或已结算的验收单可以作废"
+            "description": "验收单状态或结算流水不允许作废"
           },
           "404": {
             "description": "验收单不存在"
@@ -4116,7 +4122,7 @@
             "bearer": []
           }
         ],
-        "summary": "作废房东退房结算",
+        "summary": "作废无净现金的退房结算",
         "tags": ["Checkouts"]
       }
     },
@@ -4404,6 +4410,70 @@
         },
         "summary": "删除房东",
         "tags": ["Landlords"]
+      }
+    },
+    "/api/v1/staff/master-leases/{id}/handover": {
+      "get": {
+        "operationId": "MasterLeasesController_getHandover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementHandover"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
+      },
+      "post": {
+        "operationId": "MasterLeasesController_handover",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManagementHandoverDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ManagementHandover"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["MasterLeases"]
       }
     },
     "/api/v1/staff/master-leases": {
@@ -8841,6 +8911,7 @@
             "enum": [
               "DRAFT",
               "PENDING_PAYMENT",
+              "HANDED_OVER",
               "ACTIVE",
               "RENEWING",
               "TERMINATED",
@@ -11576,7 +11647,13 @@
           "status": {
             "type": "string",
             "description": "租约状态",
-            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
+            "enum": [
+              "HANDED_OVER",
+              "ACTIVE",
+              "PENDING_CHECKOUT",
+              "TERMINATED",
+              "RENEWING"
+            ]
           },
           "terminatedAt": {
             "format": "date-time",
@@ -11937,7 +12014,13 @@
           },
           "status": {
             "description": "租约状态",
-            "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"],
+            "enum": [
+              "HANDED_OVER",
+              "ACTIVE",
+              "PENDING_CHECKOUT",
+              "TERMINATED",
+              "RENEWING"
+            ],
             "type": "string"
           },
           "terminatedAt": {
@@ -12689,7 +12772,7 @@
             "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
           },
           "settlementBillIds": {
-            "description": "本次退租逐项费用单，在现场结算时结清。",
+            "description": "本次退租逐项费用单，原子作废与结清。",
             "type": "array",
             "items": {
               "type": "string"
@@ -12966,7 +13049,7 @@
             "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
           },
           "settlementBillIds": {
-            "description": "本次退租逐项费用单，在现场结算时结清。",
+            "description": "本次退租逐项费用单，原子作废与结清。",
             "type": "array",
             "items": {
               "type": "string"
@@ -13169,6 +13252,135 @@
             "type": "string"
           }
         }
+      },
+      "HandoverBill": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "periodStart": {
+            "type": "string"
+          },
+          "periodEnd": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "paidAmount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ref",
+          "name",
+          "periodStart",
+          "periodEnd",
+          "amount",
+          "paidAmount",
+          "status"
+        ]
+      },
+      "HandoverLease": {
+        "type": "object",
+        "properties": {
+          "leaseRef": {
+            "type": "string"
+          },
+          "roomNo": {
+            "type": "string"
+          },
+          "tenantName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "roomDeposit": {
+            "type": "number"
+          },
+          "keyDeposit": {
+            "type": "number"
+          },
+          "unallocatedAmount": {
+            "type": "number"
+          },
+          "bills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverBill"
+            }
+          }
+        },
+        "required": [
+          "leaseRef",
+          "roomNo",
+          "tenantName",
+          "status",
+          "roomDeposit",
+          "keyDeposit",
+          "unallocatedAmount",
+          "bills"
+        ]
+      },
+      "ManagementHandover": {
+        "type": "object",
+        "properties": {
+          "masterLeaseId": {
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "operatorId": {
+            "type": "string"
+          },
+          "handedOverAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "leases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HandoverLease"
+            }
+          }
+        },
+        "required": [
+          "masterLeaseId",
+          "recipient",
+          "note",
+          "operatorId",
+          "handedOverAt",
+          "leases"
+        ]
+      },
+      "ManagementHandoverDto": {
+        "type": "object",
+        "properties": {
+          "recipient": {
+            "type": "string",
+            "description": "实际接手房东姓名。",
+            "maxLength": 100,
+            "pattern": "\\S"
+          },
+          "note": {
+            "type": "string",
+            "description": "欠租、预收及押金的交割约定。",
+            "maxLength": 2000
+          }
+        },
+        "required": ["recipient"]
       },
       "PaginatedMasterLease": {
         "type": "object",

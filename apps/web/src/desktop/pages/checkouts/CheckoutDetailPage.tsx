@@ -53,8 +53,9 @@ export default function CheckoutDetailPage() {
   const isTenantSide = !!checkout.leaseId;
   const settlement = checkout.settlement ?? null;
   const canVoid =
-    !isTenantSide &&
-    (checkout.status === 'SETTLED' || checkout.status === 'INSPECTED');
+    (checkout.status === 'SETTLED' &&
+      (!isTenantSide || settlement?.settlementNetAmount === 0)) ||
+    (!isTenantSide && checkout.status === 'INSPECTED');
   const early = checkout.settlement?.isEarly ?? isEarlyTermination(checkout);
   const isVoided = checkout.status === 'VOID';
   const endDate =

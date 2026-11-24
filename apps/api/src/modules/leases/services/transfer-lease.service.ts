@@ -1,3 +1,4 @@
+import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import { Lease } from '../entities/lease.entity';
 import {
@@ -32,7 +33,7 @@ export class TransferLeaseService {
 
   /** 周期末换房共用事务：房租押金结转，钥匙押金单独结算。 */
   async execute(leaseId: string, dto: TransferLeaseDto, operatorId: string) {
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       // 统一按上游合同→旧租约加锁，避免换房与合同编辑/续租形成反向锁序。
       const targetRoom = await manager.getRepository(Room).findOne({
         where: { id: dto.targetRoomId },
@@ -71,7 +72,7 @@ export class TransferLeaseService {
         );
       if (dto.rentSettlementMode === RentSettlementMode.DAILY)
         throw new BadRequestException('周期末换房按月结算，不支持转日租');
-      const checkout = await this.checkout.terminateLease(
+      const checkout = await this.checkout.terminateInTransaction(
         leaseId,
         {
           ...dto,
@@ -82,6 +83,8 @@ export class TransferLeaseService {
         operatorId,
         manager,
       );
+      if (checkout instanceof ManualSettlementRequiredException)
+        return checkout;
       const renewal = await this.renew.signTransferLease(
         leaseId,
         {
@@ -96,6 +99,8 @@ export class TransferLeaseService {
       await this.charges.transfer(leaseId, renewal.leaseId, manager);
       return { checkout, renewal };
     });
+    if (result instanceof ManualSettlementRequiredException) throw result;
+    return result;
   }
 }
 

@@ -210,7 +210,7 @@ describe('租约变更和资金回退', () => {
   });
 
   it.each([0, 1000])(
-    '退房结算含 %i 元定损，重复冲正或作废不能改变已结算的房态和资金',
+    '退房结算含 %i 元定损，验证无净收付时可以作废',
     async (damageDeduction) => {
       const f = await createPaidLease(app, headers);
       const before = await state(f.id);
@@ -245,8 +245,18 @@ describe('租约变更和资金回退', () => {
           .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
           .set(headers)
           .send({ reason: '退房日期登记错误' });
-      await cancel().expect(400);
-      expect(await state(f.id)).toEqual(settled);
+      if (damageDeduction === 0) {
+        await cancel().expect(400);
+        expect(await state(f.id)).toEqual(settled);
+      } else {
+        await cancel().expect(201);
+        const restored = await state(f.id);
+        expect(restored.lease.status).toBe('ACTIVE');
+        expect(restored.room.status).toBe('OCCUPIED');
+        expect(restored.cash).toEqual(before.cash);
+        expect(restored.deposits[0].refundedAmount).toBe(0);
+        expect(restored.settlements[0].status).toBe('VOID');
+      }
     },
   );
 });
