@@ -17,6 +17,11 @@
   font-size: var(--field-font-size);
 }
 
+:root .fieldInput {
+  height: var(--field-height);
+  padding-block: 0;
+}
+
 :root :is(.fieldInput, .fieldTextarea) {
   --font-size: var(--field-font-size);
   --placeholder-color: var(--field-placeholder);
@@ -75,7 +80,6 @@
 
 :root .fieldTrigger.fieldTriggerText {
   width: auto;
-  min-height: 44px;
   padding-inline: 4px;
   border: 0;
   background-color: transparent;
@@ -97,7 +101,8 @@
   --border: 1px solid var(--field-border);
   --checked-border: 1px solid var(--field-focus);
   --border-radius: var(--field-radius);
-  --padding: 7px var(--field-padding);
+  --padding: 7px var(--selector-padding-inline, var(--field-padding));
+  line-height: calc(var(--field-height) - 16px);
   --gap: 8px;
   font-size: var(--field-font-size);
 }

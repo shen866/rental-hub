@@ -1,8 +1,4 @@
 .searchRow {
-  --field-height: 36px;
-  --field-font-size: 13px;
-  --field-radius: 8px;
-  --field-padding: 8px;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -13,6 +9,6 @@
   background: transparent;
   color: var(--muted);
   cursor: pointer;
-  min-height: 44px;
-  font-size: 13px;
+  min-height: var(--field-height);
+  font-size: var(--field-font-size);
 }

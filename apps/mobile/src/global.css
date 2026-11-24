@@ -31,10 +31,10 @@ html:root {
     var(--nav-height) + var(--nav-vertical-padding) +
       var(--nav-safe-area-bottom)
   );
-  --field-height: 44px;
-  --field-radius: 10px;
-  --field-padding: 10px;
-  --field-font-size: 14px;
+  --field-height: 36px;
+  --field-font-size: 13px;
+  --field-radius: 8px;
+  --field-padding: 8px;
   --field-surface: var(--surface);
   --field-border: #8997a5;
   --field-placeholder: var(--adm-color-weak);

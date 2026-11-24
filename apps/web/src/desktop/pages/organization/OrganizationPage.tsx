@@ -235,7 +235,6 @@ export default function OrganizationPage() {
         ) : (
           <Space size="small">
             <Select
-              size="small"
               placeholder="请选择角色"
               style={{ width: 140 }}
               options={roleOptions}

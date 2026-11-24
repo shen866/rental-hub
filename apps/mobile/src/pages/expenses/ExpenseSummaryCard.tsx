@@ -23,13 +23,7 @@ export default function ExpenseSummaryCard({
     <Section
       title="应付汇总"
       className={financeSummaryStyles.financeSummaryCard}
-      extra={
-        <MonthField
-          className={financeSummaryStyles.monthField}
-          value={period}
-          onChange={setPeriod}
-        />
-      }
+      extra={<MonthField value={period} onChange={setPeriod} />}
     >
       <AsyncContent
         className={financeSummaryStyles.stateContainer}
