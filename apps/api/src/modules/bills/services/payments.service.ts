@@ -29,7 +29,7 @@ import {
 } from '../../../common/utils/money.util';
 import { allocatePayment, sumTotalRemaining } from './allocation';
 import { DepositStatus } from '../../leases/entities/deposit.entity';
-import { Lease } from '../../leases/entities/lease.entity';
+import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
 import {
   DepositService,
   isImportedLeaseManaged,
@@ -138,11 +138,13 @@ export class PaymentsService {
     return (manager ?? this.dataSource).getRepository(PaymentRefund);
   }
 
-  private lockLease(leaseId: string, manager: EntityManager) {
-    return manager.getRepository(Lease).findOne({
+  private async lockLease(leaseId: string, manager: EntityManager) {
+    const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
+    if (lease?.status === LeaseStatus.HANDED_OVER)
+      throw new BadRequestException('租约已交割，不能登记收退');
   }
 
   private findTransaction(transactionId: string, manager?: EntityManager) {

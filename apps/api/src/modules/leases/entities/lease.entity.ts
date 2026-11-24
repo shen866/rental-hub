@@ -38,6 +38,7 @@ export const CYCLE_MONTHS: Record<RentCycle, number> = {
 export enum LeaseStatus {
   DRAFT = 'DRAFT',
   PENDING_PAYMENT = 'PENDING_PAYMENT',
+  HANDED_OVER = 'HANDED_OVER',
   ACTIVE = 'ACTIVE',
   RENEWING = 'RENEWING',
   /**
@@ -52,6 +53,10 @@ export enum LeaseStatus {
   RENEWED = 'RENEWED',
   VOID = 'VOID',
 }
+
+/** 移交后原有账务只供查阅。 */
+export const isHandedOver = (lease?: Pick<Lease, 'status'> | null) =>
+  lease?.status === LeaseStatus.HANDED_OVER;
 
 /**
  * 「不定期租约」= 无固定结束日（F-21 自动续租后的形态）：

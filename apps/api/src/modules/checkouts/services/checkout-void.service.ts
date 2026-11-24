@@ -53,6 +53,15 @@ export class CheckoutVoidService {
     await this.dataSource.transaction(async (manager) => {
       // 锁定验收单行后再校验状态，拦截并发重复作废（否则押金退付流水会被双倍负冲）
       const checkout = await manager.getRepository(Checkout).findOne({
+        select: {
+          id: true,
+          leaseId: true,
+          masterLeaseId: true,
+          status: true,
+          createdAt: true,
+          settlementBillIds: true,
+          depositBillSnapshots: true,
+        },
         where: { id },
         lock: { mode: 'pessimistic_write' },
       });
@@ -129,6 +138,10 @@ export class CheckoutVoidService {
       manager,
     );
     await this.depositService.reverseCheckoutRefunds(checkout.id, manager);
+    await this.settlementBills.restoreDepositBills(
+      checkout.depositBillSnapshots ?? [],
+      manager,
+    );
     await this.keyDeposits.reverseCheckout(checkout.id, manager);
   }
 

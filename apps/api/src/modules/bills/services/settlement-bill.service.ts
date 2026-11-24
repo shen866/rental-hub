@@ -3,6 +3,7 @@ import { EntityManager, In } from 'typeorm';
 import { addMoney, subMoney } from '../../../common/utils/money.util';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
+import type { DepositBillSnapshot } from '../../checkouts/entities/checkout.entity';
 import { Deposit } from '../../leases/entities/deposit.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { Bill, BillSource, BillStatus } from '../entities/bill.entity';
@@ -164,7 +165,7 @@ export class SettlementBillService {
   async reconcileDepositBillForCheckout(
     deposit: Deposit,
     manager: EntityManager,
-  ): Promise<void> {
+  ): Promise<DepositBillSnapshot | undefined> {
     if (!deposit.billId) return;
     const bill = await manager.getRepository(Bill).findOne({
       where: { id: deposit.billId },
@@ -177,6 +178,11 @@ export class SettlementBillService {
       )
     )
       return;
+    const snapshot = {
+      billId: bill.id,
+      totalAmount: bill.totalAmount,
+      amountLockedAt: bill.amountLockedAt?.toISOString() ?? null,
+    };
     const cash = addMoney(
       bill.openingPaidAmount ?? 0,
       ...(bill.allocations ?? []).map((allocation) => allocation.amount),
@@ -185,5 +191,23 @@ export class SettlementBillService {
       .getRepository(Bill)
       .update(bill.id, { totalAmount: Math.max(0, cash) });
     await this.paymentsService.refreshBillTotals(bill.id, manager);
+    return snapshot;
+  }
+
+  /** 恢复原额后重新核对现有核销，撤销仅因退租收敛产生的金额锁。 */
+  async restoreDepositBills(
+    snapshots: DepositBillSnapshot[],
+    manager: EntityManager,
+  ) {
+    for (const snapshot of snapshots) {
+      await manager.getRepository(Bill).update(snapshot.billId, {
+        totalAmount: snapshot.totalAmount,
+        amountLockedAt: snapshot.amountLockedAt
+          ? new Date(snapshot.amountLockedAt)
+          : null,
+        status: BillStatus.UNPAID,
+      });
+      await this.paymentsService.refreshBillTotals(snapshot.billId, manager);
+    }
   }
 }
