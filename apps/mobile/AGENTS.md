@@ -9,6 +9,7 @@
 
 ## 实现规则
 
+- 修改移动端页面与交互前，参阅[移动端 UI 规范](UI-GUIDELINES.md)。
 - 数据请求使用生成式 React Query hooks；生成层未提供 mutation hook 时，用 `useMutation` 调用生成的请求函数，不手写 URL。
 - 移动端卡片列表不使用页码、上一页/下一页分页组件；数据较多时使用滚动加载，切换筛选条件后重新加载；滚动列表通过通用 Hook 组合 TanStack Query 的 useInfiniteQuery 与生成的请求函数、缓存键。
 - 优先使用 antd-mobile 组件；禁止重造已有交互组件、使用 `.adm-*` 内部选择器或 `!important`。

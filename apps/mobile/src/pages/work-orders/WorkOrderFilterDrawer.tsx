@@ -1,14 +1,21 @@
-import { Button, Popup } from 'antd-mobile';
-import { FilterOutline } from 'antd-mobile-icons';
+import {
+  CheckOutline,
+  CloseOutline,
+  FilterOutline,
+  UndoOutline,
+} from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import PickerField from '../../components/PickerField';
+import { Popup } from 'antd-mobile';
 import { useId, useState } from 'react';
 import {
   workOrderTypeOptions,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
 import { Selector } from '../../components/FieldControls';
+import popupStyles from '../../styles/popup.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import WorkOrderApartmentPicker from './WorkOrderApartmentPicker';
-import styles from './WorkOrderFilterDrawer.module.css';
 
 export type WorkOrderFilters = {
   type?: WorkOrderDto['type'];
@@ -29,7 +36,7 @@ const scopeOptions: {
   { value: 'CLOSED', label: '已完成' },
 ];
 
-/** 在右侧抽屉暂存筛选条件，应用后统一更新工单列表。 */
+/** 在筛选面板暂存筛选条件，应用后统一更新工单列表。 */
 export default function WorkOrderFilterDrawer({
   filters,
   canViewApartments,
@@ -49,7 +56,8 @@ export default function WorkOrderFilterDrawer({
 
   return (
     <>
-      <Button
+      <ActionButton
+        icon={<FilterOutline />}
         size="small"
         color={count ? 'primary' : 'default'}
         fill="outline"
@@ -60,18 +68,17 @@ export default function WorkOrderFilterDrawer({
           setVisible(true);
         }}
       >
-        <FilterOutline /> {count ? `筛选 (${count})` : '筛选'}
-      </Button>
+        {count ? `筛选 (${count})` : '筛选'}
+      </ActionButton>
       <Popup
-        position="right"
         visible={visible}
         onClose={close}
         onMaskClick={close}
-        bodyClassName={styles.workOrderFilterPanel}
+        bodyClassName={popupStyles.bottomSheetBody}
         destroyOnClose
       >
         <form
-          className={styles.workOrderFilterForm}
+          className={popupStyles.filterForm}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -81,17 +88,22 @@ export default function WorkOrderFilterDrawer({
             close();
           }}
         >
-          <div className={styles.workOrderFilterHeading}>
+          <div className={popupStyles.filterHeading}>
             <h2 id={titleId}>工单筛选</h2>
-            <Button size="small" fill="none" onClick={close}>
+            <ActionButton
+              icon={<CloseOutline />}
+              size="small"
+              fill="none"
+              onClick={close}
+            >
               关闭
-            </Button>
+            </ActionButton>
           </div>
-          <div className={styles.workOrderFilterFields}>
+          <div className={popupStyles.filterFields}>
             <div className={layoutStyles.dateFilterField}>
               <span className={layoutStyles.formFieldLabel}>工单类型</span>
-              <Selector
-                columns={2}
+              <PickerField
+                title="选择工单类型"
                 options={typeOptions}
                 value={[draft.type ?? 'ALL']}
                 onChange={([type]) =>
@@ -131,13 +143,17 @@ export default function WorkOrderFilterDrawer({
               </div>
             )}
           </div>
-          <div className={styles.workOrderFilterActions}>
-            <Button fill="outline" onClick={() => setDraft({})}>
+          <div className={popupStyles.filterActions}>
+            <ActionButton
+              icon={<UndoOutline />}
+              fill="none"
+              onClick={() => setDraft({})}
+            >
               重置
-            </Button>
-            <Button color="primary" type="submit">
+            </ActionButton>
+            <ActionButton icon={<CheckOutline />} color="primary" type="submit">
               应用筛选
-            </Button>
+            </ActionButton>
           </div>
         </form>
       </Popup>

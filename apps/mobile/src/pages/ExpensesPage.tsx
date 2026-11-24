@@ -1,10 +1,15 @@
+import ActionButton from '../components/ActionButton';
+import {
+  AddOutline,
+  CheckOutline,
+  CloseOutline,
+  CollectMoneyOutline,
+} from 'antd-mobile-icons';
 import FinanceSummaryAction from '../components/FinanceSummaryAction';
-import { AddOutline } from 'antd-mobile-icons';
-import styles from './ExpensesPage.module.css';
 import ModuleHeader from '../components/ModuleHeader';
 import useCardList from '../hooks/useCardList';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../components/FieldControls';
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,7 +27,8 @@ import {
   type ExpensesControllerListView,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import ExpenseApartmentFilter from './expenses/ExpenseApartmentFilter';
+import EntityPicker from '../components/EntityPicker';
+import PickerField from '../components/PickerField';
 import ExpenseCard from './expenses/ExpenseCard';
 import Section from '../components/Section';
 import StatusFilter from '../components/StatusFilter';
@@ -238,21 +244,20 @@ export default function ExpensesPage() {
 
   const canCreate = canManage && canViewApartments;
   const createButton = canCreate && (
-    <div className={styles.floatingAction}>
-      <Button
-        color="primary"
-        shape="rounded"
-        onClick={() => openAction('manual')}
-      >
-        <AddOutline aria-hidden="true" /> 登记支出
-      </Button>
-    </div>
+    <ActionButton
+      icon={<AddOutline />}
+      size="small"
+      color="primary"
+      onClick={() => openAction('manual')}
+    >
+      登记支出
+    </ActionButton>
   );
 
   if (!canView) {
     return (
       <div className={layoutStyles.page}>
-        <ModuleHeader module="finance" />
+        <ModuleHeader module="finance" right={createButton} />
         <Section>
           <p className={layoutStyles.emptyHint}>
             {canCreate
@@ -260,7 +265,6 @@ export default function ExpensesPage() {
               : '当前账号没有查看应付记录的权限。'}
           </p>
         </Section>
-        {createButton}
         {manualExpensePopup}
       </div>
     );
@@ -268,23 +272,12 @@ export default function ExpensesPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader
-        module="finance"
-        right={
+      <ModuleHeader module="finance" right={createButton} />
+      <div className={layoutStyles.listContent}>
+        <div className={layoutStyles.listFilters}>
           <FinanceSummaryAction label="应付汇总">
             <ExpenseSummaryCard apartmentId={apartmentId} />
           </FinanceSummaryAction>
-        }
-      />
-      <div
-        className={[
-          layoutStyles.listContent,
-          canCreate && styles.withFloatingAction,
-        ]
-          .filter(Boolean)
-          .join(' ')}
-      >
-        <div className={layoutStyles.filterPanel}>
           <StatusFilter
             options={views.map((item) => ({
               value: item.key,
@@ -296,35 +289,45 @@ export default function ExpensesPage() {
             onChange={changeView}
           />
           {(activeView === 'TODO' || canViewApartments || masterLeaseId) && (
-            <div className={styles.apartmentFilters}>
+            <>
               {activeView === 'TODO' && (
-                <select
-                  aria-label="待处理类型"
-                  className={styles.pendingType}
-                  value={view}
-                  onChange={(event) => changeView(event.target.value)}
-                >
-                  <option value="TODO">全部待处理</option>
-                  <option value="UNPAID">待付款</option>
-                  <option value="PENDING">待补录账单</option>
-                </select>
+                <PickerField
+                  title="待处理类型"
+                  triggerVariant="text"
+                  options={[
+                    { value: 'TODO', label: '全部待处理' },
+                    { value: 'UNPAID', label: '待付款' },
+                    { value: 'PENDING', label: '待补录账单' },
+                  ]}
+                  value={[view]}
+                  onChange={([next]) => changeView(next)}
+                />
               )}
               {canViewApartments && (
-                <ExpenseApartmentFilter
+                <EntityPicker
+                  title="筛选公寓"
+                  placeholder="全部公寓"
+                  triggerVariant="text"
+                  clearable
                   options={apartmentOptions}
-                  value={apartmentId}
-                  onChange={changeApartment}
+                  value={apartmentId ? [apartmentId] : []}
+                  onChange={([id]) => changeApartment(id)}
                   loading={apartments.isLoading}
                   error={apartments.error}
                   onRetry={() => void apartments.refetch()}
                 />
               )}
               {(apartmentId || masterLeaseId) && (
-                <Button size="small" onClick={() => changeApartment()}>
+                <ActionButton
+                  icon={<CloseOutline />}
+                  fill="none"
+                  size="small"
+                  onClick={() => changeApartment()}
+                >
                   清除筛选
-                </Button>
+                </ActionButton>
               )}
-            </div>
+            </>
           )}
         </div>
         <AsyncContent
@@ -346,7 +349,6 @@ export default function ExpensesPage() {
         <CardListLoader query={query} />
       </div>
 
-      {createButton}
       {manualExpensePopup}
       <Popup
         visible={
@@ -379,7 +381,8 @@ export default function ExpensesPage() {
                 }}
                 onFinish={submitPay}
                 footer={
-                  <Button
+                  <ActionButton
+                    icon={<CollectMoneyOutline />}
                     block
                     color="primary"
                     type="submit"
@@ -387,7 +390,7 @@ export default function ExpensesPage() {
                     disabled={pay.isPending}
                   >
                     确认付款
-                  </Button>
+                  </ActionButton>
                 }
               >
                 <Form.Item
@@ -424,7 +427,8 @@ export default function ExpensesPage() {
                 }}
                 onFinish={submitRecovery}
                 footer={
-                  <Button
+                  <ActionButton
+                    icon={<CheckOutline />}
                     block
                     color="primary"
                     type="submit"
@@ -432,7 +436,7 @@ export default function ExpensesPage() {
                     disabled={recover.isPending}
                   >
                     确认追回
-                  </Button>
+                  </ActionButton>
                 }
               >
                 <Form.Item
@@ -468,7 +472,8 @@ export default function ExpensesPage() {
               <Form
                 onFinish={submitUtilityBill}
                 footer={
-                  <Button
+                  <ActionButton
+                    icon={<CheckOutline />}
                     block
                     color="primary"
                     type="submit"
@@ -476,7 +481,7 @@ export default function ExpensesPage() {
                     disabled={recordUtilityBill.isPending}
                   >
                     保存外部账单
-                  </Button>
+                  </ActionButton>
                 }
               >
                 <Form.Item

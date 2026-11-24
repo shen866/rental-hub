@@ -1,6 +1,8 @@
+import ActionButton from '../../components/ActionButton';
+import { CollectMoneyOutline } from 'antd-mobile-icons';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { ActionSheet, Button, Form, Popup, Toast } from 'antd-mobile';
+import { ActionSheet, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -208,7 +210,8 @@ export default function LeaseBillGroups({
               }}
               onFinish={submit}
               footer={
-                <Button
+                <ActionButton
+                  icon={<CollectMoneyOutline />}
                   block
                   color="primary"
                   type="submit"
@@ -216,7 +219,7 @@ export default function LeaseBillGroups({
                   disabled={mutation.isPending}
                 >
                   确认收款
-                </Button>
+                </ActionButton>
               }
             >
               <Form.Item
@@ -237,6 +240,7 @@ export default function LeaseBillGroups({
                 rules={[{ required: true }]}
               >
                 <Selector
+                  columns={3}
                   options={Object.entries(paymentMethodLabels).map(
                     ([value, label]) => ({ value, label }),
                   )}

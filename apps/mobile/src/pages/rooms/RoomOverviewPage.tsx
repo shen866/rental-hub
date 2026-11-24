@@ -1,10 +1,8 @@
 import {
   getRoomsControllerListQueryKey,
   roomsControllerList,
-  type Room,
 } from '@rental-hub/api-client';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
@@ -12,7 +10,6 @@ import PageHeader from '../../components/PageHeader';
 import useCardList from '../../hooks/useCardList';
 import { today } from '../../lib/format';
 import { hasPermission } from '../../lib/permissions';
-import LeaseCreatePopup from './LeaseCreatePopup';
 import RoomOverviewFilterDrawer, {
   type RoomOverviewFilters,
 } from './RoomOverviewFilterDrawer';
@@ -27,7 +24,7 @@ export default function RoomOverviewPage() {
   const canCreateLease =
     hasPermission(user, 'room:view') && hasPermission(user, 'lease:manage');
   const canViewApartments = hasPermission(user, 'apartment:view');
-  const [selectedRoom, setSelectedRoom] = useState<Room>();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const availableFrom = params.get('availableFrom') || undefined;
   const availableTo = availableFrom
@@ -83,19 +80,17 @@ export default function RoomOverviewPage() {
             emptyDescription="没有符合当前筛选条件的可出租房间"
             onRetry={() => void rooms.refetch()}
           >
-            <RoomOverviewGroups rooms={items} onOpen={setSelectedRoom} />
+            <RoomOverviewGroups
+              rooms={items}
+              onOpen={(room) =>
+                void navigate({
+                  pathname: `/rooms/${room.id}/lease/new`,
+                  search: params.toString(),
+                })
+              }
+            />
           </AsyncContent>
           <CardListLoader query={rooms} />
-          {selectedRoom && (
-            <LeaseCreatePopup
-              room={selectedRoom}
-              roomId={selectedRoom.id}
-              initialStartDate={availableFrom}
-              initialEndDate={availableTo}
-              visible
-              onClose={() => setSelectedRoom(undefined)}
-            />
-          )}
         </>
       )}
     </div>

@@ -1,4 +1,13 @@
-import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import {
+  UnorderedListOutline,
+  RedoOutline,
+  EditSOutline,
+  CollectMoneyOutline,
+  UndoOutline,
+  StopOutline,
+} from 'antd-mobile-icons';
+import { Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
@@ -115,13 +124,19 @@ export default function BillActions({
         className={`${layoutStyles.inlineActions} ${popupStyles.popupSection}`}
       >
         {canManage && bill.status === 'PENDING' && (
-          <Button color="primary" onClick={() => onAction('meter')}>
+          <ActionButton
+            icon={<UnorderedListOutline />}
+            color="primary"
+            onClick={() => onAction('meter')}
+          >
             录入水电读数
-          </Button>
+          </ActionButton>
         )}
         {canRetryBilling && (
-          <Button
+          <ActionButton
+            icon={<RedoOutline />}
             color="primary"
+            fill="outline"
             loading={retryBilling.isPending}
             disabled={retryBilling.isPending}
             onClick={async () => {
@@ -135,25 +150,40 @@ export default function BillActions({
             }}
           >
             重新出账
-          </Button>
+          </ActionButton>
         )}
         {adjustable && (
-          <Button color="primary" onClick={() => setAdjusting(true)}>
+          <ActionButton
+            icon={<EditSOutline />}
+            color="primary"
+            fill="outline"
+            onClick={() => setAdjusting(true)}
+          >
             {canCreateBillDifference(bill) ? '开具差额调整单' : '调整账单金额'}
-          </Button>
+          </ActionButton>
         )}
         {canManage && collectible && (
-          <Button color="primary" onClick={() => onAction('payment')}>
+          <ActionButton
+            icon={<CollectMoneyOutline />}
+            color="primary"
+            fill={bill.status === 'PENDING' ? 'outline' : 'solid'}
+            onClick={() => onAction('payment')}
+          >
             收款
-          </Button>
+          </ActionButton>
         )}
         {canManage && refundable && (
-          <Button color="danger" onClick={() => onAction('refund')}>
+          <ActionButton
+            icon={<UndoOutline />}
+            color="danger"
+            onClick={() => onAction('refund')}
+          >
             登记退付
-          </Button>
+          </ActionButton>
         )}
         {canVoid && voidable && (
-          <Button
+          <ActionButton
+            icon={<StopOutline />}
             color="danger"
             fill="outline"
             loading={voidMutation.isPending}
@@ -177,16 +207,17 @@ export default function BillActions({
             }}
           >
             作废账单
-          </Button>
+          </ActionButton>
         )}
         {canWriteOff && writeOffable && (
-          <Button
+          <ActionButton
+            icon={<CollectMoneyOutline />}
             color="danger"
             fill="outline"
             onClick={() => setWritingOff(true)}
           >
             核销尾款
-          </Button>
+          </ActionButton>
         )}
       </div>
       {canManage && (
@@ -219,7 +250,8 @@ export default function BillActions({
                 })
               }
               footer={
-                <Button
+                <ActionButton
+                  icon={<CollectMoneyOutline />}
                   block
                   color="danger"
                   type="submit"
@@ -227,7 +259,7 @@ export default function BillActions({
                   disabled={writeOffMutation.isPending}
                 >
                   确认核销
-                </Button>
+                </ActionButton>
               }
             >
               <Form.Item

@@ -1,4 +1,5 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { RightOutline, UndoOutline } from 'antd-mobile-icons';
 import { useSearchParams } from 'react-router-dom';
 import {
   checkoutsControllerList,
@@ -6,7 +7,6 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import CardListLoader from '../../components/CardListLoader';
-import { RightOutline } from 'antd-mobile-icons';
 import recordStyles from '../../styles/record.module.css';
 import Section from '../../components/Section';
 import StatusTag from '../../components/StatusTag';
@@ -54,9 +54,14 @@ export default function ContractCheckouts({
         <Section
           title="退房结算"
           extra={
-            <Button size="small" fill="none" onClick={() => selectCheckout()}>
+            <ActionButton
+              icon={<UndoOutline />}
+              size="small"
+              fill="none"
+              onClick={() => selectCheckout()}
+            >
               返回退房记录
-            </Button>
+            </ActionButton>
           }
         >
           {null}

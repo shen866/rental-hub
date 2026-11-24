@@ -4,10 +4,8 @@
 }
 
 .financeSummaryCard .descriptionGrid {
-  grid-template-columns: repeat(4, minmax(max-content, 1fr));
-  column-gap: 8px;
-  overflow-x: auto;
-  white-space: nowrap;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .financeSummaryCard .descriptionGrid dt {
@@ -24,11 +22,7 @@
 }
 
 .summaryButton {
-  padding: 4px 0 4px 12px;
-  border: 0;
-  background: transparent;
-  color: var(--adm-color-primary);
-  cursor: pointer;
+  min-height: var(--field-height);
 }
 .summaryPanel {
   padding: 44px var(--page-gutter) calc(16px + env(safe-area-inset-bottom, 0px));

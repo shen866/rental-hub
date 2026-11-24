@@ -1,3 +1,5 @@
+import ActionButton from '../../components/ActionButton';
+import { EditSOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { Button, List, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -68,9 +70,13 @@ export default function MasterMeterHistory({
                 description={reading.correctionNote ?? reading.note}
                 extra={
                   canManage && (
-                    <Button size="small" onClick={() => setEditing(reading)}>
+                    <ActionButton
+                      icon={<EditSOutline />}
+                      size="small"
+                      onClick={() => setEditing(reading)}
+                    >
                       更正
-                    </Button>
+                    </ActionButton>
                   )
                 }
               >

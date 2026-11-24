@@ -1,6 +1,6 @@
-import { Button } from 'antd-mobile';
-import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import ActionButton from '../../components/ActionButton';
+import { FileOutline, UndoOutline } from 'antd-mobile-icons';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getMasterLeasesControllerListQueryKey,
@@ -20,7 +20,8 @@ import { masterLeaseStatusLabels } from '../../lib/labels';
 import { hasPermission } from '../../lib/permissions';
 import layoutStyles from '../../styles/layout.module.css';
 import MasterLeaseDetails from './MasterLeaseDetails';
-import MasterLeaseSignPopup from './MasterLeaseSignPopup';
+import MasterLeaseSignForm from './MasterLeaseSignForm';
+import PageHeader from '../../components/PageHeader';
 
 const PAGE_SIZE = 20;
 
@@ -37,8 +38,10 @@ function contractOption(lease: MasterLease) {
 /** 优先展示公寓当前合同，并支持在同一页签查看历史合同。 */
 export default function ApartmentMasterLeases({
   apartment,
+  workflow,
 }: {
   apartment: Apartment;
+  workflow?: { back: string; close: () => void };
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -46,7 +49,7 @@ export default function ApartmentMasterLeases({
   const canSign =
     hasPermission(user, 'master_lease:manage') &&
     hasPermission(user, 'landlord:view');
-  const [signing, setSigning] = useState(false);
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const list = useCardList(
     masterLeasesControllerList,
@@ -96,6 +99,43 @@ export default function ApartmentMasterLeases({
     );
   };
 
+  if (workflow) {
+    if (canRecord)
+      return (
+        <MasterLeaseSignForm
+          apartmentId={apartment.id}
+          back={workflow.back}
+          onClose={workflow.close}
+          onSuccess={async () => {
+            await queryClient.invalidateQueries();
+            void navigate(workflow.back, { replace: true });
+          }}
+        />
+      );
+    return (
+      <>
+        <PageHeader
+          title="录入拿房合同"
+          back={workflow.back}
+          onBack={workflow.close}
+        />
+        {canSign && canView && !list.isSuccess ? (
+          <AsyncContent
+            loading={list.isLoading}
+            error={list.error}
+            onRetry={() => void list.refetch()}
+          >
+            {null}
+          </AsyncContent>
+        ) : (
+          <p className={layoutStyles.emptyHint}>
+            当前公寓或账号无法录入拿房合同。
+          </p>
+        )}
+      </>
+    );
+  }
+
   return (
     <div className={layoutStyles.listContent}>
       {showControls && (
@@ -103,13 +143,18 @@ export default function ApartmentMasterLeases({
           title={canSwitch ? '合同记录' : '拿房合同'}
           extra={
             canRecord && (
-              <Button
+              <ActionButton
+                icon={<FileOutline />}
                 size="small"
                 color="primary"
-                onClick={() => setSigning(true)}
+                onClick={() =>
+                  void navigate(`/apartments/${apartment.id}/contracts/new`, {
+                    state: 'apartment-detail',
+                  })
+                }
               >
                 录入合同
-              </Button>
+              </ActionButton>
             )
           }
         >
@@ -137,14 +182,15 @@ export default function ApartmentMasterLeases({
                   listFooter={<CardListLoader query={list} />}
                 />
               ) : requestedId && !lease && !details.isLoading ? (
-                <Button
+                <ActionButton
+                  icon={<UndoOutline />}
                   size="small"
                   fill="none"
                   color="primary"
                   onClick={() => selectContract()}
                 >
                   返回默认合同
-                </Button>
+                </ActionButton>
               ) : null}
             </AsyncContent>
           )}
@@ -166,17 +212,6 @@ export default function ApartmentMasterLeases({
             />
           )}
         </AsyncContent>
-      )}
-      {canSign && (
-        <MasterLeaseSignPopup
-          apartmentId={apartment.id}
-          visible={signing}
-          onClose={() => setSigning(false)}
-          onSuccess={async () => {
-            await queryClient.invalidateQueries();
-            selectContract();
-          }}
-        />
       )}
     </div>
   );

@@ -1,4 +1,6 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useApartmentsControllerCreate } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
@@ -52,7 +54,8 @@ export default function ApartmentCreatePopup({
             })
           }
           footer={
-            <Button
+            <ActionButton
+              icon={<AddOutline />}
               block
               color="primary"
               type="submit"
@@ -60,7 +63,7 @@ export default function ApartmentCreatePopup({
               disabled={mutation.isPending}
             >
               创建
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item name="name" label="公寓名称" rules={[{ required: true }]}>

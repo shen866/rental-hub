@@ -1,4 +1,6 @@
-import { Button, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
+import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -60,13 +62,14 @@ export default function BookingsPage() {
         module="rental"
         right={
           canManage && (
-            <Button
+            <ActionButton
+              icon={<AddOutline />}
               size="small"
               color="primary"
               onClick={() => setCreating(true)}
             >
               新增预订
-            </Button>
+            </ActionButton>
           )
         }
       />

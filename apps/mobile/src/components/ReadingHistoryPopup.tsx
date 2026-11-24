@@ -38,7 +38,7 @@ export default function ReadingHistoryPopup({
       onMaskClick={onClose}
       showCloseButton
       destroyOnClose
-      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
     >
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>{title}</h2>

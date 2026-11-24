@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { RedoOutline, CheckOutline } from 'antd-mobile-icons';
 import { billName } from '@rental-hub/api-client';
-import { Button, Form, Popup, SpinLoading, Toast } from 'antd-mobile';
+import { Form, Popup, SpinLoading, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -91,14 +93,15 @@ export default function MeterReadingPopup({
               >
                 上期读数加载失败：{getErrorMessage(contextQuery.error)}
               </p>
-              <Button
+              <ActionButton
+                icon={<RedoOutline />}
                 color="primary"
                 fill="outline"
                 loading={contextQuery.isFetching}
                 onClick={() => void contextQuery.refetch()}
               >
                 重新加载
-              </Button>
+              </ActionButton>
             </div>
           ) : (
             <p
@@ -116,7 +119,8 @@ export default function MeterReadingPopup({
         <Form
           onFinish={submit}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -128,7 +132,7 @@ export default function MeterReadingPopup({
               loading={mutation.isPending}
             >
               确认抄表
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

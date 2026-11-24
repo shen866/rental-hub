@@ -1,7 +1,7 @@
 .bottomSheetBody {
   --sheet-height: auto;
   height: var(--sheet-height);
-  max-height: calc(100dvh - env(safe-area-inset-top, 0px) - 16px);
+  max-height: 75dvh;
   overflow: hidden;
   border-radius: 26px 26px 0 0;
   box-shadow: 0 -16px 48px rgba(23, 32, 51, 0.12);
@@ -10,10 +10,6 @@
 
 .bottomSheetBodyList {
   --sheet-height: 75dvh;
-}
-
-.bottomSheetBodyDetail {
-  --sheet-height: 88dvh;
 }
 
 .formPopup {
@@ -34,8 +30,7 @@
   --detail-list-background: var(--detail-popup-background, var(--surface));
 }
 
-.bottomSheetBodyList .formPopup,
-.bottomSheetBodyDetail .formPopup {
+.bottomSheetBodyList .formPopup {
   height: 100%;
 }
 
@@ -77,4 +72,42 @@
   font-size: 16px;
   line-height: 24px;
   margin-bottom: 12px;
+}
+
+.filterForm {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.filterHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.filterHeading h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.filterFields {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  margin-inline: -4px;
+}
+
+.filterActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 12px;
 }

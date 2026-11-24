@@ -47,9 +47,3 @@
 .bookingNote {
   margin-block-start: 10px;
 }
-
-.clickable {
-  display: block;
-  border-radius: 16px;
-  cursor: pointer;
-}

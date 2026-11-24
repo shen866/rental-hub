@@ -62,7 +62,7 @@ export default function BillDetailPopup({
       visible={Boolean(billId)}
       onMaskClick={close}
       onClose={close}
-      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
       data-mobile-popup="bill-detail"
       showCloseButton
       destroyOnClose

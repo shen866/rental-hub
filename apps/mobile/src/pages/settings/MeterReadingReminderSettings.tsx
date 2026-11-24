@@ -1,4 +1,6 @@
-import { Button, Form, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getRemindersControllerListQueryKey,
@@ -63,7 +65,8 @@ export default function MeterReadingReminderSettings() {
             }}
             onFinish={submit}
             footer={
-              <Button
+              <ActionButton
+                icon={<CheckOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -71,7 +74,7 @@ export default function MeterReadingReminderSettings() {
                 disabled={update.isPending}
               >
                 保存配置
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item

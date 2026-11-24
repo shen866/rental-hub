@@ -1,4 +1,6 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
@@ -77,7 +79,8 @@ export default function KeyDepositForm({
           }}
           onFinish={(values: KeyFormValues) => mutation.mutate(values)}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -85,7 +88,7 @@ export default function KeyDepositForm({
               disabled={mutation.isPending}
             >
               {issuing ? '确认发放' : '确认退还'}
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

@@ -1,4 +1,5 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { UserAddOutline } from 'antd-mobile-icons';
 import EntityPicker from '../../components/EntityPicker';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -33,9 +34,15 @@ export default function TenantPickerField({
         onRetry={onRetry}
       />
       {onCreate && (
-        <Button size="small" color="primary" fill="none" onClick={onCreate}>
+        <ActionButton
+          icon={<UserAddOutline />}
+          size="small"
+          color="primary"
+          fill="none"
+          onClick={onCreate}
+        >
           新增租客
-        </Button>
+        </ActionButton>
       )}
     </div>
   );
