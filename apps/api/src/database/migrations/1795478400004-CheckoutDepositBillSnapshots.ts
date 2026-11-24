@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class CheckoutDepositBillSnapshots1795478400001 implements MigrationInterface {
+export class CheckoutDepositBillSnapshots1795478400004 implements MigrationInterface {
   async up(queryRunner: QueryRunner) {
     await queryRunner.query(
       `ALTER TABLE "checkouts" ADD COLUMN "depositBillSnapshots" jsonb NOT NULL DEFAULT '[]'`,

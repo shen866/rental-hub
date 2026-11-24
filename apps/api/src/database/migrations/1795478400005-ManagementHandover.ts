@@ -1,6 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ManagementHandover1795478400002 implements MigrationInterface {
+export class ManagementHandover1795478400005 implements MigrationInterface {
   /** 交割与在途出账锁定同一合同，保证确认后的经营账不再新增。 */
   async up(runner: QueryRunner) {
     await runner.query(
