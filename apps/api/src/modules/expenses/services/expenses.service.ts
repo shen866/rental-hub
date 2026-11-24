@@ -1,4 +1,5 @@
 import { ExpenseAudit } from '../entities/expense-audit.entity';
+import { ExpenseItem } from '../entities/expense-item.entity';
 import {
   BadRequestException,
   Injectable,
@@ -9,35 +10,30 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { addMoney } from '../../../common/utils/money.util';
 import { resolvePagination } from '../../../common/utils/paginate';
-import { UTILITY_ITEM_NAMES } from '../../bills/entities/receivable.types';
 import { MasterLeaseLifecycleService } from '../../master-leases';
 import {
   ExpenseListView,
   ListExpensesQueryDto,
 } from '../dto/list-expenses-query.dto';
 import type { ExpenseSummaryResponseDto } from '../dto/expense-summary-response.dto';
-import { RecordUtilityBillDto } from '../dto/record-utility-bill.dto';
 import { Disbursement } from '../entities/disbursement.entity';
-import { ExpenseCategory, ExpenseItem } from '../entities/expense-item.entity';
 import {
   Expense,
   ExpenseBillKind,
   ExpenseSource,
   ExpenseStatus,
 } from '../entities/expense.entity';
-import { ExpensePaymentsService } from './expense-payments.service';
 
 dayjs.extend(utc);
 
 /** 账期边界（YYYY-MM → [起, 止)） */
 type PeriodRange = { start: Date; end: Date };
 
-/** 应付查询与管理：列表、详情、作废、删除、房东水电账单录入 */
+/** 应付查询与管理：列表、详情、作废、删除 */
 @Injectable()
 export class ExpensesService {
   constructor(
     private readonly dataSource: DataSource,
-    private readonly expensePayments: ExpensePaymentsService,
     private readonly masterLeaseLifecycle: MasterLeaseLifecycleService,
   ) {}
 
@@ -78,7 +74,7 @@ export class ExpensesService {
     const query = this.expenses()
       .createQueryBuilder('expense')
       .orderBy(
-        `CASE expense.status WHEN 'UNPAID' THEN 0 WHEN 'PENDING' THEN 1 WHEN 'PAID' THEN 2 WHEN 'VOID' THEN 3 ELSE 4 END`,
+        `CASE expense.status WHEN 'UNPAID' THEN 0 WHEN 'PAID' THEN 2 WHEN 'VOID' THEN 3 ELSE 4 END`,
         'ASC',
       )
       .addOrderBy('expense.dueDate', 'ASC')
@@ -122,7 +118,7 @@ export class ExpensesService {
   private resolveListStatuses(filters?: ListExpensesQueryDto): ExpenseStatus[] {
     switch (filters?.view) {
       case ExpenseListView.TODO:
-        return [ExpenseStatus.UNPAID, ExpenseStatus.PENDING];
+        return [ExpenseStatus.UNPAID];
       case ExpenseListView.PAID:
         return [ExpenseStatus.PAID];
       case ExpenseListView.VOID:
@@ -245,59 +241,6 @@ export class ExpensesService {
     );
   }
 
-  /** 补录外部水电账单金额：水电条目写实报金额，PENDING→UNPAID */
-  async recordUtilityBill(id: string, dto: RecordUtilityBillDto) {
-    return this.dataSource.transaction(async (manager) => {
-      await this.loadExpenseForUpdate(manager, id);
-      const expense = await manager.getRepository(Expense).findOne({
-        where: { id },
-        relations: { items: true, masterLease: true },
-      });
-      if (!expense) throw new NotFoundException('应付账单不存在');
-      if (expense.status !== ExpenseStatus.PENDING) {
-        throw new BadRequestException('当前应付状态不允许录入水电账单');
-      }
-      if (!expense.masterLeaseId || !expense.masterLease)
-        throw new BadRequestException(
-          '该应付未关联拿房合同，不能补录外部水电账单',
-        );
-
-      const utilityItem = (name: string) =>
-        expense.items.find(
-          (item) =>
-            item.category === ExpenseCategory.UTILITY && item.name === name,
-        );
-      const waterItem = utilityItem(UTILITY_ITEM_NAMES.WATER);
-      const powerItem = utilityItem(UTILITY_ITEM_NAMES.POWER);
-
-      {
-        const items = manager.getRepository(ExpenseItem);
-        if (waterItem) {
-          await items.update(waterItem.id, {
-            amount: dto.waterAmount,
-            ...(dto.note ? { note: dto.note } : {}),
-          });
-        }
-        if (powerItem) {
-          await items.update(powerItem.id, {
-            amount: dto.powerAmount,
-            ...(dto.note ? { note: dto.note } : {}),
-          });
-        }
-        await manager.getRepository(Expense).update(expense.id, {
-          status: ExpenseStatus.UNPAID,
-        });
-        // 回写总额与状态
-        await this.expensePayments.refreshExpenseTotals(expense.id, manager);
-      }
-
-      return manager.getRepository(Expense).findOne({
-        where: { id },
-        relations: { items: true },
-      });
-    });
-  }
-
   /** 作废应付：保留原条目与金额、状态置 VOID；已有付款流水的应付不允许作废 */
   async void(id: string, operatorId: string | null = null) {
     await this.dataSource.transaction(async (manager) => {
@@ -359,11 +302,7 @@ export class ExpensesService {
       expense.status === ExpenseStatus.PAID &&
       expense.totalAmount === 0 &&
       expense.paidAmount === 0;
-    if (
-      !isZeroAmountPaid &&
-      expense.status !== ExpenseStatus.UNPAID &&
-      expense.status !== ExpenseStatus.PENDING
-    ) {
+    if (!isZeroAmountPaid && expense.status !== ExpenseStatus.UNPAID) {
       throw new BadRequestException('当前应付状态不允许此操作');
     }
   }

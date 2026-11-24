@@ -545,22 +545,20 @@ export class BillingEngineService {
     manager: EntityManager,
   ): Promise<{ items: Array<Partial<ReceivableDraft>>; deposits: Deposit[] }> {
     if (lease.importHandover) return { items: [], deposits: [] };
-    let deposits = await this.depositService.findByLeaseId(lease.id, manager);
-    if (deposits.length === 0) {
-      const created: Deposit[] = [];
-      for (const [type, amount] of [
-        [DepositType.ROOM, lease.depositAmount],
-        [DepositType.KEY, lease.keyDepositAmount],
-      ] as const) {
-        if (amount > 0)
-          created.push(
-            await this.depositService.create(
-              { leaseId: lease.id, type, amount },
-              manager,
-            ),
-          );
-      }
-      deposits = created;
+    const deposits = (
+      await this.depositService.findByLeaseId(lease.id, manager)
+    ).filter((deposit) => deposit.type === DepositType.ROOM);
+    if (deposits.length === 0 && lease.depositAmount > 0) {
+      deposits.push(
+        await this.depositService.create(
+          {
+            leaseId: lease.id,
+            type: DepositType.ROOM,
+            amount: lease.depositAmount,
+          },
+          manager,
+        ),
+      );
     }
     const periodStart = startOfDay(lease.startDate).toDate();
     // 押金条目账期：固定期限取整个租期，不定期租约（无结束日）取起租日当天
@@ -576,10 +574,7 @@ export class BillingEngineService {
       pending.push(deposit);
       items.push({
         category: BillCategory.DEPOSIT,
-        name:
-          deposit.type === DepositType.ROOM
-            ? DEPOSIT_ITEM_NAMES.ROOM
-            : DEPOSIT_ITEM_NAMES.KEY,
+        name: DEPOSIT_ITEM_NAMES.ROOM,
         amount: outstanding,
         periodStart,
         periodEnd,
@@ -595,14 +590,10 @@ export class BillingEngineService {
     manager: EntityManager,
   ): Promise<void> {
     for (const deposit of deposits) {
-      const name =
-        deposit.type === DepositType.ROOM
-          ? DEPOSIT_ITEM_NAMES.ROOM
-          : DEPOSIT_ITEM_NAMES.KEY;
       const item = bills.find(
         (candidate) =>
           candidate.category === BillCategory.DEPOSIT &&
-          candidate.name === name,
+          candidate.name === DEPOSIT_ITEM_NAMES.ROOM,
       );
       if (!item) continue;
       await this.depositService.linkToBill(

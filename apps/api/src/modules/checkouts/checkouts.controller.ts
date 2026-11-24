@@ -24,6 +24,7 @@ import { PERMISSIONS } from '../identity/permissions.constants';
 import { User } from '../identity/entities/user.entity';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
 import { SettleCheckoutDto } from './dto/settle-checkout.dto';
+import { TerminateLeaseResultDto } from './dto/terminate-lease-result.dto';
 import { VoidCheckoutDto } from './dto/void-checkout.dto';
 import { CheckoutService } from './checkout.service';
 import { CheckoutDetailDto } from './dto/checkout-detail.dto';
@@ -60,7 +61,7 @@ export class CheckoutsController {
     summary:
       '办理退租结算（两阶段流程：录入定损/终表读数/租金结算方式/押金退付，生成轧差结算账单）',
   })
-  @ApiCreatedResponse({ description: '结算结果（轧差净额与结算单/账单 id）' })
+  @ApiCreatedResponse({ type: TerminateLeaseResultDto })
   @ApiNotFoundResponse({ description: '验收单不存在' })
   @ApiBadRequestResponse({ description: '仅待结算的租客侧验收单可以办理结算' })
   settle(

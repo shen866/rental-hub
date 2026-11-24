@@ -23,7 +23,7 @@ import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
 import { InitiateTerminationResultDto } from '../dto/initiate-termination-result.dto';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
-import { TerminationReason } from '../termination-reason.enum';
+import type { TerminationReason } from '../termination-reason.enum';
 import {
   assertEarlyTerminationReason,
   buildLiabilityItems,
@@ -63,40 +63,38 @@ export class LeaseCheckoutService {
     private readonly leaseCharges: LeaseChargesService,
   ) {}
 
-  /**
-   * 租客侧退租（两阶段流程）：
-   * - initiateOnly=true：只发起退租——租约进入 TERMINATING（退租中：停止自动出账，
-   *   由退租流程接管）并生成「待结算」验收单；结算完成后租约才终止、房间才释放；
-   * - 缺省：兼容一次性退租编排（验收 → 清算 → 释放同事务完成）。
-   */
-  async terminateLease(
+  /** 创建待结算验收单，结算完成前房间保持占用。 */
+  async initiateTermination(
     leaseId: string,
-    dto: TerminateLeaseDto & { deferDepositRefund?: boolean },
+    dto: TerminateLeaseDto,
+  ): Promise<InitiateTerminationResultDto> {
+    return this.dataSource.transaction(async (manager) => {
+      const { lease, checkout, isEarly } = await this.startTermination(
+        leaseId,
+        dto,
+        manager,
+      );
+      return {
+        leaseId: lease.id,
+        checkoutId: checkout.id,
+        isEarly,
+        signedEndDate:
+          lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate,
+        liabilityEndDate: terminationLiabilityEndDate(lease),
+        terminationReason: dto.terminationReason ?? null,
+      };
+    });
+  }
+
+  /** 换房与自动清退在同一事务内发起退租并结清验收单。 */
+  async completeTermination(
+    leaseId: string,
+    dto: TerminateLeaseDto & LeaseSettlementInput,
     operatorId: string,
     transactionManager?: EntityManager,
-  ): Promise<TerminateLeaseResultDto | InitiateTerminationResultDto> {
+  ): Promise<TerminateLeaseResultDto> {
     const execute = async (manager: EntityManager) => {
-      const context = await this.loadTerminationContext(leaseId, dto, manager);
-      if (dto.initiateOnly) {
-        await this.leaseCharges.generate(
-          context.lease,
-          manager,
-          context.terminateDate,
-        );
-        // 房间保持占用（退租完成时才释放）；仅租约状态进入退租中
-        await this.leaseLifecycle.startTermination(manager, context.lease.id);
-        return {
-          leaseId: context.lease.id,
-          checkoutId: context.checkout.id,
-          isEarly: context.isEarly,
-          signedEndDate:
-            context.lease.signedEndDate ??
-            context.lease.originalEndDate ??
-            context.lease.endDate,
-          liabilityEndDate: terminationLiabilityEndDate(context.lease),
-          terminationReason: dto.terminationReason ?? null,
-        };
-      }
+      const context = await this.startTermination(leaseId, dto, manager);
       return this.processLeaseTermination(context, dto, operatorId, manager);
     };
     return transactionManager
@@ -137,64 +135,21 @@ export class LeaseCheckoutService {
         terminateDate,
       );
 
-      // 结算时录入验收与终表事实（发起退租时只记录日期与发起方式）
-      await manager.getRepository(Checkout).update(checkoutId, {
-        extraFees: dto.extraFees ?? [],
-        returnedKeyCount: dto.returnedKeyCount ?? null,
-        keyRefundAmount: dto.keyRefundAmount ?? null,
-        inspectionNote: dto.inspectionNote ?? null,
-        damageDeduction: dto.damageDeduction ?? 0,
-        finalWaterReading: dto.finalWaterReading ?? null,
-        finalPowerReading: dto.finalPowerReading ?? null,
-      });
-
-      const context: TerminationContext = {
-        lease,
-        terminateDate,
-        isEarly,
-        checkout,
-      };
-      const input: LeaseSettlementInput = {
-        ...dto,
-        terminationReason:
-          (checkout.terminationReason as TerminationReason | undefined) ?? null,
-      };
-      await this.assertPeriodicSettled(lease.id, manager);
-      const amounts = resolvePenaltyAmounts({
-        depositAmount: lease.depositAmount,
-        isEarly,
-        terminationReason: input.terminationReason,
-      });
-      const collected = await this.collectSettlement(
-        context,
-        input,
+      return this.processLeaseTermination(
+        { lease, terminateDate, isEarly, checkout },
+        {
+          ...dto,
+          terminationReason:
+            checkout.terminationReason as TerminationReason | null,
+        },
         operatorId,
-        amounts,
         manager,
       );
-      await this.settleCashMovement(collected, input, operatorId, manager);
-      const settlement = await this.saveSettlementSnapshot(
-        { context, dto: input, amounts, collected },
-        manager,
-      );
-      await this.finalizeTermination(
-        lease,
-        checkout,
-        collected.settlementBillIds,
-        manager,
-      );
-      return buildTerminationResult({
-        context,
-        dto: input,
-        amounts,
-        collected,
-        settlement,
-      });
     });
   }
 
   /** 锁定并校验租约、解析退租日与提前退租标记、创建验收单并推进至已验收 */
-  private async loadTerminationContext(
+  private async startTermination(
     leaseId: string,
     dto: TerminateLeaseDto,
     manager: EntityManager,
@@ -255,17 +210,12 @@ export class LeaseCheckoutService {
       manager.getRepository(Checkout).create({
         leaseId,
         status: CheckoutStatus.INSPECTED,
-        extraFees: dto.extraFees ?? [],
-        returnedKeyCount: dto.returnedKeyCount ?? null,
-        keyRefundAmount: dto.keyRefundAmount ?? null,
-        inspectionNote: dto.inspectionNote ?? null,
-        damageDeduction: dto.damageDeduction ?? 0,
         terminateDate,
-        finalWaterReading: dto.finalWaterReading ?? null,
-        finalPowerReading: dto.finalPowerReading ?? null,
         terminationReason: dto.terminationReason ?? null,
       }),
     );
+    await this.leaseCharges.generate(lease, manager, terminateDate);
+    await this.leaseLifecycle.startTermination(manager, leaseId);
     return { lease, terminateDate, isEarly, checkout };
   }
 
@@ -277,6 +227,15 @@ export class LeaseCheckoutService {
     manager: EntityManager,
   ) {
     await this.assertPeriodicSettled(context.lease.id, manager);
+    await manager.getRepository(Checkout).update(context.checkout.id, {
+      extraFees: dto.extraFees ?? [],
+      returnedKeyCount: dto.returnedKeyCount ?? null,
+      keyRefundAmount: dto.keyRefundAmount ?? null,
+      inspectionNote: dto.inspectionNote ?? null,
+      damageDeduction: dto.damageDeduction ?? 0,
+      finalWaterReading: dto.finalWaterReading ?? null,
+      finalPowerReading: dto.finalPowerReading ?? null,
+    });
     const amounts = resolvePenaltyAmounts({
       depositAmount: context.lease.depositAmount,
       isEarly: context.isEarly,
@@ -290,7 +249,6 @@ export class LeaseCheckoutService {
       manager,
     );
     await this.settleCashMovement(collected, dto, operatorId, manager);
-    await this.leaseLifecycle.startTermination(manager, context.lease.id);
     const settlement = await this.saveSettlementSnapshot(
       { context, dto, amounts, collected },
       manager,

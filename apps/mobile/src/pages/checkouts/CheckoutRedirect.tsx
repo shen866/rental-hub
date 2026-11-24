@@ -5,7 +5,7 @@ import AsyncContent from '../../components/AsyncContent';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import { hasPermission } from '../../lib/permissions';
 
-/** 兼容历史提醒及收藏链接，在对应合同内打开验收单。 */
+/** 从退房提醒或强制清退进度进入对应合同的验收单。 */
 export default function CheckoutRedirect() {
   const { id = '' } = useParams();
   const { user } = useAuth();

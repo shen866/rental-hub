@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
-import { CheckoutService, TerminationReason } from '../../checkouts';
+import { LeaseCheckoutService, TerminationReason } from '../../checkouts';
 import {
   Checkout,
   CheckoutStatus,
@@ -56,7 +56,7 @@ export class MasterLeaseTerminationTaskRunner
     private readonly dataSource: DataSource,
     private readonly masterLeasesService: MasterLeasesService,
     private readonly leaseQueries: LeaseQueryService,
-    private readonly checkoutService: CheckoutService,
+    private readonly checkoutService: LeaseCheckoutService,
     private readonly terminateMasterLeaseService: TerminateMasterLeaseService,
     @InjectRepository(MasterLeaseTerminationTask)
     private readonly tasks: Repository<MasterLeaseTerminationTask>,
@@ -336,7 +336,7 @@ export class MasterLeaseTerminationTaskRunner
       terminationReason: TerminationReason.MUTUAL,
     };
     try {
-      const result = await this.checkoutService.terminateLease(
+      const result = await this.checkoutService.completeTermination(
         step.leaseId,
         input,
         task.operatorId,
@@ -344,11 +344,9 @@ export class MasterLeaseTerminationTaskRunner
       return { checkoutId: result.checkoutId };
     } catch (error) {
       if (!(error instanceof ManualSettlementRequiredException)) throw error;
-      // 一次性结算事务已回滚，另起事务生成供经办人办理的验收单。
-      const checkout = await this.checkoutService.terminateLease(
+      const checkout = await this.checkoutService.initiateTermination(
         step.leaseId,
-        { ...input, initiateOnly: true },
-        task.operatorId,
+        { terminationReason: input.terminationReason },
       );
       return { waiting: true as const, checkoutId: checkout.checkoutId };
     }

@@ -4,7 +4,7 @@ import { leaseLiabilityEndDate } from '../../lib/lease';
 import dayjs from 'dayjs';
 import DescriptionList from '../../components/DescriptionList';
 import { Form, NoticeBar, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
+import { Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerTerminate } from '@rental-hub/api-client';
 import type {
@@ -18,7 +18,6 @@ import popupStyles from '../../styles/popup.module.css';
 interface TerminateForm {
   terminateDate: string;
   terminationReason: TerminateLeaseDtoTerminationReason[];
-  inspectionNote?: string;
 }
 
 /** 发起退租并生成待验收任务，不跳过结算流程。 */
@@ -47,10 +46,8 @@ export default function LeaseTerminatePopup({
   const mutation = useMutation({
     mutationFn: (values: TerminateForm) =>
       leasesControllerTerminate(lease.id, {
-        initiateOnly: true,
         terminateDate: values.terminateDate,
         terminationReason: values.terminationReason[0],
-        inspectionNote: values.inspectionNote,
       }),
     onSuccess: async () => {
       Toast.show({ icon: 'success', content: '退租已发起，请继续验收结算' });
@@ -122,9 +119,6 @@ export default function LeaseTerminatePopup({
                 { label: '经营方提出', value: 'LANDLORD' },
               ]}
             />
-          </Form.Item>
-          <Form.Item name="inspectionNote" label="验收说明">
-            <Input placeholder="可选" />
           </Form.Item>
         </Form>
       </div>

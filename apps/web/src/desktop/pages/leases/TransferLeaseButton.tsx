@@ -3,7 +3,6 @@ import {
   isRentalPeriodEnd,
   nextRentalPeriodEnd,
 } from '../../lib/rental-period';
-import { leaseLiabilityEndDate } from '../../lib/checkout';
 import { useState } from 'react';
 import {
   Alert,
@@ -25,7 +24,6 @@ import {
 } from '@rental-hub/api-client';
 import { DICTIONARY_PAGE_SIZE } from '../../constants/pagination';
 import { enumOptions, RENT_CYCLE } from '../../constants/enums';
-import { TERMINATION_REASON_OPTIONS } from '../../lib/checkout';
 import { useErrorMessage } from '../../lib/http';
 import TenantSettlementFields from '../checkouts/components/TenantSettlementFields';
 import {
@@ -37,7 +35,7 @@ interface TransferForm extends SettleFormValues {
   targetRoomId: string;
   newEndDate: Dayjs;
   terminateDate: Dayjs;
-  terminationReason?: TransferLeaseDto['terminationReason'];
+  transferFeeAmount?: number;
   rentCycle?: TransferLeaseDto['rentCycle'];
   rentAmount?: number;
   fees?: TransferLeaseDto['fees'];
@@ -61,10 +59,6 @@ export default function TransferLeaseButton({
   const [form] = Form.useForm<TransferForm>();
   const terminateDate = Form.useWatch('terminateDate', form) ?? dayjs();
   const newEndDate = Form.useWatch('newEndDate', form);
-  const isEarly = Boolean(
-    leaseLiabilityEndDate(lease) &&
-    terminateDate.isBefore(dayjs(leaseLiabilityEndDate(lease)), 'day'),
-  );
   const roomsQuery = useRoomsControllerListOptions(
     {
       pageSize: DICTIONARY_PAGE_SIZE,
@@ -109,7 +103,7 @@ export default function TransferLeaseButton({
         targetRoomId: values.targetRoomId,
         newEndDate: values.newEndDate.format('YYYY-MM-DD'),
         terminateDate: values.terminateDate.format('YYYY-MM-DD'),
-        terminationReason: values.terminationReason,
+        transferFeeAmount: values.transferFeeAmount ?? undefined,
         rentCycle: values.rentCycle,
         rentAmount: values.rentAmount,
         fees: values.fees,
@@ -117,7 +111,6 @@ export default function TransferLeaseButton({
         waterUnitPrice: values.waterUnitPrice,
         powerUnitPrice: values.powerUnitPrice,
         roomDepositAmount: values.roomDepositAmount,
-        keyDepositAmount: 0,
       },
     });
   };
@@ -186,17 +179,11 @@ export default function TransferLeaseButton({
             </Form.Item>
           </Space>
           <Form.Item
-            name="terminationReason"
-            label="退租发起方式"
-            rules={[
-              { required: isEarly, message: '提前换房请选择退租发起方式' },
-            ]}
+            name="transferFeeAmount"
+            label="协商换房费（元）"
+            extra="计入原房结算，无费用可留空。"
           >
-            <Select
-              allowClear
-              options={TERMINATION_REASON_OPTIONS}
-              style={{ width: 240 }}
-            />
+            <InputNumber min={0} precision={2} style={{ width: 240 }} />
           </Form.Item>
           <Space size={16} wrap>
             <Form.Item name="rentCycle" label="新租约付款周期">

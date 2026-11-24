@@ -126,7 +126,6 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
       rentAmount: 1000,
       rentCycle: RentCycle.MONTHLY,
       depositAmount: 0,
-      keyDepositAmount: 0,
       waterUnitPrice: 4,
       powerUnitPrice: 0.8,
       status,

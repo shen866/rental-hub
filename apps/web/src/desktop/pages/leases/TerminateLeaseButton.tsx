@@ -92,25 +92,21 @@ export default function TerminateLeaseButton({
   const terminateMutation = useLeasesControllerTerminate({
     mutation: {
       onSuccess: (resp) => {
-        const result = resp.data as { checkoutId?: string };
+        if (resp.status !== 201) return;
         setOpen(false);
         message.success('退租已发起，请到退房结算完成定损与收退结算');
         onSuccess?.();
-        // 跳转退房结算页办理结算（定损/终表读数/收退）
-        if (result.checkoutId) {
-          void navigate(`/checkouts/${result.checkoutId}`);
-        }
+        void navigate(`/checkouts/${resp.data.checkoutId}`);
       },
       onError: showError,
     },
   });
 
-  /** 组装退租发起 DTO（initiateOnly：结算信息在退房结算页办理时提交） */
+  /** 提交退租日期和发起方式，结算信息在退房结算页录入。 */
   const onTerminate = (values: TerminateForm) => {
     terminateMutation.mutate({
       id: leaseId,
       data: {
-        initiateOnly: true,
         terminationReason: values.terminationReason,
         ...(values.terminateDate
           ? { terminateDate: values.terminateDate.format('YYYY-MM-DD') }

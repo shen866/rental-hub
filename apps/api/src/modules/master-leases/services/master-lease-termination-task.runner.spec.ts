@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
-import { CheckoutService } from '../../checkouts';
+import { LeaseCheckoutService } from '../../checkouts';
 import { Checkout } from '../../checkouts/entities/checkout.entity';
 import { Settlement } from '../../checkouts/entities/settlement.entity';
 import { LeaseQueryService } from '../../leases';
@@ -45,7 +45,10 @@ describe('MasterLeaseTerminationTaskRunner', () => {
     findOccupyingByApartment: jest.Mock;
     findById: jest.Mock;
   };
-  let checkoutService: { terminateLease: jest.Mock };
+  let checkoutService: {
+    completeTermination: jest.Mock;
+    initiateTermination: jest.Mock;
+  };
   let terminateMasterLeaseService: { execute: jest.Mock };
 
   beforeEach(async () => {
@@ -60,7 +63,10 @@ describe('MasterLeaseTerminationTaskRunner', () => {
       findOccupyingByApartment: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
     };
-    checkoutService = { terminateLease: jest.fn() };
+    checkoutService = {
+      completeTermination: jest.fn(),
+      initiateTermination: jest.fn(),
+    };
     terminateMasterLeaseService = { execute: jest.fn() };
     const manager = {
       getRepository: jest.fn(() => stepRepo),
@@ -75,7 +81,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeasesService, useValue: masterLeasesService },
         { provide: LeaseQueryService, useValue: leaseQueries },
-        { provide: CheckoutService, useValue: checkoutService },
+        { provide: LeaseCheckoutService, useValue: checkoutService },
         {
           provide: TerminateMasterLeaseService,
           useValue: terminateMasterLeaseService,
@@ -257,7 +263,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
 
     await runner.run('task1');
 
-    expect(checkoutService.terminateLease).not.toHaveBeenCalled();
+    expect(checkoutService.completeTermination).not.toHaveBeenCalled();
     expect(stepRepo.update).toHaveBeenCalledWith(
       'step-lease',
       expect.objectContaining({
