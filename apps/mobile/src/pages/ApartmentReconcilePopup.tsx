@@ -29,7 +29,7 @@ export default function ApartmentReconcilePopup({
       visible={Boolean(apartmentId)}
       onClose={onClose}
       onMaskClick={onClose}
-      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyDetail}`}
+      bodyClassName={`${popupStyles.bottomSheetBody} ${popupStyles.bottomSheetBodyList}`}
       showCloseButton
       destroyOnClose
     >

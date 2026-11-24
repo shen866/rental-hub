@@ -1,8 +1,10 @@
+import ActionButton from '../../components/ActionButton';
+import { AddOutline, CheckOutline } from 'antd-mobile-icons';
+import EntityPicker from '../../components/EntityPicker';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../../components/FieldControls';
-import { AddOutline } from 'antd-mobile-icons';
+import { Form, Popup, Toast } from 'antd-mobile';
+import { Input } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -104,14 +106,15 @@ export default function RolePanel() {
     <>
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageActions}>
-          <Button
+          <ActionButton
+            icon={<AddOutline />}
             size="small"
             fill="none"
             color="primary"
             onClick={() => open(null)}
           >
-            <AddOutline /> 新建
-          </Button>
+            新建
+          </ActionButton>
         </div>
         {invalidRoles.data?.data.length ? (
           <p className={layoutStyles.emptyHint}>
@@ -164,7 +167,8 @@ export default function RolePanel() {
             }}
             onFinish={submitRole}
             footer={
-              <Button
+              <ActionButton
+                icon={<CheckOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -172,7 +176,7 @@ export default function RolePanel() {
                 disabled={createRole.isPending || updateRole.isPending}
               >
                 保存角色
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item
@@ -186,7 +190,7 @@ export default function RolePanel() {
               <Input />
             </Form.Item>
             <Form.Item name="permissions" label="权限配置">
-              <Selector multiple options={options} />
+              <EntityPicker title="选择权限" multiple options={options} />
             </Form.Item>
           </Form>
         </div>
@@ -223,7 +227,8 @@ export default function RolePanel() {
                 })
               }
               footer={
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   block
                   color="primary"
                   type="submit"
@@ -231,11 +236,11 @@ export default function RolePanel() {
                   disabled={repairPermissions.isPending}
                 >
                   保存修复
-                </Button>
+                </ActionButton>
               }
             >
               <Form.Item name="permissions" label="有效权限">
-                <Selector multiple options={options} />
+                <EntityPicker title="选择权限" multiple options={options} />
               </Form.Item>
               <Form.Item
                 name="reason"

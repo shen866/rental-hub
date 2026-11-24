@@ -1,4 +1,6 @@
-import { Button, Form, Popup } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { EditSOutline } from 'antd-mobile-icons';
+import { Form, Popup } from 'antd-mobile';
 import type {
   CorrectMeterReadingDto,
   MeterReadingResponseDto,
@@ -45,7 +47,8 @@ export default function MasterMeterCorrectionForm({
             })
           }
           footer={
-            <Button
+            <ActionButton
+              icon={<EditSOutline />}
               block
               color="primary"
               type="submit"
@@ -53,7 +56,7 @@ export default function MasterMeterCorrectionForm({
               disabled={pending}
             >
               提交更正
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item name="month" label="归属月" rules={[{ required: true }]}>

@@ -1,4 +1,11 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import {
+  EditSOutline,
+  CollectMoneyOutline,
+  UndoOutline,
+  UnorderedListOutline,
+  StopOutline,
+} from 'antd-mobile-icons';
 import {
   expenseClassification,
   expenseItemName,
@@ -116,41 +123,55 @@ export default function ExpenseDetail({
       {canManage && hasActions && (
         <div className={layoutStyles.cardActions}>
           {onAdjust && canAdjust && (
-            <Button size="small" onClick={onAdjust}>
+            <ActionButton
+              icon={<EditSOutline />}
+              size="small"
+              fill="outline"
+              onClick={onAdjust}
+            >
               调整手工支出
-            </Button>
+            </ActionButton>
           )}
           {onAction && canPay && (
-            <Button
+            <ActionButton
+              icon={<CollectMoneyOutline />}
               size="small"
               color="primary"
               onClick={() => onAction('pay')}
             >
               付款
-            </Button>
+            </ActionButton>
           )}
           {onAction && expense.status === 'REFUND_PENDING' && (
-            <Button
+            <ActionButton
+              icon={<UndoOutline />}
               size="small"
               color="primary"
               onClick={() => onAction('recover')}
             >
               登记追回
-            </Button>
+            </ActionButton>
           )}
           {onAction && canRecordUtilityBill && (
-            <Button
+            <ActionButton
+              icon={<UnorderedListOutline />}
               size="small"
               color="primary"
               onClick={() => onAction('utility')}
             >
               补录外部水电账单
-            </Button>
+            </ActionButton>
           )}
           {onVoid && canVoid && (
-            <Button size="small" color="danger" fill="outline" onClick={onVoid}>
+            <ActionButton
+              icon={<StopOutline />}
+              size="small"
+              color="danger"
+              fill="outline"
+              onClick={onVoid}
+            >
               作废
-            </Button>
+            </ActionButton>
           )}
         </div>
       )}

@@ -1,5 +1,6 @@
+import ActionButton from '../../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { Button } from 'antd-mobile';
 import { Input } from '../../../components/FieldControls';
 import AddFloorsForm from './AddFloorsForm';
 import AddNumbersForm from './AddNumbersForm';
@@ -26,7 +27,8 @@ export default function BatchRoomsSetup({
   return (
     <section>
       <div className={batchRoomsStyles.batchMatrixAddButtons}>
-        <Button
+        <ActionButton
+          icon={<AddOutline />}
           size="small"
           color="primary"
           fill={mode === 'floors' ? 'solid' : 'outline'}
@@ -34,8 +36,9 @@ export default function BatchRoomsSetup({
           onClick={() => openForm('floors')}
         >
           添加层
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
+          icon={<AddOutline />}
           size="small"
           color="primary"
           fill={mode === 'numbers' ? 'solid' : 'outline'}
@@ -43,7 +46,7 @@ export default function BatchRoomsSetup({
           onClick={() => openForm('numbers')}
         >
           添加编号
-        </Button>
+        </ActionButton>
       </div>
       <label className={batchRoomsStyles.batchPrefixField}>
         前缀（选填）

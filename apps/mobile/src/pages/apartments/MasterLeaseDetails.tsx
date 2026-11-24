@@ -1,6 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { StopOutline } from 'antd-mobile-icons';
 import MasterMeterHistory from './MasterMeterHistory';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
-import { Button } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -122,14 +123,15 @@ export default function MasterLeaseDetails({
               />
             )}
             {canTerminate && (
-              <Button
+              <ActionButton
+                icon={<StopOutline />}
                 size="small"
                 color="danger"
                 fill="outline"
                 onClick={() => setTerminateVisible(true)}
               >
                 {terminationLabel}
-              </Button>
+              </ActionButton>
             )}
           </div>
         )}

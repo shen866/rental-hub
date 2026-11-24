@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { BillOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
@@ -104,7 +106,8 @@ export default function BillAdjustmentPopup({
           }}
           onFinish={submit}
           footer={
-            <Button
+            <ActionButton
+              icon={<BillOutline />}
               block
               color="primary"
               type="submit"
@@ -112,7 +115,7 @@ export default function BillAdjustmentPopup({
               disabled={pending}
             >
               {differenceMode ? '确认开具差额单' : '保存调整'}
-            </Button>
+            </ActionButton>
           }
         >
           {differenceMode && (

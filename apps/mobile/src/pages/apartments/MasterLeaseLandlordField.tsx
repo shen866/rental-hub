@@ -1,4 +1,6 @@
-import { Button, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { UserAddOutline } from 'antd-mobile-icons';
+import { Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -57,14 +59,15 @@ export default function MasterLeaseLandlordField({
         onRetry={() => void landlords.refetch()}
       />
       {hasPermission(user, 'landlord:manage') && (
-        <Button
+        <ActionButton
+          icon={<UserAddOutline />}
           size="small"
           color="primary"
           fill="none"
           onClick={() => setCreating(true)}
         >
           新增房东
-        </Button>
+        </ActionButton>
       )}
       <PersonFormPopup
         kind="landlords"

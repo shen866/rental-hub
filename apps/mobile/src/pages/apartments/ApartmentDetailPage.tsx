@@ -2,6 +2,7 @@ import { Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import {
   Navigate,
+  useLocation,
   useNavigate,
   useParams,
   useSearchParams,
@@ -12,6 +13,7 @@ import {
   useApartmentsControllerRemove,
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
+import PageHeader from '../../components/PageHeader';
 import DetailPageLayout from '../../components/DetailPageLayout';
 import ApartmentMasterLeases from './ApartmentMasterLeases';
 import ApartmentEditPopup from './ApartmentEditPopup';
@@ -27,9 +29,14 @@ const roomsTab = { key: 'rooms', title: '房间' };
 const contractsTab = { key: 'contracts', title: '拿房合同' };
 
 /** 公寓详情按合同生效、到期和终止阶段组合信息。 */
-export default function ApartmentDetailPage() {
+export default function ApartmentDetailPage({
+  workflow,
+}: {
+  workflow?: 'batchRooms' | 'signContract';
+}) {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const canView = hasPermission(user, 'apartment:view');
   const canManage = hasPermission(user, 'apartment:manage');
@@ -106,6 +113,50 @@ export default function ApartmentDetailPage() {
     );
   }
 
+  const roomMode = evaluating
+    ? 'evaluating'
+    : expired || terminated
+      ? 'terminated'
+      : 'operating';
+  if (workflow) {
+    const batch = workflow === 'batchRooms';
+    const back = `/apartments/${id}?tab=${batch ? 'rooms' : 'contracts'}`;
+    const title = batch ? '批量添加房间' : '录入拿房合同';
+    const close = () => {
+      if (location.state === 'apartment-detail') void navigate(-1);
+      else void navigate(back, { replace: true });
+    };
+    return (
+      <div className={layoutStyles.page}>
+        {!apartment && <PageHeader title={title} back={back} onBack={close} />}
+        <AsyncContent
+          loading={query.isLoading}
+          error={query.error}
+          empty={!apartment}
+          emptyDescription="公寓不存在或当前账号没有查看权限。"
+          onRetry={() => void query.refetch()}
+        >
+          {apartment &&
+            (batch ? (
+              <ApartmentRooms
+                apartmentId={id}
+                mode={roomMode}
+                canView={canViewRooms}
+                canManage={canManageRooms}
+                onChanged={() => void query.refetch()}
+                workflow={{ back, close }}
+              />
+            ) : (
+              <ApartmentMasterLeases
+                apartment={apartment}
+                workflow={{ back, close }}
+              />
+            ))}
+        </AsyncContent>
+      </div>
+    );
+  }
+
   return (
     <DetailPageLayout
       title={apartment?.name ?? '公寓详情'}
@@ -145,13 +196,7 @@ export default function ApartmentDetailPage() {
                   {(activeTab === 'rooms' || visitedTabs.has('rooms')) && (
                     <ApartmentRooms
                       apartmentId={id}
-                      mode={
-                        evaluating
-                          ? 'evaluating'
-                          : expired || terminated
-                            ? 'terminated'
-                            : 'operating'
-                      }
+                      mode={roomMode}
                       canView={canViewRooms}
                       onChanged={() => void query.refetch()}
                       canManage={canManageRooms}

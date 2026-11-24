@@ -1,5 +1,7 @@
-import { Button, Collapse, Popup } from 'antd-mobile';
-import { Selector } from '../../components/FieldControls';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import EntityPicker from '../../components/EntityPicker';
+import { Collapse, Popup } from 'antd-mobile';
 import type { InvestmentScenarioDto } from '@rental-hub/api-client';
 import { useEffect, useState } from 'react';
 import Section from '../../components/Section';
@@ -68,9 +70,9 @@ export default function InvestmentComparePopup({
     >
       <div className={popupStyles.formPopup}>
         <h2 className={popupStyles.popupTitle}>对比测算方案</h2>
-        <Selector
+        <EntityPicker
           multiple
-          columns={1}
+          title="选择两个测算方案"
           value={selectedIds}
           options={scenarios.map((scenario) => ({
             label: scenario.name,
@@ -122,9 +124,9 @@ export default function InvestmentComparePopup({
                 </div>
               </Collapse.Panel>
             </Collapse>
-            <Button block onClick={onClose}>
+            <ActionButton icon={<CheckOutline />} block onClick={onClose}>
               完成
-            </Button>
+            </ActionButton>
           </>
         )}
       </div>

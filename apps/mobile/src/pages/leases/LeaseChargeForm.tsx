@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
 import { useRef } from 'react';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -106,7 +108,8 @@ export default function LeaseChargeForm({
           }}
           onFinish={(values: ChargeFormValues) => mutation.mutate(values)}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -114,7 +117,7 @@ export default function LeaseChargeForm({
               disabled={mutation.isPending}
             >
               {charge ? '保存后续月费' : '确认并生成账单'}
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

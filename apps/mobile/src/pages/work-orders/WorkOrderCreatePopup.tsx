@@ -1,4 +1,6 @@
-import { Button, Form, Popup, Switch } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
+import { Form, Popup, Switch } from 'antd-mobile';
 import { useRef, useState } from 'react';
 import {
   workOrderTypeLabels,
@@ -83,7 +85,8 @@ export default function WorkOrderCreatePopup({
             onSubmit({ type, ...values });
           }}
           footer={
-            <Button
+            <ActionButton
+              icon={<AddOutline />}
               type="submit"
               color="primary"
               block
@@ -91,7 +94,7 @@ export default function WorkOrderCreatePopup({
               disabled={pending}
             >
               登记工单
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item name="type" label="工单类型" rules={[{ required: true }]}>

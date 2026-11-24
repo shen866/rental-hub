@@ -54,6 +54,7 @@ export default function RoomCountFields({ disabled }: { disabled: boolean }) {
       getValueProps={getSelectionProps}
     >
       <Selector
+        columns={4}
         aria-label={label}
         options={roomCountOptions}
         disabled={disabled}

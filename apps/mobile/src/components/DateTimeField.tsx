@@ -1,3 +1,4 @@
+import { wheelPickerStyle } from './FieldControls';
 import { DatePicker } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -30,6 +31,7 @@ export default function DateTimeField({
         {value ? dayjs(value).format('YYYY-MM-DD HH:mm') : undefined}
       </FieldTrigger>
       <DatePicker
+        style={wheelPickerStyle}
         precision="minute"
         visible={visible}
         value={value ? dayjs(value).toDate() : new Date()}

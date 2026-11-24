@@ -1,7 +1,6 @@
 import { Button } from 'antd-mobile';
 import { useRoomsControllerListOptions } from '@rental-hub/api-client';
-import AsyncContent from '../../components/AsyncContent';
-import { Selector } from '../../components/FieldControls';
+import EntityPicker from '../../components/EntityPicker';
 import layoutStyles from '../../styles/layout.module.css';
 
 const ROOM_OPTIONS_PAGE_SIZE = 1000;
@@ -62,21 +61,16 @@ export default function WorkOrderRoomField({
           {allSelected ? '取消全选' : '全选'}
         </Button>
       </div>
-      <AsyncContent
+      <EntityPicker
+        title="选择房间"
+        multiple
+        options={options}
+        value={value}
+        onChange={handleChange}
         loading={rooms.isLoading}
         error={rooms.data ? null : rooms.error}
-        empty={!options.length}
-        emptyDescription="当前公寓暂无可选房间。"
         onRetry={() => void rooms.refetch()}
-      >
-        <Selector
-          multiple
-          columns={3}
-          options={options}
-          value={value}
-          onChange={handleChange}
-        />
-      </AsyncContent>
+      />
     </div>
   );
 }

@@ -1,4 +1,6 @@
-import { Button, Form, Popup } from 'antd-mobile';
+import ActionButton from '../components/ActionButton';
+import { DeleteOutline, CheckOutline } from 'antd-mobile-icons';
+import { Form, Popup } from 'antd-mobile';
 import { Input } from '../components/FieldControls';
 import type { Landlord, TenantListItemDto } from '@rental-hub/api-client';
 import layoutStyles from '../styles/layout.module.css';
@@ -78,7 +80,8 @@ export default function PersonFormPopup({
           footer={
             <div className={layoutStyles.inlineActions}>
               {canManage && onRemove && (
-                <Button
+                <ActionButton
+                  icon={<DeleteOutline />}
                   color="danger"
                   fill="outline"
                   loading={pending}
@@ -86,10 +89,11 @@ export default function PersonFormPopup({
                   onClick={onRemove}
                 >
                   删除档案
-                </Button>
+                </ActionButton>
               )}
               {canManage && (
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   block
                   color="primary"
                   type="submit"
@@ -97,7 +101,7 @@ export default function PersonFormPopup({
                   disabled={pending}
                 >
                   保存
-                </Button>
+                </ActionButton>
               )}
             </div>
           }

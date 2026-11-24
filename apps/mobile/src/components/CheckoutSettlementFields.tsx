@@ -153,7 +153,7 @@ export default function CheckoutSettlementFields({
                     { required: collect, message: '净补收时必须选择收款方式' },
                   ]}
                 >
-                  <Selector options={paymentOptions} />
+                  <Selector options={paymentOptions} columns={3} />
                 </Form.Item>
                 <Form.Item
                   name="refundMethod"
@@ -162,7 +162,7 @@ export default function CheckoutSettlementFields({
                     { required: refund, message: '净退付时必须选择退付方式' },
                   ]}
                 >
-                  <Selector options={paymentOptions} />
+                  <Selector options={paymentOptions} columns={3} />
                 </Form.Item>
               </>
             );

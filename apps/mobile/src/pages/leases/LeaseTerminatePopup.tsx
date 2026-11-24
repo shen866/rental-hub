@@ -1,7 +1,9 @@
+import ActionButton from '../../components/ActionButton';
+import { SendOutline } from 'antd-mobile-icons';
 import { leaseLiabilityEndDate } from '../../lib/lease';
 import dayjs from 'dayjs';
 import DescriptionList from '../../components/DescriptionList';
-import { Button, Form, NoticeBar, Popup, Toast } from 'antd-mobile';
+import { Form, NoticeBar, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { leasesControllerTerminate } from '@rental-hub/api-client';
@@ -98,14 +100,15 @@ export default function LeaseTerminatePopup({
             void mutation.mutateAsync(values)
           }
           footer={
-            <Button
+            <ActionButton
+              icon={<SendOutline />}
               block
               color="danger"
               type="submit"
               loading={mutation.isPending}
             >
               确认发起退租
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item name="terminateDate" label="退租日期">

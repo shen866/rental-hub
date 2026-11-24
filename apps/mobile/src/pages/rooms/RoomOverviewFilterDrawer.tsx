@@ -1,10 +1,18 @@
+import {
+  CheckOutline,
+  CloseOutline,
+  FilterOutline,
+  UndoOutline,
+} from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
 import { useApartmentsControllerListOptions } from '@rental-hub/api-client';
-import { Button, Popup } from 'antd-mobile';
+import { Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useId, useState } from 'react';
 import EntityPicker from '../../components/EntityPicker';
 import { Input } from '../../components/FieldControls';
 import fieldStyles from '../../components/FieldControls.module.css';
+import popupStyles from '../../styles/popup.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 import roomOverviewStyles from './room-overview.module.css';
 
@@ -67,7 +75,8 @@ export default function RoomOverviewFilterDrawer({
           )}
           {total !== undefined && <span>共 {total} 间</span>}
         </div>
-        <Button
+        <ActionButton
+          icon={<FilterOutline />}
           className={roomOverviewStyles.roomOverviewFilterButton}
           size="small"
           color={summary.length ? 'primary' : 'default'}
@@ -80,18 +89,17 @@ export default function RoomOverviewFilterDrawer({
           }}
         >
           筛选
-        </Button>
+        </ActionButton>
       </div>
       <Popup
-        position="right"
         visible={visible}
         onClose={close}
         onMaskClick={close}
-        bodyClassName={`${roomOverviewStyles.roomOverviewFilterDrawer}`}
+        bodyClassName={popupStyles.bottomSheetBody}
         destroyOnClose
       >
         <form
-          className={roomOverviewStyles.roomOverviewFilterForm}
+          className={popupStyles.filterForm}
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
@@ -101,14 +109,19 @@ export default function RoomOverviewFilterDrawer({
             close();
           }}
         >
-          <div className={layoutStyles.filterRow}>
+          <div className={popupStyles.filterHeading}>
             <h2 id={titleId}>房间筛选</h2>
-            <Button size="small" fill="none" onClick={close}>
+            <ActionButton
+              icon={<CloseOutline />}
+              size="small"
+              fill="none"
+              onClick={close}
+            >
               关闭
-            </Button>
+            </ActionButton>
           </div>
           <div
-            className={`${layoutStyles.filterPanel} ${roomOverviewStyles.roomOverviewFilterFields}`}
+            className={`${layoutStyles.filterPanel} ${popupStyles.filterFields}`}
           >
             {canViewApartments && (
               <div className={layoutStyles.dateFilterField}>
@@ -182,13 +195,17 @@ export default function RoomOverviewFilterDrawer({
               />
             </label>
           </div>
-          <div className={roomOverviewStyles.roomOverviewFilterActions}>
-            <Button fill="outline" onClick={() => setDraft({})}>
+          <div className={popupStyles.filterActions}>
+            <ActionButton
+              icon={<UndoOutline />}
+              fill="none"
+              onClick={() => setDraft({})}
+            >
               重置
-            </Button>
-            <Button color="primary" type="submit">
+            </ActionButton>
+            <ActionButton icon={<CheckOutline />} color="primary" type="submit">
               应用筛选
-            </Button>
+            </ActionButton>
           </div>
         </form>
       </Popup>

@@ -1,10 +1,12 @@
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
 import LeaseFeeFields from '../../components/LeaseFeeFields';
 import {
   toLeaseFeeInputs,
   toLeaseFeeFormValues,
   type LeaseFeeFormValue,
 } from '../../lib/lease-fees';
-import { Button, Form, Popup, Switch, Toast } from 'antd-mobile';
+import { Form, Popup, Switch, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -92,7 +94,8 @@ export default function LeaseRenewPopup({
           }}
           onFinish={submit}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -100,7 +103,7 @@ export default function LeaseRenewPopup({
               disabled={renew.isPending}
             >
               确认续签
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

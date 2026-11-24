@@ -1,4 +1,6 @@
-import { Button, Form, Popup } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { UserAddOutline } from 'antd-mobile-icons';
+import { Form, Popup } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import popupStyles from '../../styles/popup.module.css';
 
@@ -28,7 +30,8 @@ export default function LeaseTenantCreatePopup({
         <Form
           onFinish={onCreate}
           footer={
-            <Button
+            <ActionButton
+              icon={<UserAddOutline />}
               block
               color="primary"
               type="submit"
@@ -36,7 +39,7 @@ export default function LeaseTenantCreatePopup({
               disabled={pending}
             >
               创建并用于签约
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item name="name" label="姓名" rules={[{ required: true }]}>

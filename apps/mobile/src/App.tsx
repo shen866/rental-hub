@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage';
 import ApartmentOperationsPage from './pages/ApartmentOperationsPage';
 import ApartmentsPage from './pages/apartments/ApartmentsPage';
 import ApartmentDetailPage from './pages/apartments/ApartmentDetailPage';
+import LeaseCreatePage from './pages/rooms/LeaseCreatePage';
 import RoomDetailPage from './pages/rooms/RoomDetailPage';
 import RoomOverviewPage from './pages/rooms/RoomOverviewPage';
 import BookingsPage from './pages/bookings/BookingsPage';
@@ -28,6 +29,8 @@ import MeterReadingsPage from './pages/MeterReadingsPage';
 import RemindersPage from './pages/RemindersPage';
 import MigrationImportPage from './pages/MigrationImportPage';
 import MasterLeaseRedirect from './pages/apartments/MasterLeaseRedirect';
+import InvestmentDetailPage from './pages/investments/InvestmentDetailPage';
+import InvestmentEditPage from './pages/investments/InvestmentEditPage';
 import InvestmentsPage from './pages/InvestmentsPage';
 import MyPage from './pages/MyPage';
 
@@ -116,7 +119,31 @@ export default function App() {
                     path="/apartments/:id"
                     element={<ApartmentDetailPage />}
                   />
+                  <Route
+                    path="/apartments/:id/rooms/batch"
+                    element={<ApartmentDetailPage workflow="batchRooms" />}
+                  />
+                  <Route
+                    path="/apartments/:id/contracts/new"
+                    element={<ApartmentDetailPage workflow="signContract" />}
+                  />
+                  <Route
+                    path="/investments/new"
+                    element={<InvestmentEditPage />}
+                  />
+                  <Route
+                    path="/investments/:id"
+                    element={<InvestmentDetailPage />}
+                  />
+                  <Route
+                    path="/investments/:id/edit"
+                    element={<InvestmentEditPage />}
+                  />
                   <Route path="/rooms" element={<RoomOverviewPage />} />
+                  <Route
+                    path="/rooms/:id/lease/new"
+                    element={<LeaseCreatePage />}
+                  />
                   <Route path="/rooms/:id" element={<RoomDetailPage />} />
                   <Route path="/leases/:id" element={<LeaseDetailPage />} />
                   <Route path="/checkouts/:id" element={<CheckoutRedirect />} />

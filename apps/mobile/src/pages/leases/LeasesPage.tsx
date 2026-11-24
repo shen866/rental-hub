@@ -1,6 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
 import EntityPicker from '../../components/EntityPicker';
 import ModuleHeader from '../../components/ModuleHeader';
-import { Button } from 'antd-mobile';
 import { SearchBar } from '../../components/FieldControls';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -89,34 +90,21 @@ export default function LeasesPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
-      {(canFilterByApartment || canCreateLease) && (
-        <div className={layoutStyles.pageActions}>
-          {canFilterByApartment && (
-            <EntityPicker
-              title="公寓"
-              placeholder="全部公寓"
-              triggerVariant="text"
-              clearable
-              loading={apartments.isLoading}
-              error={apartments.error}
-              onRetry={() => void apartments.refetch()}
-              options={options}
-              value={apartmentId}
-              onChange={setApartmentId}
-            />
-          )}
-          {canCreateLease && (
-            <Button
+      <ModuleHeader
+        module="rental"
+        right={
+          canCreateLease && (
+            <ActionButton
+              icon={<AddOutline />}
               size="small"
               color="primary"
               onClick={() => void navigate('/rooms')}
             >
               创建租约
-            </Button>
-          )}
-        </div>
-      )}
+            </ActionButton>
+          )
+        }
+      />
       {!canView ? (
         <Section>
           {canCreateLease ? (
@@ -131,12 +119,27 @@ export default function LeasesPage() {
         </Section>
       ) : (
         <>
-          <div className={layoutStyles.filterPanel}>
+          <div className={layoutStyles.listFilters}>
             <SearchBar
+              className={layoutStyles.listSearch}
               placeholder="搜索房间号、公寓或租客"
               value={keyword}
               onChange={setKeyword}
             />
+            {canFilterByApartment && (
+              <EntityPicker
+                title="公寓"
+                placeholder="全部公寓"
+                triggerVariant="text"
+                clearable
+                loading={apartments.isLoading}
+                error={apartments.error}
+                onRetry={() => void apartments.refetch()}
+                options={options}
+                value={apartmentId}
+                onChange={setApartmentId}
+              />
+            )}
             <StatusFilter
               options={leaseSegments.map((tab) => ({
                 value: tab.key,

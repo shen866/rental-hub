@@ -1,4 +1,6 @@
-import { Button, Form, Toast } from 'antd-mobile';
+import ActionButton from '../components/ActionButton';
+import { LockOutline } from 'antd-mobile-icons';
+import { Form, Toast } from 'antd-mobile';
 import { Input } from '../components/FieldControls';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuthControllerLogin } from '@rental-hub/api-client';
@@ -47,7 +49,8 @@ export default function LoginPage() {
             login.mutate({ data: values })
           }
           footer={
-            <Button
+            <ActionButton
+              icon={<LockOutline />}
               block
               color="primary"
               size="large"
@@ -56,7 +59,7 @@ export default function LoginPage() {
               loading={login.isPending}
             >
               登录
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

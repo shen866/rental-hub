@@ -1,4 +1,5 @@
-import { AddOutline, UnorderedListOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { BillOutline, AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -8,12 +9,13 @@ import {
 } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DetailListSection from '../../components/DetailListSection';
-import IconActionButton from '../../components/IconActionButton';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
+import ExpenseDetailPopup from '../expenses/ExpenseDetailPopup';
 import ManualExpensePopup from '../expenses/ManualExpensePopup';
 import ApartmentExpenseListItem from './ApartmentExpenseListItem';
 import apartmentStyles from './apartment-detail.module.css';
+import recordStyles from '../../styles/record.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
 /** 展示当前公寓的费用记录并提供就地登记入口。 */
@@ -25,6 +27,7 @@ export default function ApartmentExpensesOverview({
   const apartmentId = apartment.id;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [expenseId, setExpenseId] = useState<string>();
   const [manualOpen, setManualOpen] = useState(false);
   const { user } = useAuth();
   const canView = hasPermission(user, 'expense:view');
@@ -51,22 +54,30 @@ export default function ApartmentExpensesOverview({
         </span>
       }
       extra={
-        <div className={apartmentStyles.apartmentIconActions}>
+        <div className={layoutStyles.inlineActions}>
           {canView && (
-            <IconActionButton
-              label="查看全部费用记录"
-              icon={<UnorderedListOutline />}
+            <ActionButton
+              icon={<BillOutline />}
+              size="small"
+              fill="none"
+              color="primary"
               onClick={() =>
                 void navigate(`/expenses?apartmentId=${apartmentId}`)
               }
-            />
+            >
+              查看全部费用
+            </ActionButton>
           )}
           {canManage && (
-            <IconActionButton
-              label="登记支出"
+            <ActionButton
               icon={<AddOutline />}
+              size="small"
+              color="primary"
+              fill="outline"
               onClick={() => setManualOpen(true)}
-            />
+            >
+              登记支出
+            </ActionButton>
           )}
         </div>
       }
@@ -78,12 +89,22 @@ export default function ApartmentExpensesOverview({
           empty={!expenses.length}
           onRetry={() => void query.refetch()}
         >
-          <div className={layoutStyles.entityList}>
+          <div className={recordStyles.recordList}>
             {expenses.map((expense) => (
-              <ApartmentExpenseListItem key={expense.id} expense={expense} />
+              <ApartmentExpenseListItem
+                key={expense.id}
+                expense={expense}
+                onOpen={() => setExpenseId(expense.id)}
+              />
             ))}
           </div>
         </AsyncContent>
+      )}
+      {canView && expenseId && (
+        <ExpenseDetailPopup
+          expenseId={expenseId}
+          onClose={() => setExpenseId(undefined)}
+        />
       )}
       {canManage && (
         <ManualExpensePopup

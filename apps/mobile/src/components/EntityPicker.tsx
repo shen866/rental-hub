@@ -1,3 +1,5 @@
+import ActionButton from './ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
 import { CheckList, Popup } from 'antd-mobile';
 import { SearchBar } from './FieldControls';
 import { useId, useRef, useState, type ReactNode } from 'react';
@@ -7,9 +9,9 @@ import entityPickerStyles from './EntityPicker.module.css';
 import layoutStyles from '../styles/layout.module.css';
 import popupStyles from '../styles/popup.module.css';
 
-type EntityOption = { label: string; value: string };
+type EntityOption = { label: string; value: string; disabled?: boolean };
 
-/** 用紧凑入口打开可搜索的单选列表，兼容 Form 的数组值。 */
+/** 用紧凑入口打开可搜索的选择列表，兼容 Form 的数组值。 */
 export default function EntityPicker({
   title,
   options,
@@ -21,6 +23,7 @@ export default function EntityPicker({
   selectedOption,
   listFooter,
   clearable = false,
+  multiple = false,
   triggerVariant,
   loading = false,
   error,
@@ -36,6 +39,7 @@ export default function EntityPicker({
   selectedOption?: EntityOption;
   listFooter?: ReactNode;
   clearable?: boolean;
+  multiple?: boolean;
   triggerVariant?: 'text';
   loading?: boolean;
   error?: unknown;
@@ -48,6 +52,11 @@ export default function EntityPicker({
   const selected =
     options.find((option) => option.value === value[0]) ??
     (selectedOption?.value === value[0] ? selectedOption : undefined);
+  const triggerLabel = multiple
+    ? value.length
+      ? `已选 ${value.length} 项`
+      : undefined
+    : selected?.label;
   const filtered = onSearch
     ? options
     : options.filter((option) =>
@@ -65,14 +74,14 @@ export default function EntityPicker({
       <FieldTrigger
         variant={triggerVariant}
         placeholder={placeholder}
-        aria-label={`${title}：${selected?.label ?? placeholder}`}
+        aria-label={`${title}：${triggerLabel ?? placeholder}`}
         aria-expanded={visible}
         onClick={() => {
           search('');
           setVisible(true);
         }}
       >
-        {selected?.label}
+        {triggerLabel}
       </FieldTrigger>
       <Popup
         visible={visible}
@@ -102,17 +111,22 @@ export default function EntityPicker({
           >
             <AsyncContent loading={loading} error={error} onRetry={onRetry}>
               <CheckList
-                value={clearable && !value.length ? [''] : value}
+                multiple={multiple}
+                value={clearable && !multiple && !value.length ? [''] : value}
                 onChange={(next) => {
                   onChange?.(next.map(String).filter(Boolean));
-                  setVisible(false);
+                  if (!multiple) setVisible(false);
                 }}
               >
-                {clearable && (
+                {clearable && !multiple && (
                   <CheckList.Item value="">{placeholder}</CheckList.Item>
                 )}
                 {filtered.map((option) => (
-                  <CheckList.Item key={option.value} value={option.value}>
+                  <CheckList.Item
+                    key={option.value}
+                    value={option.value}
+                    disabled={option.disabled}
+                  >
                     {option.label}
                   </CheckList.Item>
                 ))}
@@ -127,6 +141,16 @@ export default function EntityPicker({
             </AsyncContent>
             {listFooter}
           </div>
+          {multiple && (
+            <ActionButton
+              icon={<CheckOutline />}
+              block
+              color="primary"
+              onClick={() => setVisible(false)}
+            >
+              完成（已选 {value.length} 项）
+            </ActionButton>
+          )}
         </div>
       </Popup>
     </>

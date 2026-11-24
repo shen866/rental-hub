@@ -61,7 +61,7 @@ button.recordRow:active {
   gap: 12px;
 }
 
-.recordRowMain > div {
+.recordRowMain > :first-child {
   min-width: 0;
 }
 

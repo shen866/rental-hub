@@ -1,5 +1,6 @@
+import { AddOutline, CloseOutline } from 'antd-mobile-icons';
+import ActionButton from '../../../components/ActionButton';
 import { useState } from 'react';
-import { Button } from 'antd-mobile';
 import NumberMatrixPicker from './NumberMatrixPicker';
 import batchRoomsStyles from './batch-rooms.module.css';
 import {
@@ -54,10 +55,16 @@ export default function AddNumbersForm({
         所选楼层中已存在的编号不可选；切换楼层会清除不再适用的编号选择。
       </p>
       <div className={batchRoomsStyles.batchAddFormActions}>
-        <Button disabled={pending} onClick={onClose}>
+        <ActionButton
+          icon={<CloseOutline />}
+          fill="none"
+          disabled={pending}
+          onClick={onClose}
+        >
           取消
-        </Button>
-        <Button
+        </ActionButton>
+        <ActionButton
+          icon={<AddOutline />}
           color="primary"
           disabled={pending || !floors.length || !numbers.length}
           onClick={() => {
@@ -65,7 +72,7 @@ export default function AddNumbersForm({
           }}
         >
           添加 {floors.length * numbers.length} 间房间
-        </Button>
+        </ActionButton>
       </div>
     </div>
   );
