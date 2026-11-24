@@ -385,6 +385,60 @@ describe('BillingEngineService', () => {
       }
     });
 
+    it.each([
+      [2024, 29],
+      [2025, 28],
+    ])(
+      '%i 年一月三十一日起租：二月按月末出账，三月恢复三十一日，预付房租和后付水费首尾连续',
+      async (year, febLastDay) => {
+        const jan = utc(`${year}-01-31`);
+        const feb = utc(`${year}-02-${febLastDay}`);
+        const mar = utc(`${year}-03-31`);
+        leasesRepo.findOne.mockResolvedValue(
+          buildLease({
+            startDate: jan,
+            endDate: null,
+            paymentDay: 31,
+            nextBillingDate: feb,
+          }),
+        );
+        await service.billUpTo('l1', { horizon: mar });
+        const issued = billsRepo.save.mock.calls.map(([bill]) => bill as Bill);
+        const rent = issued.filter(
+          (bill) => bill.category === BillCategory.RENT,
+        );
+        expect(rent).toEqual([
+          expect.objectContaining({
+            dueDate: feb,
+            periodStart: feb,
+            periodEnd: utc(`${year}-03-30`),
+            totalAmount: 1000,
+          }),
+          expect.objectContaining({
+            dueDate: mar,
+            periodStart: mar,
+            periodEnd: utc(`${year}-04-29`),
+            totalAmount: 1000,
+          }),
+        ]);
+        expect(issued.filter((bill) => bill.name === '水费')).toEqual([
+          expect.objectContaining({
+            dueDate: feb,
+            periodStart: jan,
+            periodEnd: utc(`${year}-02-${febLastDay - 1}`),
+          }),
+          expect.objectContaining({
+            dueDate: mar,
+            periodStart: feb,
+            periodEnd: utc(`${year}-03-30`),
+          }),
+        ]);
+        expect(leasesRepo.update).toHaveBeenCalledWith('l1', {
+          nextBillingDate: utc(`${year}-04-30`),
+        });
+      },
+    );
+
     it('首期房间押金和钥匙押金独立开单并直接关联押金台账', async () => {
       leasesRepo.findOne.mockResolvedValue(
         buildLease({ depositAmount: 1000, keyDepositAmount: 100 }),

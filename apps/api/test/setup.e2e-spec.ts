@@ -1,47 +1,31 @@
 import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
-import { AppModule } from '../src/app.module';
-import { applyAppConfig } from '../src/app.setup';
-import { createTestApp, randomPhone } from './helpers';
+import { createTestApp, nextPhone } from './helpers';
 
-/**
- * 系统首次初始化（setup 向导）e2e。
- * 全局测试库在 global-setup 中默认置为已初始化；本文件在用例内显式重置状态，
- * e2e 串行执行（maxWorkers: 1），afterAll 恢复已初始化状态，不影响其他测试文件。
- */
 describe('Setup (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
 
-  async function setInitialized(initialized: boolean): Promise<void> {
-    await dataSource.query(
-      `UPDATE "system_state"
-       SET "initialized" = $1,
-           "initializedAt" = CASE WHEN $1 THEN now() ELSE NULL END,
-           "initializedBy" = NULL,
-           "organizationName" = NULL
-       WHERE "key" = 'default'`,
-      [initialized],
-    );
-  }
-
   beforeAll(async () => {
-    app = await createTestApp();
+    app = await createTestApp(false);
     dataSource = app.get(DataSource);
-    await setInitialized(false);
   });
 
   afterAll(async () => {
-    await setInitialized(true);
     await app.close();
+  });
+
+  beforeEach(async () => {
+    await dataSource.query(
+      `UPDATE system_state SET initialized = false WHERE key = 'default'`,
+    );
   });
 
   const validPayload = () => ({
     organizationName: 'E2E初始化组织',
     username: '初始化管理员',
-    phone: randomPhone(),
+    phone: nextPhone(),
     password: 'SetupPass123',
     confirmPassword: 'SetupPass123',
   });
@@ -120,6 +104,9 @@ describe('Setup (e2e)', () => {
     });
 
     it('重复初始化返回 409', async () => {
+      await dataSource.query(
+        `UPDATE system_state SET initialized = true WHERE key = 'default'`,
+      );
       await request(app.getHttpServer())
         .post('/api/v1/setup')
         .send(validPayload())
@@ -127,7 +114,9 @@ describe('Setup (e2e)', () => {
     });
 
     it('初始化完成后业务接口恢复可用', async () => {
-      // 上一用例已完成初始化，未携带令牌时业务接口应返回 401 而非 503
+      await dataSource.query(
+        `UPDATE system_state SET initialized = true WHERE key = 'default'`,
+      );
       await request(app.getHttpServer())
         .get('/api/v1/staff/auth/profile')
         .expect(401);
@@ -140,27 +129,12 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
 
   beforeAll(async () => {
     process.env.SETUP_TOKEN = 'e2e-setup-token';
-    const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleRef.createNestApplication();
-    applyAppConfig(app);
-    await app.init();
-    await app
-      .get(DataSource)
-      .query(
-        `UPDATE "system_state" SET "initialized" = false, "initializedAt" = NULL, "initializedBy" = NULL WHERE "key" = 'default'`,
-      );
+    app = await createTestApp(false);
   });
 
   afterAll(async () => {
-    await app
-      .get(DataSource)
-      .query(
-        `UPDATE "system_state" SET "initialized" = true, "initializedAt" = now() WHERE "key" = 'default'`,
-      );
     await app.close();
-    delete process.env.SETUP_TOKEN;
+    process.env.SETUP_TOKEN = '';
   });
 
   it('status 返回 setupTokenRequired=true', async () => {
@@ -176,7 +150,7 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
       .send({
         organizationName: 'E2E令牌组织',
         username: '管理员',
-        phone: randomPhone(),
+        phone: nextPhone(),
         password: 'SetupPass123',
         confirmPassword: 'SetupPass123',
         setupToken: 'wrong-token',
@@ -190,7 +164,7 @@ describe('Setup with SETUP_TOKEN (e2e)', () => {
       .send({
         organizationName: 'E2E令牌组织',
         username: '管理员',
-        phone: randomPhone(),
+        phone: nextPhone(),
         password: 'SetupPass123',
         confirmPassword: 'SetupPass123',
         setupToken: 'e2e-setup-token',
