@@ -7,7 +7,8 @@ export default defineConfig(({ mode }) => {
   const rootDir = resolve(import.meta.dirname, '../../');
   const env = loadEnv(mode, rootDir, '');
 
-  const apiTarget = env.VITE_API_TARGET ?? 'http://localhost:3006';
+  const apiTarget =
+    env.VITE_API_TARGET || `http://localhost:${env.API_PORT ?? 3006}`;
   // 部署基路径：子路径部署（如 /rental-hub/）时由 Dockerfile 的 VITE_BASE_PATH 注入；
   // 本地开发不设置，保持根路径。
   const base = process.env.VITE_BASE_PATH ?? env.VITE_BASE_PATH ?? '/';
@@ -21,7 +22,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       host: dockerized,
-      port: 5178,
+      port: Number(env.WEB_HTTP_PORT ?? 5178),
       // 容器内端口固定，避免被占用时悄悄换端口导致 compose 端口映射失效
       strictPort: true,
       proxy: {

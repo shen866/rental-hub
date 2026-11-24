@@ -15,12 +15,12 @@
     "dev:api": "pnpm --filter @rental-hub/api dev",
     "dev:web": "pnpm --filter @rental-hub/web dev",
     "dev:mobile": "pnpm --filter @rental-hub/mobile dev",
-    "dev:docker": "docker compose --env-file .env.local -f docker-compose.dev.yml --profile full up -d --build",
-    "dev:down": "docker compose --env-file .env.local -f docker-compose.dev.yml --profile full down",
-    "dev:logs": "docker compose --env-file .env.local -f docker-compose.dev.yml --profile full logs -f",
-    "db:dev": "docker compose --env-file .env.local -f docker-compose.dev.yml up -d --wait postgres",
-    "db:dev:down": "docker compose --env-file .env.local -f docker-compose.dev.yml stop postgres",
-    "db:dev:logs": "docker compose --env-file .env.local -f docker-compose.dev.yml logs -f postgres",
+    "dev:docker": "node scripts/dev.mjs docker",
+    "dev:down": "node scripts/dev.mjs down",
+    "dev:logs": "node scripts/dev.mjs logs",
+    "db:dev": "node scripts/dev.mjs db",
+    "db:dev:down": "node scripts/dev.mjs stop-db",
+    "db:dev:logs": "node scripts/dev.mjs db-logs",
     "db:migrate": "pnpm --filter @rental-hub/api migration:run",
     "db:revert": "pnpm --filter @rental-hub/api migration:revert",
     "db:show": "pnpm --filter @rental-hub/api migration:show",
@@ -35,9 +35,11 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.ts\"",
     "codegen": "pnpm --filter @rental-hub/api generate:openapi && pnpm --filter @rental-hub/api-client codegen",
-    "codegen:check": "pnpm codegen && git diff --exit-code -- apps/api/openapi.json packages/api-client/src/index.ts",
+    "codegen:check": "node scripts/check-contract.mjs",
     "seed:demo": "node apps/api/scripts/seed-demo.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dev:setup": "node scripts/dev.mjs setup",
+    "check": "pnpm codegen:check && pnpm lint:ci && pnpm format:check && pnpm typecheck && pnpm test:architecture && pnpm test"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

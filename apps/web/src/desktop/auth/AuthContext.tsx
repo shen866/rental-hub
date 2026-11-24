@@ -2,12 +2,16 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { useAuthControllerGetProfile } from '@rental-hub/api-client';
 import { Spin } from 'antd';
+
+import { useQueryClient } from '@tanstack/react-query';
 
 const TOKEN_KEY = 'token';
 const USER_KEY = 'user';
@@ -25,7 +29,6 @@ interface AuthContextValue {
   user: CurrentUser | null;
   signIn: (token: string, user: CurrentUser) => void;
   signOut: () => void;
-  setUser: (user: CurrentUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -40,29 +43,47 @@ function readUser(): CurrentUser | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(() =>
     localStorage.getItem(TOKEN_KEY),
   );
   const [user, setUserState] = useState<CurrentUser | null>(readUser);
 
-  const signIn = useCallback((nextToken: string, nextUser: CurrentUser) => {
-    localStorage.setItem(TOKEN_KEY, nextToken);
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setToken(nextToken);
-    setUserState(nextUser);
-  }, []);
+  const profile = useAuthControllerGetProfile({
+    query: { enabled: Boolean(token), retry: false },
+  });
+  useEffect(() => {
+    const current = profile.data?.data;
+    if (!current) return;
+    const refreshed: CurrentUser = {
+      id: current.id,
+      username: current.username,
+      phone: current.phone,
+      roleId: current.role?.id,
+      role: current.role,
+    };
+    localStorage.setItem(USER_KEY, JSON.stringify(refreshed));
+    setUserState(refreshed);
+  }, [profile.data]);
+
+  const signIn = useCallback(
+    (nextToken: string, nextUser: CurrentUser) => {
+      queryClient.clear();
+      localStorage.setItem(TOKEN_KEY, nextToken);
+      localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
+      setToken(nextToken);
+      setUserState(nextUser);
+    },
+    [queryClient],
+  );
 
   const signOut = useCallback(() => {
+    queryClient.clear();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     setToken(null);
     setUserState(null);
-  }, []);
-
-  const setUser = useCallback((nextUser: CurrentUser) => {
-    localStorage.setItem(USER_KEY, JSON.stringify(nextUser));
-    setUserState(nextUser);
-  }, []);
+  }, [queryClient]);
 
   const value = useMemo(
     () => ({
@@ -70,9 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       signIn,
       signOut,
-      setUser,
     }),
-    [token, user, signIn, signOut, setUser],
+    [token, user, signIn, signOut],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

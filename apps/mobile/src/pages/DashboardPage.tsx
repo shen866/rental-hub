@@ -4,7 +4,7 @@ import {
   useBillsControllerOverdueSummary,
   useBillsControllerPendingSummary,
   useLedgerControllerOverview,
-  usePaymentsControllerList,
+  usePaymentsControllerSummary,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
 import DashboardStatistics from './DashboardStatistics';
@@ -35,24 +35,14 @@ export default function DashboardPage() {
   const overdue = useBillsControllerOverdueSummary({
     query: { enabled: canViewBills },
   });
-  const [year, monthNumber] = month.split('-').map(Number);
-  const lastDay = new Date(year, monthNumber, 0).getDate();
-  const payments = usePaymentsControllerList(
-    {
-      pageSize: 1000,
-      paidFrom: `${month}-01`,
-      paidTo: `${month}-${String(lastDay).padStart(2, '0')}`,
-    },
+  const payments = usePaymentsControllerSummary(
+    { period: month },
     { query: { enabled: canViewBills } },
   );
   const data = overview.data?.data;
   const pendingData = pending.data?.data;
   const overdueData = overdue.data?.data;
-  const monthCollected = (payments.data?.data.items ?? []).reduce(
-    (sum, payment) =>
-      payment.paidAt?.slice(0, 7) === month ? sum + (payment.amount ?? 0) : sum,
-    0,
-  );
+  const monthCollected = payments.data?.data.amount ?? 0;
   const loading =
     (canViewLedger && overview.isLoading) ||
     (canViewBills &&

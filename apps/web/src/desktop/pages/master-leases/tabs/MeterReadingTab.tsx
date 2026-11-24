@@ -1,87 +1,118 @@
-import { useMemo } from 'react';
-import { Button, Space, Typography } from 'antd';
+import { useState } from 'react';
+import { App, Button, Space, Table } from 'antd';
 import { useNavigate } from 'react-router-dom';
-import { useMeterReadingsControllerList } from '@rental-hub/api-client';
-import { ResizableTable } from '../../../components';
-import type { ResizableColumnType } from '../../../components';
-import { useStickyTable } from '../../../hooks/useStickyScroll';
+import { useQueryClient } from '@tanstack/react-query';
 import {
-  mergeReadingsByMonth,
-  readingHistoryColumns,
-  type MergedReadingRow,
-} from '../../../lib/meter-reading';
+  useMasterMeterReadingsControllerCorrect,
+  useMeterReadingsControllerList,
+  type MeterReadingResponseDto,
+} from '@rental-hub/api-client';
+import { useAuth } from '../../../auth/AuthContext';
+import { MeterReadingCorrectModal } from '../../../components';
+import { mergeReadingsByMonth } from '../../../lib/meter-reading';
+import { useErrorMessage } from '../../../lib/http';
 
-/** 共享历史读数列的默认最小宽度（按列标题对应列显示内容设置） */
-const HISTORY_COLUMN_MIN_WIDTH: Record<string, number> = {
-  月份: 80,
-  水表读数: 90,
-  电表读数: 90,
-  更新时间: 110,
-  备注: 120,
-};
+const PAGE_SIZE = 20;
 
-/** 共享历史读数列补齐 width/minWidth：未声明宽度的备注列给 200 */
-const historyColumns: ResizableColumnType<MergedReadingRow>[] =
-  readingHistoryColumns.map((column) => ({
-    ...column,
-    width: typeof column.width === 'number' ? column.width : 200,
-    minWidth:
-      column.minWidth ??
-      (typeof column.title === 'string'
-        ? HISTORY_COLUMN_MIN_WIDTH[column.title]
-        : undefined) ??
-      90,
-  }));
-
-/** 总表抄表 Tab（只读）：该拿房合同的总表读数历史，录入统一在「抄表」页总表 Tab 执行 */
+/** 浏览当前合同的总表历史，逐条更正并保留审计原因。 */
 export function MeterReadingTab({ masterLeaseId }: { masterLeaseId: string }) {
-  const tableSticky = useStickyTable();
   const navigate = useNavigate();
-
-  const readingsQuery = useMeterReadingsControllerList({ pageSize: 1000 });
-  const masterReadings = useMemo(
-    () =>
-      (readingsQuery.data?.data?.items ?? []).filter(
-        (reading) =>
-          reading.masterLeaseId === masterLeaseId &&
-          reading.meterScope === 'APARTMENT',
-      ),
-    [readingsQuery.data, masterLeaseId],
-  );
-
-  const readingRows = useMemo(
-    () => mergeReadingsByMonth(masterReadings),
-    [masterReadings],
-  );
-
+  const permissions = useAuth().user?.role?.permissions ?? [];
+  const canManage =
+    permissions.includes('*') || permissions.includes('expense:manage');
+  const [page, setPage] = useState(1);
+  const [row, setRow] = useState<
+    ReturnType<typeof mergeReadingsByMonth>[number] | null
+  >(null);
+  const query = useMeterReadingsControllerList({
+    masterLeaseId,
+    meterScope: 'APARTMENT',
+    page,
+    pageSize: PAGE_SIZE,
+  });
+  const client = useQueryClient();
+  const { message } = App.useApp();
+  const correction = useMasterMeterReadingsControllerCorrect({
+    mutation: {
+      onError: useErrorMessage(),
+      onSuccess: async () => {
+        setRow(null);
+        message.success('已更正总表读数');
+        await client.invalidateQueries();
+      },
+    },
+  });
   return (
-    <Space direction="vertical" size={16} style={{ width: '100%' }}>
-      <Space wrap style={{ justifyContent: 'space-between', width: '100%' }}>
-        <Typography.Text type="secondary">
-          本 Tab 为只读视图：录入总表读数统一在「抄表」页总表 Tab
-          执行，读数仅用于记录和对账。
-        </Typography.Text>
+    <Space orientation="vertical" style={{ width: '100%' }}>
+      {canManage && (
         <Button
-          type="primary"
-          onClick={() => {
+          onClick={() =>
             void navigate(
               `/meter-readings?tab=master&masterLeaseId=${masterLeaseId}`,
-            );
-          }}
+            )
+          }
         >
           去抄表
         </Button>
-      </Space>
-      <ResizableTable
-        rowKey="key"
-        size="small"
-        loading={readingsQuery.isLoading}
-        columns={historyColumns}
-        dataSource={readingRows}
-        sticky={tableSticky}
-        scroll={{ x: 'max-content' }}
-        pagination={{ pageSize: 20 }}
-        locale={{ emptyText: '暂无总表读数' }}
+      )}
+      <Table
+        rowKey="id"
+        loading={query.isLoading}
+        dataSource={query.data?.data.items}
+        pagination={{
+          current: page,
+          pageSize: PAGE_SIZE,
+          total: query.data?.data.total,
+          onChange: setPage,
+          showSizeChanger: false,
+        }}
+        columns={[
+          {
+            title: '月份',
+            dataIndex: 'month',
+            render: (value: string) => value.slice(0, 7),
+          },
+          {
+            title: '表计',
+            render: (_, reading) =>
+              reading.meterType === 'WATER' ? '水表' : '电表',
+          },
+          { title: '读数', dataIndex: 'value' },
+          { title: '备注', dataIndex: 'note' },
+          { title: '更正原因', dataIndex: 'correctionNote' },
+          ...(canManage
+            ? [
+                {
+                  title: '操作',
+                  render: (_: unknown, reading: MeterReadingResponseDto) => (
+                    <Button
+                      type="link"
+                      onClick={() => {
+                        setRow(mergeReadingsByMonth([reading])[0]);
+                      }}
+                    >
+                      更正
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+      <MeterReadingCorrectModal
+        scope="master"
+        open={!!row}
+        row={row}
+        title="更正总表读数"
+        confirmLoading={correction.isPending}
+        onCancel={() => setRow(null)}
+        onSubmit={([item], reason) => {
+          if (item)
+            correction.mutate({
+              readingId: item.readingId,
+              data: { value: item.value, month: item.month, reason },
+            });
+        }}
       />
     </Space>
   );

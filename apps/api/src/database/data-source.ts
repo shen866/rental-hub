@@ -34,9 +34,6 @@ export function createDataSource(url: string, synchronize = false): DataSource {
     entities,
     migrations,
     synchronize,
-    // 每个迁移独立事务：PG 禁止在添加枚举值的同一事务内使用该新值
-    // （如 HistoryImportHandover 的 ADD VALUE 'HISTORY' 与 AddBillName 的回填 UPDATE），
-    // 'all'（默认）会把首次部署的全部迁移塞进一个事务，导致全新库部署/e2e 建库失败
     migrationsTransactionMode: 'each',
   });
 }

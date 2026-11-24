@@ -116,7 +116,7 @@ export default function SetupPage() {
             label="登录密码"
             rules={[
               { required: true, message: '请输入密码' },
-              { min: 8, message: '密码至少 8 位' },
+              { min: 12, max: 72, message: '密码长度须为 12 至 72 位' },
               {
                 pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/,
                 message: '密码须同时包含字母和数字',
@@ -125,7 +125,7 @@ export default function SetupPage() {
           >
             <Input.Password
               prefix={<LockOutlined />}
-              placeholder="至少 8 位，包含字母和数字"
+              placeholder="12 至 72 位，包含字母和数字"
             />
           </Form.Item>
           <Form.Item

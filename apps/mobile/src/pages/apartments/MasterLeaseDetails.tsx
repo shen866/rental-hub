@@ -1,3 +1,4 @@
+import MasterMeterHistory from './MasterMeterHistory';
 import ContractCheckouts from '../checkouts/ContractCheckouts';
 import { Button } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
@@ -133,6 +134,14 @@ export default function MasterLeaseDetails({
           </div>
         )}
       </Section>
+      {(hasPermission(user, 'expense:view') ||
+        hasPermission(user, 'bill:view')) && (
+        <MasterMeterHistory
+          key={lease.id}
+          id={lease.id}
+          canManage={hasPermission(user, 'expense:manage')}
+        />
+      )}
       <ContractCheckouts contract={{ masterLeaseId: lease.id }} />
       {canTerminate && (
         <MasterLeaseTerminationPopup

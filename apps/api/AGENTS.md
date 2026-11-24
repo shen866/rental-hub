@@ -59,6 +59,7 @@ apps/api/
 
 ## 账单与账期模型
 
+- 多步出账事务应让读者从入口按顺序看出锁定对象、生成账单和推进游标的步骤。仅依赖输入的日期与金额计算可提取为纯函数；负责写入的步骤显式接收事务使用的 `EntityManager`。
 - `Bill` 是单项费用实例（租金、水费、电费、管理费、押金各自开单），不再存在 `BillItem` 或 `bill_items`。金额、费用周期和金额确认状态均在账单上。
 - 已结清账单首次结清时写入 `amountLockedAt`，退款/冲正后也不解除金额锁定；普通调整和水电重算均不得覆盖原额。补收、减免、退款通过 `adjustsBillId` 关联的独立差额单（`adjustmentType`）处理，差额单金额同样不可覆盖；负差额单登记实际退付后结清。退租按原单及有效差额单的周期合计折算租金。
 - `PaymentAllocation.billId` 直接核销费用应收；一笔实收可核销多项费用，多付保留为未分配余额。单项收款不重新分摊其他费用的历史已收。
@@ -66,7 +67,7 @@ apps/api/
 - `billingCycleStart` 是计费周期起点，不用于账期命名；`periodStart / periodEnd` 是该费用实际覆盖区间。账期仅查询派生，没有单号、持久状态或收款入口。
 - 水电未抄表只挂起对应费用，不阻塞租金、服务费出账或游标推进；补读数每次只操作对应费用的表计。
 - 退租逐项生成正负费用单，`settlementOffsetAmount` 保存组内非现金抵扣（合计为零），现金流水仅记录净收付。`Checkout.settlementBillIds` 关联本次全部费用单。
-- `FlattenReceivables1795400026000` 按本次重设计要求清空业务数据、保留账号及系统配置，不转换旧账。
+- 首次安装使用 `InitialRentalSchema1795478400000` 建表并写入初始化设置和费用字典，后续变更追加迁移。
 
 ## 同步流程与后台任务
 
@@ -82,7 +83,7 @@ apps/api/
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
 - `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件；`BillingDueJob` 启动时补跑一次，进程内合并并发触发并在关闭时等待在途任务。已删除独立 `scheduling` 模块。
-- 生产容器启动时**不**自动执行迁移（`RUN_MIGRATIONS=false`，entrypoint 默认）；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
+- 生产入口提供 `serve` 和 `migrate` 两个命令；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
 
 ## 命令
 

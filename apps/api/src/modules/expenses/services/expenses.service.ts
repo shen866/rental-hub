@@ -45,6 +45,25 @@ export class ExpensesService {
     return this.dataSource.getRepository(Expense);
   }
 
+  /** 已出账的未付余额，与退房清算的应付范围一致。 */
+  async outstanding(masterLeaseId: string) {
+    const row = await this.expenses()
+      .createQueryBuilder('expense')
+      .select(
+        'COALESCE(SUM(GREATEST(expense.totalAmount - expense.paidAmount, 0)), 0)',
+        'amount',
+      )
+      .where('expense.masterLeaseId = :masterLeaseId', { masterLeaseId })
+      .andWhere('expense.source IN (:...sources)', {
+        sources: [ExpenseSource.CONTRACT, ExpenseSource.MANUAL],
+      })
+      .andWhere('expense.status NOT IN (:...statuses)', {
+        statuses: [ExpenseStatus.PAID, ExpenseStatus.VOID],
+      })
+      .getRawOne<{ amount: string }>();
+    return Number(row?.amount ?? 0);
+  }
+
   private disbursements() {
     return this.dataSource.getRepository(Disbursement);
   }

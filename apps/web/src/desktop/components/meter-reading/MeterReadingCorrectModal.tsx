@@ -24,6 +24,7 @@ interface MeterReadingCorrectModalProps {
   /** 被更正的历史读数行（同月的水/电合并行） */
   row: MergedReadingRow | null;
   confirmLoading: boolean;
+  scope?: 'room' | 'master';
   onCancel: () => void;
   onSubmit: (items: ReadingCorrectionItem[], reason: string) => void;
 }
@@ -37,6 +38,7 @@ export function MeterReadingCorrectModal({
   title,
   row,
   confirmLoading,
+  scope = 'room',
   onCancel,
   onSubmit,
 }: MeterReadingCorrectModalProps) {
@@ -105,7 +107,11 @@ export function MeterReadingCorrectModal({
       <Alert
         type="warning"
         showIcon
-        title="更正会重算该房间受影响的账单（含已收款、已退租结算的账单），账单状态随之回写；更正原因与改前数值会留痕，不可撤销。"
+        title={
+          scope === 'master'
+            ? '更正将保留原读数与原因，用于总表对账。'
+            : '更正会重新核算受影响的水电费用，保留更正原因与原读数。'
+        }
       />
       <Form
         form={form}
@@ -166,7 +172,9 @@ export function MeterReadingCorrectModal({
           />
         </Form.Item>
         <Typography.Text type="secondary">
-          未改动的读数不会提交；月份改动会同时作用于当月的水电读数。
+          {scope === 'master'
+            ? '月份与读数的更正仅作用于所选总表记录。'
+            : '月份改动会同时作用于当月已录入的水电读数。'}
         </Typography.Text>
       </Form>
     </Modal>

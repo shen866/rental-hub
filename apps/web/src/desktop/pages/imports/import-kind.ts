@@ -14,8 +14,6 @@ import type {
 } from '@rental-hub/api-client';
 import type { ImportFieldDef, MigrationSheetKey } from './import-fields';
 
-export const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '/api/v1');
-
 /** 提交迁入 hook 的入参：确认响应结构随迁入类型不同，数据统一由 formatConfirmSuccess 解读 */
 export interface ConfirmBatchOptions {
   mutation?: {
@@ -52,8 +50,6 @@ export interface ImportKindConfig {
   sheets: ImportSheetConfig[];
   /** 列表页路由（详情页为 `${listRoute}/batches/:batchId`） */
   listRoute: string;
-  /** 后端路由前缀（模板下载、批次数据下载等无生成 hook 的端点） */
-  apiPath: string;
   /** 模板下载文件名 */
   templateFileName: string;
   copy: {

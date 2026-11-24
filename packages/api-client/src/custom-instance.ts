@@ -15,7 +15,7 @@ const env = (
 ).env;
 const BASE_URL = env?.VITE_API_BASE_PATH ?? env?.BASE_URL ?? '/';
 const BASE_PATH = BASE_URL.replace(/\/$/, '');
-const withBase = (url: string) =>
+export const withBase = (url: string) =>
   url.startsWith('/') ? `${BASE_PATH}${url}` : url;
 
 export const customInstance = async <T>(
@@ -33,9 +33,14 @@ export const customInstance = async <T>(
   const body = await parseBody(response);
 
   if (!response.ok) {
-    if (response.status === 401 && !url.includes('/api/v1/staff/auth/')) {
+    if (
+      response.status === 401 &&
+      token === localStorage.getItem('token') &&
+      (!url.includes('/api/v1/staff/auth/') || url.endsWith('/auth/profile'))
+    ) {
       localStorage.removeItem('token');
-      const loginPath = `${BASE_PATH}/login`;
+      localStorage.removeItem('user');
+      const loginPath = `${(env?.BASE_URL ?? '/').replace(/\/$/, '')}/login`;
       if (window.location.pathname !== loginPath) {
         window.location.href = loginPath;
       }

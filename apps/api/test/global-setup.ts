@@ -35,6 +35,14 @@ export default async function globalSetup(): Promise<void> {
   }
   const url = new URL(testDbUrl);
   const testDb = url.pathname.replace(/^\//, '');
+  // 测试会清空表。校验独立库名，同时保证下方 CREATE DATABASE 的标识符安全。
+  const appDb = new URL(process.env.DATABASE_URL!).pathname.slice(1);
+  if (
+    !/^[a-zA-Z_][a-zA-Z0-9_]{0,62}$/.test(testDb) ||
+    [appDb, 'postgres', 'template0', 'template1'].includes(testDb)
+  ) {
+    throw new Error('TEST_DATABASE_URL 必须使用独立的测试库名');
+  }
   // 连接同实例的 postgres 默认库来创建测试库
   url.pathname = '/postgres';
   const client = new Client({ connectionString: url.toString() });

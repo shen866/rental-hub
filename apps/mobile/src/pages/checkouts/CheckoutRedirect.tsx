@@ -1,7 +1,4 @@
-import {
-  useCheckoutsControllerGetById,
-  type Checkout,
-} from '@rental-hub/api-client';
+import { useCheckoutsControllerGetById } from '@rental-hub/api-client';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../auth/AuthContext';
 import AsyncContent from '../../components/AsyncContent';
@@ -17,7 +14,7 @@ export default function CheckoutRedirect() {
   const query = useCheckoutsControllerGetById(id, {
     query: { enabled: canViewLease || canViewMasterLease },
   });
-  const checkout = query.data?.data as unknown as Checkout | undefined;
+  const checkout = query.data?.data || null;
 
   if (canViewLease && checkout?.leaseId) {
     return (

@@ -23,6 +23,10 @@ import { User } from '../../identity/entities/user.entity';
 import { ListPaymentsQueryDto } from '../dto/list-payments-query.dto';
 import { ReversePaymentDto } from '../dto/reverse-payment.dto';
 import { RecordRefundDto } from '../dto/record-refund.dto';
+import {
+  PaymentSummaryDto,
+  PaymentSummaryQueryDto,
+} from '../dto/payment-summary.dto';
 import { Payment } from '../entities/payment.entity';
 import { PaymentRefund } from '../entities/payment-refund.entity';
 import { PaymentsService } from '../services/payments.service';
@@ -39,6 +43,13 @@ export class PaymentsController {
   @ApiOkResponse({ type: PaginatedResponse(Payment) })
   list(@Query() query: ListPaymentsQueryDto) {
     return this.paymentsService.list(query);
+  }
+
+  @Get('summary')
+  @RequirePermissions(PERMISSIONS.BILL_VIEW)
+  @ApiOkResponse({ type: PaymentSummaryDto })
+  summary(@Query() query: PaymentSummaryQueryDto) {
+    return this.paymentsService.monthSummary(query.period);
   }
 
   @Post(':id/refunds')

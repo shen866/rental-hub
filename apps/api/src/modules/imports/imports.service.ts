@@ -18,8 +18,7 @@ import { businessToday } from '../../common/utils/date.util';
 import { paginate } from '../../common/utils/paginate';
 import { Lease } from '../leases/entities/lease.entity';
 import { AuditService } from '../audit';
-import { APARTMENT_IMPORT_COLUMNS } from './apartment-import-columns';
-import { IMPORT_COLUMNS } from './history-columns';
+import { migrationSheets } from './migration-sheets';
 import {
   ImportBatch,
   ImportBatchKind,
@@ -61,7 +60,6 @@ import {
 } from './types/migration-sheet.type';
 import type {
   ImportBatchRow,
-  ImportColumnDescriptor,
   ImportRowError,
   ImportRowWarning,
 } from './types/history-row.type';
@@ -69,13 +67,13 @@ import type {
 /** 提交迁入使用的全局咨询锁，防止并发提交互相争用编号与房间 */
 const IMPORT_LOCK_KEY = 1788800000;
 
-/** 现行唯一迁入类型：单 Excel 双工作表（公寓台账 + 租约台账） */
+/** 现行唯一迁入类型：单 Excel 四张业务工作表 */
 const KIND = ImportBatchKind.MIGRATION;
 
 /** 行载体：行号 + 按列字段名取值（各工作表的具体行结构由 sheet 决定） */
 type AnyImportRow = { rowNumber: number } & Record<string, unknown>;
 
-/** 迁入批次服务：合并批次（双工作表）的解析、校验、行编辑与提交生命周期 */
+/** 迁入批次服务：合并批次的解析、校验、行编辑与提交生命周期 */
 @Injectable()
 export class ImportsService {
   constructor(
@@ -87,7 +85,7 @@ export class ImportsService {
     private readonly auditService: AuditService,
   ) {}
 
-  /** 空白模板：公寓台账 + 租约台账双工作表 + 表头行，填写说明在页面上展示 */
+  /** 生成含四张业务工作表和列标题的空白模板 */
   generateTemplate(): Buffer {
     return this.parser.buildMigrationTemplate();
   }
@@ -439,7 +437,7 @@ export class ImportsService {
       if (batch.status === ImportBatchStatus.COMPLETED)
         throw new BadRequestException('该批次已迁入，请重新上传需要修改的内容');
       const rows = this.migrationRows(batch);
-      if (!rows.apartments.length && !rows.leases.length)
+      if (!this.totalOf(rows))
         throw new BadRequestException('批次没有可迁入的数据');
       const errors = [
         ...this.validateAll(rows),
@@ -480,7 +478,7 @@ export class ImportsService {
         },
         manager,
       );
-      return { result: this.summarize(batchId, outcomes) } as const;
+      return { result: this.summarize(batchId, outcomes, rows) } as const;
     });
     if ('validationMessage' in outcome) {
       throw new BadRequestException(outcome.validationMessage);
@@ -492,11 +490,14 @@ export class ImportsService {
   private summarize(
     batchId: string,
     outcomes: MigrationBatchResult,
+    rows: MigrationBatchRows,
   ): MigrationConfirmResultDto {
     const count = (action: 'CREATED' | 'UPDATED' | 'UNCHANGED'): number =>
       outcomes.leases.filter((outcome) => outcome.action === action).length;
     return {
       batchId,
+      rooms: rows.rooms?.length ?? 0,
+      openingBills: rows.openingBills?.length ?? 0,
       apartments: {
         imported: outcomes.apartments.length,
         outcomes: outcomes.apartments,
@@ -519,13 +520,6 @@ export class ImportsService {
       });
   }
 
-  private async findPendingBatch(batchId: string) {
-    const batch = await this.findBatch(batchId);
-    if (batch.status !== ImportBatchStatus.PENDING)
-      throw new BadRequestException('该批次已迁入，不能继续修改');
-    return batch;
-  }
-
   private assertRowNumber(rowNumber: number) {
     if (!Number.isInteger(rowNumber) || rowNumber < 2)
       throw new BadRequestException('行号须为不小于 2 的整数');
@@ -533,16 +527,20 @@ export class ImportsService {
 
   /** 行编辑工作表参数：行操作按工作表路由到对应行数组 */
   private assertSheet(sheet: string): MigrationSheetKey {
-    if (sheet !== APARTMENTS_SHEET && sheet !== LEASES_SHEET)
-      throw new BadRequestException(
-        `未知工作表「${sheet}」，应为 ${APARTMENTS_SHEET} 或 ${LEASES_SHEET}`,
-      );
-    return sheet;
+    const definition = migrationSheets.find((item) => item.key === sheet);
+    if (!definition) throw new BadRequestException(`未知工作表「${sheet}」`);
+    return definition.key;
   }
 
-  /** 批次行数据：现行批次为双工作表结构 */
+  /** 批次行数据：为每张工作表提供可编辑的行数组 */
   private migrationRows(batch: ImportBatch): MigrationBatchRows {
-    return (batch.rows ?? { apartments: [], leases: [] }) as MigrationBatchRows;
+    const rows = batch.rows as MigrationBatchRows | null;
+    return {
+      apartments: rows?.apartments ?? [],
+      rooms: rows?.rooms ?? [],
+      leases: rows?.leases ?? [],
+      openingBills: rows?.openingBills ?? [],
+    };
   }
 
   /** 替换指定工作表的行数组（行编辑后整体回写） */
@@ -555,7 +553,10 @@ export class ImportsService {
   }
 
   private totalOf(rows: MigrationBatchRows): number {
-    return rows.apartments.length + rows.leases.length;
+    return migrationSheets.reduce(
+      (total, { key }) => total + (rows[key]?.length ?? 0),
+      0,
+    );
   }
 
   /** 校验失败行数按（工作表, 行号）去重合计 */
@@ -564,18 +565,12 @@ export class ImportsService {
       .size;
   }
 
-  private sheetColumns(sheet: MigrationSheetKey): ImportColumnDescriptor[] {
-    return sheet === APARTMENTS_SHEET
-      ? APARTMENT_IMPORT_COLUMNS
-      : IMPORT_COLUMNS;
-  }
-
   /** 在线编辑字段白名单与类型归一化：数字列转数值，日期列归一化为 YYYY-MM-DD（按工作表的列定义） */
   private normalizeSet(
     sheet: MigrationSheetKey,
     set: Record<string, unknown>,
   ): Record<string, unknown> {
-    const columns = this.sheetColumns(sheet);
+    const columns = migrationSheets.find((item) => item.key === sheet)!.columns;
     const numericFields = columns
       .filter((column) => column.numeric)
       .map((column) => column.field);
@@ -643,27 +638,24 @@ export class ImportsService {
     });
   }
 
-  /** 完整校验（格式 + 数据库约束）并保存结果；校验在只读事务中执行 */
-  private async revalidate(batchId: string): Promise<ImportBatch> {
-    const batch = await this.findPendingBatch(batchId);
-    const rows = this.migrationRows(batch);
-    const errors = await this.dataSource.transaction(
-      'REPEATABLE READ',
-      async (manager: EntityManager) => [
+  /** 锁定同一份批次快照并保存校验结果，防止并发行编辑覆盖较新的错误列表。 */
+  private revalidate(batchId: string): Promise<ImportBatch> {
+    return this.mutatePendingBatch(batchId, async (manager, batch) => {
+      const rows = this.migrationRows(batch);
+      const errors = [
         ...this.validateAll(rows),
         ...(this.totalOf(rows)
           ? await this.migrationImporter.check(manager, rows)
           : []),
-      ],
-    );
-    const warnings = this.predictAllWarnings(rows);
-    const failedRows = this.failedCountOf(errors);
-    await this.dataSource.getRepository(ImportBatch).update(batch.id, {
-      errors,
-      warnings,
-      failedRows,
+      ];
+      const result = {
+        errors,
+        warnings: this.predictAllWarnings(rows),
+        failedRows: this.failedCountOf(errors),
+      };
+      await manager.getRepository(ImportBatch).update(batch.id, result);
+      return { ...batch, ...result };
     });
-    return { ...batch, errors, warnings, failedRows };
   }
 
   /** 格式校验：两个工作表各自的格式规则 + 跨工作表编号关联（错误按工作表定位） */

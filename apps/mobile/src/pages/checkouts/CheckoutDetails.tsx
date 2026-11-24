@@ -7,7 +7,6 @@ import {
   useCheckoutsControllerGetById,
   useCheckoutsControllerVoid,
 } from '@rental-hub/api-client';
-import type { Checkout, Settlement } from '@rental-hub/api-client';
 import AsyncContent from '../../components/AsyncContent';
 import DescriptionList from '../../components/DescriptionList';
 import Section from '../../components/Section';
@@ -20,8 +19,6 @@ import { hasPermission } from '../../lib/permissions';
 import BillDetailPopup from '../bills/BillDetailPopup';
 import layoutStyles from '../../styles/layout.module.css';
 import popupStyles from '../../styles/popup.module.css';
-
-type CheckoutDetail = Checkout & { settlement?: Settlement | null };
 
 export type CheckoutContract =
   | { leaseId: string; masterLeaseId?: never }
@@ -55,7 +52,7 @@ export default function CheckoutDetails({
   const query = useCheckoutsControllerGetById(id, {
     query: { enabled: canView },
   });
-  const record = query.data?.data as unknown as CheckoutDetail | undefined;
+  const record = query.data?.data || null;
   const checkout = (
     contract.leaseId
       ? record?.leaseId === contract.leaseId
