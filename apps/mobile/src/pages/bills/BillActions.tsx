@@ -8,11 +8,11 @@ import {
   StopOutline,
 } from 'antd-mobile-icons';
 import { Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { invalidateBillQueries } from './invalidate-bill-queries';
 import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   canAdjustBillAmount,
+  invalidateBillQueries,
   canCreateBillDifference,
   billVoidConfirmation,
   isBillAmountLocked,
@@ -37,7 +37,6 @@ interface Props {
   canWriteOff: boolean;
   action: 'meter' | 'payment' | 'refund' | null;
   onAction: (action: 'meter' | 'payment' | 'refund' | null) => void;
-  onChanged: () => void;
 }
 
 /** 仅展示当前账单状态允许的操作。 */
@@ -48,7 +47,6 @@ export default function BillActions({
   canWriteOff,
   action,
   onAction,
-  onChanged,
 }: Props) {
   const [writingOff, setWritingOff] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
@@ -57,7 +55,6 @@ export default function BillActions({
     mutation: {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '已重新出账' });
-        onChanged();
         await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
@@ -68,7 +65,6 @@ export default function BillActions({
     mutation: {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '账单已作废' });
-        onChanged();
         await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
@@ -80,7 +76,6 @@ export default function BillActions({
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '账单尾款已核销' });
         setWritingOff(false);
-        onChanged();
         await invalidateBillQueries(queryClient);
       },
       onError: (error) =>
@@ -225,7 +220,6 @@ export default function BillActions({
           bill={bill}
           visible={action === 'meter'}
           onClose={() => onAction(null)}
-          onChanged={onChanged}
         />
       )}
       {writingOff && (
@@ -279,7 +273,6 @@ export default function BillActions({
           mode={action === 'refund' ? 'refund' : 'payment'}
           visible={action === 'payment' || action === 'refund'}
           onClose={() => onAction(null)}
-          onChanged={onChanged}
         />
       )}
       {adjustable && (
@@ -287,7 +280,6 @@ export default function BillActions({
           bill={bill}
           visible={adjusting}
           onClose={() => setAdjusting(false)}
-          onChanged={onChanged}
         />
       )}
     </>

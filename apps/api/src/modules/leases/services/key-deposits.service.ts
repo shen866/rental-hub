@@ -172,13 +172,6 @@ export class KeyDepositsService {
       });
   }
 
-  /** 作废退租时标记对应的钥匙退还记录已撤销。 */
-  async reverseCheckout(checkoutId: string, manager: EntityManager) {
-    await manager
-      .getRepository(KeyRecord)
-      .update({ checkoutId }, { reversedAt: new Date() });
-  }
-
   /** 同一操作重复提交只重放原结果，修改数量或金额必须发起新操作。 */
   private async replay(
     leaseId: string,

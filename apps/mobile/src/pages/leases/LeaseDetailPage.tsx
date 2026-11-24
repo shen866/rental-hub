@@ -20,6 +20,7 @@ import { hasPermission } from '../../lib/permissions';
 
 import LeaseContractInfoSection from './LeaseContractInfoSection';
 import LeaseBillsTab from './LeaseBillsTab';
+import LeaseCheckoutPlanSection from './LeaseCheckoutPlanSection';
 import layoutStyles from '../../styles/layout.module.css';
 
 const tabs = [
@@ -46,9 +47,11 @@ export default function LeaseDetailPage() {
   const lease = query.data?.data as
     import('@rental-hub/api-client').LeaseDetailResponseDto | undefined;
   const canUpdate = lease?.status === 'ACTIVE' || lease?.status === 'RENEWING';
-  const canRenewOrTerminate =
-    !lease?.isTerminating &&
-    ['ACTIVE', 'PENDING_CHECKOUT', 'RENEWING'].includes(lease?.status ?? '');
+  const canRenewOrTerminate = [
+    'ACTIVE',
+    'PENDING_CHECKOUT',
+    'RENEWING',
+  ].includes(lease?.status ?? '');
   const title = lease
     ? `${lease.room?.apartment?.name ?? '公寓'} ${lease.room?.roomNo ?? '房间'} · ${lease.tenant?.name ?? '租客'}`
     : '租约详情';
@@ -83,10 +86,14 @@ export default function LeaseDetailPage() {
           <>
             {activeTab === 'info' ? (
               <div className={layoutStyles.page}>
-                <ContractCheckouts
-                  contract={{ leaseId: lease.id }}
-                  pending={lease.isTerminating}
-                />
+                {lease.checkoutPlan && (
+                  <LeaseCheckoutPlanSection
+                    leaseId={lease.id}
+                    terminateDate={lease.checkoutPlan.terminateDate}
+                    canManage={canManage}
+                  />
+                )}
+                <ContractCheckouts contract={{ leaseId: lease.id }} />
                 <LeaseQuickActions
                   lease={lease}
                   canManage={canManage}

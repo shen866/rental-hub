@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import dayjs from 'dayjs';
-import { DataSource, In, LessThanOrEqual } from 'typeorm';
+import { DataSource, In, LessThanOrEqual, Raw } from 'typeorm';
 import { businessDateStart, startOfDay } from '../../common/utils/date.util';
 import { Bill, BillStatus } from '../bills/entities/bill.entity';
 import { MeterReadingsService } from '../bills';
-import {
-  Checkout,
-  CheckoutStatus,
-} from '../checkouts/entities/checkout.entity';
 import { Room, RoomStatus } from '../apartments/entities/room.entity';
-import { Lease, LeaseStatus } from '../leases/entities/lease.entity';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  Lease,
+  LeaseStatus,
+} from '../leases/entities/lease.entity';
 import {
   MasterLease,
   MasterLeaseStatus,
@@ -35,53 +35,68 @@ export class RemindersService {
       .findOneBy({ key: 'default' });
     const meterReadingReminderDays =
       state?.meterReadingReminderDays ?? DEFAULT_METER_READING_REMINDER_DAYS;
-    const [firstPayments, bills, leases, masters, rooms, checkouts, readings] =
-      await Promise.all([
-        this.dataSource.getRepository(Lease).find({
-          where: { status: LeaseStatus.PENDING_PAYMENT },
-          relations: { room: true, tenant: true },
-        }),
-        this.dataSource.getRepository(Bill).find({
-          where: {
-            status: In([
-              BillStatus.UNPAID,
-              BillStatus.PARTIAL,
-              BillStatus.PENDING,
-            ]),
-            dueDate: LessThanOrEqual(today.toDate()),
-          },
-          relations: { lease: { room: true, tenant: true } },
-        }),
-        this.dataSource.getRepository(Lease).find({
-          where: {
-            status: LeaseStatus.ACTIVE,
-            endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
-          },
-          relations: { room: true, tenant: true },
-        }),
-        this.dataSource.getRepository(MasterLease).find({
-          where: {
-            status: MasterLeaseStatus.ACTIVE,
-            endDate: LessThanOrEqual(today.add(90, 'day').toDate()),
-          },
-          relations: { apartment: true },
-        }),
-        this.dataSource.getRepository(Room).find({
-          where: {
-            status: RoomStatus.VACANT,
-            vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
-          },
-          relations: { apartment: true },
-        }),
-        this.dataSource.getRepository(Checkout).find({
-          where: { status: CheckoutStatus.INSPECTED },
-          relations: { lease: { room: true, tenant: true } },
-        }),
-        this.meterReadings.listTasks({
-          pageSize: 1000,
-          upcomingDays: meterReadingReminderDays,
-        }),
-      ]);
+    const [
+      firstPayments,
+      bills,
+      leases,
+      masters,
+      rooms,
+      plannedLeases,
+      readings,
+    ] = await Promise.all([
+      this.dataSource.getRepository(Lease).find({
+        where: { status: LeaseStatus.PENDING_PAYMENT },
+        relations: { room: true, tenant: true },
+      }),
+      this.dataSource.getRepository(Bill).find({
+        where: {
+          status: In([
+            BillStatus.UNPAID,
+            BillStatus.PARTIAL,
+            BillStatus.PENDING,
+          ]),
+          dueDate: LessThanOrEqual(today.toDate()),
+        },
+        relations: { lease: { room: true, tenant: true } },
+      }),
+      this.dataSource.getRepository(Lease).find({
+        where: {
+          status: LeaseStatus.ACTIVE,
+          endDate: LessThanOrEqual(today.add(30, 'day').toDate()),
+        },
+        relations: { room: true, tenant: true },
+      }),
+      this.dataSource.getRepository(MasterLease).find({
+        where: {
+          status: MasterLeaseStatus.ACTIVE,
+          endDate: LessThanOrEqual(today.add(90, 'day').toDate()),
+        },
+        relations: { apartment: true },
+      }),
+      this.dataSource.getRepository(Room).find({
+        where: {
+          status: RoomStatus.VACANT,
+          vacantSince: LessThanOrEqual(today.subtract(15, 'day').toDate()),
+        },
+        relations: { apartment: true },
+      }),
+      this.dataSource.getRepository(Lease).find({
+        where: {
+          status: In(EFFECTIVE_LEASE_STATUSES),
+          checkoutPlan: Raw(
+            (column) => `(${column}) ->> 'terminateDate' <= :today`,
+            {
+              today: today.format('YYYY-MM-DD'),
+            },
+          ),
+        },
+        relations: { room: true, tenant: true },
+      }),
+      this.meterReadings.listTasks({
+        pageSize: 1000,
+        upcomingDays: meterReadingReminderDays,
+      }),
+    ]);
 
     const items: ReminderItemDto[] = [];
     for (const lease of firstPayments)
@@ -182,18 +197,18 @@ export class RemindersService {
         metadata: { roomId: room.id, vacantDays: days },
       });
     }
-    for (const checkout of checkouts) {
-      if (!checkout.lease) continue;
+    for (const lease of plannedLeases) {
+      if (!lease.checkoutPlan) continue;
       items.push({
-        id: `checkout-${checkout.id}`,
+        id: `checkout-${lease.id}`,
         type: ReminderType.CHECKOUT_PENDING,
         level: 3,
         windowDays: null,
-        title: `${checkout.lease.room.roomNo} · ${checkout.lease.tenant.name}`,
-        description: '退租验收待现场结清',
-        path: `/checkouts/${checkout.id}`,
-        dueDate: checkout.terminateDate ?? null,
-        metadata: { checkoutId: checkout.id },
+        title: `${lease.room.roomNo} · ${lease.tenant.name}`,
+        description: '已到约定退租日，待办理退租结算',
+        path: `/leases/${lease.id}`,
+        dueDate: startOfDay(lease.checkoutPlan.terminateDate).toDate(),
+        metadata: { leaseId: lease.id },
       });
     }
     for (const task of readings.items)

@@ -81,7 +81,7 @@ describe('合同外收费 (e2e)', () => {
       paymentMethod: 'CASH',
       paymentAmount: 100,
     },
-  ])('强制清退保留一张验收单，现场结清后自动继续 ($#)', async (settlement) => {
+  ])('强制清退登记退租计划，现场结清后自动继续 ($#)', async (settlement) => {
     const { req, id } = await fixture(date);
     const lease = await db.getRepository(Lease).findOneByOrFail({ id });
     const response = await req
@@ -93,14 +93,17 @@ describe('合同外收费 (e2e)', () => {
       .expect(202);
     const taskId = response.body.data.taskId as string;
     const waiting = await waitForStep(taskId, 'WAITING_FOR_SETTLEMENT');
-    const checkoutId = waiting.steps.find(
-      (step) => step.leaseId === id,
-    )?.checkoutId;
-    expect(checkoutId).toBeTruthy();
+    expect(
+      waiting.steps.find((step) => step.leaseId === id)?.checkoutId,
+    ).toBeNull();
+    expect(await db.getRepository(Lease).findOneByOrFail({ id })).toMatchObject(
+      {
+        checkoutPlan: { terminateDate: date, terminationReason: 'MUTUAL' },
+      },
+    );
     const checkouts = db.getRepository(Checkout);
-    expect(await checkouts.findBy({ leaseId: id })).toMatchObject([
-      { id: checkoutId, status: CheckoutStatus.INSPECTED },
-    ]);
+    expect(await checkouts.countBy({ leaseId: id })).toBe(0);
+    const settlePath = `/api/v1/staff/leases/${id}/checkout-plan/settle`;
     const runner = app.get(MasterLeaseTerminationTaskRunner);
     await runner.resumeSettledTasks();
     expect(
@@ -109,15 +112,16 @@ describe('合同外收费 (e2e)', () => {
     ).toBe('WAITING_FOR_SETTLEMENT');
     // 即使已经发起退租，仍须明确登记净额的现场收付方式。
     await req
-      .post(`/api/v1/staff/checkouts/${checkoutId}/settle`)
+      .post(settlePath)
       .set(headers)
       .send({ extraFees: settlement.extraFees })
       .expect(400);
-    await req
-      .post(`/api/v1/staff/checkouts/${checkoutId}/settle`)
+    const result = await req
+      .post(settlePath)
       .set(headers)
       .send(settlement)
       .expect(201);
+    const checkoutId = result.body.data.checkoutId as string;
     // 一组验证并发领取，另一组等待真实调度器唤醒。
     if (settlement.paymentMethod)
       await Promise.all([
@@ -964,12 +968,13 @@ describe('合同外收费 (e2e)', () => {
     f: Awaited<ReturnType<typeof fixture>>,
     terminationReason = 'MUTUAL',
   ) {
-    const started = await f.req
-      .post(`/api/v1/staff/leases/${f.id}/terminate`)
+    const planPath = `/api/v1/staff/leases/${f.id}/checkout-plan`;
+    await f.req
+      .post(planPath)
       .set(headers)
       .send({ terminateDate: date, terminationReason })
       .expect(201);
-    return `/api/v1/staff/checkouts/${String(started.body.data.checkoutId)}/settle`;
+    return `${planPath}/settle`;
   }
 
   it.each([
@@ -996,7 +1001,7 @@ describe('合同外收费 (e2e)', () => {
     async (expected) => {
       const f = await fixture();
       await f.req
-        .post(`/api/v1/staff/leases/${f.id}/terminate`)
+        .post(`/api/v1/staff/leases/${f.id}/checkout-plan`)
         .set(headers)
         .send({ terminateDate: date })
         .expect(400);
@@ -1111,9 +1116,7 @@ describe('合同外收费 (e2e)', () => {
         });
     const rejected = await settle({}).expect(400);
     expect(rejected.body.message).toContain('退付方式');
-    expect(
-      await db.getRepository(Checkout).findOneByOrFail({ leaseId: f.id }),
-    ).toMatchObject({ status: 'INSPECTED' });
+    expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(0);
     expect(
       await bills.countBy({ leaseId: f.id, source: BillSource.SETTLEMENT }),
     ).toBe(0);
@@ -1123,7 +1126,10 @@ describe('合同外收费 (e2e)', () => {
     ).toMatchObject({ status: 'OCCUPIED' });
     expect(
       await db.getRepository(Lease).findOneByOrFail({ id: f.id }),
-    ).toMatchObject({ status: 'TERMINATING' });
+    ).toMatchObject({
+      status: 'ACTIVE',
+      checkoutPlan: { terminateDate: date },
+    });
     await settle({ refundMethod: 'CASH' }).expect(201);
     await settle({ refundMethod: 'CASH' }).expect(400);
     expect(await db.getRepository(Checkout).countBy({ leaseId: f.id })).toBe(1);
@@ -1151,8 +1157,14 @@ describe('合同外收费 (e2e)', () => {
       .set(headers)
       .send({ quantity: 1, amount: 50, requestId: randomUUID() })
       .expect(201);
+    const checkoutPlan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
+    await f.req
+      .post(checkoutPlan)
+      .set(headers)
+      .send({ terminateDate: date, terminationReason: 'MUTUAL' })
+      .expect(201);
     const terminated = await f.req
-      .post(await startCheckout(f))
+      .post(`${checkoutPlan}/settle`)
       .set(headers)
       .send({
         finalWaterReading: 0,
@@ -1348,15 +1360,31 @@ describe('合同外收费 (e2e)', () => {
         .countBy({ leaseId: f.id, source: BillSource.EXTRA }),
     ).toBe(1);
   });
-  it('撤销无现金收退的结算保留钥匙记录，并恢复数量与押金余额', async () => {
+  it('按约定日期完成结算后，即使净额为零也不能取消或作废', async () => {
     const f = await fixture();
     await f.req
       .post(`${f.path}/keys`)
       .set(headers)
       .send({ requestId: randomUUID(), quantity: 1, amount: 50 })
       .expect(201);
+    const path = `/api/v1/staff/leases/${f.id}/checkout-plan`;
+    await f.req
+      .post(path)
+      .set(headers)
+      .send({ terminateDate: date, terminationReason: 'MUTUAL' })
+      .expect(201);
+    const reminders = await f.req
+      .get('/api/v1/staff/reminders')
+      .set(headers)
+      .expect(200);
+    expect(reminders.body.data).toContainEqual(
+      expect.objectContaining({
+        type: 'CHECKOUT_PENDING',
+        path: `/leases/${f.id}`,
+      }),
+    );
     const result = await f.req
-      .post(await startCheckout(f))
+      .post(`${path}/settle`)
       .set(headers)
       .send({
         returnedKeyCount: 1,
@@ -1367,26 +1395,34 @@ describe('合同外收费 (e2e)', () => {
       })
       .expect(201);
     expect(result.body.data.settlementNetAmount).toBe(0);
+    const cleared = await f.req
+      .get('/api/v1/staff/reminders')
+      .set(headers)
+      .expect(200);
+    expect(cleared.body.data).not.toContainEqual(
+      expect.objectContaining({
+        type: 'CHECKOUT_PENDING',
+        path: `/leases/${f.id}`,
+      }),
+    );
+    await f.req.delete(path).set(headers).expect(400);
     await f.req
       .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
       .set(headers)
       .send({ reason: '重新核对' })
-      .expect(201);
+      .expect(400);
     const chargeSummary = await f.req.get(f.path).set(headers).expect(200);
     expect(chargeSummary.body.data).toMatchObject({
-      keyHolding: 1,
-      keyDepositBalance: 50,
+      keyHolding: 0,
+      keyDepositBalance: 0,
     });
-    expect(chargeSummary.body.data.keyRecords).toHaveLength(2);
-    expect(chargeSummary.body.data.keyRecords).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          action: 'RETURN',
-          quantity: 1,
-          amount: 50,
-          reversed: true,
-        }),
-      ]),
-    );
+    const lease = await f.req
+      .get(`/api/v1/staff/leases/${f.id}`)
+      .set(headers)
+      .expect(200);
+    expect(lease.body.data).toMatchObject({
+      status: 'TERMINATED',
+      checkoutPlan: null,
+    });
   });
 });

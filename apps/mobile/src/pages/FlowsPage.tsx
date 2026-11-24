@@ -8,6 +8,7 @@ import { Input } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  invalidateBillQueries,
   useDisbursementsControllerReverse,
   usePaymentsControllerReverse,
   type Disbursement,
@@ -48,7 +49,7 @@ export default function FlowsPage() {
       onSuccess: async () => {
         Toast.show({ icon: 'success', content: '收款记录已撤销' });
         setTarget(null);
-        await queryClient.invalidateQueries();
+        await invalidateBillQueries(queryClient, 'payment');
       },
       onError: (error) =>
         Toast.show({ icon: 'fail', content: getErrorMessage(error) }),

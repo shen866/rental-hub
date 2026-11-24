@@ -45,10 +45,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
     findOccupyingByApartment: jest.Mock;
     findById: jest.Mock;
   };
-  let checkoutService: {
-    completeTermination: jest.Mock;
-    initiateTermination: jest.Mock;
-  };
+  let leaseCheckout: { terminateLease: jest.Mock };
   let terminateMasterLeaseService: { execute: jest.Mock };
 
   beforeEach(async () => {
@@ -63,10 +60,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
       findOccupyingByApartment: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
     };
-    checkoutService = {
-      completeTermination: jest.fn(),
-      initiateTermination: jest.fn(),
-    };
+    leaseCheckout = { terminateLease: jest.fn() };
     terminateMasterLeaseService = { execute: jest.fn() };
     const manager = {
       getRepository: jest.fn(() => stepRepo),
@@ -81,7 +75,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
         { provide: DataSource, useValue: dataSource },
         { provide: MasterLeasesService, useValue: masterLeasesService },
         { provide: LeaseQueryService, useValue: leaseQueries },
-        { provide: LeaseCheckoutService, useValue: checkoutService },
+        { provide: LeaseCheckoutService, useValue: leaseCheckout },
         {
           provide: TerminateMasterLeaseService,
           useValue: terminateMasterLeaseService,
@@ -263,7 +257,7 @@ describe('MasterLeaseTerminationTaskRunner', () => {
 
     await runner.run('task1');
 
-    expect(checkoutService.completeTermination).not.toHaveBeenCalled();
+    expect(leaseCheckout.terminateLease).not.toHaveBeenCalled();
     expect(stepRepo.update).toHaveBeenCalledWith(
       'step-lease',
       expect.objectContaining({

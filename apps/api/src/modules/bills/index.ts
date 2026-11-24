@@ -6,7 +6,10 @@ export { BillsService } from './services/bills.service';
 export { allocateBillRef } from './utils/bill-ref';
 export { MeterTransitionDto } from './dto/meter-transition.dto';
 export { billingValue, utilityAmount } from './utils/meter-usage';
-export { saveMeterReading } from './utils/save-meter-reading';
+export {
+  saveMeterReading,
+  updateImportedBaselineReading,
+} from './utils/save-meter-reading';
 export { correctMeterReading } from './utils/correct-meter-reading';
 export { CorrectMeterReadingDto } from './dto/correct-meter-reading.dto';
 export {

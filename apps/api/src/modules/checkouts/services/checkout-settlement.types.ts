@@ -1,9 +1,8 @@
-import type { SettleCheckoutDto } from '../dto/settle-checkout.dto';
+import type { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import type { ReceivableDraft } from '../../bills/entities/receivable.types';
 import type { Lease } from '../../leases/entities/lease.entity';
 import type { RentSettlementMode } from '../../../shared/rent-settlement-mode';
 import type { Checkout } from '../entities/checkout.entity';
-import type { TerminationReason } from '../termination-reason.enum';
 
 /** 退租上下文：锁定后的租约、退租日与已生成的验收单 */
 export type TerminationContext = {
@@ -13,9 +12,9 @@ export type TerminationContext = {
   checkout: Checkout;
 };
 
-export type LeaseSettlementInput = SettleCheckoutDto & {
+/** 一次性结算输入及换房使用的押金结转标记。 */
+export type LeaseSettlementInput = TerminateLeaseDto & {
   deferDepositRefund?: boolean;
-  terminationReason?: TerminationReason | null;
 };
 
 /** 退租结算账单的租金与水电条目：原周期账单保持不变，差额与尾期水电在此轧差 */

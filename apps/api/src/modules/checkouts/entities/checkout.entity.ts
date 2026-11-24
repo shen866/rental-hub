@@ -90,7 +90,7 @@ export class Checkout {
   @Column({ type: 'varchar', nullable: true })
   terminationReason?: string | null;
 
-  /** 本次退租逐项费用单，原子作废与结清。 */
+  /** 本次退租逐项费用单，在现场结算时结清。 */
   @Column('uuid', { array: true, default: () => "'{}'" })
   settlementBillIds: string[];
 

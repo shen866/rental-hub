@@ -4077,9 +4077,111 @@
         "tags": ["Checkouts"]
       }
     },
-    "/api/v1/staff/checkouts/{id}/settle": {
+    "/api/v1/staff/checkouts/{id}/void": {
       "post": {
-        "operationId": "CheckoutsController_settle",
+        "operationId": "CheckoutsController_void",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoidCheckoutDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "作废后的验收单详情（含 VOID 结算单）"
+          },
+          "400": {
+            "description": "仅房东侧待结算或已结算的验收单可以作废"
+          },
+          "404": {
+            "description": "验收单不存在"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "作废房东退房结算",
+        "tags": ["Checkouts"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-plan": {
+      "post": {
+        "operationId": "LeasesController_scheduleCheckout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "发起退租",
+        "tags": ["Leases"]
+      },
+      "delete": {
+        "operationId": "LeasesController_cancelCheckout",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "取消退租",
+        "tags": ["Leases"]
+      }
+    },
+    "/api/v1/staff/leases/{id}/checkout-plan/settle": {
+      "post": {
+        "operationId": "LeasesController_settleCheckoutPlan",
         "parameters": [
           {
             "name": "id",
@@ -4110,108 +4212,9 @@
                 }
               }
             }
-          },
-          "400": {
-            "description": "仅待结算的租客侧验收单可以办理结算"
-          },
-          "404": {
-            "description": "验收单不存在"
           }
         },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "办理退租结算（两阶段流程：录入定损/终表读数/租金结算方式/押金退付，生成轧差结算账单）",
-        "tags": ["Checkouts"]
-      }
-    },
-    "/api/v1/staff/checkouts/{id}/void": {
-      "post": {
-        "operationId": "CheckoutsController_void",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoidCheckoutDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "作废后的验收单详情（含 VOID 结算单）"
-          },
-          "400": {
-            "description": "仅待结算或已结算的验收单可以作废"
-          },
-          "404": {
-            "description": "验收单不存在"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "作废结算（settlement 置 VOID 留痕，状态回退，允许重新结算）",
-        "tags": ["Checkouts"]
-      }
-    },
-    "/api/v1/staff/leases/{id}/terminate": {
-      "post": {
-        "operationId": "LeasesController_terminate",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TerminateLeaseDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InitiateTerminationResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "仅生效租约可以退租"
-          },
-          "404": {
-            "description": "租约不存在"
-          }
-        },
-        "summary": "发起退租并生成待结算验收单",
+        "summary": "办理退租结算",
         "tags": ["Leases"]
       }
     },
@@ -8435,6 +8438,23 @@
           "managedAt"
         ]
       },
+      "LeaseCheckoutPlanDto": {
+        "type": "object",
+        "properties": {
+          "terminationReason": {
+            "nullable": true,
+            "description": "提前退租时用于判断违约金或赔偿。",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"],
+            "type": "string"
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "约定退租日（YYYY-MM-DD）。",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        },
+        "required": ["terminateDate"]
+      },
       "FeeType": {
         "type": "object",
         "properties": {
@@ -8746,6 +8766,16 @@
             "nullable": true,
             "description": "结束日期（UTC 零点的日期）。\nnull = 自动续租后的「不定期」形态：无固定到期日，持续占用并出账，退租不构成违约。"
           },
+          "checkoutPlan": {
+            "nullable": true,
+            "description": "退租意向，与租约状态和账期独立。",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            ]
+          },
           "signedEndDate": {
             "format": "date-time",
             "type": "string",
@@ -8813,7 +8843,6 @@
               "PENDING_PAYMENT",
               "ACTIVE",
               "RENEWING",
-              "TERMINATING",
               "TERMINATED",
               "TERMINATED_EARLY",
               "EXPIRED",
@@ -11440,6 +11469,16 @@
               }
             ]
           },
+          "checkoutPlan": {
+            "nullable": true,
+            "description": "已登记的退租意向。",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            ]
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -11539,10 +11578,6 @@
             "description": "租约状态",
             "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"]
           },
-          "isTerminating": {
-            "type": "boolean",
-            "description": "退租结算办理进度，不是合同状态。"
-          },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
@@ -11593,7 +11628,6 @@
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
-          "isTerminating",
           "hasExpired",
           "createdAt",
           "updatedAt"
@@ -11797,6 +11831,16 @@
               }
             ]
           },
+          "checkoutPlan": {
+            "nullable": true,
+            "description": "已登记的退租意向。",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LeaseCheckoutPlanDto"
+              }
+            ]
+          },
           "room": {
             "$ref": "#/components/schemas/Room"
           },
@@ -11896,10 +11940,6 @@
             "enum": ["ACTIVE", "PENDING_CHECKOUT", "TERMINATED", "RENEWING"],
             "type": "string"
           },
-          "isTerminating": {
-            "type": "boolean",
-            "description": "退租结算办理进度，不是合同状态。"
-          },
           "terminatedAt": {
             "format": "date-time",
             "type": "string",
@@ -11969,7 +12009,6 @@
           "waterUnitPrice",
           "powerUnitPrice",
           "status",
-          "isTerminating",
           "hasExpired",
           "createdAt",
           "updatedAt",
@@ -12180,10 +12219,6 @@
             "type": "boolean",
             "description": "新租约到期是否自动续租（F-21，缺省沿用旧租约设置）"
           },
-          "terminateDate": {
-            "type": "string",
-            "description": "原房退租日，缺省为当天。"
-          },
           "targetRoomId": {
             "type": "string",
             "format": "uuid"
@@ -12259,6 +12294,16 @@
             "type": "string",
             "description": "实际退付方式，结算净额为负时必填。",
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
+          },
+          "terminationReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "提前退租时用于判断违约金或赔偿。",
+            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
+          },
+          "terminateDate": {
+            "type": "string",
+            "description": "退租日（缺省今天，YYYY-MM-DD）。"
           }
         },
         "required": ["targetRoomId", "newEndDate"]
@@ -12644,7 +12689,7 @@
             "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
           },
           "settlementBillIds": {
-            "description": "本次退租逐项费用单，原子作废与结清。",
+            "description": "本次退租逐项费用单，在现场结算时结清。",
             "type": "array",
             "items": {
               "type": "string"
@@ -12921,7 +12966,7 @@
             "description": "退租发起方式（发起退租时落库，办理结算时计算违约金/赔偿用）；房东侧为空"
           },
           "settlementBillIds": {
-            "description": "本次退租逐项费用单，原子作废与结清。",
+            "description": "本次退租逐项费用单，在现场结算时结清。",
             "type": "array",
             "items": {
               "type": "string"
@@ -12982,6 +13027,15 @@
           }
         },
         "required": ["items", "total"]
+      },
+      "VoidCheckoutDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": ["reason"]
       },
       "SettleCheckoutDto": {
         "type": "object",
@@ -13051,65 +13105,6 @@
             "enum": ["CASH", "WECHAT", "ALIPAY", "BANK_TRANSFER", "OTHER"]
           }
         }
-      },
-      "VoidCheckoutDto": {
-        "type": "object",
-        "properties": {
-          "reason": {
-            "type": "string"
-          }
-        },
-        "required": ["reason"]
-      },
-      "TerminateLeaseDto": {
-        "type": "object",
-        "properties": {
-          "terminateDate": {
-            "type": "string",
-            "description": "退租日，缺省为当天。"
-          },
-          "terminationReason": {
-            "type": "string",
-            "description": "提前退租必填：租客单方、房东单方或双方协商。",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          }
-        }
-      },
-      "InitiateTerminationResultDto": {
-        "type": "object",
-        "properties": {
-          "signedEndDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "原始签约期限。"
-          },
-          "liabilityEndDate": {
-            "format": "date-time",
-            "type": "string",
-            "nullable": true,
-            "description": "本次解约责任所依据的约定期限。"
-          },
-          "leaseId": {
-            "type": "string",
-            "description": "进入退租中的租约 id"
-          },
-          "checkoutId": {
-            "type": "string",
-            "description": "待结算验收单 id（办理结算入口）"
-          },
-          "isEarly": {
-            "type": "boolean",
-            "description": "是否提前退租（不等于违约，双方协商免违约金）"
-          },
-          "terminationReason": {
-            "type": "string",
-            "nullable": true,
-            "description": "本次退租发起方式",
-            "enum": ["TENANT", "LANDLORD", "MUTUAL"]
-          }
-        },
-        "required": ["leaseId", "checkoutId", "isEarly", "terminationReason"]
       },
       "PaginatedLandlord": {
         "type": "object",

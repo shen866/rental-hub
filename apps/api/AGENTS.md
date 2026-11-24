@@ -36,7 +36,7 @@ apps/api/
 - 跨域只读查询经对方的 Data 模块（如 `lease-data.module.ts`、`master-lease-data.module.ts`，本质是上述第 2 条通道的特例）。Data 模块只提供查询，不导出写入服务。
 - 跨域写入必须经归属域的写入模块：租客押金 `LeaseDepositModule`、租约状态 `LeaseLifecycleModule`、房东押金 `MasterLeaseDepositModule`、拿房合同状态 `MasterLeaseLifecycleModule`。
 - 规则已是 error 级（ESLint `boundaries/dependencies`，见根目录 `eslint.config.mjs`），新增跨域依赖必须走上述通道，CI 会直接拦截。
-- 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务；`eslint.config.mjs` 的 `allowFiles` 仅是存量豁免（当前只剩历史迁移导入），随重构逐文件移除，禁止新增条目。
+- 实体读取共享不等于可以跨域写入：`domain-writes/no-cross-domain-writes` 会拦截直接 Repository 写入。跨域变更必须调用数据归属域的公开服务。
 - 必须在请求数据库事务内完成的跨域变更使用同步公开服务；Outbox 事件只用于允许稍后处理的审计、通知、报表等下游。异步消费者必须等待处理完成、向 dispatcher 传递异常，并保证重复投递不会重复产生业务结果。
 
 ## 数据归属与唯一写入口
@@ -55,7 +55,7 @@ apps/api/
 | 期初应收/应付      | bills/expenses | `BillingEngineService.createOpeningReceivable` / `ManualExpensesService.createOpeningPayable` |
 | 领域事件           | events         | `OutboxPublisher`（与业务变更同事务写入）                                                     |
 
-跨域写服务必须接收调用方 `EntityManager` 并留在同一事务；不得在子服务内擅自开启新事务。历史迁移导入仍是存量多域直写豁免，新增导入逻辑优先复用上述写入服务。
+跨域写服务必须接收调用方 `EntityManager` 并留在同一事务；不得在子服务内擅自开启新事务。历史迁入在同一批次事务中调用数据归属域的写入服务。
 
 ## 账单与账期模型
 
@@ -82,7 +82,7 @@ apps/api/
 - 全局守卫：`SystemReadyGuard`（未初始化时拦截）、`ThrottlerGuard`（60s/120 次）；鉴权用 `JwtAuthGuard` + `PermissionsGuard`，装饰器：`@Public()`、`@Authenticated()`、`@RequirePermissions(...)`、`@RequireAny(...)`、`@CurrentUser()`。非公开路由未显式声明访问策略时默认拒绝。
 - 全局 `ValidationPipe({ whitelist: true, transform: true })`；启动时用 zod 校验环境变量（`config/env.validation.ts`）。
 - 安全中间件：helmet；CORS 由 `CORS_ORIGINS` 控制；密码用 bcryptjs 散列。
-- `@nestjs/schedule` 定时任务分属各域，按顺序执行：`LeaseLifecycleJob` 00:00 租约到期分流 → `MasterLeaseExpiryJob` 00:01 拿房合同到期 → `BillingDueJob` 00:05 发布应收/应付出账事件；`BillingDueJob` 启动时补跑一次，进程内合并并发触发并在关闭时等待在途任务。已删除独立 `scheduling` 模块。
+- `DailyBillingJob` 启动时补跑，每日 00:05 开始按同一业务日期先处理租约和拿房合同到期，再分别生成应收和应付。失败的阶段定时补跑，并发触发合并，关闭时等待在途任务。重启可安全重放，单合同出账失败仍记录在出账失败列表。
 - 生产入口提供 `serve` 和 `migrate` 两个命令；迁移由 `deploy/deploy.sh` 以一次性 `api migrate` 容器在切换镜像前执行，失败则不切换。
 
 ## 租客业务回归预期

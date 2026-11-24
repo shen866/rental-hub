@@ -1,15 +1,16 @@
 import { IsDateString, IsEnum, IsOptional } from 'class-validator';
-import { TerminationReason } from '../termination-reason.enum';
+import { TerminationReason } from '../../../shared/termination-reason.enum';
+import { SettleCheckoutDto } from './settle-checkout.dto';
 
-/** 发起退租时确定退租日期和发起方式，生成待结算验收单。 */
-export class TerminateLeaseDto {
-  /** 退租日，缺省为当天。 */
+/** 一次性验收、结清并终止租约的请求。 */
+export class TerminateLeaseDto extends SettleCheckoutDto {
+  /** 提前退租时用于判断违约金或赔偿。 */
+  @IsOptional()
+  @IsEnum(TerminationReason)
+  terminationReason?: TerminationReason | null;
+
+  /** 退租日（缺省今天，YYYY-MM-DD）。 */
   @IsOptional()
   @IsDateString()
   terminateDate?: string;
-
-  /** 提前退租必填：租客单方、房东单方或双方协商。 */
-  @IsOptional()
-  @IsEnum(TerminationReason)
-  terminationReason?: TerminationReason;
 }

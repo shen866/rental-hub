@@ -3,15 +3,7 @@ import ActionButton from '../../components/ActionButton';
 import { Form, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import {
-  getBillsControllerListQueryKey,
-  getCheckoutsControllerGetByIdQueryKey,
-  getCheckoutsControllerListQueryKey,
-  getLeasesControllerGetByIdQueryKey,
-  getLeasesControllerListQueryKey,
-  getRoomsControllerListQueryKey,
-  useCheckoutsControllerSettle,
-} from '@rental-hub/api-client';
+import { useLeasesControllerSettleCheckoutPlan } from '@rental-hub/api-client';
 import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
@@ -21,53 +13,26 @@ import {
 import { getErrorMessage } from '../../lib/format';
 import workflowStyles from '../../styles/workflow.module.css';
 
-interface CheckoutSettleFormProps {
-  checkoutId: string;
-  leaseId: string;
-  initialValues: {
-    damageDeduction?: number | null;
-    finalWaterReading?: number | null;
-    finalPowerReading?: number | null;
-    inspectionNote?: string | null;
-  };
-}
-
-/** 提交真实退租结算；失败保留表单，成功后刷新合同、验收、账单及房态查询。 */
+/** 提交现场退租结算；失败时保留表单。 */
 export default function CheckoutSettleForm({
-  checkoutId,
   leaseId,
-  initialValues,
-}: CheckoutSettleFormProps) {
+  onFinished,
+}: {
+  leaseId: string;
+  onFinished: (checkoutId: string) => void;
+}) {
   const queryClient = useQueryClient();
   const [form] = Form.useForm<CheckoutSettlementFormValues>();
   const [step, setStep] = useState<0 | 1>(0);
-  const mutation = useCheckoutsControllerSettle({
+  const mutation = useLeasesControllerSettleCheckoutPlan({
     mutation: {
-      onSuccess: async () => {
+      onSuccess: async (result) => {
         Toast.show({
           icon: 'success',
           content: '结算完成，合同与房间状态已更新',
         });
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: getLeasesControllerGetByIdQueryKey(leaseId),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getLeasesControllerListQueryKey(),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getCheckoutsControllerGetByIdQueryKey(checkoutId),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getCheckoutsControllerListQueryKey(),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getBillsControllerListQueryKey(),
-          }),
-          queryClient.invalidateQueries({
-            queryKey: getRoomsControllerListQueryKey(),
-          }),
-        ]);
+        onFinished(result.data.checkoutId);
+        await queryClient.invalidateQueries();
       },
       onError: (error) => {
         Toast.show({ icon: 'fail', content: getErrorMessage(error) });
@@ -77,7 +42,7 @@ export default function CheckoutSettleForm({
 
   const submit = (values: CheckoutSettlementFormValues) => {
     mutation.mutate({
-      id: checkoutId,
+      id: leaseId,
       data: toCheckoutSettlementDto(values),
     });
   };
@@ -101,7 +66,7 @@ export default function CheckoutSettleForm({
   return (
     <Form
       form={form}
-      initialValues={createCheckoutSettlementInitialValues(initialValues)}
+      initialValues={createCheckoutSettlementInitialValues()}
       onFinish={submit}
       footer={
         <div className={workflowStyles.workflowFooter}>

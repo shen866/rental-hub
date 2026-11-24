@@ -15,7 +15,7 @@ import {
 describe('TransferLeaseService', () => {
   let service: TransferLeaseService;
   let manager: EntityManager;
-  let checkout: { completeTermination: jest.Mock };
+  let checkout: { terminateLease: jest.Mock };
   let renew: { signTransferLease: jest.Mock };
   let dataSource: { transaction: jest.Mock };
 
@@ -43,9 +43,7 @@ describe('TransferLeaseService', () => {
       })),
     } as unknown as EntityManager;
     checkout = {
-      completeTermination: jest
-        .fn()
-        .mockResolvedValue({ checkoutId: 'checkout-1' }),
+      terminateLease: jest.fn().mockResolvedValue({ checkoutId: 'checkout-1' }),
     };
     renew = {
       signTransferLease: jest
@@ -73,7 +71,7 @@ describe('TransferLeaseService', () => {
     const result = await service.execute('lease-1', dto, 'operator-1');
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(checkout.completeTermination).toHaveBeenCalledWith(
+    expect(checkout.terminateLease).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
         deferDepositRefund: true,
@@ -106,7 +104,7 @@ describe('TransferLeaseService', () => {
       '目标房间不可签约',
     );
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(checkout.completeTermination).toHaveBeenCalledWith(
+    expect(checkout.terminateLease).toHaveBeenCalledWith(
       'lease-1',
       expect.anything(),
       'operator-1',
@@ -121,6 +119,6 @@ describe('TransferLeaseService', () => {
         'operator-1',
       ),
     ).rejects.toThrow('仅支持在租赁周期结束日换房');
-    expect(checkout.completeTermination).not.toHaveBeenCalled();
+    expect(checkout.terminateLease).not.toHaveBeenCalled();
   });
 });

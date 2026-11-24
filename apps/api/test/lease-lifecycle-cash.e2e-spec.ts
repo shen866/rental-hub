@@ -210,19 +210,18 @@ describe('租约变更和资金回退', () => {
   });
 
   it.each([0, 1000])(
-    '退房结算含 %i 元定损，核对作废或拒绝后的房态和资金',
+    '退房结算含 %i 元定损，重复冲正或作废不能改变已结算的房态和资金',
     async (damageDeduction) => {
       const f = await createPaidLease(app, headers);
       const before = await state(f.id);
-      const started = await f.req
-        .post(`/api/v1/staff/leases/${f.id}/terminate`)
+      const checkoutPlan = `/api/v1/staff/leases/${f.id}/checkout-plan`;
+      await f.req
+        .post(checkoutPlan)
         .set(headers)
         .send({ terminateDate: date, terminationReason: 'MUTUAL' })
         .expect(201);
       const result = await f.req
-        .post(
-          `/api/v1/staff/checkouts/${String(started.body.data.checkoutId)}/settle`,
-        )
+        .post(`${checkoutPlan}/settle`)
         .set(headers)
         .send({
           finalWaterReading: 0,
@@ -246,34 +245,8 @@ describe('租约变更和资金回退', () => {
           .post(`/api/v1/staff/checkouts/${result.body.data.checkoutId}/void`)
           .set(headers)
           .send({ reason: '退房日期登记错误' });
-      if (damageDeduction === 0) {
-        await cancel().expect(400);
-        expect(await state(f.id)).toEqual(settled);
-        return;
-      }
-      await cancel().expect(201);
-      const restored = await state(f.id);
-      expect(restored.lease.status).toBe('ACTIVE');
-      expect(restored.room.status).toBe('OCCUPIED');
-      expect(restored.cash).toEqual(before.cash);
-      expect(restored.deposits[0]).toMatchObject({
-        id: before.deposits[0].id,
-        paidAmount: 1000,
-        refundedAmount: 0,
-        deductedAmount: 0,
-      });
-      expect(restored.settlements[0].status).toBe('VOID');
-      expect(restored.checkouts[0].status).toBe('VOID');
-      const settlementIds = result.body.data.settlementBillIds as string[];
-      expect(settlementIds.length).toBeGreaterThan(0);
-      for (const id of settlementIds)
-        expect(restored.bills.find((b) => b.id === id)).toMatchObject({
-          status: 'VOID',
-          paidAmount: 0,
-          settlementOffsetAmount: 0,
-        });
       await cancel().expect(400);
-      expect(await state(f.id)).toEqual(restored);
+      expect(await state(f.id)).toEqual(settled);
     },
   );
 });

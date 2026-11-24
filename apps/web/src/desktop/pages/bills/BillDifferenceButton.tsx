@@ -11,6 +11,7 @@ import {
 } from 'antd';
 import {
   billDifferenceOptions,
+  invalidateBillQueries,
   useBillsControllerCreateDifference,
   type Bill,
   type CreateBillDifferenceDtoType,
@@ -20,13 +21,7 @@ import { useErrorMessage } from '../../lib/http';
 import { createRequestId } from '../../lib/uuid';
 
 /** 已结清单只追加差额；提交前明确本次收退金额。 */
-export function BillDifferenceButton({
-  bill,
-  onSuccess,
-}: {
-  bill: Bill;
-  onSuccess: () => void;
-}) {
+export function BillDifferenceButton({ bill }: { bill: Bill }) {
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState(createRequestId);
   const [form] = Form.useForm<{
@@ -43,8 +38,7 @@ export function BillDifferenceButton({
       onSuccess: () => {
         message.success('差额调整单已生成，请在关联单据上办理收款或退付');
         setOpen(false);
-        void queryClient.invalidateQueries();
-        onSuccess();
+        void invalidateBillQueries(queryClient);
       },
       onError: useErrorMessage(),
     },

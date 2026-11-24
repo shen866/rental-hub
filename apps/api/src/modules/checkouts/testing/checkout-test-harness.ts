@@ -1,5 +1,4 @@
 import { KeyDepositsService } from '../../leases';
-import { LeaseChargesService } from '../../bills';
 import { WorkOrderAvailabilityService } from '../../work-orders';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
@@ -128,7 +127,6 @@ export type CheckoutTestHarness = {
     syncChargeFromBill: jest.Mock;
     recordTransaction: jest.Mock;
     refundForCheckout: jest.Mock;
-    reverseCheckoutRefunds: jest.Mock;
     remove: jest.Mock;
   };
   paymentsService: {
@@ -163,7 +161,6 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
   };
   // 缺省无未收周期账单（sumUnpaidPeriodic 查询）
   repos.bill.find.mockResolvedValue([]);
-  // 缺省无被结算并入的水电条目（restoreSupersededUtilityBills 查询）
   const savedBills = new Map<string, Bill>();
   const originalSave = repos.bill.save.getMockImplementation()!;
   repos.bill.save.mockImplementation((input) => {
@@ -191,7 +188,6 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
     syncChargeFromBill: jest.fn(),
     recordTransaction: jest.fn(),
     refundForCheckout: jest.fn(),
-    reverseCheckoutRefunds: jest.fn(),
     remove: jest.fn(),
   };
   const paymentsService = {
@@ -275,10 +271,6 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       {
         provide: KeyDepositsService,
         useValue: { prepareCheckout: jest.fn(), reverseCheckout: jest.fn() },
-      },
-      {
-        provide: LeaseChargesService,
-        useValue: { generate: jest.fn().mockResolvedValue([]) },
       },
       CheckoutService,
       CheckoutQueryService,

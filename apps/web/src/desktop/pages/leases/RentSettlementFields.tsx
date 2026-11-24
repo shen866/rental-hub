@@ -1,6 +1,6 @@
 import { Alert, Form, InputNumber, Radio } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { type SettleCheckoutDto } from '@rental-hub/api-client';
+import type { SettleCheckoutDto } from '@rental-hub/api-client';
 
 /** 从起租日锚定最后一个租赁月，月底经过二月后仍恢复原起租日。 */
 export function lastRentalMonthStart(startDate: string, terminateDate: Dayjs) {
@@ -26,8 +26,10 @@ export default function RentSettlementFields({
   allowDaily?: boolean;
 }) {
   const form = Form.useFormInstance();
-  const mode = Form.useWatch('rentSettlementMode', form) as
-    SettleCheckoutDto['rentSettlementMode'] | undefined;
+  const mode = Form.useWatch(
+    'rentSettlementMode',
+    form,
+  ) as SettleCheckoutDto['rentSettlementMode'];
   const dailyRent = Form.useWatch('dailyRent', form) as number | undefined;
   const dailyStart = lastRentalMonthStart(startDate, terminateDate);
   const days =

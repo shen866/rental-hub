@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, ILike, Repository } from 'typeorm';
+import { DataSource, EntityManager, ILike, Repository } from 'typeorm';
 import { PaginatedResult } from '../../common/dto/paginated-result.dto';
 import { paginate } from '../../common/utils/paginate';
 import { Landlord } from './entities/landlord.entity';
@@ -67,6 +67,14 @@ export class LandlordsService {
       );
       return landlord;
     });
+  }
+
+  /** 历史档案允许缺少手机号，批次确认统一记录审计。 */
+  createImportedLandlord(
+    manager: EntityManager,
+    data: Pick<Landlord, 'name' | 'phone'>,
+  ) {
+    return manager.getRepository(Landlord).save(data);
   }
 
   /** 房东详情 */

@@ -15,10 +15,13 @@ import { CYCLE_MONTHS, RentCycle } from '../../leases/entities/lease.entity';
 import { LandlordDepositTransactionType } from '../../master-leases/entities/landlord-deposit-transaction.entity';
 import {
   MasterLease,
-  MasterLeaseStatus,
   OCCUPYING_MASTER_LEASE_STATUSES,
 } from '../../master-leases/entities/master-lease.entity';
-import { LandlordDepositService } from '../../master-leases';
+import {
+  LandlordDepositService,
+  MasterLeaseLifecycleService,
+} from '../../master-leases';
+import { LandlordsService } from '../../landlords';
 import type {
   ApartmentImportOutcome,
   ApartmentImportRow,
@@ -114,6 +117,8 @@ export class ApartmentMasterLeaseImporter {
     private readonly apartmentsService: ApartmentsService,
     private readonly metersService: MetersService,
     private readonly landlordDepositService: LandlordDepositService,
+    private readonly masterLeases: MasterLeaseLifecycleService,
+    private readonly landlords: LandlordsService,
   ) {}
 
   /**
@@ -393,8 +398,12 @@ export class ApartmentMasterLeaseImporter {
       .where('LOWER(a.name) = LOWER(:name)', { name: row.apartmentName! })
       .getOne();
     if (existing) {
-      if (!existing.code) {
-        await repo.update(existing.id, { code: row.apartmentCode });
+      if (!existing.code && row.apartmentCode) {
+        await this.apartmentsService.setImportedApartmentCode(
+          manager,
+          existing.id,
+          row.apartmentCode,
+        );
         return {
           apartment: { ...existing, code: row.apartmentCode },
           created: false,
@@ -402,11 +411,14 @@ export class ApartmentMasterLeaseImporter {
       }
       return { apartment: existing, created: false };
     }
-    const apartment = await repo.save({
-      name: row.apartmentName!,
-      address: row.address!,
-      code: row.apartmentCode,
-    });
+    const apartment = await this.apartmentsService.createImportedApartment(
+      manager,
+      {
+        name: row.apartmentName!,
+        address: row.address!,
+        code: row.apartmentCode,
+      },
+    );
     return { apartment, created: true };
   }
 
@@ -421,7 +433,7 @@ export class ApartmentMasterLeaseImporter {
       .where('LOWER(l.name) = LOWER(:name)', { name: row.landlordName! })
       .getOne();
     if (existing) return { landlord: existing, created: false };
-    const landlord = await manager.getRepository(Landlord).save({
+    const landlord = await this.landlords.createImportedLandlord(manager, {
       name: row.landlordName!,
       phone: row.landlordPhone ?? '',
     });
@@ -444,7 +456,7 @@ export class ApartmentMasterLeaseImporter {
     const rentStartKey =
       (row.rentStartDate ? normalizeHistoryDate(row.rentStartDate) : null) ??
       startKey;
-    return manager.getRepository(MasterLease).save({
+    return this.masterLeases.createImportedMasterLease(manager, {
       apartmentId: apartment.id,
       landlordId: landlord.id,
       rentAmount: row.rentAmount ?? 0,
@@ -459,9 +471,6 @@ export class ApartmentMasterLeaseImporter {
       startDate: new Date(`${startKey}T00:00:00Z`),
       endDate: new Date(`${endKey}T00:00:00Z`),
       billingFromDate: new Date(`${anchor}T00:00:00Z`),
-      nextBillingDate: new Date(`${anchor}T00:00:00Z`),
-      status: MasterLeaseStatus.ACTIVE,
-      note: row.note ?? null,
     });
   }
 

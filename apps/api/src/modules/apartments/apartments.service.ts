@@ -133,6 +133,17 @@ export class ApartmentsService {
     );
   }
 
+  createImportedApartment(
+    manager: EntityManager,
+    data: Pick<Apartment, 'name' | 'address' | 'code'>,
+  ) {
+    return manager.getRepository(Apartment).save(data);
+  }
+
+  setImportedApartmentCode(manager: EntityManager, id: string, code: string) {
+    return manager.getRepository(Apartment).update(id, { code });
+  }
+
   /** 按 ID 获取公寓 */
   async getById(id: string): Promise<Apartment> {
     const apartment = await this.apartmentsRepository.findOne({

@@ -71,7 +71,7 @@ export class TransferLeaseService {
         );
       if (dto.rentSettlementMode === RentSettlementMode.DAILY)
         throw new BadRequestException('周期末换房按月结算，不支持转日租');
-      const checkout = await this.checkout.completeTermination(
+      const checkout = await this.checkout.terminateLease(
         leaseId,
         {
           ...dto,

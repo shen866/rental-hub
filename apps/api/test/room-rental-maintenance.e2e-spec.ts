@@ -1,3 +1,5 @@
+import { BillingEngineService } from '../src/modules/bills';
+import { Checkout } from '../src/modules/checkouts/entities/checkout.entity';
 import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -553,54 +555,57 @@ describe('出租、装修范围与原合同续约 (e2e)', () => {
       .expect(200);
     expect(room.body.data.rentalStatus).toBe('RENTED');
   });
-  it('原约期限与当前状态分离，提前解约进入待退房并保留赔偿依据', async () => {
+  it('退租意向独立于租约期限与出账，取消仅清除意向', async () => {
     const f = await fixture();
     const signed = await f.req
       .post('/api/v1/staff/leases')
       .set(headers)
-      .send(f.lease)
+      .send({ ...f.lease, endDate: key(90) })
       .expect(201);
     const id = signed.body.data.id as string;
-    await dataSource.getRepository(Lease).update(id, {
-      endDate: null,
-      originalEndDate: today.subtract(1, 'day').toDate(),
-    });
+    const path = `/api/v1/staff/leases/${id}`;
+    const bills = dataSource.getRepository(Bill);
+    const beforeBills = await bills.countBy({ leaseId: id });
+    const plan = { terminateDate: key(1), terminationReason: 'LANDLORD' };
     const started = await f.req
-      .post(`/api/v1/staff/leases/${id}/terminate`)
+      .post(`${path}/checkout-plan`)
       .set(headers)
-      .send({
-        terminateDate: key(0),
-        terminationReason: 'LANDLORD',
-      })
+      .send(plan)
       .expect(201);
-    expect(started.body.data).toMatchObject({
-      isEarly: true,
-      signedEndDate: key(30),
-      liabilityEndDate: key(30),
-    });
-    const checkoutId = started.body.data.checkoutId as string;
-    const checkout = await f.req
-      .get(`/api/v1/staff/checkouts/${checkoutId}`)
-      .set(headers)
-      .expect(200);
-    expect(checkout.body.data).toMatchObject({
-      leaseId: id,
-      status: 'INSPECTED',
+    expect(started.body.data).toEqual(plan);
+    expect(await bills.countBy({ leaseId: id })).toBe(beforeBills);
+    expect(
+      await dataSource.getRepository(Checkout).countBy({ leaseId: id }),
+    ).toBe(0);
+    const detail = await f.req.get(path).set(headers).expect(200);
+    expect(detail.body.data).toMatchObject({
+      status: 'ACTIVE',
+      signedEndDate: key(90),
+      checkoutPlan: plan,
     });
     const room = await f.req
       .get(`/api/v1/staff/rooms/${f.rooms[0].id}`)
       .set(headers)
       .expect(200);
     expect(room.body.data.status).toBe('OCCUPIED');
-    const detail = await f.req
-      .get(`/api/v1/staff/leases/${id}`)
+    await f.req
+      .post(`${path}/checkout-plan/settle`)
       .set(headers)
-      .expect(200);
-    expect(detail.body.data).toMatchObject({
-      status: 'PENDING_CHECKOUT',
-      signedEndDate: key(30),
-      isTerminating: true,
+      .send({})
+      .expect(400);
+    const normalBilling = await app.get(BillingEngineService).billUpTo(id, {
+      horizon: today.add(1, 'month').toDate(),
     });
+    expect(normalBilling.billIds.length).toBeGreaterThan(0);
+    const afterBilling = await bills.countBy({ leaseId: id });
+    expect(afterBilling).toBeGreaterThan(beforeBills);
+    await f.req.delete(`${path}/checkout-plan`).set(headers).expect(204);
+    const cancelled = await f.req.get(path).set(headers).expect(200);
+    expect(cancelled.body.data).toMatchObject({
+      status: 'ACTIVE',
+      checkoutPlan: null,
+    });
+    expect(await bills.countBy({ leaseId: id })).toBe(afterBilling);
   });
 
   it('新增和结束独立预订不会占用房间或阻止签约', async () => {

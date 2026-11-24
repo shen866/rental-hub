@@ -1,6 +1,6 @@
+import { LeaseCheckoutPlanDto } from '../../shared/lease-checkout-plan.dto';
 import { Injectable } from '@nestjs/common';
 import { ListCheckoutsQueryDto } from './dto/list-checkouts-query.dto';
-import { TerminateLeaseDto } from './dto/terminate-lease.dto';
 import { SettleCheckoutDto } from './dto/settle-checkout.dto';
 import { CheckoutQueryService } from './services/checkout-query.service';
 import { LeaseCheckoutService } from './services/lease-checkout.service';
@@ -30,21 +30,23 @@ export class CheckoutService {
     return this.checkoutQueries.getById(id, checkoutAccessOf(user));
   }
 
-  /** 发起退租并生成待结算验收单。 */
-  initiateTermination(leaseId: string, dto: TerminateLeaseDto) {
-    return this.leaseCheckout.initiateTermination(leaseId, dto);
+  scheduleCheckout(leaseId: string, plan: LeaseCheckoutPlanDto) {
+    return this.leaseCheckout.scheduleCheckout(leaseId, plan);
   }
 
-  /** 办理退租结算（退房结算页提交） */
-  settleCheckout(
-    checkoutId: string,
-    operatorId: string,
+  cancelCheckout(leaseId: string) {
+    return this.leaseCheckout.cancelCheckout(leaseId);
+  }
+
+  settleCheckoutPlan(
+    leaseId: string,
     dto: SettleCheckoutDto,
+    operatorId: string,
   ) {
-    return this.leaseCheckout.settleCheckout(checkoutId, operatorId, dto);
+    return this.leaseCheckout.settleCheckoutPlan(leaseId, dto, operatorId);
   }
 
-  /** 作废结算（状态回退，允许重新结算） */
+  /** 作废房东侧退房结算 */
   void(id: string, reason: string, user: User) {
     return this.checkoutVoids.void(id, reason, user.id, checkoutAccessOf(user));
   }

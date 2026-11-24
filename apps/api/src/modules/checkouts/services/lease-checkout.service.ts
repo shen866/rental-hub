@@ -1,6 +1,5 @@
 import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { KeyDepositsService } from '../../leases';
-import { LeaseChargesService } from '../../bills';
 import { BillCategory } from '../../bills/entities/receivable.types';
 import {
   BadRequestException,
@@ -15,15 +14,17 @@ import { Bill, BillSource, BillStatus } from '../../bills/entities/bill.entity';
 import { PaymentsService, SettlementBillService } from '../../bills';
 import { AggregateType, DomainEventType } from '../../events/domain-event';
 import { OutboxPublisher } from '../../events/outbox-publisher.service';
-import { Lease, LeaseStatus } from '../../leases/entities/lease.entity';
+import {
+  EFFECTIVE_LEASE_STATUSES,
+  Lease,
+} from '../../leases/entities/lease.entity';
 import { LeaseLifecycleService } from '../../leases';
 import { TerminateLeaseDto } from '../dto/terminate-lease.dto';
 import { SettleCheckoutDto } from '../dto/settle-checkout.dto';
 import { TerminateLeaseResultDto } from '../dto/terminate-lease-result.dto';
-import { InitiateTerminationResultDto } from '../dto/initiate-termination-result.dto';
+import { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
 import { Checkout, CheckoutStatus } from '../entities/checkout.entity';
 import { Settlement, SettlementStatus } from '../entities/settlement.entity';
-import type { TerminationReason } from '../termination-reason.enum';
 import {
   assertEarlyTerminationReason,
   buildLiabilityItems,
@@ -43,10 +44,8 @@ import { DepositSettlementService } from './deposit-settlement.service';
 import { RentSettlementService } from './rent-settlement.service';
 
 /**
- * 租客侧退租结算编排（B-7/B-8）：验收 → 退租轧差结算账单 → 押金全额退付 → 结算单快照。
- * 结算口径：原周期账单完全不动（退租后按原额走正常收款）；
- * 租金多退少补、尾期水电、定损、违约金、赔偿与应退押金全部在一张结算账单中轧差，
- * 净额为正=租客补收、为负=退付租客。
+ * 租客退租意向与现场结算。结算将租金差额、尾期水电、定损、
+ * 违约金、赔偿及应退押金轧差，记录净收付后终止租约。
  */
 @Injectable()
 export class LeaseCheckoutService {
@@ -60,110 +59,121 @@ export class LeaseCheckoutService {
     private readonly leaseLifecycle: LeaseLifecycleService,
     private readonly outbox: OutboxPublisher,
     private readonly keyDeposits: KeyDepositsService,
-    private readonly leaseCharges: LeaseChargesService,
   ) {}
 
-  /** 创建待结算验收单，结算完成前房间保持占用。 */
-  async initiateTermination(
-    leaseId: string,
-    dto: TerminateLeaseDto,
-  ): Promise<InitiateTerminationResultDto> {
+  /** 登记意向仅写租约，在行锁内防止重复登记。 */
+  async scheduleCheckout(leaseId: string, plan: LeaseCheckoutPlanDto) {
     return this.dataSource.transaction(async (manager) => {
-      const { lease, checkout, isEarly } = await this.startTermination(
-        leaseId,
-        dto,
-        manager,
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      if (lease.checkoutPlan)
+        throw new BadRequestException('已登记退租，请先取消原退租计划');
+      const terminateDate = this.resolveTerminationDate(
+        lease,
+        plan.terminateDate,
       );
-      return {
-        leaseId: lease.id,
-        checkoutId: checkout.id,
-        isEarly,
-        signedEndDate:
-          lease.signedEndDate ?? lease.originalEndDate ?? lease.endDate,
-        liabilityEndDate: terminationLiabilityEndDate(lease),
-        terminationReason: dto.terminationReason ?? null,
-      };
+      assertEarlyTerminationReason(
+        isEarlyTermination(terminationLiabilityEndDate(lease), terminateDate),
+        plan.terminationReason,
+      );
+      await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, plan);
+      return plan;
     });
   }
 
-  /** 换房与自动清退在同一事务内发起退租并结清验收单。 */
-  async completeTermination(
-    leaseId: string,
-    dto: TerminateLeaseDto & LeaseSettlementInput,
-    operatorId: string,
-    transactionManager?: EntityManager,
-  ): Promise<TerminateLeaseResultDto> {
-    const execute = async (manager: EntityManager) => {
-      const context = await this.startTermination(leaseId, dto, manager);
-      return this.processLeaseTermination(context, dto, operatorId, manager);
-    };
-    return transactionManager
-      ? execute(transactionManager)
-      : this.dataSource.transaction(execute);
+  /** 取消退租只移除意向，已结算的租约不可取消。 */
+  async cancelCheckout(leaseId: string): Promise<void> {
+    await this.dataSource.transaction(async (manager) => {
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      if (lease.checkoutPlan)
+        await this.leaseLifecycle.setCheckoutPlan(manager, leaseId, null);
+    });
   }
 
-  /**
-   * 办理退租结算（退房结算页提交）：录入定损/终表读数/租金结算方式/押金退付方式，
-   * 生成轧差结算账单与结算单快照，验收单推进为已结算；
-   * 待结算任务期间房间保持在租，结算完成时在同一事务内终止租约并释放房间。
-   */
-  async settleCheckout(
-    checkoutId: string,
-    operatorId: string,
+  /** 从约定退租日开始可现场结算，日期及责任以已登记的计划为准。 */
+  async settleCheckoutPlan(
+    leaseId: string,
     dto: SettleCheckoutDto,
+    operatorId: string,
   ) {
     return this.dataSource.transaction(async (manager) => {
-      const checkout = await manager.getRepository(Checkout).findOne({
-        where: { id: checkoutId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!checkout) throw new NotFoundException('验收单不存在');
-      if (checkout.status !== CheckoutStatus.INSPECTED)
-        throw new BadRequestException('仅待结算的验收单可以办理结算');
-      if (!checkout.leaseId)
-        throw new BadRequestException('房东侧结算在退房时一步完成，无需办理');
-      const lease = await manager.getRepository(Lease).findOne({
-        where: { id: checkout.leaseId },
-        lock: { mode: 'pessimistic_write' },
-      });
-      if (!lease) throw new NotFoundException('租约不存在');
-
-      const terminateDate =
-        checkout.terminateDate ?? startOfDay(businessDateStart()).toDate();
-      const isEarly = isEarlyTermination(
-        terminationLiabilityEndDate(lease),
-        terminateDate,
-      );
-
-      return this.processLeaseTermination(
-        { lease, terminateDate, isEarly, checkout },
-        {
-          ...dto,
-          terminationReason:
-            checkout.terminationReason as TerminationReason | null,
-        },
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      const plan = lease.checkoutPlan;
+      if (!plan) throw new BadRequestException('请先发起退租');
+      if (startOfDay(plan.terminateDate).isAfter(businessDateStart(), 'day'))
+        throw new BadRequestException('尚未到约定退租日，不能办理退租结算');
+      return this.settleLockedLease(
+        lease,
+        { ...dto, ...plan },
         operatorId,
         manager,
       );
     });
   }
 
-  /** 锁定并校验租约、解析退租日与提前退租标记、创建验收单并推进至已验收 */
-  private async startTermination(
+  /** 换房与强制清退复用现场结算；已有退租计划时须先处理。 */
+  async terminateLease(
     leaseId: string,
-    dto: TerminateLeaseDto,
-    manager: EntityManager,
-  ): Promise<TerminationContext> {
-    const lockedLease = await manager.getRepository(Lease).findOne({
+    dto: TerminateLeaseDto & { deferDepositRefund?: boolean },
+    operatorId: string,
+    transactionManager?: EntityManager,
+  ): Promise<TerminateLeaseResultDto> {
+    const execute = async (manager: EntityManager) => {
+      const lease = await this.lockEffectiveLease(leaseId, manager);
+      if (lease.checkoutPlan)
+        throw new BadRequestException('已登记退租，请办理退租结算或取消退租');
+      return this.settleLockedLease(lease, dto, operatorId, manager);
+    };
+    return transactionManager
+      ? execute(transactionManager)
+      : this.dataSource.transaction(execute);
+  }
+
+  /** 所有租客退租入口先锁定同一租约，串行处理登记、取消和结算。 */
+  private async lockEffectiveLease(leaseId: string, manager: EntityManager) {
+    const lease = await manager.getRepository(Lease).findOne({
       where: { id: leaseId },
       lock: { mode: 'pessimistic_write' },
     });
-    if (!lockedLease) throw new NotFoundException('租约不存在');
-    const lease = await manager.getRepository(Lease).findOne({
-      where: { id: leaseId },
-      relations: { room: { apartment: true } },
-    });
     if (!lease) throw new NotFoundException('租约不存在');
+    if (!EFFECTIVE_LEASE_STATUSES.includes(lease.status))
+      throw new BadRequestException('租约当前状态无法办理退租');
+    return lease;
+  }
+
+  private resolveTerminationDate(lease: Lease, value?: string) {
+    const date = startOfDay(value ?? businessDateStart());
+    if (date.isBefore(startOfDay(lease.startDate), 'day'))
+      throw new BadRequestException('退租日不能早于起租日');
+    return date.toDate();
+  }
+
+  /** 现场结算时才生成验收单和结算单，支付及房态变更一并提交。 */
+  private async settleLockedLease(
+    lease: Lease,
+    dto: LeaseSettlementInput,
+    operatorId: string,
+    manager: EntityManager,
+  ) {
+    this.assertHandoverComplete(lease);
+    const terminateDate = this.resolveTerminationDate(lease, dto.terminateDate);
+    const isEarly = isEarlyTermination(
+      terminationLiabilityEndDate(lease),
+      terminateDate,
+    );
+    assertEarlyTerminationReason(isEarly, dto.terminationReason);
+    await this.assertPeriodicSettled(lease.id, manager);
+    const context = await this.createTerminationContext(
+      lease,
+      dto,
+      terminateDate,
+      isEarly,
+      manager,
+    );
+    return this.processLeaseTermination(context, dto, operatorId, manager);
+  }
+
+  /** 迁入租约只有完成收费、押金和表计接续后才可以结算。 */
+  private assertHandoverComplete(lease: Lease) {
     if (
       lease.importHandover &&
       (lease.importHandover.managementStatus !== 'MANAGED' ||
@@ -180,42 +190,31 @@ export class LeaseCheckoutService {
       throw new BadRequestException(
         '历史租约尚未完成收费与押金接续确认，请先核对迁入事项再退租结算',
       );
-    if (
-      lease.status !== LeaseStatus.ACTIVE &&
-      lease.status !== LeaseStatus.RENEWING &&
-      lease.status !== LeaseStatus.EXPIRED
-    ) {
-      throw new BadRequestException('仅生效租约可以退租');
-    }
-    // 同一租约已有待结算任务时，须先完成或作废现有任务。
-    const pendingCheckout = await manager.getRepository(Checkout).findOne({
-      where: { leaseId, status: CheckoutStatus.INSPECTED },
-    });
-    if (pendingCheckout) {
-      throw new BadRequestException(
-        '该租约已有待结算的退租单，请在退房结算页完成结算或作废后再操作',
-      );
-    }
+  }
 
-    const terminateDate = dto.terminateDate
-      ? startOfDay(dto.terminateDate).toDate()
-      : startOfDay(businessDateStart()).toDate();
-    const isEarly = isEarlyTermination(
-      terminationLiabilityEndDate(lease),
-      terminateDate,
-    );
-    assertEarlyTerminationReason(isEarly, dto.terminationReason);
-
+  /** 验收信息与最终结算保存在同一事务内。 */
+  private async createTerminationContext(
+    lease: Lease,
+    dto: LeaseSettlementInput,
+    terminateDate: Date,
+    isEarly: boolean,
+    manager: EntityManager,
+  ): Promise<TerminationContext> {
     const checkout = await manager.getRepository(Checkout).save(
       manager.getRepository(Checkout).create({
-        leaseId,
+        leaseId: lease.id,
         status: CheckoutStatus.INSPECTED,
+        extraFees: dto.extraFees ?? [],
+        returnedKeyCount: dto.returnedKeyCount ?? null,
+        keyRefundAmount: dto.keyRefundAmount ?? null,
+        inspectionNote: dto.inspectionNote ?? null,
+        damageDeduction: dto.damageDeduction ?? 0,
         terminateDate,
+        finalWaterReading: dto.finalWaterReading ?? null,
+        finalPowerReading: dto.finalPowerReading ?? null,
         terminationReason: dto.terminationReason ?? null,
       }),
     );
-    await this.leaseCharges.generate(lease, manager, terminateDate);
-    await this.leaseLifecycle.startTermination(manager, leaseId);
     return { lease, terminateDate, isEarly, checkout };
   }
 
@@ -226,16 +225,6 @@ export class LeaseCheckoutService {
     operatorId: string,
     manager: EntityManager,
   ) {
-    await this.assertPeriodicSettled(context.lease.id, manager);
-    await manager.getRepository(Checkout).update(context.checkout.id, {
-      extraFees: dto.extraFees ?? [],
-      returnedKeyCount: dto.returnedKeyCount ?? null,
-      keyRefundAmount: dto.keyRefundAmount ?? null,
-      inspectionNote: dto.inspectionNote ?? null,
-      damageDeduction: dto.damageDeduction ?? 0,
-      finalWaterReading: dto.finalWaterReading ?? null,
-      finalPowerReading: dto.finalPowerReading ?? null,
-    });
     const amounts = resolvePenaltyAmounts({
       depositAmount: context.lease.depositAmount,
       isEarly: context.isEarly,

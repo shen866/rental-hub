@@ -236,10 +236,8 @@ export default function MasterLeaseTerminationPopup({
                   </span>
                   {taskResponse.currentStep === 'WAITING_FOR_SETTLEMENT' &&
                     step.status === 'RUNNING' &&
-                    step.checkoutId && (
-                      <Link to={`/checkouts/${step.checkoutId}`}>
-                        办理退租结算
-                      </Link>
+                    step.leaseId && (
+                      <Link to={`/leases/${step.leaseId}`}>办理退租结算</Link>
                     )}
                   {step.error && (
                     <span className={recordStyles.recordRowDescription}>
