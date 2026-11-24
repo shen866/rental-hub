@@ -81,7 +81,7 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
     expect(harness.repos.bill.update).not.toHaveBeenCalled();
   });
 
-  it('未收押金的独立押金账单整单作废，押金记录删除且不产生退付条目', async () => {
+  it('未收押金的独立押金账单整单作废，保留押金记录且不产生退付条目', async () => {
     harness.depositService.findByLeaseId.mockResolvedValue([
       {
         id: 'd1',
@@ -115,10 +115,7 @@ describe('DepositSettlementService（结算中的押金处理）', () => {
       'db1',
       harness.manager,
     );
-    expect(harness.depositService.remove).toHaveBeenCalledWith(
-      'd1',
-      harness.manager,
-    );
+    expect(harness.depositService.remove).not.toHaveBeenCalled();
     expect(harness.depositService.recordTransaction).not.toHaveBeenCalled();
     expect(result).toEqual({ items: [], refundedAmount: 0 });
   });

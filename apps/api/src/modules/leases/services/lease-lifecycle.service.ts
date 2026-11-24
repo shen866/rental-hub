@@ -1,5 +1,10 @@
 import type { LeaseCheckoutPlanDto } from '../../../shared/lease-checkout-plan.dto';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   DataSource,
@@ -18,6 +23,7 @@ import {
   EFFECTIVE_LEASE_STATUSES,
   Lease,
   LeaseStatus,
+  OCCUPYING_LEASE_STATUSES,
 } from '../entities/lease.entity';
 
 import { LeaseFee } from '../entities/lease-fee.entity';
@@ -42,6 +48,74 @@ export class LeaseLifecycleService {
     private readonly outbox: OutboxPublisher,
     private readonly roomLifecycle: RoomLifecycleService,
   ) {}
+
+  /** 锁定原租约，恢复退租结算前的合同状态。 */
+  async restoreAfterTerminationVoid(
+    manager: EntityManager,
+    leaseId: string,
+  ): Promise<string> {
+    const lease = await manager.getRepository(Lease).findOne({
+      where: { id: leaseId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    if (!lease) throw new NotFoundException('租约不存在，无法作废退租');
+    if (lease.status === LeaseStatus.RENEWED) {
+      throw new ConflictException('租约已续租，不能作废原退租并恢复合同');
+    }
+    if (
+      lease.status !== LeaseStatus.TERMINATED &&
+      lease.status !== LeaseStatus.TERMINATED_EARLY
+    ) {
+      throw new ConflictException(
+        `租约当前状态 ${lease.status} 不允许恢复，不能作废退租`,
+      );
+    }
+    const previousStatus = lease.status;
+    const restored =
+      lease.endDate !== null &&
+      startOfDay(lease.endDate).isBefore(startOfDay(businessDateStart()), 'day')
+        ? LeaseStatus.EXPIRED
+        : lease.endDate === null
+          ? LeaseStatus.RENEWING
+          : LeaseStatus.ACTIVE;
+    const result = await manager.getRepository(Lease).update(
+      { id: lease.id, status: previousStatus },
+      {
+        status: restored,
+        terminatedAt: null,
+      },
+    );
+    if (result.affected !== 1) {
+      throw new ConflictException('租约状态已变化，退租作废已回滚');
+    }
+    return lease.roomId;
+  }
+
+  /** 锁定公寓内仍占用房间的租约并标记交割，保留合同、房态与租客资金流水。 */
+  async handOverApartment(manager: EntityManager, apartmentId: string) {
+    const repo = manager.getRepository(Lease);
+    const leases = await repo
+      .createQueryBuilder('lease')
+      .innerJoinAndSelect('lease.room', 'room')
+      .innerJoinAndSelect('lease.tenant', 'tenant')
+      .where('room.apartmentId = :apartmentId', { apartmentId })
+      .andWhere('lease.status IN (:...statuses)', {
+        statuses: OCCUPYING_LEASE_STATUSES,
+      })
+      .orderBy('lease.id', 'ASC')
+      .setLock('pessimistic_write', undefined, ['lease'])
+      .getMany();
+    if (leases.some((lease) => lease.checkoutPlan))
+      throw new ConflictException(
+        '有租约已登记退租，请先结算或取消退租计划再交割',
+      );
+    if (leases.length)
+      await repo.update(
+        { id: In(leases.map((lease) => lease.id)) },
+        { status: LeaseStatus.HANDED_OVER },
+      );
+    return leases;
+  }
 
   /** 首期账单全额核销后激活租约；部分收款、冲正及其他账单不会触发。 */
   async activateAfterInitialPayment(

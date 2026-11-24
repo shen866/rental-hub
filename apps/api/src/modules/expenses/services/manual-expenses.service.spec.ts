@@ -41,7 +41,14 @@ describe('ManualExpensesService', () => {
     };
     expenseItemSave = jest.fn((data: object) => data);
     const repoMap = new Map<unknown, unknown>([
-      [Apartment, { existsBy: jest.fn().mockResolvedValue(true) }],
+      [
+        Apartment,
+        {
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ id: 'a1', status: 'OPERATING' }),
+        },
+      ],
       [Expense, expenseRepo],
       [
         ExpenseItem,

@@ -18,15 +18,15 @@ describe('CheckoutVoidService（结算作废与状态回退）', () => {
     service = harness.services.voids;
   });
 
-  it('租客侧已结算无法作废，租约和单据均不写入', async () => {
+  it('历史待结算租客验收单不通过作废入口处理', async () => {
     harness.repos.checkout.findOne.mockResolvedValue({
       id: 'c1',
       leaseId: 'l1',
-      status: CheckoutStatus.SETTLED,
+      status: CheckoutStatus.INSPECTED,
     });
     await expect(
       service.void('c1', '取消退租', 'u1', CHECKOUT_ALL_ACCESS),
-    ).rejects.toThrow('租客退租结算完成后无法取消');
+    ).rejects.toThrow('仅已结算的租客验收单可以作废');
     expect(harness.repos.checkout.update).not.toHaveBeenCalled();
     expect(harness.repos.lease.update).not.toHaveBeenCalled();
     expect(harness.repos.settlement.update).not.toHaveBeenCalled();

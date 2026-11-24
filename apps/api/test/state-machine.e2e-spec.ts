@@ -381,7 +381,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
     );
   });
 
-  it('租客完成退租后，作废入口不回退租约、房态或单据', async () => {
+  it('房间无法恢复在租时，作废回滚租约、房态和单据', async () => {
     const fixture = await createPropertyFixture(RoomStatus.OCCUPIED);
     const lease = await createLease(fixture, LeaseStatus.TERMINATED);
     const { checkout, settlement } = await createSettledCheckout(lease.id);
@@ -395,7 +395,7 @@ describe('Business state machine with PostgreSQL (e2e)', () => {
           operatorId,
           CHECKOUT_ALL_ACCESS,
         ),
-    ).rejects.toThrow('租客退租结算完成后无法取消');
+    ).rejects.toThrow('房间已被重新使用');
 
     expect(
       await dataSource.getRepository(Lease).findOneByOrFail({ id: lease.id }),

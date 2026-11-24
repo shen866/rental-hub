@@ -1,3 +1,4 @@
+import { ManualSettlementRequiredException } from '../../../shared/manual-settlement-required.exception';
 import { LeaseChargesService } from '../../bills';
 import { Lease } from '../entities/lease.entity';
 import { Test } from '@nestjs/testing';
@@ -15,7 +16,7 @@ import {
 describe('TransferLeaseService', () => {
   let service: TransferLeaseService;
   let manager: EntityManager;
-  let checkout: { terminateLease: jest.Mock };
+  let checkout: { terminateInTransaction: jest.Mock };
   let renew: { signTransferLease: jest.Mock };
   let dataSource: { transaction: jest.Mock };
 
@@ -43,7 +44,9 @@ describe('TransferLeaseService', () => {
       })),
     } as unknown as EntityManager;
     checkout = {
-      terminateLease: jest.fn().mockResolvedValue({ checkoutId: 'checkout-1' }),
+      terminateInTransaction: jest
+        .fn()
+        .mockResolvedValue({ checkoutId: 'checkout-1' }),
     };
     renew = {
       signTransferLease: jest
@@ -71,7 +74,7 @@ describe('TransferLeaseService', () => {
     const result = await service.execute('lease-1', dto, 'operator-1');
 
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(checkout.terminateLease).toHaveBeenCalledWith(
+    expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
       'lease-1',
       expect.objectContaining({
         deferDepositRefund: true,
@@ -104,13 +107,25 @@ describe('TransferLeaseService', () => {
       '目标房间不可签约',
     );
     expect(dataSource.transaction).toHaveBeenCalledTimes(1);
-    expect(checkout.terminateLease).toHaveBeenCalledWith(
+    expect(checkout.terminateInTransaction).toHaveBeenCalledWith(
       'lease-1',
       expect.anything(),
       'operator-1',
       manager,
     );
   });
+  it('补出服务费后提交原房应收，提示收款并保留目标房间', async () => {
+    const unpaid = new ManualSettlementRequiredException('仍有周期账单未结清');
+    checkout.terminateInTransaction.mockResolvedValue(unpaid);
+    await expect(service.execute('lease-1', dto, 'operator-1')).rejects.toBe(
+      unpaid,
+    );
+    await expect(dataSource.transaction.mock.results[0].value).resolves.toBe(
+      unpaid,
+    );
+    expect(renew.signTransferLease).not.toHaveBeenCalled();
+  });
+
   it('周期中途换房在任何结算前拒绝', async () => {
     await expect(
       service.execute(
@@ -119,6 +134,6 @@ describe('TransferLeaseService', () => {
         'operator-1',
       ),
     ).rejects.toThrow('仅支持在租赁周期结束日换房');
-    expect(checkout.terminateLease).not.toHaveBeenCalled();
+    expect(checkout.terminateInTransaction).not.toHaveBeenCalled();
   });
 });

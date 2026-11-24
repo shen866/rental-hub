@@ -5,7 +5,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { Apartment } from '../../apartments/entities/apartment.entity';
+import { ManagementHandover } from '../../master-leases/entities/management-handover.entity';
+import { MasterLease } from '../../master-leases/entities/master-lease.entity';
+import {
+  Apartment,
+  ApartmentStatus,
+} from '../../apartments/entities/apartment.entity';
 import { PaymentMethod } from '../../bills/entities/payment-method.enum';
 import {
   Expense,
@@ -33,12 +38,27 @@ export class ManualExpensesService {
   private async validate(manager: EntityManager, input: ManualExpenseDto) {
     if (!input.expenseCategory.trim())
       throw new BadRequestException('支出分类必填');
-    if (
-      !(await manager
-        .getRepository(Apartment)
-        .existsBy({ id: input.apartmentId }))
-    )
-      throw new BadRequestException('公寓不存在');
+    const apartment = await manager.getRepository(Apartment).findOne({
+      where: { id: input.apartmentId },
+      lock: { mode: 'pessimistic_read' },
+    });
+    if (!apartment) throw new BadRequestException('公寓不存在');
+    if (apartment.status === ApartmentStatus.CLOSED) {
+      const archived = await manager
+        .getRepository(ManagementHandover)
+        .createQueryBuilder('archive')
+        .innerJoin(
+          MasterLease,
+          'contract',
+          'contract.id = archive.masterLeaseId',
+        )
+        .where('contract.apartmentId = :apartmentId', {
+          apartmentId: apartment.id,
+        })
+        .getExists();
+      if (archived)
+        throw new BadRequestException('公寓已交割，不能新增经营支出');
+    }
   }
 
   private values(input: ManualExpenseDto) {

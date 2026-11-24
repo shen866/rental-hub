@@ -266,6 +266,30 @@ export class DepositService {
     );
   }
 
+  /** 结算作废：按验收单负冲退付流水（负金额留痕），押金恢复可用后允许重新结算。 */
+  async reverseCheckoutRefunds(
+    checkoutId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const transactions = await this.transactions(manager).find({
+      where: { checkoutId },
+    });
+    for (const transaction of transactions) {
+      if (transaction.amount <= 0) continue;
+      await this.recordTransaction(
+        {
+          depositId: transaction.depositId,
+          type: transaction.type,
+          amount: -transaction.amount,
+          method: transaction.method ?? null,
+          checkoutId,
+          note: '结算作废冲回',
+        },
+        manager,
+      );
+    }
+  }
+
   /**
    * 按账单口径同步押金实收流水：billShare 为该押金在关联账单上分摊到的累计实收，
    * 目标实收 = 非账单渠道已收（续租结转等） + billShare；差额记 CHARGE 流水

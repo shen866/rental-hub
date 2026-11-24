@@ -6,7 +6,11 @@ import { DataSource, EntityManager } from 'typeorm';
 import { ApartmentsService, RoomLifecycleService } from '../../apartments';
 import { Room } from '../../apartments/entities/room.entity';
 import { Bill, BillStatus } from '../../bills/entities/bill.entity';
-import { PaymentsService, SettlementBillService } from '../../bills';
+import {
+  LeaseChargesService,
+  PaymentsService,
+  SettlementBillService,
+} from '../../bills';
 import { DepositTransaction } from '../../leases/entities/deposit-transaction.entity';
 import { Lease } from '../../leases/entities/lease.entity';
 import { DepositService, LeaseLifecycleService } from '../../leases';
@@ -285,6 +289,7 @@ export async function createCheckoutTestHarness(): Promise<CheckoutTestHarness> 
       { provide: getRepositoryToken(Lease), useValue: repos.lease },
       { provide: RentSettlementService, useValue: rentSettlement },
       { provide: DataSource, useValue: dataSource },
+      { provide: LeaseChargesService, useValue: { generate: jest.fn() } },
       { provide: PaymentsService, useValue: paymentsService },
       { provide: DepositService, useValue: depositService },
       { provide: ApartmentsService, useValue: apartmentsService },
