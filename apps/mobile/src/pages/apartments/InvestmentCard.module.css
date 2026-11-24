@@ -1,7 +1,18 @@
 .clickable {
-  display: block;
-  border-radius: 16px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
+}
+
+.actions {
+  display: flex;
+  align-items: start;
+  gap: 4px;
 }
 
 .investmentCard {
@@ -38,13 +49,16 @@
   color: var(--ink);
 }
 
-.investmentIdentity h3 {
+.investmentIdentity strong {
+  display: block;
+  overflow-wrap: anywhere;
   font-size: 16px;
   font-weight: 650;
   line-height: 23px;
 }
 
-.investmentIdentity p {
+.investmentIdentity > span {
+  display: block;
   margin-block-start: 3px;
   color: var(--muted);
   font-size: 12px;

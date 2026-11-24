@@ -1,4 +1,6 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import {
   useApartmentsControllerUpdate,
@@ -65,14 +67,15 @@ export default function ApartmentEditPopup({
           }}
           onFinish={submit}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
               loading={mutation.isPending}
             >
               保存
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

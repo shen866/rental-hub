@@ -1,4 +1,6 @@
-import { Button, Form, Popup } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Popup } from 'antd-mobile';
 import type { CreateBookingDto } from '@rental-hub/api-client';
 import { Input, TextArea } from '../../components/FieldControls';
 import popupStyles from '../../styles/popup.module.css';
@@ -26,7 +28,8 @@ export default function BookingFormPopup({
         <Form
           onFinish={onSubmit}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -34,7 +37,7 @@ export default function BookingFormPopup({
               disabled={pending}
             >
               保存
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

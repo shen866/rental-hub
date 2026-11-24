@@ -1,6 +1,9 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { UnorderedListOutline } from 'antd-mobile-icons';
+import PickerField from '../../components/PickerField';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { invalidateBillQueries } from './invalidate-bill-queries';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input } from '../../components/FieldControls';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   billingPeriodName,
@@ -82,14 +85,14 @@ export default function BatchMeterReadingPopup({
         <p className={popupStyles.popupSubtitle}>
           一次选择同一租约的多个待抄表账单；每张独立校验，部分成功不会回滚其他账单。
         </p>
-        <Selector
+        <PickerField
+          title="选择租约"
           options={leaseOptions}
           value={leaseId ? [leaseId] : []}
           onChange={(value) => {
             setLeaseId(value[0] ?? '');
             setResults([]);
           }}
-          columns={1}
         />
         {results.length > 0 && (
           <div
@@ -118,7 +121,8 @@ export default function BatchMeterReadingPopup({
             key={leaseId}
             onFinish={submit}
             footer={
-              <Button
+              <ActionButton
+                icon={<UnorderedListOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -126,7 +130,7 @@ export default function BatchMeterReadingPopup({
                 disabled={batch.isPending}
               >
                 提交批量读数
-              </Button>
+              </ActionButton>
             }
           >
             {leaseBills.map((bill) => (

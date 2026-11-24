@@ -1,4 +1,6 @@
-import { Button, Dialog, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
+import { Dialog, Toast } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -6,6 +8,7 @@ import {
   useRoomsControllerRemove,
   type Room,
 } from '@rental-hub/api-client';
+import PageHeader from '../../components/PageHeader';
 import AsyncContent from '../../components/AsyncContent';
 import RoomMatrixFloors from '../../components/RoomMatrixFloors';
 import ViewSwitch from '../../components/ViewSwitch';
@@ -13,7 +16,7 @@ import { getErrorMessage } from '../../lib/format';
 import { compareRoomsByFloorAndNumber } from '../../lib/room';
 import ApartmentRoomListItem from './ApartmentRoomListItem';
 import RoomEditPopup from './RoomEditPopup';
-import BatchRoomsPopup from './BatchRoomsPopup';
+import BatchRoomsEditor from './BatchRoomsEditor';
 import apartmentStyles from './apartment-detail.module.css';
 import layoutStyles from '../../styles/layout.module.css';
 
@@ -26,17 +29,18 @@ export default function ApartmentRooms({
   onChanged,
   canView,
   canManage,
+  workflow,
 }: {
   apartmentId: string;
   mode: ApartmentRoomMode;
   onChanged: () => void;
   canView: boolean;
   canManage: boolean;
+  workflow?: { back: string; close: () => void };
 }) {
   const navigate = useNavigate();
   const [view, setView] = useState<'list' | 'matrix'>('list');
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
-  const [addingRooms, setAddingRooms] = useState(false);
   const query = useRoomsControllerList(
     { apartmentId, pageSize: 1000 },
     { query: { enabled: canView } },
@@ -77,6 +81,47 @@ export default function ApartmentRooms({
     )
       remove.mutate({ id: room.id });
   };
+  if (workflow) {
+    const header = (
+      <PageHeader
+        title="批量添加房间"
+        back={workflow.back}
+        onBack={workflow.close}
+      />
+    );
+    if (!canView || !editable)
+      return (
+        <>
+          {header}
+          <p className={layoutStyles.emptyHint}>
+            当前公寓或账号无法批量添加房间。
+          </p>
+        </>
+      );
+    if (query.isLoading || query.isError)
+      return (
+        <>
+          {header}
+          <AsyncContent
+            loading={query.isLoading}
+            error={query.error}
+            onRetry={() => void query.refetch()}
+          >
+            {null}
+          </AsyncContent>
+        </>
+      );
+    return (
+      <BatchRoomsEditor
+        apartmentId={apartmentId}
+        existingRooms={rooms}
+        back={workflow.back}
+        onClose={workflow.close}
+        onSaved={handleSaved}
+      />
+    );
+  }
+
   return (
     <>
       <div
@@ -96,15 +141,20 @@ export default function ApartmentRooms({
         </span>
         <div className={apartmentStyles.apartmentRoomBatchAction}>
           {editable && (
-            <Button
+            <ActionButton
+              icon={<AddOutline />}
               size="small"
               color="primary"
-              fill="none"
+              fill="outline"
               disabled={query.isLoading || query.isError || !canView}
-              onClick={() => setAddingRooms(true)}
+              onClick={() =>
+                void navigate(`/apartments/${apartmentId}/rooms/batch`, {
+                  state: 'apartment-detail',
+                })
+              }
             >
               批量添加
-            </Button>
+            </ActionButton>
           )}
         </div>
       </div>
@@ -147,15 +197,6 @@ export default function ApartmentRooms({
           room={editingRoom}
           hardwareOnly={evaluating}
           onClose={() => setEditingRoom(null)}
-          onSaved={handleSaved}
-        />
-      )}
-      {addingRooms && (
-        <BatchRoomsPopup
-          apartmentId={apartmentId}
-          visible={addingRooms}
-          existingRooms={rooms}
-          onClose={() => setAddingRooms(false)}
           onSaved={handleSaved}
         />
       )}

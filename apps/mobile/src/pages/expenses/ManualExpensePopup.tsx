@@ -1,10 +1,13 @@
+import ActionButton from '../../components/ActionButton';
+import { ReceiptOutline } from 'antd-mobile-icons';
+import PickerField from '../../components/PickerField';
 import {
   expenseName,
   manualExpenseCategories,
   manualExpenseCategory,
   manualExpenseName,
 } from '@rental-hub/api-client';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import {
   useApartmentsControllerListOptions,
   useExpensesControllerAdjustManual,
@@ -143,7 +146,8 @@ export default function ManualExpensePopup({
             initialValues={initialValues}
             onFinish={submit}
             footer={
-              <Button
+              <ActionButton
+                icon={<ReceiptOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -151,7 +155,7 @@ export default function ManualExpensePopup({
                 disabled={pending}
               >
                 {expense ? '保存调整' : title}
-              </Button>
+              </ActionButton>
             }
           >
             {fixedApartment ? (
@@ -180,12 +184,12 @@ export default function ManualExpensePopup({
               label="费用分类"
               rules={[{ required: true }]}
             >
-              <Selector
+              <PickerField
+                title="选择费用类别"
                 options={manualExpenseCategories.map((value) => ({
                   value,
                   label: value,
                 }))}
-                columns={2}
               />
             </Form.Item>
             <Form.Item

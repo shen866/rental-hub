@@ -1,7 +1,9 @@
+import { wheelPickerStyle } from './FieldControls';
 import { Button, DatePicker, DatePickerView, Popup } from 'antd-mobile';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import popupStyles from '../styles/popup.module.css';
 import FieldTrigger from './FieldTrigger';
 import monthFieldStyles from './MonthField.module.css';
 
@@ -37,13 +39,11 @@ export default function MonthField({
         <Popup
           visible={visible}
           onMaskClick={() => setVisible(false)}
-          bodyStyle={{
-            borderRadius: '16px 16px 0 0',
-            maxHeight: '80dvh',
-            overflowY: 'auto',
-          }}
+          bodyClassName={popupStyles.bottomSheetBody}
         >
-          <div className={monthFieldStyles.monthPickerPanel}>
+          <div
+            className={`${popupStyles.formPopup} ${monthFieldStyles.monthPickerPanel}`}
+          >
             <div className={monthFieldStyles.monthPickerHeading}>
               <Button fill="none" onClick={() => setVisible(false)}>
                 取消
@@ -70,6 +70,7 @@ export default function MonthField({
         </Popup>
       ) : (
         <DatePicker
+          style={wheelPickerStyle}
           visible={visible}
           precision="month"
           value={dayjs(value).toDate()}

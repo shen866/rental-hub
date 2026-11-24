@@ -1,4 +1,6 @@
-import { Button, Form, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -49,14 +51,15 @@ export default function ChangePasswordPage() {
         <Form
           onFinish={submit}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
               loading={mutation.isPending}
             >
               确认修改
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item

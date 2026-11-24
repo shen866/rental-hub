@@ -8,6 +8,7 @@ export default function PageHeader({
   title,
   titleAlign = 'center',
   back,
+  onBack,
   center,
   right,
   ref,
@@ -16,6 +17,7 @@ export default function PageHeader({
   title: string;
   titleAlign?: 'left' | 'center';
   back?: string;
+  onBack?: () => void;
   center?: ReactNode;
   right?: ReactNode;
   ref?: Ref<HTMLElement>;
@@ -35,14 +37,17 @@ export default function PageHeader({
           className={`${pageHeaderStyles.pageHeaderNav} ${titleOnLeft ? pageHeaderStyles.titleOnLeft : ''}`}
           left={titleOnLeft ? heading : undefined}
           right={right}
-          onBack={() => {
-            const entry = window.history.state as { idx?: number } | null;
-            if (location.key === 'default' || entry?.idx === 0) {
-              void navigate(back);
-              return;
-            }
-            void navigate(-1);
-          }}
+          onBack={
+            onBack ??
+            (() => {
+              const entry = window.history.state as { idx?: number } | null;
+              if (location.key === 'default' || entry?.idx === 0) {
+                void navigate(back);
+                return;
+              }
+              void navigate(-1);
+            })
+          }
         >
           {titleOnLeft ? center : heading}
         </NavBar>

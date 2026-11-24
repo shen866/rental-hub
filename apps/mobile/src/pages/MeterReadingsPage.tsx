@@ -1,5 +1,7 @@
+import ActionButton from '../components/ActionButton';
+import { RightOutline, UploadOutline } from 'antd-mobile-icons';
 import ModuleHeader from '../components/ModuleHeader';
-import { Button, Toast } from 'antd-mobile';
+import { Toast } from 'antd-mobile';
 import { Tabs } from '../components/FieldControls';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -11,7 +13,6 @@ import {
   type MeterReadingTaskDto,
 } from '@rental-hub/api-client';
 import AsyncContent from '../components/AsyncContent';
-import { RightOutline } from 'antd-mobile-icons';
 import recordStyles from '../styles/record.module.css';
 import EntityPicker from '../components/EntityPicker';
 import Section from '../components/Section';
@@ -139,40 +140,44 @@ export default function MeterReadingsPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
+      <ModuleHeader
+        module="rental"
+        right={
+          tab === 'rooms' &&
+          canManageRooms && (
+            <ActionButton
+              icon={<UploadOutline />}
+              size="small"
+              color="primary"
+              onClick={() => setImportVisible(true)}
+            >
+              导入抄表记录
+            </ActionButton>
+          )
+        }
+      />
       <div className={layoutStyles.listContent}>
-        {(canViewApartments || (tab === 'rooms' && canManageRooms)) && (
-          <div className={layoutStyles.pageActions}>
-            {canViewApartments && (
-              <EntityPicker
-                title="公寓"
-                placeholder="全部公寓"
-                triggerVariant="text"
-                clearable
-                loading={apartments.isLoading}
-                error={apartments.error}
-                onRetry={() => void apartments.refetch()}
-                options={apartmentOptions}
-                value={apartmentId}
-                onChange={setApartmentId}
-              />
-            )}
-            {tab === 'rooms' && canManageRooms && (
-              <Button
-                size="small"
-                color="primary"
-                onClick={() => setImportVisible(true)}
-              >
-                导入抄表记录
-              </Button>
-            )}
-          </div>
-        )}
-        <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
         <Tabs activeKey={tab} onChange={setTab}>
           {canViewRooms && <Tabs.Tab title="房间分表" key="rooms" />}
           {canViewMasters && <Tabs.Tab title="公寓总表" key="master" />}
         </Tabs>
+        <div className={layoutStyles.listFilters}>
+          {canViewApartments && (
+            <EntityPicker
+              title="公寓"
+              placeholder="全部公寓"
+              triggerVariant="text"
+              clearable
+              loading={apartments.isLoading}
+              error={apartments.error}
+              onRetry={() => void apartments.refetch()}
+              options={apartmentOptions}
+              value={apartmentId}
+              onChange={setApartmentId}
+            />
+          )}
+          <ReadingTaskFilter value={taskFilter} onChange={setTaskFilter} />
+        </div>
         <AsyncContent
           loading={active.isLoading}
           error={active.error}

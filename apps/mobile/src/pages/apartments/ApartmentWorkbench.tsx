@@ -1,4 +1,5 @@
-import { Button } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { UnorderedListOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import type { Apartment } from '@rental-hub/api-client';
 import Section from '../../components/Section';
@@ -60,13 +61,14 @@ export default function ApartmentWorkbench({
         )}
         {canViewReadings && (
           <div className={layoutStyles.cardActions}>
-            <Button
+            <ActionButton
+              icon={<UnorderedListOutline />}
               size="small"
               fill="outline"
               onClick={() => setReadingsVisible(true)}
             >
               查看水电记录
-            </Button>
+            </ActionButton>
           </div>
         )}
       </Section>

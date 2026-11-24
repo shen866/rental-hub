@@ -1,4 +1,6 @@
-import { Button, Form, Switch, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Switch, Toast } from 'antd-mobile';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getSystemSettingsControllerGetQueryKey,
@@ -55,7 +57,8 @@ export default function WorkOrderWorkflowSettings() {
                 })
               }
               footer={
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   block
                   color="primary"
                   type="submit"
@@ -63,7 +66,7 @@ export default function WorkOrderWorkflowSettings() {
                   disabled={update.isPending}
                 >
                   保存配置
-                </Button>
+                </ActionButton>
               }
             >
               <Form.Item

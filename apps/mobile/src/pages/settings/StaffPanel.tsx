@@ -1,9 +1,10 @@
+import ActionButton from '../../components/ActionButton';
+import { AddOutline, UserAddOutline } from 'antd-mobile-icons';
 import useCardList from '../../hooks/useCardList';
 import CardListLoader from '../../components/CardListLoader';
-import { Button, Form, Picker, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input } from '../../components/FieldControls';
-import FieldTrigger from '../../components/FieldTrigger';
-import { AddOutline } from 'antd-mobile-icons';
+import EntityPicker from '../../components/EntityPicker';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -90,14 +91,15 @@ export default function StaffPanel() {
     <>
       <div className={layoutStyles.listContent}>
         <div className={layoutStyles.pageActions}>
-          <Button
+          <ActionButton
+            icon={<AddOutline />}
             size="small"
             fill="none"
             color="primary"
             onClick={() => setVisible(true)}
           >
-            <AddOutline /> 添加
-          </Button>
+            添加
+          </ActionButton>
         </div>
         <AsyncContent
           loading={users.isLoading}
@@ -151,7 +153,8 @@ export default function StaffPanel() {
               })
             }
             footer={
-              <Button
+              <ActionButton
+                icon={<UserAddOutline />}
                 block
                 color="primary"
                 type="submit"
@@ -159,7 +162,7 @@ export default function StaffPanel() {
                 disabled={add.isPending}
               >
                 添加成员
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item
@@ -179,19 +182,14 @@ export default function StaffPanel() {
             >
               <Input type="password" />
             </Form.Item>
-            <Form.Item
-              name="roleId"
-              label="角色"
-              trigger="onConfirm"
-              rules={[{ required: true }]}
-            >
-              <Picker columns={[roleOptions]}>
-                {(selected, actions) => (
-                  <FieldTrigger placeholder="请选择角色" onClick={actions.open}>
-                    {selected[0]?.label}
-                  </FieldTrigger>
-                )}
-              </Picker>
+            <Form.Item name="roleId" label="角色" rules={[{ required: true }]}>
+              <EntityPicker
+                title="选择角色"
+                options={roleOptions}
+                loading={roles.isLoading}
+                error={roles.error}
+                onRetry={() => void roles.refetch()}
+              />
             </Form.Item>
           </Form>
         </div>

@@ -1,6 +1,12 @@
+import ActionButton from '../../components/ActionButton';
+import {
+  AddOutline,
+  FileOutline,
+  RightOutline,
+  UnorderedListOutline,
+} from 'antd-mobile-icons';
 import RoomStateTags from '../../components/RoomStateTags';
-import { Button, List } from 'antd-mobile';
-import { AddOutline, RightOutline } from 'antd-mobile-icons';
+import { List } from 'antd-mobile';
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -21,7 +27,6 @@ import StatusTag from '../../components/StatusTag';
 import { leaseStatusLabels } from '../../lib/labels';
 import { formatDate, formatMoney, formatPercent } from '../../lib/format';
 import BillDetailPopup from '../bills/BillDetailPopup';
-import LeaseCreatePopup from './LeaseCreatePopup';
 import RoomProfitSection from './RoomProfitSection';
 import { useAuth } from '../../auth/AuthContext';
 import { hasPermission } from '../../lib/permissions';
@@ -41,7 +46,6 @@ export default function RoomDetailPage() {
   const canManageLease = hasPermission(user, 'lease:manage');
   const canViewBills = hasPermission(user, 'bill:view');
   const canViewLedger = hasPermission(user, 'ledger:view');
-  const [signing, setSigning] = useState(false);
   const [billId, setBillId] = useState<string | null>(null);
   const [readingsVisible, setReadingsVisible] = useState(false);
   const roomQuery = useRoomsControllerGetById(id, {
@@ -100,14 +104,20 @@ export default function RoomDetailPage() {
             {room.status === 'VACANT' &&
               room.apartment?.status === 'OPERATING' &&
               canManageLease && (
-                <Button
+                <ActionButton
+                  icon={<AddOutline />}
                   block
                   size="large"
                   color="primary"
-                  onClick={() => setSigning(true)}
+                  onClick={() =>
+                    void navigate({
+                      pathname: `/rooms/${id}/lease/new`,
+                      search: params.toString(),
+                    })
+                  }
                 >
-                  <AddOutline /> 立即签约
-                </Button>
+                  立即签约
+                </ActionButton>
               )}
             {canViewLedger && <RoomProfitSection roomId={room.id} />}
             {canViewLease && current && (
@@ -146,14 +156,15 @@ export default function RoomDetailPage() {
                     },
                   ]}
                 />
-                <Button
+                <ActionButton
+                  icon={<FileOutline />}
                   block
                   fill="none"
                   color="primary"
                   onClick={() => void navigate(`/leases/${current.id}`)}
                 >
-                  查看合同详情 <RightOutline />
-                </Button>
+                  查看合同详情
+                </ActionButton>
               </Section>
             )}
             <Section title="房间基本信息" extra={<RoomStateTags room={room} />}>
@@ -177,13 +188,14 @@ export default function RoomDetailPage() {
               />
               {canViewBills && (
                 <div className={layoutStyles.cardActions}>
-                  <Button
+                  <ActionButton
+                    icon={<UnorderedListOutline />}
                     size="small"
                     fill="outline"
                     onClick={() => setReadingsVisible(true)}
                   >
                     查看水电记录
-                  </Button>
+                  </ActionButton>
                 </div>
               )}
             </Section>
@@ -257,16 +269,6 @@ export default function RoomDetailPage() {
           </>
         )}
       </AsyncContent>
-      {canManageLease && (
-        <LeaseCreatePopup
-          room={room}
-          roomId={id}
-          initialStartDate={params.get('availableFrom') ?? undefined}
-          initialEndDate={params.get('availableTo') ?? undefined}
-          visible={signing}
-          onClose={() => setSigning(false)}
-        />
-      )}
       <BillDetailPopup billId={billId} onClose={() => setBillId(null)} />
       {readingsVisible && room && (
         <ReadingHistoryPopup

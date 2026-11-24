@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { RedoOutline, StopOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { Dialog, Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useEffect, useState } from 'react';
 import {
@@ -160,7 +162,8 @@ export default function MasterLeaseTerminationPopup({
           <Form
             onFinish={submit}
             footer={
-              <Button
+              <ActionButton
+                icon={<StopOutline />}
                 block
                 color={mode === 'force' ? 'danger' : 'primary'}
                 type="submit"
@@ -168,7 +171,7 @@ export default function MasterLeaseTerminationPopup({
                 disabled={terminate.isPending || forceTerminate.isPending}
               >
                 {mode === 'force' ? '确认强制清退' : '确认退房'}
-              </Button>
+              </ActionButton>
             }
           >
             <Form.Item label="办理方式">
@@ -246,14 +249,15 @@ export default function MasterLeaseTerminationPopup({
                 </div>
               ))}
               {taskResponse.status === 'FAILED' && (
-                <Button
+                <ActionButton
+                  icon={<RedoOutline />}
                   size="small"
                   loading={retry.isPending}
                   disabled={retry.isPending}
                   onClick={() => retry.mutate({ taskId })}
                 >
                   重试清退任务
-                </Button>
+                </ActionButton>
               )}
             </div>
           )}

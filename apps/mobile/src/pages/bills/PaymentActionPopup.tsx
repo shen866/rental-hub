@@ -1,5 +1,8 @@
+import ActionButton from '../../components/ActionButton';
+import { CollectMoneyOutline } from 'antd-mobile-icons';
+import PickerField from '../../components/PickerField';
 import { billName } from '@rental-hub/api-client';
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -137,7 +140,8 @@ export default function PaymentActionPopup({
           <div className={popupStyles.popupSection}>
             <p>选择原收款</p>
             {refundablePayments.length ? (
-              <Selector
+              <PickerField
+                title="选择原收款"
                 value={selectedPayment ? [selectedPayment.id] : []}
                 onChange={(values) => setSelectedPaymentId(values[0] ?? '')}
                 options={refundablePayments.map((payment) => ({
@@ -160,7 +164,8 @@ export default function PaymentActionPopup({
           }}
           onFinish={(values: PaymentForm) => void mutation.mutateAsync(values)}
           footer={
-            <Button
+            <ActionButton
+              icon={<CollectMoneyOutline />}
               block
               color={refund ? 'danger' : 'primary'}
               type="submit"
@@ -172,7 +177,7 @@ export default function PaymentActionPopup({
               }
             >
               确认{refund ? '退款' : '收款'}
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item
@@ -189,7 +194,7 @@ export default function PaymentActionPopup({
             />
           </Form.Item>
           <Form.Item name="method" label="支付方式">
-            <Selector options={options} />
+            <Selector options={options} columns={3} />
           </Form.Item>
           {!refund && (
             <Form.Item name="note" label="备注">

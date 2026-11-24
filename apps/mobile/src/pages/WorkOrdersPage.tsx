@@ -1,4 +1,5 @@
-import { Button, Toast } from 'antd-mobile';
+import ActionButton from '../components/ActionButton';
+import { Toast } from 'antd-mobile';
 import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -81,25 +82,28 @@ export default function WorkOrdersPage() {
 
   return (
     <div className={layoutStyles.page}>
-      <ModuleHeader module="rental" />
-      {(canView || canCreate) && (
-        <div className={layoutStyles.pageActions}>
-          {canView && (
-            <WorkOrderFilterDrawer
-              filters={{ type, scope, apartmentId }}
-              canViewApartments={canViewApartments}
-              onApply={applyFilters}
-            />
-          )}
-          {canCreate && (
-            <Button
+      <ModuleHeader
+        module="rental"
+        right={
+          canCreate && (
+            <ActionButton
+              icon={<AddOutline />}
               size="small"
               color="primary"
               onClick={() => setEditor('create')}
             >
-              <AddOutline /> 登记工单
-            </Button>
-          )}
+              登记工单
+            </ActionButton>
+          )
+        }
+      />
+      {canView && (
+        <div className={layoutStyles.listFilters}>
+          <WorkOrderFilterDrawer
+            filters={{ type, scope, apartmentId }}
+            canViewApartments={canViewApartments}
+            onApply={applyFilters}
+          />
         </div>
       )}
       {!canView && (

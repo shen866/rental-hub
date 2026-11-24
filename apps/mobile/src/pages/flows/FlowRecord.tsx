@@ -1,4 +1,6 @@
-import { Button, Popup, SwipeAction, Tag } from 'antd-mobile';
+import { CloseOutline, UndoOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
+import { Popup, SwipeAction, Tag } from 'antd-mobile';
 import { useState } from 'react';
 import {
   expenseName,
@@ -150,11 +152,17 @@ export default function FlowRecord({
           <h2 className={popupStyles.popupTitle}>流水详情</h2>
           {details}
           <div className={flowRecordStyles.flowRecordDetailActions}>
-            <Button block onClick={closeDetails}>
+            <ActionButton
+              icon={<CloseOutline />}
+              fill="none"
+              block
+              onClick={closeDetails}
+            >
               关闭
-            </Button>
+            </ActionButton>
             {reversible && (
-              <Button
+              <ActionButton
+                icon={<UndoOutline />}
                 block
                 color="danger"
                 onClick={() => {
@@ -163,7 +171,7 @@ export default function FlowRecord({
                 }}
               >
                 撤销记录
-              </Button>
+              </ActionButton>
             )}
           </div>
         </div>

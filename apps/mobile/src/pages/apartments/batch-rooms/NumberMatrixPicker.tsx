@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Button, Checkbox, Toast } from 'antd-mobile';
-import { Selector } from '../../../components/FieldControls';
 import batchRoomsStyles from './batch-rooms.module.css';
 import {
   MAX_BATCH_ROOMS,
@@ -72,26 +71,26 @@ export default function NumberMatrixPicker({
           全部楼层
         </Checkbox>
       )}
-      <Selector
-        columns={5}
-        multiple
-        disabled={disabled}
-        value={value.filter((number) => visible.includes(number))}
-        options={visible.map((number) => ({
-          value: number,
-          label: (
-            <span
-              aria-label={`${label} ${number}${unavailable.has(number) ? '（已添加）' : ''}`}
-            >
-              {padded
-                ? String(number).padStart(ROOM_NUMBER_WIDTH, '0')
-                : number}
-            </span>
-          ),
-          disabled: unavailable.has(number),
-        }))}
-        onChange={changeVisible}
-      />
+      <div className={batchRoomsStyles.batchNumberGrid}>
+        {visible.map((number) => (
+          <Checkbox
+            key={number}
+            disabled={disabled || unavailable.has(number)}
+            checked={value.includes(number)}
+            onChange={(checked) =>
+              changeVisible(
+                checked
+                  ? [...value.filter((item) => visible.includes(item)), number]
+                  : value.filter(
+                      (item) => item !== number && visible.includes(item),
+                    ),
+              )
+            }
+          >
+            {padded ? String(number).padStart(ROOM_NUMBER_WIDTH, '0') : number}
+          </Checkbox>
+        ))}
+      </div>
       {!numbers && (
         <div className={batchRoomsStyles.batchNumberPickerNavigation}>
           <Button

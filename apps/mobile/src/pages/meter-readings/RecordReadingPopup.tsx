@@ -1,4 +1,6 @@
-import { Button, Form, Popup, Toast } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { CheckOutline } from 'antd-mobile-icons';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -147,7 +149,8 @@ export default function RecordReadingPopup({
           }}
           onFinish={save}
           footer={
-            <Button
+            <ActionButton
+              icon={<CheckOutline />}
               block
               color="primary"
               type="submit"
@@ -155,7 +158,7 @@ export default function RecordReadingPopup({
               disabled={isPending}
             >
               {'roomNo' in task ? '保存并重算' : '保存读数'}
-            </Button>
+            </ActionButton>
           }
         >
           <Form.Item label="抄表月份">

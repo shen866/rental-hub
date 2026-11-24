@@ -1,4 +1,7 @@
-import { Button, Dialog, Form, Popup } from 'antd-mobile';
+import ActionButton from '../../components/ActionButton';
+import { BillOutline, CheckOutline, SendOutline } from 'antd-mobile-icons';
+import PickerField from '../../components/PickerField';
+import { Dialog, Form, Popup } from 'antd-mobile';
 import { useState } from 'react';
 import {
   canTransferWorkOrder,
@@ -11,7 +14,7 @@ import {
   type WorkOrderAction,
   type WorkOrderDto,
 } from '@rental-hub/api-client';
-import { Input, Selector } from '../../components/FieldControls';
+import { Input } from '../../components/FieldControls';
 import StatusTag from '../../components/StatusTag';
 import { formatDateTime, formatMoney } from '../../lib/format';
 import layoutStyles from '../../styles/layout.module.css';
@@ -104,9 +107,14 @@ export default function WorkOrderDetailsPopup({
               <div className={layoutStyles.inlineActions}>
                 <span>工单支出：{formatMoney(order.cost)}</span>
                 {order.expenseId && canViewExpenses && (
-                  <Button fill="none" size="mini" onClick={onOpenExpense}>
+                  <ActionButton
+                    icon={<BillOutline />}
+                    fill="outline"
+                    size="mini"
+                    onClick={onOpenExpense}
+                  >
                     应付费用
-                  </Button>
+                  </ActionButton>
                 )}
               </div>
             )}
@@ -128,7 +136,8 @@ export default function WorkOrderDetailsPopup({
                   });
               }}
               footer={
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   type="submit"
                   color="primary"
                   block
@@ -136,7 +145,7 @@ export default function WorkOrderDetailsPopup({
                   disabled={pending}
                 >
                   {workOrderActions[formMode]}
-                </Button>
+                </ActionButton>
               }
             >
               {formMode === 'transfer' ? (
@@ -145,7 +154,8 @@ export default function WorkOrderDetailsPopup({
                   label="当前负责人"
                   rules={[{ required: true }]}
                 >
-                  <Selector
+                  <PickerField
+                    title="选择负责人"
                     options={(members.data?.data ?? []).map(
                       ({ id, username }) => ({ value: id, label: username }),
                     )}
@@ -170,17 +180,19 @@ export default function WorkOrderDetailsPopup({
           ) : (
             <>
               {action === 'complete' && (
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   color="primary"
                   block
                   disabled={pending}
                   onClick={() => setFormMode('complete')}
                 >
                   标记完成
-                </Button>
+                </ActionButton>
               )}
               {action === 'accept' && (
-                <Button
+                <ActionButton
+                  icon={<CheckOutline />}
                   color="primary"
                   block
                   disabled={pending}
@@ -188,17 +200,18 @@ export default function WorkOrderDetailsPopup({
                   onClick={() => void accept()}
                 >
                   验收通过
-                </Button>
+                </ActionButton>
               )}
               {canManage && canTransferWorkOrder(order.status) && (
-                <Button
-                  fill="none"
+                <ActionButton
+                  icon={<SendOutline />}
+                  fill="outline"
                   block
                   disabled={pending}
                   onClick={() => setFormMode('transfer')}
                 >
                   流转负责人
-                </Button>
+                </ActionButton>
               )}
             </>
           )}

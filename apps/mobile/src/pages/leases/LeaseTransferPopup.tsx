@@ -1,3 +1,5 @@
+import { CheckOutline, LeftOutline, RightOutline } from 'antd-mobile-icons';
+import ActionButton from '../../components/ActionButton';
 import LeaseFeeFields from '../../components/LeaseFeeFields';
 import {
   toLeaseFeeInputs,
@@ -10,7 +12,7 @@ import {
 } from '../../lib/rental-period';
 import dayjs from 'dayjs';
 import { useState } from 'react';
-import { Button, Form, Picker, Popup, Toast } from 'antd-mobile';
+import { Form, Popup, Toast } from 'antd-mobile';
 import { Input, Selector } from '../../components/FieldControls';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -24,7 +26,7 @@ import type {
   TransferLeaseDtoTerminationReason,
 } from '@rental-hub/api-client';
 import DateField from '../../components/DateField';
-import FieldTrigger from '../../components/FieldTrigger';
+import EntityPicker from '../../components/EntityPicker';
 import CheckoutSettlementFields from '../../components/CheckoutSettlementFields';
 import {
   createCheckoutSettlementInitialValues,
@@ -170,15 +172,17 @@ export default function LeaseTransferPopup({
           footer={
             <div className={workflowStyles.workflowFooter}>
               {step === 1 && (
-                <Button
+                <ActionButton
+                  icon={<LeftOutline />}
                   fill="outline"
                   disabled={mutation.isPending}
                   onClick={() => setStep(0)}
                 >
                   上一步
-                </Button>
+                </ActionButton>
               )}
-              <Button
+              <ActionButton
+                icon={step === 0 ? <RightOutline /> : <CheckOutline />}
                 block
                 color="primary"
                 loading={mutation.isPending}
@@ -188,7 +192,7 @@ export default function LeaseTransferPopup({
                 }
               >
                 {step === 0 ? '下一步：结算方式' : '确认换房并结算'}
-              </Button>
+              </ActionButton>
             </div>
           }
         >
@@ -196,19 +200,15 @@ export default function LeaseTransferPopup({
             <Form.Item
               name="targetRoomId"
               label="目标房间"
-              trigger="onConfirm"
               rules={[{ required: true, message: '请选择空置房间' }]}
             >
-              <Picker columns={[options]}>
-                {(items, actions) => (
-                  <FieldTrigger
-                    placeholder="请选择空置房间"
-                    onClick={actions.open}
-                  >
-                    {items[0]?.label}
-                  </FieldTrigger>
-                )}
-              </Picker>
+              <EntityPicker
+                title="选择空置房间"
+                options={options}
+                loading={rooms.isLoading}
+                error={rooms.error}
+                onRetry={() => void rooms.refetch()}
+              />
             </Form.Item>
             <Form.Item
               name="terminateDate"

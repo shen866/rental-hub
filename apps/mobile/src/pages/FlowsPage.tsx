@@ -1,7 +1,10 @@
+import ActionButton from '../components/ActionButton';
+import { UndoOutline } from 'antd-mobile-icons';
+import PickerField from '../components/PickerField';
 import ModuleHeader from '../components/ModuleHeader';
 import CardListLoader from '../components/CardListLoader';
-import { Button, Dialog, Form, Popup, Toast } from 'antd-mobile';
-import { Input, Selector } from '../components/FieldControls';
+import { Dialog, Form, Popup, Toast } from 'antd-mobile';
+import { Input } from '../components/FieldControls';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -89,24 +92,24 @@ export default function FlowsPage() {
     <div className={layoutStyles.page}>
       <ModuleHeader module="finance" />
       <div className={layoutStyles.listContent}>
-        <div className={layoutStyles.pageTitle}>
-          <span className={metricStyles.metricLabel}>共 {list.total} 笔</span>
-          <div className={layoutStyles.inlineActions}>
-            <Selector<FlowKind>
+        <div className={layoutStyles.listFilters}>
+          {canViewPayments && canViewDisbursements && (
+            <PickerField
+              title="收支类型"
+              triggerVariant="text"
               options={[
-                ...(canViewPayments
-                  ? [{ label: '只看收款', value: 'payments' as const }]
-                  : []),
-                ...(canViewDisbursements
-                  ? [{ label: '只看付款', value: 'disbursements' as const }]
-                  : []),
+                { label: '全部收支', value: 'all' },
+                { label: '只看收款', value: 'payments' },
+                { label: '只看付款', value: 'disbursements' },
               ]}
-              value={kind ? [kind] : []}
-              onChange={([value]) => setKind(value)}
-              showCheckMark={false}
+              value={[kind ?? 'all']}
+              onChange={([value]) =>
+                setKind(value === 'all' ? undefined : value)
+              }
             />
-            <FlowFilterPanel filters={filters} onApply={setFilters} />
-          </div>
+          )}
+          <FlowFilterPanel filters={filters} onApply={setFilters} />
+          <span className={metricStyles.metricLabel}>共 {list.total} 笔</span>
         </div>
         <AsyncContent
           loading={list.loading}
@@ -153,7 +156,8 @@ export default function FlowsPage() {
                 });
               }}
               footer={
-                <Button
+                <ActionButton
+                  icon={<UndoOutline />}
                   block
                   color="danger"
                   type="submit"
@@ -161,7 +165,7 @@ export default function FlowsPage() {
                   disabled={pending}
                 >
                   确认撤销
-                </Button>
+                </ActionButton>
               }
             >
               <Form.Item

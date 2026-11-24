@@ -1,5 +1,7 @@
+import ActionButton from '../../components/ActionButton';
+import { AddOutline } from 'antd-mobile-icons';
 import { useState } from 'react';
-import { Button, Dialog, Popup, Toast } from 'antd-mobile';
+import { Dialog, Toast } from 'antd-mobile';
 import { useApartmentsControllerBatchCreateRooms } from '@rental-hub/api-client';
 import { getErrorMessage } from '../../lib/format';
 import BatchRoomsSetup from './batch-rooms/BatchRoomsSetup';
@@ -13,18 +15,18 @@ import {
 } from './batch-rooms/room-drafts';
 import { createRoomMatrix } from './batch-rooms/existing-room-matrix';
 import batchRoomsStyles from './batch-rooms/batch-rooms.module.css';
-import popupStyles from '../../styles/popup.module.css';
+import PageHeader from '../../components/PageHeader';
 
-/** 在同一弹层内生成、调整并提交房间矩阵。 */
-export default function BatchRoomsPopup({
+/** 在独立页面生成、调整并提交房间矩阵。 */
+export default function BatchRoomsEditor({
   apartmentId,
-  visible,
+  back,
   existingRooms,
   onClose,
   onSaved,
 }: {
   apartmentId: string;
-  visible: boolean;
+  back: string;
   existingRooms: ExistingRoom[];
   onClose: () => void;
   onSaved: () => void;
@@ -78,18 +80,13 @@ export default function BatchRoomsPopup({
     mutation.mutate({ id: apartmentId, data: { rooms } });
   };
   return (
-    <Popup
-      visible={visible}
-      onClose={() => void close()}
-      onMaskClick={() => void close()}
-      bodyClassName={`${popupStyles.bottomSheetBody} ${batchRoomsStyles.batchRoomsSheet}`}
-      showCloseButton
-      destroyOnClose
-    >
-      <div
-        className={`${popupStyles.formPopup} ${batchRoomsStyles.batchRoomsContent}`}
-      >
-        <h2 className={popupStyles.popupTitle}>批量添加</h2>
+    <>
+      <PageHeader
+        title="批量添加房间"
+        back={back}
+        onBack={() => void close()}
+      />
+      <div>
         <BatchRoomsSetup
           matrix={matrix}
           pending={mutation.isPending}
@@ -107,7 +104,8 @@ export default function BatchRoomsPopup({
           </p>
         )}
         <div className={batchRoomsStyles.batchRoomsFooter}>
-          <Button
+          <ActionButton
+            icon={<AddOutline />}
             block
             color="primary"
             loading={mutation.isPending}
@@ -115,9 +113,9 @@ export default function BatchRoomsPopup({
             onClick={submit}
           >
             创建 {rooms.length} 间房间
-          </Button>
+          </ActionButton>
         </div>
       </div>
-    </Popup>
+    </>
   );
 }
